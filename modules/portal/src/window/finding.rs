@@ -46,21 +46,23 @@ pub(super) struct Finding {
 /// part fits a narrow line.
 const NAMED: usize = 24;
 
-/// The most squares of the awaited cell's name the wait's note says,
-/// so the whole note, the key that ends the wait too, fits the eighty
-/// squares a terminal opens at.
-const AWAITED: usize = 21;
+/// The most squares the wait's note has for the awaited cell's name
+/// and the chord that ends the wait together, so the whole note fits
+/// the eighty squares a terminal opens at: the longer the chord the
+/// terminal can deliver, the less of the name is said.
+const AWAITED: usize = 30;
 
 /// The most squares of a failure's own first words that stand as a
 /// note's first part: what a line keeps when it sheds the rest.
 const SHORT: usize = 40;
 
 impl<Out: Write> Window<Out> {
-    /// What's typed in the finder, while one floats.
-    fn sought(&self) -> Option<&str> {
+    /// What's typed in the finder, while one floats: under a command
+    /// line opened from its list it floats still.
+    pub(super) fn sought(&self) -> Option<&str> {
         match &self.modes.mode {
-            Mode::Find(typed) => Some(typed),
-            _ => None,
+            Mode::Find(typed) | Mode::Listed(typed) => Some(typed),
+            _ => self.modes.under(),
         }
     }
 
@@ -83,19 +85,42 @@ impl<Out: Write> Window<Out> {
         }
         // A list he moves along keeps its order under his hand; one
         // just floated or typed into is laid by the turns taken since.
-        if !matches!(step, Step::By(_)) {
+        if matches!(step, Step::First | Step::Shown) {
             self.finding.turns = cells::turns(&self.held);
         }
         self.find();
         if std::mem::take(&mut self.finding.unanswered) {
             self.finding.looked = None;
         }
+        let found = &self.finding.found;
+        let choice = &mut self.finding.choice;
         match step {
-            Step::First => self.finding.choice.first(&self.finding.found),
-            Step::By(rows) => self.finding.choice.by(rows, &self.finding.found),
-            Step::Shown => {
-                let found = &self.finding.found;
-                self.finding.choice.rest_on(&self.cell.address, found);
+            Step::First => choice.first(found),
+            Step::By(rows) => choice.by(rows, found),
+            Step::Shown => choice.rest_on(&self.cell.address, found),
+            Step::Round(rows) => {
+                // Every row answers what was typed, so going round an
+                // end is said as his editor says a search went round.
+                if choice.round(rows, found) {
+                    let (hit, at) = if rows < 0 {
+                        ("TOP", "BOTTOM")
+                    } else {
+                        ("BOTTOM", "TOP")
+                    };
+                    self.modes.note = Some(vec![format!("search hit {hit}, continuing at {at}")]);
+                }
+            }
+            Step::Pages(halves) => {
+                let page = finder::page(self.columns, self.rows.saturating_sub(1));
+                let rows = (i32::from(page) * halves / 2).abs().max(1) * halves.signum();
+                choice.by(rows, found);
+            }
+            Step::Row(nth) => {
+                choice.first(found);
+                choice.by(
+                    i32::try_from(nth.saturating_sub(1)).unwrap_or(i32::MAX),
+                    found,
+                );
             }
         }
         self.look();
@@ -242,12 +267,14 @@ impl<Out: Write> Window<Out> {
     /// only once typed at. The name is cut so both fit a window eighty
     /// squares wide, whatever the cell is called, and the first part,
     /// all a narrow line keeps, one of sixty.
-    pub(super) fn joining(&self) -> [String; 2] {
-        let awaited = cut(&self.cell.name, AWAITED);
-        [
-            format!("typing is dropped until {awaited} shows"),
-            "Shift+Esc takes the keys".to_owned(),
-        ]
+    pub(super) fn joining(&self) -> Vec<String> {
+        let chord = self.leaves.as_deref();
+        let named = AWAITED.saturating_sub(chord.map_or(0, width));
+        let awaited = cut(&self.cell.name, named);
+        [format!("typing is dropped until {awaited} shows")]
+            .into_iter()
+            .chain(chord.map(|chord| format!("{chord} takes the keys")))
+            .collect()
     }
 
     /// Opens the next cell that needs Joel: the first after this one's
@@ -399,6 +426,9 @@ impl<Out: Write> Window<Out> {
         match joined {
             Ok(joined) => {
                 self.join = join;
+                // What was last sought is his, not the cell's: `n`
+                // goes on with it on whichever screen he stands on.
+                joined.seeks_as(&self.joined);
                 self.joined = joined;
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
                 self.went = None;
@@ -442,6 +472,7 @@ impl<Out: Write> Window<Out> {
             all: self.finding.all,
             chosen: self.finding.choice.at(),
             seen: seen.map(|(_, session)| session),
+            moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
         finder::draw(frame, self.rows.saturating_sub(1), &shows, &self.theme)
     }

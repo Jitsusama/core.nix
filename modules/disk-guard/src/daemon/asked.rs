@@ -186,6 +186,7 @@ impl Guard {
     /// One a pass left untried is offered, so it isn't rested, and is
     /// heard again a minute on.
     fn rest_unoffered(&mut self, tick: &Tick, unoffered: Vec<(String, String)>) {
+        self.forget_wont_run();
         for (name, why) in unoffered {
             self.memory.unrun.insert(name.clone(), tick.wall);
             if self.memory.unrun_why.get(&name) == Some(&why) {

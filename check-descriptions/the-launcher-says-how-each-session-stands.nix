@@ -7,6 +7,7 @@
   other act, and an act's own row not made at all, each act the view's own source makes
   having a word, its
   drawer's times are worded by the clock, the sessions beside the one drawn are found
-  to watch their drawers ahead, what it landed is kept past its end, and what a Reopen Them
+  to watch their drawers ahead, what it landed is kept past its end, the landing he's on is
+  the one whose drawer is out or whose step he stands in, and what a Reopen Them
   All walk found gone is said as one folder gone or many, then how many reopened
 ''

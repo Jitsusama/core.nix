@@ -41,6 +41,7 @@ fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Status {
         holders: Vec::new(),
         holders_at: None,
         disks: Vec::new(),
+        wont_run: std::collections::BTreeMap::new(),
     }
 }
 

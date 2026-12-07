@@ -3,7 +3,7 @@
 
 use crate::elsewhere::Failing;
 use crate::net::{Round, lag};
-use crate::records::{Follower, Look, Merge, NetHold, Run};
+use crate::records::{Follower, Look, Merge, NetHolds, Run};
 use crate::stats::spread;
 
 pub mod asleep;
@@ -54,11 +54,9 @@ pub struct Snapshot {
     pub last_oom_kill: Option<i64>,
     pub round: Option<Round>,
     /// The net's holds on switching, one for each test a merge broke
-    /// that is unmended, the one a switch reads first.
-    pub net_holds: Vec<NetHold>,
-    /// Why the net's holds couldn't be read, so none is known: whether
-    /// main is held or not, this tick can't say.
-    pub net_unread: Option<String>,
+    /// that is unmended, the one a switch reads first; or why they
+    /// couldn't be read, so whether main is held this tick can't say.
+    pub net_holds: NetHolds,
     /// When the net last found a hold on the machine starting nothing,
     /// which stops switches too.
     pub net_held: Option<i64>,
@@ -232,7 +230,11 @@ fn not_on(s: &Snapshot) -> Option<Breach> {
     if going.is_some_and(|began| s.now - began < GOING_QUIET_MIN * 60) {
         return None;
     }
-    let held = if !s.net_holds.is_empty() {
+    // Unread, the holds may be what keeps it off: said so, since asked as
+    // a plain stuck switch its switcher was sent to look for one.
+    let held = if s.net_holds.unread().is_some() {
+        " (whether the net holds switches is unknown: its holds couldn't be read)".to_owned()
+    } else if s.net_holds.known().is_some_and(|holds| !holds.is_empty()) {
         " (the net holds switches)".to_owned()
     } else if let Some(began) = going {
         format!(

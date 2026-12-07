@@ -13,10 +13,65 @@
   has After= on a node, which leaves the state folder's mover, ordered before them; the
   lending node
   is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
-  seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
-  into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
+  seconds; the lend's fields are those the locked mycelium's lender parses the file
+  into, by name and type, all but the whole name of one machine, which core never writes,
+  from structs that derive Deserialize with only deny_unknown_fields over
   them and no field attribute but default or skip, a skipped field left out as never read
-  from the file, which a scan shown to refuse eleven other layouts reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+  from the file, which a scan shown to refuse eleven other layouts reads; the lender reads the file as those
+  structs and makes of each lend it read the one its file holds by lines read whole, taking
+  a prefix said as a string with the name left out as that prefix and every other field as
+  said, the struct each lend is read as holding the default attribute over its prefix and
+  its name, which is what reads a key left out as left out, and names as a machine's lend the one whose prefix is the
+  longest that starts its name, and none where no prefix starts it or more than one lend
+  says that prefix, by its function read whole from its first line; the lender's
+  main file and the file that looks at what a machine is handed each name that function in
+  one line, asking it of the name the function that line stands in is given, and read the
+  lends it holds in none and no lend's prefix or name in any, the first refusing the request,
+  and the second handing the machine nothing or saying the file unread, where no one lend is
+  the machine's, by lines read whole from that function's first, each before that refusing, or
+  handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
+  and the first taking the lends it asks from the file the lender was made with, or from what
+  it was handed where it has none, by two functions read whole from first line to last and
+  from the end of the function above them, the one that asks the cuts standing under them, each
+  beginning once in the main file and in no line of the look's file or the function's own,
+  none of those three files gaining a line of conditional compiling, the one place a lender is
+  made of a file holding that file as given, and each line of those three files that says a
+  lender's source held by what it says, sixteen in all, so that none sets it but that place and
+  the one where a lender is made of what it is handed, in a function that takes no lender, read
+  from its first line to that one and named only there and in the two functions that call it,
+  each read whole and neither taking a lender, the lender's type read from the struct above it
+  to the field that holds its source, with no attribute over it, so that none derives a way to
+  make a lender that names no source, the function that
+  reads a lend's file named, in any spelling, only where it stands, in those lines, and in the
+  look's lines and the line that takes it from the main file, and the one
+  that reads its text only where it stands, in a comment read as it stands over the function it tells of, and in that function; the function's own file names it once and says the
+  lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
+  in a run or a struct read, and the first says that word in one line, the field that holds
+  them, and the second in one, writing what it hands, and takes a part of the file's JSON
+  from the name it holds it under in one line, for a budget; the
+  lender's folder holds nothing, file, folder or link, but those three, seven counted, and
+  its tests' file and folder, which its main file takes only under test, and none of the ten says
+  path before an equals sign, as an attribute that takes a file by one does alone or within
+  another, or says include; the seven name the
+  function in no line, nor either function that reads a lend's file or its text, nor the one
+  that makes a lender of what it is handed, say a lender's source in three lines read as they
+  stand, two of them comments and one reading it, and say the
+  lends' word and a lend's prefix or name in none, but one,
+  above its own tests, which run to its last line and are not counted, in the one line that
+  reads the lends and the lines that read each one's prefix or name, in a function read
+  whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
+  look do otherwise with the one lend chosen, where their callers have the name they ask by, which
+  file its callers make the lender of, who calls the two functions that have a handed lender
+  made, a lender made or its source set in words that say neither that field nor that maker,
+  how
+  a cut is read, what a lender with no file is handed and how it is checked, what any function
+  these lines call does past the lines read here, what lies
+  in the tests' folder, and a reading of the file's JSON that neither says that word nor goes
+  by that name, not being read; a reading shown to say which
+  line is out of place, and what stands there, where one is added, moved or missing, how
+  many it found where a count is off, and the first line that takes a file by a path or
+  includes one, in four spellings; and the lender joins a relative upstream
+  onto its runtime folder; the budget kinds
   the lend takes, and the one it writes where none is said, are the lowercased variants of
   the lender's Kind and the one marked default, read from an enum that derives Deserialize
   with one lowercase rename over it and plain variants, by a scan shown to refuse ten other

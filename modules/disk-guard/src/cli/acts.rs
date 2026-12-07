@@ -18,6 +18,50 @@ fn now() -> f64 {
     super::wall()
 }
 
+/// A path as a shell reads it back to the byte: as the kit's
+/// `shell_word` gives one that is UTF-8, and one that isn't in `$'…'`,
+/// which bash and zsh read, each byte that isn't plain ASCII as its
+/// `\xNN`. Said by its text, a folder named in another encoding read
+/// back as the folder beside it, a replacement character for the byte.
+/// A UTF-8 name goes in `$'…'` too when it holds a backslash, which
+/// fish reads as an escape inside the kit's quotes, so one before a
+/// quote left the rest of the name to run there; and when the kit
+/// won't draw its word, for two blanks together, a tab or a line
+/// break, so a refused clear on such a folder said nothing to try.
+/// A quote and a backslash go as their `\xNN` too: a shell with no
+/// `$'…'` reads a `$` and a quoted word, and a quote written `\'`
+/// closed that word there, so the rest of the folder's name ran as
+/// commands. Written so, pasting the line there names a folder nobody
+/// keeps and runs nothing more. A `!` goes the same way, which some
+/// shells take for their history inside quotes too, and so does a
+/// blank after a blank, which the kit won't draw in a line to type.
+fn shell_path(path: &Path) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    if let Some(text) = path.to_str().filter(|text| !text.contains('\\')) {
+        let word = terminal_kit::failure::shell_word(text);
+        if terminal_kit::layout::typed(&word).is_some() {
+            return word.into_owned();
+        }
+    }
+    let digit = |nibble: u8| char::from_digit(u32::from(nibble), 16).unwrap_or('0');
+    let mut word = String::from("$'");
+    let mut after_blank = false;
+    for byte in path.as_os_str().as_bytes() {
+        let plain = match byte {
+            b'\'' | b'\\' | b'!' => false,
+            b' ' => !after_blank,
+            byte => byte.is_ascii_graphic(),
+        };
+        if plain {
+            word.push(char::from(*byte));
+        } else {
+            word.extend(['\\', 'x', digit(byte >> 4), digit(byte & 15)]);
+        }
+        after_blank = *byte == b' ';
+    }
+    word + "'"
+}
+
 /// A folder named that isn't there.
 fn not_there(path: &Path, to: &str) -> Failure {
     Failure::new(
@@ -106,10 +150,7 @@ pub(super) fn clear(
         return Err(
             Failure::new(Exit::Failed, format!("{} stays", path.display()))
                 .because(format!("you keep it: {}", keep.reason))
-                .try_this(format!(
-                    "disk-guard keeps {} remove",
-                    terminal_kit::failure::shell_word(&kept.display().to_string())
-                )),
+                .try_this(format!("disk-guard keeps {} remove", shell_path(kept))),
         );
     }
     crate::clears::ask(&env.state, &path, now()).map_err(|error| {

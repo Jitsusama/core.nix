@@ -1,7 +1,7 @@
 // How For You weighs what needs Joel, run in Qt's own JavaScript engine, the
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
-// modules/quickshell/launcher/ForYou.js, ForYouDrawers.js, LookForm.js,
-// Looks.js and Order.js beside this file and runs
+// modules/quickshell/launcher/ForYou.js, ForYouDrawers.js, ForYouGone.js,
+// LookForm.js, Looks.js and Order.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
 // counts most, then what's due, what he can do now, its kind and how long it
@@ -12,7 +12,8 @@
 // into what waits and what's history, a file that can't be read left out,
 // only one that changed parsed again, and one waiting three days gone quiet;
 // what other sources give For You, as Passwords' one to-do, is gathered into
-// what waits and what's done, and weighed beside the rest; and Later's
+// what waits and what's done, and weighed beside the rest; one of those he
+// took out stays out while it says what it did; and Later's
 // drawer says what each waits for and how long, and History's how many each
 // source keeps. How each stands under its cell is for-you-cells.qml's.
 // Long because a look's cases, its
@@ -23,6 +24,7 @@
 import QtQuick
 import "ForYou.js" as ForYou
 import "ForYouDrawers.js" as Drawers
+import "ForYouGone.js" as Gone
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 
@@ -1234,6 +1236,39 @@ QtObject {
                 { name: "Mail", count: 1 }, { name: "", count: 4 }, { name: "Slack", count: 5 }],
             "place"), { eyebrow: "place", title: "History",
                 facts: [{ label: "Slack", value: "7" }, { label: "Mail", value: "1" }] });
+
+        // A row another source gives that Joel took out stays out while it
+        // says what it did then, and is back once it says something new:
+        // rows he couldn't remove stood at For You's top (Joel, 2026-12-06).
+        const breached = { key: "passwords:todo", name: "Change Passwords", side: "3 breached" };
+        const worse = Object.assign({}, breached, { side: "4 breached" });
+        const secret = { key: "ask:7", name: "Release a Secret", forYou: { says: "ask:7" } };
+        const out = Gone.taken(Gone.taken({}, breached), secret);
+        expect("a row taken out is out", [Gone.isGone(out, breached), Gone.isGone(out, secret)],
+            [true, true]);
+        expect("one saying something new at its side is not", Gone.isGone(out, worse), false);
+        expect("one saying what it is itself stays out though its name is hidden",
+            Gone.isGone(out, Object.assign({}, secret, { name: "Hidden" })), true);
+        expect("nor is one never taken out, or one with no key",
+            [Gone.isGone(out, { key: "sound:offer", name: "Choose by Ear" }),
+                Gone.isGone(Gone.taken(out, { name: "Keyless" }), { name: "Keyless" })],
+            [false, false]);
+        expect("what the sources give is without those taken out, the done as they were",
+            Gone.without({ waiting: [{ row: breached }, { row: worse }, { row: secret }],
+                done: [{ row: breached }] }, out),
+            { waiting: [{ row: worse }], done: [{ row: breached }] });
+        expect("one whose row says something else now is let go; one not given is kept",
+            Object.keys(Gone.standing(out, [worse])), ["ask:7"]);
+        expect("and one given as it was stands", Gone.standing(out, [breached, secret]), out);
+        expect("u puts one back", Object.keys(Gone.putBack(out, breached)), ["ask:7"]);
+        expect("the file is read back as it was written", Gone.read(JSON.stringify(out)), out);
+        expect("and a file that isn't one, or holds other than words, gives none",
+            [Gone.read("{"), Gone.read("[1]"), Gone.read("null"), Gone.read("{\"a\":7}")],
+            [{}, {}, {}, {}]);
+        expect("a row with an ending of its own is told from one with none",
+            [Gone.endsItself({ act: "ending" }, []), Gone.endsItself({}, [{ act: "ending" }]),
+                Gone.endsItself({}, [{ act: "copy" }]), Gone.endsItself({}, undefined)],
+            [true, true, false, false]);
 
         if (failures.length > 0) {
             for (const failure of failures)

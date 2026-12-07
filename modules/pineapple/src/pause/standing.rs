@@ -1,0 +1,337 @@
+//! What keeps a stop on everything holding while it stands, as [`tend`]
+//! does at each look: agents' work and timers started since are held
+//! again, and agents' starts found open are refused again.
+//!
+//! [`tend`]: super::tend
+
+use std::io;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use super::system::unanswered;
+use super::{Plan, RETRY_MS, Runs, Unheld, couldnt, names, reach, units, write_paused};
+
+/// What holding agents' work and timers again, while a stop stands,
+/// came to.
+pub(super) struct Held {
+    /// The work and timers new to the stop, frozen or stopped now.
+    pub paused: Vec<String>,
+    /// Each way it couldn't be held, with what that leaves running and
+    /// when it is tried again.
+    pub unheld: Vec<Unheld>,
+}
+
+/// Freezes agents' work and stops agents' timers running again since the
+/// stop `paused`, which a restart of the user's manager or a switch may
+/// have started, and adds them to what it paused; answers those that are
+/// new to it.
+///
+/// Every unit of agents' work is frozen again each time, not only those
+/// systemd says run: the jobs sorter thaws a scope by writing its cgroup
+/// itself, and systemd goes on saying it is frozen.
+///
+/// What is new is written down before it is paused, so a resume undoes
+/// whatever this pauses. Where the record can't be written, the work it
+/// already names is frozen again and the timers it names stopped again
+/// all the same, and what is new runs on. Where systemd can't list the
+/// work or the timers, those the record names are held again too, and
+/// any started since run on; but where it gave the list no answer they
+/// aren't, since it would answer a hold no sooner, and each wait holds
+/// up the look and a resume waiting on the stop's folder. Each of
+/// those, and each timer systemd couldn't stop or unit it couldn't
+/// freeze, is answered as what couldn't be held and not as paused, each
+/// way of failing as a thing of its own, so that the journal rations
+/// them apart and one whose words keep changing never spends another's
+/// lines. Nothing here fails the look, so agents' starts are still
+/// looked at after it.
+pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn Runs) -> Held {
+    let froze = names(paused, "froze");
+    let stopped = names(paused, "timers");
+    let mut unheld = Vec::new();
+    let (mut listed, work) = match units::agents_work(plan, runs) {
+        Ok(work) => {
+            let listed: Vec<String> = work.into_iter().map(|unit| unit.id).collect();
+            let new = listed.iter().filter(|unit| !froze.contains(unit));
+            let new = new.cloned().collect();
+            (listed, new)
+        }
+        Err(why) => {
+            let unasked = "what the stop froze isn't frozen again";
+            let (again, told) = unlisted(WORK_LISTED, "work", &froze, &why, unasked);
+            unheld.push(told);
+            (again, Vec::new())
+        }
+    };
+    let (mut timers, running) = match units::active_timers(plan, runs) {
+        Ok(timers) => (timers.clone(), timers),
+        Err(why) => {
+            let unasked = "those the stop stopped aren't stopped again";
+            let (again, told) = unlisted(TIMERS_LISTED, "timers", &stopped, &why, unasked);
+            unheld.push(told);
+            (again, Vec::new())
+        }
+    };
+    let mut held: Vec<String> = work.iter().cloned().chain(running).collect();
+    let unnamed = |timer: &&String| !stopped.contains(*timer);
+    if !work.is_empty() || timers.iter().any(|timer| unnamed(&timer)) {
+        let id = paused["id"].as_str().unwrap_or_default().to_owned();
+        let mut noted = paused.clone();
+        noted["froze"] = json!(froze.iter().chain(&work).collect::<Vec<_>>());
+        noted["timers"] = json!(
+            stopped
+                .iter()
+                .chain(timers.iter().filter(unnamed))
+                .collect::<Vec<_>>()
+        );
+        match write_paused(state, &id, &noted) {
+            Ok(()) => *paused = noted,
+            Err(error) => {
+                listed.retain(|unit| froze.contains(unit));
+                timers.retain(|timer| stopped.contains(timer));
+                held.clear();
+                unheld.push(Unheld {
+                    what: WORK.to_owned(),
+                    why: format!(
+                        "couldn't note agents' work or timers started since the stop, so \
+                         they run on, as a pause nothing wrote down is one no resume \
+                         undoes: {error}; the note is tried again at each look"
+                    ),
+                });
+            }
+        }
+    }
+    // Written down first, so a resume undoes whatever this pauses. What
+    // still runs is looked at again next time.
+    if !timers.is_empty()
+        && let Some((running, why)) = units::stop(plan, runs, &timers)
+    {
+        let told = couldnt(&format!("stop agents' timers {}", running.join(", ")), &why);
+        unheld.push(Unheld {
+            what: TIMERS.to_owned(),
+            why: format!("{told}; they are stopped again at each look"),
+        });
+        held.retain(|one| !running.contains(one));
+    }
+    let unfrozen = units::settle(plan, runs, "freeze", &listed);
+    if !unfrozen.is_empty() {
+        unheld.push(Unheld {
+            what: FROZEN.to_owned(),
+            why: format!(
+                "couldn't freeze {}; it is frozen again at each look",
+                unfrozen.join(", ")
+            ),
+        });
+        held.retain(|one| !unfrozen.contains(one));
+    }
+    Held {
+        paused: held,
+        unheld,
+    }
+}
+
+/// What a look holds again of `things`, agents' work or their timers,
+/// that systemd couldn't list and `why`, and how that is told as being
+/// of `what`: those the record `named`, any started since running on;
+/// or none of them, told as `unasked`, where it gave the list no answer.
+fn unlisted(
+    what: &str,
+    things: &str,
+    named: &[String],
+    why: &str,
+    unasked: &str,
+) -> (Vec<String>, Unheld) {
+    let (again, left) = if unanswered(why) {
+        let left = format!(", and {unasked} while systemd doesn't answer");
+        (Vec::new(), left)
+    } else {
+        (named.to_vec(), String::new())
+    };
+    let told = couldnt(&format!("list agents' {things}"), why);
+    let are = if things == "work" {
+        "it is"
+    } else {
+        "they are"
+    };
+    let why = format!(
+        "{told}, so any started since the stop runs on{left}; {are} listed again at each look"
+    );
+    let what = what.to_owned();
+    (again, Unheld { what, why })
+}
+
+/// What asking agents' starts refused again, while a stop stands, came
+/// to.
+#[derive(Default)]
+pub(super) struct Asked {
+    /// Whether each realm's starts were listed, so a realm that fails
+    /// nothing here no longer fails.
+    pub listed: bool,
+    /// The realms mycelium says are refused now.
+    pub refused: Vec<String>,
+    /// Each thing that couldn't be done, with what it leaves open.
+    pub failed: Vec<Unheld>,
+}
+
+/// Refuses agents' starts again in each realm where mycelium lists them
+/// open while the stop `paused` stands: a realm whose node refused the
+/// hold at the stop, which nothing else asks again, or one let go since.
+/// A realm whose list doesn't say is told and left, since asked all the
+/// same a hold Joel placed before the stop would become the stop's to
+/// let go, and it is listed again in a minute.
+///
+/// Each realm is written into what the stop paused before it is asked,
+/// so a tend cut off part way still has each let go that it may have
+/// refused; one whose node then says it refused nothing is taken out
+/// again, whenever it was written, so a stop or a tend cut off leaves a
+/// refusing realm kept only until the next ask. A resume that comes
+/// first asks that node each minute, which Joel is told.
+///
+/// The realms are asked a minute after the stop and each minute after,
+/// as a resume is tried again, rather than at each look; a stop kept
+/// before it noted when, or noted ahead of a clock since stepped back,
+/// is asked at once. When is noted before anything is asked, so where
+/// the record can't be written nothing is asked, each look, of starts
+/// it couldn't keep. Answers none while the ask waits its minute, or
+/// else the realms mycelium says are refused now and each thing that
+/// couldn't be done, a record that couldn't be written among them, with
+/// what it leaves open and when it is tried again: nothing here fails
+/// the look.
+pub(super) fn hold_starts(
+    plan: &Plan,
+    state: &Path,
+    paused: &mut Value,
+    at: u64,
+    runs: &mut dyn Runs,
+) -> Option<Asked> {
+    let waits = paused["starts_asked"]
+        .as_u64()
+        .is_some_and(|asked| asked <= at && at < asked.saturating_add(RETRY_MS));
+    if plan.mycelium.is_none() || waits {
+        return None;
+    }
+    let id = paused["id"].as_str().unwrap_or_default().to_owned();
+    let mut asked = Asked::default();
+    paused["starts_asked"] = json!(at);
+    if let Err(error) = write_paused(state, &id, paused) {
+        let again = "the note is tried again at each look";
+        asked.failed.push(unasked(&error, again));
+        return Some(asked);
+    }
+    asked.listed = true;
+    let kept = names(paused, "starts");
+    let mut open = Vec::new();
+    for (realm, listed) in reach::open_starts(plan, runs) {
+        match &listed {
+            Ok(_) => open.push((realm, listed)),
+            Err(why) => asked
+                .failed
+                .push(starts_in(&realm, reach::unlisted(&realm, why))),
+        }
+    }
+    if open.is_empty() {
+        return Some(asked);
+    }
+    let with = |kept: &[String], more: &mut dyn Iterator<Item = &String>| {
+        let mut all = kept.to_vec();
+        for realm in more {
+            if !all.contains(realm) {
+                all.push(realm.clone());
+            }
+        }
+        json!(all)
+    };
+    paused["starts"] = with(&kept, &mut open.iter().map(|(realm, _)| realm));
+    if let Err(error) = write_paused(state, &id, paused) {
+        let again = "they are listed again in a minute";
+        asked.failed.push(unasked(&error, again));
+        return Some(asked);
+    }
+    let mut unrefused = Vec::new();
+    let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
+    asked
+        .failed
+        .extend(unrefused.into_iter().map(|(realm, why)| {
+            let told = format!(
+                "{why}; agents may start there through the stop, and they are asked again each \
+             minute"
+            );
+            starts_in(&realm, told)
+        }));
+    // A realm whose node said it refused nothing is forgotten again, as
+    // at the stop, though the stop or a tend cut off had kept it.
+    let held = |realm: &String| refused.iter().any(|(one, _)| one == realm);
+    let still: Vec<String> = kept
+        .into_iter()
+        .filter(|realm| held(realm) || !open.iter().any(|(one, _)| one == realm))
+        .collect();
+    paused["starts"] = with(&still, &mut refused.iter().map(|(realm, _)| realm));
+    if let Err(error) = write_paused(state, &id, paused) {
+        asked.failed.push(Unheld {
+            what: RECORD.to_owned(),
+            why: format!(
+                "couldn't note which agents' starts the stop refused, so its resume lets go \
+                 each it asked: {error}"
+            ),
+        });
+    }
+    asked.refused = refused
+        .into_iter()
+        .filter_map(|(realm, stands)| stands.then_some(realm))
+        .collect();
+    Some(asked)
+}
+
+/// What a failure to write the stop's record is told as being of.
+const RECORD: &str = "record";
+
+/// What agents' work and timers started since the stop are told as being
+/// of where they couldn't be written down.
+pub(super) const WORK: &str = "work";
+/// What agents' work, and then their timers, are told as being of where
+/// systemd couldn't list them.
+const WORK_LISTED: &str = "work's list";
+const TIMERS_LISTED: &str = "timers' list";
+/// What agents' timers are told as being of where systemd couldn't stop
+/// them, and their work where it couldn't freeze it.
+const TIMERS: &str = "timers";
+const FROZEN: &str = "work's freeze";
+
+/// Whether `what` couldn't be held is of agents' work or timers, which
+/// unlike the rest are looked at in every look.
+pub(super) fn each_look(what: &str) -> bool {
+    [WORK, WORK_LISTED, TIMERS_LISTED, TIMERS, FROZEN].contains(&what)
+}
+
+/// What the starts of `realm`, mycelium's own as the empty name, are
+/// told as being of where they couldn't be refused again.
+pub(super) fn starts_of(realm: &str) -> String {
+    if realm.is_empty() {
+        "starts".to_owned()
+    } else {
+        format!("starts in {realm}")
+    }
+}
+
+/// `why` the starts of `realm`, mycelium's own as the empty name,
+/// couldn't be refused again, as what couldn't be held.
+fn starts_in(realm: &str, why: String) -> Unheld {
+    Unheld {
+        what: starts_of(realm),
+        why,
+    }
+}
+
+/// What Joel is told when the stop's record can't be written before
+/// agents' starts are asked refused again, so they aren't, with when it
+/// is tried `again`.
+fn unasked(error: &io::Error, again: &str) -> Unheld {
+    Unheld {
+        what: RECORD.to_owned(),
+        why: format!(
+            "couldn't note that agents' starts are asked refused again, so they aren't \
+             asked: {error}; where they stand open agents may start through the stop, and \
+             {again}"
+        ),
+    }
+}

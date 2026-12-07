@@ -57,19 +57,24 @@ fn producers_are_offered_where_they_free_idle_since_they_last_ran() {
     );
 }
 
+/// The storage is named through a link, and the prunes are offered to
+/// run where it lives, under the name it was given: a pass refuses to
+/// open a link, so they were offered and then failed at every pass.
 #[test]
 fn podmans_prunes_are_offered_where_its_storage_lies() {
     let home = tempfile::tempdir().unwrap();
     let home = real(home.path());
     let storage = dir(&home.join("containers/storage"));
+    let link = home.join("link");
+    std::os::unix::fs::symlink(&storage, &link).unwrap();
     let config = config(&format!(
         r#""podman": {{ "kind": "podman", "command": "/bin/podman", "path": "{}" }}"#,
-        storage.display()
+        link.display()
     ));
     let ran = [("podman".to_owned(), now() - 100.0)].into();
     let found = offers_after(&config, &[], &|_| false, &ran);
     assert_eq!(found.len(), 2);
-    let named = |suffix: &str| PathBuf::from(format!("{}#{suffix}", storage.display()));
+    let named = |suffix: &str| PathBuf::from(format!("{}#{suffix}", link.display()));
     let dangling = find(&found, &named("podman"));
     assert_eq!(dangling.candidate.class, Class::Podman { unused: false });
     assert!(

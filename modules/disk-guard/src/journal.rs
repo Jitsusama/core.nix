@@ -264,23 +264,34 @@ fn path_at(line: &Value, key: &str) -> Option<PathBuf> {
     bytes.map(|bytes| PathBuf::from(OsString::from_vec(bytes)))
 }
 
+/// The lines of a journal's bytes that are text. A byte that isn't UTF-8
+/// costs its own line at most: a line a power cut tore can end inside a
+/// character, and read as UTF-8 or not at all, one such byte cost the
+/// whole journal. A line holding such a byte says nothing, whole or
+/// not: the guard writes none, and read with a replacement character
+/// there it named another folder.
+pub fn lines(bytes: &[u8]) -> impl Iterator<Item = &str> {
+    bytes
+        .split(|byte| *byte == b'\n')
+        .filter_map(|line| std::str::from_utf8(line).ok())
+}
+
 /// How much of the end of each journal file is read for what was last
 /// cleared: thousands of lines, so a guard starting reads a little rather
 /// than the whole of its journal.
 const TAIL: u64 = 1 << 20;
 
 /// The last `most` bytes of a file, from the first whole line in them.
-fn tail(path: &Path, most: u64) -> io::Result<String> {
+fn tail(path: &Path, most: u64) -> io::Result<Vec<u8>> {
     let mut file = fs::File::open(path)?;
     let length = file.metadata()?.len();
     let start = length.saturating_sub(most);
     file.seek(SeekFrom::Start(start))?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
-    let text = String::from_utf8_lossy(&bytes);
-    Ok(match text.find('\n') {
-        Some(end) if start > 0 => text[end + 1..].to_owned(),
-        _ => text.into_owned(),
+    Ok(match bytes.iter().position(|byte| *byte == b'\n') {
+        Some(end) if start > 0 => bytes.split_off(end + 1),
+        _ => bytes,
     })
 }
 
@@ -387,10 +398,13 @@ impl Journal {
         for file in [journal.earlier(), journal.path.clone()] {
             // A journal that can't be read remembers nothing, and the
             // guard goes on: it's only for the status file's list.
-            let Ok(text) = tail(&file, TAIL) else {
+            let Ok(bytes) = tail(&file, TAIL) else {
                 continue;
             };
-            for line in text.lines() {
+            // Through the one reader of a journal's lines: read with a
+            // replacement character, a line holding a byte that isn't
+            // UTF-8 told the status of a folder cleared that never was.
+            for line in lines(&bytes) {
                 if let Some(cleared) = serde_json::from_str::<Value>(line)
                     .ok()
                     .as_ref()
@@ -421,22 +435,14 @@ impl Journal {
     pub fn unfinished(&self) -> io::Result<Vec<(PathBuf, PathBuf)>> {
         let mut begun: Vec<(PathBuf, PathBuf)> = Vec::new();
         for path in [self.earlier(), self.path.clone()] {
-            // A byte that isn't UTF-8 costs its own line at most: a line a
-            // power cut tore can end inside a character, and read as UTF-8
-            // or not at all, one such byte left everything moved aside
-            // where it stood.
+            // Read as text or not at all, one byte that isn't UTF-8 left
+            // everything moved aside where it stood.
             let bytes = match fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(error),
             };
-            for line in bytes.split(|byte| *byte == b'\n') {
-                // A line holding such a byte says nothing, whole or not:
-                // the guard writes none, and read with a replacement
-                // character there it began or ended another folder's.
-                let Ok(line) = std::str::from_utf8(line) else {
-                    continue;
-                };
+            for line in lines(&bytes) {
                 // A line cut short by the crash says nothing.
                 let Ok(line) = serde_json::from_str::<Value>(line) else {
                     continue;

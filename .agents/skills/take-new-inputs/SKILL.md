@@ -64,9 +64,12 @@ judgement, which is why this is a skill and not a script.
      is a fault.
    - When this branch is dropped, move mycelium's lock back to core's
      nixpkgs through its gate, or every later mycelium lock in core fails
-     the check. When the net reverts its merge, the revert restores both
-     locks; move mycelium's back only once the move is dropped, rather
-     than for a revert that lands again.
+     the check. The net reverts nothing: it tells whoever merged the
+     break, and holds switches where its search settled on that merge
+     and the machine doesn't run it yet.
+     When that merge is reverted, the revert
+     restores both locks; move mycelium's back only once the move is
+     dropped, rather than for a revert that lands again.
 
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
@@ -150,8 +153,11 @@ there what fails, as step 2 says. There's no way past it, and the check
 refuses a mycelium handed any nixpkgs but core's, as a dropped follows
 hands it: any way past would ship either a mycelium no gate built on the
 new nixpkgs, or one on the old nixpkgs, which may lack the fix. The bump
-carries every mycelium change on main since core last locked it, so a VM
-test one of them breaks has the net revert the fix with it. Land the lock
+carries every mycelium change on main since core last locked it, so where
+one of them breaks a VM test the net tells whoever merged the bump, and
+holds switches where its search settled on the bump and the machine
+doesn't run it yet; a revert of it takes the fix out too.
+Land the lock
 move on mycelium's main as a commit of its own, before any queued work.
 A move of nixpkgs runs every VM test `merge-net needs` names before the
 merge, mycelium's among them, since lock-after.txt lets a lock move put

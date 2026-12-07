@@ -33,7 +33,9 @@ use std::time::{Duration, Instant};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
 use portal::cells;
+use portal::chords;
 use portal::finder;
+use portal::keys;
 use portal::node::{self, Named};
 use portal::reach::Reach;
 use portal::theme::Theme;
@@ -259,6 +261,7 @@ fn open(
         reach,
         came,
         shut,
+        leaves: chords::leaving(keys::tells_shift_escape(context.environment.var("TERM"))),
     };
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);

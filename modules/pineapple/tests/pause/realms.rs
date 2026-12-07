@@ -37,7 +37,8 @@ pub(super) enum Read {
 /// with how this machine reads it and how the script another machine
 /// runs does, so one answer is given to both readings and a row where
 /// they part says so. As a list of starts, each reads as already refused
-/// where it reads here or there as standing, and as open otherwise.
+/// where it reads here or there as standing, and otherwise as open or as
+/// not saying, which [`MIDDLE_OPEN`] is read as by turns.
 pub(super) const READ: &[(&str, &str, Read, Read)] = &[
     ("printed", AS_PRINTED, Read::Stand, Read::Stand),
     (
@@ -87,13 +88,26 @@ pub(super) const READ: &[(&str, &str, Read, Read)] = &[
         Read::Stand,
         Read::Untold,
     ),
-    // And the one parting that reads a hold there where none is said:
-    // something after `Starts` in `Ok` that ends with a `stopped`, which
-    // sh can't tell from the end of `Starts`. mycelium prints `Starts`
-    // alone in its `Ok`, so it takes a wire that changed to meet it.
+    // And the partings that read a hold there where none is said:
+    // anything after `Starts`, in `Ok` or beside it, whose last object
+    // ends with a `stopped`, which sh can't tell from the end of
+    // `Starts`. mycelium prints `Starts` alone in its `Ok`, and nothing
+    // after it, so it takes a wire that changed to meet either.
     (
         "after-starts",
         r#"{"Ok":{"Starts":{},"Other":{"at":1,"stopped":true}}}"#,
+        Read::Untold,
+        Read::Stand,
+    ),
+    (
+        "after-ok",
+        r#"{"Ok":{"Starts":{}},"Other":{"Deep":{"at":1,"stopped":true}}}"#,
+        Read::Untold,
+        Read::Stand,
+    ),
+    (
+        "after-open",
+        r#"{"Ok":{"Starts":{"stopped":false}},"Other":{"Deep":{"at":1,"stopped":true}}}"#,
         Read::Untold,
         Read::Stand,
     ),
@@ -145,6 +159,13 @@ pub(super) const READ: &[(&str, &str, Read, Read)] = &[
     ),
 ];
 
+/// A list that says agents' starts stand open with `stopped` between two
+/// other things: read as open here and as not saying there, so a hold
+/// the node refuses after it has the list asked once more here and is
+/// forgotten unasked there, each telling it its own way. Both forget the
+/// hold, and mycelium doesn't print the shape.
+pub(super) const MIDDLE_OPEN: &str = r#"{"Ok":{"Starts":{"at":1,"stopped":false,"newest":[]}}}"#;
+
 impl Machine {
     /// What the realm `reads` answers the next ask of `act` on its
     /// starts, where the case said: each answer in turn, the last to
@@ -194,14 +215,13 @@ pub(super) fn answers(machine: &mut Machine, words: &[&str]) -> String {
         }
         // A node whose hold lands before it fails to answer with it.
         ["starts", "stop", "--realm", "lands"] => {
-            machine.landed = true;
+            machine.held.insert("lands".to_owned());
             r#"{"Err":"the newest starts couldn't be read"}"#.to_owned()
         }
-        ["starts", "resume", "--realm", "lands"] => {
-            machine.landed = false;
-            starts_stand(false)
+        // A node that refuses a hold until it takes one.
+        ["starts", "stop", "--realm", "late"] if !machine.late_takes => {
+            r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#.to_owned()
         }
-        ["starts", "list", "--realm", "lands"] => starts_stand(machine.landed),
         ["sessions", "--realm", "personal"] => r#"{"Ok":{"Sessions":[
                 {"id":"p1","machine":"builder","state":"idle"},
                 {"id":"p2","machine":"here","state":"ended"}]}}"#
@@ -212,12 +232,17 @@ pub(super) fn answers(machine: &mut Machine, words: &[&str]) -> String {
                 {"id":"c","machine":"here","state":"ended"},
                 {"id":"d","machine":"mac","state":"idle"}]}}"#
             .to_owned(),
-        // The node answers each act with how the starts now stand.
-        ["starts", act @ ("list" | "stop" | "resume"), ..] => starts_stand(if *act == "list" {
-            machine.starts_stopped
-        } else {
-            *act == "stop"
-        }),
+        // The node answers each act with how the starts now stand, a hold
+        // Joel placed before the stop standing whatever is asked.
+        ["starts", act @ ("list" | "stop" | "resume"), realm @ ..] => {
+            let realm = realm.last().copied().unwrap_or_default().to_owned();
+            match *act {
+                "stop" => machine.held.insert(realm.clone()),
+                "resume" => machine.held.remove(&realm),
+                _ => false,
+            };
+            starts_stand(machine.starts_stopped || machine.held.contains(&realm))
+        }
         _ => String::new(),
     }
 }

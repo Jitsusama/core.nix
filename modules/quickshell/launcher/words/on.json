@@ -385,6 +385,7 @@
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
         "anHour": "for an hour",
+        "untilAnew": "until it asks again",
         "recommended": "recommended",
         "answered": "answered {label}",
         "nobody": "nobody's watching this",
@@ -887,7 +888,9 @@
       "in": "on",
       "name": "Put It Off",
       "verb": "later",
-      "glyph": "queued"
+      "glyph": "queued",
+      "act": "ending",
+      "ends": "put off"
     },
     {
       "id": "verb:on:layer:release",
