@@ -14,12 +14,16 @@
 //! So they are counted, and one line says how many and why: at the
 //! link's first keep after any is left out, then at a keep once
 //! [`SAID_EVERY`] has passed since the last line, and as the link
-//! ends, however it ends. The first waits for a keep since a link
+//! ends, left or dropped: every end but a node killed outright,
+//! whose links' counts since their last lines are lost, all of them
+//! where it falls inside a link's first minute. The first waits for
+//! a keep since a link
 //! made again meets its most a few sessions a pass, as the links
 //! beside it come back: a line at the first pass counted a handful
 //! and the rest waited ten minutes. A session is counted once for as
 //! long as its link stands, as it was said once, so each line after
-//! a link's first says how many more.
+//! a link's first says how many more: a link's lines add up to the
+//! sessions it ever left out, not to those its other end lacks now.
 
 use std::collections::BTreeMap;
 
@@ -27,8 +31,12 @@ use tokio::time::Instant;
 
 use super::set_aside::SAID_EVERY;
 
-/// How many causes one line counts apart: a cause names a machine,
-/// and no more machines are told of over a link than this.
+/// How many causes one line counts apart. A cause is a cap's own
+/// words, most of them with a machine's name, and few machines are
+/// at their most of one link at once, so this only bounds what a
+/// link holds between two lines: past these a session is counted
+/// with no cause, and the line says the rest are of more causes than
+/// it counted.
 const WHYS_COUNTED: usize = super::stubs::MOST;
 
 /// How many causes a line says, those of the most sessions first.
@@ -75,8 +83,10 @@ impl Gathered {
     /// What the log says of those gathered as the link ends, however
     /// lately a line was said, and then none is gathered: nothing
     /// where none was. It says how many more where the link said a
-    /// line before. It reads no clock, so a link dropped off its
-    /// runtime says it too.
+    /// line before, and of how many causes the rest past those named
+    /// are, or of more than it counted apart where some went
+    /// uncounted: how many causes those were of nothing kept. It
+    /// reads no clock, so a link dropped off its runtime says it too.
     pub(super) fn left(&mut self, other: &str) -> Option<String> {
         let whys = std::mem::take(&mut self.whys);
         let uncounted = std::mem::take(&mut self.uncounted);
@@ -85,16 +95,21 @@ impl Gathered {
             return None;
         }
         let mut most: Vec<(&String, &usize)> = whys.iter().collect();
-        most.sort_by(|(a, left), (b, other)| other.cmp(left).then(a.cmp(b)));
+        most.sort_by(|(a, mine), (b, theirs)| theirs.cmp(mine).then(a.cmp(b)));
         let mut said: Vec<String> = (most.iter().take(WHYS_SAID))
             .map(|(why, left)| format!("{left} as {}", crate::declared::controls_escaped(why)))
             .collect();
         let rest = most.iter().skip(WHYS_SAID);
         let more = rest.map(|(_, left)| **left).sum::<usize>() + uncounted;
         if more > 0 {
-            let others = most.len().saturating_sub(WHYS_SAID) + usize::from(uncounted > 0);
-            let causes = if others == 1 { "cause" } else { "causes" };
-            said.push(format!("and {more} for {others} other {causes}"));
+            let others = most.len().saturating_sub(WHYS_SAID);
+            said.push(if uncounted > 0 {
+                format!("and {more} for more than {others} other causes")
+            } else if others == 1 {
+                format!("and {more} for 1 other cause")
+            } else {
+                format!("and {more} for {others} other causes")
+            });
         }
         let sessions = if count == 1 { "session" } else { "sessions" };
         let since = if self.said.is_some() { " more" } else { "" };
