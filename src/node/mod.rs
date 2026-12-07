@@ -4616,6 +4616,14 @@ enum FoundSaid {
     Fault(String),
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many asks this thread has answered in [`Shared::answer`],
+    /// for the test that holds asks that only read apart from the
+    /// node's thread.
+    static ANSWERED_HERE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// What the node's loop and every client share.
 #[derive(Clone)]
 struct Shared<S> {
@@ -9826,6 +9834,8 @@ impl<S: Store> Shared<S> {
     }
 
     fn answer(&self, request: Request) -> Reply {
+        #[cfg(test)]
+        ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
         match request {
             Request::Sessions => Ok(Response::Sessions(self.lock().state.sessions())),
             Request::Machine => Ok(Response::Machine(Box::new(self.measure()))),
@@ -38932,6 +38942,44 @@ exec sleep 30 >/dev/null 2>&1
                 assert!(!shared.handed.lends(), "so skiff lends nothing of it");
             }
         }
+    }
+
+    // Building the machines' answer and writing it as JSON took two
+    // fifths of the one thread every link's hearing and sending
+    // shares, where some seventy machines link.
+    #[tokio::test]
+    async fn an_ask_that_only_reads_is_answered_apart_from_the_nodes_thread() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let (ours, theirs) = UnixStream::pair().expect("a pair of sockets");
+        let (reading, mut writing) = ours.into_split();
+        let mut said = BufReader::new(reading).lines();
+        let asking = async move {
+            let reads = [
+                Request::Machines,
+                Request::Machine,
+                Request::Sessions,
+                Request::Messages {
+                    groups: Pattern::new("peer.*").expect("a valid pattern"),
+                    limit: 10,
+                },
+            ];
+            for request in reads {
+                write(&mut writing, &request).await.expect("asked");
+                let line = said.next_line().await.expect("an answer read");
+                let answer: Option<Answer> = line.and_then(|line| serde_json::from_str(&line).ok());
+                assert!(matches!(answer, Some(Answer::Ok(_))), "{answer:?}");
+            }
+            let apart = ANSWERED_HERE.get();
+            // One not named as only reading is answered where it was.
+            write(&mut writing, &Request::Flows).await.expect("asked");
+            let line = said.next_line().await.expect("an answer read");
+            assert!(line.is_some_and(|line| line.contains("Flows")), "its flows");
+            (apart, ANSWERED_HERE.get())
+        };
+        let ((apart, after), ()) = tokio::join!(asking, serve(theirs, shared));
+        assert_eq!(apart, 0, "none on the thread every link shares");
+        assert_eq!(after, 1, "and another ask is answered there");
     }
 
     /// What `lent_here` makes of `answers`, this machine's own lend ending
