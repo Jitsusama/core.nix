@@ -7887,12 +7887,16 @@ forty at most, since it is a session's word shown to people; where
 the end is no time, isn't ahead of the node's clock, or is over a
 day ahead, the most such a queue lends its room for; and where the
 part is named twice or a list. The end is said as the node writes a
-time, whatever offset it was written by. A queue that lends its room
-turns every other run away until then and says every core as held
-in `cores`, so a run that names `cores` is placed elsewhere by those
-and nothing reads `lent` to place by: it says whom to ask for the
-room. Its `store_main_age` is how old, in seconds, the newest commit
-of the main line is that the room's store of sources holds, read
+time, whatever offset it was written by. A node holds a `lent` it
+hears from another node to the same name and to an end that is a
+time, said again as it writes one, and passes on none otherwise; it
+doesn't hold that end to its own clock, since the fact is as old as
+its room's word. A queue that lends its room turns every other run
+away until then and says every core as held in `cores`, so a run
+that names `cores` is placed elsewhere by those and nothing reads
+`lent` to place by: it says whom to ask for the room. Its
+`store_main_age` is how old, in seconds, the newest commit of the
+main line is that the room's store of sources holds, read
 from the record's `storeMainAge`: a tree cut from a store long
 behind waits on all that came since, so whoever seats work on a
 room reads it first. It is said as written and judged by nothing

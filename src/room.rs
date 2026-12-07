@@ -123,7 +123,11 @@ pub struct Room {
     /// [`Room::in_hand`] is. Such a queue turns every other run away
     /// until then and says every core as held, so a run that names
     /// cores is placed elsewhere by those; this says whom to ask.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lent_heard"
+    )]
     pub lent: Option<Lent>,
     /// How old, in seconds, the newest commit of the main line is that
     /// the room's store of sources holds, as its harness's record says
@@ -145,6 +149,50 @@ pub struct Lent {
     pub to: String,
     /// When the borrowing ends, as an RFC 3339 time.
     pub until: String,
+}
+
+impl Lent {
+    /// The borrowing that `to` and `until` say and the second it ends
+    /// at, where the name is plain letters, digits, `.`, `_` and `-`
+    /// from a letter or digit on, [`BORROWER_AT_MOST`] at most, and
+    /// the end is a time: none otherwise. The one place a borrowing is
+    /// made, whether read from a queue's record or heard from another
+    /// node, since its name is a session's word shown to people. The
+    /// end is said as this node writes a time, whatever offset it was
+    /// written by.
+    fn formed(to: String, until: &str) -> Option<(Self, i64)> {
+        let plain =
+            |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '.' | '_' | '-');
+        let named = to.len() <= BORROWER_AT_MOST
+            && to.starts_with(|first: char| first.is_ascii_alphanumeric())
+            && to.chars().all(plain);
+        let ends = until.parse::<jiff::Timestamp>().ok()?;
+        named.then(|| {
+            let until = ends.to_string();
+            (Self { to, until }, ends.as_second())
+        })
+    }
+}
+
+/// A room's `lent` as another node said it: none where what it names
+/// isn't a borrowing's form, as [`Lent::formed`] holds it, so no node
+/// passes on a name or an end that no queue's record could have said.
+/// The end isn't held to this node's clock: the fact is as old as its
+/// room's word, and only the node that reads the record judges it
+/// standing.
+fn lent_heard<'de, D>(heard: D) -> Result<Option<Lent>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    struct Heard {
+        to: String,
+        until: String,
+    }
+    let heard = Option::<Heard>::deserialize(heard)?;
+    Ok(heard
+        .and_then(|Heard { to, until }| Lent::formed(to, &until))
+        .map(|(lent, _)| lent))
 }
 
 /// The heavy runs a queue has in hand, as its harness's record says
@@ -417,16 +465,9 @@ fn lent(record: &[u8], now: i64) -> Option<Lent> {
         until: String,
     }
     let Written { to, until } = room_part!(record, "lent")?;
-    let plain = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '.' | '_' | '-');
-    let named = to.len() <= BORROWER_AT_MOST
-        && to.starts_with(|first: char| first.is_ascii_alphanumeric())
-        && to.chars().all(plain);
-    let ends = until.parse::<jiff::Timestamp>().ok()?;
-    let ahead = ends.as_second().saturating_sub(now);
-    (named && ahead > 0 && ahead <= LENT_AT_MOST).then(|| Lent {
-        to,
-        until: ends.to_string(),
-    })
+    let (lent, ends) = Lent::formed(to, &until)?;
+    let ahead = ends.saturating_sub(now);
+    (ahead > 0 && ahead <= LENT_AT_MOST).then_some(lent)
 }
 
 /// How old the newest main is that the room's store holds, in seconds,
