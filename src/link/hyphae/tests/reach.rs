@@ -370,6 +370,33 @@ fn saying_node(socket: &Path, document: Value) -> mpsc::UnboundedReceiver<Reques
     })
 }
 
+// Our council 000103: an answer of a kind from a later build is read
+// as one this build doesn't know. Written on as that, it would end the
+// link of an end from before that reading, where the same answer was
+// refused in words before. It crosses to no end, under any name.
+#[tokio::test]
+async fn an_answer_of_a_kind_this_build_doesnt_know_crosses_to_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let later = dir.path().join("later.sock");
+    let _asks = saying_node(&later, json!({"Cells": {"cells": []}}));
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    for document in [PLAN, "open"] {
+        ask(
+            &answering,
+            Ok((later.as_path(), &places)),
+            (GIVEN, Some(document), "5e551011"),
+            &replies,
+        );
+        assert_eq!(
+            next(&mut answers).await,
+            Err("skiff's node answered what skiff's link is too old to read".to_owned()),
+            "a later kind crosses for no name: {document}"
+        );
+    }
+}
+
 /// What skiff's link refuses its node's answer to a view's word with
 /// where that is no view: in words that send nobody to ask again, since
 /// no second ask mends a node's build (our council 000102).

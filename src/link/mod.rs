@@ -38549,8 +38549,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let given = "QEST-20261124-SKIFF1";
         // What skiff answers tern, whose end says `hello`, for a view
-        // of the quest it was given, and what skiff's node heard.
-        let answered_to = |name: &str, hello: Hello| {
+        // of the quest it was given and then for `after`, and what
+        // skiff's node heard first.
+        let answered_to = |name: &str, hello: Hello, after: Vec<Frame>| {
             let kept = dir.path().join(name);
             let here = quests_given_to_tern(&kept, &[given]);
             let starting = steering(&kept);
@@ -38574,17 +38575,22 @@ mod tests {
             let (far_reading, mut far_writing) = tokio::io::split(far);
             let mut frames = tern_opens_taking(true);
             frames[0] = Frame::Hello(hello);
-            frames.extend([view_asked(1, given), quest_asked(2, given)]);
+            frames.push(view_asked(1, given));
+            let asked = [1, 2][..=after.len()].to_vec();
+            frames.extend(after);
             async move {
                 says(&mut far_writing, &frames).await;
                 let mut lines = BufReader::new(far_reading).lines();
-                let mut answers = started_for(&mut lines, &[1, 2]).await;
-                let first = asks.recv().await.expect("skiff's node is asked");
-                (answers.remove(&1), first)
+                let mut answers = started_for(&mut lines, &asked).await;
+                let first = tokio::time::timeout(PATIENCE, asks.recv()).await;
+                let first = first.expect("skiff's node is asked in time");
+                (answers.remove(&1), first.expect("skiff's node is asked"))
             }
         };
 
-        let (answer, heard) = answered_to("older", before_views(realm("tern").hello())).await;
+        // The ask that follows shows the node was never asked the view.
+        let older = before_views(realm("tern").hello());
+        let (answer, heard) = answered_to("older", older, vec![quest_asked(2, given)]).await;
         assert_eq!(
             answer,
             Some(Err(
@@ -38597,7 +38603,7 @@ mod tests {
             "and skiff's node hears only the ask that followed it: {heard:?}"
         );
 
-        let (answer, heard) = answered_to("newer", realm("tern").hello()).await;
+        let (answer, heard) = answered_to("newer", realm("tern").hello(), Vec::new()).await;
         assert!(
             matches!(&heard, crate::wire::Request::Hypha { document: Some(name), .. } if name == "open"),
             "an end that said so has its view asked of skiff's node: {heard:?}"

@@ -1606,6 +1606,9 @@ mod tests {
             serde_json::json!({"Said": "what it says"}),
             serde_json::json!({"Kept": "Home"}),
             serde_json::json!({"Kept": "a later reason"}),
+            serde_json::json!({"Open": {
+                "summary": null, "documents": [], "holders": [], "home": false, "more": false,
+            }}),
         ] {
             let read = answered(known.clone()).map_err(|error| error.to_string());
             let kind = known.as_object().and_then(|kind| kind.keys().next());
