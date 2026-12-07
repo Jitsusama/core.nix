@@ -30000,7 +30000,9 @@ esac
                 .is_err_and(|why| why.starts_with("OSPHT4 started")),
             "WCJQSG's carry asked by OSPHT4's cell counts toward it: {asked:?}"
         );
-        let newest = booked(socket).await;
+        // Read from the book's file: the starts listed reach back
+        // less far than the second cell's hour since.
+        let newest = written(&socket);
         let carried: Vec<_> = newest
             .iter()
             .filter_map(|kept| kept["carried"].as_str())
@@ -34550,11 +34552,12 @@ esac
         let at = jiff::Timestamp::now().as_millisecond();
         // The most the book may hold past its bound and one, and its
         // bound of newer ones: each the person's, within the day.
-        let most = 8 * 2048;
+        let most = starts::PAST_MOST;
         let mut lines = String::new();
-        for one in 0..=most + 2048 {
+        for one in 0..=most + starts::KEPT_MOST {
             let held = format!("h-{one}");
-            let since = json!({"at": at - 3_600_000 + i64::from(one), "by": "Person",
+            let since = at - 3_600_000 + i64::try_from(one).expect("few");
+            let since = json!({"at": since, "by": "Person",
                                "machine": "skiff", "held": held});
             lines.push_str(&since.to_string());
             lines.push('\n');
@@ -40685,7 +40688,11 @@ esac
             panic!("the person stops agents' starts");
         };
         assert!(stopped);
-        assert_eq!(newest.len(), starts::CELL_AN_HOUR + 2);
+        assert_eq!(
+            newest.len(),
+            STARTS_LISTED.min(starts::CELL_AN_HOUR + 2),
+            "the newest it lists, which a cell's hour passes"
+        );
         asks_below(&socket, P7001);
         assert_eq!(
             ask(socket.clone(), start()).await,
@@ -40822,12 +40829,12 @@ esac
             assert_eq!(
                 ask(socket.clone(), start(&["pi"], here())).await,
                 Err("skiff's node starts no sessions".to_owned()),
-                "the wave left the cell its eight"
+                "the wave left the cell its hour"
             );
         }
-        let newest = booked(socket).await;
-        // The newest before the last, since the starts listed reach back
-        // only so far, and the wave is longer.
+        // Read from the book's file, since the starts listed reach back
+        // only so far, and the cell's hour since the wave is longer.
+        let newest = written(&socket);
         let before_last = wave.len() - 2;
         let earlier = newest
             .iter()
@@ -40852,6 +40859,17 @@ esac
             wave[before_last].as_str(),
             "it reopens its session"
         );
+    }
+
+    /// Every start the node on `socket` wrote down, newest last, as its
+    /// book's file holds them: the person's list reaches back only
+    /// [`STARTS_LISTED`], which one cell's hour passes.
+    fn written(socket: &Path) -> Vec<Value> {
+        fs::read_to_string(socket.with_file_name("starts.jsonl"))
+            .expect("every start is written down")
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a start as the book writes it"))
+            .collect()
     }
 
     /// The starts the node on `socket` keeps, newest last, as the person
@@ -41471,14 +41489,15 @@ esac
             .mode(0o700)
             .create(socket.parent().expect("its folder"))
             .expect("made");
-        // WCJQSG's eight in the hour, the oldest leaving it in fifteen
+        // The cell's whole hour of starts, the oldest leaving it in fifteen
         // seconds, time enough to start a node on a loaded builder, and the
-        // next two minutes after.
+        // rest within the two minutes after, the newest first.
         let leaves = jiff::Timestamp::now().as_millisecond() - 3_600_000 + 15_000;
         let room = leaves + 3_600_000;
         let mut book = (0..starts::CELL_AN_HOUR)
             .map(|one| {
-                let at = leaves + i64::try_from(one).expect("few") * 120_000;
+                let at = leaves + i64::try_from(one).expect("few").min(1) * 120_000
+                    - i64::try_from(one).expect("few");
                 json!({"at": at, "by": {"Agent": "fence"}, "started_by": "WCJQSG"}).to_string()
             })
             .collect::<Vec<_>>()
@@ -52171,13 +52190,14 @@ exec sleep 30 >/dev/null 2>&1
             Processes::Folder("/nowhere/proc".into()).unattended(),
         ] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            // Agents' eight of the hour, the oldest leaving it in half a
-            // minute and the next two minutes after, so a start that
-            // waited would go through.
+            // Agents' whole hour of starts, the oldest leaving it in half
+            // a minute and the rest within the two minutes after, so a
+            // start that waited would go through.
             let leaves = jiff::Timestamp::now().as_millisecond() - 3_600_000 + 30_000;
             let book: String = (0..starts::CELL_AN_HOUR)
                 .map(|one| {
-                    let at = leaves + i64::try_from(one).expect("few") * 120_000;
+                    let at = leaves + i64::try_from(one).expect("few").min(1) * 120_000
+                        - i64::try_from(one).expect("few");
                     json!({"at": at, "by": {"Agent": "fence"}}).to_string() + "\n"
                 })
                 .collect();

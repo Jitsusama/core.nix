@@ -3,8 +3,8 @@
 
 use super::*;
 
-/// The most starts held past the bound: eight bounds' worth.
-const MOST: usize = 8 * KEPT_MOST;
+/// The most starts held past the bound.
+const MOST: usize = crate::node::starts::lives::PAST_MOST;
 
 /// A book read back from a file of the most starts it may hold past
 /// its bound and one, and a bound of newer ones: each the person's,
