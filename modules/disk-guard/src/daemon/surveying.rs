@@ -411,7 +411,13 @@ impl Guard {
     /// keep on its folder, and over one inside it. One that says its
     /// command leaves its folder's files alone is held by no keep: a
     /// Mac's snapshot thinning names the whole disk, which holds every
-    /// keep.
+    /// keep. podman's prunes take images and build cache and never a
+    /// volume, so a keep inside its storage's `volumes` holds neither: a
+    /// database's volume is the likeliest keep there.
+    ///
+    /// The commands held are kept as `held`, by name with which keep,
+    /// the first by name that holds each, for the daemon's own surveys
+    /// to say; a plan's survey says nothing.
     fn hold_kept(&mut self, offers: &mut Vec<Offer>) -> io::Result<()> {
         let keeps =
             crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
@@ -423,7 +429,12 @@ impl Guard {
                 _ => (&offer.candidate.path, None),
             };
             let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-            let Some(kept) = crate::keeps::touching(&keeps, &resolved) else {
+            let volumes = command
+                .filter(|source| self.config.prunes_images(source))
+                .map(|_| resolved.join("volumes"));
+            let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
+            let Some(kept) = crate::keeps::touching(&keeps, &resolved).find(|kept| !left(kept))
+            else {
                 return true;
             };
             if let Some(source) = command {
@@ -431,24 +442,31 @@ impl Guard {
             }
             false
         });
-        self.say_held(offers, held);
+        self.held = held;
         Ok(())
     }
 
-    /// Says each command a keep held off this survey, by the name its
-    /// offer goes by with which keep, when that isn't what was last said
-    /// of it, and keeps it as `unrun_why`: a whole survey held a command
-    /// off without a word, and a producer run only from a filling band,
-    /// or podman, is heard by no other. One among `offers` is held no
-    /// longer, so what was said of it goes, and its rest with it.
-    fn say_held(&mut self, offers: &[Offer], held: Vec<(String, String)>) {
+    /// Drops what was said of each command among `offers`, and its rest
+    /// with it: one a survey offers is held no longer, whether or not a
+    /// pass runs it.
+    pub(super) fn forget_offered(&mut self, offers: &[Offer]) {
         for offer in offers {
             if let Action::Run { source, .. } = &offer.action {
                 self.memory.unrun.remove(source);
                 self.memory.unrun_why.remove(source);
             }
         }
-        for (source, why) in held {
+    }
+
+    /// Says each command a keep held off the whole survey that offered
+    /// `offers`, by the name its offer goes by with which keep, when
+    /// that isn't what was last said of it, and keeps it as `unrun_why`:
+    /// a whole survey held a command off without a word, and a producer
+    /// run only from a band, or podman, is heard by no other. It isn't
+    /// rested, no look hearing it.
+    pub(super) fn say_held(&mut self, offers: &[Offer]) {
+        self.forget_offered(offers);
+        for (source, why) in std::mem::take(&mut self.held) {
             if self.memory.unrun_why.get(&source) == Some(&why) {
                 continue;
             }

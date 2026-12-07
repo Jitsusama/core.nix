@@ -151,20 +151,13 @@ pub fn kept_over<'a>(keeps: &'a Keeps, path: &Path) -> Option<(&'a Path, &'a Kee
         .map(|(kept, keep)| (kept.as_path(), keep))
 }
 
-/// Whether clearing `path` would take anything kept: it lies in a kept
-/// folder, or holds one.
-pub fn touches(keeps: &Keeps, path: &Path) -> bool {
-    touching(keeps, path).is_some()
-}
-
-/// The folder kept that clearing `path` would take from: the nearest
-/// holding it, or else the first it holds, so what holds a clear off can
-/// be named.
-pub fn touching<'a>(keeps: &'a Keeps, path: &Path) -> Option<&'a Path> {
-    kept_over(keeps, path).map(|(kept, _)| kept).or_else(|| {
-        keeps
-            .keys()
-            .find(|kept| kept.starts_with(path))
-            .map(PathBuf::as_path)
-    })
+/// The folders kept that clearing `path` would take from, in the order
+/// of their names: each it lies in, and each it holds. What holds a
+/// clear off can so be named, and a command that leaves some of its
+/// folder alone asked of the rest.
+pub fn touching<'a>(keeps: &'a Keeps, path: &'a Path) -> impl Iterator<Item = &'a Path> {
+    keeps
+        .keys()
+        .map(PathBuf::as_path)
+        .filter(move |kept| path.starts_with(kept) || kept.starts_with(path))
 }

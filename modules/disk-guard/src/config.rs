@@ -230,7 +230,9 @@ pub enum Source {
     /// A producer's own collection, run from a band or on a schedule.
     Producer {
         command: Vec<String>,
-        /// Where it frees space, whose filesystem's passes run it.
+        /// Where it frees space, whose filesystem's passes run it, and
+        /// what a keep holds it by: one on, around or inside this folder
+        /// holds its command off, unless it sets `leaves_files`.
         path: PathBuf,
         #[serde(default)]
         every: Option<Span>,
@@ -743,12 +745,18 @@ impl Config {
     }
 
     /// Whether a command of this configuration's goes by `name`: a
-    /// producer's, or one of podman's two prunes, the second named for
-    /// its source with `:unused` after it.
+    /// producer's, or one of podman's two prunes.
     pub fn names_command(&self, name: &str) -> bool {
+        matches!(self.sources.get(name), Some(Source::Producer { .. })) || self.prunes_images(name)
+    }
+
+    /// Whether `name` is one of podman's two prunes, the second named
+    /// for its source with `:unused` after it: they take images and
+    /// build cache, and never a volume.
+    pub fn prunes_images(&self, name: &str) -> bool {
         let podman = name.strip_suffix(":unused").unwrap_or(name);
-        matches!(self.sources.get(name), Some(Source::Producer { .. }))
-            || matches!(self.sources.get(podman), Some(Source::Podman { .. }))
+        !matches!(self.sources.get(name), Some(Source::Producer { .. }))
+            && matches!(self.sources.get(podman), Some(Source::Podman { .. }))
     }
 
     pub fn parse(text: &str) -> Result<Config, String> {

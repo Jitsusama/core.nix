@@ -144,51 +144,38 @@ impl Guard {
         // the survey ends: a pass may run the others' commands for
         // minutes, and a folder gone at the survey and back by then read
         // as kept.
-        let produced = self.unoffered(&names, &offers).and_then(|unoffered| {
-            self.rest_unoffered(tick, unoffered);
-            self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan)
-        });
+        self.forget_offered(&offers);
+        let unoffered = self.unoffered(&names, &offers);
+        self.rest_unoffered(tick, unoffered);
+        let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
         // One that offered nothing ran no pass to end the telling.
         self.end_survey(tick, "producers", surveyed);
         produced.map(|()| true)
     }
 
     /// Each of `names` its survey offered nothing among `offers`, with
-    /// why (`crate::survey::unoffered`). The keeps are read again only
-    /// when there is one, and none is said to hold one whose command
-    /// leaves its folder's files alone.
-    fn unoffered(&self, names: &[String], offers: &[Offer]) -> io::Result<Vec<(String, String)>> {
+    /// why: the keep the survey held it by, or else what its folder
+    /// says as it stands (`crate::survey::unoffered`).
+    fn unoffered(&mut self, names: &[String], offers: &[Offer]) -> Vec<(String, String)> {
         let offered = |name: &String| {
             offers.iter().any(|offer| match &offer.action {
                 Action::Run { source, .. } => source == name,
                 _ => false,
             })
         };
-        let unoffered: Vec<(&String, &Path)> = names
+        let held: std::collections::BTreeMap<String, String> =
+            std::mem::take(&mut self.held).into_iter().collect();
+        names
             .iter()
             .filter(|name| !offered(name))
             .filter_map(|name| match self.config.sources.get(name) {
-                Some(Source::Producer { path, .. }) => Some((name, path.as_path())),
+                Some(Source::Producer { path, .. }) => {
+                    let folder = || crate::survey::unoffered(path);
+                    Some((name.clone(), held.get(name).cloned().unwrap_or_else(folder)))
+                }
                 _ => None,
             })
-            .collect();
-        if unoffered.is_empty() {
-            return Ok(Vec::new());
-        }
-        let keeps = crate::keeps::load(self.state())?;
-        let keeps = crate::keeps::with_declared(keeps, &self.config.keep, 0.0);
-        let none = crate::keeps::Keeps::new();
-        Ok(unoffered
-            .into_iter()
-            .map(|(name, path)| {
-                let keeps = if self.config.leaves_files(name) {
-                    &none
-                } else {
-                    &keeps
-                };
-                (name.clone(), crate::survey::unoffered(path, keeps))
-            })
-            .collect())
+            .collect()
     }
 
     /// Rests each producer its survey offered nothing, by name with why,

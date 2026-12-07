@@ -58,10 +58,13 @@ pub struct Memory {
     /// meanwhile waits too.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub unrun: std::collections::BTreeMap<String, f64>,
-    /// Why each producer in `unrun` was offered nothing, as its last
-    /// survey found it, by name: what the guard's log said when it last
+    /// Why each command its last survey offered nothing didn't run, by
+    /// the name its offer goes by: a producer in `unrun`, or one a
+    /// whole survey held off for a keep, podman's prunes among them,
+    /// which isn't rested. What the guard's log said when it last
     /// changed, kept so a guard started meanwhile doesn't say it again,
-    /// and so it can be read here once the log is gone. Apart from
+    /// and so it can be read here once the log is gone; it goes when a
+    /// whole or a producers' survey next offers the command. Apart from
     /// `unrun`, so a guard from before it was kept reads that as it did.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub unrun_why: std::collections::BTreeMap<String, String>,

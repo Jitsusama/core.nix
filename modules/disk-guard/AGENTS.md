@@ -440,14 +440,23 @@ or launchd, and [`home.nix`][2] the account's.
   folder's files, and no keep holds it: a Mac's snapshot thinning names
   the whole disk, which holds every keep, so any keep stopped it. A
   guard from before the key refuses a configuration that sets it, so
-  going back means the package and its configuration together. The
-  guard's log says so, naming its path and why as the survey found it,
-  and again when why changes, and `unrun_why` in its memory keeps what
-  it last said. Any survey that holds a command off for a keep, a whole
-  one and podman's prunes included, logs `held by the keep on` with the
-  folder kept and keeps it as `unrun_why` without resting the command,
-  and the next survey to offer it drops what was said. The rest ends
-  with a run by any pass, or a survey's offer, and goes with a
+  going back means the package and its configuration together. A
+  producer's `path` is so what a keep holds it by as well as the disk
+  it frees: one written with a broad `path` to name its disk stops for
+  any keep beneath it until it sets `leaves_files` or names the folder
+  it clears. podman's prunes take images and build cache and never a
+  volume, so a keep inside its storage's `volumes` holds neither, and
+  one anywhere else in the storage, on it or around it holds both. The
+  guard's log says a rest, naming its path and why as the survey found
+  it, the keep that held it or what its folder says, and again when
+  why changes, and `unrun_why` in its memory keeps what it last said.
+  A whole survey that holds a command off for a keep, podman's prunes
+  included, logs `held by the keep on` with the folder kept, the first
+  by name of those that hold it, and keeps it as `unrun_why` without
+  resting the command; a plan's survey holds it and says nothing. The
+  next whole or producers' survey to offer a command drops what was
+  said of it and its rest, whether or not a pass runs it. The rest
+  ends so, or with a run by any pass, and goes with a
   producer the configuration names no longer. One a pass left untried,
   stopped, given way or failed, or on a disk not yet watched, was
   offered, so it isn't rested and the next minute runs it. One with no

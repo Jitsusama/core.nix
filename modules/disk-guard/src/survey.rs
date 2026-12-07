@@ -591,18 +591,16 @@ fn device(path: &Path) -> Option<u64> {
     crate::pool::pool(path).ok()
 }
 
-/// Why a survey offers a producer on `path` nothing, read from its folder
-/// as it stands: gone, unreadable, no folder, lying in a folder kept or
-/// holding one, which it names, or on a disk that couldn't be named.
-/// Read through a link, as the survey reads it, so a link to a kept
-/// folder isn't said to be no folder.
-pub fn unoffered(path: &Path, keeps: &crate::keeps::Keeps) -> String {
+/// Why a survey offers a producer on `path` nothing when no keep held
+/// it, read from its folder as it stands: gone, unreadable, no folder,
+/// or on a disk that couldn't be named. Read through a link, as the
+/// survey reads it, so a link to a folder isn't said to be no folder.
+pub fn unoffered(path: &Path) -> String {
     match fs::metadata(path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => "its folder gone".to_owned(),
         Err(error) => format!("its folder unreadable: {error}"),
         Ok(meta) if !meta.is_dir() => "its path not a folder".to_owned(),
-        Ok(_) => crate::keeps::touching(keeps, &resolved(path))
-            .map_or_else(|| "its disk unknown".to_owned(), held_by),
+        Ok(_) => "its disk unknown".to_owned(),
     }
 }
 

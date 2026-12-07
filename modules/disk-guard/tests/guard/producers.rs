@@ -73,31 +73,49 @@ fn a_producer_that_leaves_its_folders_files_runs_whatever_is_kept_there() {
     );
 }
 
+/// A producer run only from a nearly full band, on `path`, whose
+/// command notes its run in `marker`: one no producers' survey hears.
+fn band_run(marker: &Path, path: &Path, leaves_files: bool) -> Source {
+    Source::Producer {
+        command: echo_ran(marker),
+        path: path.to_owned(),
+        every: None,
+        from: Some(Band::NearlyFull),
+        watch: Vec::new(),
+        leaves_files,
+        timeout: Span(std::time::Duration::from_secs(10)),
+    }
+}
+
 /// A whole survey holds a command off for a keep inside its folder as a
 /// producers' survey does, and says which keep: one run only from a
-/// filling band is never heard by a producers' survey, so it was held
-/// without a word anywhere. The keep let go, the next survey offers it,
-/// it runs, and what was said goes.
+/// band is never heard by a producers' survey, so it was held without a
+/// word anywhere. One whose folder is named through a link is held too,
+/// a keep's folder never being named so. Two that leave their folders'
+/// files alone run, a keep inside the one's folder and around the
+/// other's: a Mac's snapshot thinning, on the whole disk from a nearly
+/// full band, is the first. The keep let go, the next survey offers the
+/// one held, it runs, and what was said goes. Rests count from when a
+/// pass really ended, so the step after one leaves ten seconds for it.
 #[test]
 fn a_whole_survey_says_which_keep_holds_a_command_off() {
     let home = Home::new();
     let cache = home.root.join("cache");
-    fs::create_dir_all(cache.join("inner")).unwrap();
+    fs::create_dir_all(cache.join("inner/deep")).unwrap();
     let cache = cache.canonicalize().unwrap();
-    let marker = home.root.join("ran");
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let marker = |name: &str| home.root.join(name);
     let mut config = nearly_full(&home);
-    config.sources.insert(
-        "gc".to_owned(),
-        Source::Producer {
-            command: echo_ran(&marker),
-            path: cache.clone(),
-            every: None,
-            from: Some(Band::Filling),
-            watch: Vec::new(),
-            leaves_files: false,
-            timeout: Span(std::time::Duration::from_secs(10)),
-        },
-    );
+    for (name, path, leaves_files) in [
+        ("gc", cache.clone(), false),
+        ("linked", link, false),
+        ("thin", cache.clone(), true),
+        ("deep", cache.join("inner/deep"), true),
+    ] {
+        let source = band_run(&marker(name), &path, leaves_files);
+        config.sources.insert(name.to_owned(), source);
+    }
     let state = home.root.join("state");
     let kept = cache.join("inner");
     let start = wall().floor();
@@ -105,61 +123,141 @@ fn a_whole_survey_says_which_keep_holds_a_command_off() {
     let mut guard = home.guard(config);
     guard.step(&after(start, 0.0), &CALM).unwrap();
     let memory = home.memory();
+    let why = held_by(&kept);
+    let said = |name: &str| memory["unrun_why"][name].as_str().map(str::to_owned);
     assert_eq!(
         (
-            runs(&marker),
-            memory["unrun_why"]["gc"].as_str(),
+            ["gc", "linked", "thin", "deep"].map(|name| runs(&marker(name))),
+            ["gc", "linked", "thin", "deep"].map(said),
             &memory["unrun"]["gc"]
         ),
-        (0, Some(held_by(&kept).as_str()), &Value::Null),
+        (
+            [0, 0, 1, 1],
+            [Some(why.clone()), Some(why), None, None],
+            &Value::Null
+        ),
         "a whole survey ran a command over a keep inside its folder, didn't say which keep \
-         held it, or rested it: {memory}"
+         held it, rested it, or held one that leaves its folder's files alone: {memory}"
     );
     assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
-    guard.step(&after(start, 61.0), &CALM).unwrap();
+    guard.step(&after(start, 70.0), &CALM).unwrap();
     let memory = home.memory();
     assert_eq!(
-        (runs(&marker), &memory["unrun_why"]["gc"]),
+        (runs(&marker("gc")), &memory["unrun_why"]["gc"]),
         (1, &Value::Null),
         "a command whose keep was let go didn't run at the next survey, or is still said \
          to be held: {memory}"
     );
 }
 
-/// podman's prunes are commands too, held by a keep inside its storage,
-/// and say so under the names their offers go by, which the look that
-/// forgets a dropped producer's rest leaves be at a step with no survey.
-/// Two passes running with nothing to take rest the disk six hours, so
-/// the third step surveys nothing, far enough on that its memory is
-/// saved, and the survey that finds the keep let go comes after the
-/// rest.
+/// A survey that offers a command drops what was said of it though no
+/// pass runs it: one held on a nearly full disk, its keep let go, is
+/// offered by a healthy disk's survey, which has no window for it, and
+/// was otherwise said to be held by a keep long gone.
 #[test]
-fn podmans_prunes_say_which_keep_holds_them_off() {
-    use std::os::unix::fs::PermissionsExt;
+fn a_survey_that_offers_a_command_drops_what_was_said_though_it_isnt_run() {
     let home = Home::new();
-    let storage = home.root.join("storage");
-    fs::create_dir_all(storage.join("volumes/data")).unwrap();
-    let storage = storage.canonicalize().unwrap();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let marker = home.root.join("ran");
+    let with_gc = |mut config: disk_guard::config::Config| {
+        let source = band_run(&marker, &cache, false);
+        config.sources.insert("gc".to_owned(), source);
+        config
+    };
+    let state = home.root.join("state");
+    let kept = cache.join("inner");
+    let start = wall().floor();
+    keep(&state, &kept, "the only copies", start).unwrap();
+    let mut guard = home.guard(with_gc(nearly_full(&home)));
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        memory["unrun_why"]["gc"].as_str(),
+        Some(held_by(&kept).as_str()),
+        "a command held by a keep wasn't said to be: {memory}"
+    );
+    drop(guard);
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    let mut guard = home.guard(with_gc(home.config("0%", "0%")));
+    guard.step(&after(start, 70.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        (runs(&marker), &memory["unrun_why"]["gc"]),
+        (0, &Value::Null),
+        "a healthy disk ran a command of a nearly full one, or its survey's offer left \
+         it said to be held: {memory}"
+    );
+}
+
+/// A script standing in for podman under `home`, noting each prune it
+/// is asked for in the file it answers with, and a nearly full
+/// configuration whose podman source runs it over `storage`.
+fn podman_noting(home: &Home, storage: &Path) -> (std::path::PathBuf, disk_guard::config::Config) {
+    use std::os::unix::fs::PermissionsExt;
     let marker = home.root.join("ran");
     let podman = home.root.join("podman");
     let script = format!("#!/bin/sh\necho \"$@\" >> {}\n", marker.display());
     fs::write(&podman, script).unwrap();
     fs::set_permissions(&podman, fs::Permissions::from_mode(0o755)).unwrap();
-    let mut config = nearly_full(&home);
+    let mut config = nearly_full(home);
     config.sources.insert(
         "podman".to_owned(),
         Source::Podman {
             command: podman,
-            path: storage.clone(),
+            path: storage.to_owned(),
         },
     );
-    let state = home.root.join("state");
+    (marker, config)
+}
+
+/// podman's prunes take images and build cache, never a volume, so a
+/// keep on a volume in its storage holds neither: a database's volume
+/// is the likeliest keep there, and held by it the images grew without
+/// end on the bands their pruning is wanted in.
+#[test]
+fn a_keep_on_a_podman_volume_holds_no_prune() {
+    let home = Home::new();
+    let storage = home.root.join("storage");
+    fs::create_dir_all(storage.join("volumes/data")).unwrap();
+    let storage = storage.canonicalize().unwrap();
+    let (marker, config) = podman_noting(&home, &storage);
     let kept = storage.join("volumes/data");
     let start = wall().floor();
-    keep(&state, &kept, "a database", start).unwrap();
+    keep(&home.root.join("state"), &kept, "a database", start).unwrap();
+    let mut guard = home.guard(config);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        (runs(&marker), &memory["unrun_why"]),
+        (2, &Value::Null),
+        "a keep on a volume held podman's prunes, which take none: {memory}"
+    );
+}
+
+/// podman's prunes are commands too, held by a keep on what they take
+/// of its storage, and say so under the names their offers go by, which
+/// the look that forgets a dropped producer's rest leaves be at a step
+/// with no survey. Two passes running with nothing to take rest the
+/// disk six hours, so the third step surveys nothing, far enough on
+/// that its memory is saved, and the survey that finds the keep let go
+/// comes after the rest. Rests count from when a pass really ended, so
+/// each step after one leaves ten seconds for it.
+#[test]
+fn podmans_prunes_say_which_keep_holds_them_off() {
+    let home = Home::new();
+    let storage = home.root.join("storage");
+    fs::create_dir_all(storage.join("overlay/layer")).unwrap();
+    let storage = storage.canonicalize().unwrap();
+    let (marker, config) = podman_noting(&home, &storage);
+    let state = home.root.join("state");
+    let kept = storage.join("overlay/layer");
+    let start = wall().floor();
+    keep(&state, &kept, "an image's layer", start).unwrap();
     let mut guard = home.guard(config);
     let why = held_by(&kept);
-    for seconds in [0.0, 61.0, 400.0] {
+    for seconds in [0.0, 70.0, 400.0] {
         guard.step(&after(start, seconds), &CALM).unwrap();
         let memory = home.memory();
         assert_eq!(
@@ -174,7 +272,7 @@ fn podmans_prunes_say_which_keep_holds_them_off() {
         );
     }
     assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
-    guard.step(&after(start, 61.0 + 21_601.0), &CALM).unwrap();
+    guard.step(&after(start, 70.0 + 21_610.0), &CALM).unwrap();
     let memory = home.memory();
     assert_eq!(
         (
@@ -308,47 +406,4 @@ fn a_rest_kept_for_a_producer_no_longer_configured_is_forgotten() {
         (&Value::Null, &Value::Null),
         "a rest for a producer no longer configured was kept: {memory}"
     );
-}
-
-/// Why a survey offered a producer nothing is read from its folder, each
-/// cause told apart: the log's one line is what a person asking why a
-/// cleanup hasn't run has to go on. A link to a kept folder is read
-/// through, as the survey reads it, so it isn't said to be no folder.
-#[test]
-fn why_a_producer_was_offered_nothing_is_read_from_its_folder() {
-    use disk_guard::keeps::{Keep, Keeps};
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    let kept = root.join("kept");
-    let (on, inside) = (held_by(&kept), held_by(&root.join("holds/inner")));
-    let (on, inside) = (on.as_str(), inside.as_str());
-    fs::create_dir_all(kept.join("inner")).unwrap();
-    fs::create_dir_all(root.join("holds/inner")).unwrap();
-    fs::create_dir_all(root.join("plain")).unwrap();
-    fs::write(root.join("file"), "").unwrap();
-    std::os::unix::fs::symlink(&kept, root.join("link")).unwrap();
-    let keep = || Keep {
-        reason: "the only copies".to_owned(),
-        at: 0.0,
-        declared: false,
-    };
-    let keeps: Keeps = [(kept, keep()), (root.join("holds/inner"), keep())].into();
-    for (folder, why) in [
-        ("gone", "its folder gone"),
-        ("file", "its path not a folder"),
-        ("file/under", "its folder unreadable: "),
-        ("kept", on),
-        ("kept/inner", on),
-        ("holds", inside),
-        ("link", on),
-        ("plain", "its disk unknown"),
-    ] {
-        let said = disk_guard::survey::unoffered(&root.join(folder), &keeps);
-        let told = if why.ends_with(": ") {
-            said.starts_with(why) && said.len() > why.len()
-        } else {
-            said == why
-        };
-        assert!(told, "{folder} was said to be offered nothing for {said:?}");
-    }
 }

@@ -886,8 +886,7 @@ fn a_producers_survey_that_offers_nothing_journals_its_walk() {
     // What the walk is journalled for: how long it took, and its read.
     let walk = &journal[walked.unwrap()];
     assert!(
-        walk["seconds"].as_f64() >= Some(0.0)
-            && (walk["read"].is_u64() || !cfg!(target_os = "linux")),
+        walk["seconds"].as_f64() >= Some(0.0) && walk["read"].is_u64(),
         "the walk didn't say its seconds and what it read from disk: {walk}"
     );
     assert!(
