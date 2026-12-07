@@ -11,6 +11,15 @@
 //! makes at once too, but lifts nothing after it: those are the fleet's
 //! as often as his, a session's window retitled or a steer landing in an
 //! inbox, and a lift for each would leave the floor seldom down.
+//!
+//! The floor runs from when one making began to when the next may, and
+//! is told so by the weighing that lets a making run: told apart, as a
+//! making ended, a loop that forgot to say so had no floor at all, and
+//! no case could see it. So a making that takes a second leaves none
+//! between it and the next, where from its end there was always one;
+//! at the 60 to 150 ms they take that is a tenth of the floor, and the
+//! hourly line's share of the thread says if they ever near it
+//! (makings.rs).
 
 use std::time::{Duration, Instant};
 
@@ -57,7 +66,7 @@ impl Whose {
     }
 }
 
-/// Whether a making is owed, when the last ended and until when Joel's
+/// Whether a making is owed, when the last began and until when Joel's
 /// last act lifts the floor.
 #[derive(Default)]
 pub struct Floor {
@@ -69,29 +78,30 @@ pub struct Floor {
 impl Floor {
     /// Weighs what was heard at `now`, whether it `moved` anything the
     /// rows read and what of the floor it `lift`s, saying whether the
-    /// rows are made now: a move is owed a making until it's made, at
-    /// once where the floor is lifted or once [`BETWEEN`] has passed
-    /// since the last.
-    pub fn makes(&mut self, moved: bool, lift: Lift, now: Instant) -> bool {
+    /// rows are made now, and if so whether ahead of the floor: a move
+    /// is owed a making until it's made, at once where the floor is
+    /// lifted or once [`BETWEEN`] has passed since the last began. One
+    /// that the floor wouldn't have held is not ahead of it, whatever
+    /// was lifted, so the count of those ahead says how often the floor
+    /// was in the way (makings.rs).
+    pub fn makes(&mut self, moved: bool, lift: Lift, now: Instant) -> Option<bool> {
         self.owed |= moved;
         if lift == Lift::His {
             self.his_until = Some(now + HIS_FOR);
         }
-        let ahead = lift != Lift::None || self.lifted(now);
-        let made = self.owed && (ahead || self.wait(now) == Some(Duration::ZERO));
-        self.owed &= !made;
-        made
+        let held = self.wait(now).is_some_and(|wait| !wait.is_zero());
+        if !self.owed || (held && lift == Lift::None && !self.lifted(now)) {
+            return None;
+        }
+        self.owed = false;
+        self.made = Some(now);
+        Some(held)
     }
 
     /// Whether Joel's last act still lifts the floor at `now`.
     #[must_use]
     pub fn lifted(&self, now: Instant) -> bool {
         self.his_until.is_some_and(|until| now < until)
-    }
-
-    /// A making ended at `now`.
-    pub fn made(&mut self, now: Instant) {
-        self.made = Some(now);
     }
 
     /// How long from `now` until a making owed may run, for the loop to
@@ -121,13 +131,11 @@ mod tests {
         let start = Instant::now();
         let mut floor = Floor::default();
         let first = floor.makes(true, Lift::None, start);
-        floor.made(start + ms(90));
         let soon = floor.makes(true, Lift::None, start + ms(200));
         let waits = floor.wait(start + ms(200));
         let again = floor.makes(true, Lift::None, start + ms(600));
-        let nothing_new = floor.makes(false, Lift::None, start + ms(1089));
-        let due = floor.makes(false, Lift::None, start + ms(1090));
-        floor.made(start + ms(1180));
+        let nothing_new = floor.makes(false, Lift::None, start + ms(999));
+        let due = floor.makes(false, Lift::None, start + ms(1000));
         let idle = (
             floor.makes(false, Lift::None, start + ms(5000)),
             floor.wait(start + ms(5000)),
@@ -135,17 +143,17 @@ mod tests {
         assert_eq!(
             (first, soon, waits, again, nothing_new, due, idle),
             (
-                true,
-                false,
-                Some(ms(890)),
-                false,
-                false,
-                true,
-                (false, None)
+                Some(false),
+                None,
+                Some(ms(800)),
+                None,
+                None,
+                Some(false),
+                (None, None)
             ),
-            "the first at once, a move 110 ms after a making held and woken for at 890 ms, \
-             another held, still held a millisecond early, made once the floor is up though \
-             nothing more was said, and nothing owed after"
+            "the first at once, a move 200 ms after a making began held and woken for in \
+             800 ms, another held, still held a millisecond early, made once the floor is \
+             up though nothing more was said, neither ahead of it, and nothing owed after"
         );
     }
 
@@ -156,29 +164,51 @@ mod tests {
         let start = Instant::now();
         let mut floor = Floor::default();
         floor.makes(true, Lift::None, start);
-        floor.made(start + ms(90));
         let his = floor.makes(true, Lift::His, start + ms(100));
-        floor.made(start + ms(190));
         let after = floor.makes(true, Lift::None, start + ms(400));
-        floor.made(start + ms(490));
         // A millisecond short of his three seconds it's lifted still,
-        // though a making ended nine before, and at them the floor holds.
-        floor.makes(true, Lift::None, start + ms(3000));
-        floor.made(start + ms(3090));
+        // though a making began ninety-nine before, and at them the
+        // floor holds.
+        let late = floor.makes(true, Lift::None, start + ms(3000));
         let within = floor.makes(true, Lift::None, start + ms(3099));
-        floor.made(start + ms(3100));
         let past = floor.makes(true, Lift::None, start + ms(3110));
         // An ask of his that moved nothing makes what's owed, and none
         // where nothing is.
         let asked = floor.makes(false, Lift::His, start + ms(3200));
-        floor.made(start + ms(3290));
         let unmoved = floor.makes(false, Lift::His, start + ms(3300));
+        // His ask ten seconds on, the floor long up, is not ahead of it.
+        let idle = floor.makes(true, Lift::His, start + ms(13_000));
+        // His three seconds over, an ask with nothing owed, as an opening
+        // of the launcher most often is, lifts the fleet's moves after it
+        // all the same: the first not ahead, the floor long up, and the
+        // one on its heels ahead.
+        let quiet = floor.makes(false, Lift::His, start + ms(16_500));
+        let then = (
+            floor.makes(true, Lift::None, start + ms(16_600)),
+            floor.makes(true, Lift::None, start + ms(16_900)),
+        );
         assert_eq!(
-            (his, after, within, past, asked, unmoved),
-            (true, true, true, false, true, false),
-            "his move at once, the fleet's within three seconds of it too, to the last \
+            (
+                his, after, late, within, past, asked, unmoved, idle, quiet, then
+            ),
+            (
+                Some(true),
+                Some(true),
+                Some(false),
+                Some(true),
+                None,
+                Some(true),
+                None,
+                Some(false),
+                None,
+                (Some(false), Some(true))
+            ),
+            "his move at once and ahead of the floor, the fleet's within three seconds of \
+             it too, one of those the floor wouldn't have held not ahead of it, to the last \
              millisecond of them, the fleet's held once they're over, his ask making what's \
-             owed, his ask with nothing owed making none"
+             owed, his ask with nothing owed making none, one the floor wasn't in the way \
+             of made and not ahead, an ask with nothing owed past his seconds making none, \
+             and the fleet's two moves after it made, the second ahead of the floor"
         );
     }
 
@@ -190,9 +220,7 @@ mod tests {
         let start = Instant::now();
         let mut floor = Floor::default();
         floor.makes(true, Lift::None, start);
-        floor.made(start + ms(90));
         let moved = floor.makes(true, Whose::Eithers.lifts(true), start + ms(100));
-        floor.made(start + ms(190));
         let after = floor.makes(true, Lift::None, start + ms(300));
         let unmoved = floor.makes(false, Whose::Eithers.lifts(false), start + ms(400));
         assert_eq!(
@@ -204,7 +232,7 @@ mod tests {
                 Whose::Fleets.lifts(true),
                 Whose::His.lifts(false)
             ),
-            (true, false, false, false, Lift::None, Lift::His),
+            (Some(true), None, None, false, Lift::None, Lift::His),
             "a window that moved made at once, the fleet's step after it held, an inbox \
              listed as it was making nothing of what's owed, the floor never lifted, the \
              fleet's own move lifting none and his ask lifting it though it moved nothing"
