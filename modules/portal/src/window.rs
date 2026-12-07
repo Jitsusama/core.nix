@@ -1595,7 +1595,11 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
         opened.type_in("kk");
         let was = opened.rows();
-        assert_eq!(at_left(&was[13]), " NOR", "the view is back: {was:?}");
+        assert_eq!(
+            at_left(&was[13]),
+            " NOR",
+            "the view isn't on the newest: {was:?}"
+        );
         opened.window.joined.write(b"\n".to_vec());
         let started = Timed::start();
         let newest = |opened: &Opened| opened.window.joined.lines(1);
@@ -1616,7 +1620,7 @@ mod tests {
         // The row the cell's cursor was on has what it wrote there.
         assert_eq!((was[12].as_str(), now[12].as_str()), ("", "31"));
         assert_eq!(at_left(&now[13]), " NOR 11 lines back");
-        // And G is the cell's newest, which he follows from there.
+        // And G is the cell's newest.
         opened.press(KeyCode::Char('G'), KeyModifiers::SHIFT);
         let now = opened.rows();
         assert_eq!((now[11].as_str(), at_left(&now[13])), ("done", " NOR"));

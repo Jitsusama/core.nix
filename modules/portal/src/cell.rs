@@ -173,33 +173,48 @@ impl Stood {
     /// top, since counted from its newest he'd be moved by every
     /// line the cell has added.
     fn put(self, screen: &mut Term<Listener>, off: usize) {
+        let count = |lines: usize| i32::try_from(lines).unwrap_or(i32::MAX);
+        // Once all the screen keeps has scrolled off, nothing counts
+        // the lines a cell adds under its newest: that's shown, the
+        // cursor on the row it was on.
+        let counted = self.back > 0 || off < HISTORY;
+        let grown = if counted {
+            count(off) - count(self.off)
+        } else {
+            0
+        };
+        // The cursor first: the screen keeps it in what's shown as
+        // the view moves, and takes a selection's end to it. Uncounted
+        // lines leave a selection's end where the screen took it, and
+        // the cursor with it.
+        if counted || screen.selection.is_none() {
+            screen.vi_mode_cursor.point.line = Line(self.line - grown);
+            seat(screen);
+        }
         // The view is asked to move only where it has to: the screen
         // says so to the window each time, which looks again.
-        let show = |screen: &mut Term<Listener>, back: i32| {
-            if i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX) != back {
-                screen.scroll_display(Scroll::Bottom);
-                screen.scroll_display(Scroll::Delta(back));
-            }
-        };
-        // With the cursor on the last line of the cell's newest he
-        // follows what it adds, as his editor's Normal over a
-        // terminal does with its cursor on the last line; a selection
-        // is of lines being read, and holds them.
-        if self.back == 0 && self.last && screen.selection.is_none() {
-            show(screen, 0);
-            // The screen takes the cursor up with the line it was on,
-            // and a cursor it hasn't moved is left on its row: the
-            // last line's first, where the screen wrapped it.
-            if screen.vi_mode_cursor.point.line.0 != self.line {
-                screen.vi_mode_cursor.point.line = screen.bottommost_line();
-            }
-            return;
+        let by = count(self.back) + grown - count(screen.grid().display_offset());
+        if by != 0 {
+            screen.scroll_display(Scroll::Delta(by));
         }
-        let grown =
-            i32::try_from(off).unwrap_or(i32::MAX) - i32::try_from(self.off).unwrap_or(i32::MAX);
-        show(screen, i32::try_from(self.back).unwrap_or(i32::MAX) + grown);
-        screen.vi_mode_cursor.point.line = Line(self.line - grown);
-        seat(screen);
+    }
+
+    /// Whether he follows what the cell adds: with the cursor on the
+    /// last line of its newest, as his editor's Normal over a
+    /// terminal follows it from the last line. A selection is of
+    /// lines being read, and holds them.
+    fn follows(&self, screen: &Term<Listener>) -> bool {
+        self.back == 0 && self.last && screen.selection.is_none()
+    }
+
+    /// Keeps the cursor on the last row of the cell's newest. The
+    /// screen takes it up with the line it was on; one it hasn't
+    /// moved is left on its row, the last line's first where the
+    /// screen wrapped that.
+    fn follow(self, screen: &mut Term<Listener>) {
+        if screen.vi_mode_cursor.point.line.0 != self.line {
+            screen.vi_mode_cursor.point.line = screen.bottommost_line();
+        }
     }
 }
 
@@ -405,6 +420,14 @@ impl Joined {
         // again, or on the cell's own once that's given back.
         if was.other || was.cleared.is_none() && seen.back >= was.back.max(1) {
             *stood = Some(seen);
+            return false;
+        }
+        // Following asks no count of lines: whatever the cell cleared
+        // and however little it drew again, its newest is what's
+        // wanted.
+        if was.follows(screen) {
+            was.follow(screen);
+            *stood = Some(Stood::on(screen));
             return false;
         }
         // A cell that has taken too long has begun anew, whenever the
@@ -1587,14 +1610,15 @@ mod tests {
     #[test]
     fn a_key_pressed_while_a_cell_draws_its_lines_again_doesn_t_lose_him_his_place() {
         // Whatever key lands between the cell's two goes: one that
-        // moves the cursor, or one that takes the view back over the
-        // little that's drawn.
-        let firsts: [fn(&Joined); 2] = [
+        // moves the cursor, one that takes the view back over the
+        // little that's drawn, or one that selects.
+        let firsts: [fn(&Joined); 3] = [
             |joined| joined.go(Motion::Right, 1),
             |joined| joined.scroll(Move::Half { back: true }),
+            |joined| joined.select(Span::Letters),
         ];
         // The column each leaves the cursor in.
-        for (first, column) in firsts.into_iter().zip([4, 0]) {
+        for (first, column) in firsts.into_iter().zip([4, 0, 3]) {
             let (joined, _, _) = shown(&format!("{REDRAWS} 26"), "end");
             joined.stand(true);
             joined.go(Motion::Up, 8);
@@ -1693,6 +1717,19 @@ mod tests {
             (stood(&joined), joined.back(), joined.picked()),
             (((3, 5), "end".into()), 5, Some(Picked::Lines(1)))
         );
+        // From a row the cell's lines take the cursor off the top of,
+        // where the screen stops it: the selection's end stays on its
+        // line, and isn't brought to where the cursor was stopped.
+        let (joined, _, _) = shown(TALKS, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        joined.select(Span::Lines);
+        told_until(&joined, "more");
+        assert_eq!(
+            (stood(&joined), joined.back(), joined.picked()),
+            (((3, 3), "line 29".into()), 5, Some(Picked::Lines(1)))
+        );
+        assert_eq!(copies(&joined).as_deref(), Some("line 29\n"));
     }
 
     #[test]
@@ -1748,18 +1785,70 @@ mod tests {
     }
 
     #[test]
-    fn a_key_that_takes_the_view_back_while_a_cell_draws_again_leaves_him_following_it() {
+    fn the_cell_s_newest_is_followed_through_a_cell_that_draws_fewer_lines_again() {
+        // Following asks no count of lines, so nothing is waited for:
+        // he's on the last row of what the cell has drawn at once,
+        // and still once the wait for a view's lines has run out.
+        let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
+        joined.stand(true);
+        joined.go(Motion::Left, 1);
+        told_until(&joined, "again");
+        let cleared = Instant::now();
+        joined.keep(cleared);
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 5), "again".into()), 0)
+        );
+        joined.keep(cleared + REDRAWN);
+        told_until(&joined, "grown");
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((2, 5), "grown".into()), 0)
+        );
+        // And a key pressed meanwhile goes from the cell's newest.
         let (joined, _, _) = shown(&format!("{REDRAWS} 20"), "end");
         joined.stand(true);
         joined.go(Motion::Left, 1);
         told_until(&joined, "again");
         joined.scroll(Move::Half { back: true });
-        assert_eq!(joined.back(), 3, "the view isn't back");
+        let was = stood(&joined);
+        assert_eq!((&was, joined.back()), (&((0, 5), "line 18".into()), 3));
         told_until(&joined, "grown");
+        assert_eq!((stood(&joined), joined.back()), (was, 43));
+    }
+
+    #[test]
+    fn a_cell_that_fills_what_the_screen_keeps_while_he_reads_is_shown_at_its_newest() {
+        // The lines it adds past that aren't counted, and a view put
+        // back by the few that were would be on other lines.
+        let script = "stty -echo; i=1; while [ $i -le 10000 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; echo; i=1; while [ $i -le 30 ]; do echo more $i; \
+                      i=$((i+1)); done; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        assert_eq!(stood(&joined), ((3, 3), "line 9999".into()));
+        told_until(&joined, "last");
         assert_eq!(
             (stood(&joined), joined.back()),
-            (((0, 5), "grown".into()), 0)
+            (((3, 3), "more 29".into()), 0)
         );
+    }
+
+    #[test]
+    fn past_what_the_screen_keeps_a_selection_s_end_and_the_cursor_go_with_its_lines() {
+        let script = "stty -echo; i=1; while [ $i -le 10010 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; echo; echo more; printf last; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 2);
+        joined.select(Span::Lines);
+        told_until(&joined, "last");
+        assert_eq!(
+            (stood(&joined), joined.back(), joined.picked()),
+            (((3, 1), "line 10009".into()), 0, Some(Picked::Lines(1)))
+        );
+        assert_eq!(copies(&joined).as_deref(), Some("line 10009\n"));
     }
 
     #[test]
@@ -1807,10 +1896,18 @@ mod tests {
         told_until(&joined, "more");
         assert_eq!(joined.back(), 0, "the view moved before the window looked");
         stood(&joined);
-        assert_eq!((joined.back(), asked()), (5, 2), "the view wasn't put back");
+        assert_eq!(joined.back(), 5, "the view wasn't put back");
+        assert_ne!(asked(), 0, "the view moved and the screen didn't say so");
         stood(&joined);
         joined.keep(Instant::now());
         assert_eq!(asked(), 0, "the view was asked to move from where it is");
+        // And none following the cell's newest from its last line.
+        joined.scroll(Move::Bottom);
+        asked();
+        told_until(&joined, "most");
+        stood(&joined);
+        joined.keep(Instant::now());
+        assert_eq!(asked(), 0, "a view that follows was asked to move");
     }
 
     /// What a row of the cell's screen reads now.
