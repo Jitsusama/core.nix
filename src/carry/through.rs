@@ -4139,6 +4139,138 @@ mod tests {
         );
     }
 
+    /// Stamps the file at `path` as changed when a carry begun at 16:00
+    /// on 15 November began.
+    fn stamped_at_the_start(path: &Path) {
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(SystemTime::from(began)))
+            .expect("stamped at the start");
+    }
+
+    // The round on saying an earlier carry's refusal once (7 December):
+    // a refusal was read by its name, through a link, waiting on a pipe
+    // and however long, where the done file beside it is opened so that
+    // nothing left at its name holds a carry or floods it. The handover
+    // is the sessions' to write, so a pipe at a refusal's name held the
+    // hands at every look and the node at every judgement.
+    #[test]
+    fn a_pipe_at_a_refusals_name_holds_no_carry() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let at = handover.path().to_path_buf();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let pipe = at.join("s-pipe.refused.json");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        let (saying, said) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let hands = refusals(&at, began);
+            let node = refused(&at, "s-pipe", began, &Unreadable::default(), |_| {});
+            let _ = saying.send((hands, node));
+        });
+        let read = said.recv_timeout(Duration::from_secs(20));
+        // A reader held opening the pipe is let go, so a failure here
+        // leaves no thread waiting behind it.
+        let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+        drop(rustix::fs::open(&pipe, flags, rustix::fs::Mode::empty()));
+        assert_eq!(
+            read,
+            Ok((Ok(Vec::new()), None)),
+            "neither reader waits on it, and it stops no carry"
+        );
+    }
+
+    // The same round: a link at a refusal's name was read through, so
+    // a file anywhere the reader may read could stand as a refusal.
+    #[test]
+    fn a_link_at_a_refusals_name_is_not_read_through() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let handover = dir.path().join("handover");
+        fs::create_dir(&handover).expect("a handover");
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let elsewhere = dir.path().join("elsewhere.json");
+        let since = r#"{"session": "s-odd", "why": "a lease", "at": "2026-11-15T16:00:01Z"}"#;
+        fs::write(&elsewhere, since).expect("a refusal elsewhere");
+        stamped_at_the_start(&elsewhere);
+        std::os::unix::fs::symlink(&elsewhere, handover.join("s-odd.refused.json"))
+            .expect("linked");
+        assert_eq!(
+            refusals(&handover, began),
+            Ok(Vec::new()),
+            "the hands read nothing through it"
+        );
+        assert_eq!(
+            refused(&handover, "s-odd", began, &Unreadable::default(), |error| {
+                panic!("it was read: {error}")
+            }),
+            None,
+            "nor does whoever asks how the carry stands"
+        );
+    }
+
+    // The same round: nothing bounded what was read of a refusal. One
+    // longer than is read of a done file is a session's all the same,
+    // which meant something by it, so it stops the carry and is said.
+    #[test]
+    fn a_refusal_longer_than_is_read_of_one_stops_the_carry_unread() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let why = "x".repeat(usize::try_from(super::DONE_LARGEST).expect("it fits"));
+        let long = handover.join("s-long.refused.json");
+        fs::write(
+            &long,
+            format!(r#"{{"session": "s-long", "why": "{why}", "at": "2026-11-15T16:00:01Z"}}"#),
+        )
+        .expect("a long refusal");
+        stamped_at_the_start(&long);
+        let stopped = refusals(handover, began).expect_err("it is read by nobody");
+        assert!(
+            stopped.starts_with(&long.display().to_string()) && stopped.len() < 400,
+            "it names the file, and quotes nothing of it: {}",
+            stopped.len()
+        );
+        let mut heard = None;
+        assert_eq!(
+            refused(handover, "s-long", began, &Unreadable::default(), |error| {
+                heard = Some(error.to_owned());
+            })
+            .as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "and the carry stands refused"
+        );
+        assert_eq!(heard, Some(stopped), "the reader's error handed on");
+    }
+
+    // The same round: the session a refusal names is its writer's
+    // words, and was quoted whole and as it stood, where what a done
+    // file says of its session is escaped and cut.
+    #[test]
+    fn the_session_a_refusal_names_is_quoted_escaped_and_cut() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        // As JSON writes an escape character, then a name of 4,096.
+        let names = format!(r"s\u001b[2J{}", "x".repeat(4096));
+        let said_since = (names.as_str(), "2026-11-15T16:00:01Z");
+        refusal_stamped(handover, "s-odd", said_since, Duration::ZERO);
+        let stopped = refusals(handover, began).expect_err("whose it is can't be told");
+        assert!(
+            stopped.contains("names s") && !stopped.contains('\u{1b}'),
+            "it says whom it names, with no character a terminal obeys: {stopped:?}"
+        );
+        assert!(
+            stopped.len() < 400,
+            "and no more of the name than a session's id is long: {}",
+            stopped.len()
+        );
+    }
+
     #[test]
     fn a_session_is_seen_refusing_or_leaving_only_since_the_carry() {
         let handover = tempfile::tempdir().expect("a handover");
