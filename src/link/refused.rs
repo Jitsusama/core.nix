@@ -260,9 +260,10 @@ struct Turns {
     /// When the log last said a way waits.
     said: Mutex<Option<tokio::time::Instant>>,
     /// Each machine a way that takes turns reaches, by the name the
-    /// way keeps, and when its first turn since the node started was
-    /// over: none while it waits for that turn or holds it. One for
-    /// each way's machine, so the node's own links file bounds it.
+    /// way keeps or the store keeps for it, and when its first turn
+    /// since the node started was over: none while it waits for that
+    /// turn or holds it. Those of the node's own ways, which bound
+    /// it.
     first: Mutex<BTreeMap<String, Option<tokio::time::Instant>>>,
 }
 
@@ -277,20 +278,23 @@ impl Default for Bringing {
     }
 }
 
-/// The first turn since the node started of a way to a machine, from
-/// when the way asks for it until this is dropped: as the turn is
-/// given back, or as the way is let go while it waits for one.
+/// The first turn since the node started of a way to the machines it
+/// reaches, from when the way asks for it until this is dropped: as
+/// the turn is given back, or as the way is let go while it waits
+/// for one.
 #[derive(Debug)]
 pub struct First {
     turns: Arc<Turns>,
-    machine: String,
+    machines: Vec<String>,
 }
 
 impl Drop for First {
     fn drop(&mut self) {
         let mut first = (self.turns.first.lock()).unwrap_or_else(PoisonError::into_inner);
-        if let Some(over) = first.get_mut(&self.machine) {
-            over.get_or_insert_with(tokio::time::Instant::now);
+        for machine in &self.machines {
+            if let Some(over) = first.get_mut(machine) {
+                over.get_or_insert_with(tokio::time::Instant::now);
+            }
         }
     }
 }
@@ -334,20 +338,22 @@ impl Bringing {
         free.acquire_owned().await.ok()
     }
 
-    /// Notes that a way to `machine` asks for a turn, where it is
-    /// the first a way to that machine asks for since the node
-    /// started: what is returned is kept until that turn is over.
-    /// None for any later turn, as a way dialled again takes.
+    /// Notes that a way to `machines` asks for a turn, for each of
+    /// them that no way asked a turn for since the node started:
+    /// what is returned is kept until that turn is over. None where
+    /// each was asked for before, as by a way dialled again.
     #[must_use]
-    pub fn first_turn(&self, machine: &str) -> Option<First> {
+    pub fn first_turn(&self, machines: Vec<String>) -> Option<First> {
         let mut first = self.0.first.lock().unwrap_or_else(PoisonError::into_inner);
-        if first.contains_key(machine) {
-            return None;
+        let machines: Vec<String> = (machines.into_iter())
+            .filter(|machine| !first.contains_key(machine))
+            .collect();
+        for machine in &machines {
+            first.insert(machine.clone(), None);
         }
-        first.insert(machine.to_owned(), None);
-        Some(First {
+        (!machines.is_empty()).then(|| First {
             turns: Arc::clone(&self.0),
-            machine: machine.to_owned(),
+            machines,
         })
     }
 
