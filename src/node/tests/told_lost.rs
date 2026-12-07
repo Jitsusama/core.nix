@@ -167,14 +167,11 @@ async fn a_lane_here_killed_with_no_end_asked_is_told_to_its_starter_once() {
         "nothing is told of one that runs"
     );
 
-    // Its program is killed: its holder keeps how, and lets its record go.
+    // Its program is killed: its holder, one from before holders kept
+    // the process, keeps how, and lets its record go. The node names
+    // its session as the one it saw run in the hold.
     fs::remove_file(held.join("5e551011.json")).expect("its record goes");
-    ended_here(
-        dir.path(),
-        "5e551011",
-        0,
-        &json!({"signal": 9, "pid": 4242}),
-    );
+    ended_here(dir.path(), "5e551011", 0, &json!({"signal": 9}));
     lane(false);
     first.read_sessions();
     first.tell_idle();
@@ -218,7 +215,7 @@ async fn a_lane_here_killed_with_no_end_asked_is_told_to_its_starter_once() {
 #[tokio::test]
 async fn only_a_lane_whose_program_failed_unasked_in_the_last_day_is_lost() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    for held in ["a1", "a2", "a3", "a4", "a5"] {
+    for held in ["a1", "a2", "a3", "a4", "a5", "a6"] {
         booked(dir.path(), "skiff", held, &json!({}));
     }
     let store = Memory::default();
@@ -246,7 +243,11 @@ async fn only_a_lane_whose_program_failed_unasked_in_the_last_day_is_lost() {
     // One the book names nobody for, as the person's own start.
     ended_here(dir.path(), "a7", 2, &json!({"signal": 9, "pid": 5007}));
 
-    let _skiff = started(dir.path(), &store);
+    let skiff = started(dir.path(), &store);
+    // A hold that never started, ending as the node runs, is kept out
+    // by that alone: it is no end from before the node began.
+    ended_here(dir.path(), "a6", 0, &json!({}));
+    skiff.tell_idle();
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "one finding tells of them: {told:?}");
     let text = &told[0];

@@ -2514,15 +2514,21 @@ fn idle_told_beside(runs: &Path, realm: &str) -> idle::Told {
 /// (`lost-told-<realm>.jsonl`), as [`idle_told_beside`] keeps what it
 /// told of idle ones. One that can't be read is said, at each start
 /// that reads it, and none is taken as told, so each cell is told once
-/// more of each lane lost in the last day.
-fn lost_told_beside(runs: &Path, realm: &str) -> idle::Told {
+/// more of each lane lost in the last day. Beside it is kept when a
+/// node here first kept word of lost lanes and the ends elsewhere it
+/// relayed since (`lost-asked-<realm>.jsonl`,
+/// [`ended::lost::relayed_in`]).
+fn lost_told_beside(runs: &Path, realm: &str) -> ended::lost::Telling {
     let file = runs.with_file_name(format!("lost-told-{realm}.jsonl"));
-    idle::Told::kept_in(file.clone()).unwrap_or_else(|error| {
+    let told = idle::Told::kept_in(file.clone()).unwrap_or_else(|error| {
         said!(
             "what this node told of lost lanes can't be read, so each is told once more: {error}"
         );
         idle::Told::keeping_in(file)
-    })
+    });
+    let asked = runs.with_file_name(format!("lost-asked-{realm}.jsonl"));
+    let relayed = ended::lost::relayed_in(&asked, jiff::Timestamp::now());
+    ended::lost::Telling::keeping(told, relayed)
 }
 
 /// A presence as a session, with what holds it here and the window it is
@@ -7220,7 +7226,7 @@ impl<S: Store> Shared<S> {
             spoken: Arc::default(),
             refused: Arc::default(),
             idle_told,
-            lost: Arc::new(ended::lost::Telling::keeping(lost_told)),
+            lost: Arc::new(lost_told),
             notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
@@ -7830,7 +7836,9 @@ impl<S: Store> Shared<S> {
     /// asked, and one elsewhere whose machine said it ended, by no ask
     /// this node relayed, and that came back nowhere. Each end is told
     /// a cell once, kept past this node's life as what it told of idle
-    /// lanes is. None is told while the carries can't be read, since
+    /// lanes is, as are the ends it relayed, and nothing that ended
+    /// before a node here first kept those is told. None is told
+    /// while the carries can't be read, since
     /// which session is away on one can't be told then, as no end is
     /// ([`Self::ended_records`]), which says why.
     fn tell_lost(&self, sessions: &[Session], now: jiff::Timestamp) {
@@ -7862,6 +7870,7 @@ impl<S: Store> Shared<S> {
             machine: &self.machine,
             booked: &booked,
             seen: (&seen, self.lost.began()),
+            kept_since: self.lost.kept_since(),
             coming_back: &|session| coming_back.contains(session),
             end_relayed: &|machine, held| self.lost.end_relayed(machine, held),
         };
@@ -7870,7 +7879,7 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter_map(|one| mesh::session(one, &self.machine))
             .collect();
-        let gone = self.lost.gone_since(gone, now);
+        let gone = self.lost.gone_since(gone, sessions, now);
         let mut lanes = lost::here(&ended, sessions, &known, now);
         lanes.extend(lost::elsewhere(&gone, sessions, &known, now));
         let told = (&self.lost.told, now);
