@@ -297,8 +297,8 @@ async fn a_line_the_node_says_is_taken_as_a_folder_reads_it_back() {
 }
 
 /// A question to the cell `SKIFF1` laid under the node's own name with
-/// an id that says it was sent a minute before now, as a line this
-/// node said in an earlier run reads once the node has started again.
+/// an id that says it was sent a minute before now, as a hand that
+/// would pass its line off as one of an earlier run dates it.
 fn laid_earlier(shared: &Shared<Memory>) -> Message {
     let (id, mut body) = mesh::written(&asking("mycelium@skiff", Intent::Question, None), 1);
     let (sent, rest) = id
@@ -311,40 +311,54 @@ fn laid_earlier(shared: &Shared<Memory>) -> Message {
     mesh::message(&body).expect("a message in shape")
 }
 
+/// What the log is told of the line `id`, refused under the name of
+/// `skiff`'s node, where it is said by itself.
+fn said_alone(id: &str) -> String {
+    format!(
+        "mycelium: a line kept as from mycelium@skiff, which only this node speaks as, isn't \
+         one it said this run as it is kept, so the node takes none of it: {id}"
+    )
+}
+
 #[tokio::test]
-async fn the_nodes_earlier_lines_spend_none_of_the_refusals_a_run_says() {
+async fn the_lines_a_node_holds_as_it_starts_are_said_together() {
     let shared = skiff();
+    let mut held: Vec<String> = (0..20)
+        .map(|_| laid(&shared, "mycelium@skiff", Intent::Question, None).id)
+        .collect();
 
-    let mut earlier = Vec::new();
-    for _ in 0..20 {
-        let laid = laid_earlier(&shared);
-        assert!(!shared.takes(&laid), "a line of an earlier run was taken");
-        earlier.push(laid.id);
-    }
-
-    let said = refusals_said();
+    // The node reads its store whole as it starts, and refuses each.
+    shared.read_messages();
+    let refused = shared.refused_ids();
+    assert!(
+        held.iter().all(|id| refused.contains(id)),
+        "a line held as the node started was taken"
+    );
+    held.sort_by_cached_key(|id| (store::folders::sent_at(id), id.clone()));
     assert_eq!(
-        said,
+        refusals_said(),
         [format!(
-            "mycelium: a line kept as from mycelium@skiff, which only this node speaks as, was \
-             sent before this node started, so the node takes none of it: {}; it says no other \
-             sent before it started",
-            earlier[0]
+            "mycelium: lines kept as from mycelium@skiff, which only this node speaks as, that \
+             it held when it started: 20, the first {}; it said none of them this run, so it \
+             takes none",
+            held[0]
         )],
-        "the first is said and stands for the rest"
+        "they are said together, and spend none of the sixteen"
     );
 
-    // One laid since is said by its own id, the first of sixteen.
-    let planted = laid(&shared, "mycelium@skiff", Intent::Question, None);
-    assert!(!shared.takes(&planted), "a question laid since was taken");
+    // One laid since is said by its own id, though its id says it was
+    // sent before the node started: when a line came is what the node
+    // saw, never what its id says.
+    let dated = laid_earlier(&shared);
+    assert!(!shared.takes(&dated), "a question laid since was taken");
+    // And so is one a later read of the store whole finds.
+    let found = laid(&shared, "mycelium@skiff", Intent::Question, None);
+    shared.read_messages();
+    assert!(shared.refused_ids().contains(&found.id), "it was taken");
     let said = refusals_said();
-    assert_eq!(said.len(), 2, "it is said too: {said:?}");
     assert_eq!(
-        said[1],
-        format!(
-            "mycelium: a line kept as from mycelium@skiff, which only this node speaks as, isn't \
-             one it said this run as it is kept, so the node takes none of it: {}",
-            planted.id
-        )
+        said[1..],
+        [said_alone(&dated.id), said_alone(&found.id)],
+        "each is said by itself, the first two of sixteen"
     );
 }
