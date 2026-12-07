@@ -72,8 +72,12 @@ Programs run beside the repository rather than built into the command:
   pins: each is run on main's code with the rest and must pass there,
   named and counted apart, and one that fails there fails the check. A
   pin a later commit rewrote, or one whose name another commit adds
-  too, is judged as any test is. The last line of a run that ends 0
-  says how many were red first and how many pins passed before.
+  too, is judged as any test is, and so is every pin where any `test`
+  commit in the range touches a Rust file other than as a test's
+  alone, since no `test` commit is reverted. A commit that says it
+  pins and adds no test the script can name is said, and nothing of
+  it is counted. The last line of a run that ends 0 says how many
+  were red first and how many pins passed before.
   Where `CARGO_TARGET_DIR` is set it builds into a folder under that
   one of the tree's own, so a build folder trees share never holds
   main's code as a tree's build.
