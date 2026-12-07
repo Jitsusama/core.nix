@@ -489,7 +489,9 @@ or launchd, and [`home.nix`][2] the account's.
   offered that is itself a link, as a store root a tool keeps in a
   tree is, is judged where it lies as well as where it points:
   judged resolved alone it lay in the store, where no keep on its
-  tree reaches, so a kept tree lost the roots of its shells. podman's
+  tree reaches, so a kept tree lost the roots of its shells. A
+  command's folder is never offered as a link, and a pass judges the
+  name its configuration gives it only where that points. podman's
   prunes take images and build cache and never a volume, so a keep
   inside its storage's `volumes` holds neither, and
   one anywhere else in the storage, on it or around it holds both.

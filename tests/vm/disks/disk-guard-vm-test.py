@@ -10,6 +10,7 @@ config, and the build script that waits, are disk-guard.nix's, given as the `val
 
 from __future__ import annotations
 
+import contextlib
 import re
 import shlex
 from datetime import timedelta
@@ -460,9 +461,9 @@ def test_a_frozen_writer_thaws_by_itself_once_its_disk_has_room(
 def told_of_the_store(machine: BaseMachine) -> None:
     """Log what tells why the machine's guard left the store's garbage, failing on none of it.
 
-    On 7 December the store's test twice waited out its five minutes on a loaded machine with
-    only the guard's pass lines to go by: these are its words, its journal, the listing it
-    kept, how far the machine stalls and what holds temporary roots.
+    On 7 December the store's test twice waited out five minutes on a loaded machine with only
+    the guard's pass lines to go by: these are its words, journal and kept listing, the
+    machine's stalls and the roots and waited-on paths left, each read given half a minute.
     """
     waited_on = '[.dead[] | select(.path | test("-(junk|gen-[0-9])$"))]'
     listed = f"{{listed_at, took, dead: (.dead | length), waited_on: {waited_on}}}"
@@ -472,10 +473,11 @@ def told_of_the_store(machine: BaseMachine) -> None:
         "tail -n 40 /var/lib/disk-guard/journal.jsonl",
         f"jq -c '{listed}' /var/lib/disk-guard/garbage.json",
         "cat /proc/pressure/io /proc/pressure/memory",
-        "ls -l /nix/var/nix/temproots",
+        "ls -d /nix/var/nix/temproots/* /nix/var/nix/profiles/test-* /nix/store/*-gen-?",
     ):
-        status, told = machine.execute(f"{{ {command}; }} 2>&1")
-        machine.log(f"{command} exited {status}:\n{told}")
+        with contextlib.suppress(Exception):
+            status, told = machine.execute(f"{{ {command}; }} 2>&1", timeout=30)
+            machine.log(f"{command} exited {status}:\n{told}")
 
 
 @pytest.fixture
@@ -530,7 +532,7 @@ def test_with_its_store_pressed_the_machine_expires_generations_and_collects_a_d
         for n in range(1, 4):
             account.gone(f"/nix/var/nix/profiles/test-{n}-link")
             account.gone(paths[n - 1])
-    except BaseException:
+    except Exception:
         told_of_the_store(machine)
         raise
     for n in range(4, 9):

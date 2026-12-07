@@ -59,7 +59,7 @@
 # to 10750 that day as the screens cases took their shared steps into a
 # file of their own and their checks into one builder, and VM tests' lines
 # lowered that day to the 45993 counted, below the figure they were held at,
-# then raised by 25 on 7 December for the disk guard's store test saying
+# then raised by 27 on 7 December for the disk guard's store test saying
 # why when its wait fails: it twice waited out five minutes on a loaded
 # machine with nothing in the log to tell a slow listing from a held path,
 # and what tells is read from the machine only then.
@@ -79,7 +79,7 @@
   held = {
     duplicated-lines = 10750;
     suppressions = 564;
-    vm-test-lines = 46018;
+    vm-test-lines = 46020;
   };
   setOn = {
     duplicated-lines = "2026-12-06";

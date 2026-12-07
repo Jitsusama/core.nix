@@ -182,13 +182,23 @@ pub(super) fn replaced_taken(
 /// where it lies as well as where it points: a store root lies in its
 /// tree and points into the store, where no keep on the tree reaches.
 pub(super) fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
-    let lies = where_it_lies(path);
-    let points = fs::canonicalize(path).unwrap_or_else(|_| lies.clone());
-    held_at(keeps, &points, podman).or_else(|| {
-        (lies != points)
-            .then(|| held_at(keeps, &lies, podman))
-            .flatten()
-    })
+    held_where_it_points(keeps, path, podman)
+        .or_else(|| held_at(keeps, &where_it_lies(path), podman))
+}
+
+/// Why a clear where `path` points is held off, a link at its end
+/// followed: how a command's folder is judged by the name its
+/// configuration gives it. The command clears where that points and
+/// leaves the link, so a keep around the link alone holds nothing of
+/// it; judged where the link lies too, a pass held the command its
+/// survey had offered, at every pass.
+pub(super) fn held_where_it_points(
+    keeps: &crate::keeps::Keeps,
+    path: &Path,
+    podman: bool,
+) -> Option<String> {
+    let points = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    held_at(keeps, &points, podman)
 }
 
 /// `path` with the folder holding it resolved but not the path itself,
