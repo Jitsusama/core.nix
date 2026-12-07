@@ -25668,6 +25668,95 @@ mod tests {
         );
     }
 
+    // A look of a link to a worker takes up each quest it was given
+    // that is shared here, in the order of their ids, and no other:
+    // not one shared here that it wasn't given, nor one given it that
+    // isn't shared here.
+    #[test]
+    fn a_workers_look_says_each_quest_it_was_given_in_order_and_no_other() {
+        const GIVEN: [&str; 3] = [
+            "QEST-20261015-TERNQS",
+            "QEST-20261017-TERNQU",
+            "QEST-20261019-TERNQW",
+        ];
+        const KEPT: [&str; 2] = ["QEST-20261014-TERNQR", "QEST-20261016-TERNQT"];
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        for id in GIVEN.iter().chain(&KEPT) {
+            shared(&skiff, id, "# Shared\n");
+        }
+        // Given in another order than a look takes them.
+        skiff.places.give("tern", GIVEN[1]).expect("given");
+        skiff.places.give("tern", GIVEN[2]).expect("given");
+        skiff.places.give("tern", GIVEN[0]).expect("given");
+        skiff
+            .places
+            .give("tern", "QEST-20261018-TERNQV")
+            .expect("one not shared here given");
+        let mut near = skiff.exchange(&tern).for_worker();
+        near.watch.hear_anything();
+        let says = near.look().expect("skiff looks");
+        let held = says.iter().filter_map(|say| {
+            let Say::Holds { quest, .. } = say else {
+                return None;
+            };
+            Some(quest.as_str())
+        });
+        assert_eq!(
+            held.collect::<Vec<_>>(),
+            GIVEN,
+            "each quest given and shared here is said, in order, and no other"
+        );
+    }
+
+    // A mark that names a quest and doesn't stand, as a link to
+    // nothing doesn't, gives nothing: whatever names it, the disk is
+    // asked whether it is there.
+    #[test]
+    fn a_workers_mark_that_doesnt_stand_serves_it_nothing() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(
+            &skiff,
+            QUEST,
+            "# Shared
+",
+        );
+        let marks = skiff.places.state.join("given/tern");
+        fs::create_dir_all(&marks).expect("made");
+        std::os::unix::fs::symlink(marks.join("nothing"), marks.join(QUEST)).expect("linked");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let said = holds_said(&mut near);
+        assert!(said.is_empty(), "nothing of the quest is said: {said:?}");
+    }
+
+    // Marks that can be looked at one by one and not listed, as a
+    // folder that may be searched and not read leaves them, still
+    // give what they name.
+    #[test]
+    fn a_workers_marks_that_cant_be_listed_still_give_what_they_name() {
+        use std::os::unix::fs::PermissionsExt;
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(
+            &skiff,
+            QUEST,
+            "# Shared
+",
+        );
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let marks = skiff.places.state.join("given/tern");
+        let moded = |bits: u32| fs::set_permissions(&marks, fs::Permissions::from_mode(bits));
+        moded(0o300).expect("searched and not read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let said = holds_said(&mut near);
+        moded(0o700).expect("as it was");
+        assert!(
+            said.contains("record/README.md"),
+            "the quest given is said: {said:?}"
+        );
+    }
+
     // Council 000022 on the room-made quest: a worker says `Shares` again
     // whenever what it shares changes, as when a second lane on a room
     // makes a quest, and this end then let go every ask it had made of
