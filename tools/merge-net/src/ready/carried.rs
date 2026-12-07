@@ -14,7 +14,7 @@
 //! holds main, as before.
 //!
 //! The derivations are asked of nix in one evaluation a commit, each
-//! stopped at five minutes as the builds at the merge are at fifteen
+//! stopped at five minutes as the builds at the merge are at theirs
 //! (`merged.rs`). Whatever nix doesn't say plainly carries nothing, and
 //! a nix that was stopped, killed or never ran says to ask again, since
 //! it says nothing of the tests.

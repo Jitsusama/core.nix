@@ -275,7 +275,7 @@ fn a_check_the_merge_doesnt_have_is_left_out_and_the_rest_built() {
     );
     let _ = fs::remove_file(&kept);
     let built = built(
-        &|| stand_in(&script),
+        &|_| stand_in(&script),
         "/a/checkout",
         "abc",
         &["one", "two", "three"],
@@ -307,7 +307,7 @@ fn a_merge_with_none_of_the_checks_passes_and_another_lack_refuses() {
         lacking("one")
     );
     assert_eq!(
-        built(&|| stand_in(&lacks_it), "/a/checkout", "abc", &["one"]),
+        built(&|_| stand_in(&lacks_it), "/a/checkout", "abc", &["one"]),
         Ok(()),
         "a merge that has none of the checks was refused"
     );
@@ -315,7 +315,7 @@ fn a_merge_with_none_of_the_checks_passes_and_another_lack_refuses() {
     // is some other fault of the flake's.
     for other in ["one-more", "an-one"] {
         let script = format!("echo \"{}\" >&2; exit 1", lacking(other));
-        let said = built(&|| stand_in(&script), "/a/checkout", "abc", &["one"])
+        let said = built(&|_| stand_in(&script), "/a/checkout", "abc", &["one"])
             .expect_err("a flake lacking something else passed")
             .said;
         assert!(
@@ -344,7 +344,7 @@ fn a_failed_checks_own_words_arent_read_as_nixs_for_a_lack() {
              echo \"{before}{}\" >&2; exit 1",
             lacking("one")
         );
-        let said = built(&|| stand_in(&script), "/a/checkout", "abc", &["one"])
+        let said = built(&|_| stand_in(&script), "/a/checkout", "abc", &["one"])
             .expect_err("a check that failed, echoing nix's words for a lack, passed")
             .said;
         assert!(
@@ -412,7 +412,7 @@ fn a_build_stopped_at_its_limit_isnt_built_again_at_main() {
     let asked = RefCell::new(Vec::new());
     let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
         asked.borrow_mut().push(lands.to_owned());
-        built(&|| stand_in("exit 124"), "/a", lands, &["one"])
+        built(&|_| stand_in("exit 124"), "/a", lands, &["one"])
     });
     let said = weighed.expect_err("a merge whose build was stopped passed");
     let asked = asked.into_inner();
@@ -432,7 +432,7 @@ fn weighed_running(name: &str, at_merge: &str, at_main: &str) -> (String, usize,
     let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
         *asked.borrow_mut() += 1;
         let script = if lands == main { at_main } else { at_merge };
-        built(&|| stand_in(script), "/a", lands, &["one"])
+        built(&|_| stand_in(script), "/a", lands, &["one"])
     });
     fs::remove_dir_all(&repo).unwrap();
     let said = weighed.expect_err("a merge whose checks weren't built passed");
@@ -517,7 +517,7 @@ fn a_nix_that_doesnt_run_isnt_asked_for_again_at_main() {
     let asked = RefCell::new(0);
     let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
         *asked.borrow_mut() += 1;
-        built(&|| Command::new("/nonexistent/nix"), "/a", lands, &["one"])
+        built(&|_| Command::new("/nonexistent/nix"), "/a", lands, &["one"])
     });
     fs::remove_dir_all(&repo).unwrap();
     let said = weighed.expect_err("a merge nothing built passed");
@@ -539,7 +539,7 @@ fn what_a_build_said_is_quoted_with_no_mark_a_terminal_obeys() {
     // The last mark is one past ASCII: a terminal reads it as it does
     // an escape and a bracket.
     let script = "printf 'one\\033[2Jtwo\\rthree\\tfour\\302\\233five\\n' >&2; exit 1";
-    let said = built(&|| stand_in(script), "/a", "abc", &["one"])
+    let said = built(&|_| stand_in(script), "/a", "abc", &["one"])
         .expect_err("a build that failed passed")
         .said;
     assert_eq!(
@@ -562,7 +562,7 @@ fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
         } else {
             "echo at the merge >&2; exit 1"
         };
-        built(&|| stand_in(script), "/a", lands, &["one"])
+        built(&|_| stand_in(script), "/a", lands, &["one"])
     });
     let said = weighed.expect_err("a merge whose checks fail passed");
     let asked = asked.into_inner();
@@ -665,8 +665,56 @@ fn the_check_that_holds_the_list_is_on_it() {
 }
 
 #[test]
+fn a_build_is_allowed_what_its_count_of_checks_needs() {
+    // 7 December: 387 checks named by a change to the terminal kit
+    // weren't built in the fifteen minutes six are given.
+    let allowed: Vec<u64> = [0, 6, 100, 101, 387, 400, 401, usize::MAX]
+        .into_iter()
+        .map(within)
+        .collect();
+    assert_eq!(
+        allowed,
+        [900, 900, 900, 909, 3483, 3600, 3600, 3600],
+        "a build's limit isn't fifteen minutes at the least, nine seconds a check, and an \
+         hour at the most"
+    );
+    let kept = std::env::temp_dir().join(format!("merge-net-limit-{}", std::process::id()));
+    let script = format!(
+        "echo \"$1\" >> {}; case \"$*\" in *linux.gone*) echo \"{}\" >&2; exit 1;; esac; \
+         echo waiting >&2; exit 124",
+        kept.display(),
+        lacking("gone")
+    );
+    let _ = fs::remove_file(&kept);
+    // The merge lacks the first, so the rest are built again, one fewer.
+    let checks: Vec<String> = (1..387).map(|n| format!("check-{n}")).collect();
+    let mut checks: Vec<&str> = checks.iter().map(String::as_str).collect();
+    checks.insert(0, "gone");
+    let nix = |seconds: u64| {
+        let mut nix = stand_in(&script);
+        nix.arg(seconds.to_string());
+        nix
+    };
+    let said = built(&nix, "/a", "abc", &checks)
+        .expect_err("a build that was stopped passed")
+        .said;
+    // A stand-in that wrote nothing is read as one given no limit.
+    let given = fs::read_to_string(&kept).unwrap_or_default();
+    let _ = fs::remove_file(&kept);
+    assert_eq!(
+        (given.as_str(), said.as_str()),
+        (
+            "3483\n3474\n",
+            "stopped, not done within 3474 seconds, saying:\nwaiting"
+        ),
+        "a build of 387 checks, then of the 386 the merge has, wasn't given the limit \
+         each count needs, or a stop didn't say the one it was held to"
+    );
+}
+
+#[test]
 fn nix_is_run_in_the_foreground_and_stopped_at_its_limit() {
-    let nix = bounded();
+    let nix = bounded(2322);
     let given: Vec<_> = nix.get_args().map(|word| word.to_string_lossy()).collect();
     assert_eq!(
         (
@@ -675,7 +723,7 @@ fn nix_is_run_in_the_foreground_and_stopped_at_its_limit() {
         ),
         (
             "timeout",
-            ["--foreground", "-k", "10", "900", "nix"]
+            ["--foreground", "-k", "10", "2322", "nix"]
                 .map(Into::into)
                 .as_slice()
         ),
@@ -687,7 +735,7 @@ fn nix_is_run_in_the_foreground_and_stopped_at_its_limit() {
 fn a_build_killed_past_its_limit_says_so() {
     // One that doesn't end at the limit is killed ten seconds on,
     // and that ends otherwise than one that did.
-    let said = built(&|| stand_in("exit 137"), "/a", "abc", &["one"])
+    let said = built(&|_| stand_in("exit 137"), "/a", "abc", &["one"])
         .expect_err("a build that was killed passed")
         .said;
     assert!(
@@ -699,7 +747,7 @@ fn a_build_killed_past_its_limit_says_so() {
 #[test]
 fn a_build_stopped_for_taking_too_long_says_so() {
     let said = built(
-        &|| stand_in("echo waiting >&2; exit 124"),
+        &|_| stand_in("echo waiting >&2; exit 124"),
         "/a",
         "abc",
         &["one"],
@@ -716,7 +764,7 @@ fn a_build_stopped_for_taking_too_long_says_so() {
 fn a_build_that_fails_says_how_it_ended_and_its_last_lines() {
     let script = "echo \"$@\" >&2; i=0; while [ $i -lt 40 ]; do echo \"line $i\" >&2; \
                   i=$((i+1)); done; exit 3";
-    let built = built(&|| stand_in(script), "/a/checkout", "abc", &["one"]);
+    let built = built(&|_| stand_in(script), "/a/checkout", "abc", &["one"]);
     let said = built.expect_err("a build that failed passed").said;
     assert!(
         said.starts_with("exit status: 3, saying:\nline 25\n") && said.ends_with("\nline 39"),
@@ -729,11 +777,11 @@ fn a_build_is_given_each_check_and_passes_where_it_does() {
     let script = "[ \"$*\" = 'build --no-link \
                   git+file:///a/checkout?rev=abc#checks.x86_64-linux.one' ]";
     assert_eq!(
-        built(&|| stand_in(script), "/a/checkout", "abc", &["one"]),
+        built(&|_| stand_in(script), "/a/checkout", "abc", &["one"]),
         Ok(()),
         "a build that passed was refused, or was given other than the check"
     );
-    let nix = || Command::new("/nonexistent/nix");
+    let nix = |_| Command::new("/nonexistent/nix");
     let said = built(&nix, "/a/checkout", "abc", &["one"])
         .expect_err("a program that isn't there passed")
         .said;
