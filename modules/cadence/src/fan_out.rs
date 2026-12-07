@@ -8,7 +8,8 @@
 //! It reads records and asks no session anything: those sessions are
 //! busy, and a question to each would itself slow them. Each record is
 //! read apart, so one unread says so on stderr and leaves the rest
-//! standing:
+//! standing, and one unread three runs running is told to cadence's
+//! keeper, once for as long as it stays so:
 //!
 //! - how each room carries its work and where each session sits, from
 //!   the node (rooms.rs, led.rs);
@@ -35,7 +36,8 @@
 //! taken as good, it would let go of every spell said.
 //!
 //! A line is told only to the lead or a session under it, to the
-//! rooms' owner, or to a record's keeper as the settings name one: the
+//! rooms' owner, to a record's keeper as the settings name one, or to
+//! cadence's keeper of a read of the signal's own that fails: the
 //! copied records are written on rooms by whoever keeps them, and a
 //! name in one is no reason to tell it. The merge requests' table
 //! names no session, so each goes by the hub the heads' record names
@@ -225,6 +227,11 @@ pub struct State {
     /// or until what it says is too old to send ([`owed::OWED_FOR`]).
     #[serde(default, deserialize_with = "owed::owed_lines")]
     unsent: Vec<Owed>,
+    /// How many reads running each record beyond the node has gone
+    /// unread, by what the run's own line calls it: one that reads,
+    /// or isn't there, is no longer among them.
+    #[serde(default)]
+    blind: BTreeMap<String, u32>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
@@ -576,93 +583,138 @@ fn kept(kept_at: &Path, show: bool) -> Result<State, Failure> {
     Ok(State::default())
 }
 
+/// What the reads of the records beyond the node gather: the lines
+/// due, how each read went for the run's one line on stderr, and how
+/// many reads running each record had gone unread before this one.
+struct Gathered {
+    due: Vec<Line>,
+    read_as: Vec<String>,
+    was_blind: BTreeMap<String, u32>,
+}
+
+impl Gathered {
+    /// A record, `what` as the run's own line calls it, that went
+    /// unread at this read for `why`: said on that line, and counted
+    /// on from the reads running it had gone unread before. At the
+    /// [`FAILED_RUNNING`]th a line to cadence's keeper is due: the
+    /// signal says nothing that record would have it say, and its
+    /// silence would else read as all being well. A record that reads
+    /// is counted no more, so each spell of one unread is told once.
+    fn went_unread(&mut self, state: &mut State, what: &str, why: &str) {
+        self.read_as.push(format!("{what} went unread: {why}"));
+        let before = self.was_blind.get(what).copied().unwrap_or(0);
+        let running = before.saturating_add(1);
+        state.blind.insert(what.to_owned(), running);
+        if running == FAILED_RUNNING {
+            let last = last_words(why);
+            let text = format!(
+                "Cadence signal: its read of {what} has failed {FAILED_RUNNING} runs running, \
+                 so it says nothing that record would have it say until it reads again. The \
+                 last: {last}"
+            );
+            self.due.push(Line::new(KEEPER, text));
+        }
+    }
+}
+
 /// What the records beyond the rooms give: the lines due, and how each
-/// read went, for the run's one line on stderr.
+/// read went, for the run's one line on stderr. Each record unread at
+/// this read is counted anew from what the state held of it before.
 fn further(
     asked: &Asked,
     look: &Look,
     state: &mut State,
     unanswered: Result<&str, &str>,
 ) -> (Vec<Line>, Vec<String>) {
-    let mut due = Vec::new();
-    let mut read_as = Vec::new();
+    let mut got = Gathered {
+        due: Vec::new(),
+        read_as: Vec::new(),
+        was_blind: std::mem::take(&mut state.blind),
+    };
     match asked
         .seats
         .as_deref()
         .map(|path| seats::record(path, look.now))
     {
-        None | Some(Ok(None)) => read_as.push("no seats' record".to_owned()),
+        None | Some(Ok(None)) => got.read_as.push("no seats' record".to_owned()),
         Some(Ok(Some(asks))) => {
-            read_as.push(format!("{} seat asks read", asks.len()));
-            due.extend(seats::lines(look, &asks, state));
+            got.read_as.push(format!("{} seat asks read", asks.len()));
+            got.due.extend(seats::lines(look, &asks, state));
         }
-        Some(Err(why)) => read_as.push(format!("the seats' record went unread: {why}")),
+        Some(Err(why)) => got.went_unread(state, "the seats' record", &why),
     }
     match unanswered {
         Ok(text) => {
             let questions = waits::questions(text);
-            read_as.push(format!("{} unanswered questions read", questions.len()));
-            due.extend(waits::lines(look, &questions, state));
+            let read = format!("{} unanswered questions read", questions.len());
+            got.read_as.push(read);
+            got.due.extend(waits::lines(look, &questions, state));
         }
-        Err(why) => read_as.push(format!("the unanswered went unread: {why}")),
+        Err(why) => got.went_unread(state, "the unanswered", why),
     }
     let folder = asked.copies.as_deref();
     if let Some(folder) = folder {
         for copy in copies::ALL {
             match copies::copied(folder, copy.file, copy.first, look.now) {
-                Ok(None) => read_as.push(format!("no copy of the {}", copy.what)),
+                Ok(None) => got.read_as.push(format!("no copy of the {}", copy.what)),
                 Ok(Some(rows)) => {
-                    read_as.push(format!("{} {} read", rows.len(), copy.what));
-                    due.extend((copy.lines)(look, &rows, state));
+                    let read = format!("{} {} read", rows.len(), copy.what);
+                    got.read_as.push(read);
+                    got.due.extend((copy.lines)(look, &rows, state));
                 }
-                Err(why) => read_as.push(format!("the {} went unread: {why}", copy.what)),
+                Err(why) => got.went_unread(state, &format!("the {}", copy.what), &why),
             }
         }
     }
     if let Some(path) = asked.merges.as_deref() {
         let hubs = folder.map_or_else(BTreeMap::new, |folder| copies::hubs(folder, look.now));
         match merges::record(path, look.now) {
-            Ok(None) => read_as.push("no merge requests' table".to_owned()),
+            Ok(None) => got.read_as.push("no merge requests' table".to_owned()),
             Ok(Some(rows)) => {
                 let unjudged = counted(merges::unjudged_of(&rows), "of them with a part unread");
-                read_as.push(format!("{} merge requests read{unjudged}", rows.len()));
-                due.extend(merges::lines(look, &rows, &hubs, state));
+                let read = format!("{} merge requests read{unjudged}", rows.len());
+                got.read_as.push(read);
+                got.due.extend(merges::lines(look, &rows, &hubs, state));
             }
-            Err(why) => read_as.push(format!("the merge requests went unread: {why}")),
+            Err(why) => got.went_unread(state, "the merge requests", &why),
         }
     }
     if let Some(path) = asked.runs.as_deref() {
         match runs::record(path) {
-            Ok(None) => read_as.push("no table of runs asked for".to_owned()),
+            Ok(None) => got.read_as.push("no table of runs asked for".to_owned()),
             Ok(Some(rows)) => {
                 let unjudged = counted(runs::unjudged_of(&rows), "of them with a part unread");
                 let unknown = counted(runs::unknown_of(&rows), "in a state it doesn't know");
-                read_as.push(format!(
-                    "{} runs asked for read{unjudged}{unknown}",
-                    rows.len()
-                ));
-                due.extend(runs::lines(look, &rows, state));
+                let read = format!("{} runs asked for read{unjudged}{unknown}", rows.len());
+                got.read_as.push(read);
+                got.due.extend(runs::lines(look, &rows, state));
             }
-            Err(why) => read_as.push(format!("the runs asked for went unread: {why}")),
+            Err(why) => got.went_unread(state, "the runs asked for", &why),
         }
     }
-    read_as.append(&mut state.noted);
-    (due, read_as)
+    got.read_as.append(&mut state.noted);
+    (got.due, got.read_as)
 }
 
-/// The most of the node's last words the keeper is asked with.
+/// The most of a failed read's last words the keeper is told.
 const FAULT_AT_MOST: usize = 300;
 
-/// What the keeper is asked once the node's read has failed
-/// [`FAILED_RUNNING`] runs running. The node's last words are
+/// A failed read's last words as the keeper is told them. They are
 /// another's: cleaned as every line's are, and cut to
 /// [`FAULT_AT_MOST`], with a mark where more of them followed.
-fn failing(why: &str) -> String {
+fn last_words(why: &str) -> String {
     let cleaned = clean(why);
     let mut last: String = cleaned.chars().take(FAULT_AT_MOST).collect();
     if last.len() < cleaned.len() {
         last.push('…');
     }
+    last
+}
+
+/// What the keeper is asked once the node's read has failed
+/// [`FAILED_RUNNING`] runs running, with the node's [`last_words`].
+fn failing(why: &str) -> String {
+    let last = last_words(why);
     format!(
         "The fan-out signal's read of the node has failed {FAILED_RUNNING} runs running, so \
          it says nothing of any room until it reads again. The last: {last}"

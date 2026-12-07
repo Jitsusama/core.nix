@@ -467,6 +467,14 @@ fn a_kept_time_too_far_off_to_count_from_holds_nothing() {
         (false, 0),
         "words first found at a time past counting from held what was said"
     );
+    // Words last found then are forgotten, and begin a day anew.
+    let last_far = Value::from(vec![NOW - 90_000, i64::MIN]);
+    let mut anew = BTreeMap::from([("words".to_owned(), last_far)]);
+    let again = holds_all(&mut anew, std::iter::once("words".to_owned()), NOW);
+    assert!(
+        again == (true, 0) && anew["words"] == Value::from(vec![NOW, NOW]),
+        "words last found at a time past counting from kept the day they began with: {anew:?}"
+    );
     let scene = Scene::new();
     let why = "no room takes 96 cores";
     let mut state = State::default();

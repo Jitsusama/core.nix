@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::led::Session;
-use super::{COSTS_THE_LEAD_AT, Line, Look, elapsed, seconds, tail};
+use super::{COSTS_THE_LEAD_AT, Line, Look, seconds, tail};
 
 /// How many reads running a room reads over before it is said.
 const READS_RUNNING: u32 = 2;
@@ -172,6 +172,17 @@ fn count(sessions: Option<u64>) -> String {
     sessions.map_or_else(|| "?".to_owned(), |sessions| sessions.to_string())
 }
 
+/// The whole minutes from a spell's kept `since` to `now`, as a line
+/// says them. A kept time is whatever the state's file holds: one
+/// that doesn't read, is yet to come as a clock set back leaves one,
+/// or is at or before the epoch's start says no minutes, since none
+/// it could say would be true.
+fn lasted(since: &Value, now: i64) -> i64 {
+    seconds(since)
+        .filter(|kept| (1..=now).contains(kept))
+        .map_or(0, |kept| (now - kept) / 60)
+}
+
 /// The lines one room's spell is said by: to each session leading a
 /// working session there, to the rooms' owner, and to the lead of
 /// them all where it costs three or more.
@@ -183,7 +194,7 @@ fn said(
     working: &[&Session],
 ) -> Vec<Line> {
     let lead = look.who.lead.as_str();
-    let minutes = elapsed(look.now, seconds(&spell.since).unwrap_or(look.now)) / 60;
+    let minutes = lasted(&spell.since, look.now);
     let past = if machine.past.is_empty() {
         "nothing named".to_owned()
     } else {
