@@ -130,11 +130,13 @@ Programs run beside the repository rather than built into the command:
   names no folder of hooks and no program to watch its files, so
   no hook of the shell's or of a writer's own settings runs in
   it, and no object is read in the stead of one the repository
-  has replaced. A cargo config or a `Cargo.toml` in a folder above
-  the clone and not above the repository, a config in cargo's own
-  home apart, may be another's, so the run ends 2 naming it; they
-  are looked for as the clone is made and again as cargo is about
-  to run. Not covered: one laid between that look and cargo's
+  has replaced. A cargo config, a `Cargo.toml` or a toolchain file
+  in a folder above the clone and not above the repository may be
+  another's, so the run ends 2 naming it; a config in cargo's own
+  home is the writer's, in the folder that home is named in and
+  no other. They are looked for as the clone is made and again as
+  cargo is about to run. Not covered: one laid between that look
+  and cargo's
   read; a build cargo hands to another machine; a merge driver or
   a `merge`
   attribute, which decides what a revert leaves; a link under
