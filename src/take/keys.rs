@@ -4,9 +4,11 @@
 //! any one of them decides what the node runs as.
 
 /// The variable a unit gives a node a key it takes mycelium by in,
-/// the first where it gives several, as `mycelium node --take-key` does. A unit starts whichever build
-/// its link names, and a build from before takes refuses a flag it
-/// doesn't know and ignores a variable. Set to nothing, it gives no key.
+/// the first where it gives several, as `mycelium node --take-key`
+/// does. A unit starts whichever build its link names, and a build
+/// from before takes refuses a flag it doesn't know and ignores a
+/// variable. Set to nothing, it gives no key, and neither does
+/// [`KEYS_ALSO`] then.
 pub const KEY_GIVEN: &str = "MYCELIUM_TAKE_KEY";
 
 /// The variable a unit gives a node the keys it takes mycelium by as
@@ -14,7 +16,10 @@ pub const KEY_GIVEN: &str = "MYCELIUM_TAKE_KEY";
 /// again does. They go in a variable of their own since a build that
 /// knows one key alone reads [`KEY_GIVEN`] whole as that key: given
 /// two there it would take no build, and so never the one that reads
-/// both.
+/// both. They are read only beside a first key: a unit keeps its
+/// machine out of takes by setting [`KEY_GIVEN`] to nothing, and a
+/// build from before this variable leaves it in the environment of
+/// all it starts, where it must give a node a session started none.
 pub const KEYS_ALSO: &str = "MYCELIUM_TAKE_KEY_ALSO";
 
 /// `said` as a key a build of mycelium may be signed by, where it is

@@ -1336,7 +1336,8 @@ struct Node {
     /// `MYCELIUM_TAKE_KEY_ALSO`, which a build that knows one key
     /// alone ignores; the node then starts itself again without them
     /// there, so nothing it starts is given them. Unnamed every way,
-    /// or named as nothing there, the node takes no build of mycelium;
+    /// or the first named as nothing there, whatever the rest say,
+    /// the node takes no build of mycelium;
     /// nor does one given what is no key among them, which starts all
     /// the same and says so, since a node kept down could be mended
     /// by no take.
@@ -4736,10 +4737,23 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     // The flag given, the unit's words of a key are left unread.
     let keys = [key, also].map(Option::unwrap_or_default);
     let keys = keys.map(|said| said.to_string_lossy().into_owned());
-    let (one, more) = (keys[0].as_str(), keys[1].split_whitespace());
-    let keys = std::iter::once(one)
-        .filter(|one| !one.is_empty())
-        .chain(more);
+    let (one, more) = (keys[0].as_str(), keys[1].as_str());
+    // The keys beside the first are read only beside one. A unit
+    // keeps its machine out of takes by naming the first as nothing,
+    // and a build from before the second variable leaves it in the
+    // environment of all it starts, where a node a session started
+    // would take builds by keys nobody gave it (council 000168).
+    // Nor beside a first key of blanks, which is no key and leaves
+    // the node none: they aren't read to find that out.
+    let beside = !one.trim().is_empty();
+    if !beside && !more.trim().is_empty() && node.take_key.is_empty() {
+        tell!(
+            "mycelium: this node reads no key from {KEYS_ALSO}: {KEY_GIVEN} names no first \
+             key, and the keys beside one are read only beside it"
+        );
+    }
+    let more = more.split_whitespace().filter(|_| beside);
+    let keys = std::iter::once(one).filter(|_| beside).chain(more);
     for key in keys.filter(|_| node.take_key.is_empty()) {
         again.arg(format!("--take-key={key}"));
     }
