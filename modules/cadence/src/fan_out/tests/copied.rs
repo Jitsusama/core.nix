@@ -263,6 +263,19 @@ fn a_copy_is_judged_by_its_stamp_and_one_with_no_header_row_is_refused() {
         Err("it was last copied 17 min ago".to_owned()),
         "a copy three rounds old was read"
     );
+    // A stamp well ahead is no fresher than one well behind; one a
+    // clock's drift ahead still reads.
+    fs::write(at("sheet.tsv.read"), "2026-12-07T06:03:00Z 6007783d\n").expect("the stamp");
+    assert_eq!(
+        copied(folder.path(), "sheet.tsv", "id", NOW),
+        Err("its stamp says it was copied 20 min from now".to_owned()),
+        "a copy stamped well ahead was read as fresh"
+    );
+    fs::write(at("sheet.tsv.read"), "2026-12-07T05:57:00Z 6007783d\n").expect("the stamp");
+    assert!(
+        copied(folder.path(), "sheet.tsv", "id", NOW).is_ok_and(|rows| rows.is_some()),
+        "a copy stamped fourteen minutes ahead, within the bound, was refused"
+    );
     // The copier's own error line, laid as the record on 7 December.
     fs::write(
         at("sheet.tsv"),
