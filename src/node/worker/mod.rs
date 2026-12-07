@@ -97,6 +97,10 @@ enum Asked {
     EndStarted(sprout::EndStarted),
     /// A run on a room beside this one ([`run::Running`]).
     Run(run::Running),
+    /// The asker's own seat carried to a room beside this one, as the
+    /// first and only ask of a connection of its own
+    /// ([`carry::Carrying`]).
+    CarryOwn(carry::Carrying),
     /// A builder borrowed of the machine this one borrows from, for the
     /// quest the asking process's session says it works on, on a
     /// connection of its own: the kernel names its hold, its presence.
@@ -182,6 +186,9 @@ enum Said {
     StartedOwn(own::Started),
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
+    /// Its seat is told to carry its work for `quest` and end, and
+    /// its node carries it on to `to`.
+    Carrying { quest: String, to: String },
     /// The lane its cell sprouted beside ended, as its room answered.
     Ended(sprout::Ended),
     /// The builder it borrows is being lent, as the machine it borrows
@@ -454,6 +461,7 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
+        Ok(Asked::CarryOwn(asked)) => carry::carry(&shared, client, asked, writing).await,
         Ok(Asked::Cells(named)) => {
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
@@ -537,6 +545,9 @@ impl<S: Store> Present<'_, S> {
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
                     Ok(Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_)) => {
                         Err("what cells sense is asked on a connection of its own".to_owned())
+                    }
+                    Ok(Asked::CarryOwn(_)) => {
+                        Err("a seat's carry of itself opens a connection".to_owned())
                     }
                     Ok(
                         Asked::Sprout(_)
@@ -696,24 +707,6 @@ impl<S: Store> Present<'_, S> {
         })
     }
 
-    /// Refuses an end of `held` unless this connection holds a presence
-    /// and its process runs in that hold's program here, so a worker's
-    /// session ends only the hold it runs in, never another's: what its
-    /// presence says proves nothing, since the session writes it. And
-    /// only while that process is the one that connected
-    /// ([`own::still_the_asker`]).
-    fn own_hold(&self, held: &str) -> Result<(), String> {
-        let holding = self
-            .holdings
-            .of(self.id)
-            .ok_or_else(|| "no presence is held on this connection".to_owned())?;
-        let holds = crate::hold::held(&self.shared.held);
-        let processes = &self.shared.processes;
-        super::runs_in(&holds, held, self.pid, processes)
-            .and_then(|()| own::still_the_asker((self.pid, self.started), processes))
-            .map_err(|why| format!("{} can't end {held}: {why}", holding.session))
-    }
-
     /// Keeps `message`, sent by the session this connection holds, as the
     /// node writes it again, when a worker may say it.
     fn send(&self, message: &Value) -> Reply {
@@ -774,6 +767,7 @@ mod watch;
 use crate::record::Message;
 use watch::Watch;
 
+mod carry;
 mod cells;
 mod hyphae;
 mod leases;

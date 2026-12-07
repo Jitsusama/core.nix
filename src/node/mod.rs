@@ -13117,6 +13117,7 @@ impl<S: Store> Shared<S> {
                 (order.quest.clone(), to, shares),
                 (ordered, asked_as),
                 vouched,
+                None,
             );
         }
         Ok(Response::Steered {
@@ -13149,6 +13150,42 @@ impl<S: Store> Shared<S> {
                 self.address_of(&sessions, &asker)
             ));
         }
+        let carried = self.own_carrys_quest(target, &address)?;
+        // Judged now, while it runs: by the time the node starts it
+        // there, it and the command that asked have ended.
+        let (by, _, charged) = self.judged_charging().await?;
+        let unfenced = self.unfenced_asking(by, None).await;
+        let vouched = Vouched {
+            by,
+            charged,
+            unfenced,
+            sprouted_from: None,
+        };
+        self.carry_its_own(
+            (&sessions, target),
+            (&address, &said),
+            carried,
+            vouched,
+            None,
+        )
+        .await?;
+        Ok(Response::Steered {
+            machine: self.machine.clone(),
+            by: Some(address),
+            carries_on: true,
+            carries_with: false,
+        })
+    }
+
+    /// Where a session's carry of itself shares from, the quest that
+    /// settles it, and whether the quests' record holds `target` in
+    /// that quest, for `target` standing here by `address` in capitals.
+    fn own_carrys_quest(
+        &self,
+        target: &Session,
+        address: &str,
+    ) -> Result<(Arc<Places>, String, bool), String> {
+        let asker = easing::id(target);
         let Some(shares) = self.shares.clone() else {
             return Err(format!(
                 "{} shares no quest, so it carries no session's work",
@@ -13162,9 +13199,9 @@ impl<S: Store> Shared<S> {
         // read refuses it, since it may hold it in another. Only a quest
         // the record holds it in is `recorded`, which alone may carry the
         // quest's own trees with it.
-        let (quest, recorded) = match self.quests_holding(&asker, &address)? {
+        let (quest, recorded) = match self.quests_holding(asker, address)? {
             Some(holding) if !holding.is_empty() => {
-                (Self::the_quest(&holding, &asker, &address)?, true)
+                (Self::the_quest(&holding, asker, address)?, true)
             }
             _ => (
                 target
@@ -13180,53 +13217,55 @@ impl<S: Store> Shared<S> {
                 false,
             ),
         };
-        // Judged now, while it runs: by the time the node starts it
-        // there, it and the command that asked have ended.
-        let (by, _, charged) = self.judged_charging().await?;
-        let unfenced = self.unfenced_asking(by, None).await;
+        Ok((shares, quest, recorded))
+    }
+
+    /// Tells `target`, one of `sessions` standing here by `address` in
+    /// capitals, the carry of itself that `said` asks, and carries it
+    /// on as `vouched`, who asked as the node judged it while it ran:
+    /// for the quest and from the shares [`Self::own_carrys_quest`]
+    /// read. It is kept as carried by itself before it is told, as an
+    /// ordered one is. What `going` holds is let go once the carry
+    /// has ended.
+    async fn carry_its_own(
+        &self,
+        (sessions, target): (&[Session], &Session),
+        (address, said): (&str, &serde_json::Value),
+        (shares, quest, recorded): (Arc<Places>, String, bool),
+        vouched: Vouched,
+        going: Option<Box<dyn Send>>,
+    ) -> Result<(), String> {
+        let asker = easing::id(target);
         let extra = serde_json::json!({ "asker": asker, "quest": quest, "itself": true });
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
-        let for_whom = ForWhom::AnAgent(asks_in(by, unfenced.is_some()));
-        self.carry_from_here(target, &address, &said, (&address, for_whom), extra)
+        let for_whom = ForWhom::AnAgent(asks_in(vouched.by, vouched.unfenced.is_some()));
+        self.carry_from_here(target, address, said, (address, for_whom), extra)
             .await?;
         let why = said
             .get("why")
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_owned();
-        let whole = carries_whole(
-            recorded,
-            (&quest, &[asker.as_str()], &self.machine),
-            &sessions,
-        );
+        let whole = carries_whole(recorded, (&quest, &[asker], &self.machine), sessions);
         let to = said
             .get("to")
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_owned();
         let ordered = crate::carry::Ordered {
-            by: address.clone(),
+            by: address.to_owned(),
             why,
         };
         self.carry_on(
             (vec![target.clone()], whole, began),
             (quest, to, shares),
             (ordered, None),
-            Vouched {
-                by,
-                charged,
-                unfenced,
-                sprouted_from: None,
-            },
+            vouched,
+            going,
         );
-        Ok(Response::Steered {
-            machine: self.machine.clone(),
-            by: Some(address),
-            carries_on: true,
-            carries_with: false,
-        })
+        Ok(())
     }
 
     /// Carries on, in the background, the carry of `sessions` that
@@ -13239,13 +13278,15 @@ impl<S: Store> Shared<S> {
     /// `asked_as`, to that one too: an order is proved by the address its
     /// orchestration was claimed by, which the session asking may have
     /// left since, and a finding sent there alone is read by whoever
-    /// stands there now, or nobody.
+    /// stands there now, or nobody. What `going` holds is let go once
+    /// the carry has ended and its orderer was told how.
     fn carry_on(
         &self,
         (sessions, whole, began): (Vec<Session>, bool, jiff::Timestamp),
         (quest, to, places): (String, String, Arc<Places>),
         (ordered, asked_as): (crate::carry::Ordered, Option<String>),
         vouched: Vouched,
+        going: Option<Box<dyn Send>>,
     ) {
         let mut node = self.clone();
         node.client = None;
@@ -13271,6 +13312,7 @@ impl<S: Store> Shared<S> {
             }
         });
         tokio::task::spawn_blocking(move || {
+            let _going = going;
             let mut hands =
                 through::Through::new(socket, (*places).clone(), &quest, CARRIED_ON_WITHIN)
                     .asking(asking)
@@ -20396,6 +20438,8 @@ mod tests {
     // And a room's mark, laid and lifted at its maker's word.
     mod braked;
     pub(in crate::node) mod carried;
+    // And a carry a room's seat asks of itself.
+    mod carries_itself;
     // And the build a node says it runs.
     mod built;
     // Kept apart for the same reason: a node given a cordon file.

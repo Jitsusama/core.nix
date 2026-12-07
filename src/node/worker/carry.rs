@@ -1,0 +1,354 @@
+//! A carry a room's seat asks of itself, on the worker socket, since
+//! a room's session has no node socket to ask one through. The node
+//! tells the seat to carry its work and end, as it tells a session
+//! that asks on its own socket, and carries it on to the room beside:
+//! it shares the quest with its handover, and asks the seat's start
+//! there, which that room's own end judges for itself by the word of
+//! the machine that made it.
+//!
+//! Only a room's seat asks one, as it asks a run beside
+//! ([`super::run`]): a hold the node itself says it started looser
+//! than strict, on a machine whose sessions run as an account of
+//! their own and that keeps which machine made it. Anywhere else a
+//! session has the node's own socket to ask.
+//!
+//! Who asks is never what the ask says: the kernel names the asking
+//! process, the node's own record of the holds names the one it runs
+//! below, and the node's own listing names the one session in that
+//! hold. The ask carries a quest, a room and a reason. The quest is
+//! only checked: the node carries the seat for the quest it holds it
+//! in, and refuses one that names another. The room is taken only
+//! where the machine that made this one said that room was given
+//! that quest ([`Places::sibling_given`]), the word the room asked
+//! starts the seat by, so a carry it would refuse is refused here,
+//! before the seat is told and ends. The reason is held to what that
+//! room takes of one ([`crate::carry::seats_why_holds`]).
+//!
+//! Each carry told keeps a line, a steer and a blocking thread until
+//! it ends, and tells the seat's cell how it ended, so a seat that
+//! asks in a loop is held to one at a time for its hold, and one
+//! told a minute ([`Going`]).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+use tokio::net::unix::OwnedWriteHalf;
+
+use super::super::{Shared, Vouched, easing, write};
+use super::{Reply, Said, own, sprout};
+use crate::carry::ordered;
+use crate::declared::Kind;
+use crate::share::exchange::Places;
+use crate::store::Store;
+use crate::wire::By;
+
+/// A seat's carry of itself as the worker socket takes it: the quest
+/// it goes for, the room beside this one it goes to and why, nothing
+/// else. Any other field refuses the ask, so nothing a session adds
+/// names another session, a folder or a fence.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Carrying {
+    /// The quest it says it is carried for.
+    quest: String,
+    /// The room beside this one it goes to.
+    to: String,
+    /// Why it carries itself.
+    why: String,
+}
+
+/// How long after a hold's seat was told to carry itself this node
+/// tells it no other.
+const APART: Duration = Duration::from_secs(60);
+
+/// What this node keeps of the carries one hold's seat asked of
+/// itself.
+#[derive(Default)]
+struct Paced {
+    /// Whether it still carries one on.
+    going: bool,
+    /// When its seat was last told to carry itself, if it was.
+    told: Option<Instant>,
+}
+
+/// The holds whose seat's own carry this node carries on or told of
+/// within [`APART`]: by the folder its node keeps its holds in, and
+/// its id there.
+type Carried = BTreeMap<(PathBuf, String), Paced>;
+
+static GOING: Mutex<Carried> = Mutex::new(BTreeMap::new());
+
+fn going() -> MutexGuard<'static, Carried> {
+    // A panic while holding the lock leaves the set as it was before
+    // it, so carrying on with it is sound.
+    GOING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A hold's one carry of its own seat, counted until this is dropped.
+struct Going((PathBuf, String));
+
+impl Going {
+    /// Counts, at `now`, the carry of the seat in `hold`, a hold of
+    /// the node keeping its holds in `folder`.
+    ///
+    /// # Errors
+    ///
+    /// Where the node still carries on one it asked before, and where
+    /// its seat was told to carry itself ([`Self::told`]) less than
+    /// [`APART`] before `now`.
+    fn only(folder: &Path, hold: &str, now: Instant) -> Result<Self, String> {
+        let key = (folder.to_owned(), hold.to_owned());
+        let mut all = going();
+        let lately = |told: Instant| now.saturating_duration_since(told) < APART;
+        // Those that ended and were told long enough ago are let go.
+        all.retain(|_, one| one.going || one.told.is_some_and(lately));
+        let one = all.entry(key.clone()).or_default();
+        if one.going {
+            return Err(format!(
+                "this node still carries on the carry {hold}'s seat asked of itself before, \
+                 so it asks no other until that one ends"
+            ));
+        }
+        if one.told.is_some() {
+            return Err(format!(
+                "this node told {hold}'s seat to carry itself less than a minute ago, and \
+                 tells a hold's seat so once a minute at most, so it asks no other yet"
+            ));
+        }
+        one.going = true;
+        Ok(Self(key))
+    }
+
+    /// Keeps that the seat in `hold` was told to carry itself at
+    /// `now`, whether or not its carry has ended since.
+    fn told(folder: &Path, hold: &str, now: Instant) {
+        let key = (folder.to_owned(), hold.to_owned());
+        going().entry(key).or_default().told = Some(now);
+    }
+}
+
+impl Drop for Going {
+    fn drop(&mut self) {
+        let mut all = going();
+        // A carry refused before its seat was told paces nothing.
+        if let Some(one) = all.get_mut(&self.0) {
+            one.going = false;
+            if one.told.is_none() {
+                all.remove(&self.0);
+            }
+        }
+    }
+}
+
+/// Answers on `writing` a connection whose first ask is the carry
+/// `asked` of its own seat, for the process `client` ([`answer`]).
+pub(super) async fn carry<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    asked: Carrying,
+    mut writing: OwnedWriteHalf,
+) {
+    // A seat that hung up already hears nothing either way.
+    let _ = write(&mut writing, &answer(shared, client, asked).await).await;
+}
+
+/// What a connection whose first ask is the carry `asked` of its own
+/// seat is answered, for the process `client`: the seat in the hold
+/// that process runs in, while it is still the one that connected
+/// ([`own::asker_hold`]), is told to carry its work and end, and the
+/// node carries it on to the room it names
+/// ([`Shared::carry_its_own`]), asking its start there as an agent in
+/// the agent fence, which is as loose as a hold that may ask one was
+/// started. The room asked starts it in its own agent fence or
+/// stricter whatever this says. The seat's cell is told by a finding
+/// how the carry ended, where it failed.
+///
+/// # Errors
+///
+/// In one line, with nothing kept, told or asked of any machine:
+/// where the reason is blank or more than the room asked takes of one;
+/// where the process runs in no hold here; where that hold is none a
+/// room's node itself says it started looser than strict
+/// ([`sprout::said_looser`]), which is told nothing of the machines
+/// here; where this machine keeps none as having made it, so is no
+/// room; where the node lists no one session in the hold, or that
+/// session doesn't stand here alone by its address; where the quest
+/// named isn't the one the node holds it in; where the machine that
+/// made this one didn't say the room named was given that quest, or
+/// that word can't be read, which the log says why; where the node
+/// still carries on a carry that hold asked before, or told its seat
+/// of one within the minute ([`Going::only`]); and wherever a
+/// session's carry of itself is refused on the node's own socket
+/// ([`Shared::carry_from_here`]).
+async fn answer<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    asked: Carrying,
+) -> Reply {
+    let Carrying { quest, to, why } = asked;
+    if why.trim().is_empty() || !crate::carry::seats_why_holds(&why) {
+        return Err(
+            "a seat's carry of itself says why in a line of 1024 bytes at most, with no \
+             control or format character, so nothing was asked"
+                .to_owned(),
+        );
+    }
+    let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
+    // Judged before any machine is named, so a hold that asks none is
+    // told nothing of the machines here.
+    sprout::said_looser(shared, &hold).map_err(|why| {
+        format!(
+            "{why}, so {hold}'s seat asks no carry of itself here: only a hold its node \
+             says it started looser than strict asks one of the worker socket"
+        )
+    })?;
+    let places = match shared.shares.as_ref() {
+        Some(places) if matches!(places.maker(), Ok(Some(_))) => places,
+        _ => {
+            return Err(format!(
+                "{} keeps no machine as having made it, so it is no room and none stands \
+                 beside it: {hold}'s seat asks no carry of itself here",
+                shared.machine
+            ));
+        }
+    };
+    let listed = sprout::listed_in(shared, &hold).map_err(|several| {
+        if several {
+            format!("more than one session is listed in {hold}, so which is carried can't be told")
+        } else {
+            format!("no session is listed in {hold}, so no seat is there to carry")
+        }
+    })?;
+    let _carrying = shared.carrying.lock().await;
+    let sessions = shared.lock().state.sessions();
+    let address = listed.address.to_ascii_uppercase();
+    let target = shared.alone_here(&sessions, &address)?;
+    if easing::id(target) != listed.id {
+        return Err(format!(
+            "{address} stands here as another session than the one listed in {hold}, so it \
+             isn't carried"
+        ));
+    }
+    let carried = shared.own_carrys_quest(target, &address)?;
+    if carried.1 != quest {
+        return Err(format!(
+            "{address} asks to be carried for a quest this node doesn't hold it in, so it \
+             isn't carried: it is held in {}",
+            carried.1
+        ));
+    }
+    given(shared, places, (&to, &quest), &address)?;
+    let going = Going::only(&shared.held, &hold, Instant::now())?;
+    let said = serde_json::json!({ "act": ordered::ACT, "to": to, "why": why });
+    // Asked as the node, vouched for as the session the kernel named,
+    // as a sprout and a run beside are.
+    let vouched = Vouched {
+        by: By::Agent(Kind::Fence),
+        charged: Some(listed.id.clone()),
+        unfenced: None,
+        sprouted_from: None,
+    };
+    shared
+        .carry_its_own(
+            (&sessions, target),
+            (&address, &said),
+            carried,
+            vouched,
+            Some(Box::new(going)),
+        )
+        .await?;
+    Going::told(&shared.held, &hold, Instant::now());
+    said!("{address} in {hold} asks its own carry to {to} for {quest}");
+    Ok(Said::Carrying { quest, to })
+}
+
+/// Whether the machine that made this one said `to` was given `quest`
+/// ([`Places::sibling_given`]), the word the room asked starts a
+/// seat's own arrival by, read here so `address` isn't told to end
+/// for a start that room would refuse.
+///
+/// # Errors
+///
+/// Where it didn't, which this machine and the one that made it
+/// never are; and where that word can't be read, which only the log
+/// says why, as it names this node's files.
+fn given<S>(
+    shared: &Shared<S>,
+    places: &Places,
+    (to, quest): (&str, &str),
+    address: &str,
+) -> Result<(), String> {
+    let here = &shared.machine;
+    match places.sibling_given(to, quest) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(format!(
+            "{here} keeps no word of the machine that made it that {to:?} was given {quest}, \
+             and a seat carries itself only to a room beside {here} that was, so {address} \
+             isn't carried"
+        )),
+        Err(error) => {
+            said!(
+                "what the machine that made {here} said {to:?} was given can't be read, so \
+                 {address} isn't carried there: {error}"
+            );
+            Err(format!(
+                "what the machine that made {here} said of the rooms beside it can't be read \
+                 now, as this node's log says why, so {address} isn't carried: asking again \
+                 reads it again"
+            ))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A seat asking in a loop would have its node keep a line, write a
+    // steer and hold a thread for each ask, and tell its cell of each.
+    #[test]
+    fn a_holds_seat_is_carried_one_at_a_time_and_told_once_a_minute() {
+        let folder = Path::new("/skiff/paced/held");
+        let now = Instant::now();
+        let only = |hold: &str, after: u64| {
+            Going::only(folder, hold, now + Duration::from_secs(after)).map_err(|why| {
+                let still = why.contains("still carries on the carry");
+                assert!(still || why.contains("less than a minute ago"), "{why}");
+                still
+            })
+        };
+        let first = only("5e551011", 0).expect("the first is taken");
+        assert_eq!(
+            only("5e551011", 0).err(),
+            Some(true),
+            "while it goes on, its hold asks no other"
+        );
+        let other = only("6f662122", 0).expect("another hold's is its own");
+        let elsewhere = Going::only(Path::new("/tern/paced/held"), "5e551011", now)
+            .expect("and another node's hold of that name is another");
+        // Refused before its seat was told, it paces nothing.
+        drop(first);
+        let again = only("5e551011", 0).expect("a carry never told paces none");
+        Going::told(folder, "5e551011", now);
+        assert_eq!(
+            only("5e551011", 3600).err(),
+            Some(true),
+            "however long it goes on"
+        );
+        drop(again);
+        assert_eq!(
+            only("5e551011", 59).err(),
+            Some(false),
+            "once it ended, its seat is told no other within the minute"
+        );
+        let later = only("5e551011", 60).expect("and is told the next a minute on");
+        // One that ended before it was kept as told is paced all the same.
+        drop(other);
+        Going::told(folder, "6f662122", now);
+        assert_eq!(only("6f662122", 1).err(), Some(false), "told, so paced");
+        drop((later, elsewhere));
+    }
+}
