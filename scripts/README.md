@@ -4,11 +4,10 @@ Programs run beside the repository rather than built into the command:
 
 - `merge-gate.sh`: whether a head may merge into main. It must hold main as
   it is now, and nix-offload's keeper must have kept every check a merge
-  waits for as passed at that very commit: the Linux checks but those
-  that run the tests, which a change's writer runs for what it can
-  break. The tests in
-  a debug build and the release builds with theirs are left for main, and
-  `merge-gate.sh --after SHA` says
+  waits for as passed at that very commit: every Linux check but the
+  tests in a debug build and the release builds with theirs. Those are
+  left for main, a change's writer running the tests it can break
+  before it merges, and `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
   every Linux check passed at it. `merge-gate.sh --asks` names each check
   a merge waits for, and `--asks --after` each one left for main, so a
@@ -23,18 +22,31 @@ Programs run beside the repository rather than built into the command:
   As the head's kept `counts-only-fall` holds its reader's count to its
   list, that holds for any reader whose names agree with its count, so
   it only checks that the lines it names beyond main's cover the rise.
-  What that reader counts is bounded by its review, as any change to the
-  rule is: of its `nix/counts.sh`, of `counts-name-their-lines` and
-  `counts-only-fall` in its `nix/checks.nix`, and of whatever its
+  What that reader counts is bounded by the reading a change that loosens
+  the rule waits for before it merges: of its `nix/counts.sh`, of
+  `counts-name-their-lines` and `counts-only-fall` in its
+  `nix/checks.nix`, and of whatever its
   `flake.nix` and `flake.lock` make of them. To judge a rise, the gate
   builds that check from the head's flake with the nix on the machine it
   runs on, sandboxed as that machine's settings sandbox a build, within
   `MERGE_GATE_BUILD_SECONDS`, 1800 seconds unless set, and needs
-  coreutils' `timeout` to bound it.
+  coreutils' `timeout` to bound it. `merge-gate.sh --remade PASSED SHA`
+  asks of a tip made again on a main that moved under a passed one: it
+  merges on the pass kept at `PASSED`, with no second run, where both
+  tips are lines of merges each holding the tree git itself makes,
+  laying the same heads in the same order, `PASSED` onto a main of
+  main's own line, and that pass was kept no more than fifteen minutes
+  ago, as the keeper's record is dated. Nothing built the join of
+  those heads with what main gained, so it names every check to build
+  at main, and `--after` refuses that main until each passed there.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
-  gate lets it, which only goes if main hasn't moved since. Run main's
+  gate lets it. Where main moved under the tip first, `land` lays its
+  heads again onto main as it is and asks the gate whether the pass
+  kept at the tip carries, as `--remade` says: it lands with no second
+  run of the checks, or says which tip to build them at where a head
+  no longer merges cleanly or the pass grew old. Run main's
   copy, as the gate is run. No train waits to fill and nobody's go is
   asked; heads ready in the same minute may be named together and ride
   one tip, on one run of the checks.

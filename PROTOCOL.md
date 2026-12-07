@@ -725,7 +725,9 @@ dropped: the journal says once how many wait, and each is woken as
 the count allows, with no new line. A seat woken reads as parked
 until its holder starts it, so for 5 minutes, or until its hold's
 record says it started or the node keeps a new park of it, a further
-line for it is settled with no second wake.
+line for it is settled with no second wake. A look that can't list
+the folder of holds wakes none and forgets no seat being started,
+since a folder that can't be read says nothing of its holds.
 
 What a node settled, each seat's line that woke it or that it was
 read running long enough after, is kept in `roused` beside its
@@ -737,7 +739,13 @@ say they were sent no more than 10 minutes before that floor and
 no more than a minute after its own clock, and those against what
 was settled: so it wakes a seat for a line that landed while none
 ran and for none settled before, and reads no older line however
-many its store holds. A line stamped further ahead would be sent
+many its store holds. A seat that ran across the start reads as
+ended until it presents to the node started after, since its
+presence was the node before's, so each line read then stays to
+be judged for 5 minutes after, among the 256 kept, and is owed a
+seat from when the seat is first read, not from when the line
+was: a seat that presents later than that is owed none of them.
+A line stamped further ahead would be sent
 after every floor to come, so it is passed over, and the journal
 says how many were. A line the node's watch lost while it ran,
 found when it next reads its store whole, is judged whenever it
@@ -2064,7 +2072,10 @@ The lines are:
     own dial of a line of its SSH file proves it too, for the machine
     that line's far end first said it is: of two rooms only one dials,
     and the room that dialled is passed a build over the line it
-    dialled, which proves a place and no name. A line proves less than a
+    dialled, which proves a place and no name, where the key its link
+    came in by proved to the room it dialled which room it is: an end
+    passes a build on only to an end something proved. A line proves
+    less than a
     key, and the end it proves gains this much: it has the room fetch a
     path its nix's caches serve before nix is asked who signed it, one
     take at a time, which a take from the machine that made the room
@@ -2705,6 +2716,28 @@ Three seams shape a link:
   and one whose name no link has said since the node started reads as
   it last did. Either way its next link's word of it stands. A machine
   gone is said over one stopped.
+  A machine's record outlives the node, and its way in may be taken
+  out while no node runs to say it left, so it would read out of
+  reach on every run after. A node a minute into its run, by when it
+  has read the ways files it can read, leaves such a machine out of
+  the realm's machines, in health, the machines and placement alike:
+  one a way in once kept the name of, that no way the node keeps now
+  names, that no link has reached since the node began, that its
+  book holds no make of and names no room, and that no session is
+  kept on. The log says so once, and once more should it be listed
+  again. Its record and the name its way kept stay as they lay, so a
+  line put back, or a link let in, lists it at the next read. A way
+  names the machines whose names it kept and the one that said its
+  name over it this run. None is left out while a file's line, or a
+  way that keeps names, has yet to reach a machine; while a ways
+  file the node was given can't be read, which names nothing without
+  its lines being taken out; or while the names a way keeps can't be
+  read. Nor is one its book may have lost a make of. One no way in
+  ever kept the name of, as a machine `--ssh` alone ever reached or
+  one that dialled in, is never left out so. One a provider's way
+  once named that only the node's own `--ssh` reaches now is left
+  out until a link reaches it, since that way keeps no name to tell
+  its machine by.
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
@@ -9778,9 +9811,10 @@ something proved this machine asked. Any process of the node's account
 can
 ask through its socket, so each node says in its log who did: a line as
 it is asked and a line as the take ends, with the machine, the kind, the
-path, that it is to go onward where it asked that, and the asker's
-process, account and control group as
-the kernel says them. A link's end handing a take to its node adds
+path, and the asker's process, account and control group as the kernel
+says them; the line as it is asked says too that the take is to go
+onward, where it asked that. A link's end handing a take to its node
+adds
 `from`, the machine whose node asked, which is logged with it and
 decides nothing; a client asking for itself leaves it out. The end adds
 `passed` too, as `true`, where it heard a room beside this machine say
@@ -9983,9 +10017,10 @@ build the link named, or to the build the node runs where there was
 no link, or to `none` where that is no build of the store. Where a
 link of its own with another machine has stood within the three
 minutes a silent link is kept, it leaves the empty file
-`links/mycelium.linked`, and removes it where none has. It leaves the
-empty file `links/mycelium.onward` where the take asked for the build to
-go onward, and removes it where it didn't. Then it
+`links/mycelium.linked`, and removes it where none has. It leaves
+`links/mycelium.onward`, a link to the path, where the take asked for
+the build to go onward, and removes what stands there where it didn't.
+Then it
 points the link at the path, by a sibling link moved over it,
 answers `restarting` and stops as its service manager's stop does.
 What starts the node must start it again however it ended. While
@@ -10133,10 +10168,14 @@ with the word `onward`**, which `mycelium take --onward` says: a
 `"Take"` request and a link's `Take` frame carry `"onward": true` where
 it was asked and leave the word out where it wasn't, and each end that
 hands a take on hands on the word as it heard it. A node that takes such
-a build leaves the empty file `links/mycelium.onward` beside its link as
-it points it, having taken away any an earlier take left, so the word
-outlasts the restart; the node that proves the build reads it as the
-proof ends, is told of the proof, and passes the build on as below, each
+a build leaves `links/mycelium.onward` beside its link as it points it,
+a link that names the build, having taken away any an earlier take left,
+so the word outlasts the restart. The node that starts as the build
+reads it as it starts, and it counts only where it names the build on
+trial: a build older than the word neither lays it nor takes it away, so
+one such a node left standing through a take of its own names another
+build and says nothing of the one taken after. As its proof ends that
+node is told of it, and passes the build on as below, each
 room asked a take that says `onward` too, so each passes it on in its
 turn. Of a build whose take said nothing the node is told nothing, asks
 no room, and says once in its log `take passed on no further: mycelium
@@ -10148,8 +10187,9 @@ asks each, or by following its records (`mycelium follow`).
 
 The word asks a passing and decides nothing else. Whether a machine
 takes a build is its key's and its floor's to say, as of any take, and
-its `links/mycelium.alone` holds a build there whatever the take asked
-(below). A build goes on only as its proof ends, so a take answered with
+its `links/mycelium.alone` holds a build there whatever the take asked,
+as its `links/mycelium.stays` has it take none passed to it (below). A
+build goes on only as its proof ends, so a take answered with
 no restart, `took` of the build the node runs already, `kept its own`
 or `on trial`, passes nothing on, whatever it asked. Each node asked
 says the word in its log, `, to go onward` after the path, since such
@@ -10428,12 +10468,26 @@ can't be looked at, holds too. The mark holds a build from going out of
 the room it stands on and nothing from coming in: a marked room is still
 asked by a room beside it that passes a build on, and takes it and
 restarts on it. So whoever holds a build back from rooms that pass one
-on marks each room that takes it first, before its take. The mark stands
-in the node's own
-state: on a room, where the node runs as an account of its own whose
-state no session's account may write, only that account or root lays it
-or lifts it, so a session on a room can neither lay the mark nor lift
-it.
+on marks each room that takes it first, before its take. What comes in
+is held by a mark of its own: while `links/mycelium.stays` stands beside
+a node's link, the room takes no build a room beside it passes on. It is
+refused before anything is fetched, `PATH is passed on and not taken:
+MARK stands, and keeps this room on the build it runs until one is asked
+of it by name`, which the room that passed it reads as any refusal
+before a trial and so asks the next room, and which this room's log says
+as that take's end. A mark that is no file, or that can't be looked at,
+holds as it does for the other. The mark holds nothing asked of the room
+by name: a take of the machine that made it, or one asked at its own
+socket, is taken as ever, onward or not, and a build so taken and proved
+goes out as its take asked, since only the first mark holds that. One
+build passed on is still answered and not refused, the very build the
+room has on trial, which it says is `on trial` so that the room that
+passed it waits for how that ends. The mark is read at each such take,
+so one lifted lets the next build passed on in. Both marks stand in the
+node's own state: on a room, where the node runs as an account of its
+own whose
+state no session's account may write, only that account or root lays one
+or lifts it, so a session on a room can neither lay a mark nor lift it.
 
 A machine follows the builds signed for it with `mycelium follow
 --records DIR`, which a timer runs, so no session's turn and no hand
@@ -14391,13 +14445,12 @@ GitHub gives none and another host may, or is dots alone; and a say
 names at most 200 items, one more refusing it whole as well, so a
 receptor that reads more says no more than 200 of them.
 
-The node feeds nothing from the reviews receptor's file yet and keeps
-nothing of it: judging the folder it opens the file as it opens every
-`.json` file there, and lets it go as no receptor's record. The file
-is kept for a reader on its own machine, as the person's own list of
-what waits on them is, and that reader owes it what the node holds
-GitHub's to: never read through a link, a plain file of at most 64 KiB
-and 200 items, its source and its realm the ones asked for, each item
+The node feeds from the reviews receptor's file as it feeds from
+GitHub's, as below, where the person's table says the source. The
+file is kept for a reader on its own machine too, as the person's own
+list of what waits on them is, and that reader owes it what the node
+holds GitHub's to: never read through a link, a plain file of at most
+64 KiB and 200 items, its source and its realm the ones asked for, each item
 of the shape above, and none first said thirty days ago or more, or
 after the reader's own clock. A receptor that stopped, as one killed
 does, leaves its file as last written and its record still saying it
@@ -14458,9 +14511,13 @@ Slack's says it only where GitHub's hasn't. GitHub's never defers: a
 review it asks again is fed again, whatever Slack still names, and a
 change Slack named first is said once more when GitHub's names it,
 since a Slack message can stay unread long after its review is done,
-and deferring to it would leave a review asked again unsaid. Feeding
-happens
-only for a source the person's table names and whose receptor keeps a
+and deferring to it would leave a review asked again unsaid. The
+reviews receptor's change is claimed by the same alias, which names
+no host either, and is fed as GitHub's is: neither defers to the
+other, since one name in the two files is two changes, so a cell
+whose quest claims that name hears each, from its own receptor's
+cell; and Slack's says a change only where neither has. Feeding
+happens only for a source the person's table names and whose receptor keeps a
 record not reading `off`, as the node reads the folder's changes, a
 quest's README, and every 30 seconds. An items file that is there but
 can't be trusted (a link, too large, another realm's or source's, or
@@ -14470,8 +14527,9 @@ reading as no items.
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
 worded from the item's fields alone: `github: your person's review is
-asked on owner/name#N` (or `slack:` the same), or `calls: a summary
-is written of your person's call for calendar event ID`. Each cell
+asked on owner/name#N` (or `slack:` or `reviews:` the same), or
+`calls: a summary is written of your person's call for calendar event
+ID`. Each cell
 hears an item once while it stands, and again only once it went and
 came back; a restarted node may say one again. A feeding counts only
 once it was said, so one the node couldn't say is tried again on its

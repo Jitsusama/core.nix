@@ -2175,6 +2175,64 @@ mod tests {
         );
     }
 
+    // The sentence a person reads under the table is of the reading a
+    // follower's watch left. Until 7 December 2026 its cases drew packs
+    // set out by hand, one of them a state no watch says, so here it
+    // is drawn from machines weighed and a watch that held them.
+    #[test]
+    fn a_followers_reading_is_drawn_with_its_verdict_and_what_its_watch_holds() {
+        let drawn = |reading: &Reading| {
+            let shown = crate::balance::said(reading, "work", crate::swarm::WHOLE, false);
+            let last = shown.trim_end().lines().last().unwrap_or_default();
+            last.to_owned()
+        };
+        let fewer = packing_without("skiff");
+        let verdict = "pack: this minute the 3 machines that cost money and take work \
+                       fit on one fewer, skiff going first with its ";
+        let mut followed = Followed::seasoned();
+        let once = drawn(&followed.reading(&fewer));
+        assert!(
+            once.starts_with(verdict)
+                && once.contains(" cores are taken, with 96 kept free")
+                && once.ends_with(
+                    "; not held: said so in 1 of its readings, and 8 of the last 10 hold it"
+                ),
+            "said once, it says how often holds it: {once}"
+        );
+        for _ in 2..HELD_FROM {
+            followed.reading(&fewer);
+        }
+        let held = drawn(&followed.reading(&fewer));
+        assert!(
+            held.starts_with(verdict)
+                && held.ends_with("; held, said so in 8 of the last 10 readings"),
+            "{held}"
+        );
+        followed.reading(&wanting_more("skiff"));
+        let spared = drawn(&followed.reading(&fewer));
+        assert!(
+            spared.starts_with(verdict)
+                && spared.ends_with(
+                    "; not held though said so in 9 of the last 10 readings, \
+                     one of them having wanted one more or kept the machine to go"
+                ),
+            "a minute that wanted one more spares it, and the reading says so: {spared}"
+        );
+        let mut new = Followed::default();
+        for _ in 1..HELD_FROM {
+            new.reading(&fewer);
+        }
+        let not_yet = drawn(&new.reading(&fewer));
+        assert!(
+            not_yet.starts_with(verdict)
+                && not_yet.ends_with(
+                    "; not held yet, this watch having taken 8 of the 10 readings \
+                     it holds one fewer on"
+                ),
+            "{not_yet}"
+        );
+    }
+
     // What acts on one fewer drains a machine, and on one more has one
     // made: so one fewer is held of one machine, never while a minute
     // of the last ten wanted one more, and a verdict said of other

@@ -23,6 +23,13 @@ pub trait Discovery: Send + 'static {
 
     /// Each machine as it is found; a machine found again is a new dial.
     fn found(self) -> mpsc::UnboundedReceiver<Found<Self::Dial>>;
+
+    /// The files it reads machines from again and again, where it reads
+    /// any: one that can't be read names none, which is not its lines
+    /// taken out.
+    fn files(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
 }
 
 /// A machine to link with, as it was found, and how what found it still
@@ -46,6 +53,13 @@ impl Named {
     #[must_use]
     pub fn for_good() -> Self {
         Self(None)
+    }
+
+    /// Whether a file names the machine, which may take it out again;
+    /// not so for one named for good.
+    #[must_use]
+    pub fn by_a_file(&self) -> bool {
+        self.0.is_some()
     }
 
     /// The write of what names it that names it now, which only grows;
@@ -223,6 +237,11 @@ impl Discovery for Filed {
             follow(ssh.files, reading, self.every, dialled, sender);
         }
         found
+    }
+
+    fn files(&self) -> Vec<PathBuf> {
+        let ssh = self.ssh_file.iter().flat_map(|ssh| ssh.files.iter());
+        self.file.iter().chain(ssh).cloned().collect()
     }
 }
 

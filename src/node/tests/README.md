@@ -25,6 +25,12 @@ module of its `tests` that shares its helpers:
   does with no live cell here; and it is fed nothing while such a
   quest is still unread, a wait that ends once the quest was read for.
   Only a table naming a desk has the quests of cells elsewhere read.
+- `reviewed.rs`: a review asked of the person elsewhere than GitHub,
+  which the reviews receptor names. It is fed to the cell whose quest
+  claims the change, as GitHub's is and only where the table says the
+  source; a change of the same name in GitHub's file is another
+  change, so each is said and neither holds the other back; and Slack
+  says one only where neither has.
 - `from_demand.rs`: machines made from demand. A room is kept while
   cells run there and let go once it stands empty a while, makes are held
   to a budget, starts pack onto a room before any make, and a machine's
@@ -70,3 +76,9 @@ module of its `tests` that shares its helpers:
   is a link's end, never a session, each cut to one line, on thirty
   lines a minute for each machine, the log saying why where it leaves
   them out, and the answer is the same with them and without.
+- `unnamed.rs`: a machine no way in names any more. One a way once
+  named, that no way the node keeps names, no link reached this run,
+  the book holds no make of and names no room, and no session is kept
+  on, is listed no more once the node has run a minute, its record
+  kept; each of the others stays listed, and so does every one while
+  a line has reached nobody yet or a ways file can't be read.

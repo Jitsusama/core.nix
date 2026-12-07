@@ -81,6 +81,7 @@ mod fences;
 mod formed;
 pub use formed::Formed;
 pub(crate) mod document;
+mod given;
 mod glyph;
 mod hub;
 mod hyphae;
@@ -2495,6 +2496,7 @@ where
         holdings.clone(),
     ));
     let mut links = JoinSet::new();
+    shared.run.ways.read_from(discovery.files());
     let mut found = discovery.found();
     let mut leaving = ticking(LEAVING_EVERY);
     // What the machine runs on, read with each minute's measure rather
@@ -2535,17 +2537,23 @@ where
             }
             Some(Found { dial, named }) = found.recv() => {
                 let dial = Arc::new(dial);
+                // Kept for as long as its link is, so the node knows
+                // which ways still name a machine.
+                let line = given::Line::of(&dial, named.by_a_file());
+                let way = shared.run.ways.keeping(line);
                 let quests = sharing.clone();
                 let carries = (quests, shared.starting(&dial, &socket.path), refusals.clone());
                 let whose = Whose::Given(named);
                 let (store, membership) = (store.clone(), membership.clone());
                 let linked = keep_linked(dial, store, membership, carries, whose, || false);
                 links.spawn(async move {
+                    let _way = way;
                     linked.await;
                 });
             }
             Some((made, unwanted)) = made.recv() => {
                 let dial = shared.book_for(&made);
+                let way = shared.run.ways.keeping(given::Line::of(&dial, false));
                 let quests = sharing.clone();
                 let carries = (quests, shared.starting(&dial, &socket.path), refusals.clone());
                 let kept = shared.kept_past_handover(&made);
@@ -2553,7 +2561,10 @@ where
                 let whose = Whose::Made;
                 let linked = keep_linked(dial.clone(), store, membership, carries, whose, kept);
                 let keeping = shared.keeping(&made);
-                links.spawn(keep_made(dial, made, keeping, unwanted, linked));
+                links.spawn(async move {
+                    let _way = way;
+                    keep_made(dial, made, keeping, unwanted, linked).await;
+                });
             }
             Some(()) = held.recv() => {
                 worker::end_orphans(&shared, &sweeping);
@@ -4404,10 +4415,10 @@ enum FoundSaid {
 #[derive(Clone)]
 struct Shared<S> {
     store: S,
-    /// When this run of the node began, in milliseconds since the epoch:
-    /// a link let in or standing since then spoke of its machine this run
-    /// ([`Shared::as_heard`]).
-    began: i64,
+    /// This run of the node: when it began, since a link let in or
+    /// standing since then spoke of its machine this run
+    /// ([`Shared::as_heard`]), and the ways in it keeps.
+    run: given::Run,
     machine: String,
     realm: String,
     /// The realm's folder of held sessions on this machine.
@@ -6667,7 +6678,7 @@ impl<S: Store> Shared<S> {
         let quests = sharing.as_ref().map(|places| places.quests.clone());
         let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
         let shared = Self {
-            began: jiff::Timestamp::now().as_millisecond(),
+            run: given::Run::now(),
             processes: processes.into(),
             // Beside the carries it judges, so it needs no place of its own.
             fences: Arc::new(fences::Seen::at(carries.with_file_name("fences.json"))),
@@ -6971,6 +6982,10 @@ impl<S: Store> Shared<S> {
         named_by_book(&mut sessions, &self.starts);
         let mut inner = self.lock();
         let events = inner.state.set_sessions(sessions);
+        // Said while the sessions it set are still held, so a look
+        // at what a room's seats are owed reads them with this
+        // judgement's word and no other's.
+        self.rouse_judging(began, &reading);
         if !events.is_empty() {
             self.said.sessions_moved();
         }
@@ -6981,7 +6996,7 @@ impl<S: Store> Shared<S> {
         // A room's seat that parked with a line owed it is woken, and
         // one that ran on long enough to take its line is owed it no
         // more.
-        self.rouse_judged(began, &reading);
+        self.rouse_judged();
     }
 
     /// The questions waiting and holds standing on the mesh as the daemon
@@ -8969,11 +8984,17 @@ impl<S: Store> Shared<S> {
     /// ([`demand::Demand::cordon_over`]). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
     /// placement and a start waiting for a redial judge a stop as health
-    /// does.
+    /// does. One no way in names any more ([`given::Unnamed`]) is left
+    /// out, so it reads out of reach on no run after its way went,
+    /// unless the book holds a make of it, may have lost one, or names
+    /// it a room.
     fn others(&self) -> Vec<facts::Machine> {
         let now = jiff::Timestamp::now();
         let rooms = self.book.agent_rooms();
-        let doubt = self.book.ends().doubt;
+        let made::Ends { until, doubt } = self.book.ends();
+        let booked =
+            |name: &String| rooms.contains(name) || until.contains_key(name) || doubt.of(name);
+        let mut unnamed = self.run.unnamed(&self.store);
         let tainted = self.demand.tainted();
         let mut others: Vec<facts::Machine> = self
             .store
@@ -8982,6 +9003,7 @@ impl<S: Store> Shared<S> {
             .filter(|one| {
                 one.name != self.machine
                     && !one.declared.as_ref().is_some_and(|said| said.has_left(now))
+                    && (booked(&one.name) || !unnamed.leaves_out(&one.name))
             })
             .map(|mut one| {
                 // Held as the node names it, set both ways, so a carry
@@ -9019,7 +9041,7 @@ impl<S: Store> Shared<S> {
     fn as_heard(&self, mut machines: Vec<facts::Machine>) -> Vec<facts::Machine> {
         for one in machines.iter_mut().filter(|one| one.name != self.machine) {
             one.heard = store::last_linked(&self.store, &one.name)
-                .is_some_and(|at| at >= self.began)
+                .is_some_and(|at| at >= self.run.began)
                 .into();
             if one.heard.is_unheard() && !self.stop_stands(one) {
                 one.state = Readiness::Unreachable;
@@ -9048,7 +9070,7 @@ impl<S: Store> Shared<S> {
             && one
                 .stopped
                 .as_ref()
-                .is_some_and(|stopped| stopped.said >= self.began.div_euclid(1000))
+                .is_some_and(|stopped| stopped.said >= self.run.began.div_euclid(1000))
     }
 
     /// `machines`, each this node booked for an agent's make marked a
@@ -19799,12 +19821,16 @@ mod tests {
     mod named;
     // And a line that reached nobody.
     mod nowhere;
+    // And a review asked elsewhere than GitHub, fed as GitHub's is.
+    mod reviewed;
     // And a run a room's seat asks to its end on the room beside.
     mod seated;
     // And a run a room beside asks of a room no person works on.
     mod runs_beside;
     // And a start that names a zone where the cut of a tree fails.
     mod treeless;
+    // And a machine no way in names any more.
+    mod unnamed;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:
@@ -37139,9 +37165,10 @@ exec sleep 30 >/dev/null 2>&1
             matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
             "skiff takes what tern, a room beside it, passed on: {taken:?}"
         );
-        assert!(
-            builds.links.join("mycelium.onward").exists(),
-            "and keeps beside its link that the build goes onward once it is proved"
+        assert_eq!(
+            fs::read_link(builds.links.join("mycelium.onward")).ok(),
+            Some(build),
+            "and keeps beside its link that this build goes onward once it is proved"
         );
     }
 
