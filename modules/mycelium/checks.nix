@@ -4934,14 +4934,28 @@ onLinux {
             "        // A lend is read of the JSON, as it always was, so what is"
             "        // taken is unchanged; what is read so has no place in the text,"
             "        // so a fault is found again in the text for where it is. The"
-            "        // text is read in its own order and stops at a key said twice,"
-            "        // which the JSON keeps the last of, so its place is said only"
-            "        // where it stops at a fault that reads as this one does."
+            "        // JSON keeps the last of a key said twice, where the text is"
+            "        // read with each as it comes: so the text holds what the lend"
+            "        // was read of only where no object in it says a key twice."
+            "        // There the first fault the text's reading meets is one of the"
+            "        // lend's, whichever the JSON's reading met first, and its"
+            "        // place is said; past a key said twice it may be a fault of"
+            "        // what the lend was never read with, so that key's place is"
+            "        // said in its stead."
             "        let said = Said::deserialize(&raw).map_err(|unplaced| {"
-            "            let placed = serde_json::from_slice::<Said>(text)"
-            "                .err()"
-            "                .filter(|placed| reads_alike(placed, &unplaced));"
-            "            unparsed(placed.as_ref().unwrap_or(&unplaced))"
+            "            let fault = unparsed(&unplaced);"
+            "            let (also, at) = match serde_json::from_slice::<SaidOnce>(text) {"
+            "                Err(twice) => (\", and a key is said twice\", Some(twice)),"
+            "                Ok(SaidOnce) => (\"\", serde_json::from_slice::<Said>(text).err()),"
+            "            };"
+            "            match at.filter(|at| at.line() > 0) {"
+            "                Some(at) => format!("
+            "                    \"{fault}{also} at line {}, column {}\","
+            "                    at.line(),"
+            "                    at.column()"
+            "                ),"
+            "                None => fault,"
+            "            }"
             "        })?;"
             "        Self::held(said).map(|written| (raw, written))"
             "    }"
@@ -5259,9 +5273,11 @@ onLinux {
             "                .filter(|other| other.whom == vm.whom)"
             "                .count();"
             "            (lends > 1).then(|| match &vm.whom {"
-            "                Whom::Name(name) => {"
-            "                    format!(\"{lends} lends here name {name:?} whole{LENT_BY_NONE}\")"
+            "                Whom::Name(name) => Doubled {"
+            "                    lends,"
+            "                    prefix: None,"
             "                }"
+            "                .why(name),"
             "                Whom::Prefix(prefix) => format!("
             "                    \"{lends} lends here say the prefix {prefix:?}, so a machine it is the \\"
             "                     longest for is lent by none\""
@@ -5269,6 +5285,20 @@ onLinux {
             "            })"
             "        })"
             "    }"
+          ];
+          # The one other thing of the function's file serde reads: a
+          # struct that holds nothing, read whole with its impl, which
+          # the text is read as only where its JSON was no lend, for
+          # where a key said twice stands. What is lent is read of the
+          # JSON alone, in the run above.
+          onces = [
+            "struct SaidOnce;"
+            ""
+            "impl<'de> Deserialize<'de> for SaidOnce {"
+            "    fn deserialize<D: Deserializer<'de>>(reading: D) -> Result<Self, D::Error> {"
+            "        reading.deserialize_any(Self)"
+            "    }"
+            "}"
           ];
           # The struct serde reads each lend as, whole: the attribute over
           # its prefix and its name is all that reads a key left out as
@@ -5639,7 +5669,8 @@ onLinux {
           # the lends but the look, once, where it writes a hand. The
           # function's own file names it once, where it stands, reads the
           # lends in five lines, each in a run read here, and holds one
-          # impl of each and no other thing serde reads. The lender's
+          # impl of each and one other thing serde reads, which holds
+          # nothing. The lender's
           # other files are counted, not read: none names the function
           # and health.rs reads the lends in one line. The rule lend.nix's
           # words and home.nix's assertion say is the one these lines
@@ -5657,6 +5688,7 @@ onLinux {
             && runsIn "named.rs" saying asked
             && runsIn "named.rs" saying handedOf
             && runsIn "named.rs" saying doubles
+            && runsIn "named.rs" saying onces
             && runsIn "named.rs" saying converts
             && runsIn "named.rs" saying chooses
             && runsIn "mod.rs" lines lends
@@ -5677,7 +5709,8 @@ onLinux {
             && reading (countScan "named.rs" saying ".vms" 5)
             && reading (countScan "named.rs" saying "raw[" 0)
             && reading (countScan "named.rs" saying "vms" 9)
-            && reading (countScan "named.rs" saying "Deserialize" 5)
+            && reading (countScan "named.rs" saying "Deserialize" 7)
+            && reading (countScan "named.rs" saying "SaidOnce" 5)
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
             && reading (countScan "named.rs" saying "impl Vm {" 1)
