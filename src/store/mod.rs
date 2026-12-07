@@ -458,11 +458,12 @@ pub(crate) fn said_last(mut kept: Vec<String>, machine: &str) -> Vec<String> {
 impl Changes {
     /// The next change and every other already waiting behind it, each
     /// once, in the order each was first seen, but for a change of
-    /// presence held; `None` once the store stops telling them. Whoever acts on a change reads the store as it stands
-    /// then, so one telling of a change covers the same change told again
-    /// behind it: a node whose thread a slow disk held finds hundreds of
-    /// presence changes waiting, and reads its sessions once rather than
-    /// once for each.
+    /// presence held; `None` once the store stops telling them. Whoever
+    /// acts on a change reads the store as it stands then, so one
+    /// telling of a change covers the same change told again behind it:
+    /// a node whose thread a slow disk held finds hundreds of presence
+    /// changes waiting, and reads its sessions once rather than once
+    /// for each.
     ///
     /// A change of presence is handed on at once only where none was in
     /// the [`PRESENCE_BEAT`] before it; one told within that is held and
