@@ -390,6 +390,16 @@ fn holdable(said: &Value, now: i64) -> bool {
     seconds(said).is_some_and(|said| now - said < HELD_AT_MOST)
 }
 
+/// Makes a kept time yet to come this read's, as a clock set back
+/// leaves one: it would else pass as fresh for as long as the clock
+/// had been ahead, past the bound what it is kept for is held to
+/// ([`began`]).
+fn not_ahead(kept: &mut Value, now: i64) {
+    if seconds(kept).is_some_and(|at| at > now) {
+        *kept = Value::from(now);
+    }
+}
+
 /// The run's own note of `rows` whose day of holding everything said
 /// of the `table` ran out at this read, or nothing where none did.
 fn let_go(rows: usize, table: &str) -> Option<String> {
