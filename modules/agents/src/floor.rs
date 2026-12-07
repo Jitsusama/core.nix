@@ -178,8 +178,19 @@ mod tests {
         let unmoved = floor.makes(false, Lift::His, start + ms(3300));
         // His ask ten seconds on, the floor long up, is not ahead of it.
         let idle = floor.makes(true, Lift::His, start + ms(13_000));
+        // His three seconds over, an ask with nothing owed, as an opening
+        // of the launcher most often is, lifts the fleet's moves after it
+        // all the same: the first not ahead, the floor long up, and the
+        // one on its heels ahead.
+        let quiet = floor.makes(false, Lift::His, start + ms(16_500));
+        let then = (
+            floor.makes(true, Lift::None, start + ms(16_600)),
+            floor.makes(true, Lift::None, start + ms(16_900)),
+        );
         assert_eq!(
-            (his, after, late, within, past, asked, unmoved, idle),
+            (
+                his, after, late, within, past, asked, unmoved, idle, quiet, then
+            ),
             (
                 Some(true),
                 Some(true),
@@ -188,13 +199,16 @@ mod tests {
                 None,
                 Some(true),
                 None,
-                Some(false)
+                Some(false),
+                None,
+                (Some(false), Some(true))
             ),
             "his move at once and ahead of the floor, the fleet's within three seconds of \
              it too, one of those the floor wouldn't have held not ahead of it, to the last \
              millisecond of them, the fleet's held once they're over, his ask making what's \
-             owed, his ask with nothing owed making none, and one the floor wasn't in the \
-             way of made and not ahead"
+             owed, his ask with nothing owed making none, one the floor wasn't in the way \
+             of made and not ahead, an ask with nothing owed past his seconds making none, \
+             and the fleet's two moves after it made, the second ahead of the floor"
         );
     }
 

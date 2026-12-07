@@ -1,5 +1,6 @@
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::sync::Mutex;
 use std::thread;
 
 use agents::floor::{Lift, Whose};
@@ -74,12 +75,47 @@ fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// How many times `said` holds his ask, where it holds nothing else.
+fn his_asks(said: &[Heard]) -> Option<usize> {
+    said.iter()
+        .all(|one| matches!(one, Heard::Asked) && one.whose() == Whose::His)
+        .then_some(said.len())
+}
+
+/// A node standing in at `node` for one steer to each of `answers`: once
+/// it has read the steer it says on `saw` what the loop had been told by
+/// then, taking it from `heard`, and only then answers with the line, or
+/// hangs up where there's none.
+fn stood_in_node(
+    node: UnixListener,
+    answers: Vec<Option<&'static str>>,
+    heard: Arc<Mutex<mpsc::Receiver<Heard>>>,
+    saw: mpsc::Sender<Option<usize>>,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        for answer in answers {
+            let (stream, _) = node.accept().expect("the act asks the node");
+            let mut answering = stream.try_clone().expect("a stream to answer on");
+            let mut asks = BufReader::new(stream).lines();
+            let _ = asks.next().expect("a hello");
+            writeln!(answering, r#"{{"id": 1, "hello": {{}}}}"#).expect("the hello answered");
+            let _ = asks.next().expect("a steer");
+            let said: Vec<Heard> = heard.lock().expect("what's heard").try_iter().collect();
+            saw.send(his_asks(&said)).expect("the case reads it");
+            if let Some(answer) = answer {
+                writeln!(answering, "{answer}").expect("the steer answered");
+            }
+        }
+    })
+}
+
 /// What a line told, a want answered or a row's act changes comes back
 /// through the node's watches, the fleet's own road, so the loop is told
 /// Joel asked: held to the floor, what he did would show a second late.
-/// It's told as the ask comes and once more when the node has taken it,
-/// which is given five seconds to: counted from the ask alone, his three
-/// could be over before the node had answered.
+/// It's told as the ask comes, before the node is asked, and once more
+/// when the node has taken it, which is given five seconds to: told only
+/// after, nothing is lifted while the node answers, and counted from the
+/// ask alone, his three could be over before it had.
 #[test]
 fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
     let folder = std::env::temp_dir().join(format!("agents-asked-{}", std::process::id()));
@@ -87,25 +123,21 @@ fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
     std::fs::create_dir_all(&folder).expect("a folder for the node's socket");
     let at_node = folder.join("node.sock");
     let node = UnixListener::bind(&at_node).expect("a node's socket");
+    let (told, heard) = mpsc::channel();
+    let heard = Arc::new(Mutex::new(heard));
+    let (saw, seen) = mpsc::channel();
     // The node answers each steer it's sent but the second, which it
-    // hangs up on once it has read it.
-    let stood_in = thread::spawn(move || {
-        for answers in [true, false, true, true] {
-            let (stream, _) = node.accept().expect("the act asks the node");
-            let mut answering = stream.try_clone().expect("a stream to answer on");
-            let mut asks = BufReader::new(stream).lines();
-            let _ = asks.next().expect("a hello");
-            writeln!(answering, r#"{{"id": 1, "hello": {{}}}}"#).expect("the hello answered");
-            let _ = asks.next().expect("a steer");
-            if answers {
-                writeln!(
-                    answering,
-                    r#"{{"id": 2, "steered": {{"machine": "skiff"}}}}"#
-                )
-                .expect("the steer answered");
-            }
-        }
-    });
+    // hangs up on once it has read it, and the last, which it refuses.
+    let steered = r#"{"id": 2, "steered": {"machine": "skiff"}}"#;
+    let refused = r#"{"id": 2, "error": {"message": "no session is at ABCDEF"}}"#;
+    let answers = vec![
+        Some(steered),
+        None,
+        Some(steered),
+        Some(steered),
+        Some(refused),
+    ];
+    let stood_in = stood_in_node(node, answers, Arc::clone(&heard), saw);
     // The void hears a line naming no quest, and one session wants an
     // answer.
     let void = json!({"standing": "running", "presence": {"addresses": ["VOID"],
@@ -115,7 +147,6 @@ fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
     let (routes, wanted) = (Routes::default(), Wants::default());
     routes.hold([Session(&void)].into_iter(), [].iter(), [].iter());
     wanted.hold([&want].into_iter());
-    let (told, heard) = mpsc::channel();
     let asked_of = |node: Option<PathBuf>| {
         own(
             told.clone(),
@@ -128,47 +159,51 @@ fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
     let (with_node, without) = (asked_of(Some(at_node)), asked_of(None));
     let talk = json!({"ask": "talk", "address": "ABCDEF", "text": "go on"});
     let answer = json!({"ask": "answer", "address": "ABCDEF", "value": "this"});
+    let wake = json!({"ask": "wake", "address": "ABCDEF"});
     let asks = [
         (&with_node, talk.clone()),
-        (&with_node, json!({"ask": "wake", "address": "ABCDEF"})),
+        (&with_node, wake.clone()),
         (&with_node, json!({"ask": "tell", "words": "go on"})),
         (&with_node, answer),
+        (&with_node, wake),
         (&with_node, json!({"ask": "tell"})),
         (&with_node, json!({"ask": "answer", "address": "NOBODY"})),
         (&without, talk),
         (&with_node, json!({"ask": "health"})),
     ];
-    // How many times each was heard, where all it was heard as is his ask.
-    let heard_as: Vec<Option<usize>> = asks
+    // How many times each was heard as his ask by the time the node had
+    // read its steer, none where no node was asked, and how many after.
+    let heard_as: Vec<(Option<usize>, Option<usize>)> = asks
         .iter()
         .map(|(own, ask)| {
             let _ = own(ask);
-            let said: Vec<Heard> = heard.try_iter().collect();
-            said.iter()
-                .all(|one| matches!(one, Heard::Asked) && one.whose() == Whose::His)
-                .then_some(said.len())
+            let said: Vec<Heard> = heard.lock().expect("what's heard").try_iter().collect();
+            (seen.try_recv().unwrap_or(Some(0)), his_asks(&said))
         })
         .collect();
+    let (before, after, never) = ((Some(1), Some(1)), (Some(0), Some(1)), (Some(0), Some(0)));
     // Before the node is waited on, which never ends where it was asked
     // less than this expects.
     assert_eq!(
         heard_as,
         [
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(2),
-            Some(1),
-            Some(1),
-            Some(1),
-            Some(0)
+            before,
+            before,
+            before,
+            before,
+            (Some(1), Some(0)),
+            after,
+            after,
+            after,
+            never
         ],
-        "heard as his ask twice, as it came and once the node took it: a talk, a wake the \
-         node was sent and never answered, a line told with words and a want answered; \
-         once, the node never asked: a tell with no words, an answer to a session that \
-         asks nothing and a talk with no node; and an ask that is none of those unheard"
+        "heard as his ask once before the node answered and once more when it took it: a \
+         talk, a wake the node was sent and never answered, a line told with words and a \
+         want answered; once before and no more, a wake the node refused; once, the node \
+         never asked: a tell with no words, an answer to a session that asks nothing and \
+         a talk with no node; and an ask that is none of those unheard"
     );
-    stood_in.join().expect("the node stood in for four steers");
+    stood_in.join().expect("the node stood in for five steers");
     let _ = std::fs::remove_dir_all(&folder);
 }
 
