@@ -31883,6 +31883,45 @@ mod tests {
         );
     }
 
+    // A README here that closes its front matter on the mark says it
+    // whatever its text below holds. A worker may write a byte of
+    // nothing into the README of a quest that keeps nothing home;
+    // once the person lays the mark in it, the worker's next README,
+    // without the byte and without the mark, isn't taken over it.
+    #[test]
+    fn a_workers_readme_is_not_taken_over_a_mark_above_a_byte_of_nothing() {
+        let marked = readme_marked("documents: home\n", "a\0b\n");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that says the mark stands"
+        );
+        assert!(
+            skiff.read(&theirs_beside("README.md", "kestrel")).is_some(),
+            "and the worker's is beside it"
+        );
+    }
+
+    // A README here whose front matter runs past what an answer
+    // reads, a megabyte, may hold its mark past it: an answer keeps
+    // such a quest home, and what lies past can't be known to hold
+    // no mark, so a worker's README without one isn't taken over it.
+    #[test]
+    fn a_workers_readme_is_not_taken_over_a_front_matter_longer_than_is_read() {
+        let padded = format!("pad: {}\ndocuments: home\n", "x".repeat(1 << 20));
+        let marked = readme_marked(&padded, "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert!(
+            skiff.read("README.md").as_deref() == Some(marked.as_str()),
+            "the README whose mark may lie past what is read stands"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
