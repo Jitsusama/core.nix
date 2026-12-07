@@ -5378,6 +5378,84 @@ mod tests {
         );
     }
 
+    /// How many watches this process holds of `folder`, as the system
+    /// lists them for each of its watchers: one for each watcher that
+    /// watches it, whatever else that watcher watches.
+    #[cfg(target_os = "linux")]
+    fn watches_of(folder: &Path) -> usize {
+        use std::os::unix::fs::MetadataExt;
+        let inode = fs::metadata(folder).expect("the folder is there").ino();
+        let named = format!(" ino:{inode:x} ");
+        let files = fs::read_dir("/proc/self/fdinfo").expect("this process's files are listed");
+        files
+            .filter_map(|file| fs::read_to_string(file.ok()?.path()).ok())
+            .map(|said| {
+                let watches = |line: &&str| line.starts_with("inotify ") && line.contains(&named);
+                said.lines().filter(watches).count()
+            })
+            .sum()
+    }
+
+    // A node's links each read the store's changes, and each made a
+    // watcher of its own: on 7 December a room of 36 links ran 36
+    // handlers, each a stat and a read, for every presence home's
+    // stubs rewrote, eight a second, and spent three cores on it with
+    // nobody at work there.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_store_read_by_three_keeps_one_watch_of_its_presence() {
+        let (dir, store) = store();
+        let readers: Vec<Changes> = (0..3)
+            .map(|_| {
+                store
+                    .clone()
+                    .changes()
+                    .expect("the store tells its changes")
+            })
+            .collect();
+        assert_eq!(
+            watches_of(&dir.path().join("mesh/presence")),
+            1,
+            "one watch hears the folder for all {} readers",
+            readers.len()
+        );
+    }
+
+    // Each reader held every session's process as well, in a thread of
+    // its own, so one session's end moved the count the verdicts are
+    // kept by once for each reader.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_session_s_end_moves_the_count_once_however_many_read() {
+        let (_dir, store) = store();
+        let mut child = present_sleeping(&store, "ending");
+        let mut readers: Vec<Changes> = (0..3)
+            .map(|_| {
+                store
+                    .clone()
+                    .changes()
+                    .expect("the store tells its changes")
+            })
+            .collect();
+        let before = store.judged.ends.load(Ordering::Acquire);
+        child.kill().expect("the child is killed");
+        let mut told = Vec::new();
+        for reader in &mut readers {
+            told.push(ended(reader, &store).await);
+        }
+        let _ = child.wait();
+        assert_eq!(
+            told,
+            [Ok(true), Ok(true), Ok(true)],
+            "each reader is told the session's end within {PATIENCE:?}"
+        );
+        assert_eq!(
+            store.judged.ends.load(Ordering::Acquire) - before,
+            1,
+            "one end is one move of the count, whoever reads"
+        );
+    }
+
     #[test]
     fn a_living_process_is_judged_once_until_an_end_may_be_told() {
         let (_dir, store) = store();
