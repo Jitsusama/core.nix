@@ -128,12 +128,15 @@ pub fn builds_here() -> bool {
 
 /// The checks a refusal or a build's line speaks of: those that judge
 /// the whole tree, and with them those an earlier pass named where
-/// `also` holds any.
+/// `also` holds any, which may hold checks main has added since
+/// (`added.rs`): a writer told only of the pass looks for a failed one
+/// in its record, and finds none.
 fn which(also: &[String]) -> &'static str {
     if also.is_empty() {
         "the checks that judge the whole tree"
     } else {
-        "the checks that judge the whole tree, and those this change's earlier pass named,"
+        "the checks that judge the whole tree, and those this change's earlier pass named \
+         or main has added since,"
     }
 }
 
@@ -476,13 +479,7 @@ fn lacks(said: &str, check: &str) -> bool {
 /// a space: the tree's text writes a check's log, and the refusal goes
 /// to whoever asked.
 fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
-    let lines: Vec<String> = said
-        .lines()
-        .map(|line| {
-            let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
-            line.chars().map(plain).collect()
-        })
-        .collect();
+    let lines: Vec<String> = said.lines().map(super::plainly).collect();
     let last = lines[lines.len().saturating_sub(SAID)..].join("\n");
     let (ended, how) = match ran.status.code() {
         Some(code) if STOPPED.contains(&code) => (

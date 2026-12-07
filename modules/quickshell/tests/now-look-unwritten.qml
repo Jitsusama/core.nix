@@ -126,6 +126,9 @@ ShellRoot {
             === `verb:on:look:clear:${id}`);
         Expect.expect(`look ${id}'s row offers to clear it`, clearing !== undefined,
             JSON.stringify((row?.verbs?.() ?? []).map(each => each.key)));
+        // Its d outlasts the colon on a foot short of room (Standing.restYielding).
+        Expect.expect(`and look ${id}'s clearing lasts on the foot`, clearing.lasts === true,
+            clearing.lasts);
         clearing.run();
     }
 

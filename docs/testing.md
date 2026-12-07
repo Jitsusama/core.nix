@@ -22,6 +22,17 @@ removed, or no longer evaluates. A check whose derivation is the same
 proves what it proved before, so only the others need building, and it
 builds them, all but the VM tests, which `run-subtests` takes a piece of
 and `merge-net needs` names where one runs whole before a merge.
+A run that builds evaluates the tree with every read of a built path
+refused, since a check that asks a package's output anything while it is
+evaluated, as `builtins.pathExists` of a file in it does, has Nix build
+that package inside each evaluation, before anything is compared: with
+two such checks one round of the net spent 1343.6 s evaluating on 7
+December. A read the base holds among the same checks is said and left,
+as it is no part of the change; any other fails the run, with Nix's trace
+of the file and line that read it, and the check looks at the built file
+in its own build instead. A run that only names what moved, as the net's
+is, refuses nothing, so a read that reached main costs a round time and
+never stops it.
 `--build` adds every VM test the change moved, which no gate asks for, so
 it says how many before it sends them: on 6 November one run for a change
 to the shell alone held every VM builder for 66 minutes. A named check
@@ -268,9 +279,9 @@ instead, and is told why, where the machine
 doesn't build its own checks (`nix-offload/builds-itself`) or kept no
 pass of its own, where a gate goes in the tree asked from or a run
 `ready` started at the head goes on or didn't pass, where `needs`
-wasn't heard or named a VM test for a head
-behind main that the merge builds otherwise than the head does or
-that nix didn't answer for, where
+wasn't heard or named a VM test that nix didn't answer for, or one
+the merge builds otherwise than the head does whose pass at the head
+doesn't stand, where
 main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
 change took a path away, which a file main moved may name, or where the
 run named a check nix can't be handed. Where a nix file is among those
@@ -287,7 +298,17 @@ for a pass there of each VM test `needs` named, as any head is, and what
 the earlier pass named is built all the same. So is a head behind main
 where nix gives each such test, at what the head lands as, the very
 derivation it has at the head: nothing main moved reaches it, so its pass
-at the head stands. A VM test main has since made read the change is not
+at the head stands. Where main's moves do reach one, it runs again at a
+head that holds main, but for `vm-desktop-keeps-pace`, the one test
+`tools/merge-net/must-run.txt` says a revert mends. For a head whose pass
+main's moves left stale, that test's pass at the head stands while the
+head is no more than ninety minutes behind main, counted from the first
+merge main made that the head lacks: a test of 26 minutes can't pass at
+the main of the minute while main moves every few, so the net runs it
+after the merge and holds a merge it fails at. Past ninety minutes, or
+where git doesn't say when that merge was made, it too runs again at a
+head that holds main. A VM test
+main has since made read the change is not
 among those `needs` named there, and the net runs it after the merge, as
 for a head that named none. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
@@ -307,8 +328,11 @@ running what it names is enough. `ready` refuses before any of this when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
-rules main has left; the refusal gives the `nix build` that builds
-main's. It then builds the checks `tools/merge-net/at-the-merge.txt` names
+rules main has left. An older merge-net builds main's with nix itself,
+asks it `needs` where the commit asked of is the one checked out, and
+hands it the ask, ending as it ends; where nix can't build it, or the
+merge-net handed the ask is older too, it refuses and gives the `nix
+build` that builds main's. It then builds the checks `tools/merge-net/at-the-merge.txt` names
 at what the head lands as, the head itself where it holds main and else
 the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
@@ -598,6 +622,16 @@ whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A
 store that drops a connection mid-build says other
 words and fails as before.
+A round that fails before its tests run, as one does where main's checks
+can't be compared or main can't be fetched, blames no merge: it is said in the
+net's journal and tried again two minutes on. Two or more such rounds in a
+row, or rounds whose tests no builder took, are a finding of kind `unwatched`
+for the net itself once a quarter hour has gone by since the first began,
+since no round watches main while they last. It is written once for those
+rounds, and again if rounds stop ending again after one that ended. The rounds
+are counted in `~/.local/state/net/unwatched.json`, which is there for as long
+as they go on and so outlasts a net that restarts; a round a hold kept idle
+neither ends the count nor adds to it.
 A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in

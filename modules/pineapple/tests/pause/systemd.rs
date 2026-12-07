@@ -30,7 +30,9 @@ pub(super) fn asked_of(words: &[&str], timer: &str) -> bool {
 /// unloaded systemd knows and says so of, as the real one says `masked`
 /// of a masked unit; a unit is frozen as systemd says, whatever its
 /// cgroup is. One the machine leaves unshown is left out, which the
-/// real one was never seen to do.
+/// real one was never seen to do, and one it shows as something is
+/// shown so, as the real one shows `deactivating` of work that is
+/// stopping, whether it is among the machine's units or not.
 pub(super) fn show(here: &Machine, asked: &str, names: &[&str]) -> String {
     let keys: Vec<&str> = asked
         .strip_prefix("--property=")
@@ -53,10 +55,11 @@ pub(super) fn show(here: &Machine, asked: &str, names: &[&str]) -> String {
                 (None, true) => "loaded",
                 (None, false) => "not-found",
             };
-            let active = if unit.is_some() || (timed && unloaded.is_none()) {
-                "active"
-            } else {
-                "inactive"
+            let shown_as = here.shown_as.iter().find(|(unit, _)| unit == name);
+            let active = match shown_as {
+                Some((_, state)) => state,
+                None if unit.is_some() || (timed && unloaded.is_none()) => "active",
+                None => "inactive",
             };
             let freezer = if unit.is_some_and(|unit| unit.says_frozen) {
                 "frozen"

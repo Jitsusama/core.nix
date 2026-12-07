@@ -120,8 +120,12 @@ reading the tree's text or no more of the flake than its checks' names,
 in seconds where the store holds code-health and minutes where it
 doesn't. Each run of that build is stopped at fifteen minutes, or at nine seconds
 for each check it builds where that is longer, up to an hour, and a head whose
-checks fail has main built the same way. On a Mac it builds nothing, says so,
-and the head passes unweighed. On a machine that builds its own checks it
+checks fail has main built the same way. On a Mac it builds none of them, says so,
+and the head passes unweighed. On any machine, a `merge-net` older than the one
+origin's main builds first builds main's and hands it the ask
+(`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
+holds it and minutes where it doesn't, stopped at fifteen, and only in a checkout
+whose origin is the repository merge-net watches. On a machine that builds its own checks it
 builds more for a head whose pass main's moves left stale: each check that
 pass named, VM tests apart, which takes minutes where main's moves reach them
 (`tools/merge-net/src/ready/overlap.rs`), and where main moved a nix file among

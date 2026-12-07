@@ -352,7 +352,7 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
     // nothing runnable.
     assert_eq!(
         holding(&by_the_test),
-        ["tests/pause/held.rs", "tests/pause/standing.rs"],
+        ["tests/pause/held.rs", "tests/pause/synced.rs"],
         "no test sets a file's mode itself, as one writing its own stand-in must"
     );
 }

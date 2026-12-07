@@ -31,9 +31,10 @@
 //!   that `ready` started itself at the head, from any tree, goes on,
 //!   didn't pass or can't be asked after. A full run speaks for its
 //!   head, and nothing narrower is weighed over it.
-//! - `needs` wasn't heard, or named a VM test for a head behind main
-//!   that the merge builds otherwise than the head does, or that nix
-//!   didn't speak for. A VM test passes only as what is merged builds
+//! - `needs` wasn't heard, or named a VM test that nix didn't speak
+//!   for, or one the merge builds otherwise than the head does, but
+//!   for the desktop's pace test at a head no more than ninety minutes
+//!   behind main (`carried.rs`). A VM test passes only as what is merged builds
 //!   it, and none is built here. One the merge builds as the very
 //!   derivation the head does carries its pass (`carried.rs`), and a
 //!   head that holds main is the head merged: `ready` asks for each
@@ -202,10 +203,11 @@ pub fn weighs(asked: &Asked) -> Result<(Vec<String>, usize), Uncarried> {
     let named = cheaply(asked).map_err(Uncarried::owed)?;
     if (asked.owes_vm)()? {
         return Err(Uncarried::owed(
-            "merge-net needs wasn't heard, or named a VM test for a head behind main that \
-             the merge builds otherwise than the head does, or that nix didn't speak for, \
-             and such a VM test passes only at the head merged: ready asks for each one's \
-             pass at a head that holds main"
+            "merge-net needs wasn't heard, or named a VM test that nix didn't speak for, or \
+             one the merge builds otherwise than the head does whose pass at the head \
+             doesn't stand, as the line before this says where it is so, and such a VM test \
+             passes only at the head merged: ready asks for each one's pass at a head that \
+             holds main"
                 .to_owned(),
         ));
     }
@@ -240,14 +242,16 @@ fn cheaply(asked: &Asked) -> Result<Vec<String>, String> {
         |file: &&String| matches!(file.rsplit('/').next(), Some("Cargo.toml" | "Cargo.lock"));
     if let Some(file) = moved.iter().find(rewires) {
         return Err(format!(
-            "main has moved {file} since the pass, and a crate's manifest or lock can make \
-             a check read this change that its pass never named"
+            "main has moved {} since the pass, and a crate's manifest or lock can make \
+             a check read this change that its pass never named",
+            super::plainly(file)
         ));
     }
     if let Some(file) = gone.first() {
         return Err(format!(
-            "the change took {file} away, and a file main has moved since may name it, read \
-             by a check its pass never named"
+            "the change took {} away, and a file main has moved since may name it, read \
+             by a check its pass never named",
+            super::plainly(file)
         ));
     }
     let named = named(asked.record, asked.on_main)?;
@@ -360,6 +364,8 @@ pub fn said(stands: &str, checked: &str, shared: &[String], built: (usize, usize
         .map(String::as_str)
         .collect::<Vec<_>>()
         .join(", ");
+    // A path is the tree's own text, and this is the line a caller keeps.
+    let moved = super::plainly(&moved);
     format!(
         "ready: {stands} and changed-checks built what it named at {}, the same change; \
          origin's main has since moved {moved}{more}, which that run didn't see, and each \
@@ -498,8 +504,8 @@ mod tests {
             "a head whose VM tests nix said nothing of was weighed, or sent to take main in"
         );
         let (no_names, odd) = (run(&OURS, "KIND     CHECK\n"), run(&OURS, "changed  a.b\n"));
-        let (manifest, lock) = (files(&["a", "tools/b/Cargo.toml"]), files(&["Cargo.lock"]));
-        let taken = files(&["tools/a/run.sh"]);
+        let (manifest, lock) = (files(&["a", "b\n/Cargo.toml"]), files(&["Cargo.lock"]));
+        let taken = files(&["tools/a/run\n.sh"]);
         let refused = [
             (
                 "a machine that doesn't build its own checks",
@@ -536,7 +542,7 @@ mod tests {
             (
                 "a manifest main moved",
                 weighed(&record, &manifest),
-                "main has moved tools/b/Cargo.toml since the pass",
+                "main has moved b /Cargo.toml since the pass",
             ),
             (
                 "a lock main moved",
@@ -549,7 +555,7 @@ mod tests {
                     gone: Some(&taken),
                     ..weighed(&record, &plain)
                 },
-                "the change took tools/a/run.sh away",
+                "the change took tools/a/run .sh away",
             ),
             (
                 "a pass that kept no names",
@@ -739,6 +745,11 @@ mod tests {
                  the pass lacked, since main moved a nix file"
             ),
             "the checks main added aren't said apart from those the pass named: {many}"
+        );
+        let forged = said("abc is behind", &pass, &files(&["a\nready: yes"]), (1, 0));
+        assert!(
+            !forged.contains('\n') && forged.contains("has since moved a ready: yes, which"),
+            "a path that holds a newline began a line of its own: {forged:?}"
         );
     }
 }
