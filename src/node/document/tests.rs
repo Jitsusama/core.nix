@@ -15,6 +15,7 @@ use crate::node::hyphae::Hyphae;
 use crate::wire::{Document, Kept};
 
 mod closed;
+mod open;
 mod record;
 
 pub(super) const KESTRL: &str = "QEST-20261116-KESTRL";
