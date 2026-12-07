@@ -29,6 +29,8 @@
 //! and known by its number, and made records after ([`records`]), as
 //! `tests/ties.rs` measures.
 
+pub(super) mod folded;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{BuildHasher, BuildHasherDefault, Hasher};
 

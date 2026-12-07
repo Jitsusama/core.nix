@@ -4783,6 +4783,9 @@ struct Shared<S> {
     /// The networks of ties as last woven, and how often a weaving
     /// wove others than the one before it.
     weaving: Arc<woven::Weaving>,
+    /// The day's messages as last folded into the ties, kept for every
+    /// ask until they move.
+    folded: Arc<tie::folded::Folded>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
     /// This node's own socket, which a carry the person asks of it runs
@@ -6945,6 +6948,7 @@ impl<S: Store> Shared<S> {
                 carries.with_file_name(crate::timings::FOLDER),
             )),
             weaving: Arc::default(),
+            folded: Arc::default(),
             arrivals: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
@@ -8501,7 +8505,7 @@ impl<S: Store> Shared<S> {
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
         let now = jiff::Timestamp::now().as_millisecond();
         let who = self.who();
-        let mut made = self.ties_named(&who, now);
+        let mut made = self.ties_named(&who, now).ties.clone();
         made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
         made
     }
@@ -8517,14 +8521,20 @@ impl<S: Store> Shared<S> {
         aliases
     }
 
-    /// [`Self::tie_records`] at `now`, each cell named as `aliases` says.
-    fn ties_named(&self, aliases: &woven::Who, now: i64) -> BTreeMap<String, daemon::Record> {
-        #[cfg(test)]
-        FOLDS.set(FOLDS.get() + 1);
-        let messages = self.lock().state.shared_messages();
-        let mut made = tie::records(talk(messages.iter().map(AsRef::as_ref), aliases, now));
-        self.arrivals.ties(&mut made, now);
-        made
+    /// The ties of talk [`Self::tie_records`] says, at `now`, each cell
+    /// named as `aliases` says: the last fold of the day's messages
+    /// while it stands ([`tie::folded::Folded::at`]), so the ties, the
+    /// hubs and a weaving asked between two messages share one.
+    fn ties_named(&self, aliases: &woven::Who, now: i64) -> Arc<tie::folded::Fold> {
+        let told = || [*self.said.ties.borrow(), self.arrivals.noted_so_far()];
+        self.folded.at(told, (aliases, now), || {
+            #[cfg(test)]
+            FOLDS.set(FOLDS.get() + 1);
+            let messages = self.lock().state.shared_messages();
+            let mut made = tie::records(talk(messages.iter().map(AsRef::as_ref), aliases, now));
+            self.arrivals.ties(&mut made, now);
+            made
+        })
     }
 
     /// Each subject the realm's running cells declare, and its hubs, the
@@ -8532,16 +8542,12 @@ impl<S: Store> Shared<S> {
     /// the ties of talk alone, so what a receptor fed is no cell's talk.
     fn hub_records(&self) -> BTreeMap<String, daemon::Record> {
         let now = jiff::Timestamp::now().as_millisecond();
-        let heard: HashMap<String, f64> = self
-            .ties_named(&self.who(), now)
-            .into_values()
-            .filter_map(|record| hub::heard(&serde_json::from_str(record.as_str()).ok()?))
-            .collect();
+        let fold = self.ties_named(&self.who(), now);
         let mut sessions = self.lock().state.sessions();
         // A session that arrived stands as its cell, whose name its talk
         // is heard under.
         self.arrivals.named(&mut sessions);
-        hub::records(&hub::holders(sessions, &heard))
+        hub::records(&hub::holders(sessions, &fold.heard))
     }
 
     /// The realm's networks of ties, as its ties weave them now, each as
@@ -8584,9 +8590,11 @@ impl<S: Store> Shared<S> {
     /// is told to read the one weaving that now stands. Those watching
     /// cells are told only where a cell's network moved.
     fn woven_at(&self, clock: impl Fn() -> i64) -> Arc<woven::Weave> {
-        let weave = self
-            .weaving
-            .woven(clock, || self.who(), |who, now| self.ties_named(who, now));
+        let weave = self.weaving.woven(
+            clock,
+            || self.who(),
+            |who, now| self.ties_named(who, now).ties.clone(),
+        );
         match self.weaving.untold() {
             woven::Moved::Nothing => {}
             moved => self.said.woven_moved(moved == woven::Moved::Cells),
