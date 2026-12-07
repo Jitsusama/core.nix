@@ -20222,6 +20222,218 @@ mod tests {
         );
     }
 
+    /// The lines this thread's log holds past its first `before` that
+    /// hold `words`.
+    fn said_past(before: usize, words: &str) -> Vec<String> {
+        let said = crate::lines::said().into_iter().skip(before);
+        said.filter(|line| line.contains(words)).collect()
+    }
+
+    // KP0L6A's d02868cf, 7 December 2026: a message held back past
+    // the hour was set aside with no line, so one that then reached
+    // nobody until a new link read as a quiet link. What a keep sets
+    // aside is said, once a keep: how many, when they were sent, the
+    // peers they name most, and the newest by its id.
+    #[tokio::test]
+    async fn what_a_keep_sets_aside_past_the_hour_is_said() {
+        let before = crate::lines::said().len();
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let older = recent(3 * 3_600_000, "16V6F4", 0);
+        said(&skiff, &older, "@20KSI7");
+        let old = recent(2 * 3_600_000, "16V6F4", 1);
+        said(&skiff, &old, "@20KSI7");
+        let marker = recent(0, "16V6F4", 2);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        let aside = said_past(before, "set aside 2 of the messages held back from kestrel");
+        assert_eq!(
+            aside.len(),
+            1,
+            "the two sent hours ago are said in one line as they are set aside: {:?}",
+            crate::lines::said()
+        );
+        let newest = format!("sent from 180 to 120 min ago, the newest {old}");
+        assert!(
+            aside[0].contains(&newest) && aside[0].contains("the peers they name most: 20KSI7 (2)"),
+            "with when they were sent, the newest's id and the peer they name: {aside:?}"
+        );
+    }
+
+    // KP0L6A's 17e1f18a, 7 December 2026: words home wrote to a Mac
+    // were not seen there for 45 minutes while its link stood, and
+    // nothing at the hearing end said so. A message kept here over a
+    // minute after its id says it was sent is counted, and said with
+    // each keep and as the link ends.
+    #[tokio::test]
+    async fn a_message_taken_up_minutes_after_it_was_sent_is_said() {
+        let before = crate::lines::said().len();
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let (skiff_end, mut far_writing, lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let message = |id: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": "2AF2DH", "to": ["@16V6F4"], "text": "a word"}),
+            path: Vec::new(),
+        };
+        let latest = recent(45 * 60_000, "2AF2DH", 0);
+        let late = recent(5 * 60_000, "2AF2DH", 1);
+        let timely = recent(0, "2AF2DH", 2);
+        // The latest is said twice, as a link made anew says again what
+        // this end holds: one it held already is no late arrival.
+        let frames = [
+            message(&latest),
+            message(&late),
+            message(&latest),
+            message(&timely),
+        ];
+        says(&mut far_writing, &frames).await;
+        until(&skiff, |skiff| skiff.message(&timely).is_some()).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        let heard_late = said_past(before, "more than a minute after their sending");
+        assert_eq!(
+            heard_late.len(),
+            1,
+            "those kept minutes after they were sent are said in one line: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            heard_late[0].contains("2 of the messages kestrel said")
+                && heard_late[0].contains("the soonest 5 min after and the latest 45 min after")
+                && heard_late[0].contains(&latest),
+            "the two late and not the one in time, how late, and the latest's id: {heard_late:?}"
+        );
+    }
+
+    // Council 000079, 7 December 2026: only a link's end proved the
+    // line, and a link that stands says it at a keep or never. One
+    // kept late is said at the next keep, with the frames that waited
+    // here unheard, and at no keep after.
+    #[tokio::test(start_paused = true)]
+    async fn a_message_kept_late_is_said_once_at_the_next_keep_of_a_link_that_stands() {
+        let before = crate::lines::said().len();
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let (_skiff_end, mut far_writing, _lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let late = recent(5 * 60_000, "2AF2DH", 0);
+        let message = Frame::Message {
+            id: late.clone(),
+            body: json!({"id": late, "from": "2AF2DH", "to": ["@16V6F4"], "text": "a word"}),
+            path: Vec::new(),
+        };
+        says(&mut far_writing, &[message]).await;
+        until(&skiff, |skiff| skiff.message(&late).is_some()).await;
+
+        let words = "more than a minute after their sending";
+        let mut said = None;
+        for _ in 0..PATIENCE.as_secs() * 10 {
+            tokio::time::advance(KEEP_EVERY).await;
+            said = said_in_turns(before, words, Duration::from_millis(100)).await;
+            if said.is_some() {
+                break;
+            }
+        }
+        let said = said.expect("a keep says what was kept late");
+        assert!(
+            said.contains("1 of the messages kestrel said")
+                && said.contains("frames it said waiting here unheard"),
+            "how many, and what waited here unheard: {said}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let _ = said_in_turns(before, "nothing says this", Duration::from_millis(100)).await;
+        assert_eq!(
+            said_past(before, words).len(),
+            1,
+            "and the keep after says it no more: {:?}",
+            said_past(before, words)
+        );
+    }
+
+    /// Lets the link turn until this thread's log holds a line past its
+    /// first `before` with `words`, for as long as `patience` on the
+    /// machine's own clock: the link's clock stands still under a test
+    /// that holds a ledger, so no wait kept on it would end.
+    async fn said_in_turns(before: usize, words: &str, patience: Duration) -> Option<String> {
+        let until = std::time::Instant::now() + patience;
+        loop {
+            let found = said_past(before, words).into_iter().next();
+            if found.is_some() || std::time::Instant::now() >= until {
+                return found;
+            }
+            tokio::task::yield_now().await;
+        }
+    }
+
+    // KP0L6A's 38405890, 7 December 2026: while an act of the share
+    // runs, a link hears and sends nothing else but its machine each
+    // minute, and nothing said that an act had run for minutes, so a
+    // link behind one read as up and quiet. Each minute an act takes
+    // is said, with what the act is, and so is its end.
+    #[tokio::test(start_paused = true)]
+    async fn an_act_of_the_share_that_takes_minutes_is_said_each_minute_and_as_it_ends() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let home = top_and_child(dir.path(), None);
+        // Held as another link's look holds it, so this link's waits.
+        let held = home.ledgers().hold(CHILD).expect("its ledger held");
+        let before = crate::lines::said().len();
+        let (_lines, mut far_writing) = skiff_sharing(home, false);
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        says(&mut far_writing, &opening).await;
+
+        // Nothing says a look began, so a minute is let by until one
+        // has been said of it: the first to pass while it runs.
+        let first = "the link with tern has spent 1 min looking at the quests shared";
+        let mut said = None;
+        for _ in 0..PATIENCE.as_secs() * 10 {
+            tokio::time::advance(KEEP_EVERY).await;
+            said = said_in_turns(before, first, Duration::from_millis(100)).await;
+            if said.is_some() {
+                break;
+            }
+        }
+        let said = said.expect("a look's first minute is said");
+        assert!(
+            said.contains("hears and sends nothing else"),
+            "with what waits on it: {said}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let second = "the link with tern has spent 2 min looking at the quests shared";
+        let again = said_in_turns(before, second, PATIENCE).await;
+        assert!(again.is_some(), "and so is its second");
+
+        drop(held);
+        // By its words and not its minutes alone: a minute said late
+        // above has one more let by before the hold is dropped.
+        let end = "the link with tern spent ";
+        let ended = said_in_turns(before, end, PATIENCE).await;
+        let ended = ended.expect("the look's end is said");
+        assert!(
+            ended.contains("looking at the quests shared")
+                && !ended.contains("spent 0 min")
+                && !ended.contains("spent 1 min"),
+            "with how long it took, two minutes at the least: {ended}"
+        );
+        // The looks after it end within their minute, and say nothing.
+        tokio::time::advance(LOOK_EVERY * 3).await;
+        let _ = said_in_turns(before, "nothing says this", Duration::from_millis(100)).await;
+        assert_eq!(
+            said_past(before, end).len(),
+            1,
+            "a look that ends within a minute is not said: {:?}",
+            said_past(before, "the link with tern")
+        );
+    }
+
     #[tokio::test]
     async fn a_redial_judges_again_what_was_held_back_and_resends_nothing_else() {
         // Proves a link dialled again judges the messages the last one held
