@@ -1550,8 +1550,8 @@ mod tests {
         // A session draws all its talk again when a line above what
         // it shows has changed, clearing what scrolled off first.
         let mut opened = opened_in(
-            "stty -echo; seq 60; echo ready; read -r go; \
-             printf '\\033[2J\\033[H\\033[3J'; seq 60; echo again; sleep 30",
+            "stty -echo; all=$(seq 60); echo \"$all\"; echo ready; read -r go; \
+             printf '\\033[2J\\033[H\\033[3J%s\\nagain\\n' \"$all\"; sleep 30",
             (60, 14),
         );
         opened.until("ready");
