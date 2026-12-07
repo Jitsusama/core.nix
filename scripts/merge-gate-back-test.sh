@@ -582,6 +582,17 @@ EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "git couldn't say whether ${both:0:12} holds ${cracked:0:12}" \
   "nor one that fails saying whether main held it by then"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" diff-tree --quiet "*" ${cracked} -- src/share "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't say whether ${cracked:0:12}, which ${alone:0:12}" \
+  "nor one that fails saying whether what was taken back changed the folder"
 fresh=$(head_on "${alone}" src/share/exchange.rs)
 freshened=$(lands "${alone}" "${fresh}")
 stale=$(taken_back "${freshened}" "${freshened}")
