@@ -150,14 +150,8 @@ pub(super) fn refusing(reading: &Reading) -> Vec<(&'static str, String)> {
     let said_of = |key: &str| {
         let of_key: Vec<&(&Load, String, String)> =
             (refusers.iter()).filter(|one| one.1 == key).collect();
-        let names: Vec<String> = (of_key.iter().take(MOST_NAMED))
-            .map(|one| named(&one.0.machine))
-            .collect();
-        let who = match (names.as_slice(), of_key.len() - names.len()) {
-            ([one], 0) => one.clone(),
-            ([first @ .., last], 0) => format!("{} and {last}", first.join(", ")),
-            (all, more) => format!("{} and {more} more", all.join(", ")),
-        };
+        let machines: Vec<&str> = (of_key.iter()).map(|one| one.0.machine.as_str()).collect();
+        let who = listed(&machines);
         let takes = if of_key.len() == 1 { "takes" } else { "take" };
         let mut said = format!("{who} {takes} only work that tolerates `{key}`");
         let why = of_key.first().map_or("", |one| one.2.as_str());
@@ -167,6 +161,19 @@ pub(super) fn refusing(reading: &Reading) -> Vec<(&'static str, String)> {
         ("refuses", said)
     };
     keys.into_iter().map(said_of).collect()
+}
+
+/// `machines` as a sentence lists them: [`MOST_NAMED`] of them named,
+/// each as [`named`] draws it, and the rest counted.
+pub(super) fn listed(machines: &[&str]) -> String {
+    let names: Vec<String> = (machines.iter().take(MOST_NAMED))
+        .map(|one| named(one))
+        .collect();
+    match (names.as_slice(), machines.len() - names.len()) {
+        ([one], 0) => one.clone(),
+        ([first @ .., last], 0) => format!("{} and {last}", first.join(", ")),
+        (all, more) => format!("{} and {more} more", all.join(", ")),
+    }
 }
 
 /// The key `one` refuses by, as a sentence says it: the cordon's in a

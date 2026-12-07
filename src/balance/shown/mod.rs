@@ -9,11 +9,12 @@ mod flags;
 use std::fmt::Write as _;
 
 use super::{
-    HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, VerdictHeld, WINDOW, why_kept,
+    HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Unsaid, Verdict, VerdictHeld, WINDOW,
+    why_kept,
 };
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
-use flags::{flagged, refusing, shorts};
+use flags::{flagged, listed, refusing, shorts};
 
 /// The table's columns after the machine's name and how it stands, each
 /// as wide as its header or its widest figure.
@@ -259,8 +260,8 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
 /// person reads it: this minute's verdict with the reason and the
 /// figures the pack holds for it, then what a follower's watch holds
 /// of it, since a verdict is of its minute alone; or, with no verdict,
-/// each machine that doesn't say its figures and what it lacks. None
-/// where none is weighed. No reason is made up: one more wanted for
+/// the machines that don't say their figures and what they lack
+/// ([`lacking`]). None where none is weighed. No reason is made up: one more wanted for
 /// neither reason the pack shows is said plainly, and figures it
 /// doesn't hold aren't said as none.
 fn packs(pack: &Pack) -> Option<String> {
@@ -277,15 +278,10 @@ fn packs(pack: &Pack) -> Option<String> {
         )
     };
     let Some(verdict) = pack.verdict else {
-        let lacking: Vec<String> = (pack.unsaid.iter())
-            .map(|one| {
-                let lacks: Vec<&str> = one.lacks.iter().map(|lack| lacked(*lack)).collect();
-                format!("{} doesn't say {}", named(&one.machine), lacks.join(", "))
-            })
-            .collect();
         let mut said = format!("no verdict this minute on {those}");
+        let lacking = lacking(&pack.unsaid);
         if !lacking.is_empty() {
-            let _ = write!(said, ", since {}", lacking.join("; "));
+            let _ = write!(said, ", since {lacking}");
         }
         return Some(said);
     };
@@ -457,15 +453,63 @@ fn watched(held: &VerdictHeld) -> String {
     }
 }
 
-/// A thing a machine weighed doesn't say, as a sentence names it.
-fn lacked(lacks: Lacks) -> &'static str {
-    match lacks {
-        Lacks::FreshFacts => "fresh facts",
-        Lacks::BusyShare => "how busy its cores are",
-        Lacks::Cores => "its cores",
-        Lacks::RunsInHand => "what its runs in hand take",
-        Lacks::Memory => "its memory",
-        Lacks::Room => "a room",
+/// What makes a machine say what its runs in hand take, said once
+/// where any weighed doesn't: its room says them only from the queue's
+/// record its node reads, so one whose node reads none never does.
+const RUNS_SAID: &str = "a machine says what its runs in hand take only where its node reads its \
+                         queue's record, the file `--queue-record` names";
+
+/// The machines weighed that don't say their figures, as the pack's
+/// sentence says them: those that lack the very same things counted
+/// together, the most first and those as many in the order they were
+/// weighed, [`listed`] so that a few are named and the rest counted;
+/// one alone named with what it lacks; and, where any lacks its runs
+/// in hand, what makes a machine say them. Nothing where none is.
+fn lacking(unsaid: &[Unsaid]) -> String {
+    let mut alike: Vec<(&[Lacks], Vec<&str>)> = Vec::new();
+    for one in unsaid {
+        let lacks = one.lacks.as_slice();
+        match alike.iter_mut().find(|(same, _)| *same == lacks) {
+            Some((_, machines)) => machines.push(&one.machine),
+            None => alike.push((lacks, vec![&one.machine])),
+        }
+    }
+    // A stable sort, so those as many stay in the order weighed.
+    alike.sort_by_key(|(_, machines)| std::cmp::Reverse(machines.len()));
+    let mut said: Vec<String> = (alike.iter())
+        .map(|(lacks, machines)| {
+            let many = machines.len() > 1;
+            let lacks: Vec<&str> = lacks.iter().map(|lack| lacked(*lack, many)).collect();
+            let lacks = lacks.join(", ");
+            if let [one] = machines.as_slice() {
+                format!("{} doesn't say {lacks}", named(one))
+            } else {
+                let count = machines.len();
+                format!("{count} don't say {lacks} ({})", listed(machines))
+            }
+        })
+        .collect();
+    let runs = |one: &Unsaid| one.lacks.contains(&Lacks::RunsInHand);
+    if unsaid.iter().any(runs) {
+        said.push(RUNS_SAID.to_owned());
+    }
+    said.join("; ")
+}
+
+/// A thing a machine weighed doesn't say, as a sentence names it, of
+/// one machine or of `many`.
+fn lacked(lacks: Lacks, many: bool) -> &'static str {
+    match (lacks, many) {
+        (Lacks::FreshFacts, _) => "fresh facts",
+        (Lacks::BusyShare, false) => "how busy its cores are",
+        (Lacks::BusyShare, true) => "how busy their cores are",
+        (Lacks::Cores, false) => "its cores",
+        (Lacks::Cores, true) => "their cores",
+        (Lacks::RunsInHand, false) => "what its runs in hand take",
+        (Lacks::RunsInHand, true) => "what their runs in hand take",
+        (Lacks::Memory, false) => "its memory",
+        (Lacks::Memory, true) => "their memory",
+        (Lacks::Room, _) => "a room",
     }
 }
 
@@ -498,12 +542,16 @@ fn aged(seconds: i64) -> String {
     }
 }
 
-/// How a machine stands, in a word: lively where it is over by the
-/// ceiling it is kept lively to and its queue names no limit it is
-/// past, and refusing where it isn't over and takes only work that
-/// tolerates a key, whatever room it has.
+/// How a machine stands, in a word: stopped where it takes no work
+/// since its way in says it is stopped, and not ready where it takes
+/// none otherwise; lively where it is over by the ceiling it is kept
+/// lively to and its queue names no limit it is past; and refusing
+/// where it isn't over and takes only work that tolerates a key,
+/// whatever room it has.
 fn stands(one: &Load) -> &'static str {
-    if !one.ready {
+    if !one.ready && one.stopped.is_some() {
+        "stopped"
+    } else if !one.ready {
         "not ready"
     } else if lively_only(one) {
         "lively"

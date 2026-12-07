@@ -136,9 +136,13 @@ The harness mesh's messages and presence, carried between machines:
   the reading is followed, whether a watch holds that verdict, how
   many of its last readings it counts saying the same (the same
   verdict of the same machines, the same one to go) and, where it
-  doesn't hold it, why; and, with no verdict, each machine that
-  doesn't say its figures and what it lacks. A reading that weighs
-  none says nothing of it. Before it, a sentence `cordoned` names
+  doesn't hold it, why; and, with no verdict, the machines that
+  don't say their figures and what they lack: those lacking the same
+  counted together, three of them named, and what makes a machine
+  say its runs in hand where one doesn't. A reading that weighs
+  none says nothing of it. A machine that takes no work stands
+  `stopped` in its row where its way in says it is stopped, and
+  `not ready` otherwise. Before it, a sentence `cordoned` names
   each machine new work is kept off while another machine fits as
   well, and why, in 120 characters at most with `…` after a why
   this build cut short: the one the cordon file of the node asked
@@ -173,7 +177,9 @@ The harness mesh's messages and presence, carried between machines:
   cost money carry as its `paid`, why new work is kept off a machine
   as that machine's `cordoned`, left out where it isn't, why a
   machine refuses as its `refuses` and by which key as its
-  `refuses_by`, both left out where it doesn't, and whether they
+  `refuses_by`, both left out where it doesn't, what a machine's
+  way in said where that says it is stopped as its `stopped`, left
+  out where it isn't, and whether they
   could carry it on one fewer as its `pack`. That weighs those
   that cost money and take
   work, how many as `machines` and how many of them with room as
