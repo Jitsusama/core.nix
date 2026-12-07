@@ -58,13 +58,29 @@ fn steer_to(
             let taking_away = command.get(2).is_some_and(|verb| verb == "del");
             match run(&command) {
                 Err(e) if taking_away && gone_already(&e) => {}
-                Err(e) => return (reached, Some(e)),
+                Err(e) => {
+                    // A turn whose filter was refused leaves a bare ingress
+                    // qdisc, which a restart would read as a turn that
+                    // stands, so it's taken away again.
+                    if way.turned && !reached.turned {
+                        let _ = run(&qdisc::unturn(dev));
+                    }
+                    return (reached, Some(e));
+                }
                 Ok(_) => {}
             }
         }
         reached = way;
     }
     (reached, None)
+}
+
+/// Whether what a VPN receives is turned now: as its `queues` say when
+/// it's met first, as a restart leaves it, and otherwise only while the
+/// way `kept` for it says so too, since what a refused turn left turns
+/// nothing.
+pub fn turned_now(queues: bool, kept: Option<Way>) -> bool {
+    queues && kept.is_none_or(|way| way.turned)
 }
 
 /// When a link's or a VPN's last move failed, if its next hasn't taken

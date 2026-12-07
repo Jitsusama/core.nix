@@ -744,7 +744,7 @@ fn start(
     let split = lanes.at(float(up));
     // A read that failed leaves the link as it is, to be taken up once one
     // answers.
-    let way = install(
+    let (way, retry) = install(
         &uplink.name,
         &ifb,
         (up, &split),
@@ -785,7 +785,7 @@ fn start(
         told_at: None,
         download: Download::Turned,
         way,
-        retry: steer::Retry::default(),
+        retry,
         room: room::Room::default(),
         line: None,
         line_told: (false, None),
@@ -815,8 +815,9 @@ fn start(
 /// there goes first, the IFB's root too, since HTB can't change where it
 /// sends what nothing claims: a link's own queue from the kernel can't be
 /// taken away, and says so, which is nothing to tell. Gives the way it
-/// left the download, which is the one asked unless a move failed, or
-/// none where a read failed: that says nothing of what is there, so
+/// left the download, which is the one asked unless a move failed, with
+/// when it failed, so the next try waits its turn and says nothing again,
+/// or none where a read failed: that says nothing of what is there, so
 /// nothing is changed.
 fn install(
     link: &str,
@@ -824,7 +825,7 @@ fn install(
     (up, split): (u64, &lanes::Split),
     down: u64,
     way: qdisc::Way,
-) -> Option<qdisc::Way> {
+) -> Option<(qdisc::Way, steer::Retry)> {
     let seen = queues_of(link).zip(queues_of(ifb));
     let seen = seen
         .as_ref()
@@ -852,14 +853,14 @@ fn install(
         false
     };
     // Taking the IFB back took its filters off with the rest.
-    let (reached, failed) = steer::steer(&mut sh, (link, ifb), qdisc::Way::installed(turned), way);
-    if let Some(e) = failed {
-        eprintln!("{e}");
+    let installed = qdisc::Way::installed(turned);
+    let mut retry = steer::Retry::default();
+    let (reached, failed) = retry.steer(&mut sh, (link, ifb), (installed, way), Instant::now());
+    say_the_cap(link, (installed, way, reached), failed);
+    if !way.capped {
+        eprintln!("{link}: {}", said_of_the_cap(false, false));
     }
-    if !reached.holds_cap() {
-        eprintln!("{link}: {}", said_of_the_cap(false, way.capped));
-    }
-    Some(reached)
+    Some((reached, retry))
 }
 
 /// Where agents' download cap is switched off until it's removed or the
@@ -867,7 +868,10 @@ fn install(
 /// restart: what arrives goes then as it did before the cap
 /// (`qdisc::Way`). Agents in wheel can write it, as they can already
 /// stop the shaper when a call's bar trips, so keeping it root's alone
-/// would hold back no agent; status says when it's there.
+/// would hold back no agent; status says when it's there. It stands
+/// until someone takes it away rather than lapsing, since a cap put back
+/// on its own would slow whatever it was switched off for, mid-download,
+/// with nobody told.
 const UNCAPPED: &str = "/run/shaper-held/agents-download-uncapped";
 
 /// Whether agents' download cap holds: unless `UNCAPPED` is there.
@@ -2034,10 +2038,8 @@ fn follow_vpns(
             every_read &= vpn_taken_up(true, true, false);
             continue;
         };
-        // An ingress tc made with its turn's filter refused turns nothing, so
-        // a VPN kept here is turned only as its own way says, and one met
-        // first, as a restart leaves it, as its queues say.
-        let turned = qdisc::turned(&json) && was.filter(|_| same_ifb).is_none_or(|v| v.way.turned);
+        let kept_way = was.filter(|_| same_ifb).map(|v| v.way);
+        let turned = steer::turned_now(qdisc::turned(&json), kept_way);
         let mut kept = Vpn {
             up: was_up.unwrap_or(0),
             down: was_down.unwrap_or(0),
@@ -2169,7 +2171,7 @@ fn look(
                     eprintln!("{}'s queues were gone; putting them back", s.uplink.name);
                     s.holding = None;
                     s.split = s.lanes.at(float(s.up.rate));
-                    if let Some(way) = install(
+                    if let Some((way, retry)) = install(
                         &s.uplink.name,
                         &s.ifb,
                         (s.up.rate, &s.split),
@@ -2177,6 +2179,7 @@ fn look(
                         qdisc::Way::of(s.download.straight(), capped()),
                     ) {
                         s.way = way;
+                        s.retry = retry;
                         s.applied = (s.up.rate, s.down.rate);
                         s.joel_told = None;
                         s.split_agents_share = s.lanes.held_share();
@@ -2930,7 +2933,7 @@ fn go_straight(s: &mut Shaped, straight: bool) {
     s.way = reached;
     // A turn that failed leaves the download as it was, tried again next
     // step.
-    if straight != (reached.passing || !reached.turned) {
+    if straight != reached.straight() {
         return;
     }
     if straight != s.download.straight() {
@@ -2953,22 +2956,25 @@ fn go_straight(s: &mut Shaped, straight: bool) {
 /// `was` toward the one asked `now` did to agents' cap, having `reached`
 /// another: what tc said as the first of a run of failures, and the cap
 /// going on or off, or failing to go on as that run begins.
-fn say_the_cap(
+fn say_the_cap(dev: &str, ways: (qdisc::Way, qdisc::Way, qdisc::Way), failed: Option<String>) {
+    for line in cap_lines(dev, ways, failed) {
+        eprintln!("{line}");
+    }
+}
+
+/// The lines `say_the_cap` tells the journal.
+fn cap_lines(
     dev: &str,
     (was, now, reached): (qdisc::Way, qdisc::Way, qdisc::Way),
     failed: Option<String>,
-) {
-    let began = failed.is_some();
-    if let Some(e) = failed {
-        eprintln!("{e}");
-    }
-    let cap_refused = began && now.holds_cap() && !reached.holds_cap();
+) -> Vec<String> {
+    let cap_refused = failed.is_some() && now.holds_cap() && !reached.holds_cap();
+    let mut lines: Vec<String> = failed.into_iter().collect();
     if reached.holds_cap() != was.holds_cap() || cap_refused {
-        eprintln!(
-            "{dev}: {}",
-            said_of_the_cap(reached.holds_cap(), now.capped)
-        );
+        let said = said_of_the_cap(reached.holds_cap(), now.capped);
+        lines.push(format!("{dev}: {said}"));
     }
+    lines
 }
 
 /// What the journal says as agents' download cap goes on or off, as it
@@ -3094,11 +3100,15 @@ type Links<'a> = (
 );
 
 /// Whether status says agents' downloads on a link are held to their
-/// cap, and why not: its `way` must hold the cap, as must the VPNs riding
-/// it (`vpns_hold`), and a cap that doesn't was switched off unless
-/// `switched_on`.
-fn cap_of(way: qdisc::Way, vpns_hold: bool, switched_on: bool) -> (bool, Option<Uncapped>) {
-    match (way.holds_cap() && vpns_hold, switched_on) {
+/// cap, and why not: its `way` must hold the cap, as must the VPNs when
+/// it's the link they ride (`ridden`, `vpns_hold`), and a cap that doesn't
+/// was switched off unless `switched_on`.
+fn cap_of(
+    way: qdisc::Way,
+    (ridden, vpns_hold): (bool, bool),
+    switched_on: bool,
+) -> (bool, Option<Uncapped>) {
+    match (way.holds_cap() && (vpns_hold || !ridden), switched_on) {
         (true, _) => (true, None),
         (false, false) => (false, Some(Uncapped::SwitchedOff)),
         (false, true) => (false, Some(Uncapped::Failed)),
@@ -3116,7 +3126,7 @@ fn write_status(
         .values()
         .map(|s| {
             let ridden = primary == Some(s.uplink.name.as_str());
-            (s, cap_of(s.way, vpns_hold || !ridden, capped()))
+            (s, cap_of(s.way, (ridden, vpns_hold), capped()))
         })
         .map(|(s, (capped, uncapped))| LinkStatus {
             name: s.uplink.name.clone(),
@@ -3129,7 +3139,7 @@ fn write_status(
             follows: s.follows.clone(),
             live: s.real_time.flowing() != realtime::Flowing::Nothing,
             live_typed: s.real_time.flowing() == realtime::Flowing::Typed,
-            straight: !s.way.turned || s.way.passing,
+            straight: s.way.straight(),
             capped: Some(capped),
             uncapped,
             heard: heard
@@ -5143,21 +5153,57 @@ mod tests {
             turned: false,
             ..held
         };
-        assert_eq!(cap_of(held, true, true), (true, None), "a cap that holds");
         assert_eq!(
-            cap_of(unturned, true, true),
+            cap_of(held, (true, true), true),
+            (true, None),
+            "a cap that holds"
+        );
+        assert_eq!(
+            cap_of(held, (false, false), true),
+            (true, None),
+            "a cap was taken as failed for VPNs that ride another link"
+        );
+        assert_eq!(
+            cap_of(unturned, (false, true), true),
             (false, Some(Uncapped::Failed)),
             "a cap whose turn failed was said to hold"
         );
         assert_eq!(
-            cap_of(held, false, true),
+            cap_of(held, (true, false), true),
             (false, Some(Uncapped::Failed)),
             "a cap a VPN riding the link lacks was said to hold"
         );
         assert_eq!(
-            cap_of(held.uncapped(), true, false),
+            cap_of(held.uncapped(), (false, true), false),
             (false, Some(Uncapped::SwitchedOff)),
             "a cap switched off"
+        );
+    }
+
+    #[test]
+    fn the_journal_says_a_refused_cap_once_and_each_turn_of_it() {
+        let (off, capped) = (qdisc::Way::installed(false), qdisc::Way::of(true, true));
+        let fallback = capped.uncapped();
+        let refused = cap_lines("eth1", (off, capped, fallback), Some("tc: no".to_owned()));
+        assert_eq!(refused.len(), 2, "a refused cap said {refused:?}");
+        assert_eq!(refused[0], "tc: no", "tc's words weren't said first");
+        assert!(
+            refused[1].contains("the cap couldn't be put on"),
+            "a refused cap said {:?}",
+            refused[1]
+        );
+        let again = cap_lines("eth1", (fallback, capped, fallback), None);
+        assert!(again.is_empty(), "a refusal in a row said {again:?}");
+        let on = cap_lines("eth1", (off, capped, capped), None);
+        assert!(
+            on.len() == 1 && on[0].contains("held to"),
+            "a cap put on said {on:?}"
+        );
+        let switched = qdisc::Way::of(true, false);
+        let lapsed = cap_lines("eth1", (capped, switched, switched), None);
+        assert!(
+            lapsed.len() == 1 && lapsed[0].contains(UNCAPPED),
+            "a cap switched off said {lapsed:?}"
         );
     }
 }

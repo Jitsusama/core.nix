@@ -121,9 +121,12 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       ];
     };
     # Whoever connects to 5202 takes zeros until they hang up, and the
-    # call is served on 5301.
+    # call is served on 5301. The jobs open eight at once, past socat's
+    # default backlog of five: on 7 December the kernel sent SYN cookies
+    # then, and one flow waited 18 minutes for zeros, as a last ACK the
+    # full queue dropped would leave it.
     systemd.services.source = serve ''
-      exec ${lib.getExe pkgs.socat} -U TCP-LISTEN:5202,fork,reuseaddr \
+      exec ${lib.getExe pkgs.socat} -U TCP-LISTEN:5202,fork,reuseaddr,backlog=64 \
         'EXEC:${pkgs.coreutils}/bin/cat /dev/zero'
     '';
     systemd.services.media-call = serve ''

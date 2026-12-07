@@ -184,13 +184,15 @@ class Rig:
         """Run a script in one of alice's slices as a named unit, noting its nanoseconds.
 
         It writes how long it took to a file named for the unit, read by `took`, so a
-        download is timed by the machine that receives it rather than by the driver.
+        download is timed by the machine that receives it rather than by the driver. It
+        ends by `FETCHING`, so a download stalled for good fails rather than waits.
         """
         done = f"{HOME}/{unit}.took"
         clock = f"{BIN}/date +%s%N"
         self.client.succeed(
             f"rm -f {done}",
             f"systemd-run -M alice@ --user --collect --slice={slice_name} --unit={unit}"
+            f" -p RuntimeMaxSec={FETCHING.seconds}"
             f"{' --wait' if wait else ''}"
             f" {BIN}/bash -c 's=$({clock}); {script}; echo $(($({clock}) - s)) > {done}'",
         )
@@ -360,7 +362,8 @@ def test_world_prefetch_keeps_to_the_cap(rig: Rig) -> None:
     assert through >= QUEUED_LEAST, (
         f"only {through} bytes of the prefetch went through agents' queue:\n{rig.trace()}"
     )
-    # The policer holds the cap while nothing limits the download, so all of it passed there.
+    # Agents' policer is on the filter that sends them to their class, so all of it met it.
+    # That proves the policer is there, not its rate, which the prefetch's own shows.
     assert policed >= QUEUED_LEAST, (
         f"only {policed} bytes of the prefetch met agents' policer:\n{rig.trace()}"
     )

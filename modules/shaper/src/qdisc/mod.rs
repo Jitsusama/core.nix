@@ -245,7 +245,13 @@ impl Way {
     /// This way with agents' cap off: what goes straight in while nothing
     /// limits it does again, and the rest goes through the CAKE alone.
     pub fn uncapped(self) -> Self {
-        Self::of(self.passing || !self.turned, false)
+        Self::of(self.straight(), false)
+    }
+
+    /// Whether what arrives goes as it does while nothing limits it:
+    /// straight in, or past the CAKE on the IFB.
+    pub fn straight(self) -> bool {
+        self.passing || !self.turned
     }
 }
 

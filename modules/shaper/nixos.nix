@@ -41,6 +41,13 @@
 # waiting, a quarter of the rate is theirs, split evenly between the lanes
 # on which they wait, and they take whatever Joel leaves.
 #
+# What comes down is held on each IFB (src/qdisc/): agents' bulk
+# together under 13.3 Mbit/s, whatever limits the line, beside Joel's
+# CAKE. Bulk there is every slice the upload calls bulk, so Nix's
+# substitutions, a switch's among them, offload's copies back and the
+# guests' downloads come down under it too, even one Joel waits on;
+# touching /run/shaper-held/agents-download-uncapped lets them past.
+#
 # Each time the shaper starts, the kernel warns "htb: cake qdisc 2: is
 # non-work-conserving?" for the IFB, and never again until the queues are
 # made afresh. It's expected: CAKE keeps its own rate on the download, so

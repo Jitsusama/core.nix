@@ -49,6 +49,68 @@ fn a_move_stops_at_the_first_command_refused() {
 }
 
 #[test]
+fn a_refused_turn_leaves_no_ingress_behind() {
+    let mut said: Vec<String> = Vec::new();
+    let mut run = |words: &[String]| {
+        let line = words.join(" ");
+        said.push(line.clone());
+        if line.contains("mirred") {
+            Err(format!("{line}: {REFUSED}"))
+        } else {
+            Ok(String::new())
+        }
+    };
+    let (reached, _) = steer(&mut run, DEVS, Way::installed(false), Way::of(false, false));
+    assert!(!reached.turned, "a refused turn was taken as made");
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some("tc qdisc del dev enp1 ingress"),
+        "a refused turn's ingress qdisc was left for a restart to read"
+    );
+}
+
+#[test]
+fn a_vpn_is_turned_as_its_own_way_says() {
+    let (turned, unturned) = (Way::of(false, false), Way::installed(false));
+    assert!(
+        turned_now(true, None),
+        "a VPN met first wasn't turned as its queues say"
+    );
+    assert!(
+        turned_now(true, Some(turned)),
+        "a VPN kept turned read unturned"
+    );
+    assert!(
+        !turned_now(true, Some(unturned)),
+        "an ingress qdisc a refused turn left read as a turn"
+    );
+    assert!(
+        !turned_now(false, Some(turned)),
+        "a turn gone read as standing"
+    );
+}
+
+#[test]
+fn a_way_goes_straight_while_it_passes_or_is_unturned() {
+    assert!(
+        Way::of(true, true).straight(),
+        "passing the CAKE by wasn't straight"
+    );
+    assert!(
+        Way::of(true, false).straight(),
+        "straight in wasn't straight"
+    );
+    assert!(
+        !Way::of(false, true).straight(),
+        "a limited download read straight"
+    );
+    assert!(
+        Way::of(true, true).uncapped().straight(),
+        "a refused cap's fallback left the download limited"
+    );
+}
+
+#[test]
 fn a_cap_refused_leaves_the_download_as_without_it() {
     for now in [Way::of(true, true), Way::of(false, true)] {
         let mut ran = 0;

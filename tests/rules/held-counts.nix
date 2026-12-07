@@ -73,7 +73,9 @@
 # download turned with nothing limiting it, 1 for the cap's test
 # waiting out an IFB not yet made rather than failing on it, and 19 for
 # it reading agents' policer, the one thing that holds the cap on an
-# empty line, and waiting for the line to be empty before it reads one.
+# empty line, and waiting for the line to be empty before it reads one,
+# and 2 for its downloads ending by a bound, since one waited 18 minutes
+# for good.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -90,7 +92,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46355;
+    vm-test-lines = 46357;
   };
   setOn = {
     duplicated-lines = "2026-12-07";
