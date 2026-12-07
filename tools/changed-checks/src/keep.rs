@@ -538,6 +538,8 @@ pub fn keep_base(
     noted: &mut crate::runs::Run,
 ) -> Result<(), String> {
     let short = base.get(..12).unwrap_or(base);
+    // From here this run gives way to the gates on its machine.
+    crate::gating::keeping();
     let lock = crate::cache()
         .join("changed-checks")
         .join(format!("{base}-{system}.keeping.lock"));

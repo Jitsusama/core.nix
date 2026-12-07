@@ -294,8 +294,8 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
     // the lead holds a why said: one that waits can't be, nor can one
     // whose asker reads and is none of the lead's.
     let may_refuse = blind.iter().any(|row| {
-        let led = said(row, "asker").is_none_or(|asker| hub(asker).is_some());
-        led && cell(row, "state") != "waiting"
+        let maybe_theirs = said(row, "asker").is_none_or(|asker| hub(asker).is_some());
+        maybe_theirs && cell(row, "state") != "waiting"
     });
     due.extend(one_why(look, &refused, may_refuse, state));
     due
