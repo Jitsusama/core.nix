@@ -2386,14 +2386,65 @@ The lines are:
     the room is told so from any other end too, the machine that made
     the room alone left out, since a take is heard ahead of the facts
     said before it and the room may hold its asker as no room yet:
-    `take: OTHER asked it and named HERE, though OTHER has not said it
-    is a room beside HERE: HERE takes a build that names it as one
-    passed on, which its mark holds, from every machine but the one
-    that made it`. So is a take that says `passed`, as one passed to
-    every room does and names none: `take: OTHER asked it and said its
-    node passes it on, though OTHER has not said it is a room beside
-    HERE: HERE takes a build said to be passed on as one, which its
-    mark holds, from every machine but the one that made it`. A
+    `take: OTHER asked it and named HERE, and HERE doesn't hold OTHER
+    as a room beside it: its node is told the take is one passed on,
+    which a stay mark laid on HERE holds, as of every end but the
+    machine HERE reads as having made it`. So is a take that says
+    `passed`, as one passed to every room does and names none: `take:
+    OTHER asked it and said its node passes it on, and HERE doesn't
+    hold OTHER as a room beside it: its node is told the take is one
+    passed on, which a stay mark laid on HERE holds, as of every end
+    but the machine HERE reads as having made it`. The machine that
+    made this one is the end it reads as such at each take, by the
+    record its node reads before it lays or lifts its mark at that
+    machine's word: a key a hand pinned proved the end, it said in
+    its hello that its way in releases this machine, this machine's
+    record of which machine made it
+    (`made-by`, A Shared Quest) names that end, and the record bears
+    no mark of having been kept on an end's first word
+    (`said-made-by`); a record a build older than the mark kept on a
+    first word bears none, and reads as laid here too. An end that
+    said the word and isn't read so has its take weighed as where it
+    never said it, from the first judgement of the take on and for
+    the take alone: where this machine declares itself a worker, one
+    that declares itself a worker is a room beside this one, refused
+    a take that says neither word and a harness and held where its
+    take says either, and one yet to say what it declares is refused
+    until it does, as a worker's take is while this machine's own
+    node has yet to say what it declares; any other is held where
+    its take says either. Which frame is judged next still goes by
+    the word as said, so such a take may be judged ahead of what the
+    end said it declares just before it and be refused until it says
+    so, where an end that never said the word has its take wait
+    behind that; asked again it is weighed by what the end declared.
+    An end whose word was read as unsaid as the link opened, the
+    record naming another then (A Shared Quest), stays so weighed
+    until the link opens again, whatever the record reads by then.
+    The end's log says why, once for each reason a link meets: `take:
+    OTHER says its way in releases HERE, and HERE doesn't read for
+    itself that OTHER made it: WHY; its take is weighed as where it
+    never said so, by what the two declare, and held where it says it
+    is passed on or names HERE`. WHY is that HERE shares nothing and
+    so keeps no record, that the record or its mark couldn't be read,
+    which machine the record names, that it was kept on an end's
+    first word, or that it named another as the link opened. Where
+    it names another or was kept on a first word WHY ends with what
+    mends it: a hand that knows its maker writes that machine's name
+    to `made-by` in HERE's state where it isn't the name there, and
+    removes the mark `said-made-by` beside it, with the node stopped.
+    Each refusal of a take so weighed is answered with one sentence
+    after why it was refused, the end's own and its node's of a take
+    the end told it is one passed on for this alone, as a stay mark's
+    hold is: `OTHER says its way in releases HERE, which HERE doesn't
+    read for itself, as HERE's log says why: where its record of which
+    machine made it is wrong, a hand that knows its maker writes that
+    machine's name to `made-by` in HERE's state where it isn't the
+    name there, and removes the mark `said-made-by` beside it, with
+    its node stopped`. So the machine that did make a room reads there
+    what to mend. WHY is said in HERE's log alone, which the end that
+    dialled the link says on in its own, as it says each line of the
+    end it reached: the answer tells an end that it isn't read so,
+    never which machine the record names or how it stands. A
     sibling's `harness` is
     refused, as no room passes one on, and a sibling nothing proved is
     refused every take and told which proof it lacked. Each take an end
@@ -5272,7 +5323,8 @@ write over such a record in the same instant may each be kept as
 their links open, the record keeping the later and the other's link
 ending within a minute, as below; so the log's line says the record
 was found to name none, and a wrong name there is mended by writing
-the maker's name in its place with the node stopped, as a machine's
+the maker's name in its place and removing the mark beside it
+(`said-made-by`, below), with the node stopped, as a machine's
 making does, below. So this stays open: a
 machine beside this one, let in by its own pinned key, that says
 `releases` before the maker has dialled a machine whose record names
@@ -5293,8 +5345,10 @@ too; one written as the machine is made has no such mark. Only
 that the mark stands is read: the name in it is the last end's
 that said the word where none was kept, which two that say it at
 once can leave another's than the record's. The mark changes
-nothing a maker tells, and nothing where a person works. Where
-none does, a record so marked grants its maker's starts and runs
+nothing a maker tells, and where a person works nothing but how a
+take is weighed: an end whose record bears it has each take judged
+as where it never said the word (A Link, frame 21). Where no
+person works, a record so marked grants its maker's starts and runs
 nothing (A Link, frame 8) and names no home a carry is told to or
 arrives at as the person's (The Socket, below), since a machine
 beside this one may have said the word first: a hand that knows
@@ -5318,8 +5372,11 @@ an end that says `releases` where it names another machine: that
 end's word is taken as unsaid
 from the link's opening, and the log says so, and how a record that
 names the wrong machine is mended: by writing its maker's name there
-with the node stopped, which that link is weighed by when it next
-opens. Over a link the other end dialled that line is the answering
+and removing the mark beside it (`said-made-by`, above), with the
+node stopped, which that link is weighed by when it next opens; until
+then each take that end asks is refused or held with the same said
+after why (A Link, frame 21). Over a link the other end dialled that
+line is the answering
 end's, so it is the dialling machine's log that says it, behind the
 link's name, and it names the machine whose record it is. The
 record speaks for an end only over a key a hand pinned: an end let
@@ -11944,8 +12001,9 @@ held: a take of the machine that made it, one a session asks at the
 room's own socket, and one its follower asks by its timer (below) are
 taken as ever, onward or not, and a build so taken and proved goes out
 as its take asked, since only the first mark holds that. A link's end
-keeps that word for every end a key proved but the machine that made
-this one, and says it too of a take that names this machine, so a take
+keeps that word for every end a key proved but the machine it reads
+for itself as having made this one (A Link, frame 21), and says it too
+of a take that names this machine, so a take
 that says either is held from any end but that machine, a room or not;
 one that says
 neither, from an end that says it is no worker or says nothing of what

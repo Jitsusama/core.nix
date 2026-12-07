@@ -45,7 +45,7 @@
 //! left out ([`named_by_no_room`], council 000173;
 //! [`passed_by_no_room`], council 000177).
 
-use super::{Asked, End, Here, Homed, Housed, There};
+use super::{Asked, End, Frame, Here, Homed, Housed, Refused, There};
 use crate::store::Store;
 
 /// Why a take of mycelium `other`, a room beside `here`, asked is
@@ -62,6 +62,49 @@ pub(super) fn neither(here: &str, other: &str) -> (&'static str, String) {
              one asked at {other}'s socket of every room, or of rooms {here} isn't among, \
              is none, and a node older than both words says neither"
         ),
+    )
+}
+
+/// What an end keeps of not reading the other as the machine that
+/// made this one ([`End::unread_at_a_take`]).
+#[derive(Default)]
+pub(super) struct Unread {
+    /// Whether it doesn't, for as long as a take weighed so is
+    /// judged.
+    pub(super) now: bool,
+    /// The reason its log last said, so that take after take over
+    /// one link says a reason once, and again once it changes.
+    said: Option<String>,
+}
+
+/// `why` a take is refused, and after it that `other` said its way
+/// in releases `here`, which `here` doesn't read for itself, and how
+/// a record that is wrong is mended: the machine that made a room
+/// whose record doesn't read so is weighed as any other end, and
+/// reads here what a hand does (council 000195, F15, F22). Why it
+/// isn't read is said in `here`'s log alone, as what a record holds
+/// is said to no end by any refusal beside this one: an end reads
+/// here that it isn't read so, never which machine the record
+/// names or how it stands (council 000196, F12).
+pub(super) fn unread_said(here: &str, other: &str, why: &str) -> String {
+    format!(
+        "{why}. {other} says its way in releases {here}, which {here} doesn't read for \
+         itself, as {here}'s log says why: where its record of which machine made it is \
+         wrong, a hand that knows its maker writes that machine's name to `made-by` in \
+         {here}'s state where it isn't the name there, and removes the mark \
+         `said-made-by` beside it, with its node stopped"
+    )
+}
+
+/// What `here`'s log says as `other` asks it a take, having said in
+/// its hello that its way in releases `here`, where `here` doesn't
+/// read for itself that `other` made it, for `why`
+/// ([`End::unread_at_a_take`]).
+fn no_maker(here: &str, other: &str, why: &str) -> String {
+    format!(
+        "take: {other} says its way in releases {here}, and {here} doesn't read for itself \
+         that {other} made it: {why}; its take is weighed as where it never said so, by \
+         what the two declare, and held where it says it is passed on or names {here}"
     )
 }
 
@@ -82,12 +125,13 @@ pub(super) fn named(here: &str, other: &str) -> String {
 /// before it, so it may still hold its asker as what it said a
 /// minute ago. The take is held as a room's is all the same, and
 /// only the machine that made `here` moves it by a plain take that
-/// names it (council 000173, F17).
+/// names it (council 000173, F17). The words hold on a machine that
+/// lasts too, which no room stands beside (HBZALA aed9de5a).
 pub(super) fn named_by_no_room(here: &str, other: &str) -> String {
     format!(
-        "take: {other} asked it and named {here}, though {other} has not said it is a room \
-         beside {here}: {here} takes a build that names it as one passed on, which its mark \
-         holds, from every machine but the one that made it"
+        "take: {other} asked it and named {here}, and {here} doesn't hold {other} as a room \
+         beside it: its node is told the take is one passed on, which a stay mark laid on \
+         {here} holds, as of every end but the machine {here} reads as having made it"
     )
 }
 
@@ -99,13 +143,146 @@ pub(super) fn named_by_no_room(here: &str, other: &str) -> String {
 /// the same (council 000177, F3).
 pub(super) fn passed_by_no_room(here: &str, other: &str) -> String {
     format!(
-        "take: {other} asked it and said its node passes it on, though {other} has not said \
-         it is a room beside {here}: {here} takes a build said to be passed on as one, which \
-         its mark holds, from every machine but the one that made it"
+        "take: {other} asked it and said its node passes it on, and {here} doesn't hold \
+         {other} as a room beside it: its node is told the take is one passed on, which a \
+         stay mark laid on {here} holds, as of every end but the machine {here} reads as \
+         having made it"
     )
 }
 
 impl<S: Store> End<S> {
+    /// Whether the other end, which said its way in releases this
+    /// machine, isn't read as the machine that made this one, for a
+    /// take; not so where it is read as such, or never said it.
+    ///
+    /// A take of the machine that made this one is told to its node
+    /// as a plain one, which no mark holds, and its hello's word
+    /// that it did ([`Homed`]) stands wherever the record of which
+    /// machine made this one names none, was kept on the first word
+    /// of an end that said so, or can't be read: any end a pinned
+    /// key lets in says it. So the end reads the record for itself
+    /// at each take, the record its node reads before it lays or
+    /// lifts its mark at that machine's word, and the log says why
+    /// an end that said the word isn't read so, once for each
+    /// reason a link meets (HBZALA aed9de5a, 5ddf5bff). An end
+    /// whose word was read as unsaid as the link opened, the record
+    /// naming another then ([`super::weighed`]), stays so weighed
+    /// until the link opens again, and is told why here too.
+    /// Nothing new is let in by it: the word reads as unsaid over a
+    /// link this node dialled, so an end so weighed came in by a
+    /// pinned key. One no key proved is handed no take whatever it
+    /// says ([`Self::take_build`]), so nothing is read for it, and
+    /// it buys no line of the log by asking.
+    pub(super) fn unread_at_a_take(&mut self) -> bool {
+        use crate::share::exchange::Exchange;
+        let against = (self.exchange.as_ref()).is_some_and(Exchange::made_by_another);
+        if !(self.proven && (self.homed.made || against)) {
+            return false;
+        }
+        let why = match self.unread_as_its_maker() {
+            Some(why) => why,
+            None if against => format!(
+                "{}'s record of which machine made it named another as this link opened, \
+                 and its word is weighed by that until the link opens again",
+                self.here
+            ),
+            None => {
+                self.unread.said = None;
+                return false;
+            }
+        };
+        if self.unread.said.as_deref() != Some(why.as_str()) {
+            said!("{}", no_maker(&self.here, &self.other, &why));
+            self.unread.said = Some(why);
+        }
+        true
+    }
+
+    /// Why this end doesn't read for itself that the other end's
+    /// machine made this one, and nothing where it does: the record
+    /// of which machine made this one names it, and was laid as
+    /// this machine was made, not kept on the first word of an end
+    /// that said it did, which a room beside this one says as
+    /// readily as its maker
+    /// ([`crate::share::exchange::Places::maker_said_first`]). A
+    /// record a build older than that mark kept on a first word
+    /// bears none, and reads as laid here as it does there.
+    fn unread_as_its_maker(&self) -> Option<String> {
+        let here = &self.here;
+        let record = format!("{here}'s record of which machine made it");
+        let mend = format!(
+            "a hand that knows its maker writes that machine's name to `made-by` in \
+             {here}'s state where it isn't the name there, and removes the mark \
+             `said-made-by` beside it, with the node stopped"
+        );
+        let Some(exchange) = self.exchange.as_ref() else {
+            return Some(format!(
+                "{here} shares nothing, so it keeps no record of which machine made it, and \
+                 reads no end as that machine until its node shares"
+            ));
+        };
+        let places = exchange.places();
+        let named = match places.maker() {
+            Ok(named) => named,
+            Err(error) => {
+                return Some(format!(
+                    "{record}, `made-by` in its state, couldn't be read: {error}"
+                ));
+            }
+        };
+        if named.as_deref() != Some(self.other.as_str()) {
+            let named = named.map_or_else(|| "none".to_owned(), |maker| format!("{maker:?}"));
+            return Some(format!(
+                "{record} names {named}: where that is wrong, {mend}"
+            ));
+        }
+        match places.maker_said_first() {
+            Err(error) => Some(format!(
+                "whether {record} was laid as {here} was made couldn't be read, by the mark \
+                 `said-made-by` in its state: {error}"
+            )),
+            Ok(true) => Some(format!(
+                "{record} was kept on the first word of an end that said it did, not laid \
+                 as {here} was made: {mend}"
+            )),
+            Ok(false) => None,
+        }
+    }
+
+    /// `why` a take is refused, and after it why this end doesn't
+    /// read the other as the machine that made this one
+    /// ([`unread_said`]), where the take is weighed as where the
+    /// other never said so ([`Self::take_as_judged`]).
+    pub(super) fn refused_unread(&self, why: String) -> String {
+        if self.unread.now {
+            unread_said(&self.here, &self.other, &why)
+        } else {
+            why
+        }
+    }
+
+    /// `refused`, an ask's answer saying why with
+    /// [`Self::refused_unread`] after it: what refuses a take ahead
+    /// of its being handed on says why in its own words, a worker's
+    /// ask or one of an end yet to say what it declares among them,
+    /// and each is answered with what a hand mends (council 000196,
+    /// F2, F13, F22). Outside a take so weighed it is as it was.
+    pub(super) fn told_unread(&self, refused: Refused) -> Refused {
+        match refused {
+            Refused::Answered(answer) if self.unread.now => match *answer {
+                Frame::Started {
+                    ask,
+                    reply: Err(why),
+                } => Refused::Answered(Box::new(Frame::Started {
+                    ask,
+                    reply: Err(self.refused_unread(why)),
+                })),
+                other => Refused::Answered(Box::new(other)),
+            },
+            refused => refused,
+        }
+    }
+
     /// Why this end asks the other to take no build as `asked` asks
     /// it, where it doesn't: a build this machine's node proved is
     /// passed on to no end nothing proved
