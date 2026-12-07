@@ -6963,7 +6963,13 @@ time may be stamped behind the clock, so it tells only what an earlier
 carry left. One changed earlier is passed over, read only to learn
 whether one that named another session has mended, and one that can't
 be read yet, or whose reading fails once it is open, is read again at
-the next look. One naming another session
+the next look. A reading that fails so says nothing of what its
+session meant, and not that it meant nothing: the session refuses
+nothing by it, the node says it once as it does a refusal it couldn't
+tell and lets go of nothing it holds of the file, and a carry that
+waits such a file out ends with `; <address> left a refusal nobody
+could read, since <why>` after whom it says didn't carry in time.
+One naming another session
 than its file stops the carry, but for one changed within those two
 seconds before that says a time before the carry began, which is an
 earlier carry's whoever it names. It is opened as a done file is:

@@ -311,6 +311,13 @@ pub trait Hands {
     fn unread(&mut self) -> Vec<(String, String)> {
         Vec::new()
     }
+    /// The sessions whose refusals [`Hands::refused`] last found in
+    /// the handover and couldn't read, each with why: nothing is known
+    /// of what such a session meant, so it refuses nothing and its
+    /// file is read again at the next look.
+    fn refusals_unread(&mut self) -> Vec<(String, String)> {
+        Vec::new()
+    }
     /// Marks `one` started on the machine `to`, so [`Hands::done`] answers
     /// it no more until it is carried again, and what reads the mark can
     /// tell where it started, and from which done file.
@@ -1518,8 +1525,13 @@ fn gathered(
 /// ([`Hands::unread`]), why. Such a file is waited on as one not yet
 /// written, since one left by an earlier carry is written afresh by
 /// the session told, so only a carry that waited it out fails for it.
+/// And of one whose refusal the last look couldn't read
+/// ([`Hands::refusals_unread`]), that and why: it may have refused,
+/// and until the change after 7 December 2026's a carry that waited
+/// such a file out said only that its session was late.
 fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> String {
     let unread = hands.unread();
+    let refusals = hands.refusals_unread();
     let late: Vec<(&Session, &str)> = sessions
         .iter()
         .filter_map(|one| Some((one, session_id(one)?)))
@@ -1535,6 +1547,13 @@ fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> S
                 one.address
             ))
         })
+        .chain(late.iter().filter_map(|(one, id)| {
+            let (_, why) = refusals.iter().find(|(filed, _)| filed == id)?;
+            Some(format!(
+                "; {} left a refusal nobody could read, since {why}",
+                one.address
+            ))
+        }))
         .collect();
     format!("{} didn't carry its work in time{whys}", names.join(", "))
 }

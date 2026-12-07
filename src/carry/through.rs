@@ -90,6 +90,9 @@ pub struct Through {
     /// The sessions whose done files [`Hands::done`] last found but
     /// nothing starts from, each with why.
     unread: Vec<(String, String)>,
+    /// The sessions whose refusals [`Hands::refused`] last found but
+    /// couldn't read, each with why.
+    refusals_unread: Vec<(String, String)>,
 }
 
 impl Through {
@@ -122,6 +125,7 @@ impl Through {
             read: BTreeMap::new(),
             strays: BTreeSet::new(),
             unread: Vec::new(),
+            refusals_unread: Vec::new(),
         }
     }
 
@@ -690,7 +694,13 @@ impl Hands for Through {
     }
 
     fn refused(&mut self) -> Result<Vec<Refused>, String> {
-        refusals(&self.handover, self.began)
+        let (refused, unread) = looked(&self.handover, self.began)?;
+        self.refusals_unread = unread;
+        Ok(refused)
+    }
+
+    fn refusals_unread(&mut self) -> Vec<(String, String)> {
+        self.refusals_unread.clone()
     }
 
     fn done(&mut self) -> Result<Vec<Done>, String> {
@@ -1011,7 +1021,11 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
 /// whoever it names. One that can't be read is passed over this
 /// time and read again at the next look, so a refusal caught half
 /// written still gives its reason once whole, though the harness writes
-/// each whole, beside it and renamed into place. Any other that names
+/// each whole, beside it and renamed into place. One whose reading
+/// failed once it was open is passed over so too, and named beside
+/// them with why ([`Hands::refusals_unread`]): nothing is known of
+/// what its session meant, and until the change after 7 December
+/// 2026's nothing said so. Any other that names
 /// another session than its file stops the carry, since it can't be
 /// told whose it is, and so does one too long to read; what stands at
 /// a refusal's name and is no file is passed over ([`changed`]), and
@@ -1019,13 +1033,15 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
 /// ([`names_a_mark`]), as a done file so named starts nothing: until
 /// the change after 7 December 2026's any name ending as a refusal's
 /// does was read, and opened the carry's failure as it stood.
-fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, String> {
+fn looked(handover: &Path, since: jiff::Timestamp) -> Result<(Vec<Refused>, Unread), String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Ok((Vec::new(), Vec::new()));
+        }
         Err(error) => return Err(format!("{}: {error}", handover.display())),
     };
-    let mut refused = Vec::new();
+    let (mut refused, mut unread) = (Vec::new(), Vec::new());
     for entry in entries.flatten() {
         let path = entry.path();
         let named = path.file_name().and_then(OsStr::to_str).unwrap_or("");
@@ -1035,28 +1051,51 @@ fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, Str
         if !names_a_mark(session) {
             continue;
         }
-        if let Some(why) = refusal(&path, session, since)? {
-            refused.push(Refused {
-                session: session.to_owned(),
-                why,
-            });
+        let session = session.to_owned();
+        match refusal(&path, &session, since)? {
+            Look::Nothing => {}
+            Look::Refuses(why) => refused.push(Refused { session, why }),
+            Look::Unread(why) => unread.push((session, why)),
         }
     }
     refused.sort_by(|one, other| one.session.cmp(&other.session));
-    Ok(refused)
+    unread.sort();
+    Ok((refused, unread))
 }
 
-/// Why the refusal at `path`, named for `session`, says it refused since
-/// `since`, as [`refusals`] reads each: nothing when it changed before,
-/// can't be read yet or says a time before.
-fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<String>, String> {
+/// The sessions whose refusals a look couldn't read, each with why
+/// ([`looked`]).
+type Unread = Vec<(String, String)>;
+
+/// The refusals [`looked`] finds in `handover` written since `since`,
+/// without those it couldn't read.
+#[cfg(test)]
+fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, String> {
+    looked(handover, since).map(|(refused, _)| refused)
+}
+
+/// What a look at one refusal gives the hands ([`refusal`]).
+enum Look {
+    /// Nothing of this carry's: it changed before, isn't whole yet or
+    /// says a time before.
+    Nothing,
+    /// Its session refuses, with why.
+    Refuses(String),
+    /// Its reading failed once it was open, with why.
+    Unread(String),
+}
+
+/// What the refusal at `path`, named for `session`, gives a carry
+/// begun at `since`, as [`looked`] reads each.
+fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Look, String> {
     let Some((stands, changed)) = changed(path, since) else {
-        return Ok(None);
+        return Ok(Look::Nothing);
     };
     match weighed(stands, path, session, (changed, since)) {
-        Weighed::Own(one) => Ok((one.at >= since).then_some(one.why)),
+        Weighed::Own(one) if one.at >= since => Ok(Look::Refuses(one.why)),
         Weighed::Anothers(error) => Err(error),
-        Weighed::Unread | Weighed::Earlier => Ok(None),
+        Weighed::Failed(why) => Ok(Look::Unread(why)),
+        Weighed::Own(_) | Weighed::Unread | Weighed::Earlier => Ok(Look::Nothing),
     }
 }
 
@@ -1107,8 +1146,11 @@ fn changed(path: &Path, since: jiff::Timestamp) -> Option<(Plain, Changed)> {
 /// What a carry makes of the refusal at its session's name, as both
 /// its readers weigh it ([`weighed`]).
 enum Weighed {
-    /// Not there, not whole yet, or not read this time.
+    /// Not there, or not whole yet.
     Unread,
+    /// Opened, and its reading failed, with why: nothing is known of
+    /// what its session meant by it, nor that it meant nothing.
+    Failed(String),
     /// Its session's own, whatever time it says.
     Own(Refusal),
     /// Another session's by the name it says, and an earlier carry's
@@ -1137,7 +1179,8 @@ fn weighed(
     let one = match said(stands, path) {
         Ok(Some(one)) => one,
         Ok(None) => return Weighed::Unread,
-        Err(error) => return Weighed::Anothers(error),
+        Err(Unsaid::Failed(why)) => return Weighed::Failed(why),
+        Err(Unsaid::Long(error)) => return Weighed::Anothers(error),
     };
     let earlier = changed == Changed::Behind && one.at < since;
     match own(one, path, session) {
@@ -1148,21 +1191,39 @@ fn weighed(
 }
 
 /// The refusal at `path`, named for `session`: nothing while no file
-/// is there or it can't be read yet, and an error when it names
-/// another session or is too long to read ([`said`]).
+/// is there or it isn't whole yet, and an error when it names
+/// another session, is too long to read or its reading failed
+/// ([`said`]).
 fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
     let Ok(stands) = plain(path) else {
         return Ok(None);
     };
-    said(stands, path)?
+    said(stands, path)
+        .map_err(|(Unsaid::Failed(error) | Unsaid::Long(error))| error)?
         .map(|one| own(one, path, session))
         .transpose()
 }
 
+/// Why nothing can be told of what a refusal says ([`said`]).
+enum Unsaid {
+    /// Its reading failed once it was open, with why, as it is said
+    /// of the file.
+    Failed(String),
+    /// It is longer than is read of one, with the error that says so
+    /// and names it.
+    Long(String),
+}
+
 /// What the refusal that `stands` at `path` says, or nothing while it
-/// isn't whole or its reading fails, which says nothing of what its
-/// session meant, so it is read again at the next look, as the done
-/// file beside it is. One longer than is read of a done file
+/// isn't whole, so it is read again at the next look, as the done
+/// file beside it is. A reading that fails once it is open says
+/// nothing of what its session meant, and not that it meant nothing:
+/// it is read again at the next look too, and kept apart with why, so
+/// its readers can say so and let go of nothing they hold of the
+/// file. Until the change after 7 December 2026's it was taken as a
+/// file not whole, which hid a refusal behind a disk that kept
+/// failing and had what was said of the file said again after each
+/// failure. One longer than is read of a done file
 /// ([`DONE_LARGEST`]) is an error: a session meant something by it
 /// that can't be told, so it stops the carry as one naming another
 /// session does, and nothing of it is kept or quoted. It stops each
@@ -1172,7 +1233,7 @@ fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
 /// and both readers say it on, so it is escaped and cut here
 /// ([`escaped_and_cut`], [`WHY_SAID`]): until the change after 7
 /// December 2026's it went on whole and as it stood.
-fn said(stands: Plain, path: &Path) -> Result<Option<Refusal>, String> {
+fn said(stands: Plain, path: &Path) -> Result<Option<Refusal>, Unsaid> {
     match stands.whole() {
         Ok(read) => Ok(serde_json::from_slice::<Refusal>(&read)
             .ok()
@@ -1180,12 +1241,12 @@ fn said(stands: Plain, path: &Path) -> Result<Option<Refusal>, String> {
                 why: escaped_and_cut(&one.why, WHY_SAID),
                 ..one
             })),
-        Err(Unwhole::Unread(_)) => Ok(None),
-        Err(long @ Unwhole::Long) => Err(format!(
+        Err(unread @ Unwhole::Unread(_)) => Err(Unsaid::Failed(unread.why())),
+        Err(long @ Unwhole::Long) => Err(Unsaid::Long(format!(
             "{} is read as no session's refusal, since {}: move it out of the handover",
             named(path),
             long.why()
-        )),
+        ))),
     }
 }
 
@@ -1236,7 +1297,9 @@ pub const UNREADABLE_REFUSAL: &str = "its refusal couldn't be read";
 /// ([`Unreadable::first_of`]), so a refusal written again naming
 /// another session, the same or a new one each time, or grown too
 /// long, is the outage already said, and is said no more while that
-/// is held.
+/// is held. One whose reading fails once it is open refuses nothing,
+/// since nothing is known of it: `say` is handed that once too, and
+/// what is held of the file stays held until it reads.
 pub fn refused(
     handover: &Path,
     session: &str,
@@ -1250,7 +1313,8 @@ pub fn refused(
     let Some((stands, changed)) = changed(&path, since) else {
         // Passed over, it's read only while an outage of it is held, to
         // learn whether that outage ended, whoever asks: it has once the
-        // file is gone, unfinished or its own.
+        // file is gone, unfinished or its own, and a reading that fails
+        // says none of those.
         if unreadable.holds(&about) && own_refusal(&path, session).is_ok() {
             unreadable.read_again(&about);
         }
@@ -1272,6 +1336,19 @@ pub fn refused(
         // stopped by: what was said of it is held, or that carry would
         // say it again at every judgement (7 December 2026).
         Weighed::Earlier => None,
+        // Nothing is known of it, so its session refuses nothing and
+        // what is held of the file stays held; it is one outage more
+        // where none is, said once until the file reads again.
+        Weighed::Failed(why) => {
+            let error = format!(
+                "{about} is read as nothing this time, since {why}: what its session meant \
+                 by it isn't known until it reads"
+            );
+            if unreadable.first_of(&about, &error) {
+                say(&error);
+            }
+            None
+        }
         Weighed::Anothers(error) => {
             if unreadable.first_of(&about, &error) {
                 say(&error);
@@ -5422,7 +5499,7 @@ mod tests {
         let unread = Path::new("/proc/self/mem");
         let stands = super::plain(unread).expect("it opens as a file");
         assert!(
-            matches!(super::said(stands, unread), Ok(None)),
+            matches!(super::said(stands, unread), Err(super::Unsaid::Failed(_))),
             "a read that failed says nothing of what its session meant"
         );
     }
