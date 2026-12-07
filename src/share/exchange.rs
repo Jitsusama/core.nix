@@ -23526,6 +23526,38 @@ mod tests {
         assert!(marked(), "the mark is made holding them");
     }
 
+    // Council 000086, 7 December 2026, on a taking back held against
+    // a room's own seats until a person gives the quest by hand
+    // again: that it was so given is kept beside the time, and a carry
+    // out of this machine makes the mark a person's `--write` does. So
+    // each word that takes the gift away takes that with it, or a
+    // carry made after would read as the person's gift.
+    #[test]
+    fn what_says_a_quest_was_given_by_hand_since_goes_with_the_gift() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        let pair = places.state.join("siblings/tern").join(QUEST);
+        let since = pair.join("given-since");
+        // As a person's `share --to` leaves the two.
+        let given_by_hand = || {
+            places.give("tern", QUEST).expect("given again");
+            fs::write(&since, "").expect("kept as given by hand");
+        };
+        places.take_back("tern", QUEST).expect("taken back");
+        given_by_hand();
+        places.take_back("tern", QUEST).expect("taken back again");
+        assert!(!since.exists(), "a taking back by hand leaves it");
+        given_by_hand();
+        let (taken, left) = places.take_back_from_all(QUEST);
+        assert_eq!((taken, left), (vec!["tern".to_owned()], Vec::new()));
+        assert!(!since.exists(), "a quest's end leaves it");
+        assert!(
+            pair.join(TAKEN_BACK).exists(),
+            "and neither takes the time away"
+        );
+    }
+
     // The same council: a time that couldn't be kept failed the taking
     // back with the system's bare word, though the quest was taken
     // back and an older carry could then bring it back unseen.
