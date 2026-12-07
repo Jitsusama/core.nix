@@ -641,6 +641,17 @@ mod tests {
 
     const LEADS_QUEST: &str = "QEST-20261128-CGFUHT";
 
+    /// A helper's case: the other sessions read beside it, those its
+    /// quest lists as detached, the one not there, who then leads it,
+    /// and what the case is.
+    type Led<'a> = (
+        &'a [&'a Presence],
+        &'a [&'a str],
+        &'a str,
+        Option<&'a str>,
+        &'a str,
+    );
+
     /// On 7 December a seat that had handed its quest on, still running,
     /// made its successor a helper: woken as one, and told of to nobody.
     /// And any running session that listed a quest's name among its
@@ -679,7 +690,7 @@ mod tests {
             let first = helped(quiet, &leading).into_iter().next();
             first.and_then(|q| q.orchestrated_by)
         };
-        let cases: [(&[&Presence], &[&str], &str, Option<&str>, &str); 5] = [
+        let cases: [Led<'_>; 5] = [
             (&[&lead], &[], "", Some("CGFUHT"), "its lead there"),
             (&[], &[], "", None, "no other session"),
             (&[&lead], &[], "s-lead", None, "its lead not there"),
