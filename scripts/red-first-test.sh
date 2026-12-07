@@ -1000,4 +1000,18 @@ for file in Cargo.lock .cargo/config.toml rust-toolchain rust-toolchain.toml ben
     "a test commit that touches ${file} sets every pin aside"
 done
 
+# One more, from the tree itself: src/link/mod.rs is long, and the
+# reader of who declares a file stopped at the line it sought, so
+# git, still writing, ended in a broken pipe and its word was lost.
+git checkout -q -b long-parent main
+seq 1 40000 | sed 's/^/\/\/ line /' >> src/link/mod.rs
+commit 'docs(link): say it at length'
+git checkout -q -b long-parent-stand-in long-parent
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 long-parent long-parent-stand-in "0 red first, 1 pin that passed before." \
+  "a file built for tests alone is read so where a long file declares it"
+
 exit "${failed}"
