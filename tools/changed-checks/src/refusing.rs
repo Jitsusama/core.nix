@@ -30,6 +30,7 @@ use std::thread;
 use terminal_kit::{Exit, Failure};
 
 use crate::by_tree;
+use crate::checks::Derivations;
 use crate::evaluating::pure;
 
 /// What has Nix refuse each read of a built path as it evaluates.
@@ -158,22 +159,33 @@ fn tree_of(root: &str, commit: &str) -> String {
         .unwrap_or_else(|_| commit.to_owned())
 }
 
-/// Whether `commit`'s derivations are kept, and by no run that evaluated
-/// its tree with such reads refused. A commit's are kept by whichever
-/// run evaluated it first, and one that refused nothing, as `merge-net
-/// needs` asks, would else spare the gate after it the evaluation that
-/// refuses.
-pub fn unproved(root: &str, commit: &str, system: &str) -> bool {
-    by_tree::has(root, commit, system)
-        && !noting(&crate::cache(), &tree_of(root, commit), system).exists()
-}
-
-/// Note that `commit`'s tree was evaluated with such reads refused. One
-/// that can't be noted is evaluated so again by the next run.
-pub fn prove(root: &str, commit: &str, system: &str) {
+/// Give `commit`'s derivations kept by it or its tree, or `evaluate` and
+/// keep them, as `by_tree::kept` does; where the run `refuses`, a commit
+/// kept by no run that evaluated its tree with such reads refused is
+/// evaluated again. A commit's are kept by whichever run evaluated it
+/// first, and one that refused nothing, as `merge-net needs` asks, would
+/// else spare the gate after it the evaluation that refuses. A tree that
+/// is its base's changed nothing, so it is asked nothing more.
+pub fn kept(
+    root: &str,
+    (commit, base): (&str, &str),
+    system: &str,
+    refuses: bool,
+    evaluate: impl FnOnce() -> Result<Derivations, String>,
+) -> Result<Derivations, String> {
+    if !refuses || by_tree::one_tree(root, commit, base) {
+        return by_tree::kept(root, commit, system, evaluate);
+    }
     let noted = noting(&crate::cache(), &tree_of(root, commit), system);
+    let found = if by_tree::has(root, commit, system) && !noted.exists() {
+        evaluate()
+    } else {
+        by_tree::kept(root, commit, system, evaluate)
+    }?;
+    // One that can't be noted is evaluated so again by the next run.
     if let Some(folder) = noted.parent() {
         let _ = fs::create_dir_all(folder);
     }
     let _ = fs::write(noted, "");
+    Ok(found)
 }

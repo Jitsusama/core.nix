@@ -515,17 +515,12 @@ fn compare(
             noted.evaluated(evaluation);
             Ok(after)
         };
-        // A commit kept by a run that refused no read of a built path is
-        // evaluated again by one that does, and noted once it has been.
-        let refuses = tree.refusing.is_some();
+        // A run that builds evaluates again a commit kept by one that
+        // refused no read of a built path (`refusing::kept`).
         let after = match &commit {
-            Some(commit) if refuses && refusing::unproved(root, commit, system) => evaluate(),
-            Some(commit) => by_tree::kept(root, commit, system, evaluate),
+            Some(commit) => refusing::kept(root, (commit, base), system, options.build, evaluate),
             None => evaluate(),
         };
-        if let (Some(commit), true, Ok(_)) = (&commit, refuses, &after) {
-            refusing::prove(root, commit, system);
-        }
         // The tree's phase ends here, before the build beside it is waited
         // for, which the run says as the build's own.
         let took = began.elapsed();
