@@ -23,24 +23,12 @@ let
   # bat finds a theme of its own only in its cache, which home-manager
   # rebuilds at every activation: 0.7 s of each switch on the laptop, and
   # 0.9 s of a test machine's boot, on the path to signing in. It's built
-  # here once instead, and the account's cache folder is it.
-  #
-  # bat writes the moment it built a cache into its metadata.yaml, and
-  # decides nothing by it: it holds a cache only to the version the file
-  # names. Left in, no two builds of the cache were the same bytes, so two
-  # machines building one system disagreed on it. The moment is put back to
-  # none, and a metadata.yaml that no longer says it that way fails the
-  # build.
+  # here once instead, and the account's cache folder is it. cache.sh
+  # builds it, and takes out of it the moment bat says it was built, so two
+  # builds of it are the same bytes.
   cache = pkgs.runCommandLocal "bat-cache" { } ''
-    mkdir -p source/themes
-    cp ${themeFile}/Jitsusama.tmTheme source/themes/
-    ${lib.getExe config.programs.bat.package} cache --build --source source --target $out
-    sed -i -E 's/^(  (secs|nanos)_since_epoch:) [0-9]+$/\1 0/' $out/metadata.yaml
-    [ "$(grep -c -E '^  (secs|nanos)_since_epoch: 0$' $out/metadata.yaml)" = 2 ] || {
-      echo "bat's metadata.yaml no longer says when it was built as two numbers:"
-      cat $out/metadata.yaml
-      exit 1
-    }
+    ${lib.getExe pkgs.bash} ${./cache.sh} ${lib.getExe config.programs.bat.package} \
+      ${themeFile}/Jitsusama.tmTheme $out
   '';
   cacheFolder = "${config.xdg.cacheHome}/bat";
 in
