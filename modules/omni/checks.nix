@@ -77,7 +77,8 @@ in
   # with --proposes ahead of any word typed, a hypha is listed and shown
   # by mycelium's hyphae and started by its sprout, watching the flumen runs
   # mycelium's watch, holding a machine's link off runs mycelium's
-  # hold-off, help after an action alone is omni's, a flag before
+  # hold-off, opening a session runs the portal on it, help after an
+  # action alone is omni's, a flag before
   # the action that would seem to hold is refused, each action answers
   # help under its part saying what it runs, the root, each part and each
   # noun typed bare answer their help on a screen, a mistyped word is put

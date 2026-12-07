@@ -65,6 +65,11 @@
               "about": "every session, or what one is"
             },
             {
+              "name": "open",
+              "runs": ["portal"],
+              "about": "opens a session in this terminal, or the first that needs Joel"
+            },
+            {
               "name": "new",
               "runs": ["mycelium", "sprout"],
               "about": "starts a session on a link or words"
