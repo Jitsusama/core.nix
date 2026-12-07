@@ -37,7 +37,7 @@ failed=0
 # `ignored` is said ignored, one in `unbuilt` goes unnamed, and one in
 # `panicking` is said as a `#[should_panic]` test, and one in `twin` has a
 # passing namesake in another module. A test that fails is said to
-# have panicked, under its name, as libtest says it. It runs under the shell
+# have panicked, under its name, as libtest says it, in fifteen lines. It runs under the shell
 # running this, as a build's sandbox has no /usr/bin/env.
 printf '#!%s\n' "${BASH}" > "${work}/cargo"
 cat >> "${work}/cargo" << 'EOF'
@@ -75,6 +75,9 @@ for name in "$@"; do
     echo "test ${said} ... FAILED"
     echo "---- ${said%% *} stdout ----"
     echo "thread '${said%% *}' panicked: it held nothing here"
+    for step in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+      echo "  at step ${step}"
+    done
     code=101
   fi
 done
@@ -1291,5 +1294,68 @@ add_test waits '#[test]'
 commit 'test(src): it waits'
 silent main pin-red-beside "thread 'tests::waits' panicked" \
   "a test red beside a failed pin isn't said as the pin's"
+
+# More of the change after, each written after it for a change to a
+# line of the check that no case failed on. A line in the declaring
+# file's tests module declares nothing where the file's own line
+# reads as none this knows, and a file declared for tests and for
+# all else is code:
+git checkout -q -b in-base main
+printf '%s\n' '// what the link holds' '#[cfg(test)]' 'mod stand_in;' \
+  'pub(in crate::link) mod real;' > src/link/mod.rs
+commit 'refactor(link): the real one is the folder'"'"'s'
+git checkout -q -b in-tests in-base
+printf '%s\n' '#[cfg(test)]' 'mod tests {' '#[cfg(test)]' 'mod real;' '}' \
+  '// what the link holds' '#[cfg(test)]' 'mod stand_in;' 'pub(in crate::link) mod real;' \
+  > src/link/mod.rs
+commit 'test(link): a module of tests'
+echo 'pub fn real() { let _ = 1; }' > src/link/real.rs
+commit 'test(link): the real one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 in-base in-tests "touches src/link/real.rs, which isn't a test's alone" \
+  "a line in a tests module declares nothing though no other line is read to"
+git checkout -q -b both-base main
+printf '%s\n' '#[cfg(test)]' 'mod stand_in;' '#[cfg(test)]' 'mod real;' '#[cfg(not(test))]' \
+  'mod real;' > src/link/mod.rs
+commit 'refactor(link): the real one is declared twice'
+git checkout -q -b both-ways both-base
+echo 'pub fn real() { let _ = 1; }' > src/link/real.rs
+commit 'test(link): the real one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 both-base both-ways "touches src/link/real.rs, which isn't a test's alone" \
+  "a file declared for tests and again for all else is code"
+# A file Rust names is found from the folder of the file that names
+# it:
+git checkout -q -b example-base main
+mkdir examples
+echo 'const ROWS: &str = include_str!("rows.txt");' > examples/show.rs
+echo 'rows' > examples/rows.txt
+commit 'feat(examples): show the rows'
+git checkout -q -b example-rows example-base
+echo 'more rows' > examples/rows.txt
+commit 'test(examples): more rows'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 example-base example-rows "touches examples/rows.txt, which isn't a test's alone" \
+  "a file Rust names beside itself, out of src, sets every pin aside"
+# A git that can't search main's code is no search that found
+# nothing:
+real_git=$(command -v git)
+mkdir "${work}/bin"
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << EOF
+if [[ " \$* " == *" grep -l "* ]]; then
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin/git"
+PATH="${work}/bin:${PATH}" expect 2 main red "git couldn't search main's code" \
+  "a search of main's code that fails can't be judged"
+# What the run said of a failed pin is said in its first lines:
+expect 1 main pin-red "    at step 11" "a failed pin is told the run's first lines for it"
+silent main pin-red "    at step 12" "and no more than those"
 
 exit "${failed}"
