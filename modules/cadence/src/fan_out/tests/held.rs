@@ -328,11 +328,12 @@ fn a_row_naming_no_ask_holds_only_what_was_said_under_a_week_ago() {
         "a row naming no ask let go of what was said inside a week: {:?}",
         state.runs
     );
-    // Its words were last found a day ago or more, so its day is new.
-    let past = runs::lines(&scene.look(NOW + 2 * week), &nameless, &mut state);
+    // Found a second before, its day still runs: the week alone ends
+    // what it holds.
+    let past = runs::lines(&scene.look(NOW + week), &nameless, &mut state);
     assert!(
         past.is_empty() && state.runs.is_empty() && state.runs_unnamed.len() == 1,
-        "a row naming no ask, its day new, held what was said two weeks before: {:?}",
+        "a row naming no ask, inside its day, held what was said a week before: {:?}",
         state.runs
     );
 }
@@ -359,21 +360,22 @@ fn a_request_row_naming_no_change_holds_only_what_was_said_under_a_week_ago() {
         "a row naming no change let go of a request said inside a week: {:?}",
         state.merges
     );
-    // Its words were last found a day ago or more, so its day is new.
-    let after = NOW + 2 * HELD_AT_MOST;
+    // The row was found a second before, so only the week has run out.
+    let after = NOW + HELD_AT_MOST;
     let past = merges::lines(&scene.look(after), &unnamed, &hubs, &mut state);
     assert!(
         past.is_empty() && state.merges.is_empty() && state.merges_unnamed.len() == 1,
-        "a row naming no change, its day new, held a request said two weeks before: {:?}",
+        "a row naming no change, inside its day, held a request said a week before: {:?}",
         state.merges
     );
 }
 
 // A why said to the lead is held through a read that leaves a row
 // unjudged for a day from the last read that found a run refused for
-// it, and only by a row that may be a refused ask under the lead: one
-// that waits, or one asked from outside, holds none. A kept time yet
-// to come, as a clock set back leaves one, counts from this read.
+// it, and only by a row that may be an ask under the lead refused for
+// it: one that waits, one asked from outside, or one whose own why
+// reads as another holds none. A kept time yet to come, as a clock set
+// back leaves one, counts from this read.
 #[test]
 fn a_why_said_is_held_a_day_by_a_row_that_may_be_a_refused_ask_under_the_lead() {
     let scene = Scene::new();
@@ -406,16 +408,54 @@ fn a_why_said_is_held_a_day_by_a_row_that_may_be_a_refused_ask_under_the_lead() 
         Some(NOW),
         "a why kept at a time yet to come didn't count from this read: {set_back:?}"
     );
+    // A row whose asker went unread with its state may be one of them.
+    let nobodys = asked(&[ask("q", "-", "-", 120, "-")]);
+    let no_asker = runs::lines(&scene.look(NOW + 300), &nobodys, &mut state);
+    assert!(
+        no_asker.is_empty() && state.runs_refused_for.contains_key(why),
+        "a row with no asker and no state that read let go of a why said: {no_asker:?}"
+    );
     let cannot = asked(&[
         row("a", "WORK01", "waiting", "-", "-", why),
         ask("z", "OUTSID", "-", 120, why),
+        ask("r", "WORK02", "-", 120, "no room takes 64 cores"),
     ]);
     let neither = runs::lines(&scene.look(NOW + 600), &cannot, &mut state);
     assert!(
         neither.is_empty() && state.runs_refused_for.is_empty(),
-        "a row that waits, or one asked from outside, held a why said: {neither:?} {:?}",
+        "a row that waits, is asked from outside or has another why held a why said: \
+         {neither:?} {:?}",
         state.runs_refused_for
     );
+}
+
+// A key kept as said at a time yet to come, as a clock set back leaves
+// one, is said at this read: a row naming nothing would else hold it
+// for as long past the week as the clock had been ahead.
+#[test]
+fn a_key_said_at_a_time_yet_to_come_is_held_as_said_at_this_read() {
+    let scene = Scene::new();
+    let mut state = State::default();
+    for said in [&mut state.runs, &mut state.merges] {
+        said.insert("a key said".to_owned(), Value::from(NOW + 90_000));
+    }
+    let run = ask("lone", "WORK03", "waiting", 800, "-").replace("ask-000001-lone", "-");
+    let of_runs = runs::lines(&scene.look(NOW), &asked(&[run]), &mut state);
+    let request = standing("508", 2600, "0").replacen("508", "-", 1);
+    let hubs = hubbed(&["508"]);
+    let of_requests = merges::lines(&scene.look(NOW), &rows(&[request]), &hubs, &mut state);
+    assert!(
+        of_runs.is_empty() && of_requests.is_empty(),
+        "a row naming nothing was said: {of_runs:?} {of_requests:?}"
+    );
+    for (keys, table) in [(&state.runs, "runs"), (&state.merges, "merge requests")] {
+        let said_at: Vec<Option<i64>> = keys.values().map(seconds).collect();
+        assert_eq!(
+            said_at,
+            [Some(NOW)],
+            "a key of the {table} said at a time yet to come wasn't made this read's"
+        );
+    }
 }
 
 // The same of the merge requests' table: a row that names no change

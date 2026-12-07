@@ -1,0 +1,206 @@
+//! The cases of a line as it is sent: its words cleaned, and what is
+//! kept of a read whose lines the mesh's folder wouldn't all take.
+
+use std::fs;
+
+use super::*;
+
+/// A line to the hub saying `text`, owed since `since`.
+fn owed(text: &str, since: i64) -> Owed {
+    Owed {
+        since,
+        line: Line::new("HUBAAA", text.to_owned()),
+    }
+}
+
+/// The state before a read, holding `was` as owed, and as the read
+/// moved it.
+fn read(was: &[Owed]) -> (State, State) {
+    let before = State {
+        unsent: was.to_vec(),
+        ..State::default()
+    };
+    let moved = State {
+        many_asks: true,
+        ..before.clone()
+    };
+    (before, moved)
+}
+
+// A line's words are cleaned whatever record they came from: a control
+// character, a mark that breaks a line or turns text round, and one
+// that draws as nothing are each a space.
+#[test]
+fn a_lines_words_are_cleaned_of_what_a_record_could_hide_in_them() {
+    let marked = Line::new("HUBAAA", "a\u{1b}b\u{2028}c\u{202e}d\u{200b}e".to_owned());
+    assert_eq!(
+        marked.text, "a b c d e",
+        "a mark of a record's reached a line"
+    );
+    let plain = Line::new("HUBAAA", "3 rooms over: none to clean".to_owned());
+    assert_eq!(
+        plain.text, "3 rooms over: none to clean",
+        "words with nothing to clean were changed"
+    );
+}
+
+// What is kept of a read by which of its due lines went: as it moved
+// where one went or none was due, as it stood before where none went.
+// A line owed from an earlier read stays owed either way, and counts
+// for neither.
+#[test]
+fn a_read_is_kept_as_it_moved_unless_every_line_due_went_unsent() {
+    let old = owed("old", NOW - 600);
+    let due = [
+        Line::new("HUBAAA", "a".to_owned()),
+        Line::new("HUBAAA", "b".to_owned()),
+    ];
+    let kept_of = |count: usize, still: &[Owed], unsent: &[Line]| {
+        let (before, moved) = read(std::slice::from_ref(&old));
+        let went = (still.to_vec(), unsent.to_vec());
+        let state = to_keep(before, moved, count, went, NOW);
+        (state.many_asks, state.unsent)
+    };
+    let (none, again): (&[Owed], &[Owed]) = (&[], std::slice::from_ref(&old));
+    for (count, still, unsent, wanted, what) in [
+        (
+            2,
+            none,
+            &due[..1],
+            (true, vec![owed("a", NOW)]),
+            "one of two due went",
+        ),
+        (
+            0,
+            again,
+            &due[..0],
+            (true, vec![old.clone()]),
+            "none was due and the line owed went unsent again",
+        ),
+        (
+            2,
+            again,
+            &due[..],
+            (false, vec![old.clone()]),
+            "neither due went, nor the line owed",
+        ),
+        (
+            2,
+            none,
+            &due[..],
+            (false, Vec::new()),
+            "neither due went and the line owed did",
+        ),
+    ] {
+        assert_eq!(
+            kept_of(count, still, unsent),
+            wanted,
+            "a read wasn't kept rightly where {what}"
+        );
+    }
+}
+
+// Of more lines owed than are kept, the newest stay.
+#[test]
+fn of_more_lines_owed_than_are_kept_the_newest_stay() {
+    let (before, moved) = read(&[]);
+    let unsent: Vec<Line> = (0..=UNSENT_AT_MOST)
+        .map(|n| Line::new("HUBAAA", n.to_string()))
+        .collect();
+    let went = (vec![owed("old", NOW - 600)], unsent);
+    let state = to_keep(before, moved, UNSENT_AT_MOST + 2, went, NOW);
+    assert!(
+        state.unsent.len() == UNSENT_AT_MOST && state.unsent[0] == owed("1", NOW),
+        "the lines longest owed weren't the ones given up: {:?}",
+        state.unsent.first()
+    );
+}
+
+// A line owed goes at the next read that can send it, with that read's
+// own. One owed past its bound, or since a time yet to come or one
+// past counting from, is given up and never sent. A read none of
+// whose due lines the folder takes is kept as it stood, the line owed
+// still owed.
+#[test]
+fn a_line_owed_goes_at_the_next_read_that_can_send_it() {
+    let home = tempfile::tempdir().expect("a folder for the mesh");
+    let mesh = Mesh {
+        root: home.path().to_owned(),
+    };
+    let was = [
+        owed("late", NOW - 600),
+        owed("stale", NOW - OWED_FOR),
+        owed("ahead", NOW + 60),
+    ];
+    assert!(
+        owed("nearly", NOW - OWED_FOR + 1).fresh(NOW)
+            && !was[1].fresh(NOW)
+            && !was[2].fresh(NOW)
+            && !owed("never", i64::MIN).fresh(NOW),
+        "a line owed inside its bound wasn't to be tried, or one outside it was"
+    );
+    let due = [Line::new("LEAD01", "new".to_owned())];
+    let (before, moved) = read(&was);
+    // No folder of the mesh's yet, so nothing goes.
+    let held = sends(&mesh, before, moved, &due, NOW);
+    assert!(
+        !held.many_asks && held.unsent == was[..1],
+        "a read no line of which went wasn't kept as it stood, the fresh line owed alone: \
+         {held:?}"
+    );
+    let folder = home.path().join("mesh-workflow/messages");
+    fs::create_dir_all(&folder).expect("the mesh's folder");
+    // The stale line is owed here again, with a folder that would
+    // take it.
+    let (_, moved) = read(&was[..2]);
+    let gone = sends(&mesh, held, moved, &due, NOW + 600);
+    let laid = fs::read_dir(&folder).expect("it lists").count();
+    assert!(
+        gone.many_asks && gone.unsent.is_empty() && laid == 2,
+        "a line owed didn't go with the read's own at the next read, or a stale one went: \
+         {gone:?}, {laid} laid"
+    );
+    // What is owed is kept with the state, and read back as it was.
+    let kept_at = home.path().join(KEPT);
+    let (owing, _) = read(&was);
+    assert!(
+        keep(&kept_at, &owing).is_ok()
+            && kept(&kept_at, false).is_ok_and(|state| state.unsent == was),
+        "the lines owed weren't read back as they were kept"
+    );
+}
+
+// A state kept with a line owed in an earlier form, a bare line, reads
+// with that line left out and the rest as kept: set aside whole, every
+// standing spell would be said again.
+#[test]
+fn a_line_owed_in_a_form_that_doesnt_read_is_left_out_and_the_state_kept() {
+    let folder = tempfile::tempdir().expect("a folder for the state");
+    let kept_at = folder.path().join(KEPT);
+    let mixed = format!(
+        "{{\"many_asks\": true, \"unsent\": [{{\"to\": \"HUBAAA\", \"text\": \"bare\"}}, 7, \
+         {{\"since\": {NOW}, \"line\": {{\"to\": \"HUBAAA\", \"text\": \"whole\"}}}}]}}"
+    );
+    for (text, wanted, what) in [
+        (
+            mixed.as_str(),
+            vec![owed("whole", NOW)],
+            "a bare line and a number among them",
+        ),
+        (
+            "{\"many_asks\": true, \"unsent\": \"none\"}",
+            Vec::new(),
+            "no list at all",
+        ),
+    ] {
+        fs::write(&kept_at, text).expect("a state kept");
+        let state = kept(&kept_at, false);
+        assert!(
+            state
+                .as_ref()
+                .is_ok_and(|state| state.many_asks && state.unsent == wanted),
+            "a state whose lines owed held {what} didn't read with the rest kept: {:?}",
+            state.ok()
+        );
+    }
+}
