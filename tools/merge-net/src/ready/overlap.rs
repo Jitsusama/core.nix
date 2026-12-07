@@ -48,14 +48,14 @@
 //!   nix isn't handed as part of a flake's address.
 //!
 //! Where a nix file is among those main moved that left the pass
-//! stale, each check the merge has that the head lacks is built too
-//! (`added.rs`): one in a crate the change shares with main is where
-//! that crate's checks are made and renamed.
+//! stale, each check the merge has that the pass lacked is built too
+//! (`added.rs`), wherever main made it: one in a crate the change
+//! shares with main is where that crate's checks are made and renamed.
 //!
 //! Still not built: a check main first made to read the change's
-//! files under the name it had, or one main added or renamed in a nix
-//! file outside the crates the change shares with main. The net runs
-//! each after the merge, as it does all of main's, and a head whose
+//! files under the name it had, or, where main moved no such nix
+//! file, one it added or renamed outside the crates the change shares
+//! with main. The net runs each after the merge, as it does all of main's, and a head whose
 //! files main left alone merges on its pass with the same left
 //! unbuilt. Nor
 //! is a VM test asked of that main has since made read the change:
@@ -180,6 +180,10 @@ pub struct Asked<'a> {
     /// last, of a head nothing else refuses: saying it can take nix
     /// two evaluations.
     pub owes_vm: &'a dyn Fn() -> Result<bool, Uncarried>,
+    /// The checks named, with each main has added since the pass and
+    /// how many those are (`added.rs`). Asked last of all, for the
+    /// same reason.
+    pub added: &'a dyn Fn(Vec<String>) -> Result<(Vec<String>, usize), Uncarried>,
     /// Whether the machine builds the checks' system, and its own
     /// checks.
     pub builds: bool,
@@ -191,9 +195,10 @@ pub struct Asked<'a> {
 }
 
 /// The checks to build at the merge for a head whose pass main's moves
-/// left stale, or why it takes main in instead, as the module says, or
-/// asks again where nix said nothing of its VM tests.
-pub fn weighs(asked: &Asked) -> Result<Vec<String>, Uncarried> {
+/// left stale, and how many of them main has added since, or why it
+/// takes main in instead, as the module says, or asks again where nix
+/// said nothing of its VM tests or of what main added.
+pub fn weighs(asked: &Asked) -> Result<(Vec<String>, usize), Uncarried> {
     let named = cheaply(asked).map_err(Uncarried::owed)?;
     if (asked.owes_vm)()? {
         return Err(Uncarried::owed(
@@ -204,7 +209,7 @@ pub fn weighs(asked: &Asked) -> Result<Vec<String>, Uncarried> {
                 .to_owned(),
         ));
     }
-    Ok(named)
+    (asked.added)(named)
 }
 
 /// As `weighs`, of everything but the VM tests, which nix isn't asked
@@ -316,18 +321,18 @@ pub fn weighs_here(asked: &Here) -> Result<(Vec<String>, usize), Uncarried> {
     // after them last, of a head nothing cheaper refuses.
     let carried = |named: &Named| super::carried::carries(commit, main, named);
     let owes = || super::carried::owes_vm(heard, behind, &carried);
-    let named = weighs(&Asked {
+    let added = |file: &str| super::added::added((checked, commit), main, file);
+    let with_added = |named: Vec<String>| super::added::with_added(named, shared, &added);
+    weighs(&Asked {
         record: &record.unwrap_or_default(),
         moved: parted(here, checked, main, false).as_deref(),
         gone: parted(here, main, checked, true).as_deref(),
         owes_vm: &owes,
+        added: &with_added,
         builds,
         full_run,
         on_main,
-    })?;
-    // Asked last of all, as nix evaluates twice to say it.
-    let added = |file: &str| super::added::added(commit, main, file);
-    super::added::with_added(named, shared, &added)
+    })
 }
 
 /// What `ready` says of a head that merges on its pass at `checked`,
@@ -341,7 +346,7 @@ pub fn said(stands: &str, checked: &str, shared: &[String], built: (usize, usize
     let too = match added {
         0 => String::new(),
         added => format!(
-            ", as does each of the {added} the merge has that the head lacks, since main \
+            ", as does each of the {added} the merge has that the pass lacked, since main \
              moved a nix file"
         ),
     };
@@ -450,6 +455,7 @@ mod tests {
             moved: Some(moved),
             gone: Some(&[]),
             owes_vm: &|| Ok(false),
+            added: &|named| Ok((named, 0)),
             builds: true,
             full_run: false,
             on_main: &on_main,
@@ -473,7 +479,7 @@ mod tests {
         let plain = files(&["tools/a/src/main.rs", "docs/Cargo.toml.md"]);
         assert_eq!(
             weighs(&weighed(&record, &plain)),
-            Ok(vec!["one".to_owned()]),
+            Ok((vec!["one".to_owned()], 0)),
             "a stale pass that names its checks, on a machine that builds them, with no VM \
              test owed, no manifest moved and no path taken away, wasn't weighed at the merge"
         );
@@ -558,7 +564,12 @@ mod tests {
         ];
         for (name, asked, why) in refused {
             let owes_vm = unless_owed(name, &asked);
-            let weighs = weighs(&Asked { owes_vm, ..asked });
+            let added = &|_| panic!("what main added was asked after of a head refused anyway");
+            let weighs = weighs(&Asked {
+                owes_vm,
+                added,
+                ..asked
+            });
             assert!(
                 weighs
                     .as_ref()
@@ -566,6 +577,38 @@ mod tests {
                 "{name} was weighed at the merge, or not said so: {weighs:?}"
             );
         }
+    }
+
+    #[test]
+    fn what_main_added_since_the_pass_is_asked_after_and_given_on_as_it_is_said() {
+        let record = run(&OURS, "changed  one\n");
+        let plain = files(&["tools/a/src/main.rs"]);
+        let more = |mut named: Vec<String>| {
+            named.push("two".to_owned());
+            Ok::<_, Uncarried>((named, 1))
+        };
+        assert_eq!(
+            weighs(&Asked {
+                added: &more,
+                ..weighed(&record, &plain)
+            }),
+            Ok((vec!["one".to_owned(), "two".to_owned()], 1)),
+            "what main added since the pass wasn't asked after, or not given on beside \
+             what the pass named"
+        );
+        let unsaid = Uncarried {
+            why: "nix was stopped".to_owned(),
+            again: true,
+        };
+        assert_eq!(
+            weighs(&Asked {
+                added: &|_| Err(unsaid.clone()),
+                ..weighed(&record, &plain)
+            }),
+            Err(unsaid.clone()),
+            "a head nix said nothing of what main added for was weighed, or sent to take \
+             main in"
+        );
     }
 
     #[test]
@@ -693,7 +736,7 @@ mod tests {
             many.ends_with(
                 "each of the 7 checks it named that the merge still has, VM tests apart, \
                  passes at what the head lands as, as does each of the 2 the merge has that \
-                 the head lacks, since main moved a nix file"
+                 the pass lacked, since main moved a nix file"
             ),
             "the checks main added aren't said apart from those the pass named: {many}"
         );
