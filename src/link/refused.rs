@@ -1179,6 +1179,38 @@ mod tests {
         );
     }
 
+    // The council on the first mend, 7 December 2026 (000042): every
+    // test wrote the far end's line by hand, so nothing joined the
+    // words a hold refuses by to what reads them here.
+    #[tokio::test]
+    async fn the_words_a_hold_refuses_by_are_read_as_a_hold_behind_the_programs_mark() {
+        use super::super::membership::{HeldOff, Holding, Membership, Realm, held_off_until};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let holds = || HeldOff(dir.path().to_owned());
+        let realm = |machine: &str| Realm {
+            name: "work".to_owned(),
+            machine: machine.to_owned(),
+        };
+        let now = jiff::Timestamp::now();
+        holds().hold("skiff", 10, now).expect("skiff is held off");
+        let said = Holding::new(realm("wren"), holds())
+            .admit(&realm("skiff").hello())
+            .expect_err("skiff is refused while it is held off");
+        let output = format!("{ITS_OWN}{said}\n");
+        let Some(Said::HeldOff(line)) = turned_away(output.as_bytes(), from()).await else {
+            panic!("the words a hold refuses by, behind the program's mark, say a hold: {said}");
+        };
+        assert_eq!(
+            held_off_by(&line),
+            said,
+            "without the mark they are the words refused by"
+        );
+        assert!(
+            held_off_until(held_off_by(&line), "skiff", "wren", now).is_some(),
+            "and they read as wren's hold of skiff standing now"
+        );
+    }
+
     // A room that held its home off for a proof read out of reach there
     // for the whole hold: nothing took the far end's own word of it from
     // its way in's output, where it was said at every dial.
