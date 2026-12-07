@@ -42,6 +42,9 @@ pub struct Watched<T> {
     wards: AtomicBool,
     /// Whether the cell's own screen was left so.
     warded: AtomicBool,
+    /// Whether a look has found a screen left so on its newest all
+    /// the same, since that was last asked.
+    cleared: AtomicBool,
 }
 
 impl<T: EventListener> Watched<T> {
@@ -50,6 +53,7 @@ impl<T: EventListener> Watched<T> {
             screen: Arc::new(FairMutex::new(screen)),
             wards: AtomicBool::new(false),
             warded: AtomicBool::new(false),
+            cleared: AtomicBool::new(false),
         }
     }
 
@@ -65,6 +69,13 @@ impl<T: EventListener> Watched<T> {
     /// screen as it found it.
     pub fn ward(&self, on: bool) {
         self.wards.store(on, Ordering::Relaxed);
+    }
+
+    /// Whether the cell has cleared what scrolled off a screen left a
+    /// line back, since this was last asked: one full again by the
+    /// next look shows it no other way.
+    pub fn found_cleared(&self) -> bool {
+        self.cleared.swap(false, Ordering::Relaxed)
     }
 
     /// Takes the screen for a look or a change, as it would stand had
@@ -85,6 +96,7 @@ impl<T: EventListener> Watched<T> {
         if held {
             screen.grid_mut().scroll_display(Scroll::Delta(-1));
         } else if warded {
+            self.cleared.store(true, Ordering::Relaxed);
             screen.grid_mut().scroll_display(Scroll::Bottom);
         }
         self.ward(held);
@@ -137,7 +149,7 @@ impl<T, S: DerefMut<Target = Term<T>>> Drop for Looked<'_, T, S> {
 #[cfg(test)]
 mod tests {
     use alacritty_terminal::event::VoidListener;
-    use alacritty_terminal::grid::Dimensions;
+    use alacritty_terminal::grid::{Dimensions, Scroll};
     use alacritty_terminal::index::{Column, Line, Point};
     use alacritty_terminal::term::test::TermSize;
     use alacritty_terminal::term::{Config, Term};
@@ -236,6 +248,18 @@ mod tests {
     }
 
     #[test]
+    fn a_view_that_s_back_is_where_it_was_under_a_full_screen_program_he_s_kept_on() {
+        // A look that says he's kept on the other screen leaves the
+        // cell's own alone, which has no line to give back for it.
+        let watched = watched();
+        watched.lock().scroll_display(Scroll::Delta(3));
+        writes(&watched, "\x1b[?1049h\x1b[Hother");
+        says(&watched, true);
+        writes(&watched, "\x1b[?1049l");
+        assert_eq!(stands(&watched).0, 3);
+    }
+
+    #[test]
     fn a_warded_view_is_found_no_further_back_than_the_lines_kept() {
         // Lines scrolled under a fixed top line are counted, by a
         // screen that keeps none of them.
@@ -252,8 +276,11 @@ mod tests {
     fn a_warded_view_is_on_the_newest_of_a_screen_that_cleared_what_scrolled_off() {
         let watched = watched();
         says(&watched, true);
+        assert!(!watched.found_cleared(), "nothing was cleared yet");
         writes(&watched, "\x1b[3J\r\nline 15");
         assert_eq!(stands(&watched).0, 0, "it's back on a cleared screen");
+        assert!(watched.found_cleared(), "the screen was cleared unseen");
+        assert!(!watched.found_cleared(), "it's said cleared twice");
         writes(&watched, "\r\nline 16");
         assert_eq!(stands(&watched).0, 0, "it's back among lines drawn again");
         writes(&watched, "\r\nline 17");
