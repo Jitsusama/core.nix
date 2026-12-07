@@ -84,6 +84,26 @@ judgement, which is why this is a skill and not a script.
      workaround, and its comment with it. A patch nixpkgs now carries
      itself is dropped, and a patch that no longer applies is rebased on
      the new source.
+   - The patch naming the waits of the shell's Qt
+     (`qtdeclarative-qml-compiled-after-what-it-imports.patch`) fails
+     Qt's configure on every target it names that the new Qt lacks, all
+     in one run and each in a block of its own, so read them in the
+     whole log (`nix log` on the failed derivation) rather than in the
+     lines a failed build ends with. Cut those names first, then build
+     `qt-compiles-qml-after-what-it-imports`, which prints the lines to
+     add for the waits the new Qt lacks. If it says instead that Qt's
+     graph isn't as it reads it, the reader
+     (`modules/quickshell/tests/qt_qml_waits.py`) needs teaching the new
+     graph's shape, with a case for it, before any wait is believed.
+     `qt-as-it-comes-is-refused-for-its-waits` holds the waits Qt lacks
+     without the patch to the waits the patch names. When it names a wait
+     the patch alone has, or says Qt passed, either Qt gives the wait
+     itself now or the reader has stopped seeing it, and the check
+     can't tell which. Cut a wait, or the patch and both checks, only
+     once the change in Qt that orders the compile is found, or Qt
+     built twice without the patch on a busy machine comes out the
+     same; a wait cut while Qt still lacks it reopens a race that says
+     nothing.
    - Breaks are independent of each other more often than not: a
      terminal's patch, a test's stand-in module, a unit's new name. Give
      each a tree and a builder of its own and run them side by side,
