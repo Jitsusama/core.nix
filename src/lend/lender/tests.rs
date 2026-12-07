@@ -505,9 +505,9 @@ async fn a_machine_the_lend_names_none_for_or_two_for_is_refused() {
     );
 }
 
-// A lend naming one machine whole stands beside the lend its provider's
-// machines share, as one handed a budget the rest aren't: both start
-// its name, and the machine was refused every lend for it.
+// A lend whose prefix is one machine's name stands beside the lend its
+// provider's machines share, as one handed a budget the rest aren't:
+// both start its name, and the machine was refused every lend for it.
 #[tokio::test]
 async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
     let mut lending = Lending::with(&json!({
@@ -542,7 +542,7 @@ async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
     assert_eq!(
         handed_a_budget(&lending.lender, "agents-b1"),
         Ok(true),
-        "the machine named whole is lent, and handed, by its own lend"
+        "the machine the longer prefix starts is lent, and handed, by that lend"
     );
     assert_eq!(
         handed_a_budget(&lending.lender, "agents-b2"),
@@ -607,6 +607,21 @@ async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
         "the machine named whole is lent and handed by the lend naming it, over the prefix \
          as long as its name that lends it none"
     );
+    // What it is handed says its name as a prefix, as every hand does,
+    // so a room on an older build, which knows no `name`, takes it.
+    let handing = lending
+        .lender
+        .looks_at("agents-b1")
+        .handing()
+        .await
+        .expect("the lend reads")
+        .expect("agents-b1 is handed its budget");
+    assert_eq!(
+        handing.lend["vms"],
+        json!([{"prefix": "agents-b1", "budget": "models", "requests_a_day": 3,
+                "usd_a_day": 10.0}]),
+        "the entry that names it, with that entry's day"
+    );
 }
 
 #[tokio::test]
@@ -662,6 +677,41 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
             "{entry}: and the hand can't read it, so what was handed stands"
         );
     }
+}
+
+// However many lends say one thing of a machine, each is counted.
+#[tokio::test]
+async fn three_lends_that_say_one_thing_of_a_machine_are_said_as_three() {
+    let named = json!({"name": "agents-b1", "budget": "models", "requests_a_day": 3});
+    let started = json!({"prefix": "agents-", "budget": "models", "requests_a_day": 3});
+    let lending = lending_to(&json!([
+        named.clone(),
+        started.clone(),
+        named.clone(),
+        started.clone(),
+        {"prefix": "agents", "budget": "models", "requests_a_day": 3},
+        named,
+        started,
+    ]));
+    let mut answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
+    assert_eq!(
+        refusal_and_why(&mut answers).await,
+        (
+            403,
+            "3 lends here name agents-b1 whole, so it is lent by none".to_owned()
+        ),
+    );
+    let mut answers = answer(&lending.lender, "agents-b2", lend("/v1/messages"));
+    assert_eq!(
+        refusal_and_why(&mut answers).await,
+        (
+            403,
+            "3 lends here say the prefix \"agents-\", the longest that starts agents-b2, so \
+             it is lent by none"
+                .to_owned()
+        ),
+        "the shorter prefix between them is no part of the count"
+    );
 }
 
 // The longest lend is a machine's own though it lends it less than a
