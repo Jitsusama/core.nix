@@ -20090,6 +20090,8 @@ mod tests {
     mod unnamed;
     // And what the node takes under its own name.
     mod vouched;
+    // And a take whose word names its rooms, every room, or none.
+    mod worded;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

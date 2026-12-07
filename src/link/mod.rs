@@ -37104,6 +37104,51 @@ mod tests {
         }
     }
 
+    // KP0L6A a64e853f, 7 December 2026: a take names the rooms its
+    // build may go onward to. The frame carries them as the take said
+    // them and never the bare word beside them, which an end from
+    // before rooms were named would read as every room; and the end
+    // that hears them hands its node the rooms as they were said.
+    #[tokio::test]
+    async fn a_take_heard_to_name_its_rooms_is_handed_to_its_node_naming_them() {
+        let said = |word: Value| {
+            let mut take = json!({"ask": 1, "from": "tern", "kind": "mycelium",
+                "path": a_build()});
+            for (key, value) in word.as_object().expect("a word's fields") {
+                take[key.as_str()] = value.clone();
+            }
+            serde_json::from_value::<Frame>(json!({"Take": take})).expect("a take reads")
+        };
+        let rooms = json!(["osprey", "wren"]);
+        let words = [
+            (json!({"to": ["wren", "osprey"]}), json!({"to": rooms})),
+            (json!({"onward": true, "to": rooms}), json!({"to": rooms})),
+            (
+                json!({"onward": true, "to_all": true}),
+                json!({"onward": true, "to_all": true}),
+            ),
+        ];
+        for (word, crosses) in words {
+            let frame = serde_json::to_value(said(word.clone())).expect("a take writes");
+            let mut written = json!({"ask": 1, "from": "tern", "kind": "mycelium",
+                "path": a_build()});
+            let mut handed = json!({"machine": "kestrel", "kind": "mycelium",
+                "path": a_build(), "from": "tern"});
+            for (key, value) in crosses.as_object().expect("a word's fields") {
+                written[key.as_str()] = value.clone();
+                handed[key.as_str()] = value.clone();
+            }
+            assert_eq!(frame, json!({"Take": written}), "as it is written: {word}");
+            let keyed = Proven {
+                by: realm("kestrel"),
+                far: "tern".to_owned(),
+            };
+            let (_, taken) = a_take_as_handed_on(keyed, said(word.clone())).await;
+            let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+            assert_eq!(told, json!({"Take": handed}), "as it is handed on: {word}");
+        }
+    }
+
     /// The take of [`a_build`] tern asks as 2, as it crosses, saying
     /// that tern's node passes the build on as `passed` says, or
     /// nothing of it, as an end older than that word.

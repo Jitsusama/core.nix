@@ -1869,6 +1869,38 @@ mod tests {
         );
     }
 
+    // KP0L6A a64e853f, 7 December 2026: the word went to every room
+    // in reach of each room that took the build. A take names the
+    // rooms its build may go onward to, and is written with them and
+    // never with the bare word beside them: a node from before rooms
+    // were named drops the names and reads a take of the one machine,
+    // where the bare word would have it pass the build to every room.
+    #[test]
+    fn a_take_that_names_its_rooms_is_written_with_them_and_without_the_bare_word() {
+        let take = |word: &str| {
+            let asked = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium""#;
+            format!("{asked}{word}}}}}")
+        };
+        let written = |said: &str| {
+            let take = serde_json::from_str::<Request>(said).expect("a take reads");
+            serde_json::to_string(&take).expect("a take writes")
+        };
+        let named = take(r#","to":["tern","wren"]"#);
+        assert_eq!(written(&named), named, "the rooms cross whole");
+        assert_eq!(
+            written(&take(r#","onward":true,"to":["wren","tern"]"#)),
+            named,
+            "rooms said with the bare word beside them are the word, and it is dropped"
+        );
+        let all = take(r#","onward":true,"to_all":true"#);
+        assert_eq!(
+            written(&all),
+            all,
+            "every room is said in a word of its own, with the bare word a node from before \
+             reads as it"
+        );
+    }
+
     #[test]
     fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
         let said = r#"{"work":{},"command":["pi"]}"#;

@@ -56,6 +56,69 @@ fn bounded(pid: rustix::process::Pid) -> (mpsc::Sender<()>, Arc<AtomicBool>) {
 // is, so the answer tells that the word reached it.
 #[test]
 fn a_take_asked_with_onward_says_the_word_to_its_node() {
+    let (answered, ended) = asked_of_a_node(&["--onward"]);
+    assert!(
+        answered.contains("a harness goes onward to no machine"),
+        "the node heard that the take asks for a passing: {answered}{ended}"
+    );
+}
+
+// KP0L6A a64e853f, 7 December 2026: the word went to every room in
+// reach, whoever said it and whatever they meant. Every room is asked
+// for in so many words now, and those words reach the node as the
+// word did.
+#[test]
+fn a_take_asked_onward_to_all_says_so_to_its_node() {
+    let (answered, ended) = asked_of_a_node(&["--onward-to-all"]);
+    assert!(
+        answered.contains("a harness goes onward to no machine"),
+        "the node heard that the take asks for a passing to every room: {answered}{ended}"
+    );
+}
+
+// And said bare the word names no rooms, so the command refuses it
+// where it is typed, before any node is asked: no node runs here.
+#[test]
+fn a_bare_onward_is_refused_where_it_is_typed_and_says_to_name_the_rooms() {
+    let home = tempfile::tempdir().expect("a home");
+    let build = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-mycelium";
+    let asked = mycelium(
+        home.path(),
+        &["take", "tern", "mycelium", build, "--onward"],
+    )
+    .output()
+    .expect("a take is asked");
+    let said = String::from_utf8_lossy(&asked.stderr);
+    assert!(
+        !asked.status.success()
+            && said.contains("names the rooms it may reach, and this names none")
+            && said.contains("`--onward ROOM,ROOM`")
+            && said.contains("`--onward-to-all`"),
+        "it ends {} and says: {said}",
+        asked.status
+    );
+    for both in [
+        ["--onward", "wren", "--onward-to-all"],
+        ["--onward-to-all", "--onward", "wren"],
+    ] {
+        let mut words = vec!["take", "tern", "mycelium", build];
+        words.extend(both);
+        let asked = mycelium(home.path(), &words)
+            .output()
+            .expect("a take is asked");
+        let said = String::from_utf8_lossy(&asked.stderr);
+        assert!(
+            !asked.status.success() && said.contains("cannot be used with"),
+            "rooms named and every room are two words, and one take says one: {said}"
+        );
+    }
+}
+
+/// What a take of a harness asked of a node with `word` after it is
+/// answered, and after it how the node ended where that is worth
+/// saying. The node is one of the test's own, started for the take and
+/// told to stop after it, and must end well.
+fn asked_of_a_node(word: &[&str]) -> (String, String) {
     let home = tempfile::tempdir().expect("a home");
     let home = home.path();
     fs::DirBuilder::new()
@@ -91,9 +154,9 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
     let pid = rustix::process::Pid::from_child(&node.0);
     let (done, killed) = bounded(pid);
     let build = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-harness";
-    let asked = mycelium(home, &["take", "tern", "harness", build, "--onward"])
-        .output()
-        .expect("a take is asked");
+    let mut words = vec!["take", "tern", "harness", build];
+    words.extend(word);
+    let asked = mycelium(home, &words).output().expect("a take is asked");
     let answered = format!(
         "{}{}",
         String::from_utf8_lossy(&asked.stdout),
@@ -110,9 +173,6 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
     } else {
         String::new()
     };
-    assert!(
-        answered.contains("a harness goes onward to no machine"),
-        "the node heard that the take asks for a passing: {answered}; it said: {said}{bound}"
-    );
     assert!(status.success(), "the node ended {status}: {said}{bound}");
+    (answered, format!("; it said: {said}{bound}"))
 }

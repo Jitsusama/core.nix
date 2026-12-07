@@ -13,6 +13,7 @@ use crate::declared::Declared;
 use crate::facts::{self, Machine};
 use crate::wire::{Reply, Response};
 
+mod bound;
 mod onward;
 mod turns;
 
