@@ -69,6 +69,9 @@ if [ -e "$XDG_RUNTIME_DIR/pi-moves-in-place" ]; then
     stty raw -echo
     frame "$session"
     echo "$$ ${MYCELIUM_WAKE:-}" >"$XDG_RUNTIME_DIR/moves-$session"
+    # For the pictures of the ways in: drawn again when its terminal's size
+    # changes, as pi does, so a portal joining it has its frame to show.
+    trap 'printf "\033[2J"; frame "$session"' WINCH
     keys "$session" move
     printf '["pi","join","--session","%s"]' "$session" >"$MYCELIUM_AGAIN"
     : >"$MYCELIUM_WAKE"
