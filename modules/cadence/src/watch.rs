@@ -71,6 +71,9 @@ pub struct Snapshot {
     /// clocks can't be read.
     pub asleep: Option<asleep::Asleep>,
     pub net_hung: Option<crate::net::Hung>,
+    /// The net's newest word in the last hour that its rounds weren't
+    /// ending, so that no round watched main.
+    pub net_unwatched: Option<crate::net::Unwatched>,
     /// Whether a watcher was named, so its being there is read at all.
     pub watched: bool,
     pub watcher_alive: bool,
@@ -163,6 +166,7 @@ pub fn breaches(s: &Snapshot) -> Vec<Breach> {
     out.extend(held::stalled(s));
     out.extend(budgets::standing(s));
     out.extend(s.net_hung.as_ref().map(crate::net::hang));
+    out.extend(s.net_unwatched.as_ref().map(crate::net::unguarded));
     out.extend(broken::held(s));
     if let Some(at) = s.last_oom_kill.filter(|&at| s.now - at < 3600) {
         out.push(Breach {
@@ -379,6 +383,51 @@ pub mod tests {
         s.failing_elsewhere[0].error = "fetching the input failed".into();
         s.failing_elsewhere[0].panicked = None;
         assert_eq!(tick(&s, &mut state).len(), 1, "a new error wasn't said");
+    }
+
+    #[test]
+    fn the_nets_word_that_no_round_watched_main_is_told_once_for_its_rounds() {
+        let mut s = calm(100_000);
+        s.net_unwatched = Some(crate::net::Unwatched {
+            since: 98_000,
+            rounds: 6,
+            at: 99_200,
+            past: Some("7ee4bf22c".into()),
+            why: "main couldn't be fetched".into(),
+        });
+        let mut state = State::default();
+        let first = tick(&s, &mut state);
+        assert_eq!(
+            first.len(),
+            1,
+            "main going unwatched wasn't told: {first:?}"
+        );
+        assert_eq!(first[0].to, To::Watcher, "it wasn't told to the watcher");
+        assert_eq!(
+            first[0].text,
+            "Cadence alarm: 6 rounds of the net in a row hadn't ended over 20 min, so no \
+             round watched main past 7ee4bf22c; the last said \"main couldn't be fetched\". \
+             A merge waits for no round, so until one ends nothing tells of a break on main.",
+            "the net's word wasn't told as it said it"
+        );
+        s.now += 600;
+        s.last_card = Some(s.now - 60);
+        assert_eq!(
+            tick(&s, &mut state),
+            [] as [Question; 0],
+            "the same rounds not ending were told again"
+        );
+        let later = s
+            .net_unwatched
+            .as_mut()
+            .expect("the net's word is set above");
+        later.since = 99_900;
+        later.at = 100_500;
+        assert_eq!(
+            tick(&s, &mut state).len(),
+            1,
+            "rounds not ending anew, after one ended, weren't told"
+        );
     }
 
     #[test]

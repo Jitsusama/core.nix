@@ -807,7 +807,8 @@
       "verb": "clear",
       "glyph": "dismiss",
       "act": "ending",
-      "ends": "clear"
+      "ends": "clear",
+      "lasts": true
     },
     {
       "id": "on:waiting:later",
@@ -890,7 +891,8 @@
       "verb": "later",
       "glyph": "queued",
       "act": "ending",
-      "ends": "put off"
+      "ends": "put off",
+      "lasts": true
     },
     {
       "id": "verb:on:layer:release",

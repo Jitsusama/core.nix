@@ -1,6 +1,7 @@
 //! The signal's cases: who leads whom, and what the node's records and
 //! the seats' give a line for, said once. Those of the records copied
-//! from rooms are in copied.rs.
+//! from rooms are in copied.rs, and those of records unread together
+//! in blind.rs.
 
 use std::fs;
 
@@ -202,36 +203,11 @@ fn facts_that_place_nothing_start_an_unsaid_spell_over_and_the_newest_balance_is
 }
 
 #[test]
-fn what_went_unsent_is_not_kept_as_said_and_a_state_unread_is_set_aside() {
-    let before = State::default();
+fn a_state_unread_is_set_aside_and_what_was_kept_is_read_back() {
     let moved = State {
         many_asks: true,
         ..State::default()
     };
-    let line = |text: &str| Line::new("HUBAAA", text.to_owned());
-    let some = to_keep(before.clone(), moved.clone(), 2, vec![line("b")]);
-    assert!(
-        some.many_asks && some.unsent == [line("b")],
-        "a read with a line sent wasn't kept as it moved, with the line unsent: {some:?}"
-    );
-    let none_due = to_keep(before.clone(), moved.clone(), 0, Vec::new());
-    assert!(
-        none_due.many_asks && none_due.unsent.is_empty(),
-        "a read with no line due wasn't kept as it moved: {none_due:?}"
-    );
-    let none_went = to_keep(before.clone(), moved.clone(), 2, vec![line("a"), line("b")]);
-    assert!(
-        !none_went.many_asks && none_went.unsent.is_empty(),
-        "a read whose every line went unsent was kept as said: {none_went:?}"
-    );
-    // Of more unsent than are kept, the newest stay.
-    let many: Vec<Line> = (0..=UNSENT_AT_MOST).map(|n| line(&n.to_string())).collect();
-    let newest = to_keep(before, moved, UNSENT_AT_MOST + 2, many);
-    assert!(
-        newest.unsent.len() == UNSENT_AT_MOST && newest.unsent[0] == line("1"),
-        "the lines longest unsent weren't the ones given up: {:?}",
-        newest.unsent.first()
-    );
     let folder = tempfile::tempdir().expect("a folder");
     let kept_at = folder.path().join(KEPT);
     // Whether a read of what was kept, for a run or for `--show`, gave
@@ -261,37 +237,8 @@ fn what_went_unsent_is_not_kept_as_said_and_a_state_unread_is_set_aside() {
     );
     fs::remove_dir(&kept_at).expect("the folder goes");
     assert!(
-        keep(&kept_at, &some).is_ok()
-            && kept(&kept_at, false)
-                .is_ok_and(|state| state.many_asks && state.unsent == [line("b")]),
-        "what was kept wasn't read back, a line unsent with it"
-    );
-}
-
-// A line the mesh's folder wouldn't take is given back, and one it
-// takes is not: a folder that isn't there takes none.
-#[test]
-fn a_line_the_meshs_folder_wont_take_is_given_back_to_be_tried_again() {
-    let home = tempfile::tempdir().expect("a folder for the mesh");
-    let mesh = Mesh {
-        root: home.path().to_owned(),
-    };
-    let lines = [
-        Line::new("HUBAAA", "one".to_owned()),
-        Line::new("LEAD01", "two".to_owned()),
-    ];
-    assert_eq!(
-        sent(&mesh, &lines),
-        lines,
-        "a line no folder took wasn't given back"
-    );
-    let folder = home.path().join("mesh-workflow/messages");
-    fs::create_dir_all(&folder).expect("the mesh's folder");
-    let unsent = sent(&mesh, &lines);
-    let took = fs::read_dir(&folder).expect("it lists").count();
-    assert!(
-        unsent.is_empty() && took == 2,
-        "a line the folder took was given back, or wasn't laid: {unsent:?}, {took} laid"
+        keep(&kept_at, &moved).is_ok() && kept(&kept_at, false).is_ok_and(|state| state.many_asks),
+        "what was kept wasn't read back"
     );
 }
 
@@ -433,6 +380,68 @@ fn a_queue_at_the_nodes_pace_is_said_as_the_pace_and_a_stale_record_is_unread() 
         Err("it is 20 min old".to_owned()),
         "a record its writer stopped writing was read"
     );
+}
+
+// A time the seats' record gives at or before the epoch's start is no
+// time: a record so timed names no time it was written, and an ask so
+// timed has no age, so neither is past counting nor read as fresh. A
+// record timed well ahead is no fresher: it would read so for as long
+// as its writer had stopped.
+#[test]
+fn a_seats_time_too_far_off_to_count_from_is_no_time() {
+    let scene = Scene::new();
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("seats-status.json");
+    let mut record = seats_record(NOW);
+    record["at"] = json!(i64::MIN);
+    fs::write(&path, record.to_string()).expect("the record written");
+    assert_eq!(
+        seats::record(&path, NOW),
+        Err("it names no time it was written".to_owned()),
+        "a record timed past counting from was read, or said to be an age no record is"
+    );
+    record["at"] = json!(NOW + 1200);
+    fs::write(&path, record.to_string()).expect("the record written");
+    assert_eq!(
+        seats::record(&path, NOW),
+        Err("it says it was written 20 min from now".to_owned()),
+        "a record timed well ahead was read as fresh"
+    );
+    record["at"] = json!(NOW + 600);
+    fs::write(&path, record.to_string()).expect("the record written");
+    assert!(
+        seats::record(&path, NOW).is_ok_and(|asks| asks.is_some()),
+        "a record timed ten minutes ahead, at the bound, was refused"
+    );
+    let far = json!({"asks": [
+        {"id": "HUBAAA-F", "by": "HUBAAA", "asked_at": i64::MIN, "state": "starting"},
+    ]});
+    let due = seats::lines(&scene.look(NOW), &seats::asks(&far), &mut State::default());
+    assert_eq!(
+        due,
+        Vec::new(),
+        "an ask timed past counting from was said as waiting"
+    );
+}
+
+// A spell's kept `since` is whatever the state's file holds. One yet
+// to come, as a clock set back leaves one, or too far off to count
+// from says no minutes: none it could say would be true.
+#[test]
+fn a_spell_kept_since_no_time_that_counts_says_no_minutes() {
+    let scene = Scene::new();
+    let machines = rooms::machines(&balance()).expect("the balance reads");
+    for since in [NOW + 9000, i64::MIN, 0] {
+        let as_kept = json!({"reads": 1, "since": since, "said": false});
+        let spell: rooms::Spell = serde_json::from_value(as_kept).expect("a spell as kept");
+        let mut spells = BTreeMap::from([("room-000001".to_owned(), spell)]);
+        let due = rooms::lines(&scene.look(NOW), &machines, &mut spells, false);
+        let hub = line_to(&due, "HUBAAA");
+        assert!(
+            hub.contains("has read over for 2 reads running (0 min)"),
+            "a spell kept since {since} said minutes that couldn't be true: {hub}"
+        );
+    }
 }
 
 fn unanswered(from: &str, put_to: &[&str], age: i64, text: &str) -> String {

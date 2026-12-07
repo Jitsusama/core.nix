@@ -29,6 +29,11 @@ impl Session {
         self.standing == "moving"
     }
 
+    /// Whether it is parked, and takes no turn wherever it sits.
+    pub fn parked(&self) -> bool {
+        self.standing == "dormant"
+    }
+
     /// The orchestrations it is in, by name alone.
     fn orchestrations(&self) -> impl Iterator<Item = &str> {
         self.networks

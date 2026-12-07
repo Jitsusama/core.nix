@@ -6,7 +6,8 @@
 //! runs its pace test answered `needs` with no, and nothing but the
 //! machine's keeper knew the program was old. So the program knows what
 //! it was built from (`build.rs` names each source file as git does),
-//! and one main holds otherwise says which files and refuses.
+//! and one main holds otherwise says which files, and has main's own built
+//! and asked in its place (`handed.rs`), refusing where that can't be done.
 //!
 //! Only this crate's own files are held: the rules, the lists and what
 //! `ready` refuses live here. The crates it reads (the terminal kit, the
@@ -29,7 +30,7 @@ use crate::{SYSTEM, git};
 const BUILT_FROM: &str = include_str!(concat!(env!("OUT_DIR"), "/built-from.txt"));
 
 /// The crate's folder in the repository.
-const FOLDER: &str = "tools/merge-net/";
+pub(super) const FOLDER: &str = "tools/merge-net/";
 
 /// The files beside `src` the program is built from, as `build.rs` names
 /// them too.

@@ -270,7 +270,11 @@ impl<Out: Write> Window<Out> {
         if let Some(cell) = cells::at(&self.held, &before.address) {
             self.ask_to_open(cell, By::Back);
         } else {
-            let gone = format!("{} is gone", cut(&before.name, NAMED));
+            // What happened leads and the name follows, here and in
+            // each note below that names a cell: a line too narrow
+            // for the whole of a note cuts it from its end, and a
+            // name left alone would read as the cell he had come to.
+            let gone = format!("gone: {}", cut(&before.name, NAMED));
             self.modes.stand(&[&gone]);
         }
     }
@@ -338,7 +342,7 @@ impl<Out: Write> Window<Out> {
                 .iter()
                 .any(|cell| self.passed.contains(&cell.address)) =>
             {
-                let shut = ["no other cell that needs you can be opened"];
+                let shut = ["can't open any other cell that needs you"];
                 self.modes.stand_on_the_counts(&shut);
             }
             None => self.modes.stand_on_the_counts(&["no other cell needs you"]),
@@ -391,7 +395,7 @@ impl<Out: Write> Window<Out> {
                     .stand(&["no word of the cells", "the node isn't answering"]);
             }
             None if self.passed.is_empty() => self.modes.stand(&["no other cell"]),
-            None => self.modes.stand(&["no other cell can be opened"]),
+            None => self.modes.stand(&["can't open any other cell"]),
         }
     }
 
@@ -566,7 +570,7 @@ impl<Out: Write> Window<Out> {
                         // goes before it.
                         let said = failure.json(false);
                         let what = said["what"].as_str().unwrap_or_default();
-                        let short = format!("{} can't be opened", cut(&cell.name, NAMED));
+                        let short = format!("can't open {}", cut(&cell.name, NAMED));
                         let fits = !what.is_empty() && width(what) <= SHORT;
                         let parts: Vec<&str> = [
                             (!fits).then_some(short.as_str()),
@@ -629,7 +633,7 @@ impl<Out: Write> Window<Out> {
             }
             Err(why) => {
                 // In two parts, so a narrow line still says the first.
-                let failed = format!("{} couldn't be joined", cut(&cell.name, NAMED));
+                let failed = format!("couldn't join {}", cut(&cell.name, NAMED));
                 self.modes.stand(&[&failed, &why.to_string()]);
                 self.pass(&cell.address);
             }

@@ -833,6 +833,7 @@ fn gather(
         asleep: watch::asleep::now(),
         budgets: budgets.unwrap_or_default(),
         net_hung: crate::net::hung(&net.join("findings"), now - 3600),
+        net_unwatched: crate::net::unwatched(&net.join("findings"), now - 3600),
         watcher_alive,
         watcher_session,
         watcher_on,

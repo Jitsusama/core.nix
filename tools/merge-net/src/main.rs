@@ -180,7 +180,7 @@ fn watching(
     // What a round found settles beside the rounds after it, so a merge
     // waits behind the round's tests alone. The net ends only once the
     // settler has finished what it was handed.
-    let settler = watch::Settler::new(&world, &state);
+    let settler = watch::Settler::new(&world, &state).trailing(!once);
     let done = AtomicBool::new(false);
     let ended = std::thread::scope(|scope| {
         settler.start(scope);
@@ -211,6 +211,7 @@ fn rounds(
     once: bool,
 ) -> Result<ExitCode, String> {
     loop {
+        let began = state::now();
         let round = watch::round_beside(world, state, start, settler);
         // A round another build replaced runs to its end, and what it
         // settles is the new build's, taken up from what was recorded.
@@ -224,21 +225,9 @@ fn rounds(
             // kit's, so the code is the table's 0 as any other end is.
             return Ok(settler.leave(|| terminal_kit::Exit::Done.end_now()));
         }
-        let rest = match &round {
-            Ok(Round::Passed(_) | Round::Failed(_)) => 0,
-            Ok(Round::Idle) => 60,
-            Ok(Round::Unfinished(head)) => {
-                state.say(&format!(
-                    "{} isn't done: a test wasn't sent, so it runs again",
-                    short(head)
-                ));
-                60
-            }
-            Err(why) => {
-                state.say(why);
-                120
-            }
-        };
+        // A round that didn't end is said, and rounds that go on not
+        // ending are told as main unwatched (`watch/unwatched.rs`).
+        let rest = watch::unended(state, &round, (began, state::now()));
         if once {
             return Ok(if matches!(round, Ok(Round::Passed(_) | Round::Idle)) {
                 ExitCode::SUCCESS
@@ -291,8 +280,7 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
     if let Some(said) = ready::built::older_than(&main) {
-        eprintln!("merge-net: {said}");
-        return Ok(ExitCode::FAILURE);
+        return Ok(ready::handed::on(&commit, &main, &said));
     }
     let holds = |older: &str, newer: &str| {
         Command::new("git")
@@ -470,7 +458,7 @@ impl ready::stale::Asks for Stale<'_> {
         let said = format!(
             "the same change passed at {}, but main has since moved {}; {said}",
             short(self.checked),
-            self.shared.join(", ")
+            ready::plainly(&self.shared.join(", "))
         );
         (sent, said)
     }
@@ -542,8 +530,9 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                 on_main,
             };
             match ready::overlap::weighs_here(&here) {
-                Ok(named) => {
-                    let said = ready::overlap::said(&stands, &checked, &shared, named.len());
+                Ok((named, added)) => {
+                    let built = (named.len(), added);
+                    let said = ready::overlap::said(&stands, &checked, &shared, built);
                     return Ok(may_merge_with(commit, main, &passes, &files, &named, &said));
                 }
                 Err(why) if why.ends_the_ask() => return Ok(ExitCode::FAILURE),
