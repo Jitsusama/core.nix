@@ -251,9 +251,11 @@ clean tree can't widen it for itself, and `merge-net needs` says why a
 lock it keeps runs first. A
 change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
-asked before a head merges, refuses one that doesn't sit on origin's main
-as it is now, or at which no `changed-checks` run that built what it named
-passed, from nix-offload's record of what passed at each commit. It
+asked before a head merges, refuses one at which no `changed-checks` run
+that built what it named passed, from nix-offload's record of what passed
+at each commit. A head behind origin's main merges as it stands where
+main has moved none of its files since, and one whose files main has
+moved takes main in and is gated again. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and
