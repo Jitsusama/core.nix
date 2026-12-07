@@ -40,10 +40,15 @@
 //! holds what the pass built, so a check main's moves left alone builds
 //! nothing. One they reach is built, a package or a machine's
 //! evaluation among them, which the list above never holds, and can
-//! take minutes. A build stopped at its limit keeps each check it
-//! finished, and asking again goes on from there; one check that
-//! alone outlasts the limit never ends here, and its refusal says the
-//! other way: a head that takes main in is gated where a gate builds.
+//! take minutes. The build's limit grows with what it is asked for:
+//! on 7 December a change to a crate nearly every other reads had 387
+//! checks named, the fifteen minutes a handful needs stopped it three
+//! times in an hour, and each stop cost its writer a gate at a head
+//! that took main in, while main moved again. A build stopped at its
+//! limit keeps each check it finished, and asking again goes on from
+//! there while main stands; one check that alone outlasts the limit
+//! never ends here, and its refusal says the other way: a head that
+//! takes main in is gated where a gate builds.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -69,10 +74,30 @@ const MADE: [(&str, &str); 6] = [
 /// How many of a failed build's last lines are said.
 const SAID: usize = 15;
 
-/// How long the build may take, in seconds, before it is stopped: the
-/// checks take seconds, and code-health built first takes minutes, so
-/// one past fifteen waits on something that isn't coming.
-const WITHIN: &str = "900";
+/// How long a build may take at the least, in seconds, before it is
+/// stopped: the checks that judge the whole tree take seconds, and
+/// code-health built first takes minutes, so one of those alone past
+/// fifteen waits on something that isn't coming.
+const AT_LEAST: u64 = 900;
+
+/// The seconds a build is allowed for each check it is asked for: on
+/// 7 December a gate's builds of 27 checks took 185 and 235 s, each
+/// with its crate compiled first, so under seven and under nine
+/// seconds a check.
+const EACH: u64 = 9;
+
+/// How long a build may take at the most, in seconds: past an hour a
+/// gate at a head that took main in is done sooner.
+const AT_MOST: u64 = 3600;
+
+/// How long a build of `checks` checks may take, in seconds, before it
+/// is stopped.
+fn within(checks: usize) -> u64 {
+    u64::try_from(checks)
+        .unwrap_or(u64::MAX)
+        .saturating_mul(EACH)
+        .clamp(AT_LEAST, AT_MOST)
+}
 
 /// How `timeout` ends when it stopped what it ran, and when it had to
 /// kill it ten seconds on.
@@ -136,12 +161,12 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
     })
 }
 
-/// Nix, stopped where it isn't done `WITHIN` and killed ten seconds on
-/// where it doesn't stop. In the foreground: left to itself `timeout`
-/// takes what it runs into a group of its own, so a Ctrl-C at ready's
-/// terminal never reached nix, and the build ran on unseen.
-fn bounded() -> Command {
-    stopped_within(WITHIN)
+/// Nix, stopped where it isn't done within `seconds` and killed ten
+/// seconds on where it doesn't stop. In the foreground: left to itself
+/// `timeout` takes what it runs into a group of its own, so a Ctrl-C at
+/// ready's terminal never reached nix, and the build ran on unseen.
+fn bounded(seconds: u64) -> Command {
+    stopped_within(&seconds.to_string())
 }
 
 /// Nix, stopped where it isn't done within `seconds`, as `bounded` is.
@@ -380,13 +405,26 @@ fn build_args(top: &str, lands: &str, checks: &[&str]) -> Vec<String> {
 /// Makes the command that runs nix, before what nix is given.
 pub(super) type Nix<'a> = &'a dyn Fn() -> Command;
 
+/// Makes the command that runs nix for a build, told how many seconds
+/// the build may take.
+type Bounded<'a> = &'a dyn Fn(u64) -> Command;
+
 /// Build `checks` at `lands` with `nix`, giving the last lines of what
-/// it said where it fails. A check the flake at `lands` doesn't have is
-/// said and left out, and the rest built again.
-fn built(nix: Nix, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
+/// it said where it fails, each run allowed what its count of checks
+/// needs. A check the flake at `lands` doesn't have is said and left
+/// out, and the rest built again.
+fn built(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
     let mut checks = checks.to_vec();
     while !checks.is_empty() {
-        let mut nix = nix();
+        // Said here, where the limit is handed over, so the line and
+        // the stop can't name two limits.
+        let seconds = within(checks.len());
+        eprintln!(
+            "merge-net: nix builds {} of them, stopped where it isn't done within {seconds} \
+             seconds",
+            checks.len()
+        );
+        let mut nix = nix(seconds);
         let ran = nix
             .args(build_args(top, lands, &checks))
             .output()
@@ -413,7 +451,7 @@ fn built(nix: Nix, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuil
             !lacked
         });
         if checks.len() == had {
-            return Err(failed(&ran, &said));
+            return Err(failed(&ran, &said, seconds));
         }
     }
     Ok(())
@@ -433,10 +471,11 @@ fn lacks(said: &str, check: &str) -> bool {
     })
 }
 
-/// How a build that `ran` and said `said` failed: how it ended, and its
-/// last lines, each mark a terminal obeys a space: the tree's text
-/// writes a check's log, and the refusal goes to whoever asked.
-fn failed(ran: &Output, said: &str) -> Unbuilt {
+/// How a build that `ran` under a limit of `seconds` and said `said`
+/// failed: how it ended, and its last lines, each mark a terminal obeys
+/// a space: the tree's text writes a check's log, and the refusal goes
+/// to whoever asked.
+fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
     let lines: Vec<String> = said
         .lines()
         .map(|line| {
@@ -448,7 +487,7 @@ fn failed(ran: &Output, said: &str) -> Unbuilt {
     let (ended, how) = match ran.status.code() {
         Some(code) if STOPPED.contains(&code) => (
             Ended::Stopped,
-            format!("stopped, not done within {WITHIN} seconds"),
+            format!("stopped, not done within {seconds} seconds"),
         ),
         Some(code) if UNRUN.contains(&code) => (Ended::Unrun, ran.status.to_string()),
         Some(_) => (Ended::Itself, ran.status.to_string()),

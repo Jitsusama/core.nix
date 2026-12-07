@@ -311,7 +311,8 @@ each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
-where it doesn't, each run of nix stopped at fifteen minutes; a machine that
+where it doesn't, each run of nix stopped at fifteen minutes, or at nine
+seconds for each check it builds where that is longer, up to an hour; a machine that
 isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check
@@ -597,7 +598,12 @@ A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A search with no room asks there, not in the round, whether main's
+again. A test whose newest pass took twenty minutes or more runs behind its
+round the same way: the round ends on its other tests and says which go on
+behind it, and what such a test comes to is settled as the round's own are, a
+failure by a search and a flake by a list handed on in its place. Up to three
+such tests run at once, over the count a round runs at.
+A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
 it mid-round loses every run in flight; once its new build is installed, it
 starts no more runs and ends when those under way have, and the new build
