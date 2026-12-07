@@ -19337,6 +19337,57 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_refusal_of_a_session_the_link_kept_is_said_again_once_it_ends() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let said = opens_saying("kestrel", vec![present("kest01")]);
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        let refused = "refused kest01 from kestrel";
+        assert_eq!(said_times(refused), 0, "kept, with nothing to say");
+
+        // The session comes to live here, so kestrel's word of it is
+        // kestrel's to say no longer.
+        skiff.start_here("kest01", json!({"session": "kest01"}), true);
+        let titled = |title: &str| Frame::Presence {
+            session: "kest01".to_owned(),
+            body: json!({"session": "kest01", "title": title}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[titled("one"), titled("two"), present("kest02")],
+        )
+        .await;
+        until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
+        assert_eq!(
+            said_times(refused),
+            1,
+            "refused, and said once however often it is said: {:?}",
+            crate::lines::said()
+        );
+
+        let ended = Frame::Ended {
+            session: "kest01".to_owned(),
+        };
+        says(
+            &mut far_writing,
+            &[ended, titled("three"), present("kest03")],
+        )
+        .await;
+        until(&skiff, |store| lives_on(store, "kest03", "kestrel")).await;
+        assert_eq!(
+            said_times(refused),
+            2,
+            "the end of one this link kept is its to forget by: {:?}",
+            crate::lines::said()
+        );
+    }
+
     // Held back behind tern's own word, kestrel's stub of tern's session
     // is the one way left to it once tern's word is let go: it lands
     // then, and nothing was said of its wait.
