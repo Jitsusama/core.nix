@@ -184,6 +184,9 @@ fn linked_as(home: &Path, machine: &str, told: &[(&str, &str)]) -> Far {
     made(&home.join("r"), &socket, PATIENCE);
     let mut end = Running(
         mycelium(home, &["ssh", "--from", machine])
+            // Whatever runs the tests may say it; a link here says
+            // only what it is `told`.
+            .env_remove("MYCELIUM_FROM_A_WAY")
             .envs(told.iter().copied())
             .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
             .stdin(Stdio::piped())
@@ -403,6 +406,12 @@ fn a_link_let_in_by_a_key_a_way_pinned_says_it_asks_nothing_of_how_a_take_went()
         ("tern", None, false),
         ("wren", Some("1"), true),
         ("osprey", Some("true"), true),
+        // Council 000169: nor is the word read for its sense, as one
+        // that takes `1` and `true` alone would pass the two above.
+        ("heron", Some("0"), true),
+        ("egret", Some("false"), true),
+        ("plover", Some("no"), true),
+        ("dunlin", Some(" "), true),
         ("skiff", Some(""), false),
     ] {
         let told: Vec<(&str, &str)> = word

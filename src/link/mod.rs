@@ -13515,7 +13515,7 @@ mod tests {
 
     use super::*;
     use crate::declared::Kind;
-    use crate::link::membership::{Proven, Realm, VERSION};
+    use crate::link::membership::{FromAWay, Proven, Realm, VERSION};
     use crate::steer;
     use crate::store::memory::Memory;
     use crate::wire::By;
@@ -24285,6 +24285,9 @@ mod tests {
         /// kestrel over a link its key proved, not saying it made
         /// skiff, which keeps no record of its maker.
         Unkept,
+        /// kestrel as `Maker`, the key that let its link in pinned to
+        /// its name from a way passed on to skiff, not by a hand.
+        WayPinned,
     }
 
     /// Skiff, a room kestrel made that keeps what it keeps in `kept`,
@@ -24322,6 +24325,15 @@ mod tests {
                 Carrier::Line => {
                     let end = dialled_by_a_line(end);
                     run(store, &member("skiff"), end, shares, starting).await
+                }
+                Carrier::WayPinned => {
+                    // As the line of a file of keys written from a
+                    // way has its link served.
+                    let keyed = FromAWay(Proven {
+                        by: member("skiff"),
+                        far: far.to_owned(),
+                    });
+                    run(store, &keyed, end, shares, starting).await
                 }
                 _ => {
                     let keyed = Proven {
@@ -52323,6 +52335,37 @@ mod tests {
                 "{carrier:?}: asked of the end a pinned key proved"
             );
         }
+    }
+
+    // Council 000169, 7 December 2026: the refusal over a key a way
+    // pinned was tried nowhere, only the line its end says as it
+    // opens, so the hold could be dropped and every test stay green.
+    // Over such a link the ask never crosses, whatever the record of
+    // skiff's maker names, and its asker is told the way is the word
+    // of whichever machine passed it on.
+    #[tokio::test]
+    async fn how_a_take_went_is_asked_of_no_end_whose_key_a_way_pinned() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = Starting {
+            asking: Some(Asking::Dialled),
+            ..steering(&kept)
+        };
+        let mut answers = handing_node(&starting.node, "{\"ask\":7,\"asked\":\"Stood\"}");
+        let (mut lines, mut far) = skiff_opened_by(Carrier::WayPinned, &kept, starting).await;
+        let heard = tokio::time::timeout(PATIENCE, answers.recv()).await;
+        let lacking = "the key that let kestrel's link in was pinned to that name from a way \
+                       passed on to skiff, which is the word of whichever machine passed it on";
+        assert_eq!(
+            heard.expect("its node is answered"),
+            Some(json!({"ask": 7, "reply": unheld("kestrel", lacking)})),
+            "its asker is told what the link lacks"
+        );
+        assert!(
+            !asked_how_before_it_answered(&mut lines, &mut far).await,
+            "nothing is asked of an end whose key a way pinned"
+        );
     }
 
     /// What skiff answers its asker where nothing held `other` to its

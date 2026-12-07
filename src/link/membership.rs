@@ -585,6 +585,66 @@ impl<M: Membership> Membership for FromAWay<M> {
 mod tests {
     use super::*;
 
+    // Council 000169, 7 December 2026: nothing held what a way's pin
+    // keeps of the membership it marks. It says a way pinned the key
+    // and is otherwise that membership: its hello, whom it admits,
+    // that a key proved the far end, and whether it is withdrawn.
+    #[test]
+    fn a_key_a_way_pinned_is_its_membership_in_all_but_what_pinned_it() {
+        let proven = Proven {
+            by: realm("work", "skiff"),
+            far: "kestrel".to_owned(),
+        };
+        let marked = FromAWay(proven.clone());
+        assert_eq!(proven.pinned(), Pinned::ByAHand, "a key is a hand's unsaid");
+        assert_eq!(
+            marked.pinned(),
+            Pinned::FromAWay,
+            "and a way's where marked"
+        );
+        assert_eq!(marked.hello(), proven.hello(), "it says the same hello");
+        assert!(marked.proves(), "a key proved its far end all the same");
+        for far in ["kestrel", "tern"] {
+            let hello = realm("work", far).hello();
+            assert_eq!(
+                marked.admit(&hello),
+                proven.admit(&hello),
+                "{far}: it admits whom its membership does"
+            );
+        }
+        assert_eq!(
+            marked.withdrawn(),
+            proven.withdrawn(),
+            "and is withdrawn as it is"
+        );
+        // Council 000172 (F4, F9): neither of those can be withdrawn,
+        // so one that can is asked too.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::now();
+        let holds = || HeldOff(dir.path().to_owned());
+        let held = || Holding::new(realm("work", "skiff"), holds());
+        let (plain, marked) = (held(), FromAWay(held()));
+        let kestrel = realm("work", "kestrel").hello();
+        assert_eq!(
+            (plain.admit(&kestrel), marked.admit(&kestrel)),
+            (Ok(()), Ok(())),
+            "each admits kestrel while nothing holds it off"
+        );
+        holds()
+            .hold("kestrel", 10, now)
+            .expect("kestrel is held off");
+        assert!(plain.withdrawn().is_some(), "a hold withdraws its link");
+        assert_eq!(
+            marked.withdrawn(),
+            plain.withdrawn(),
+            "and a way's pin over it is withdrawn as it is"
+        );
+        assert!(
+            !FromAWay(realm("work", "skiff")).proves(),
+            "it proves nothing its membership doesn't"
+        );
+    }
+
     #[test]
     fn a_proven_end_is_admitted_only_as_the_machine_its_key_is() {
         let proven = Proven {

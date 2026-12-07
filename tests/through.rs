@@ -242,6 +242,8 @@ fn mycelium(dir: &Path, socket: &Path) -> Command {
         .env_remove("MYCELIUM_REALM")
         .env_remove("MYCELIUM_GONE")
         .env_remove("MYCELIUM_REACHED")
+        // Set at all, every key here would be a way's.
+        .env_remove("MYCELIUM_FROM_A_WAY")
         .stdin(Stdio::null());
     command
 }
