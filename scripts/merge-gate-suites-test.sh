@@ -218,6 +218,24 @@ if ((code != 1)); then
   echo "FAIL a tip refused for its tests ends 1, not ${code}" >&2
   failed=1
 fi
+# And says what to land once they pass.
+expect refuses "${share_tip}" "once they pass there, land ${share_tip} again" \
+  "and the refusal says what to land once they pass"
+# The tests are said first, before the checks every merge waits for
+# are kept at the tip, so they are built beside those and not after.
+unkept "${share_tip}"
+expect refuses "${share_tip}" "${owed}, ${share:0:12}" \
+  "a tip with nothing kept is told of the tests it owes"
+expect refuses "${share_tip}" "says these passed at ${share_tip:0:12}" \
+  "and of the checks every merge waits for"
+pass "${share_tip}"
+# A check of that name built from a flake in a folder of the head's
+# is no pass of the tests: the head's root names them.
+printf '{"check":"checks.x86_64-linux.%s","dir":"beside"}\n' "${suite}" \
+  >> "${MERGE_GATE_PASSED}/${share}"
+expect refuses "${share_tip}" "${owed}, ${share:0:12}" \
+  "tests kept as built from a flake in a folder of the head are none"
+unkept "${share}"
 # Tests kept at another commit answer nothing: at main, or at a head
 # laid beside that changes nothing there.
 tested "${main}"
@@ -236,10 +254,10 @@ unkept "${share}" "${second}"
 pass "${two_tip}"
 expect refuses "${two_tip}" "${owed}, ${share:0:12}, nor at ${second:0:12}" \
   "of two heads that change src/share and lack the tests, both are named"
-each="mycelium/${share} checks.x86_64-linux.${suite}; and nix-offload there"
+each="mycelium/${share} checks.x86_64-linux.${suite} && nix-offload there"
 each+=" github:Jitsusama/mycelium/${second} checks.x86_64-linux.${suite}"
 expect refuses "${two_tip}" "${each}" \
-  "and the command that builds them at each"
+  "and the command that builds them at each, as a shell runs it"
 tested "${share}"
 expect refuses "${two_tip}" "${owed}, ${second:0:12}:" \
   "of two heads that change src/share, the one lacking the tests alone is named"
@@ -274,6 +292,9 @@ done
 pass "${share}"
 expect refuses "${share}" "${owed}, ${share:0:12}" \
   "a plain head on main that changes src/share owes the tests at itself"
+expect refuses "${share}" \
+  "${share:0:12}, the tip itself, which isn't a line of merges" \
+  "and is told that it is no line of merges, so no head's pass is looked for"
 tested "${share}"
 expect merges "${share}" "${yes}" \
   "and merges once they are kept there"
@@ -319,13 +340,22 @@ pass "${marked}"
 expect refuses "${marked}" "${owed}, ${marked:0:12}" \
   "a merge holding the marks of its clash owes the tests at itself"
 git push -q -f origin "${main}:main"
-# A tip made again whose head lacks the tests carries no pass: the
-# gate ends 3, as where checks built would answer, and names the head.
+# A tip made again whose head lacks the tests carries no pass, and
+# ends 1: on 3 the train sends its writer to build the checks at the
+# tip, which answer nothing here. The gate names the head, and the
+# tip that passed as the one to land again.
 git push -q origin "${onward}:main"
 unkept "${share}" "${share_tip}" "${main}"
 pass "${share_tip}"
-remade "ends 3" "${share_tip}" "${again}" "${owed}, ${share:0:12}" \
+remade "ends 1" "${share_tip}" "${again}" "${owed}, ${share:0:12}" \
   "a tip made again whose head lacks the tests carries no pass"
+remade "ends 1" "${share_tip}" "${again}" "once they pass there, land ${share_tip} again" \
+  "and is told to land the tip that passed once they do"
+# Where its pass doesn't carry either it ends 3, having said the
+# tests first.
+unkept "${share_tip}"
+remade "ends 3" "${share_tip}" "${again}" "${owed}, ${share:0:12}" \
+  "a tip made again that lacks its pass and the tests is told of the tests too"
 git push -q -f origin "${main}:main"
 # A git that can't say whether the tip changes the folder has said
 # neither yes nor no, so the gate judges nothing.
@@ -344,5 +374,38 @@ pass "${other_tip}"
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${other_tip}" \
   "git couldn't say whether ${other_tip:0:12} changes src/share" \
   "a git that fails asked what a tip changes is no yes and no refusal"
+# Nor has a git that fails as the tip's line of merges is read said
+# that the tip is no such line: the gate judges nothing, where it
+# once refused the tip and named it as the commit to build at.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" merge-tree "* ]] &&
+  [[ -z \${FAIL_ONTO:-} || " \$* " == *" \${FAIL_ONTO} "* ]]; then
+  echo "fatal: the objects can't be written" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+unkept "${share}"
+pass "${share_tip}"
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${share_tip}" \
+  "git couldn't read the line of merges ${share_tip:0:12} is" \
+  "a git that fails reading a tip's line of merges is no yes and no refusal"
+git push -q origin "${onward}:main"
+pass "${other_tip}"
+other_again=$(laid "${onward}" "${other}")
+# Whichever line it fails on: the tip that passed, laid onto the main
+# it was made on, or the tip made again on main as it is.
+for onto in "${main}" "${onward}"; do
+  code=0
+  said=$(PATH="${work}/failing-git:${PATH}" FAIL_ONTO=${onto} bash "${gate}" --remade \
+    "${other_tip}" "${other_again}" 2>&1) || code=$?
+  if ((code != 4)) || [[ ${said} != *"git couldn't read the line of merges"* ]]; then
+    echo "FAIL a git that fails reading a line onto ${onto:0:12}, of a tip made" \
+      "again, is no refusal: it ends ${code}, saying: ${said}" >&2
+    failed=1
+  fi
+done
+git push -q -f origin "${main}:main"
 
 finish
