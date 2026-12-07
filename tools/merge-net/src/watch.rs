@@ -8016,31 +8016,42 @@ mod tests {
     }
 
     #[test]
-    fn a_run_asked_again_that_no_builder_takes_says_its_hold_stands() {
+    fn a_run_asked_again_that_neither_passes_nor_fails_says_its_hold_stands() {
         // The ask is made once: a run that came to nothing left the
         // hold as it was, and nothing said so.
-        let state = state("owed-leaves-unsent");
-        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
-        state.set_hold(&hold).unwrap();
-        let world = Stand {
-            head: "k".into(),
-            merges: names("m k"),
-            ..Stand::default()
-        }
-        .exits("k", "vm-a", &[UNSENT; SENDS as usize]);
-        asked_again(&world, &state);
-        assert!(
-            state.hold().is_some(),
-            "a run no builder took cleared the hold"
-        );
-        assert!(
-            said(&state).contains(
-                "vm-a's run at k came to neither a pass nor a failure, as no builder took it, \
-                 so its hold stands as it was"
+        let ends: [(&str, &[i32], &str); 3] = [
+            ("unsent", &[UNSENT; SENDS as usize], "no builder took it"),
+            (
+                "stalled",
+                &[STALL, STALL],
+                "it was stopped twice before it ended",
             ),
-            "a run that came to nothing left the hold with no word: {}",
-            said(&state)
-        );
+            ("flaky", &[1, 0], "it failed there and then passed"),
+        ];
+        for (name, exits, how) in ends {
+            let state = state(&format!("owed-leaves-{name}"));
+            let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+            state.set_hold(&hold).unwrap();
+            let world = Stand {
+                head: "k".into(),
+                merges: names("m k"),
+                ..Stand::default()
+            }
+            .exits("k", "vm-a", exits);
+            asked_again(&world, &state);
+            assert!(
+                state.hold().is_some(),
+                "a run that ended {name} cleared the hold"
+            );
+            assert!(
+                said(&state).contains(&format!(
+                    "vm-a's run at k came to neither a pass nor a failure, as {how}, so its \
+                     hold stands as it was"
+                )),
+                "a run that ended {name} left the hold with no word of how: {}",
+                said(&state)
+            );
+        }
     }
 
     /// What the net says of `state`'s hold on vm-a once the failure at
@@ -8076,6 +8087,24 @@ mod tests {
         assert!(
             said.contains("vm-a runs at main's newest head, k,"),
             "a hold wasn't asked of again though main's head was known: {said}"
+        );
+
+        // A remote that answers isn't asked either: each ask of it
+        // takes a head from those it has to give, and gives another.
+        let (state, world) = owed_unplaced("owed-leaves-no-ask");
+        let world = Stand {
+            newest: Mutex::new(names("x k")),
+            ..world
+        };
+        let said = said_once_given_up(&world, &state, |_| ());
+        assert!(
+            said.contains("vm-a runs at main's newest head, k,"),
+            "a hold was asked of again at a head the remote gave: {said}"
+        );
+        assert_eq!(
+            *world.newest.lock().unwrap(),
+            names("x k"),
+            "the remote was asked for main's head inside the hold's write"
         );
     }
 
