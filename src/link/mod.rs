@@ -10958,9 +10958,11 @@ impl<S: Store> End<S> {
     /// at each use and never kept across a wait, so what was built of
     /// it is the one every link on this thread shares
     /// ([`usable::known`]). What comes of it is kept across waits: a
-    /// batch of messages is judged by the one its first message took,
-    /// held across each send, so a far end that reads slowly is judged
-    /// for the rest of its batch by where sessions lived then.
+    /// batch of messages is judged by the one the first of them to be
+    /// judged took, held across each send, so a far end that reads
+    /// slowly is judged for the rest of its batch by where sessions
+    /// lived then. That costs delay and loses nothing: what is held
+    /// back by it is judged again at the next catch-up.
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());
@@ -16117,6 +16119,60 @@ mod tests {
         );
     }
 
+    /// What the far end of one of skiff's links holds: the link's task,
+    /// the lines it hears and where it writes.
+    type FarEnd = (
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    );
+
+    /// Links `skiff` to each of `machines`, each far end having heard
+    /// of the session `first`.
+    async fn linked_to_each(
+        skiff: &store::folders::Folders,
+        machines: &[&str],
+        first: &str,
+    ) -> Vec<FarEnd> {
+        let mut ends = Vec::new();
+        for machine in machines {
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            let store = skiff.clone();
+            let end = tokio::spawn(async move {
+                run(
+                    store,
+                    &realm("skiff"),
+                    connection(reading, writing),
+                    None,
+                    None,
+                )
+                .await
+            });
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            says(&mut far_writing, &opening(machine)).await;
+            let mut lines = BufReader::new(far_reading).lines();
+            heard_until(&mut lines, |frame| presence_of(frame, first)).await;
+            ends.push((end, lines, far_writing));
+        }
+        ends
+    }
+
+    /// Writes `session`, reached by `address`, into the folder
+    /// `presence`: living, as this test's own process owns it, and
+    /// whole, as a session writes its own.
+    fn lives_here(presence: &std::path::Path, session: &str, address: &str) {
+        let body = json!({
+            "session": session,
+            "addresses": [address],
+            "owner": {"pid": std::process::id(), "bootId": store::folders::boot_id()},
+        });
+        let staged = presence.join(format!(".{session}.tmp"));
+        std::fs::write(&staged, body.to_string()).expect("written");
+        std::fs::rename(&staged, presence.join(format!("{session}.json")))
+            .expect("renamed into place");
+    }
+
     /// Has the far end that writes over `far` send `session`, one of its
     /// own reached by `address`, and waits until `skiff` keeps it.
     async fn sends_its_own(
@@ -16159,56 +16215,24 @@ mod tests {
             store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
                 .expect("the folders open");
         let presence = dir.path().join("mesh/presence");
-        // Living, as this test's own process owns it, written whole as a
-        // session writes its own.
-        let write = |session: &str, address: &str| {
-            let body = json!({
-                "session": session,
-                "addresses": [address],
-                "owner": {"pid": std::process::id(), "bootId": store::folders::boot_id()},
-            });
-            let staged = presence.join(format!(".{session}.tmp"));
-            std::fs::write(&staged, body.to_string()).expect("written");
-            std::fs::rename(&staged, presence.join(format!("{session}.json")))
-                .expect("renamed into place");
-        };
+        let write = |session: &str, address: &str| lives_here(&presence, session, address);
         let said = |id: &str, to: &str| {
             let body = json!({"id": id, "from": "FIRST1", "to": [to], "text": "words"});
             skiff.put_message(id, &body).expect("the message kept");
         };
         let message_of = |frame: &Frame, id: &str| matches!(frame, Frame::Message { id: heard, .. } if heard == id);
         write("s-first", "FIRST1");
-        let mut ends = Vec::new();
-        for machine in FAR {
-            let (near, far) = tokio::io::duplex(1 << 16);
-            let (reading, writing) = tokio::io::split(near);
-            let store = skiff.clone();
-            let end = tokio::spawn(async move {
-                run(
-                    store,
-                    &realm("skiff"),
-                    connection(reading, writing),
-                    None,
-                    None,
-                )
-                .await
-            });
-            let (far_reading, mut far_writing) = tokio::io::split(far);
-            says(&mut far_writing, &opening(machine)).await;
-            let mut lines = BufReader::new(far_reading).lines();
-            heard_until(&mut lines, |frame| presence_of(frame, "s-first")).await;
-            ends.push((end, lines, far_writing));
-        }
-        // Kestrel sends a session of its own, which only its link holds
-        // as its far end's.
-        sends_its_own(&skiff, &mut ends[0].2, "k-1", "KESTR1").await;
+        let mut ends = linked_to_each(&skiff, &FAR, "s-first").await;
         let (unknown, known) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         let last = recent(0, "FIRST1", 3);
-        // No link has worked out where sessions live yet, as one does
-        // so only to judge a message and skiff holds none: so the
-        // first to judge the one below builds, and the count is one
-        // at least.
-        built::taken("lives");
+        // A link works out where sessions live only to judge a message,
+        // and skiff holds none yet: so the first to judge the one below
+        // builds, and the count is one at least.
+        assert_eq!(
+            built::taken("lives"),
+            0,
+            "no link works out where sessions live before it judges a message"
+        );
         let listed = skiff.presence_listings();
         // For a peer known nowhere, which a link no worker's carries on.
         said(&unknown, "@NEWONE");
@@ -16253,18 +16277,40 @@ mod tests {
         for (_, lines, _) in &mut ends {
             heard_until(lines, |frame| message_of(frame, &after)).await;
         }
-        // One for the session kestrel sent goes to kestrel alone: each
-        // link judges by what its own far end sent, out of the one
-        // built for them all.
-        let (own, flush) = (recent(0, "FIRST1", 5), recent(0, "FIRST1", 6));
+    }
+
+    // The test of many links building once ended by holding this, under
+    // a name that said nothing of it, and leaned on a folder's watch
+    // telling two messages in the order they were kept. What is built
+    // once for every link on a thread is still judged by each link's
+    // own far end: a message for a session kestrel sent goes to kestrel
+    // alone.
+    #[tokio::test]
+    async fn a_message_for_a_session_a_far_end_sent_goes_over_its_link_alone() {
+        const FAR: [&str; 3] = ["kestrel", "osprey", "tern"];
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let said = |id: &str, to: &str| {
+            let body = json!({"id": id, "from": "FIRST1", "to": [to], "text": "words"});
+            skiff.put_message(id, &body).expect("the message kept");
+        };
+        let message_of = |frame: &Frame, id: &str| matches!(frame, Frame::Message { id: heard, .. } if heard == id);
+        lives_here(&dir.path().join("mesh/presence"), "s-first", "FIRST1");
+        let mut ends = linked_to_each(&skiff, &FAR, "s-first").await;
+        sends_its_own(&skiff, &mut ends[0].2, "k-1", "KESTR1").await;
+        let (own, flush) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         said(&own, "@KESTR1");
+        // Heard over kestrel's link before the next is kept, so the
+        // order a watch tells them in decides nothing.
+        heard_until(&mut ends[0].1, |frame| message_of(frame, &own)).await;
         said(&flush, "#quest/any");
         for ((_, lines, _), machine) in ends.iter_mut().zip(FAR) {
             let heard = heard_until(lines, |frame| message_of(frame, &flush)).await;
-            assert_eq!(
-                heard.iter().any(|frame| message_of(frame, &own)),
-                machine == "kestrel",
-                "a message for a session kestrel sent, over the link to {machine}"
+            assert!(
+                !heard.iter().any(|frame| message_of(frame, &own)),
+                "a message for a session kestrel sent went over the link to {machine}"
             );
         }
     }

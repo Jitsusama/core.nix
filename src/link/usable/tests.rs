@@ -484,6 +484,20 @@ fn what_a_reading_holds_is_built_once_while_it_would_be_built_the_same() {
 }
 
 #[test]
+fn a_build_made_past_what_is_kept_is_counted_too() {
+    // Proves the count is of builds, wherever one is made: every
+    // other test builds by asking for the one kept, where a build and
+    // a miss are one event, so a count put back beside the miss
+    // passed them all.
+    let built = || crate::link::built::taken("lives");
+    built();
+    let osprey = presence("osprey-1", Some("osprey"), json!({"addresses": ["16V6F4"]}));
+    let lives = Lives::among(Arc::new(Known::of(&[osprey], NOW)), "osprey", false);
+    assert_eq!(built(), 1, "a build no memo was asked for is counted");
+    assert!(lives.use_for(&json!({"to": ["@16V6F4"]}), |_| None));
+}
+
+#[test]
 fn each_session_a_machine_sent_is_one_its_link_holds() {
     // Proves a machine's later sessions are held as its own beside
     // its first: every case before gave a machine one presence, so
@@ -522,6 +536,12 @@ fn what_was_built_stands_until_the_first_of_several_machines_counts_no_more() {
         let lives = Lives::among(known(reading, now), "kestrel", false);
         lives.use_for(&json!({"to": [to]}), |_| None)
     };
+    // Over a worker's link to osprey, which is sent a message for a
+    // peer only where the peer lives there.
+    let to_its_own = |reading: &Reading, now: i64| {
+        let lives = Lives::among(known(reading, now), "osprey", true);
+        lives.use_for(&json!({"to": ["@16V6F4"]}), |_| None)
+    };
     for presences in [vec![osprey.clone(), tern.clone()], vec![tern, osprey]] {
         let reading = Reading::new(presences);
         let built = || crate::link::built::taken("lives");
@@ -530,10 +550,18 @@ fn what_was_built_stands_until_the_first_of_several_machines_counts_no_more() {
             !goes(&reading, "@16V6F4", NOW) && !goes(&reading, "@KP0L6A", NOW + 4_999),
             "each lives where its machine was, while that still counts"
         );
+        assert!(
+            to_its_own(&reading, NOW + 4_999),
+            "and its machine's link holds it as that machine's own"
+        );
         assert_eq!(built(), 1, "built the once until then");
         assert!(
             goes(&reading, "@16V6F4", NOW + 5_000),
             "the first to count no more is known nowhere from that moment"
+        );
+        assert!(
+            !to_its_own(&reading, NOW + 5_000),
+            "and its machine's link holds it as that machine's no more"
         );
         assert!(
             !goes(&reading, "@KP0L6A", NOW + 8_999),
