@@ -6601,9 +6601,12 @@ so the node tells whoever ordered it, as a finding from
 and, where the session that asked goes by another as it is told, at
 that one too. The first is proved, by the quests' record and the
 mesh's groups; the second is the session's own word, the address its
-presence lists first, so the node tells it only where no other session
-it knows of, on this machine or another, goes by that address or
-lists it, and otherwise tells the first alone. It says the step that
+presence lists first, so the node tells it only where that presence
+doesn't list the first too, and no other session it knows of, on this
+machine or another, that runs, waits parked or is out of reach goes
+by that address or lists it. Otherwise it tells the first alone, and
+where another session kept it from the second, its log says that
+address and whose it is too. It says the step that
 failed with that step's own `said`,
 or that it went through, with how many sessions started and which were
 passed over. A step's `said` may quote a session's own words, as a
