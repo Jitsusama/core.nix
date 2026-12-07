@@ -872,7 +872,8 @@ fn answered(
         if moved && awaited {
             hands.wait_afresh();
         }
-        if let Some(owed) = crossed.last.filter(|_| say) {
+        // Nor is it said to be waited for, where no start waits.
+        if let Some(owed) = crossed.last.filter(|_| say && awaited) {
             waiting(format!(
                 "{} still to reach {to}, which a session started there may wait for",
                 owed_said(quest, owed)
@@ -988,8 +989,9 @@ impl Crossed {
     /// for further; a count that only rose or fell back says nothing,
     /// so files changing here and never crossing hold no wait open.
     /// Each is real movement, of which a quest at rest has only so
-    /// much; one whose files keep changing and crossing is bounded by
-    /// the hands' own longest wait.
+    /// much, a file asked from its start over and over beginning again
+    /// only so often; one whose files keep changing and crossing is
+    /// bounded by the hands' own longest wait.
     /// What is owed is said at its first sight, and then once it has
     /// moved, no more often than every [`OWED_SAID_EVERY`] looks.
     fn look(&mut self, owed: Option<Uncrossed>) -> (bool, bool) {
@@ -1020,8 +1022,9 @@ impl Crossed {
 
     /// What a wait that ended with starts yet to run says of `quest`
     /// still owed `to` at its last look, to follow why it failed:
-    /// nothing where nothing was. A wait that saw it move ended either
-    /// for nothing moving since, or at the longest a carry waits.
+    /// nothing where nothing was. A wait that saw it move ended for
+    /// nothing moving since, at the longest a carry waits, or with
+    /// every start left a pi that ended there, which waits for nothing.
     fn ended_said(&self, quest: &str, to: &str) -> String {
         let Some(owed) = self.last else {
             return String::new();
