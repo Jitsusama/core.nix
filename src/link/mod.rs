@@ -3735,7 +3735,9 @@ fn over_a_way(other: Hello, membership: &impl Membership) -> (Hello, bool) {
 /// lasting machine as any that made nobody here, and neither is told
 /// of a handover. A record that names none or can't be read, and a
 /// node that shares no quests and so keeps none, leave the word
-/// standing, which PROTOCOL.md says a machine's making closes. The
+/// standing for all but a take, which is weighed by the record as
+/// read at each ([`End::unread_at_a_take`]), which PROTOCOL.md says a
+/// machine's making closes. The
 /// last it gives back is whether the record spoke against the word.
 /// The log says how a record that is itself the wrong one is
 /// mended, and names `here` as the machine whose record it is: over
@@ -3753,9 +3755,9 @@ fn weighed(
         "{} says its way in releases this machine, whose record names another as the \
          machine that made it: that word is taken as unsaid, so it is weighed by what it \
          declares and told of no handover; a record that names the wrong machine is \
-         mended by writing its maker's name to `made-by` in {here}'s state and removing \
-         the mark `said-made-by` beside it, with its node stopped, for this link's next \
-         opening to be weighed by",
+         mended by writing its maker's name to `made-by` in {here}'s state and then \
+         removing the mark `said-made-by` beside it, with its node stopped, for this \
+         link's next opening to be weighed by",
         other.machine
     );
     let other = Hello {
@@ -55683,17 +55685,20 @@ mod tests {
                               word of an end that said it did, not laid as skiff was made: a \
                               hand that knows its maker writes that machine's name to \
                               `made-by` in skiff's state where it isn't the name there, and \
-                              removes the mark `said-made-by` beside it, with the node stopped";
+                              then removes the mark `said-made-by` beside it, with the node \
+                              stopped";
 
     /// What the refusal of a take ends on where tern said its way in
     /// releases skiff and skiff doesn't read that for itself: that,
-    /// and how a record that is wrong is mended, and nothing of what
-    /// skiff's record holds.
+    /// whose log says why, and how a record that is wrong is
+    /// mended, and nothing of what skiff's record holds.
     const UNREAD: &str = ". tern says its way in releases skiff, which skiff doesn't read for \
-                          itself, as skiff's log says why: where its record of which machine \
-                          made it is wrong, a hand that knows its maker writes that machine's \
-                          name to `made-by` in skiff's state where it isn't the name there, and \
-                          removes the mark `said-made-by` beside it, with its node stopped";
+                          itself, as tern's own log says why behind this link's name: where \
+                          skiff's record of which machine made it is wrong, a hand that knows \
+                          its maker writes that machine's name to `made-by` in skiff's state \
+                          where it isn't the name there, and then removes the mark \
+                          `said-made-by` beside it, with its node stopped; a record that named \
+                          another as this link opened is read anew once the link opens again";
 
     // HBZALA aed9de5a, 7 December 2026: a take of the machine that
     // made this one is told to its node as a plain one, which no
