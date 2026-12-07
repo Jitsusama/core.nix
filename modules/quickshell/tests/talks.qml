@@ -85,6 +85,12 @@ ShellRoot {
                 expect("a talk delivered says so", orchestrators.talksOf("A117")[0].side
                     === orchestrators.stageSaid({ stage: "delivered", after: "" }),
                     orchestrators.talksOf("A117")[0].side);
+                // Each is a step and no act, so a closed orchestrator's drawer
+                // names its own acts and never runs on into its talks.
+                expect("a talk's row is no act of its orchestrator's drawer",
+                    orchestrators.talksOf("A003").every(talk => talk.stepOnly === true)
+                    && orchestrators.talksOf("A003").length === 2,
+                    JSON.stringify(orchestrators.talksOf("A003").map(talk => talk.stepOnly)));
                 root.waiting = "the reply heard";
                 tell({ changed: [{ key: "talk:A117/t-3", lines: [delivered("20", "look at the disk"),
                     { stage: "replied", text: "It has room." }] }] });

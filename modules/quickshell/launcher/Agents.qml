@@ -1093,6 +1093,9 @@ Provider {
     // `quiet`): true only while Sessions answers the press, so a refusal
     // that comes later, the line by then put away, is told as any other.
     property bool refusalQuiet: false
+    // What a wake refused at once told while a thread asked (refusalQuiet),
+    // the foot's name and words, until that press says whether it went.
+    property var refusalKept: null
 
     // What the foot names a session by (SessionRow.footNameOf): its row's
     // name, else its quest's title, its address only when neither is known.
@@ -1154,6 +1157,8 @@ Provider {
                 called, held: Boolean(provider.launcher?.becoming?.[`agent:${session.address}`]),
                 quiet: provider.refusalQuiet
             }, Theme.alert);
+            if (provider.refusalQuiet && told !== null)
+                provider.refusalKept = told;
             // A Wake a Go To asked for is refused only once goTo has gone
             // back, so Sessions' waking no longer holds it: the press that
             // woke it is answered as any Go To's refusal is, rather than
@@ -1187,16 +1192,11 @@ Provider {
                 provider.refused(key, provider.elsewhere("unfencedWhy", session));
                 return;
             }
-            // Kept as refusedGoing keeps a refusal's why, so a Go To asked
-            // from outside answers with it, and one asked from the void's
-            // line's thread (refusalQuiet) says it there and nowhere else.
-            const name = provider.footName(session);
-            const said = provider.elsewhere("unfenced", session);
-            provider.refusedWhy = `${name}: ${said}`;
-            provider.refusedSaid = said;
-            if (provider.refusalQuiet)
-                return;
-            provider.launcher?.tellOnOpen([[name, said, Theme.alert]]);
+            // Said so to the launcher's foot whoever asked: the node's
+            // answer that shows it comes after a press has gone back, so the
+            // void's line's thread, asking no longer, can't say it itself.
+            provider.launcher?.tellOnOpen([[provider.footName(session),
+                provider.elsewhere("unfenced", session), Theme.alert]]);
             provider.openedForPress(provider.refusalTold(session));
         }
     }
@@ -1706,6 +1706,7 @@ Provider {
         provider.refusedWhy = "";
         provider.refusedSaid = "";
         provider.refusalQuiet = quiet === true;
+        provider.refusalKept = null;
         let went = false;
         try {
             // Woken where the session found is itself parked, as the thread
@@ -1716,6 +1717,14 @@ Provider {
         } finally {
             provider.refusalQuiet = false;
         }
+        // A wake refused at once, kept off the launcher's foot for the thread
+        // to say, on a press that still went: the thread puts its line away
+        // and says nothing, so the launcher's foot holds it for its next
+        // opening, as it holds any refusal on a press that went.
+        const kept = provider.refusalKept;
+        provider.refusalKept = null;
+        if (went && kept !== null)
+            provider.launcher?.tellOnOpen([[kept[0], kept[1], Theme.alert]]);
         return { session, went, why: went ? "" : provider.refusedWhy,
             said: went ? "" : provider.refusedSaid };
     }

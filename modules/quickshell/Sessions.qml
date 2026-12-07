@@ -3697,13 +3697,21 @@ Singleton {
     // session's class, as a join's window is, so every list, mark, key and
     // daemon reads it as kitty's holding a session (NiriRecords.js's
     // isSessionApp, the windows daemon's app_of), where a class of its
-    // own would be a program none of them knows. Its number is the
-    // address, each letter or digit by its code in three digits, behind a
-    // 0 that no number inSessions counts opens with, those being times.
+    // own would be a program none of them knows. As a join's window, it
+    // holds no pi of this machine, which what looks for one under a
+    // session's window (jobs-sorter, pi-keys) already meets with a join.
+    // Its number is the address, each unit by its code in five digits,
+    // as many as the widest takes, so no two addresses write one number,
+    // behind a 0 that no number inSessions counts opens with, those
+    // being times.
     function portalNamed(address) {
         const coded = String(address).toLowerCase().split("")
-            .map(each => String(each.charCodeAt(0)).padStart(3, "0")).join("");
+            .map(each => String(each.charCodeAt(0)).padStart(5, "0")).join("");
         return `pi-session.0${coded}`;
+    }
+    // Whether `named` is a portal's window's, as portalNamed writes them.
+    function aPortalsName(named) {
+        return String(named ?? "").startsWith("pi-session.0");
     }
     // The void's line's Ctrl+] on a session that runs on another machine,
     // with no window here: the portal on it, in a new window of the
@@ -3747,8 +3755,21 @@ Singleton {
     // for what is left of viewPatience.
     function portalCame(window) {
         const named = String(window?.opened ?? "");
-        if (!named.startsWith("pi-session.0") || attaching[named] === undefined
-            || !drawnHere(window))
+        if (aPortalsName(named) && drawnHere(window))
+            portalSettled(named);
+    }
+    // Nor is one the script says no kitty took (untaken), asked for no
+    // later than the script began: his next press asks afresh, as a
+    // viewer's does, rather than going nowhere for the rest of the wait.
+    function portalUntaken(named, asked) {
+        if (attaching[named] === undefined || attaching[named] > Number(asked))
+            return;
+        console.info(`sessions: the portal asked for as ${named} found no kitty to open in, `
+            + "so a press asks for it afresh");
+        portalSettled(named);
+    }
+    function portalSettled(named) {
+        if (attaching[named] === undefined)
             return;
         const still = Object.assign({}, attaching);
         delete still[named];
@@ -4162,10 +4183,16 @@ Singleton {
     // A give-up heard with its cause and then again without, as the
     // script's fallback sends when qs loses the shell's answer to the
     // first (ipc-replies-whole.patch), is taken once: the second would end
-    // a refusal the first kept. One naming no viewer as viewerNamed names
-    // them is no ask of the shell's, so it's let be, its words unsaid.
+    // a refusal the first kept. A portal's is coming no longer, whatever
+    // the cause, its next press asking afresh (portalUntaken). One naming
+    // neither, as viewerNamed and portalNamed name them, is no ask of the
+    // shell's, so it's let be, its words unsaid.
     function untaken(named, asked, cause) {
         const given = cause === undefined ? "" : String(cause);
+        if (aPortalsName(named) && /^\d+$/.test(String(asked))) {
+            portalUntaken(named, asked);
+            return;
+        }
         if (!Viewers.aViewersName(named) || !/^\d+$/.test(String(asked)))
             return;
         const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";
