@@ -1747,4 +1747,70 @@ mod tests {
             );
         }
     }
+
+    // What held before that round's mends, and holds after them.
+    #[test]
+    fn each_stretch_told_stays_kept_as_others_are_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        let both = [
+            hub("P9R1KI"),
+            lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45),
+            lane("LANE01", "0e1f2a3b", "P9R1KI", 40),
+        ];
+        let told = Told::kept_in(file.clone()).expect("no file yet is none told");
+        assert_eq!(sent(&one_lane(), &told).len(), 1, "told of the first lane");
+        let hour = now() + jiff::SignedDuration::from_hours(1);
+        let second = sent_at(&both, &told, hour);
+        assert_eq!(second.len(), 1, "an hour on, of the second: {second:?}");
+        assert_eq!(second[0].stretches.len(), 1, "and of it alone: {second:?}");
+        drop(told);
+
+        let kept = fs::read_to_string(&file).expect("kept");
+        assert_eq!(kept.lines().count(), 2, "a line each: {kept}");
+        let again = Told::kept_in(file).expect("read back");
+        assert!(
+            sent_at(&both, &again, hour).is_empty(),
+            "a node started again tells of neither"
+        );
+    }
+
+    #[test]
+    fn a_stretch_is_told_once_in_a_nodes_life_though_its_file_cant_be_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        fs::create_dir_all(file.join("in the way")).expect("a folder in its place");
+        let sessions = one_lane();
+        let told = Told::keeping_in(file);
+        let due = notices(&sessions, "kestrel", now(), &told);
+        assert_eq!(due.len(), 1, "one notice: {due:?}");
+        assert!(told.sent(&due[0], now()).is_err(), "it can't be kept");
+        assert!(
+            notices(&sessions, "kestrel", now(), &told).is_empty(),
+            "and is told for this node's life all the same"
+        );
+    }
+
+    #[test]
+    fn a_stretch_told_a_little_ahead_of_the_clock_still_stands() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        let sessions = one_lane();
+        let told = Told::kept_in(file.clone()).expect("no file yet is none told");
+        let hour = now() + jiff::SignedDuration::from_hours(1);
+        assert_eq!(
+            sent_at(&sessions, &told, hour).len(),
+            1,
+            "told an hour ahead"
+        );
+        drop(told);
+
+        let again = Told::kept_in(file.clone()).expect("read back");
+        assert!(
+            sent(&sessions, &again).is_empty(),
+            "a clock set back an hour tells nothing twice"
+        );
+        let kept = fs::read_to_string(&file).expect("kept still");
+        assert_eq!(kept.lines().count(), 1, "and its line stands: {kept}");
+    }
 }
