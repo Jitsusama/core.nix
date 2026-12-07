@@ -32,6 +32,12 @@ QtObject {
         same("and no more folders deep than the chooser reads",
             [deepest, `${deepest}a`, `/${"/".repeat(4000)}a`].map(Asked.stands),
             [true, false, true]);
+        // The file's own name is no folder: one in the deepest folder
+        // the chooser reads is held there, one a folder deeper nowhere.
+        same("the folder holding a file asked is said the same, where the chooser could stand",
+            ["/srv/notes//a.md", "/a.md", "/", "", "a.md", `${deepest}a.md`, `${deepest}a/a.md`,
+                `${longest}/a.md`].map(Asked.holding),
+            ["/srv/notes", "/", "/", "", "", Asked.tidy(deepest), "", ""]);
         same("what's asked is named by its last part, its end's slashes left off",
             ["file:///home/skiff/godwit.txt", "/home/skiff/notes/", "godwit.txt", "/srv//"]
                 .map(Asked.named),
@@ -54,14 +60,14 @@ QtObject {
         // line. That minute is the bar: a shorter one counted here could
         // fail only on a busy builder.
         console.log("next: a run of two million slashes is read at once");
-        const run = "/".repeat(2000000);
+        const slashes = "/".repeat(2000000);
         same("a long run of slashes inside a path and ending it is one slash, or none",
-            Asked.tidy(`/srv${run}notes${run}`), "/srv/notes");
-        same("a path past the kernel's longest is no folder's, however it's made",
-            Asked.stands(`/srv${run}`), false);
+            Asked.tidy(`/srv${slashes}notes${slashes}`), "/srv/notes");
+        same("a path past the kernel's longest is no folder's, nor holds a file, however it's made",
+            [Asked.stands(`/srv${slashes}`), Asked.holding(`/srv${slashes}a.md`)], [false, ""]);
         same("what's asked is named past a long run inside it, ending it and before its mark",
-            [`https://example.org${run}godwit.txt${run}?${run}`, `/srv${run}`, `${run}srv`]
-                .map(Asked.named),
+            [`https://example.org${slashes}godwit.txt${slashes}?${slashes}`, `/srv${slashes}`,
+                `${slashes}srv`].map(Asked.named),
             ["godwit.txt", "srv", "srv"]);
     }
 }

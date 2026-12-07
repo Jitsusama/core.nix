@@ -209,16 +209,14 @@ Provider {
 
     // The folder to start in: the program's, else the one holding the file
     // it saves over, else home. A program's path is taken only where the
-    // chooser could stand in it (Asked.stands), and said as the folders on
-    // the way to it are (Asked.tidy), so the one it opens in is one of them.
+    // chooser could stand in it (Asked.stands, Asked.holding), and said
+    // as the folders on the way to it are (Asked.tidy), so the one it
+    // opens in is one of them.
     function startOf(asked) {
         const folder = String(asked.folder ?? "");
         if (Asked.stands(folder))
             return Asked.tidy(folder);
-        const current = String(asked.current ?? "");
-        if (Asked.stands(current))
-            return Asked.tidy(parentOf(current));
-        return Files.home;
+        return Asked.holding(String(asked.current ?? "")) || Files.home;
     }
 
     function parentOf(path) {

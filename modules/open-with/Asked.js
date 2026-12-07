@@ -20,13 +20,22 @@ const LONGEST = 4095;
 // the kernel takes is 2047 deep. No folder a person keeps is near this.
 const DEEPEST = 128;
 
-// Whether a program's word names a path the chooser could stand in: from
-// the root, no longer than the kernel takes, which no folder there is
-// can be, and no deeper than the chooser reads. The length is asked
-// first, so the folders of a longer one are never counted.
+// The names a path holds, the slashes between them left out.
+function parts(path) {
+    return path.split("/").filter(part => part !== "");
+}
+
+// Whether a path is from the root and no longer than the kernel takes,
+// which no folder or file there is can be.
+function fits(path) {
+    return path.startsWith("/") && path.length <= LONGEST;
+}
+
+// Whether a program's word names a folder the chooser could stand in:
+// one that fits, and no deeper than the chooser reads. The length is
+// asked first, so the names of a longer one are never counted.
 function stands(path) {
-    return path.startsWith("/") && path.length <= LONGEST
-        && path.split("/").filter(part => part !== "").length <= DEEPEST;
+    return fits(path) && parts(path).length <= DEEPEST;
 }
 
 // A path from the root as the chooser says it: each run of slashes one,
@@ -34,7 +43,18 @@ function stands(path) {
 // one are said so (onTheWay), and the chooser knows the one it opened in
 // by its path being the same.
 function tidy(path) {
-    return `/${path.split("/").filter(part => part !== "").join("/")}`;
+    return `/${parts(path).join("/")}`;
+}
+
+// The folder holding the file a program's path names, said tidy, where
+// the chooser could stand in it; nothing where it couldn't. The file's
+// own name is no folder, so it isn't counted in how deep its folder is.
+function holding(path) {
+    if (!fits(path)) {
+        return "";
+    }
+    const above = parts(path).slice(0, -1);
+    return above.length <= DEEPEST ? `/${above.join("/")}` : "";
 }
 
 // A link or a path, said by what ends it, so the ask stays short: its
