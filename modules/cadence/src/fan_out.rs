@@ -41,7 +41,10 @@
 //! names no session, so each goes by the hub the heads' record names
 //! for its change. Where every line of a read
 //! goes unsent, what was said stays as it was before that read, so
-//! each is due again at the next: the mesh's folder takes all or none.
+//! each is due again at the next: the mesh's folder mostly takes all
+//! or none. Where it takes some, each line unsent is kept and tried
+//! again at every read until it goes, since the read kept it as said
+//! and no later one would find it due.
 //!
 //! `cadence fan-out --show` says what it would send now, sends nothing
 //! and keeps nothing.
@@ -89,7 +92,7 @@ const UNPROVEN: i64 = 86_400;
 const KEPT: &str = "fan-out-signal.json";
 
 /// A line due: whom it goes to, and its words.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub to: String,
     pub text: String,
@@ -202,6 +205,10 @@ pub struct State {
     /// when an ask was last found refused for it.
     #[serde(default)]
     runs_refused_for: BTreeMap<String, Value>,
+    /// The lines of earlier reads that went unsent where another went,
+    /// oldest first: each is tried again at every read until it goes.
+    #[serde(default)]
+    unsent: Vec<Line>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
@@ -508,26 +515,46 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         }
         return Ok(());
     }
-    let mut unsent = 0_usize;
-    for line in &due {
-        // One line unsent stops no other.
-        if let Err(why) = mesh.send(&message(&line.to, "fyi", line.text.clone())) {
-            eprintln!("cadence fan-out: a line to {} went unsent: {why}", line.to);
-            unsent += 1;
-        }
-    }
-    keep(&kept_at, to_keep(&before, &state, due.len(), unsent))
+    // What went unsent at an earlier read goes first, then this one's.
+    let owed = std::mem::take(&mut state.unsent);
+    let tried: Vec<Line> = owed.into_iter().chain(due).collect();
+    let unsent = sent(&mesh, &tried);
+    keep(&kept_at, &to_keep(before, state, tried.len(), unsent))
 }
 
-/// What is kept once a read's lines have gone out: the state as the
-/// read moved it, or as it stood before the read where lines were due
-/// and not one went, since nothing was said then.
-fn to_keep<'a>(before: &'a State, moved: &'a State, due: usize, unsent: usize) -> &'a State {
-    if due > 0 && unsent == due {
-        before
-    } else {
-        moved
+/// Sends each of `lines`, one unsent stopping no other, and gives back
+/// those that went unsent, in their order.
+fn sent(mesh: &Mesh, lines: &[Line]) -> Vec<Line> {
+    let unsent = |line: &&Line| {
+        let Err(why) = mesh.send(&message(&line.to, "fyi", line.text.clone())) else {
+            return false;
+        };
+        eprintln!("cadence fan-out: a line to {} went unsent: {why}", line.to);
+        true
+    };
+    lines.iter().filter(unsent).cloned().collect()
+}
+
+/// How many lines unsent are kept to be tried again: a disk that takes
+/// some lines and not others at every read would else fill the state.
+const UNSENT_AT_MOST: usize = 50;
+
+/// What is kept once the `tried` lines of a read have gone out. Where
+/// every one went `unsent`, the state as it stood `before` the read:
+/// nothing was said then, and the next read finds each due anew. Else
+/// the state as the read `moved` it, with the lines that went unsent
+/// kept to be tried again: each is kept there as said, so no later
+/// read would find it due. The newest [`UNSENT_AT_MOST`] are kept.
+fn to_keep(before: State, mut moved: State, tried: usize, unsent: Vec<Line>) -> State {
+    if tried > 0 && unsent.len() == tried {
+        return before;
     }
+    let over = unsent.len().saturating_sub(UNSENT_AT_MOST);
+    if over > 0 {
+        eprintln!("cadence fan-out: the {over} lines longest unsent are given up");
+    }
+    moved.unsent = unsent.into_iter().skip(over).collect();
+    moved
 }
 
 /// What was said and not yet let go, as last kept. A file that reads
