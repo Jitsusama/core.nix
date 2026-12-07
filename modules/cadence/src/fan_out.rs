@@ -198,6 +198,10 @@ pub struct State {
     /// Since when rows unread alone have held that spell.
     #[serde(default)]
     runs_unproven: Option<Value>,
+    /// Each why said to the lead as refusing three sessions' runs, with
+    /// when an ask was last found refused for it.
+    #[serde(default)]
+    runs_refused_for: BTreeMap<String, Value>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
@@ -344,16 +348,22 @@ fn began(kept: Option<&Value>, now: i64) -> i64 {
 /// never names anything would else keep every key for as long as it
 /// stays in the table; and were the day the table's and not each
 /// row's, one such row would use it up for every row that went
-/// nameless after it. Words unfound for a day are forgotten, so a row
-/// that comes and goes keeps the day it began with, and what is kept
-/// is no more than a day's rows. Rows with the same words share a day.
-/// With it comes how many rows' days ran out at this read, which is
-/// when what they held may be said again.
+/// nameless after it. Words unfound for a day, or kept as no time that
+/// reads, are forgotten before any is looked up, so a row that comes
+/// and goes keeps the day it began with, one back after a day begins
+/// anew, and what is kept is no more than a day's rows. Rows with the
+/// same words share a day. With it comes how many rows' days ran out
+/// at this read where none holds any longer, which is when what they
+/// held may be said again. What they hold is bounded by [`holdable`].
 fn holds_all(
     found: &mut BTreeMap<String, Value>,
     unnamed: impl Iterator<Item = String>,
     now: i64,
 ) -> (bool, usize) {
+    found.retain(|_, kept| {
+        let last = kept.get(1).and_then(seconds);
+        last.is_some_and(|last| now - last.min(now) < UNPROVEN)
+    });
     let (mut holds, mut ran_out) = (false, 0);
     for words in unnamed {
         let (first, last) = found.get(&words).map_or((now, now), |kept| met(kept, now));
@@ -364,8 +374,20 @@ fn holds_all(
         }
         found.insert(words, Value::from(vec![first, now]));
     }
-    found.retain(|_, kept| now - met(kept, now).1 < UNPROVEN);
-    (holds, ran_out)
+    (holds, if holds { 0 } else { ran_out })
+}
+
+/// How long after a key was said a row that names nothing may still
+/// hold it, in seconds.
+const HELD_AT_MOST: i64 = 7 * UNPROVEN;
+
+/// Whether a key `said` when its kept time tells is one a row naming
+/// nothing may hold at `now`: one said under a week ago. Each such row
+/// holds a day of its own, so a table that gains a new one each day
+/// would else hold every key ever said, for good. A key whose time
+/// doesn't read is held by its own row alone.
+fn holdable(said: &Value, now: i64) -> bool {
+    seconds(said).is_some_and(|said| now - said < HELD_AT_MOST)
 }
 
 /// The run's own note of `rows` whose day of holding everything said
