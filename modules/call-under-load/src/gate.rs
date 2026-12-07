@@ -1,7 +1,7 @@
 //! Whether the hour's call may run: no call of Joel's on, as `a-call-is-on`
 //! says, no meeting of his within ten minutes of it, as the google
-//! daemon's calendar says, and Joel away from the keys unless no hour has
-//! been measured for a while. The test call takes no camera of his, but it
+//! daemon's calendar says, and Joel away from the keys but for every other
+//! hour, so his apps' figures never go unread for it. The test call takes no camera of his, but it
 //! loads the machine, and a meeting may start a call any moment.
 
 use serde_json::Value;
@@ -163,29 +163,44 @@ pub fn kept_clear(calendar: &Calendar, now: u64, run: u64) -> Option<String> {
 /// a pause to read or think, a quarter hour at most, doesn't end that.
 pub const AT_THE_KEYS: u64 = 15 * 60;
 
-/// How old the last hour measured may grow while Joel is at the keys
-/// before the call runs anyway: cadence takes six hours with none as a
-/// stopped measure, and a working day at the keys runs longer, so one
-/// call each four hours keeps it read at a quarter of the hourly load.
-pub const MEASURED_WITHIN: u64 = 4 * 3600;
+/// How old the last hour measured may be while Joel is at the keys and
+/// the call still keeps off. Cadence reads an hour for two hours, and an
+/// hour is stamped a few minutes after its tick, as the call ends, so the
+/// tick after one finds it under an hour old and the next nearly two: the
+/// call runs every other hour while he works, at half the load, and his
+/// apps' figures never go unread for it.
+pub const MEASURED_WITHIN: u64 = 90 * 60;
 
 /// Why the call keeps off for Joel at the keys at `now`, in seconds, if it
-/// does. He's there while swayidle-away's mark `there` is, which it keeps
-/// for two minutes after a key or a touch, or when rhythm's minutes `seen`,
-/// a second since 1970 on each line, last saw him within `AT_THE_KEYS`.
-/// Minutes unread say nothing, so the mark alone tells then. While he's
-/// there the call keeps off only when `hour`, the last hour written, was
-/// measured within `MEASURED_WITHIN`; one unread is none.
-pub fn at_the_keys(there: &Path, seen: &str, hour: &str, now: u64) -> Option<String> {
+/// does, from the watcher's mark in `runtime` and rhythm's minutes and the
+/// last hour written in `state`, where their writers keep them.
+pub fn keeps_off(runtime: &Path, state: &Path, now: u64) -> Option<String> {
+    let marked = runtime.join("someone-at-the-machine").exists();
+    // rhythm's minutes unread say nothing of him, so the mark alone tells.
+    let seen = std::fs::read_to_string(state.join("rhythm/seen")).unwrap_or_default();
+    // An hour unread is none measured, so the call runs for it.
+    let hour = std::fs::read_to_string(state.join("apps-under-load/hour.json")).unwrap_or_default();
+    at_the_keys(marked, &seen, &hour, now)
+}
+
+/// Why the call keeps off at `now`, in seconds, if it does. Joel's there
+/// while the watcher's mark is, `marked`, which it keeps for two minutes
+/// after a key or a touch, or when rhythm's minutes `seen`, a second since
+/// 1970 on each line, last saw him within `AT_THE_KEYS`. Minutes unread or
+/// ahead of the clock say nothing, so the mark alone tells then. While
+/// he's there the call keeps off only when `hour`, the last hour written,
+/// was measured within `MEASURED_WITHIN`; one unread is none.
+fn at_the_keys(marked: bool, seen: &str, hour: &str, now: u64) -> Option<String> {
     let last_seen = seen
         .lines()
         .rev()
         .find_map(|line| line.trim().parse::<u64>().ok());
-    let why = if there.exists() {
-        "Joel touched a key or the pointer in the last two minutes".to_owned()
+    let why = if marked {
+        "someone is at the machine, as the watcher's mark says".to_owned()
     } else {
         let ago = last_seen
-            .map(|at| now.saturating_sub(at))
+            .filter(|at| *at <= now)
+            .map(|at| now - at)
             .filter(|ago| *ago < AT_THE_KEYS)?;
         format!("Joel was at the keys {} min ago", ago / 60)
     };
@@ -254,66 +269,89 @@ mod tests {
         calendar(&json!({"read": now - MIN, "records": Value::Array(records)})).unwrap()
     }
 
-    /// Where swayidle-away's mark would be for the test `name`, made
-    /// there when `marked`, in a folder of the test's own.
-    fn mark(name: &str, marked: bool) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("cul-mark-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a folder for the mark");
-        let there = dir.join("someone-at-the-machine");
-        if marked {
-            std::fs::write(&there, "").expect("the mark is written");
-        }
-        there
+    /// An hour as the call stamps it, a run's length after a tick `ticks`
+    /// hours before `tick`.
+    fn stamped(tick: u64, ticks: u64) -> String {
+        format!("{{\"at\": {}}}", tick - ticks * 3600 + 200)
     }
 
     #[test]
-    fn joel_at_the_keys_keeps_the_call_off_while_an_hour_is_measured_lately() {
-        let now = 1_000_000;
-        let lately = format!("{{\"at\": {}}}", now - 3 * 3600);
-        let there = mark("kept-marked", true);
+    fn joel_at_the_keys_keeps_the_call_off_the_hour_after_one_measured() {
+        let tick = 1_000_000;
+        let last = stamped(tick, 1);
         assert_eq!(
-            at_the_keys(&there, "", &lately, now).as_deref(),
+            at_the_keys(true, "", &last, tick).as_deref(),
             Some(
-                "Joel touched a key or the pointer in the last two minutes, \
-                 and the last hour was measured 180 min ago"
+                "someone is at the machine, as the watcher's mark says, \
+                 and the last hour was measured 56 min ago"
             )
         );
-        let there = mark("kept-seen", false);
-        let seen = format!("{}\n{}\n", now - 3600, now - 14 * 60);
+        let seen = format!("{}\n{}\n", tick - 3600, tick - 14 * 60);
         assert_eq!(
-            at_the_keys(&there, &seen, &lately, now).as_deref(),
-            Some("Joel was at the keys 14 min ago, and the last hour was measured 180 min ago"),
+            at_the_keys(false, &seen, &last, tick).as_deref(),
+            Some("Joel was at the keys 14 min ago, and the last hour was measured 56 min ago"),
             "a pause shorter than a quarter hour ended his time at the keys"
         );
     }
 
     #[test]
-    fn the_call_runs_with_joel_away_or_no_hour_measured_lately() {
-        let now = 1_000_000;
-        let lately = format!("{{\"at\": {}}}", now - 600);
-        let away = mark("runs-away", false);
-        let gone = format!("{}\n{}\n", now - 14 * 60, now - 15 * 60);
+    fn the_call_runs_with_joel_away_or_an_hour_gone_unmeasured() {
+        let tick = 1_000_000;
+        let last = stamped(tick, 1);
+        let gone = format!("{}\n{}\n", tick - 14 * 60, tick - 15 * 60);
         assert_eq!(
-            at_the_keys(&away, &gone, &lately, now),
+            at_the_keys(false, &gone, &last, tick),
             None,
             "Joel gone a quarter hour kept the call off, or an earlier line was read as his last"
         );
-        assert_eq!(
-            at_the_keys(&away, "unreadable\n", &lately, now),
-            None,
-            "minutes that say nothing kept the call off"
-        );
-        let there = mark("runs-unmeasured", true);
-        let long_ago = format!("{{\"at\": {}}}", now - 4 * 3600);
-        let ahead = format!("{{\"at\": {}}}", now + 60);
-        for hour in [long_ago.as_str(), ahead.as_str(), "", "{\"at\": \"soon\"}"] {
+        for seen in ["unreadable\n".to_owned(), format!("{}\n", tick + 60)] {
             assert_eq!(
-                at_the_keys(&there, "", hour, now),
+                at_the_keys(false, &seen, &last, tick),
                 None,
-                "an hour of {hour:?} kept the call off though none was measured lately"
+                "minutes of {seen:?} kept the call off though they say nothing"
             );
         }
+        let skipped = stamped(tick, 2);
+        let ahead = format!("{{\"at\": {}}}", tick + 60);
+        for hour in [skipped.as_str(), ahead.as_str(), "", "{\"at\": \"soon\"}"] {
+            assert_eq!(
+                at_the_keys(true, "", hour, tick),
+                None,
+                "an hour of {hour:?} kept the call off though the one before was skipped"
+            );
+        }
+    }
+
+    #[test]
+    fn the_call_reads_joel_and_its_hour_where_their_writers_keep_them() {
+        let root = std::env::temp_dir().join(format!("cul-keys-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (runtime, state) = (root.join("runtime"), root.join("state"));
+        std::fs::create_dir_all(&runtime).expect("a runtime folder");
+        let tick = 1_000_000;
+        crate::hour::write(
+            &state.join("apps-under-load"),
+            tick - 3600 + 200,
+            &[],
+            &json!({}),
+        )
+        .expect("the hour is written");
+        assert_eq!(keeps_off(&runtime, &state, tick), None, "no one was there");
+        std::fs::write(runtime.join("someone-at-the-machine"), "").expect("the mark");
+        let marked = keeps_off(&runtime, &state, tick);
+        std::fs::remove_file(runtime.join("someone-at-the-machine")).expect("the mark goes");
+        std::fs::create_dir_all(state.join("rhythm")).expect("rhythm's folder");
+        std::fs::write(state.join("rhythm/seen"), format!("{}\n", tick - 60)).expect("seen");
+        let seen = keeps_off(&runtime, &state, tick);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            marked.is_some(),
+            "the watcher's mark wasn't found in the runtime folder"
+        );
+        assert!(
+            seen.is_some(),
+            "rhythm's minutes weren't found in the state folder"
+        );
     }
 
     #[test]

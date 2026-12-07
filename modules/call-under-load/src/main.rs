@@ -19,8 +19,8 @@
 //! a call on this machine by its microphone, before it starts and every five seconds after,
 //! and the calendar, keeping ten minutes clear of any meeting there. It
 //! keeps off while Joel is at the keys too, since its Chromiums load his
-//! apps' own slice, unless no hour has been measured in four (src/gate.rs
-//! says how). A run stopped or skipped writes nothing.
+//! apps' own slice, but for every other hour, so cadence still reads one
+//! (src/gate.rs says how). A run stopped or skipped writes nothing.
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -457,13 +457,7 @@ fn run(context: &Context) -> Result<(), Failure> {
             );
         }
     }
-    // swayidle-away's mark, where its module keeps it.
-    let there = runtime.join("someone-at-the-machine");
-    // rhythm's minutes unread say nothing of him, so the mark alone tells.
-    let seen = fs::read_to_string(state().join("rhythm/seen")).unwrap_or_default();
-    // An hour unread is none measured, so the call runs for it.
-    let last = fs::read_to_string(folder().join("hour.json")).unwrap_or_default();
-    if let Some(why) = gate::at_the_keys(&there, &seen, &last, seconds_now()) {
+    if let Some(why) = gate::keeps_off(&runtime, &state(), seconds_now()) {
         return skip(why);
     }
     let socket = runtime.join("daemons/google.sock");
