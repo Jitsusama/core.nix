@@ -222,13 +222,16 @@ pub fn stop(
         failed.push(standing::unlisted_at_stop("timers", &why));
         Vec::new()
     });
-    let work: Vec<String> = units::agents_work(plan, runs).map_or_else(
-        |why| {
+    let work: Vec<String> = match units::agents_work(plan, runs) {
+        Ok(listed) => {
+            failed.extend(listed.unshown.map(|why| standing::part_shown(&why, false)));
+            listed.work.into_iter().map(|unit| unit.id).collect()
+        }
+        Err(why) => {
             failed.push(standing::unlisted_at_stop("work", why.why()));
             Vec::new()
-        },
-        |work| work.into_iter().map(|unit| unit.id).collect(),
-    );
+        }
+    };
     let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);

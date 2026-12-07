@@ -2,6 +2,8 @@
 //! which units of agents' work there are, and freezing or thawing them so
 //! that a unit gone meanwhile counts as done.
 
+use std::path::Path;
+
 use super::Plan;
 use super::system::{Runs, unanswered};
 use super::words::says;
@@ -33,13 +35,30 @@ pub struct Shown {
     pub load: String,
 }
 
+/// The most units one show is asked of. Where more run they are shown
+/// in lots, each a run of its own given its own time, so a systemd too
+/// slow to show them all in one still shows some, and agents' work
+/// among those is held.
+const LOT: usize = 32;
+
+/// Agents' work as systemd listed it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Listed {
+    /// Each unit of agents' work among the running units systemd showed.
+    pub work: Vec<Shown>,
+    /// Why systemd wouldn't show the rest of the running units, where
+    /// it showed some of them and not all: what one lot it wouldn't
+    /// show came to.
+    pub unshown: Option<String>,
+}
+
 /// Why agents' work couldn't be listed, in the words systemd or the run
 /// of it gave.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unlisted {
     /// systemd wouldn't name what runs.
     Names(String),
-    /// systemd named what runs and wouldn't show it all.
+    /// systemd named what runs and would show none of it.
     Shown(String),
 }
 
@@ -97,13 +116,16 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 ///
 /// Why systemd couldn't list them, and which ask failed. They are
 /// listed in two asks: the names of every running service and scope,
-/// agents' or not, and then one show of them all for their slices. A
-/// show that got no answer after names that did is told as the show's,
-/// since a systemd too slow to show them all isn't one that would
-/// answer nothing, and a caller holding a few names again is asking
-/// far less of it. Its words don't count the units named, which change
-/// from look to look and would each spend a line of the hour's.
-pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Unlisted> {
+/// agents' or not, and then a show of them for their slices, in lots
+/// of [`LOT`] where more than that run. A show that got no answer
+/// after names that did is told as the show's, since a systemd too
+/// slow to show them isn't one that would answer nothing, and a caller
+/// holding a few names again is asking far less of it. Its words don't
+/// count the units named, which change from look to look and would
+/// each spend a line of the hour's. Where some lots are shown and not
+/// others, that is no failure to list: the work among those shown is
+/// answered, with why the rest weren't.
+pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Listed, Unlisted> {
     let listed = user(
         &[
             "list-units",
@@ -120,22 +142,76 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Unlis
         .map(|text| first_words(&text))
         .map_err(Unlisted::Names)?;
     if units.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Listed::default());
     }
-    let shown = show(plan, runs, &units).map_err(|why| {
+    let (shown, unshown) = in_lots(plan, runs, &units).map_err(|why| {
         Unlisted::Shown(if unanswered(&why) {
             format!("systemd named the running units, and showing them all got {why}")
         } else {
             why
         })
     })?;
-    Ok(shown
+    let work = shown
         .into_iter()
         .filter(|unit| {
             [JOBS, TIMED, SHARED].contains(&unit.slice.as_str()) || unit.slice.starts_with(WORK)
         })
         .filter(|unit| !plan.keep.iter().any(|kept| matches(kept, &unit.id)))
-        .collect())
+        .collect();
+    Ok(Listed { work, unshown })
+}
+
+/// Each of `units` systemd shows, asked in lots of [`LOT`], which a
+/// runner that can runs at once, and why it wouldn't show one lot,
+/// where it showed another.
+///
+/// # Errors
+///
+/// Why systemd couldn't show the first lot, where it showed none.
+fn in_lots(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    units: &[String],
+) -> Result<(Vec<Shown>, Option<String>), String> {
+    let lots: Vec<Vec<String>> = units.chunks(LOT).map(showing).collect();
+    let answers = match lots.as_slice() {
+        [only] => vec![runs.run(&plan.systemctl, only)],
+        lots => {
+            let each: Vec<(&Path, &[String])> = lots
+                .iter()
+                .map(|lot| (plan.systemctl.as_path(), lot.as_slice()))
+                .collect();
+            runs.run_all(&each)
+        }
+    };
+    let mut all = Vec::new();
+    let (mut answered, mut unshown) = (false, None);
+    for answer in answers {
+        match answer {
+            Ok(text) => {
+                answered = true;
+                all.extend(shown(&text));
+            }
+            Err(why) => {
+                unshown.get_or_insert(why);
+            }
+        }
+    }
+    match unshown {
+        Some(why) if !answered => Err(why),
+        unshown => Ok((all, unshown)),
+    }
+}
+
+/// systemctl's words for a show of `units`.
+fn showing(units: &[String]) -> Vec<String> {
+    user(
+        &[
+            "show",
+            "--property=Id,Slice,FreezerState,ActiveState,LoadState",
+        ],
+        units,
+    )
 }
 
 /// Each of `units` as systemd shows it.
@@ -144,14 +220,8 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Unlis
 ///
 /// Why systemd couldn't show them.
 pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Shown>, String> {
-    let args = user(
-        &[
-            "show",
-            "--property=Id,Slice,FreezerState,ActiveState,LoadState",
-        ],
-        units,
-    );
-    runs.run(&plan.systemctl, &args).map(|text| shown(&text))
+    runs.run(&plan.systemctl, &showing(units))
+        .map(|text| shown(&text))
 }
 
 /// Freezes or thaws `units`, `verb` as systemd says it, and answers

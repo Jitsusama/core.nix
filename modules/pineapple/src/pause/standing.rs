@@ -51,7 +51,10 @@ pub(super) struct Held {
 /// aren't, since it would answer a hold no sooner, and each wait holds
 /// up the look and a resume waiting on the stop's folder. A systemd
 /// that named what runs and gave the show of it all no answer did
-/// answer, so the work the record names is frozen again. Each of
+/// answer, so the work the record names is frozen again; and where it
+/// showed some lots of what runs and not others, the work among those
+/// shown is held with the record's, and only what started since among
+/// the rest runs on. Each of
 /// those, and each timer systemd couldn't stop or unit it couldn't
 /// freeze, is answered as what couldn't be held and not as paused, each
 /// way of failing as a thing of its own, so that the journal rations
@@ -69,10 +72,20 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
     let stopped = names(paused, "timers");
     let mut unheld = Vec::new();
     let (mut listed, work) = match units::agents_work(plan, runs) {
-        Ok(work) => {
-            let listed: Vec<String> = work.into_iter().map(|unit| unit.id).collect();
+        Ok(found) => {
+            let mut listed: Vec<String> = found.work.into_iter().map(|unit| unit.id).collect();
             let new = listed.iter().filter(|unit| !froze.contains(unit));
-            let new = new.cloned().collect();
+            let new: Vec<String> = new.cloned().collect();
+            if let Some(why) = found.unshown {
+                // What the record names may be among the units not shown.
+                let unshown = froze.iter().filter(|unit| !listed.contains(unit));
+                let unshown: Vec<String> = unshown.cloned().collect();
+                listed.extend(unshown);
+                unheld.push(Unheld {
+                    what: WORK_LISTED.to_owned(),
+                    why: part_shown(&why, true),
+                });
+            }
             (listed, new)
         }
         Err(why) => {
@@ -148,6 +161,23 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         paused: held,
         found,
         unheld,
+    }
+}
+
+/// What is told where systemd showed some of the running units and,
+/// for `why`, not the rest. At a stop, that agents' work among those
+/// not shown isn't frozen until a look lists it; at a look, `looking`,
+/// that it runs on, but for what the stop's record names, which is
+/// frozen again shown or not.
+pub(super) fn part_shown(why: &str, looking: bool) -> String {
+    let told = couldnt("show every running unit", why);
+    if looking {
+        format!(
+            "{told}, so agents' work among those not shown runs on, but for what the \
+             stop's record names; it is listed again at each look"
+        )
+    } else {
+        format!("{told}, so agents' work among those not shown isn't frozen until a look lists it")
     }
 }
 
