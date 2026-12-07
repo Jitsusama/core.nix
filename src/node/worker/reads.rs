@@ -298,9 +298,9 @@ pub(super) enum Next {
 /// it waits in throughout. One that only ended its sending, which
 /// `writing` tells apart, still waits its turn; so does one that has
 /// sent its next ask, whose hanging up after that goes unheard until
-/// its answer is written; and so does one whose next line is no text,
-/// which a reader still there sent, and which ends what is heard of it
-/// as it did when read after the answer.
+/// its answer is written; and so does one still there whose next line
+/// is no text, which ends what is heard of it as it did when read
+/// after the answer.
 pub(super) async fn turn<'turns>(
     turns: &'turns Semaphore,
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
@@ -318,7 +318,10 @@ pub(super) async fn turn<'turns>(
             heard = lines.next_line() => match heard {
                 Ok(Some(line)) => *next = Next::Asked(line),
                 Ok(None) if reads_on(writing).await => *next = Next::Ended,
-                Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
+                Err(error)
+                    if error.kind() == std::io::ErrorKind::InvalidData
+                        && reads_on(writing).await =>
+                {
                     *next = Next::Ended;
                 }
                 Ok(None) | Err(_) => return None,
