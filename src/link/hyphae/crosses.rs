@@ -1,6 +1,6 @@
 //! What crosses a link of its node's answer to a quest's ask: only a
-//! view for a view's word, nothing of a kind this build doesn't know,
-//! and no line longer than a link writes.
+//! view for a view's word, and that whole, nothing of a kind this
+//! build doesn't know, and no line longer than a link writes.
 
 use super::{MOST_WRITTEN, Went};
 use crate::wire::{Document, Kept, Response};
@@ -41,7 +41,17 @@ pub(super) fn crossing(
             Went::Gone("what it said is no view of a quest".to_owned()),
         ));
     }
-    written(response).map_err(|why| (why, Went::Long))
+    match written(response) {
+        // A view too long to write is kept as a document is, which
+        // is no view: it crosses as no record beside that.
+        Ok(Response::Hypha(hypha))
+            if viewed && !matches!(hypha.document, Some(Document::Open(_))) =>
+        {
+            Err((LONG_VIEW.to_owned(), Went::Long))
+        }
+        Ok(response) => Ok(response),
+        Err(why) => Err((why, Went::Long)),
+    }
 }
 
 /// The node's `response` as a link writes it: one written past
@@ -66,3 +76,6 @@ fn written(response: Response) -> Result<Response, String> {
 /// What an answer too long to cross, even with its document kept, is
 /// refused with.
 const LONG: &str = "the quest's record is past what a link answers in one line";
+
+/// What a view too long to cross is refused with.
+const LONG_VIEW: &str = "the quest's view is past what a link answers in one line";
