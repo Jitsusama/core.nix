@@ -1,6 +1,6 @@
 // How For You weighs what needs Joel, run in Qt's own JavaScript engine, the
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
-// modules/quickshell/launcher/ForYou.js, ForYouDrawers.js, ForYouGone.js,
+// modules/quickshell/launcher/ForYou.js, ForYouDrawers.js, ForYouGone.js, ForYouKeys.js,
 // LookForm.js, Looks.js and Order.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
@@ -25,6 +25,7 @@ import QtQuick
 import "ForYou.js" as ForYou
 import "ForYouDrawers.js" as Drawers
 import "ForYouGone.js" as Gone
+import "ForYouKeys.js" as Keys
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 
@@ -1270,9 +1271,10 @@ QtObject {
                 Gone.endsItself({}, [{ act: "copy" }]), Gone.endsItself({}, undefined)],
             [true, true, false, false]);
         // A row that holds rows is taken out by the names of what it held:
-        // out while it holds nothing that wasn't there, back once one
-        // arrives that wasn't, and let go then, so it can't go out again as
-        // that one leaves.
+        // out while it holds nothing that wasn't there. A kind's is back
+        // holding only what arrives that wasn't, what he took out staying
+        // out; one that is a single thing is back whole and let go then,
+        // so it can't go out again as that one leaves.
         const agents = "on:waitingOnYou:kind:agent";
         const toRead = "on:waitingOnYou:kind:read";
         const folded = Gone.heldTaken(out, agents, ["want:A:question:1", "item:Sign In"]);
@@ -1323,37 +1325,37 @@ QtObject {
         const windowed = [{ address: "a", window: { id: 7 } }, { address: "b", window: null },
             { address: "c", window: { id: 9 } }, { address: "d", window: { id: 9 } }];
         expect("a window is one session's where no other is placed in it",
-            [Gone.windowsOwner(windowed, 7), Gone.windowsOwner(windowed, 9),
-                Gone.windowsOwner(windowed, 8), Gone.windowsOwner([], 7)], ["A", "", "", ""]);
+            [Keys.windowsOwner(windowed, 7), Keys.windowsOwner(windowed, 9),
+                Keys.windowsOwner(windowed, 8), Keys.windowsOwner([], 7)], ["A", "", "", ""]);
         // He was at a window once the keys leave it for another having
         // stayed. A layer taking them is no leaving and its time is none
         // in the window: the stay goes on as they come back, and ended
         // as the layer took them where they go on to another window.
-        const keysIn = Gone.keysMoved(Gone.keysNowhere(), 7, 1000);
-        const leaving = (keys, at) => Gone.keysMoved(keys, 5, at).left;
+        const keysIn = Keys.keysMoved(Keys.keysNowhere(), 7, 1000);
+        const leaving = (keys, at) => Keys.keysMoved(keys, 5, at).left;
         expect("the first window seen is left by none, and one stayed in is the one left",
             [keysIn.left, keysIn.keys.window, leaving(keysIn.keys, 4000)], [null, 7, 7]);
         expect("a window the keys only crossed is none he was at",
             leaving(keysIn.keys, 3999), null);
-        const layered = Gone.keysMoved(keysIn.keys, null, 2000);
-        const onward = Gone.keysMoved(layered.keys, 5, 9000);
+        const layered = Keys.keysMoved(keysIn.keys, null, 2000);
+        const onward = Keys.keysMoved(layered.keys, 5, 9000);
         expect("gone on from a layer, the stay ended as the layer took the keys",
             [layered.left, onward.left, onward.at], [null, null, 2000]);
-        const longer = Gone.keysMoved(Gone.keysMoved(keysIn.keys, null, 5000).keys, 5, 60000);
+        const longer = Keys.keysMoved(Keys.keysMoved(keysIn.keys, null, 5000).keys, 5, 60000);
         expect("and one stayed in till then is left as of then", [longer.left, longer.at],
             [7, 5000]);
-        const returned = Gone.keysMoved(layered.keys, 7, 8000);
+        const returned = Keys.keysMoved(layered.keys, 7, 8000);
         expect("come back from a layer, the stay goes on from where it stood",
             [returned.left, leaving(returned.keys, 9999), leaving(returned.keys, 10000)],
             [null, null, 7]);
         // He took a row out: the stay in the window he pressed d from
         // begins again, whether the launcher takes him on or shuts.
-        const cleared = Gone.keysCleared(Gone.keysMoved(keysIn.keys, null, 50000).keys, 51000);
-        const shutOver = Gone.keysMoved(cleared, 7, 52000).keys;
+        const cleared = Keys.keysCleared(Keys.keysMoved(keysIn.keys, null, 50000).keys, 51000);
+        const shutOver = Keys.keysMoved(cleared, 7, 52000).keys;
         expect("a row taken out, the window he pressed d from counts only if he stays on",
             [leaving(cleared, 90000), leaving(shutOver, 54999), leaving(shutOver, 55000),
-                leaving(Gone.keysCleared(keysIn.keys, 50000), 52999),
-                leaving(Gone.keysCleared(keysIn.keys, 50000), 53000)], [null, null, 7, null, 7]);
+                leaving(Keys.keysCleared(keysIn.keys, 50000), 52999),
+                leaving(Keys.keysCleared(keysIn.keys, 50000), 53000)], [null, null, 7, null, 7]);
         expect("an ask raised after the keys left its window is none he saw there",
             Gone.stoodBy(["item:Sign In", "want:A:question:1", spells[0], spells[1]],
                 Date.parse("2026-12-07T15:30:00.000Z")),
@@ -1367,11 +1369,40 @@ QtObject {
         expect("what it holds is left out, and what another row holds is not",
             Gone.hiddenBy(folded, { [agents]: ["item:Sign In"], [toRead]: ["look:x"] }),
             { "item:Sign In": true });
-        expect("holding one that wasn't there, none of it is",
-            Gone.hiddenBy(folded, { [agents]: ["item:Sign In", "look:x"] }), {});
-        expect("it's let go once it holds one that wasn't there",
-            Object.keys(Gone.heldStanding(folded, { [agents]: ["item:Sign In", "look:x"] })),
-            Object.keys(out));
+        expect("holding one that wasn't there, what he took out is left out still",
+            Gone.hiddenBy(folded, { [agents]: ["item:Sign In", "look:x", "want:A:question:9"] }),
+            { "item:Sign In": true, "want:A:question:9": true });
+        expect("and a kind's row is never let go by what arrives in it",
+            Gone.heldStanding(folded, { [agents]: ["item:Sign In", "look:x"] }), folded);
+        // Taken out again holding what arrived, it keeps both: only what
+        // wasn't there is new to it, and a session's ask he has been to
+        // gives its place to the one he clears now.
+        const widened = Gone.heldTaken(folded, agents,
+            ["item:Sign In", "want:A:question:2", "look:x"]);
+        expect("taken out again, the row keeps what it held beside what arrived",
+            Gone.heldThen(widened, agents), ["want:A:question:1", "item:Sign In", "look:x"]);
+        const recleared = Gone.heldTaken(Gone.visited(folded, agents, "a", ["want:A:question:2"]),
+            agents, ["want:A:question:3", "item:Sign In"]);
+        expect("an ask raised since he was at its session takes that session's place",
+            Gone.heldThen(recleared, agents), ["item:Sign In", "want:A:question:3"]);
+        const lookNames = Array.from({ length: 250 }, (_one, at) => `look:n${at}`);
+        const keptRead = Gone.heldTaken({}, toRead, lookNames);
+        const fewer = Gone.heldThen(Gone.heldTaken(keptRead, toRead, ["look:z"]), toRead);
+        expect("a kind's row keeps all it holds, and of what it holds no more the newest, "
+            + "two hundred names at most",
+            [Gone.heldThen(Gone.heldTaken(keptRead, toRead, lookNames.concat(["look:z"])),
+                toRead).length, fewer.length, fewer[0], fewer.pop(),
+                Gone.heldThen(Gone.heldTaken(keptRead, toRead, ["look:n0", "look:z"]),
+                    toRead)[198]],
+            [251, 200, "look:n51", "look:z", "look:n0"]);
+        expect("u puts back what that d took: the row as it was kept, or not at all",
+            [Gone.heldRestored(widened, agents, folded[agents]),
+                Gone.anyHeld(Gone.heldRestored(folded, agents, undefined))], [folded, false]);
+        expect("one thing asked for by its link is put back, the rest staying out",
+            [Gone.heldThen(Gone.heldBack(widened, agents, "look:x"), agents),
+                Gone.heldBack(Gone.heldTaken(out, toRead, ["look:x"]), toRead, "look:x"),
+                Gone.heldBack(folded, agents, "look:zz"), Gone.heldBack(folded, toRead, "look:x")],
+            [["want:A:question:1", "item:Sign In"], out, folded, folded]);
         expect("and stands while it holds what it did, or nothing now",
             [Gone.heldStanding(folded, { [agents]: ["item:Sign In"] }),
                 Gone.heldStanding(folded, { [agents]: [] }), Gone.heldStanding(folded, {})],
@@ -1402,8 +1433,11 @@ QtObject {
             [Gone.anyHeld(reopenOut), Gone.holdsOnly(reopenOut, reopening, ["s-carried"]),
                 Gone.holdsOnly(reopenOut, reopening, ["s-carried", "s-new"]),
                 Gone.hiddenBy(reopenOut, { [reopening]: ["s-carried"] }),
-                Gone.hiddenBy(reopenOut, { [reopening]: ["s-new"] })],
-            [true, true, false, { [Gone.reopenItem()]: true }, {}]);
+                Gone.hiddenBy(reopenOut, { [reopening]: ["s-new"] }),
+                Gone.hiddenBy(reopenOut, { [reopening]: ["s-carried", "s-new"] }),
+                Gone.heldStanding(reopenOut, { [reopening]: ["s-carried", "s-new"] }),
+                Gone.heldThen(Gone.heldTaken(reopenOut, reopening, ["s-new"]), reopening)],
+            [true, true, false, { [Gone.reopenItem()]: true }, {}, {}, {}, ["s-new"]]);
         const ferry = at => ({ id: "s-a", carried: { from: "far", at: at } });
         expect("a session to reopen is named by its id and the offer it came in: the boot "
             + "that left it, or when it was carried here or given back",
