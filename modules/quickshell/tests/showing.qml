@@ -378,6 +378,9 @@ QtObject {
             ["traced()", "tracedLatest()"].filter(call => !view.includes(
                 `            return Options.reports ? traces.${call} : "[]";\n`)), []);
         expect("and they alone say them", view.split("traces.traced").length - 1, 2);
+        expect("nor does the launcher read the spans kept another way",
+            ["traces.spans", "traces.opening", "traces.waiting"]
+                .filter(read => view.includes(read)), []);
         expect("a ReadyRows says its search's state from the same two parts",
             Beside.text(Qt.resolvedUrl("source-ReadyRows.txt")).includes("        return "
                 + "Object.assign(SearchStands.turns(ready), SearchStands.link(ready));\n"), true);
