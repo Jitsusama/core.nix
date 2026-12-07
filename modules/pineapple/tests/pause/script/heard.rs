@@ -54,8 +54,9 @@ fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
             Some("stop-all-1.json\nstop-all-1.realms-noted\nstop-all-1.stopped\n"),
             "and what it says is kept in no file while it is asked, so a run killed as \
              it asks leaves none behind and no two runs share one; nor is mycelium left \
-             holding either pipe the script hears it through, which would keep the \
-             script waiting on whatever mycelium left running"
+             a copy of either pipe the script hears it through beyond its own output \
+             and error output, which whatever it left running could keep the script \
+             waiting on"
         );
         let _ = fs::remove_dir_all(home);
     }
