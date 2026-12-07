@@ -18,6 +18,7 @@
 //! for each changed-checks run sent that passed, with its arguments.
 
 pub mod built;
+pub mod carried;
 pub mod merged;
 pub mod overlap;
 pub mod own;

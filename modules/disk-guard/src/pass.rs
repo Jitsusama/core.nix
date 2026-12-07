@@ -113,6 +113,9 @@ pub const WAITING: &str = "waiting";
 /// garbage only that listing names, so the asker's disk isn't emptied.
 /// Every user daemon reads it as any end but waiting, as one from
 /// before read the running out, and one that knows it notes it too.
+/// A reach that ran out uncounted for it is journalled under it as
+/// well, and so told in the status, where the notices and the bar's
+/// disk piece each have words for it.
 pub const RELISTING: &str = "relisting";
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -29,7 +29,10 @@ fn telling(dir: &Path, told: &Value) -> std::thread::JoinHandle<String> {
 }
 
 /// A watch on `dir`'s socket that answers its one connection's ask with
-/// `answer` as it's given, and what it was asked.
+/// `answer` as it's given, and what it was asked. One nothing asks
+/// within [`ASKED_WITHIN`] ends in a panic, which the test waiting on
+/// it fails by: a command that stopped asking the watch would else hang
+/// that test for good.
 fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
     use std::io::{BufRead, Write};
     let socket = config_in(dir).socket();
@@ -37,7 +40,9 @@ fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
     let _ = std::fs::remove_file(&socket);
     let listener = std::os::unix::net::UnixListener::bind(socket).expect("a socket to listen on");
     std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().expect("a connection");
+        // Stopped from the start: it looks for its ask two minutes.
+        let mut stream = connection(&listener, &AtomicBool::new(true))
+            .expect("an ask of the stand-in watch within two minutes");
         let mut asked = String::new();
         std::io::BufReader::new(&stream)
             .read_line(&mut asked)
@@ -91,15 +96,18 @@ impl Lingering {
 }
 
 /// How long a stand-in watch that's been stopped goes on looking for
-/// its connection: the ask is made on a thread of its own, which a busy
-/// machine can keep from its turn past the command's giving up, and no
-/// load has come near two minutes. Only a command that never asks waits
-/// it out, and then fails its test.
+/// its connection, and how long one waits on a connection for its ask:
+/// the ask is made on a thread of its own, which a busy machine can
+/// keep from its turn past the command's giving up, and no load has
+/// come near two minutes. Only a command that never asks, or connects
+/// and never ends its ask, waits it out, and then fails its test.
 const ASKED_WITHIN: Duration = Duration::from_secs(120);
 
 /// The one connection made to `listener`, or none where none came
 /// within [`ASKED_WITHIN`] of its being stopped. A watch that waited in
-/// `accept` would hang a test whose command never asked.
+/// `accept` would hang a test whose command never asked, and one that
+/// read a connection with no bound would hang on an ask never ended, so
+/// a read of it gives up after as long.
 fn connection(listener: &UnixListener, stopped: &AtomicBool) -> Option<UnixStream> {
     listener
         .set_nonblocking(true)
@@ -112,6 +120,9 @@ fn connection(listener: &UnixListener, stopped: &AtomicBool) -> Option<UnixStrea
                 stream
                     .set_nonblocking(false)
                     .expect("a connection that waits");
+                stream
+                    .set_read_timeout(Some(ASKED_WITHIN))
+                    .expect("a read that gives up");
                 return Some(stream);
             }
             Err(empty) if empty.kind() == std::io::ErrorKind::WouldBlock => {
