@@ -4,8 +4,9 @@ Programs run beside the repository rather than built into the command:
 
 - `merge-gate.sh`: whether a head may merge into main. It must hold main as
   it is now, and nix-offload's keeper must have kept every check a merge
-  waits for as passed at that very commit: the Linux checks but the
-  tests, which a change's writer runs for what it can break. The tests in
+  waits for as passed at that very commit: the Linux checks but those
+  that run the tests, which a change's writer runs for what it can
+  break. The tests in
   a debug build and the release builds with theirs are left for main, and
   `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
@@ -30,11 +31,13 @@ Programs run beside the repository rather than built into the command:
   runs on, sandboxed as that machine's settings sandbox a build, within
   `MERGE_GATE_BUILD_SECONDS`, 1800 seconds unless set, and needs
   coreutils' `timeout` to bound it.
-- `merge-train.sh`: several reviewed heads merged onto main as one, on one
-  run of the checks, each named by its full sha. `make` lays them onto
-  main as merge commits and pushes the tip as `train/<sha>`; `land` moves
-  main to that tip once main's own gate lets it, which only goes if main
-  hasn't moved since. Run main's copy, as the gate is run.
+- `merge-train.sh`: how a writer merges its own change, the head named
+  by its full sha. `make` lays it onto main as a merge commit and pushes
+  the tip as `train/<sha>`; `land` moves main to that tip once main's own
+  gate lets it, which only goes if main hasn't moved since. Run main's
+  copy, as the gate is run. No train waits to fill and nobody's go is
+  asked; heads ready in the same minute may be named together and ride
+  one tip, on one run of the checks.
 - `red-first.sh`: whether each test a change adds fails on main's code
   alone, run as `red-first.sh BASE HEAD` in the dev shell. It reverts
   every commit in the range but the `test` ones in a clone of its own,

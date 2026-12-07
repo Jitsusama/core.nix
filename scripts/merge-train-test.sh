@@ -455,9 +455,8 @@ points "refs/heads/train/${tip:0:12}" "${tip}" \
 pass "${tip}"
 rode goes "main is now ${tip:0:12}" \
   "a train every check a merge waits for passed at lands" land "${tip}"
-left="checks.x86_64-linux.mycelium checks.x86_64-linux.mycelium-as-shipped"
-left+=" checks.x86_64-linux.mycelium-needs-no-libraries"
-left+=" checks.x86_64-linux.mycelium-tests-pass-in-dev"
+left=$(printf ' checks.x86_64-linux.%s' "${left_for_main[@]}")
+left=${left# }
 if [[ ${said} != *"once it's main, build ${left} there before a lock or a node takes it"* ]]; then
   echo "FAIL a train landed without the checks left for main names them: ${said}" >&2
   failed=1
