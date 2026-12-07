@@ -4404,7 +4404,9 @@ mod tests {
         opened.type_in("vk");
         assert_eq!(sides(&opened.rows()[7]), (" VIS", "2 lines"), "begun again");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        assert_eq!((at_left(&opened.rows()[7]), lit(&opened)), (" NOR", vec![]));
+        // Nothing of it is left on the line: the counts are first again.
+        assert_eq!(sides(&opened.rows()[7]), (" NOR", "W 1 needs you"));
+        assert_eq!(lit(&opened), vec![], "ended, it's lit still");
         // The keys that type are refused while one stands, so `viw`
         // hands the cell no w; and the command line takes it away.
         opened.type_in("viw");
@@ -4448,7 +4450,7 @@ mod tests {
         // Under three lines nothing is said of it, as his editor says
         // nothing, and the cursor is back where what he copied starts.
         let line = opened.rows().swap_remove(7);
-        assert_eq!(at_left(&line), " NOR");
+        assert_eq!(sides(&line), (" NOR", "W 1 needs you"));
         assert_eq!(line.find("yanked"), None, "a copy of a word is said");
         assert_eq!(stands(&opened), (1, 1), "the cursor isn't at its start");
         // What was copied stays lit for the language's moment.
