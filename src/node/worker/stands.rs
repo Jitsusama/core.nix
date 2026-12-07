@@ -44,7 +44,7 @@ use crate::store::{Reading, Store};
 /// those that are, which start one again only once they are woken.
 /// One reading serves a whole look, however many presences stand,
 /// since a room may hold as many parked sessions as it has holds.
-fn wakes(held: &Path) -> (HashSet<String>, HashSet<String>) {
+pub(super) fn wakes(held: &Path) -> (HashSet<String>, HashSet<String>) {
     let (mut living, mut parked) = (HashSet::new(), HashSet::new());
     for one in crate::hold::held(held) {
         if ending(held, &one) {
@@ -66,14 +66,14 @@ fn wakes(held: &Path) -> (HashSet<String>, HashSet<String>) {
 /// whose presence the node keeps while that hold is parked: the
 /// node's own word, in a folder of its own, of which presence it
 /// kept, so one that starts after it takes up that one and no other.
-fn kept_for(wake: &str) -> PathBuf {
+pub(super) fn kept_for(wake: &str) -> PathBuf {
     Path::new(wake).with_extension("kept")
 }
 
 /// Whether the presence `body` is one to keep for the parked hold
 /// `wake` wakes: its session's last word was that it parked, not that
 /// it ended, and the node named that hold as what wakes it.
-fn says_parked(body: &Value, wake: &str) -> bool {
+pub(super) fn says_parked(body: &Value, wake: &str) -> bool {
     parked(body)
         && body.get("ended").is_none_or(Value::is_null)
         && body.get("wake").and_then(Value::as_str) == Some(wake)
@@ -107,7 +107,7 @@ pub(super) fn holds_parked(other: &crate::store::Presence, session: &str) -> boo
 /// in this boot, as far as either says: it was unless the machine
 /// and the presence's owner each name a boot and they differ, as
 /// the store reads a park.
-fn this_boots(body: &Value) -> bool {
+pub(super) fn this_boots(body: &Value) -> bool {
     let began = body.pointer("/owner/bootId").and_then(Value::as_str);
     let boot = crate::store::folders::boot_id();
     boot.zip(began).is_none_or(|(boot, began)| boot == began)
@@ -176,7 +176,7 @@ fn mark_kept(mark: &Path, session: &str) -> std::io::Result<bool> {
 /// short of none, and read none still there as no presence
 /// ([`Reading::left_out`]). Only such a reading says that a session
 /// it doesn't hold has no presence here.
-fn read_all(reading: &Reading) -> bool {
+pub(super) fn read_all(reading: &Reading) -> bool {
     reading.whole && !reading.left_out
 }
 
