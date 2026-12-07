@@ -57491,6 +57491,141 @@ esac
         );
     }
 
+    // 16V6F4's finding (1ccd7ec1), 7 December 2026: home's node, as it
+    // started, dialled every way its links file names in the same two
+    // milliseconds, 69 of a provider's programs at once, and the machine
+    // a person works at stood at a load of 102 for a minute. No more
+    // than four of a provider's programs are brought up at a time: a way
+    // gives its turn on as its link says hello, as it ends, or thirty
+    // seconds on, and a way that is no provider's program takes none.
+    #[tokio::test]
+    async fn four_of_a_providers_programs_are_brought_up_at_a_time_and_the_rest_wait_a_turn() {
+        /// Waits, no longer than a turn is held, until `done`.
+        async fn eventually(what: &str, done: impl Fn() -> bool) {
+            let waited = tokio::time::timeout(Duration::from_secs(10), async {
+                while !done() {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            });
+            waited.await.unwrap_or_else(|_| panic!("{what}"));
+        }
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let provider = dir.path().join("provider");
+        let at = dir.path().display().to_string();
+        // Each says it started, then waits to be told: to end, or to say
+        // the hello laid for it and take what the link says after.
+        crate::stand_in::program(
+            &provider,
+            &format!(
+                "#!/bin/sh\n[ \"$1\" = link ] || exit 1\n: > '{at}'/started-\"$4\"\n\
+                 while :; do\n\
+                 [ -e '{at}'/end-\"$4\" ] && exit 1\n\
+                 [ -e '{at}'/hello-\"$4\" ] && {{ cat '{at}'/hello-\"$4\"; exec cat > /dev/null; }}\n\
+                 sleep 0.05\n\
+                 done\n"
+            ),
+        );
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (store, refusals) = (Memory::default(), Refusals::default());
+        let room = |number: usize| format!("room-{number:02}");
+        let started = || -> Vec<usize> {
+            let started = |number: &usize| {
+                let file = format!("started-{}", room(*number));
+                dir.path().join(file).exists()
+            };
+            (1..=7).filter(started).collect()
+        };
+        let mut keeping: Vec<_> = (1..=7)
+            .map(|number| {
+                let dial = Program {
+                    program: provider.display().to_string(),
+                    place: room(number),
+                    named: Arc::default(),
+                    worker: true,
+                };
+                tokio::spawn(keep_linked(
+                    Arc::new(dial),
+                    store.clone(),
+                    membership.clone(),
+                    (None, starting_in(dir.path()), refusals.clone()),
+                    Whose::Made,
+                    || false,
+                ))
+            })
+            .collect();
+        let waits = || {
+            let said = crate::lines::said();
+            said.iter()
+                .any(|line| line.contains("waits its turn to be dialled"))
+        };
+        eventually("the log says a way waits its turn", waits).await;
+        eventually("four programs start", || started().len() >= 4).await;
+
+        // A way that is no provider's program is dialled beside them.
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        keeping.push(tokio::spawn(keep_linked(
+            Arc::new(Saying::gone(dialled, false)),
+            store.clone(),
+            membership.clone(),
+            (None, starting_in(dir.path()), refusals.clone()),
+            Whose::Given(Named::for_good()),
+            || false,
+        )));
+        tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("a way that is no provider's program waits for no turn")
+            .expect("it is dialled");
+        let first = started();
+        assert_eq!(
+            first.len(),
+            4,
+            "four of a provider's programs are started and the rest wait: {first:?}"
+        );
+
+        // One's link says hello, and the next is started.
+        let hello = Realm {
+            name: "work".to_owned(),
+            machine: room(first[0]),
+        };
+        let mut said =
+            serde_json::to_vec(&link::Frame::Hello(hello.hello())).expect("a hello is written");
+        said.push(b'\n');
+        let aside = dir.path().join("hello.new");
+        fs::write(&aside, said).expect("the hello is laid aside");
+        fs::rename(&aside, dir.path().join(format!("hello-{}", room(first[0]))))
+            .expect("the hello is laid");
+        eventually("a way whose link said hello gives its turn on", || {
+            started().len() >= 5
+        })
+        .await;
+        assert_eq!(started().len(), 5, "one turn was given on, and no more");
+
+        // One's program ends, and the next is started.
+        fs::write(dir.path().join(format!("end-{}", room(first[1]))), "")
+            .expect("the program is told to end");
+        eventually("a way whose link ended gives its turn on", || {
+            started().len() >= 6
+        })
+        .await;
+        assert_eq!(started().len(), 6, "one turn was given on, and no more");
+
+        // The four that hold a turn now never say hello and never end:
+        // each gives its turn on thirty seconds after it took it.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(31)).await;
+        tokio::time::resume();
+        eventually("a way that hangs gives its turn on in time", || {
+            started().len() == 7
+        })
+        .await;
+        for kept in keeping {
+            kept.abort();
+        }
+    }
+
     // #698's round (A): a link the node keeps says its machine as the node
     // measures it, so the verdict in its room is the node's band's, pinned
     // here through the link's measure rather than a band of the link's own.
