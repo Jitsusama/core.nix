@@ -257,9 +257,8 @@ pub fn stop(
             &mut failed,
         );
     }
-    let running = units::settle(plan, runs, "freeze", &work);
-    if !running.is_empty() {
-        failed.push(format!("couldn't freeze {}", running.join(", ")));
+    if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
+        failed.push(couldnt(&format!("freeze {}", running.join(", ")), &why));
     }
     let mut took = vec![Took {
         machine: host.to_owned(),
@@ -319,10 +318,10 @@ fn undo(
         .filter_map(Reached::from_kept)
         .collect();
     let mut failed = Vec::new();
-    let frozen = units::settle(plan, runs, "thaw", &froze);
-    if !frozen.is_empty() {
-        failed.push(format!("couldn't thaw {}", frozen.join(", ")));
-    }
+    let frozen = units::settle(plan, runs, "thaw", &froze).map_or_else(Vec::new, |(left, why)| {
+        failed.push(couldnt(&format!("thaw {}", left.join(", ")), &why));
+        left
+    });
     let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {
         failed.push(couldnt("start agents' timers", &why));
         left

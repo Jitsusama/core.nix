@@ -107,45 +107,83 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
     runs.run(&plan.systemctl, &args).map(|text| shown(&text))
 }
 
-/// Freezes or thaws `units`, `verb` as systemd says it, and answers each
-/// that is still running and may not be as asked: one that ended
-/// meanwhile is as good as frozen or thawed, so it isn't a failure.
+/// Freezes or thaws `units`, `verb` as systemd says it, and answers
+/// those still running that may not be as asked, with why: what
+/// systemctl said of the first of them it named, or said first where
+/// it named none of them, since what it said first may be of another.
+/// One that ended meanwhile is as good as frozen or thawed, so it isn't
+/// a failure; only one systemd shows as `inactive` or `failed` has
+/// ended, so one it shows reloading or stopping still runs, and so
+/// does one it says nothing of.
 ///
 /// After a freeze, systemd saying a unit is frozen isn't enough: it goes
 /// on saying so of work the jobs sorter thawed, whose freeze it may just
 /// have refused. The systemctl read and tried here, 262, freezes and
 /// thaws name by name, goes on past each it couldn't and says it by
 /// name, so such a unit is passed over only where what systemctl said
-/// names another and not it; where it names none, nothing says which
-/// froze. Where systemd gave no answer, or won't show the units, it
-/// isn't known which are left, so every one is; one that gave no answer
-/// isn't asked to show them, as it would answer that no sooner.
-pub fn settle(plan: &Plan, runs: &mut dyn Runs, verb: &str, units: &[String]) -> Vec<String> {
+/// names another and not it, by its whole name, so that one whose name
+/// ends another's isn't read as named with it; where it names none,
+/// nothing says which froze. Where systemd gave no answer, or won't
+/// show the units, it isn't known which are left, so every one is, and
+/// why says that it wouldn't show them where it wouldn't; one that gave
+/// no answer isn't asked to show them, as it would answer that no
+/// sooner.
+pub fn settle(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    verb: &str,
+    units: &[String],
+) -> Option<(Vec<String>, String)> {
     if units.is_empty() {
-        return Vec::new();
+        return None;
     }
-    let Err(why) = runs.run(&plan.systemctl, &user(&[verb], units)) else {
-        return Vec::new();
-    };
+    let why = runs.run(&plan.systemctl, &user(&[verb], units)).err()?;
     if unanswered(&why) {
-        return units.to_vec();
+        return Some((units.to_vec(), why));
     }
-    let Ok(now) = show(plan, runs, units) else {
-        return units.to_vec();
-    };
-    let freezes = verb == "freeze";
-    let unnamed = !units.iter().any(|unit| why.contains(unit.as_str()));
-    let left = |unit: &Shown| {
-        if freezes {
-            unit.freezer != "frozen" || unnamed || why.contains(&unit.id)
-        } else {
-            unit.freezer != "running"
+    let now = match show(plan, runs, units) {
+        Ok(now) => now,
+        Err(unshown) => {
+            let (why, unshown) = (first(&why), first(&unshown));
+            let why = format!("{why}, and systemd wouldn't show which are left: {unshown}");
+            return Some((units.to_vec(), why));
         }
     };
-    now.into_iter()
-        .filter(|unit| unit.active == "active" && left(unit))
-        .map(|unit| unit.id)
-        .collect()
+    let freezes = verb == "freeze";
+    let unnamed = !units.iter().any(|unit| says_of(&why, unit));
+    let left = |unit: &&String| {
+        let Some(shown) = now.iter().find(|shown| shown.id == **unit) else {
+            return true;
+        };
+        if ["inactive", "failed"].contains(&shown.active.as_str()) {
+            return false;
+        }
+        if freezes {
+            shown.freezer != "frozen" || unnamed || says_of(&why, unit)
+        } else {
+            shown.freezer != "running"
+        }
+    };
+    let left: Vec<String> = units.iter().filter(left).cloned().collect();
+    if left.is_empty() {
+        return None;
+    }
+    let of_one = |line: &&str| left.iter().any(|unit| says_of(line, unit));
+    let said = why.lines().find(of_one).unwrap_or_else(|| first(&why));
+    Some((left, said.to_owned()))
+}
+
+/// Whether what systemctl said, `why`, names `unit`: as a word of its
+/// own, with or without the colon systemctl 262 sets after a name it
+/// couldn't freeze, and not as the end of a longer name.
+fn says_of(why: &str, unit: &str) -> bool {
+    why.split_whitespace()
+        .any(|word| word.strip_suffix(':').unwrap_or(word) == unit)
+}
+
+/// The first line of what a run said.
+fn first(said: &str) -> &str {
+    said.lines().next().unwrap_or_default().trim()
 }
 
 /// Stops `timers`, and answers those still running with why where
@@ -155,7 +193,7 @@ pub fn settle(plan: &Plan, runs: &mut dyn Runs, verb: &str, units: &[String]) ->
 /// it no longer knows fails for them all, so those still running are
 /// asked stopped once more without it, and why is what that came to.
 /// Where systemd won't say which run, or gave the stop no answer and so
-/// isn't asked, every one is.
+/// isn't asked, every one is, and so is one it says nothing of.
 pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     let why = runs.run(&plan.systemctl, &user(&["stop"], timers)).err()?;
     if unanswered(&why) {
@@ -164,11 +202,11 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
     let Ok(now) = show(plan, runs, timers) else {
         return Some((timers.to_vec(), why));
     };
-    let running: Vec<String> = now
-        .into_iter()
-        .filter(|unit| unit.active == "active")
-        .map(|unit| unit.id)
-        .collect();
+    let stopped = |timer: &&String| {
+        let shown = now.iter().find(|unit| unit.id == **timer);
+        shown.is_some_and(|unit| unit.active != "active")
+    };
+    let running: Vec<String> = timers.iter().filter(|one| !stopped(one)).cloned().collect();
     if running.is_empty() {
         return None;
     }

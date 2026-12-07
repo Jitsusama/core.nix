@@ -44,7 +44,7 @@ fn a_look_that_couldnt_list_agents_work_says_nothing_of_a_freeze_it_didnt_show()
         here.stuck.push("work-9-9.scope");
         let unfrozen = told(&mut tending, &plan(), &state, 2, &mut here);
         assert!(
-            unfrozen.len() == 1 && unfrozen[0].starts_with("<4>couldn't freeze work-9-9.scope; "),
+            unfrozen.len() == 1 && unfrozen[0].starts_with("<4>couldn't freeze work-9-9.scope: "),
             "work that won't freeze is told: {unfrozen:?}"
         );
         here.stuck.clear();

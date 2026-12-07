@@ -125,14 +125,11 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         held.retain(|one| !running.contains(one));
         found.retain(|one| !running.contains(one));
     }
-    let unfrozen = units::settle(plan, runs, "freeze", &listed);
-    if !unfrozen.is_empty() {
+    if let Some((unfrozen, why)) = units::settle(plan, runs, "freeze", &listed) {
+        let told = couldnt(&format!("freeze {}", unfrozen.join(", ")), &why);
         unheld.push(Unheld {
             what: FROZEN.to_owned(),
-            why: format!(
-                "couldn't freeze {}; it is frozen again at each look",
-                unfrozen.join(", ")
-            ),
+            why: format!("{told}; it is frozen again at each look"),
         });
         held.retain(|one| !unfrozen.contains(one));
     }
