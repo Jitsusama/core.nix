@@ -435,3 +435,36 @@ async fn an_orderers_address_is_read_from_the_presence_kept_under_its_id() {
         "and is read for the id it is kept under"
     );
 }
+
+/// The presence a pi host here writes of the session `id` as it wakes
+/// it, before that session's own pi has named itself, listing
+/// `addresses`: owned by nobody, so it doesn't live, and hosted.
+fn woken_listing(id: &str, addresses: &[&str]) -> Value {
+    json!({"session": id, "addresses": addresses, "groups": [], "busy": false,
+           "state": "listening", "at": jiff::Timestamp::now().to_string(),
+           "hosted": {"host": "lent", "conversation": id}})
+}
+
+// The read of #1547 before it landed (2026-12-07): a session a pi
+// host here has just woken lives by no owner until its pi names
+// itself, so it is judged ended meanwhile, and for that half minute
+// the node spoke at an address it is about to read.
+#[tokio::test]
+async fn an_address_a_session_woken_here_holds_is_no_orderers_to_be_told_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let wren: Beside<'_> = ("s-wren", "skiff", "ended", &["WREN01", "STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[wren]);
+    let woken = woken_listing("s-wren", &["WREN01", "STWRD9"]);
+    shared.store.start_here("s-wren", woken, false);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "its pi reads what waits there as soon as it names itself"
+    );
+    let said = crate::lines::said();
+    assert!(
+        said.iter()
+            .any(|line| line.contains("STWRD9") && line.contains(r#""s-wren""#)),
+        "and the log says whose it is too: {said:?}"
+    );
+}
