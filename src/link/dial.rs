@@ -621,6 +621,33 @@ mod tests {
 
     use super::*;
 
+    // Council 000164 (F3, F9), 7 December 2026: a hello's name is
+    // shaped by nothing before it is weighed against the way dialled,
+    // so a far end may say one that holds a space. Cut at its first
+    // space, the way `lender a tern` has the place `a tern`, which a
+    // far end saying just that would equal. A name that holds a space
+    // is no place, nor is no name, nor a way with no program.
+    #[test]
+    fn a_way_places_only_a_name_that_is_whole_past_its_programs_one_space() {
+        assert!(
+            places("lender tern", "tern"),
+            "a program, a space, the name"
+        );
+        for (way, name, why) in [
+            ("lender a tern", "a tern", "a name that holds a space"),
+            ("lender a tern", "tern", "a way cut at another space"),
+            ("lender ", "", "no name"),
+            (" tern", "tern", "no program"),
+            ("tern", "tern", "no space between the two"),
+            ("lender wren", "tern", "another place"),
+        ] {
+            assert!(
+                !places(way, name),
+                "{why} is the place dialled: {way:?} for {name:?}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn ssh_says_its_lines_behind_the_machine_it_links_to() {
         let dir = tempfile::tempdir().expect("a temporary folder");
