@@ -3,6 +3,14 @@
 //! kind of request once a second, and a request is cut off past 64 KiB or
 //! a second of silence, so no asker can hold the daemon up. A reply may
 //! come later, from elsewhere, while the server hears others.
+//!
+//! A path crosses as the guard's files keep one (`state::paths`): as it
+//! always did when it is UTF-8, so a daemon from before and one from
+//! after hear each other, and to the byte when it isn't. Serde refuses
+//! such a path, so one root, one disk's mount or one open file so named
+//! failed the whole request or reply. A daemon from before reads such a
+//! path as one naming nothing, for the moments of a switch that the two
+//! differ.
 
 use crate::band::Band;
 use crate::vouch::Answer;
@@ -34,6 +42,7 @@ pub enum Request {
     /// those `pids` names, or of every one when it names none, as an
     /// asker from before it did asks.
     Processes {
+        #[serde(with = "crate::state::paths::each")]
         roots: Vec<PathBuf>,
         #[serde(default)]
         pids: Vec<u32>,
@@ -41,13 +50,23 @@ pub enum Request {
     /// A user daemon's heartbeat: the filesystems it watches, by a path on
     /// each. Answered with those the system collects garbage on, whose
     /// passes the user daemon then drives.
-    Watching { paths: Vec<PathBuf> },
+    Watching {
+        #[serde(with = "crate::state::paths::each")]
+        paths: Vec<PathBuf>,
+    },
     /// The garbage on the filesystem holding `path`, taken as a pass in
     /// `band` would take it. Answered once that pass ends.
-    Collect { path: PathBuf, band: Band },
+    Collect {
+        #[serde(with = "crate::state::paths::one")]
+        path: PathBuf,
+        band: Band,
+    },
     /// What the asker's files under each of these paths take on the disk,
     /// which only root can read. Answered once every walk ends.
-    Footprint { paths: Vec<PathBuf> },
+    Footprint {
+        #[serde(with = "crate::state::paths::each")]
+        paths: Vec<PathBuf>,
+    },
 }
 
 impl Request {
@@ -66,7 +85,7 @@ impl Request {
 pub enum Reply {
     Answer(Answer),
     /// Of the paths watched, those on a filesystem the system collects on.
-    Collects(Vec<PathBuf>),
+    Collects(#[serde(with = "crate::state::paths::each")] Vec<PathBuf>),
     /// How the collecting pass ended.
     Collected(String),
     /// The bytes on the disk under each path asked about, in order: None
