@@ -58,20 +58,32 @@ in
       "${reader} . order";
 
   # Qt as it comes, with every patch of the shell's but the one naming the
-  # waits, is refused by the same reader for the waits it lacks
-  # (modules/quickshell/tests/qt-as-it-comes.sh). The check above passes
-  # over the one graph it reads, and the cases beside it are graphs written
-  # by hand, so this is where the reader is seen to refuse a graph Qt wrote;
-  # and once Qt orders its own compiles this fails, which says the patch can
-  # go.
-  qt-as-it-comes-is-refused-for-its-waits = configured "qt-as-it-comes-is-refused-for-its-waits" (
-    shells.overrideAttrs
-      (old: {
+  # waits, is refused by the same reader for each wait the patch names and
+  # no other (modules/quickshell/tests/qt-as-it-comes.sh). The check above
+  # passes over the one graph it reads, and the cases beside it are graphs
+  # written by hand, so this is where the reader is seen to refuse a graph
+  # Qt wrote, and for all of it: a reader that lost sight of some waits
+  # would pass the patched graph, which names more than it then asks for.
+  # A wait the patch names that this no longer finds lacked is one Qt gives
+  # itself now or one the reader stopped seeing, which the failure says and
+  # can't tell apart. The script is first seen to end each way it can
+  # (modules/quickshell/tests/qt-as-it-comes-planted.sh), since over Qt it
+  # only ever passes.
+  qt-as-it-comes-is-refused-for-its-waits =
+    let
+      bash = lib.getExe pkgs.bash;
+      held = ../tests/qt-as-it-comes.sh;
+    in
+    configured "qt-as-it-comes-is-refused-for-its-waits"
+      (shells.overrideAttrs (old: {
         patches =
           assert lib.assertMsg (lib.elem mend old.patches) "the shell's Qt no longer carries ${mend}";
           lib.remove mend old.patches;
-      })
-  ) "${lib.getExe pkgs.bash} ${../tests/qt-as-it-comes.sh} ${reader}";
+      }))
+      ''
+        ${bash} ${../tests/qt-as-it-comes-planted.sh} ${held}
+        ${bash} ${held} ${mend} ${reader}
+      '';
 
   # What qt-compiles-qml-after-what-it-imports reads Qt's graph by, held to
   # graphs written by hand that each lack one thing, since that check runs
