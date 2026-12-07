@@ -3485,6 +3485,20 @@ mod tests {
         );
     }
 
+    // HBZALA, 7 December 2026: why a told carry lets no arrival goes
+    // back to the room that asked, which is never the end that told
+    // of it, and named that end: the machine this one's record holds.
+    #[test]
+    fn a_told_carry_that_lets_no_arrival_is_said_with_no_name_of_the_end_that_told_of_it() {
+        let asked = arrival_as(None);
+        let late = let_by("kestrel", vec![makers_line("2026-12-05T09:00:00Z")], &asked);
+        let why = late.expect_err("one told three hours before lets nothing");
+        assert!(
+            !why.contains("kestrel") && why.contains("that the end that made skiff told of"),
+            "the words name the end that told of it: {why}"
+        );
+    }
+
     #[test]
     fn a_told_carry_lets_an_arrival_only_as_its_maker_told_it_within_the_hour() {
         let asked = arrival_as(None);
