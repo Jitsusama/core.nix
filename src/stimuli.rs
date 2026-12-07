@@ -701,6 +701,10 @@ mod tests {
                 {"quest": "QEST-20261118-KESTRL", "reason": "review-asked", "by": ["wren"]},
                 {"quest": "QEST-20261118-SKIFFS", "reason": "review-asked", "by": ["wren"]}]}"#,
             r#"{"say": ["github"], "desks": []}"#,
+            // An author elsewhere than GitHub, as an address.
+            r#"{"say": ["github", "reviews"], "desks": [{"quest": "QEST-20261118-KESTRL",
+                "reason": "review-asked", "by": ["Heron.Dev@Harbour.example", "wren"],
+                "in": ["jsama/tern"]}]}"#,
         ] {
             let (table, why) = table_of(text);
             assert_eq!(why, None, "a table of desks in shape wasn't taken: {text}");
@@ -743,7 +747,11 @@ mod tests {
             ),
             (
                 desk(r#""reason": "review-asked", "by": ["wren", "osprey dev"]"#),
-                format!("{of} names an author that is no GitHub login"),
+                format!("{of} names an author that is no GitHub login and no address"),
+            ),
+            (
+                desk(r#""reason": "review-asked", "by": ["heron@harbour@example"]"#),
+                format!("{of} names an author that is no GitHub login and no address"),
             ),
             (
                 desk(r#""reason": "review-asked", "by": ["osprey-dev"], "in": []"#),

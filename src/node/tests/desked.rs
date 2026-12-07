@@ -124,6 +124,17 @@ impl Machine {
     /// Has GitHub's receptor say `changes`, each as its repository, its
     /// number and the login said to have written it.
     fn asked(&self, changes: &[(&str, u64, Option<&str>)], now: jiff::Timestamp) {
+        self.asked_by(receptor::Source::Github, changes, now);
+    }
+
+    /// Has `source`'s receptor say `changes`, each as its repository,
+    /// its number and who is said to have written it.
+    fn asked_by(
+        &self,
+        source: receptor::Source,
+        changes: &[(&str, u64, Option<&str>)],
+        now: jiff::Timestamp,
+    ) {
         let items: Vec<_> = changes
             .iter()
             .map(|(repo, number, by)| {
@@ -134,14 +145,7 @@ impl Machine {
                 )
             })
             .collect();
-        feed::write_by(
-            &self.receptors,
-            receptor::Source::Github,
-            "work",
-            &items,
-            now,
-        )
-        .expect("its items are kept");
+        feed::write_by(&self.receptors, source, "work", &items, now).expect("its items are kept");
     }
 
     /// One pass of the node's feeding by `table` at `now`.
@@ -262,6 +266,52 @@ async fn a_review_no_cell_claims_by_a_desks_author_starts_its_live_cell_once() {
     assert!(
         !served.contains("tern") && !served.contains("osprey"),
         "never what, nor whose: {served}"
+    );
+}
+
+#[tokio::test]
+async fn a_review_asked_elsewhere_is_a_desks_by_its_authors_address_alone() {
+    let stood = desk_alone();
+    feeding::reading(&stood.receptors, receptor::Source::Reviews, "work");
+    let table = stood.table(&format!(
+        r#"{{"say": ["github", "reviews"], "desks": [{{"quest": "{DESK}",
+            "reason": "review-asked", "by": ["Heron@Harbour.example"]}}]}}"#
+    ));
+    let now = jiff::Timestamp::now();
+    // GitHub's change by a login is none of a desk naming an address,
+    // nor is one elsewhere by an address the desk doesn't name, or by
+    // nobody its receptor said.
+    stood.asked(&[("jsama/tern", 11, Some("heron"))], now);
+    stood.asked_by(
+        receptor::Source::Reviews,
+        &[
+            ("jsama/tern", 12, Some("heron@harbour.example")),
+            ("jsama/tern", 13, Some("wren@harbour.example")),
+            ("jsama/tern", 14, None),
+        ],
+        now,
+    );
+
+    for _ in 0..2 {
+        stood.feeds(&table, now).await;
+    }
+
+    assert_eq!(
+        stood.lines(),
+        [line(
+            "mycelium@skiff",
+            "@DESK01",
+            "question",
+            unclaimed("jsama/tern#12").replacen("github:", "reviews:", 1)
+        )],
+        "the desk's live cell is asked once of the one change its author's address names"
+    );
+    let served = serde_json::to_string(&stood.shared.fed_records()).expect("json");
+    assert!(
+        served.contains("reviews@skiff~DESK01")
+            && !served.contains("tern")
+            && !served.to_ascii_lowercase().contains("heron"),
+        "who fed whom is served, never what, nor whose: {served}"
     );
 }
 

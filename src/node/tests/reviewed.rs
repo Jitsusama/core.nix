@@ -65,7 +65,7 @@ fn names(receptors: &Path, source: receptor::Source, numbers: &[u64]) {
     feeding::reading(receptors, source, "work");
 }
 
-/// Every line the node kept, as who said it and its words, in order.
+/// Every line the node kept, as who said it and its words, sorted.
 fn lines(shared: &Shared<Memory>) -> Vec<(String, String)> {
     let mut lines: Vec<_> = shared
         .store
@@ -116,7 +116,7 @@ async fn a_review_asked_elsewhere_is_fed_to_the_cell_claiming_it_where_the_table
 async fn githubs_asking_and_one_elsewhere_never_stand_in_for_each_other_and_slack_defers() {
     use receptor::Source::{Github, Reviews, Slack};
     let all = [Github, Slack, Reviews];
-    let (_dir, receptors, shared) = stood(&["jsama/tern#12", "jsama/tern#13"]);
+    let (_dir, receptors, shared) = stood(&["jsama/tern#12", "jsama/tern#13", "jsama/tern#15"]);
 
     // An item names no host, so the same name in GitHub's file and in
     // the reviews receptor's is two changes: each is said, whichever
@@ -140,9 +140,20 @@ async fn githubs_asking_and_one_elsewhere_never_stand_in_for_each_other_and_slac
     );
 
     // A Slack message naming a change either has fed says nothing
-    // more, GitHub's having let it go or not.
+    // more, GitHub's having let it go or not, and one naming a change
+    // neither has is said.
     names(&receptors, Github, &[13]);
-    names(&receptors, Slack, &[12, 13]);
+    names(&receptors, Slack, &[12, 13, 15]);
     shared.feed_once(&receptors, &all).await;
-    assert_eq!(lines(&shared).len(), 4, "Slack said it again");
+    assert_eq!(
+        lines(&shared),
+        [
+            asked("github", 12),
+            asked("github", 13),
+            asked("reviews", 12),
+            asked("reviews", 13),
+            asked("slack", 15),
+        ],
+        "Slack said again what another fed, or left unsaid what none had"
+    );
 }

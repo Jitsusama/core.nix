@@ -1566,27 +1566,45 @@ mod tests {
                 "{named:?}: {refused}"
             );
         }
-        // Who wrote a change is GitHub's alone to say, as written.
+        // Who wrote a change it may say as an address, the shape its
+        // hosts give an account, and never as GitHub's login.
         let (named, reason) = asked("jsama/tern", 12);
+        let by = |by: &str| [(named.clone(), reason, Some(by.to_owned()))];
         let authored = write_by(
             state.path(),
             Source::Reviews,
             "work",
-            &[(named, reason, Some("osprey-dev".to_owned()))],
+            &by("osprey-dev"),
             now,
         )
-        .expect_err("an author said by the reviews receptor");
+        .expect_err("a login said by the reviews receptor");
         assert!(is_missaid(&authored), "{authored}");
-        assert!(
-            authored.to_string().contains("never the reviews receptor"),
-            "{authored}"
+        assert_eq!(
+            authored.to_string(),
+            "jsama/tern#12: the author said of it, 10 characters, is no address: letters, \
+             digits, `.`, `-`, `_` and `+` either side of one `@`, a letter or digit at each \
+             end of both, at most 254",
         );
         assert_eq!(
             read(state.path(), Source::Reviews, "work", now),
             kept,
             "what was refused left the file as it stood"
         );
-        // And as read: a file of its holding an author is unsound.
+        write_by(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &by("Heron.Dev+tern@Harbour.example"),
+            now,
+        )
+        .expect("an address is the reviews receptor's to say");
+        let read_back = read(state.path(), Source::Reviews, "work", now).expect("sound");
+        assert_eq!(
+            serde_json::to_value(&read_back[0]).expect("json")["by"],
+            "Heron.Dev+tern@Harbour.example",
+            "its author's address is kept as its host spelled it"
+        );
+        // And as read: a file of its holding a login is unsound.
         let file = state.path().join("reviews.items.json");
         let mut written: Value =
             serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
@@ -1595,7 +1613,7 @@ mod tests {
         assert_eq!(
             read(state.path(), Source::Reviews, "work", now),
             None,
-            "a reviews file holding an author was read"
+            "a reviews file holding a login as an author was read"
         );
         // Nor one holding a call's event, or a change kept for another
         // reason, where the same file with its change alone is read.
@@ -1969,6 +1987,74 @@ mod tests {
             planted_by(state.path(), Source::Slack, &Value::Null),
             None,
             "an item of Slack's holding `by`, though it says no word, was read"
+        );
+    }
+
+    #[test]
+    fn an_address_is_held_to_plain_sides_of_one_at() {
+        let state = tempfile::tempdir().expect("a folder");
+        let longest = format!("{}@{}.example", "a".repeat(64), "b".repeat(181));
+        assert_eq!(longest.len(), 254, "the longest address there is");
+        for by in ["a@b", "7@7", "heron_dev@harbour.example", longest.as_str()] {
+            let kept = planted_by(state.path(), Source::Reviews, &json!(by));
+            assert_eq!(
+                kept.map(|items| items.len()),
+                Some(1),
+                "{by:?} is an address a host could give, and wasn't read as one"
+            );
+        }
+        let long = format!("a{longest}");
+        for (why, by) in [
+            ("no `@`", json!("heron-dev")),
+            ("two of `@`", json!("heron@harbour@example")),
+            ("nothing before its `@`", json!("@harbour.example")),
+            ("nothing after its `@`", json!("heron@")),
+            ("a dash first", json!("-heron@harbour.example")),
+            ("a dot last", json!("heron@harbour.example.")),
+            ("a dot before its `@`", json!("heron.@harbour.example")),
+            ("a dash after its `@`", json!("heron@-harbour.example")),
+            ("a space", json!("heron dev@harbour.example")),
+            ("a path", json!("heron/dev@harbour.example")),
+            (
+                "a letter outside ASCII",
+                json!("her\u{43e}n@harbour.example"),
+            ),
+            ("255 characters", json!(long)),
+            ("no word at all", Value::Null),
+            ("a list", json!(["heron@harbour.example"])),
+        ] {
+            assert_eq!(
+                planted_by(state.path(), Source::Reviews, &by),
+                None,
+                "an author of {why} was read as an address"
+            );
+        }
+        assert_eq!(
+            planted_by(
+                state.path(),
+                Source::Github,
+                &json!("heron@harbour.example")
+            ),
+            None,
+            "GitHub gives no account an address, and one was read as its login"
+        );
+        // Nor may any receptor but those two say one.
+        let said = write_by(
+            state.path(),
+            Source::Slack,
+            "work",
+            &[(
+                asked("jsama/tern", 12).0,
+                Reason::ReviewAsked,
+                Some("heron@harbour.example".to_owned()),
+            )],
+            at(NOW),
+        )
+        .expect_err("an author said by Slack's receptor");
+        assert_eq!(
+            said.to_string(),
+            "only GitHub's receptor and the reviews receptor say who wrote a change, never \
+             the slack receptor"
         );
     }
 
