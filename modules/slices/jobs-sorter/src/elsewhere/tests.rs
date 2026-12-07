@@ -2,6 +2,7 @@
 //! by case.
 
 use super::*;
+use std::cell::Cell;
 
 /// This machine's name, as the tests give it.
 const HERE: &str = "cistern";
@@ -147,9 +148,9 @@ fn ended(realm: &str, still: &str) -> String {
 /// The line said as `realm`'s node is let go unheard, `still` after it.
 fn silent(realm: &str, still: &str) -> String {
     format!(
-        "the {realm:?} realm's node hasn't listed \"cistern\" in 5 rounds running, 150 s \
-         at the least, so it is no longer said to list it twice{still}; mycelium --realm \
-         REALM machines, with REALM the realm let go, says what it answers"
+        "the sorter hasn't heard the {realm:?} realm's node list \"cistern\" in 5 rounds \
+         running, 150 s at the least, so it is no longer said to list it twice{still}; \
+         mycelium --realm REALM machines, with REALM the realm let go, says what it answers"
     )
 }
 
@@ -442,16 +443,20 @@ fn realms_are_the_sockets_in_their_folder() {
 
 #[test]
 fn a_realm_is_let_go_once_its_sockets_folder_is_gone_five_rounds() {
+    // The folder sits in one of the test's own, so nobody else can make it
+    // again once it has gone.
     let own = crate::tests::own_dir("sorter-rounds");
-    fs::write(own.0.join("work.sock"), "").unwrap();
+    let sockets = own.0.join("sockets");
+    fs::create_dir(&sockets).unwrap();
+    fs::write(sockets.join("work.sock"), "").unwrap();
     let call = record(HERE, "2026-11-17T14:16:00Z", true);
     let asked =
         |realm: &str, _: &Path| (realm == "work").then(|| listed(&[call.clone(), call.clone()]));
     let now = AT_0916 + 30;
     let mut twice = Twice::default();
-    let mut said = vec![round(&own.0, now, HERE, &mut twice, asked)];
-    fs::remove_dir_all(&own.0).unwrap();
-    said.extend((0..5).map(|_| round(&own.0, now, HERE, &mut twice, asked)));
+    let mut said = vec![round(&sockets, now, HERE, &mut twice, asked)];
+    fs::remove_dir_all(&sockets).unwrap();
+    said.extend((0..5).map(|_| round(&sockets, now, HERE, &mut twice, asked)));
     let mut expected = vec![(vec![begun("work")], true)];
     expected.resize(5, (Vec::new(), false));
     expected.push((vec![silent("work", UNSEEN)], false));
@@ -459,6 +464,47 @@ fn a_realm_is_let_go_once_its_sockets_folder_is_gone_five_rounds() {
         said, expected,
         "a realm whose sockets folder went wasn't let go on the fifth round, or a call \
          was heard from a folder that wasn't there"
+    );
+}
+
+#[test]
+fn a_realm_whose_node_stops_answering_is_let_go_while_a_peer_is_heard() {
+    let own = crate::tests::own_dir("sorter-unanswered");
+    for realm in ["work", "yard"] {
+        fs::write(own.0.join(format!("{realm}.sock")), "").unwrap();
+    }
+    let at = |name, call| record(name, "2026-11-17T14:16:00Z", call);
+    let nth = Cell::new(0_u32);
+    // Work's node lists this machine twice on a call, then answers no more
+    // while its socket stays. Yard's lists it once beside a peer calling on
+    // odd rounds, so a let-go is said beside a call heard, and a round with
+    // answers but no call hears none.
+    let asked = |realm: &str, socket: &Path| {
+        if socket != own.0.join(format!("{realm}.sock")) {
+            return None;
+        }
+        let which = nth.get();
+        match realm {
+            "work" => (which == 0).then(|| listed(&[at(HERE, true), at(HERE, true)])),
+            "yard" => Some(listed(&[at(HERE, false), at("skiff", which % 2 == 1)])),
+            _ => None,
+        }
+    };
+    let now = AT_0916 + 30;
+    let mut twice = Twice::default();
+    let said: Vec<(Vec<String>, bool)> = (0..6)
+        .map(|round_of| {
+            nth.set(round_of);
+            round(&own.0, now, HERE, &mut twice, asked)
+        })
+        .collect();
+    let mut expected = vec![(vec![begun("work")], true)];
+    expected.extend((1..5).map(|round_of| (Vec::new(), round_of % 2 == 1)));
+    expected.push((vec![silent("work", UNSEEN)], true));
+    assert_eq!(
+        said, expected,
+        "a realm whose node stopped answering wasn't let go on the fifth round, or a \
+         round's call wasn't heard from its answers alone"
     );
 }
 
