@@ -39,6 +39,7 @@ first frame lists them in that order, and a retitle wakes nothing.
 |                     | `untitled`: whether that's its program's alone  | whether it's its program's row |
 |                     | its entry's id, and its program's name          | the row's side, Shift+Return  |
 |                     | `owner`: the program it counts for              | each program's windows        |
+|                     | Portal's, a terminal's the portal runs in       | Portal's row goes to it       |
 |                     | `alike`: how many windows are named the same    | whether the row says its column |
 |                     | workspace, its number, whether it's elsewhere   | the row's side and context    |
 |                     | column, and how far down it                     | the row's side, when alike    |
@@ -61,6 +62,14 @@ changes at every resize and scroll, `focus`, which changes at every
 opening of the launcher, and `row`, which is the launcher's alone, so
 only a watch that draws tiles, follows niri's focus or shows Screens is
 woken by them. A watch of rows may name its `place`, `displays`.
+
+A terminal's window counts for Portal while its title opens with the
+theme's mark for the portal (`--portal`, the mark), read at every
+event, so it's the terminal's again once the portal leaves it. Whatever
+runs in the terminal sets its title, a shell on another machine
+included, so a title a stranger opens with the mark puts that window
+under Portal's row: Return on Portal then goes to it rather than
+starting one, and nothing else moves.
 
 The rows are made only where the shell hands the daemon the launcher's
 words (`--words`, its words.json). A word the file lacks, or every word

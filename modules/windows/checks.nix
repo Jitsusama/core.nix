@@ -14,6 +14,7 @@
 }:
 let
   daemon = pkgs.callPackage ./package.nix { };
+  marks = import ../theme/glyphs.nix { inherit lib; };
 in
 # It reads niri and Linux's inotify, and builds only there.
 onLinux {
@@ -136,7 +137,8 @@ onLinux {
   windows-passes-clippy = passesClippy "windows-passes-clippy" daemon;
   # The shell brings the daemon, on the socket the shell's daemons share,
   # held by systemd whether or not the daemon runs, handed the launcher's
-  # words, which its Screens are said in.
+  # words, which its Screens are said in, and the theme's mark for the
+  # portal, which says a terminal's window is Portal's.
   windows-runs-beside-the-shell =
     let
       shell = {
@@ -151,6 +153,7 @@ onLinux {
       (
         lib.hasInfix "%t/daemons/windows.sock" started
         && lib.hasInfix "--words /nix/store/" started
+        && lib.hasInfix "--portal ${marks.portal.glyph}" started
         && service.Unit.X-SwitchMethod == "restart"
         && builtins.elem "windows.socket" service.Unit.Requires
         && home.systemd.user.sockets.windows.Socket.ListenStream == "%t/daemons/windows.sock"

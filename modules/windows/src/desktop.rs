@@ -10,6 +10,9 @@
 //! the view scrolling, moves its tile but not its column; and a focus
 //! moving changes only the two windows it moved between, and its `order`
 //! only the one it moved to.
+//!
+//! Long because its tests stand beside it, each read from niri's events
+//! as its stream says them.
 
 use std::collections::{BTreeMap, HashMap};
 use std::time::Instant;
@@ -17,7 +20,7 @@ use std::time::Instant;
 use serde_json::{Value, json};
 
 use crate::capture::Captures;
-use crate::entries::{Entries, own_name};
+use crate::entries::{Entries, own_name, portal_titled};
 use crate::order::{Order, Putting};
 
 /// What hearing one event did.
@@ -222,8 +225,16 @@ impl Desktop {
 
     /// Every record, keyed, as it stands now. Each window's program is
     /// looked up once by its app id (`names`, kept until the entries
-    /// change).
-    pub fn records(&self, entries: &Entries, names: &mut Names) -> Vec<Value> {
+    /// change), and a terminal's window whose title opens with the
+    /// theme's mark for the `portal` counts for Portal while it does,
+    /// read at each event, so it's the terminal's again once the
+    /// portal has left it.
+    pub fn records(
+        &self,
+        entries: &Entries,
+        names: &mut Names,
+        portal: Option<&str>,
+    ) -> Vec<Value> {
         let here = self.here().and_then(|w| id_of(&w["id"]));
         let current = self.current();
         let seen: Vec<(&Value, &str, bool, Named)> = self
@@ -232,7 +243,14 @@ impl Desktop {
             .map(|window| {
                 let opened = window["app_id"].as_str().unwrap_or("");
                 let (app, session) = app_of(opened);
-                (window, app, session, names.of(entries, app).clone())
+                let known = names.of(entries, app).clone();
+                let title = window["title"].as_str().unwrap_or("");
+                let owner = entries
+                    .portal()
+                    .filter(|_| portal_titled(opened, title, portal))
+                    .map(|entry| entry.id.clone())
+                    .or_else(|| known.owner.clone());
+                (window, app, session, Named { owner, ..known })
             })
             .collect();
         // How many windows each title is, so those alike say their
@@ -498,8 +516,18 @@ mod tests {
     }
 
     fn records(desktop: &Desktop) -> BTreeMap<String, Value> {
+        keyed(desktop, &entries(), None)
+    }
+
+    /// The records by their keys, of a daemon with these entries that
+    /// was given this mark for the portal.
+    fn keyed(
+        desktop: &Desktop,
+        entries: &Entries,
+        portal: Option<&str>,
+    ) -> BTreeMap<String, Value> {
         desktop
-            .records(&entries(), &mut Names::default())
+            .records(entries, &mut Names::default(), portal)
             .into_iter()
             .map(|record| (record["key"].as_str().unwrap().to_owned(), record))
             .collect()
@@ -785,6 +813,68 @@ mod tests {
         assert_eq!(app_of("pi-hosted."), ("pi-hosted.", false));
         assert_eq!(app_of("pi-hosted.a b"), ("pi-hosted.a b", false));
         assert_eq!(app_of("kitty"), ("kitty", false));
+    }
+
+    /// A mark for the portal, as a theme might name one.
+    const MARK: &str = "\u{2302}";
+
+    /// The entries of an account that has the portal too.
+    fn with_portal() -> Entries {
+        Entries::from_texts([
+            ("kitty", "[Desktop Entry]\nType=Application\nName=kitty\n"),
+            ("portal", "[Desktop Entry]\nType=Application\nName=Portal\n"),
+        ])
+    }
+
+    /// niri says a window on the first workspace is titled so, opened
+    /// or titled again.
+    fn titled(desktop: &mut Desktop, id: u64, app: &str, title: &str) {
+        let window = json!({
+            "id": id, "title": title, "app_id": app, "pid": 110, "workspace_id": 1,
+            "is_focused": false, "is_floating": false, "is_urgent": false,
+            "layout": {"pos_in_scrolling_layout": [3, 1], "tile_size": [640, 800]},
+            "focus_timestamp": null,
+        });
+        desktop.hear(&json!({"WindowOpenedOrChanged": {"window": window}}));
+    }
+
+    #[test]
+    fn a_terminal_the_portal_runs_in_counts_for_portal_while_its_title_says_so() {
+        let both = with_portal();
+        let mut desktop = heard(BEGINNING);
+        titled(&mut desktop, 20, "kitty", &format!("{MARK} Gate on a Room"));
+        let said = keyed(&desktop, &both, Some(MARK));
+        let window = &said["window:20"];
+        assert_eq!(window["owner"], "portal");
+        // Its owner alone: to every other reader it's the terminal's.
+        assert_eq!(window["app_id"], "kitty");
+        assert_eq!(window["entry"], "kitty");
+        assert_eq!(window["program"], "kitty");
+        // A daemon given no mark knows no portal, and an account with
+        // no Portal has no row to count it for.
+        let owner = |desktop: &Desktop, entries: &Entries, mark: Option<&str>| {
+            keyed(desktop, entries, mark)["window:20"]["owner"].clone()
+        };
+        assert_eq!(owner(&desktop, &both, None), "kitty");
+        assert_eq!(owner(&desktop, &entries(), Some(MARK)), "kitty");
+        // The portal ends and the title is the shell's again; and one
+        // typed there later titles it with the mark alone at first.
+        titled(&mut desktop, 20, "kitty", "~/src");
+        assert_eq!(owner(&desktop, &both, Some(MARK)), "kitty");
+        titled(&mut desktop, 20, "kitty", MARK);
+        assert_eq!(owner(&desktop, &both, Some(MARK)), "portal");
+    }
+
+    #[test]
+    fn a_session_s_window_is_never_portal_s_whatever_it_is_titled() {
+        let both = with_portal();
+        let mut desktop = heard(BEGINNING);
+        let title = format!("{MARK} Gate on a Room");
+        titled(&mut desktop, 21, "pi-session.4", &title);
+        titled(&mut desktop, 22, "foot", &title);
+        let said = keyed(&desktop, &both, Some(MARK));
+        assert_eq!(said["window:21"]["owner"], "kitty");
+        assert_eq!(said["window:22"]["owner"], Value::Null);
     }
 
     #[test]

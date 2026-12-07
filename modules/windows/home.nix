@@ -31,6 +31,14 @@ let
     "--machine"
     "%t/daemons/machine.sock"
   ];
+  # The theme's mark for the portal, which opens the title of a terminal
+  # the portal runs in (modules/portal/src/window.rs): a window so titled
+  # counts for Portal, so its row goes to it rather than opening another.
+  marks = import ../theme/glyphs.nix { inherit lib; };
+  portal = [
+    "--portal"
+    marks.portal.glyph
+  ];
 in
 {
   # It isn't in background.slice: what it holds is what the launcher
@@ -57,6 +65,7 @@ in
           "%t/daemons/windows.sock"
         ]
         ++ worded
+        ++ portal
       );
       Restart = "on-failure";
       RestartSec = 5;
