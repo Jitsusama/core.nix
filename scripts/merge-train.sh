@@ -98,13 +98,11 @@ main_ref=refs/remotes/origin/main
 verb=${1:?${usage}}
 shift
 
-# Main as the remote has it now, fetched into the name it is read by:
-# a checkout set to fetch another branch alone writes main nowhere
+# What fetches main as the remote has it now into the name it is read
+# by: a checkout set to fetch another branch alone writes main nowhere
 # otherwise, and until 7 December 2026 a train there was made, and
 # landed, on main as last had.
-fetch_main() {
-  git fetch -q origin "+refs/heads/main:${main_ref}"
-}
+main_fetched="+refs/heads/main:${main_ref}"
 
 # A commit by its full id, fetched where this checkout hasn't seen it.
 # A branch or a short id could name a commit its writer never meant.
@@ -222,7 +220,7 @@ make_train() {
     echo "merge-train: name the heads to ride: ${usage}" >&2
     exit 1
   }
-  fetch_main
+  git fetch -q origin "${main_fetched}"
   local main tip head sha tree onto
   local -a riding=() made=() off=() riders=() trees=()
   # Signed where the checkout signs its commits: commit-tree reads no
@@ -443,7 +441,7 @@ land_train() {
   local tip signing
   tip=$(known "${1:?Name the tip of the train: ${usage}}")
   signing=$(signs)
-  fetch_main
+  git fetch -q origin "${main_fetched}"
   # Landed already, as where the word that it had never reached who
   # landed it: nothing is left to judge or to count.
   if git merge-base --is-ancestor "${tip}" "${main_ref}"; then
@@ -543,7 +541,7 @@ land_train() {
     # pass, and until 7 December 2026 a tip made again was told to
     # build the checks again all the same, and one that held main as
     # the train read it ended here on the gate's refusal.
-    fetch_main
+    git fetch -q origin "${main_fetched}"
     if ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
       lay_once_more "${passed_at:-${tip}}" "${tip}"
       return
@@ -573,7 +571,7 @@ land_train() {
     # landed, which until 7 December 2026 was said not to have; or main
     # stands where it was, and git says why above.
     local now
-    if ! git fetch -q origin "+refs/heads/main:${main_ref}"; then
+    if ! git fetch -q origin "${main_fetched}"; then
       echo "merge-train: the push of ${tip:0:12} as main failed, and main" \
         "couldn't be read after it, so whether ${tip:0:12} landed isn't" \
         "known: land ${passed_at:-${tip}} again once the remote answers," \
