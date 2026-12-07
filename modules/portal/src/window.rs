@@ -4,6 +4,9 @@
 //! screen (it drew, it asked its terminal something, it went) and the
 //! node (a cell moved), and after each it draws the whole window again as
 //! one frame, of which only the squares that changed reach the terminal.
+//! A frame is handed to the terminal from a thread of its own (`handed`),
+//! and none is drawn while the terminal has yet to take the last, so a
+//! slow terminal holds no key of his behind a frame.
 //! The finder floats over the cell and opens another in its place
 //! (`finding`), which is the only way what the window shows changes.
 //!
@@ -11,7 +14,7 @@
 //! joining a shell on a pseudo-terminal of its own.
 
 use std::fmt;
-use std::io::{self, Stdout, Write, stdout};
+use std::io::{self, Write, stdout};
 use std::panic::{self, PanicHookInfo};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -44,6 +47,7 @@ use crate::cells::{self, Cell, Standing};
 use crate::chords;
 use crate::finder;
 use crate::frame::{Caret, Frame, Shape};
+use crate::handed::Handed;
 use crate::keys;
 use crate::line::{self, Says};
 use crate::modes::{Does, Mode, Modes, Step};
@@ -84,6 +88,9 @@ pub enum Told {
     /// The time came that the window asked to be woken at, with
     /// nothing else heard first.
     Woke(Instant),
+    /// The window's terminal has taken the last frame handed to it,
+    /// or couldn't be written to.
+    Took(io::Result<()>),
     /// A signal asked the window to close.
     Stop,
     /// The window's terminal can no longer be read.
@@ -388,6 +395,7 @@ impl<Out: Write> Window<Out> {
             Told::Cell(..) => {}
             Told::Reach(answered) => self.answered(answered)?,
             Told::Woke(at) => self.modes.woke(at),
+            Told::Took(wrote) => wrote?,
             Told::Node(Heard::Answer(answer)) => {
                 let counted = self.in_the_counts_place();
                 self.held.took(&answer);
@@ -540,8 +548,8 @@ impl<Out: Write> Window<Out> {
     /// from the cell or the node and the mark from the theme's file,
     /// and go to the terminal with nothing in them that could end the
     /// title and be read as more. A terminal given back is titled no
-    /// more: its own title is back on it by then, and nothing would put
-    /// that back a second time.
+    /// more, as it's written nothing more: its own title is back on
+    /// it by then, and nothing would put that back a second time.
     pub(super) fn title(&mut self, words: &str) -> io::Result<()> {
         let words = one_line(words);
         let mark = one_line(self.theme.mark(&["portal"]));
@@ -550,17 +558,6 @@ impl<Out: Write> Window<Out> {
             (mark, "") => mark.to_owned(),
             (mark, words) => format!("{mark} {words}"),
         };
-        // A panic on another thread gives the terminal back from its
-        // hook, which writes through this same lock: held here, the
-        // title is written before the terminal's own is put back, or
-        // not at all. That order holds while `out` is the process's
-        // own stdout, as `hold` opens it: its one buffer is flushed in
-        // order by the hook. A writer with a buffer of its own would
-        // need flushing here, under the lock.
-        let _whole = stdout().lock();
-        if GIVEN.load(Ordering::SeqCst) {
-            return Ok(());
-        }
         queue!(self.out, SetTitle(titled))
     }
 
@@ -687,12 +684,27 @@ impl<Out: Write> Window<Out> {
 
 /// Whether the window's terminal is taken now, so it's given back once
 /// however many ways out are taken at once: a panic gives it back from
-/// its hook, and then again as the window's frame unwinds.
+/// its hook, and then again as the window's frame unwinds. And so no
+/// part of a frame is written to one given back, whose title is its
+/// own again by then.
 static TAKEN: AtomicBool = AtomicBool::new(false);
 
-/// Whether the window's terminal was taken and has been given back,
-/// after which its title is its own again and the window sets none.
-static GIVEN: AtomicBool = AtomicBool::new(false);
+/// Writes one part of what the window handed over to its terminal,
+/// where it's still the window's, and says whether it was.
+fn part(part: &[u8]) -> io::Result<bool> {
+    // The lock the terminal is given back under: a part is written
+    // wholly before that, or not at all. Whether it's still taken is
+    // asked under the lock, and said given back before the lock is
+    // waited for, so a window that closes waits out the one part
+    // being written and no other.
+    let mut out = stdout().lock();
+    if !TAKEN.load(Ordering::SeqCst) {
+        return Ok(false);
+    }
+    out.write_all(part)?;
+    out.flush()?;
+    Ok(true)
+}
 
 /// Asks the terminal to keep its title on its stack, and to put back
 /// the one it kept: xterm's own two, which a terminal with no stack
@@ -723,7 +735,6 @@ impl Terminal {
     fn take() -> io::Result<Self> {
         terminal::enable_raw_mode()?;
         TAKEN.store(true, Ordering::SeqCst);
-        GIVEN.store(false, Ordering::SeqCst);
         let taken = Self;
         execute!(
             stdout(),
@@ -752,11 +763,12 @@ impl Terminal {
         // set, so both end before anything else is said. The keyboard's
         // flags are the other screen's own, so they go before it does.
         // Nothing can be said of a terminal that won't be written to,
-        // so a failure here is left. The lock is held from before the
-        // word that it's given back, so a title is written wholly
-        // before its own is put back or isn't written.
+        // so a failure here is left. The lock is the one each part of
+        // a frame is written under, and no part is written once the
+        // terminal is said given back, as it was above: whatever part
+        // was being written is whole before this, a title in it too,
+        // and nothing follows what's written here.
         let mut out = stdout().lock();
-        GIVEN.store(true, Ordering::SeqCst);
         let _ = execute!(
             out,
             EndSynchronizedUpdate,
@@ -777,17 +789,6 @@ impl Terminal {
 impl Drop for Terminal {
     fn drop(&mut self) {
         Self::give_back();
-        // A panic on another thread gave the terminal back while this
-        // one might still have been drawing a frame, so what a frame
-        // leaves set is put right again here, which costs nothing where
-        // it already was.
-        let _ = execute!(
-            stdout(),
-            EndSynchronizedUpdate,
-            ResetColor,
-            SetCursorStyle::DefaultUserShape,
-            Show
-        );
     }
 }
 
@@ -941,40 +942,98 @@ fn hold(
     let size = terminal::size()?;
     // The cell is joined before the terminal is taken, so words that
     // can't be run are said on the screen Joel typed them on.
-    let mut window: Window<Stdout> = Window::open(stdout(), opens, size, square(), tell.clone())?;
+    let takes = tell.clone();
+    let handed = Handed::to(part, move |wrote| {
+        // A window that has closed hears nothing more.
+        let _ = takes.send(Told::Took(wrote));
+    });
+    let mut window = Window::open(handed, opens, size, square(), tell.clone())?;
     stops(tell.clone())?;
     let _hooked = Hooked::set(tell.clone());
     let _terminal = Terminal::take()?;
     reads(tell.clone(), began);
     window.title_by_the_cell()?;
-    window.draw()?;
-    let mut drawn = Instant::now();
+    let mut frames = Frames::first(&mut window)?;
     loop {
+        if let Some(ended) = frames.turn(&mut window, told, shown)? {
+            return Ok(ended);
+        }
+    }
+}
+
+/// The window's frames, one with its terminal at a time: none is
+/// drawn while the terminal has yet to take the last, since a frame
+/// written to a terminal slow to take it would wait there, and every
+/// key of his behind it. What's heard meanwhile is drawn as one once
+/// the last is taken.
+struct Frames {
+    /// Whether the terminal has yet to take the last frame drawn.
+    untaken: bool,
+    /// Whether anything was heard since that frame that the next is
+    /// to show.
+    owed: bool,
+    drawn: Instant,
+}
+
+impl Frames {
+    /// Draws the window's first frame.
+    fn first<Out: Write>(window: &mut Window<Out>) -> io::Result<Self> {
+        window.draw()?;
+        Ok(Self {
+            untaken: true,
+            owed: false,
+            drawn: Instant::now(),
+        })
+    }
+
+    /// Hears what the window is told next and what follows it close
+    /// behind, keeping `shown` the address of the cell it shows, and
+    /// draws a frame of it where the terminal has taken the last. It
+    /// says how the window ended, where that ended it.
+    fn turn<Out: Write>(
+        &mut self,
+        window: &mut Window<Out>,
+        told: &Receiver<Told>,
+        shown: &mut String,
+    ) -> io::Result<Option<Ended>> {
         // Everything already waiting is heard before a frame is drawn,
         // and a frame waits out its pace for what follows close behind.
         // With nobody left to tell it anything the window is done, rather
         // than drawing for ever.
         let Some(first) = heard_next(told, window.modes.wakes()) else {
-            return Ok(Ended::Left);
+            return Ok(Some(Ended::Left));
         };
         let mut next = Some(first);
         let mut heard = 0;
         while let Some(one) = next.take() {
+            // That a frame was taken changes nothing the next would
+            // show, so it asks for none by itself.
+            if matches!(one, Told::Took(_)) {
+                self.untaken = false;
+            } else {
+                self.owed = true;
+            }
             let ended = window.hear(one);
             if *shown != window.cell.address {
                 shown.clone_from(&window.cell.address);
             }
             if let Some(ended) = ended? {
-                return Ok(ended);
+                return Ok(Some(ended));
             }
             heard += 1;
             if heard >= HEARD {
                 break;
             }
-            next = told.recv_timeout(PACE.saturating_sub(drawn.elapsed())).ok();
+            next = told
+                .recv_timeout(PACE.saturating_sub(self.drawn.elapsed()))
+                .ok();
         }
-        window.draw()?;
-        drawn = Instant::now();
+        if self.owed && !self.untaken {
+            window.draw()?;
+            (self.owed, self.untaken) = (false, true);
+            self.drawn = Instant::now();
+        }
+        Ok(None)
     }
 }
 
@@ -2056,6 +2115,97 @@ mod tests {
         drop(tell);
         assert!(heard_next(&told, Some(later)).is_none(), "it waited on");
         assert!(heard_next(&told, None).is_none(), "it waited on nobody");
+    }
+
+    /// Says a key to the window as its terminal's reader does, for
+    /// its loop to hear.
+    fn strikes(opened: &Opened, code: KeyCode, modifiers: KeyModifiers) {
+        let key = Event::Key(KeyEvent::new(code, modifiers));
+        let struck = Told::Terminal(key, Instant::now());
+        opened.window.tell.send(struck).expect("the window listens");
+    }
+
+    /// Says to the window that its terminal took the last frame.
+    fn takes(opened: &Opened) {
+        let took = Told::Took(Ok(()));
+        opened.window.tell.send(took).expect("the window listens");
+    }
+
+    /// One turn of the window's loop, and how it ended there.
+    fn turns(frames: &mut Frames, opened: &mut Opened) -> Option<Ended> {
+        let mut shown = String::new();
+        frames
+            .turn(&mut opened.window, &opened.told, &mut shown)
+            .expect("it hears")
+    }
+
+    #[test]
+    fn no_frame_is_drawn_until_the_terminal_took_the_last_and_a_key_is_heard_meanwhile() {
+        let mut opened = opened("sleep 30");
+        let mut frames = Frames::first(&mut opened.window).expect("it draws");
+        let first = opened.window.out.len();
+        assert_ne!(first, 0, "no first frame was drawn");
+        // A terminal slow to take a frame holds no key behind it:
+        // each is heard, and none drawn over a frame still untaken.
+        strikes(&opened, KeyCode::Esc, KeyModifiers::SHIFT);
+        assert_eq!(turns(&mut frames, &mut opened), None);
+        strikes(&opened, KeyCode::Char(':'), KeyModifiers::NONE);
+        assert_eq!(turns(&mut frames, &mut opened), None);
+        assert_eq!(&opened.rows()[7][..5], " CMD ", "a key wasn't heard");
+        assert_eq!(
+            opened.window.out.len(),
+            first,
+            "a frame was drawn over one the terminal hadn't taken"
+        );
+        // Taken, one frame shows all that was heard since.
+        takes(&opened);
+        assert_eq!(turns(&mut frames, &mut opened), None);
+        let second = opened.window.out.len();
+        let drawn = String::from_utf8_lossy(&opened.window.out[first..]).into_owned();
+        assert!(drawn.contains("CMD"), "{drawn:?} doesn't show the keys");
+        // That frame waits to be taken as the first did.
+        strikes(&opened, KeyCode::Char('q'), KeyModifiers::NONE);
+        assert_eq!(turns(&mut frames, &mut opened), None);
+        assert_eq!(
+            opened.window.out.len(),
+            second,
+            "a frame was drawn over the second untaken"
+        );
+        takes(&opened);
+        assert_eq!(turns(&mut frames, &mut opened), None);
+        let third = opened.window.out.len();
+        assert!(third > second, "a key was never drawn");
+        // And that a frame was taken is nothing to draw by itself.
+        takes(&opened);
+        assert_eq!(turns(&mut frames, &mut opened), None);
+        assert_eq!(opened.window.out.len(), third, "a frame shows nothing new");
+    }
+
+    #[test]
+    fn colon_q_closes_a_window_whose_terminal_has_yet_to_take_a_frame() {
+        let mut opened = opened("sleep 30");
+        let mut frames = Frames::first(&mut opened.window).expect("it draws");
+        let first = opened.window.out.len();
+        strikes(&opened, KeyCode::Esc, KeyModifiers::SHIFT);
+        strikes(&opened, KeyCode::Char(':'), KeyModifiers::NONE);
+        strikes(&opened, KeyCode::Char('q'), KeyModifiers::NONE);
+        strikes(&opened, KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(turns(&mut frames, &mut opened), Some(Ended::Left));
+        assert_eq!(opened.window.out.len(), first, "closing it drew a frame");
+    }
+
+    #[test]
+    fn a_terminal_that_couldn_t_be_written_a_frame_ends_the_window_saying_why() {
+        let mut opened = opened("sleep 30");
+        let mut frames = Frames::first(&mut opened.window).expect("it draws");
+        let failed = Told::Took(Err(io::ErrorKind::BrokenPipe.into()));
+        opened.window.tell.send(failed).expect("the window listens");
+        let mut shown = String::new();
+        let ended = frames.turn(&mut opened.window, &opened.told, &mut shown);
+        assert_eq!(
+            ended.expect_err("the window went on").kind(),
+            io::ErrorKind::BrokenPipe
+        );
     }
 
     /// Hears the node say cells changed, each mended into what's held.
