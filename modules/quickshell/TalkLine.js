@@ -369,15 +369,15 @@ function answersIn(own) {
     return answers.filter(answer => answer.text !== "");
 }
 
-// What became of a line past the void, from its events in the order written: every answer;
-// who has it while the last is its routing or its taking up, else ""; and the last event.
+// What became of a line past the void, from its events as the list reads them (TalkThread.js's
+// listedOf): every answer; who has it while the last names them, else ""; and the last event.
 function past(events, key) {
     const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
     const last = own.length > 0 ? own[own.length - 1] : { event: "", who: "" };
     const answers = answersIn(own);
     // A reply after its answers waits in its thread, never here: a thanks nobody answers
-    // would read as work left for good (Joel, 2026-11-13 23:39), as would a cell begun then.
-    const waits = (answers.length > 0 ? ["routed", "taken"] : HOLDING).includes(last.event);
+    // would read as work left for good (Joel, 2026-11-13 23:39). A cell begun holds either way.
+    const waits = HOLDING.includes(last.event) && (last.event !== "replied" || answers.length === 0);
     return { answers, last: last.event, waiting: waits ? midSentence(last.who) : "",
         lastWho: midSentence(last.who) };
 }

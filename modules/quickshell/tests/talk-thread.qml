@@ -138,13 +138,34 @@ QtObject {
                     Said.open(threaded, begunLast, {}), Said.past(begunLast, lineKey).waiting,
                     Said.exchange(threaded, begunLast, threadWords).waiting],
                 [true, "Delta deploy", true, "Delta deploy", "waiting on Delta deploy"]);
+            // The list reads the events as listedOf gives them, a finished line's beginnings
+            // left out, so one landed and let go since, as this thread is, reads as it was
+            // too (council 000002 over #8517).
+            const listedHere = events => Thread.listedOf(events, "");
             Expect.same("a cell begun after a line's answers leaves it waiting on nobody",
-                [Said.open(threaded, held.concat([begunFor]), seenAll),
-                    Said.past(held.concat([begunFor]), lineKey).waiting], [false, ""]);
+                [held, threadEvents].map(events => [
+                    Said.open(threaded, listedHere(events.concat([begunFor])), seenAll),
+                    Said.past(listedHere(events.concat([begunFor])), lineKey).waiting,
+                    listedHere(events.concat([begunFor])).includes(begunFor)]),
+                [[false, "", false], [false, "", false]]);
+            // Words said in taking a line up are an answer he reads and no end of it: a cell
+            // begun then has the line, as one begun with nothing said has, where before
+            // the wait went as the work started (council 000002 over #8517).
+            const takenUp = routedFirst.concat([{ line: replyKey, msg: "m2", re: "m1",
+                who: "Your orchestrator", event: "taken", text: "On it." }]);
+            const begunSince = listedHere(takenUp.concat([begunFor]));
+            Expect.same("a cell begun after words said in taking it up has the line",
+                [Said.past(takenUp, lineKey).waiting, Said.past(begunSince, lineKey).waiting,
+                    Said.exchange(threaded, begunSince, threadWords).waiting,
+                    Said.exchange(threaded, begunSince, threadWords).answers,
+                    Thread.finished(lineKey, begunSince), begunSince.includes(begunFor)],
+                ["your orchestrator", "Delta deploy", "waiting on Delta deploy", ["On it."],
+                    false, true]);
             // The void writes of a cell's end only when its owner answers on the line, so a
             // line waits on a cell begun only while its session is still here, running or
             // parked, and closes once it's gone (8GYNJ6 [ccf26d10]): the list reads the
-            // events with a gone cell's beginning written as ended, which holds nothing.
+            // events with a gone cell's beginning written as ended, which holds nothing,
+            // or left out where another cell begun for the line is here, which has it.
             const begunGone = Object.assign({}, begunFor, { cell: "gone1", who: "Gone" });
             const begunAll = [begunFor, begunGone,
                 Object.assign({}, begunGone, { line: "2026-11-13 20:29" }), routedFirst[0]];
@@ -155,11 +176,33 @@ QtObject {
                 [gone, Thread.goneSaid(begunAll, () => ({})), Thread.goneSaid(null, hereOnly),
                     Thread.goneSaid([begunGone, begunFor], () => null)],
                 ["[\"GONE1\"]", "[]", "[]", "[\"FXLDGN\",\"GONE1\"]"]);
-            Expect.same("a gone cell's beginning is listed as ended, every other as written",
-                [asListed.map(event => event.event), asListed[1].who, begunAll[1].event,
+            Expect.same("a gone cell's beginning is listed as ended, or left out beside one here",
+                [asListed.map(event => [event.event, event.line]), asListed[1].who,
+                    begunAll[1].event,
                     Thread.listedOf(begunAll, "[]") === begunAll, Thread.listedOf(null, "[]"),
-                    Thread.listedOf(begunAll, "") === begunAll],
-                [["spawned", "ended", "ended", "routed"], "Gone", "spawned", true, [], true]);
+                    Thread.listedOf(begunAll, "") === begunAll,
+                    Thread.listedOf(routedFirst, gone) === routedFirst],
+                [[["spawned", replyKey], ["ended", "2026-11-13 20:29"], ["routed", replyKey]],
+                    "Gone", "spawned", true, [], true, true]);
+            // The list and the thread read one line alike, whoever is here (council 000002
+            // over #8517): with a cell here beside one gone the line waits on the one here,
+            // where the key goes; with its only cell gone it closes, and the thread says
+            // whoever had it before as a session that hasn't ended, never as on it now.
+            const hereToo = address => (address === "WCJQSG" ? "Orchestration"
+                : hereOnly(address)?.title ?? null);
+            const agreeing = events => {
+                const listed = Thread.listedOf(events, Thread.goneSaid(events, hereOnly));
+                return [Said.past(listed, lineKey).waiting, Thread.finished(lineKey, listed),
+                    Thread.followed(lineKey, events, hereToo)?.address ?? ""];
+            };
+            Expect.same("the list and the thread say one line alike as its cells come and go",
+                [agreeing([begunFor, begunGone]), agreeing([begunGone, begunFor]),
+                    agreeing(routedFirst.concat([begunGone])),
+                    agreeing(routedFirst.concat([begunGone, begunFor])),
+                    agreeing([begunGone].concat(routedFirst))],
+                [["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
+                    ["", true, "WCJQSG"], ["Delta deploy", false, "FXLDGN"],
+                    ["your orchestrator", false, "WCJQSG"]]);
             const goneLast = routedFirst.concat([begunGone]);
             const goneListed = Thread.listedOf(goneLast, Thread.goneSaid(goneLast, hereOnly));
             Expect.same("a line whose cell has gone waits on nobody and closes",
@@ -422,6 +465,18 @@ QtObject {
                         { line: "2026-11-13 20:29" })]), finishedOf(null),
                     Thread.finished("", [Object.assign(onLine("answered", "A1"), { line: "" })])],
                 [true, true, false, true, false, false, false, false, false, false]);
+            // A letting go or a taking back after its answer leaves it finished, as this
+            // thread's landing let go is, and so does its only cell's going, as the list
+            // reads that (listedOf); a routing since has it again (council 000002 over
+            // #8517).
+            Expect.same("an answer let go or taken back since is finished still",
+                [finishedOf(threadEvents.concat([delta])),
+                    finishedOf([onLine("answered", "A1"), onLine("undone", "A1"), delta]),
+                    finishedOf([onLine("routed", "A1"), onLine("ended", "")]),
+                    finishedOf([onLine("ended", ""), onLine("routed", "A1")]),
+                    finishedOf([onLine("landed", "A1"), onLine("let-go", "A1"),
+                        onLine("routed", "B1")])],
+                [true, true, true, false, false]);
             Expect.same("a finished line's cell is said as not ended, never as on it now",
                 [onItSteps(listening, false, true)[1], onItSteps(listening, true, true)[1],
                     onItSteps(listening, false, false)[1]],

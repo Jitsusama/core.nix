@@ -5,7 +5,7 @@
 // into them and continue those threads of conversation ... they lack the
 // nerdiness of other things"), and his replies in it. Which line j and k
 // pick in the list, and how a reply names its thread, are here too.
-// tests/talk-line.qml holds it to its cases in Qt's own engine.
+// tests/talk-thread.qml holds it to its cases in Qt's own engine.
 .pragma library
 .import "TalkLine.js" as Said
 
@@ -80,7 +80,8 @@ function pendingOf(key, replies, written) {
 
 // Who has a line now among its events in the order written, mid-sentence: its last
 // routing's, taking up's or reply's, whose `who` is whoever the void sent it on to (8GYNJ6
-// [0543317b]), as the list says (TalkLine.js's past); "" where none names one.
+// [0543317b]), as the list says (TalkLine.js's past); "" where none names one. The list's
+// HOLDING has a cell's beginning too, which holds a line and names no owner, so never here.
 const HOLDING = ["routed", "taken", "replied"];
 function heldBy(own) {
     const held = (own ?? []).filter(event => HOLDING.includes(event.event));
@@ -255,16 +256,25 @@ function followed(key, events, reach) {
     return holder ?? cell?.to ?? null;
 }
 
-// Whether the thread `key` is finished: the last the void wrote of it is an answer or a
-// landing, after which nobody has it (heldSince). A cell begun from it is followed still,
-// where it's here, since the void writes nothing of a cell's end, so the step naming it
-// says only that it hasn't ended (onItOf; council 000001 over #8470). A cell's beginning
-// is a pointer, never the line's state, and the void may write one after the line's last
-// word (8GYNJ6 [ccf26d10]), so the last is read without them.
-function finished(key, events) {
-    const own = key === "" ? []
-        : (events ?? []).filter(event => event.line === key && event.event !== "spawned");
-    return own.length > 0 && ["answered", "landed"].includes(own[own.length - 1].event);
+// Whether a line's events, `own`, finish it: of those saying who has it or answering it,
+// the last is an answer or a landing, or the end of the only cells begun for it (`ended`,
+// as listedOf writes it). A letting go or a taking back since leaves it finished, as a
+// landing let go is (council 000002 over #8517). A cell's beginning is a pointer, never
+// the line's state, and the void may write one after the line's last word (8GYNJ6
+// [ccf26d10]), so it's read without them.
+const STATING = ["routed", "taken", "replied", "answered", "landed", "ended"];
+function finishedBy(own) {
+    const stated = own.filter(event => STATING.includes(event.event));
+    return stated.length > 0 && !HOLDING.includes(stated[stated.length - 1].event);
+}
+
+// Whether the thread `key` is finished, among the events as the list reads them (`listed`,
+// listedOf's), so the two never disagree: nobody has it (heldSince), or the cell that had it
+// has gone. A session followed still, where it's here, since the void writes nothing of a
+// cell's end, is then said only as one that hasn't ended (onItOf; council 000001 over
+// #8470).
+function finished(key, listed) {
+    return key !== "" && finishedBy((listed ?? []).filter(event => event.line === key));
 }
 
 // The cells the void began for any line whose session isn't here any more, running or
@@ -279,18 +289,43 @@ function goneSaid(events, held) {
 }
 
 // The events as the list reads them (TalkLine.js's gathered and exchange), `gone` as
-// goneSaid gives it: the void writes of a cell's end only when its owner answers on the
-// line, so a line waits on a cell begun only while its session is here, and a gone cell's
-// beginning is listed as `ended`, which holds nothing (8GYNJ6 [ccf26d10]). The thread
-// reads the events as written. With none gone they're the same events, not a copy.
+// goneSaid gives it, each beginning left only where it holds its line. The void writes of
+// a cell's end only when its owner answers on the line (8GYNJ6 [ccf26d10]), so a line
+// waits on a cell begun only while its session is here: a gone cell's beginning is left
+// out where another begun for the line is here, which then has it, and is else listed as
+// `ended`, which holds nothing, whoever had the line before. A finished line's beginnings
+// are left out, being pointers (finishedBy), so past reads it as it was. The thread's
+// steps are the events as written. With nothing to change they're the same events, not a
+// copy.
 function listedOf(events, gone) {
-    const cells = gone === "" ? [] : JSON.parse(gone);
-    if (cells.length === 0) {
-        return events ?? [];
+    const all = events ?? [];
+    if (!all.some(event => event.event === "spawned")) {
+        return all;
     }
-    return (events ?? []).map(event => (event.event === "spawned"
-        && cells.includes(addressOf(event.cell))
-        ? Object.assign({}, event, { event: "ended" }) : event));
+    const cells = gone === "" ? [] : JSON.parse(gone);
+    const left = event => cells.includes(addressOf(event.cell));
+    // Each line a cell was begun for, asked once: whether it's finished, and whether a
+    // cell begun for it is here.
+    const facts = new Map();
+    const of = key => {
+        if (!facts.has(key)) {
+            const own = all.filter(event => event.line === key);
+            facts.set(key, { finished: finishedBy(own),
+                here: own.some(event => event.event === "spawned" && !left(event)) });
+        }
+        return facts.get(key);
+    };
+    const listed = [];
+    for (const event of all) {
+        const line = event.event === "spawned" ? of(event.line) : null;
+        if (line === null || !(line.finished || left(event))) {
+            listed.push(event);
+        } else if (!(line.finished || line.here)) {
+            listed.push(Object.assign({}, event, { event: "ended" }));
+        }
+    }
+    return listed.every((event, at) => event === all[at]) && listed.length === all.length
+        ? all : listed;
 }
 
 // Where Ctrl+] goes (`going`, as followed gives it), whether that session is parked and

@@ -383,7 +383,9 @@ Scope {
     // while that cell's session is still here, running or parked, since the void writes of
     // a cell's end only when its owner answers (8GYNJ6 [ccf26d10]). Which have gone is held
     // by value and read only while the line's up, so a session starting or parking remakes
-    // the lines only when a cell begun goes (TalkThread.js's goneSaid and listedOf).
+    // the lines only when a cell begun goes (TalkThread.js's goneSaid and listedOf). A cell
+    // is here by its session's first address, as the thread's key reaches one (reachedBy),
+    // and until the sessions are heard every cell reads as gone, so its line as closed.
     readonly property string goneSaid: root.up
         ? Thread.goneSaid(root.events, address => root.agents()?.heldAt(address) ?? null) : ""
     readonly property var listed: Thread.listedOf(root.events, root.goneSaid)
@@ -395,6 +397,16 @@ Scope {
     // by when he said it, so a line moving up the list as an answer comes keeps its thread
     // open, 0 for none; and whether za opened the thread's fold (8GYNJ6 [851e94b2]).
     property int picked: -1
+    // A pick is held to its line, by when he said it, as the list moves under it: a line
+    // falls down the list as the cell it waited on goes, and Return would open the line
+    // now in its place, a reply going out under that one's key (council 000002 over
+    // #8517). One that's left the list is picked no more.
+    property real pickedSince: 0
+    onPickedChanged: pickedSince = talks[picked]?.since ?? 0
+    onTalksChanged: {
+        if (picked >= 0)
+            picked = Thread.comingBack(picked, talks, pickedSince);
+    }
     property real openedSince: 0
     property bool nerdy: false
     readonly property var opened: openedSince === 0 ? null
@@ -452,7 +464,7 @@ Scope {
             : null;
         return Thread.goingSaid(going,
             going !== null && Sessions.parkedAs(going.address) !== null,
-            going !== null && Thread.finished(root.thread.key, root.events));
+            going !== null && Thread.finished(root.thread.key, root.listed));
     }
     readonly property var follows: Thread.goingOf(root.followsSaid)
     // The open thread as it's drawn, a step pinned under it naming the session Ctrl+] goes
