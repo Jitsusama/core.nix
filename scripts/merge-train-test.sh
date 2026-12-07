@@ -1555,13 +1555,21 @@ played outrun "a train lands while another lander sweeps it"
 points "refs/heads/train/${both:0:12}" "" "which is gone"
 swept_at=${both}
 # And git's own refusal of a branch already gone, in no stand-in's
-# words for it: here the branch is deleted before git is asked to.
+# words for it: here the branch is deleted before git is asked to,
+# and how git ended the second asking is kept, and what it said.
+# Asked by a branch's whole name alone, git deletes one that isn't
+# there and warns of it; asked to delete it only while it stands at
+# the tip it was seen at, git refuses.
 mkdir "${work}/gone-first"
 printf '#!%s\n' "${BASH}" > "${work}/gone-first/git"
 cat >> "${work}/gone-first/git" << GONE
 if [[ \$1 == push && " \$* " == *" --delete "*"train/"* ]]; then
-  : > "${work}/gone-first/played"
   "${real_git}" "\$@" > /dev/null 2>&1
+  ended=0
+  "${real_git}" "\$@" 2> "${work}/gone-first/heard" || ended=\$?
+  cat "${work}/gone-first/heard" >&2
+  echo "\${ended}" > "${work}/gone-first/played"
+  exit "\${ended}"
 fi
 exec "${real_git}" "\$@"
 GONE
@@ -1571,8 +1579,15 @@ refused_twice=$(adds "${swept_at}" refused-twice)
 PATH="${work}/gone-first:${PATH}" rode goes "riding ${refused_twice:0:12}" \
   "a train is made though git refuses to delete a train already gone" \
   make "${refused_twice}"
+ended=$(cat "${work}/gone-first/played" 2> /dev/null) || true
+if [[ ${ended:-0} == 0 ]] || ! grep -q -F "stale info" "${work}/gone-first/heard"; then
+  echo "FAIL and git itself refuses to delete one gone: it ended ${ended:-unasked}," \
+    "saying: $(cat "${work}/gone-first/heard" 2> /dev/null || true)" >&2
+  failed=1
+fi
 played gone-first "a train is made though git refuses to delete a train already gone"
-if [[ ${said} == *"couldn't delete"* || ${said} == *"remote ref does not exist"* ]]; then
+if [[ ${said} == *"couldn't delete"* || ${said} == *"stale info"* ||
+  ${said} == *"non-existent ref"* || ${said} == *"remote ref does not exist"* ]]; then
   echo "FAIL and nothing is said of git's own refusal of one gone: ${said}" >&2
   failed=1
 fi
@@ -1702,6 +1717,62 @@ fi
 whole "refs/heads/train/${read_back:0:12}" "" "which is gone"
 git push -q origin --delete "refs/tags/refs/heads/train/${read_back:0:12}"
 swept_at=${read_back}
+# Nor does such a tag go in the branch's stead where another deleted
+# the branch first and git itself is then asked: the delete is of
+# the branch at the train's tip, and the tag is at another commit.
+mkdir "${work}/outrun-to-a-tag"
+printf '#!%s\n' "${BASH}" > "${work}/outrun-to-a-tag/git"
+cat >> "${work}/outrun-to-a-tag/git" << STEAD
+if [[ \$1 == push && " \$* " == *" --delete "*"train/"* ]]; then
+  : > "${work}/outrun-to-a-tag/played"
+  last=\${!#}
+  "${real_git}" --git-dir="${work}/origin.git" \\
+    update-ref -d "refs/heads/train/\${last##*train/}"
+fi
+exec "${real_git}" "\$@"
+STEAD
+chmod +x "${work}/outrun-to-a-tag/git"
+in_stead=$(adds "${swept_at}" in-stead)
+rode goes "riding ${in_stead:0:12}" "a train is made to land where a tag could go for it" \
+  make "${in_stead}"
+stead=$(made)
+pass "${stead}"
+git push -q origin "${plain}:refs/tags/refs/heads/train/${stead:0:12}"
+PATH="${work}/outrun-to-a-tag:${PATH}" RACE_FIRST=${swept_at} \
+  rode goes "main is now ${stead:0:12}" \
+  "a train lands, another deleting its branch first, a tag ending as it left alone" \
+  land "${stead}"
+played outrun-to-a-tag "a train lands, another deleting its branch first, a tag left"
+if [[ ${said} == *"couldn't delete"* || ${said} == *"stale info"* ]]; then
+  echo "FAIL and nothing is said of a branch another deleted first: ${said}" >&2
+  failed=1
+fi
+whole "refs/heads/train/${stead:0:12}" "" "which is gone"
+whole "refs/tags/refs/heads/train/${stead:0:12}" "${plain}" \
+  "and the tag isn't deleted in its stead"
+git push -q origin --delete "refs/tags/refs/heads/train/${stead:0:12}" 2> /dev/null || true
+swept_at=${stead}
+# Beside such a tag git itself, in no stand-in's words, refuses to
+# delete the branch as unclear: its words are said, and that the
+# train couldn't be deleted, and the branch stands.
+unclear=$(adds "${swept_at}" unclear)
+rode goes "riding ${unclear:0:12}" "a train is made to land beside a tag ending as it" \
+  make "${unclear}"
+beside_one=$(made)
+pass "${beside_one}"
+git push -q origin "${plain}:refs/tags/refs/heads/train/${beside_one:0:12}"
+RACE_FIRST=${swept_at} rode goes "main is now ${beside_one:0:12}" \
+  "a train lands beside a tag whose name ends as its branch's does" land "${beside_one}"
+words="couldn't delete train/${beside_one:0:12}; it's spent."
+if [[ ${said} != *"matches more than one"*"${words}"* ]]; then
+  echo "FAIL and git's words are said, and that it couldn't be deleted: ${said}" >&2
+  failed=1
+fi
+whole "refs/heads/train/${beside_one:0:12}" "${beside_one}" "and its branch stands"
+whole "refs/tags/refs/heads/train/${beside_one:0:12}" "${plain}" "as the tag does"
+git push -q origin --delete "refs/tags/refs/heads/train/${beside_one:0:12}"
+git push -q origin --delete "refs/heads/train/${beside_one:0:12}"
+swept_at=${beside_one}
 
 # Main carrying the gate itself, as mycelium's does, with no stand-in
 # around it: the train reads it off a pipe, and an end the gate didn't
