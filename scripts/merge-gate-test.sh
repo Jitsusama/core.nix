@@ -131,6 +131,13 @@ asked_as "--after alone asks nothing" --after
 asked_as "--after said twice is refused" --after --after "${first}"
 asked_as "a name longer than a sha is refused" --after "${first}0"
 asked_as "a sha in capitals is refused, since the keeper keeps none so" "${first^^}"
+asked_as "--remade alone asks nothing" --remade
+asked_as "--remade of one commit is refused, not read as a merge" --remade "${first}"
+asked_as "--remade of a tip not named whole is refused" --remade "${first:0:12}" "${head}"
+asked_as "--remade as a tip not named whole is refused" --remade "${first}" "${head:0:12}"
+asked_as "a word past --remade's two commits is refused" --remade "${first}" "${head}" "${head}"
+asked_as "--remade behind --after is refused" --after --remade "${first}" "${head}"
+asked_as "--remade behind --asks is refused" --asks --remade "${first}" "${head}"
 
 # The gate says its own lists, each check by its whole name, a line
 # each, so whatever builds a tip or a main asks for what the gate asks
@@ -477,6 +484,196 @@ gate_flag=--after expect refuses "${inner}" "nothing kept in" \
 pass_as_main "${inner}"
 gate_flag=--after expect merges "${inner}" "${inner:0:12} is on main's line" \
   "though one every check passed at holds all that the yes says"
+
+# A tip main moved under after its checks passed isn't sent back to build
+# them again: made again on the newest main, of the same heads in the
+# same order, each merge the tree git itself makes of it, it merges on
+# the pass kept at the tip it was, where that is no older than fifteen
+# minutes. On 7 December 2026 a main every three minutes sent one
+# writer's passed tip back three times running.
+# The merge of head `$2` onto `$1` as git makes it, said as its commit.
+laid() {
+  local tree
+  tree=$(git merge-tree --write-tree --no-messages "$1" "$2")
+  git commit-tree "${tree%%$'\n'*}" -p "$1" -p "$2" -m "merge ${2:0:12}"
+}
+# A head off `$1` adding a file named `$2`, said as its commit.
+adds() {
+  git checkout -q -B "$2" "$1"
+  echo "$2" > "$2"
+  git add "$2"
+  git commit -q -m "$2"
+  git rev-parse HEAD
+}
+# Whether the gate let `new` merge as `old` made again, and said `words`.
+remade() {
+  local meant=$1 old=$2 new=$3 words=$4 why=$5 said code=0
+  said=$(bash "${gate}" --remade "${old}" "${new}" 2>&1) || code=$?
+  local did=merges
+  ((code == 0)) || did=refuses
+  if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
+    echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+was=$(git rev-parse HEAD)
+carried=$(adds "${was}" carried)
+beside=$(adds "${was}" beside)
+old=$(laid "${was}" "${carried}")
+old=$(laid "${old}" "${beside}")
+pass "${old}"
+git checkout -q -B trunk "${was}"
+onward=$(commit onward)
+git push -q origin HEAD:main
+new=$(laid "${onward}" "${carried}")
+new=$(laid "${new}" "${beside}")
+expect refuses "${old}" "doesn't hold main as it is now" \
+  "a passed tip main moved under still doesn't merge as it is"
+expect refuses "${new}" "nothing kept in" \
+  "nor does the tip made again, asked of as any head is"
+remade merges "${old}" "${new}" \
+  "${new:0:12} holds main and is ${old:0:12} made again there: the same 2 heads" \
+  "a passed tip made again on a main that moved merges on the pass kept at it"
+every=$(printf ' checks.x86_64-linux.%s' "${waited_for[@]}" "${left_for_main[@]}")
+remade merges "${old}" "${new}" "once it's main, build${every} there" \
+  "and names every check to build at main, since none was built at the tip made again"
+remade merges "${old}" "${new}" "No Mac built it" \
+  "and says no Mac built it"
+echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
+  >> "${MERGE_GATE_PASSED}/${old}"
+remade merges "${old}" "${new}" "No Mac built it" \
+  "a Mac's build of the tip it was is no Mac's build of the tip made again"
+remade refuses "${old}" "${old}" "doesn't hold main as it is now" \
+  "a tip named as itself made again still has to hold main"
+# The pass carries only while it is fresh, as the keeper's record is dated.
+touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${old}"
+remade refuses "${old}" "${new}" "more than the fifteen minutes a pass carries for" \
+  "a pass older than fifteen minutes doesn't carry"
+touch -d '14 minutes ago' "${MERGE_GATE_PASSED}/${old}"
+remade merges "${old}" "${new}" "made again there" \
+  "one a little younger does"
+touch -d '5 minutes' "${MERGE_GATE_PASSED}/${old}"
+remade refuses "${old}" "${new}" "is dated ahead of this machine's clock" \
+  "a record dated ahead of the clock says nothing of its age"
+for check in "${waited_for[@]}"; do
+  pass "${old}" "${check}"
+  remade refuses "${old}" "${new}" \
+    "says these passed at ${old:0:12}: checks.x86_64-linux.${check}. Build" \
+    "a tip that lacked ${check} alone carries no pass, naming it"
+done
+rm "${MERGE_GATE_PASSED}/${old}"
+remade refuses "${old}" "${new}" "says these passed at ${old:0:12}" \
+  "a tip nothing passed at carries no pass"
+remade refuses "${old}" "${new}" \
+  "as nix-offload there github:Jitsusama/mycelium/${new} checks." \
+  "and the refusal names the tip made again as the commit to build"
+pass "${new}"
+remade refuses "${old}" "${new}" "says these passed at ${old:0:12}" \
+  "what passed at the tip made again isn't what the tip it was is asked for"
+rm "${MERGE_GATE_PASSED}/${new}"
+pass "${old}"
+# The same heads, in the same order, and nothing else.
+swapped=$(laid "${onward}" "${beside}")
+swapped=$(laid "${swapped}" "${carried}")
+remade refuses "${old}" "${swapped}" "doesn't lay the heads ${old:0:12} laid, in their order" \
+  "a tip laying the same heads in another order is no remaking"
+short=$(laid "${onward}" "${carried}")
+remade refuses "${old}" "${short}" "doesn't lay the heads ${old:0:12} laid, in their order" \
+  "nor is one laying fewer"
+stray=$(adds "${was}" stray)
+longer=$(laid "${new}" "${stray}")
+remade refuses "${old}" "${longer}" "doesn't lay the heads ${old:0:12} laid, in their order" \
+  "nor one laying a head more"
+# Each merge is the tree git itself makes of it: one holding anything
+# else carries what no check ever read.
+extra=$(git rev-parse "${stray}^{tree}")
+below=$(git rev-parse "${new}^1")
+forged=$(git commit-tree "${extra}" -p "${below}" -p "${beside}" -m forged)
+remade refuses "${old}" "${forged}" "isn't a line of merges, each the tree git itself makes" \
+  "a tip made again holding another tree than git's merge is refused"
+inner=$(git commit-tree "${extra}" -p "${onward}" -p "${carried}" -m forged)
+forged=$(laid "${inner}" "${beside}")
+remade refuses "${old}" "${forged}" "isn't a line of merges, each the tree git itself makes" \
+  "as is one whose first merge holds another tree"
+whole=$(git rev-parse "${new}^{tree}")
+one=$(git commit-tree "${whole}" -p "${onward}" -m one)
+remade refuses "${old}" "${one}" "isn't a line of merges, each the tree git itself makes" \
+  "a tip made again that is no merge is refused"
+# The tip it was is held to the same, since a merge that held more than
+# git's passed its checks with it.
+below=$(git rev-parse "${old}^1")
+mended=$(git commit-tree "${extra}" -p "${below}" -p "${beside}" -m mended)
+pass "${mended}"
+remade refuses "${mended}" "${new}" \
+  "${mended:0:12} isn't a line of merges, each the tree git itself makes" \
+  "a passed tip holding another tree than git's merge carries no pass"
+# Made on a main of main's own line, as every train is: a commit a merge
+# put under main never was main.
+aside=$(adds "${rider}" aside)
+under=$(laid "${rider}" "${aside}")
+pass "${under}"
+lone=$(laid "${onward}" "${aside}")
+remade refuses "${under}" "${lone}" \
+  "${under:0:12} isn't a line of merges, each the tree git itself makes" \
+  "a passed tip made on a commit main's own line never held carries no pass"
+lone=$(laid "${onward}" "${carried}")
+# The tip made again is laid onto main itself: one laid onto an older
+# main, holding the newest only through a head, would take that main
+# off main's own line.
+later=$(adds "${onward}" later)
+through=$(laid "${was}" "${later}")
+pass "${through}"
+remade refuses "${through}" "${through}" \
+  "${through:0:12} isn't a line of merges, each the tree git itself makes of the one before and a head, onto main as it is now" \
+  "a tip holding main only through a head isn't laid onto main"
+# A merge of three brings a parent no head named.
+whole=$(git rev-parse "${lone}^{tree}")
+three=$(git commit-tree "${whole}" -p "${onward}" -p "${carried}" -p "${stray}" -m three)
+single=$(laid "${was}" "${carried}")
+pass "${single}"
+remade merges "${single}" "${lone}" "the same 1 head in" \
+  "a tip of one head made again merges"
+remade refuses "${single}" "${three}" "isn't a line of merges, each the tree git itself makes" \
+  "a tip made again with a third parent is refused"
+# A record is written again by any later build at its tip, so the tip's
+# own date, which no pass comes before, is held to the fifteen minutes.
+now=$(date +%s)
+aged=$(GIT_COMMITTER_DATE="$((now - 960)) +0000" laid "${was}" "${carried}")
+pass "${aged}"
+remade refuses "${aged}" "${lone}" "not within the fifteen minutes a pass carries for" \
+  "a tip made over fifteen minutes ago carries no pass, however lately its record was written"
+young=$(GIT_COMMITTER_DATE="$((now - 840)) +0000" laid "${was}" "${carried}")
+pass "${young}"
+remade merges "${young}" "${lone}" "made again there: the same 1 head in" \
+  "one made a little under fifteen minutes ago does"
+ahead=$(GIT_COMMITTER_DATE="$((now + 600)) +0000" laid "${was}" "${carried}")
+pass "${ahead}"
+remade refuses "${ahead}" "${lone}" "not within the fifteen minutes a pass carries for" \
+  "nor does a tip dated ahead of the clock"
+pass "${was}"
+remade refuses "${was}" "${onward}" "lays no head" \
+  "a main named as a passed tip lays nothing to make again"
+# A head that clashes with what main gained can't be made again by git.
+git checkout -q -B clashing "${was}"
+clashing=$(commit clashing)
+clashed=$(laid "${was}" "${clashing}")
+pass "${clashed}"
+taken=$(git commit-tree "${clashing}^{tree}" -p "${onward}" -p "${clashing}" -m taken)
+remade refuses "${clashed}" "${taken}" "isn't a line of merges, each the tree git itself makes" \
+  "a head that clashes with the newest main has no merge git makes, whatever tree is offered"
+# A count a head raises by a reader of its own is judged by building
+# from the head's flake, which passed only at the tip it was.
+git checkout -q -B rising "${was}"
+echo 'exit 0' > nix/counts.sh
+printf '%s\n' "# Waiting." "src/old.rs 2" > nix/suppressions-waiting.txt
+git add nix
+git commit -q -m rising
+rising=$(git rev-parse HEAD)
+rose=$(laid "${was}" "${rising}")
+pass "${rose}"
+risen=$(laid "${onward}" "${rising}")
+remade refuses "${rose}" "${risen}" "raises a count by a reader it brings" \
+  "a tip made again that raises a count is sent to build its checks"
 
 # Main is the remote's branch, whatever else in the checkout shares its
 # name: a tag named origin/main outranks the branch when asked for so.

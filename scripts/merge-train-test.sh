@@ -486,23 +486,103 @@ fi
 rode refuses "main or a rider before it already holds" \
   "a train of heads main holds has no riders" make "${north}" "${south}"
 
-# Main moves on while a train's checks run: it no longer lands.
+# Main moves on while a train's checks run. Until 7 December 2026 the
+# train no longer landed and was made and built again; now its heads are
+# laid again onto main as it is, and it lands on the pass kept at the
+# tip named, where each head still merges cleanly and that pass is
+# fresh.
 git fetch -q origin
-git checkout -q -b east "${tip}"
-echo east > east
-git add east
-git commit -q -m east
-east=$(git rev-parse HEAD)
-rode goes "riding ${east:0:12}" "a train of one is made" make "${east}"
+# A head off `$1` adding a file named `$2`, said as its commit.
+adds() {
+  git checkout -q -b "$2" "$1"
+  echo "$2" > "$2"
+  git add "$2"
+  git commit -q -m "$2"
+  git rev-parse HEAD
+}
+# Main moved on from `$1` by a change of its own, said as its commit.
+moves() {
+  git checkout -q -B mover "$1"
+  commit "moved past ${1:0:12}"
+  git push -q origin HEAD:main
+}
+east=$(adds "${tip}" east)
+far=$(adds "${tip}" far)
+rode goes "riding ${east:0:12} ${far:0:12}" "a train of two is made" make "${east}" "${far}"
 late=$(made)
 pass "${late}"
-git checkout -q -b west "${tip}"
-west=$(commit west)
-git push -q origin HEAD:main
-rode refuses "doesn't hold main" "a train main moved past doesn't land" land "${late}"
-rode goes "riding ${east:0:12}" "making it again on the new main" make "${east}"
+west=$(moves "${tip}")
+# An old pass doesn't carry: the tip made again waits for its own.
+touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${late}"
+rode refuses "more than the fifteen minutes a pass carries for" \
+  "a train main moved past doesn't land on a pass grown old" land "${late}"
+points refs/heads/main "${west}" "and main stays where it was"
+named=$(sed -n 's/.*pushed as train\/\([0-9a-f]\{12\}\): build the checks there, then land that.*/\1/p' \
+  <<< "${said}")
+if ! remade=$(git rev-parse --verify -q "${named:-none}^{commit}"); then
+  echo "FAIL a pass that doesn't carry leaves the tip made again to build" \
+    "at, naming it: ${said}" >&2
+  exit 1
+fi
+points "refs/heads/train/${remade:0:12}" "${remade}" \
+  "the tip made again is pushed for a builder to fetch"
 points "refs/heads/train/${late:0:12}" "" \
-  "a train that can't land any more is swept away"
+  "a train that can't land as it is any more is swept away"
+# A fresh one does: main moves to the same heads laid again in their
+# order, and every check is named to build there.
+pass "${late}"
+rode goes "main is now ${remade:0:12}" \
+  "a train main moved past lands, made again, on the pass kept at it" land "${late}"
+points refs/heads/main "${remade}" "main moves to the tip made again"
+parents=$(git rev-parse "${remade}^1^1" "${remade}^1^2" "${remade}^2")
+if [[ ${parents} != "${west}"$'\n'"${east}"$'\n'"${far}" ]]; then
+  echo "FAIL the tip made again is main's merge of the same heads in their" \
+    "order: ${parents}" >&2
+  failed=1
+fi
+for words in "main moved under ${late:0:12}, so its heads are laid again" \
+  "is ${late:0:12} made again there: the same 2 heads" \
+  "once it's main, build checks.x86_64-linux.agents-cargo-goes-through-nix-offload" \
+  "It is ${late:0:12} made again, on the pass kept there: no check was built at ${remade:0:12} itself"; do
+  if [[ ${said} != *"${words}"* ]]; then
+    echo "FAIL a train landed as made again says \"${words}\": ${said}" >&2
+    failed=1
+  fi
+done
+points "refs/heads/train/${remade:0:12}" "" "the landed tip's branch goes"
+# A head that clashes with what main gained can't be laid again: it is
+# its writer's to rebase, and nothing lands.
+git checkout -q -b sayer "${remade}"
+sayer=$(commit sayer)
+rode goes "riding ${sayer:0:12}" "a train whose head changes what main will" make "${sayer}"
+clashed=$(made)
+pass "${clashed}"
+west=$(moves "${remade}")
+rode refuses "nothing rides, so there's no train to make" \
+  "a train whose only head clashes with the main that moved doesn't land" land "${clashed}"
+if [[ ${said} != *"${sayer:0:12}, which clashes with main: rebase it"* ]]; then
+  echo "FAIL and its head is told to rebase: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "main stays where it was"
+# One of two heads clashing leaves the other laid again alone, which is
+# another train: its checks are built before it lands.
+north_east=$(adds "${west}" north-east)
+git checkout -q -b teller "${west}"
+teller=$(commit teller)
+rode goes "riding ${north_east:0:12} ${teller:0:12}" "a train of a head that will clash and one that won't" \
+  make "${north_east}" "${teller}"
+mixed=$(made)
+pass "${mixed}"
+west=$(moves "${west}")
+rode refuses "not each of its heads rides on main now" \
+  "a train one of whose heads clashes with the main that moved doesn't land" land "${mixed}"
+points refs/heads/main "${west}" "main stays where it was again"
+# A tip that is no train on main's line, as a writer's own head is, has
+# no heads to lay again.
+pass "${teller}"
+rode refuses "isn't a train made on a main of main's own line" \
+  "a head named to land, which main moved past, is no train to make again" land "${teller}"
 
 # Main moves while the gate judges: the push that would land refuses
 # rather than force, and main keeps what came first. Main's gate here
