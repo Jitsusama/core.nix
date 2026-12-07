@@ -192,3 +192,59 @@ async fn a_wait_dropped_within_the_beat_loses_no_change_held() {
         "by the beat it came in, not the wait's"
     );
 }
+
+/// Nothing waits where nothing was handed on just before, so a lone
+/// write, as a session's first is, is acted on as it is told; nor does
+/// one told a beat after the last.
+#[tokio::test(start_paused = true)]
+async fn a_lone_change_of_presence_is_handed_on_at_once() {
+    let store = memory::Memory::default();
+    let mut changes = store.changes().expect("a memory store tells its changes");
+    let began = Instant::now();
+    present(&store, "s0");
+    assert_eq!(next(&mut changes).await, Some(vec![Change::Presence]));
+    assert_eq!(
+        began.elapsed(),
+        Duration::ZERO,
+        "the first waits on nothing"
+    );
+    tokio::time::advance(BEAT).await;
+    let later = Instant::now();
+    present(&store, "s1");
+    assert_eq!(next(&mut changes).await, Some(vec![Change::Presence]));
+    assert_eq!(later.elapsed(), Duration::ZERO, "nor one a beat after");
+}
+
+/// A far end takes a worker's word only of a session it holds a
+/// presence for, and lets one over 64 KiB go where it holds none: a
+/// session's first write and its first word, told in that order within
+/// a beat, are handed on in that order, the message waiting on nothing.
+#[tokio::test(start_paused = true)]
+async fn a_message_takes_a_change_of_presence_held_ahead_of_it() {
+    let (store, mut changes) = handed_one().await;
+    let began = Instant::now();
+    present(&store, "s1");
+    store.send_here("m1", json!({}));
+    present(&store, "s2");
+    assert_eq!(
+        next(&mut changes).await,
+        Some(vec![Change::Presence, Change::Message("m1".to_owned())])
+    );
+    assert_eq!(
+        began.elapsed(),
+        Duration::ZERO,
+        "a message waits on no beat"
+    );
+    assert!(quiet(&mut changes).await, "and what was held went with it");
+}
+
+/// A reader ends as its store stops telling, and must not end owed a
+/// change it was never handed.
+#[tokio::test(start_paused = true)]
+async fn a_change_of_presence_held_as_the_store_stops_telling_is_the_last_told() {
+    let (store, mut changes) = handed_one().await;
+    present(&store, "s1");
+    drop(store);
+    assert_eq!(next(&mut changes).await, Some(vec![Change::Presence]));
+    assert_eq!(next(&mut changes).await, None);
+}
