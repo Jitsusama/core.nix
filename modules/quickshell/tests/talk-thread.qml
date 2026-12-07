@@ -173,6 +173,7 @@ QtObject {
             // the list read the last event alone, then a rule of its own).
             const since = (event, more) => Object.assign({ line: replyKey, event,
                 who: "Your orchestrator", owner: "WCJQSG" }, more ?? {});
+            const done = since("answered", { text: "Done." });
             const passed = events => {
                 const listed = listedHere(routedFirst.concat([begunFor]).concat(events));
                 const shown = Said.exchange(threaded, listed, threadWords);
@@ -188,13 +189,26 @@ QtObject {
                 [["Delta deploy", "", true, false], ["Delta deploy", "", true, false],
                     ["Delta deploy", "", true, false], ["your orchestrator", "", true, false],
                     ["Delta", "", true, false], ["", "", true, true]]);
+            // An answer ends the cell's hold for good: his thanks let go since, or a later
+            // routing let go or taken back, leaves the line finished, where it once went
+            // back to the cell begun before its answer and waited on it for as long as
+            // that session stayed (council 000006 over #8517).
+            const handedOn = since("routed", { who: "Delta", owner: "B1" });
+            Expect.same("an answered line let go since never goes back to a cell begun before it",
+                [passed([done, since("replied"), since("let-go")]),
+                    passed([done, handedOn, since("let-go")]),
+                    passed([done, handedOn, since("undone")]),
+                    passed([done, since("replied")]), passed([done, handedOn])],
+                [["", "your orchestrator let it go", true, true],
+                    ["", "your orchestrator let it go", true, true],
+                    ["", "taken back", true, true],
+                    ["", "", true, false], ["Delta", "", true, false]]);
             // His thanks on an answered line leaves it waiting on nobody though a cell begun
             // before it is still here: the reply went to whoever answered, never to the
             // cell (council 000005 over #8517). A cell written after his reply has the line,
             // the file's order being the only one there is.
             const thanked = order => Said.past(listedHere(routedFirst.concat(order)),
                 lineKey).waiting;
-            const done = since("answered", { text: "Done." });
             Expect.same("a thanks on an answered line waits on no cell begun before it",
                 [thanked([done, begunFor, since("replied")]),
                     thanked([begunFor, done, since("replied")]),
@@ -208,12 +222,36 @@ QtObject {
             const begunAll = [begunFor, begunGone,
                 Object.assign({}, begunGone, { line: "2026-11-13 20:29" }), routedFirst[0]];
             const hereOnly = address => (address === "FXLDGN" ? { title: "Delta" } : null);
-            const gone = Thread.goneSaid(begunAll, hereOnly);
+            const gone = Thread.goneSaid(begunAll, hereOnly, true);
             const asListed = Thread.listedOf(begunAll, gone);
             Expect.same("the cells begun that have gone are said once each, as text",
-                [gone, Thread.goneSaid(begunAll, () => ({})), Thread.goneSaid(null, hereOnly),
-                    Thread.goneSaid([begunGone, begunFor], () => null)],
+                [gone, Thread.goneSaid(begunAll, () => ({}), true),
+                    Thread.goneSaid(null, hereOnly, true),
+                    Thread.goneSaid([begunGone, begunFor], () => null, true)],
                 ["[\"GONE1\"]", "[]", "[]", "[\"FXLDGN\",\"GONE1\"]"]);
+            // Before the node's sessions were heard once no session is here, so every cell
+            // would read as gone, on no evidence: none is said gone till then, and its line
+            // waits on it as written (councils 000005 and 000006 over #8517).
+            const unheard = [false, undefined].map(heard => Thread.goneSaid(begunAll,
+                () => null, heard));
+            Expect.same("no cell is said gone before the node's sessions were heard",
+                [unheard, Said.past(Thread.listedOf(routedFirst.concat([begunGone]), unheard[0]),
+                    lineKey).waiting], [["", ""], "Gone"]);
+            // A beginning that names no cell points nowhere: it can be shown neither here
+            // nor gone, so it's never among the gone and holds no line, which stays with
+            // whoever was named, heard or not (council 000006 over #8517).
+            const nowhere = [{ line: replyKey, event: "spawned", who: "Nobody" },
+                { line: replyKey, event: "spawned", who: "Nobody", cell: "" }];
+            const unnamed = routedFirst.concat(nowhere);
+            Expect.same("a beginning that names no cell is never gone and holds no line",
+                [Thread.goneSaid(unnamed, () => null, true),
+                    Thread.listedOf(unnamed, "[]").map(event => event.event),
+                    Said.past(Thread.listedOf(unnamed, "[]"), lineKey).waiting,
+                    Said.past(Thread.listedOf(unnamed, ""), lineKey).waiting,
+                    Thread.listedOf(nowhere.concat([begunGone]), "[\"GONE1\"]")
+                        .map(event => [event.event, event.who])],
+                ["[]", ["routed"], "your orchestrator", "your orchestrator",
+                    [["ended", "Gone"]]]);
             Expect.same("a gone cell's beginning is listed as ended, or left out beside one here",
                 [asListed.map(event => [event.event, event.line]), asListed[1].who,
                     begunAll[1].event,
@@ -229,7 +267,7 @@ QtObject {
             const hereToo = address => (address === "WCJQSG" ? "Orchestration"
                 : hereOnly(address)?.title ?? null);
             const agreeing = events => {
-                const listed = Thread.listedOf(events, Thread.goneSaid(events, hereOnly));
+                const listed = Thread.listedOf(events, Thread.goneSaid(events, hereOnly, true));
                 return [Said.past(listed, lineKey).waiting, Thread.finished(lineKey, listed),
                     Thread.followed(lineKey, events, hereToo)?.address ?? ""];
             };
@@ -244,16 +282,37 @@ QtObject {
                     agreeing(routedFirst.concat([begunFor, since("taken", { text: "On it." }),
                         since("let-go")])),
                     agreeing(routedFirst.concat([begunFor, since("replied")])),
-                    agreeing(routedFirst.concat([begunFor, since("taken")]))],
+                    agreeing(routedFirst.concat([begunFor, since("taken")])),
+                    agreeing(routedFirst.concat([begunFor, done, since("replied"),
+                        since("let-go")])),
+                    agreeing(routedFirst.concat([begunFor, done, handedOn, since("undone")]))],
                 [["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
                     ["", true, "WCJQSG"], ["Delta deploy", false, "FXLDGN"],
                     ["your orchestrator", false, "WCJQSG"],
                     ["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
                     ["", true, ""], ["Delta deploy", false, "FXLDGN"],
                     ["your orchestrator", false, "WCJQSG"],
-                    ["your orchestrator", false, "WCJQSG"]]);
+                    ["your orchestrator", false, "WCJQSG"],
+                    ["", true, "FXLDGN"], ["", true, "FXLDGN"]]);
+            // Where whoever has the line isn't here the two part in whom they name, and
+            // only there: the list waits on who was named, and the key still goes to the
+            // cell begun before, which the pinned step says only as a session that hasn't
+            // ended, since the file's last word gave the line to someone else (council
+            // 000006 over #8517).
+            const away = routedFirst.concat([begunFor, handedOn]);
+            const goes = events => Thread.followed(lineKey, events, hereToo);
+            const stepOf = going => Thread.onItOf(Thread.goingOf(
+                Thread.goingSaid(going, false, false)), threadWords).map(step => step.text);
+            Expect.same("a line passed to someone not here goes to its cell as one not ended",
+                [Said.past(listedHere(away), lineKey).waiting, goes(away),
+                    goes(routedFirst.concat([begunFor])), stepOf(goes(away)),
+                    stepOf(goes(routedFirst.concat([begunFor])))],
+                ["Delta", { address: "FXLDGN", who: "Delta", passed: true },
+                    { address: "FXLDGN", who: "Delta" }, ["Delta hasn't ended"],
+                    ["Delta is on it now"]]);
             const goneLast = routedFirst.concat([begunGone]);
-            const goneListed = Thread.listedOf(goneLast, Thread.goneSaid(goneLast, hereOnly));
+            const goneListed = Thread.listedOf(goneLast,
+                Thread.goneSaid(goneLast, hereOnly, true));
             Expect.same("a line whose cell has gone says it ended, waits on nobody and closes",
                 [Said.open(threaded, goneListed, {}), Said.past(goneListed, lineKey).waiting,
                     Said.exchange(threaded, goneListed, threadWords).waiting,
@@ -327,6 +386,15 @@ QtObject {
                     Thread.openedOf(kept, null), Thread.openedOf(twice, saidHere),
                     Thread.openedOf(kept, { since: 4100, sent: "other" })],
                 [kept[1], kept[0], null, twice[1], null]);
+            // A line held, picked or open, is held as one text, the same for the same line,
+            // so holding it again tells nothing that reads it (council 000006 over #8517).
+            Expect.same("a line held is one text, the same for the same line, read back whole",
+                [Thread.heldSaid(saidHere), Thread.heldSaid({ since: 4100, sent: "hi", line: 3 }),
+                    Thread.heldSaid(null), Thread.heldSaid(undefined),
+                    Thread.heldOf(Thread.heldSaid(saidHere)), Thread.heldOf(""),
+                    Thread.heldOf(Thread.heldSaid({ since: 7 }))],
+                ["[4100,\"hi\"]", "[4100,\"hi\"]", "", "", saidHere, null,
+                    { since: 7, sent: "" }]);
             // The foot says how to pick a line, that Return opens it, and how to come back,
             // by the keys of the mode he's in (Joel, 2026-11-21 10:23: "I have no clue how to
             // step into a thread").
@@ -434,7 +502,7 @@ QtObject {
                     lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "A1"),
                         began("GONE1", "Gone")])],
                 [alpha, { address: "FXLDGN", who: "Delta Deploy" },
-                    { address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "FXLDGN", who: "Delta Deploy", passed: true },
                     { address: "FXLDGN", who: "Delta Deploy" },
                     { address: "FXLDGN", who: "Delta Deploy" }, alpha]);
             Expect.same("and where Go To can't go, or there's no line, it goes nowhere",
@@ -608,13 +676,29 @@ QtObject {
                 ["L1", "L2", "L3"].map(address => Thread.reachedBy(lined, address)),
                 ["Tern", "Tern", "Tern"]);
             // The journal says whether Go To took the key, by the address alone, and the
-            // launcher says a session gone by the press is gone.
+            // thread's foot says why a press didn't go: Go To's why without the name, with it
+            // where that's all it gave, and a notice's Go To's words for a session gone by
+            // the press or a refusal that gave no why, so the foot is never bare.
+            const goneSaid = { gone: "its session isn't here", why: "it has ended" };
             Expect.same("the journal says the key went only where Go To took it",
-                [Thread.wentFor({ went: true }, "LISTEN"), Thread.wentFor({ went: false }, "A1"),
-                    Thread.wentFor(null, "B1")],
-                [{ said: "talk line: went from a thread to LISTEN", gone: false },
-                    { said: "talk line: couldn't go from a thread to A1", gone: false },
-                    { said: "talk line: couldn't go from a thread to B1", gone: true }]);
+                [Thread.wentFor({ went: true, said: "unsaid" }, "LISTEN", goneSaid),
+                    Thread.wentFor({ went: false, said: "not opened", why: "A: not opened" },
+                        "A1", goneSaid),
+                    Thread.wentFor({ went: false, said: "", why: "A: not woken" }, "A2", goneSaid),
+                    Thread.wentFor({ went: false }, "A3", goneSaid),
+                    Thread.wentFor(null, "B1", goneSaid), Thread.wentFor(null, "B2")],
+                [{ said: "talk line: went from a thread to LISTEN", gone: false, went: true,
+                    refused: "" },
+                    { said: "talk line: couldn't go from a thread to A1", gone: false,
+                        went: false, refused: "not opened" },
+                    { said: "talk line: couldn't go from a thread to A2", gone: false,
+                        went: false, refused: "A: not woken" },
+                    { said: "talk line: couldn't go from a thread to A3", gone: false,
+                        went: false, refused: "its session isn't here" },
+                    { said: "talk line: couldn't go from a thread to B1", gone: true,
+                        went: false, refused: "its session isn't here" },
+                    { said: "talk line: couldn't go from a thread to B2", gone: true,
+                        went: false, refused: "" }]);
             // Go To's telling waits while the launcher is up, so the key is offered only in
             // an open thread with the launcher neither open nor opening.
             const launcherAt = (open, opening) => ({ open, opening });

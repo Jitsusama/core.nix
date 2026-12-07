@@ -26,6 +26,11 @@
       at = lib.lists.findFirstIndex (word: word == "--state") null words;
       state = if at == null then "%S/mycelium" else lib.elemAt words (at + 1);
       takeKey = config.jitsusama.mycelium.takeKey;
+      # The first word is the key a build that knows one key reads,
+      # '' where there is none, and the words after it the rest.
+      takeKeys = lib.concatStringsSep " " (
+        [ (if takeKey == null then "" else takeKey) ] ++ config.jitsusama.mycelium.takeKeysAlso
+      );
       startsItsLink = pkgs.writeShellApplication {
         name = "starts-its-link";
         runtimeInputs = [ pkgs.coreutils ];
@@ -36,7 +41,7 @@
           (lib.getExe startsItsLink)
           state
           own
-          (if takeKey == null then "" else takeKey)
+          takeKeys
           "--"
         ]
         ++ lib.tail words
