@@ -28,10 +28,11 @@
 # So a window asked of it meanwhile opens once it's back rather than never;
 # with neither by then, a kitty that turns the launch down or can't be
 # reached, or an old kitty that opens nothing, the journal says why, and
-# the shell is told, so it stops counting a viewer (pi-hosted) as coming
-# and asks again at the next press (Sessions' untakenFor, its entry not
-# found by an old shell's qs, src/io/ipccomm.cpp); it counts no other
-# as coming, so ignores the rest.
+# the shell is told, so it stops counting a viewer (pi-hosted) or a portal
+# (pi-session.0 and its cell's address) as coming and asks again at the
+# next press (Sessions' untakenFor, its entry not found by an old shell's
+# qs, src/io/ipccomm.cpp); it counts no other as coming, so ignores the
+# rest.
 # It's told when this was started, so a press made since, whose window
 # may yet come, is left coming. The kitty's answer is waited for, so a
 # launch it turns down is said, for a minute: kitten's own wait for a

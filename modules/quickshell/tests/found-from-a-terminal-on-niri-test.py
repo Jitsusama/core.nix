@@ -30,6 +30,7 @@ import launcher_on_niri
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    import pytest
     from launcher_on_niri import Json, Shell
 
 # The changes GitHub's receptor keeps and each one's row. The daemon serves the longest waiting
@@ -38,6 +39,8 @@ if TYPE_CHECKING:
 CHANGES = [("jsama/godwit", 7, timedelta(hours=3)), ("jsama/tern", 12, timedelta(hours=1))]
 TERN = "Review jsama/tern#12"
 GODWIT = "Review jsama/godwit#7"
+# A review whose repository holds a hyphen, so a word opening with one finds it and no other.
+PLOVER = "Review jsama/sea-plover#3"
 # What a review's row says at its side, until the node says which cell it fed.
 SIDE = "asked of you \u00b7 no cell has this"
 # A notice by a word nothing else here is named by, which only the notices daemon's search
@@ -208,6 +211,40 @@ def test_a_terminal_is_told_what_the_launcher_lists_for_the_same_words(shell: Sh
     shell.close_launcher()
 
 
+def test_a_review_says_after_its_name_only_a_word_its_name_lacks(shell: Shell) -> None:
+    """A review typed for by "reviews" is handed no word to say; typed on with "ch", "changes".
+
+    "reviews" stood in quotes after every review's name (WCJQSG, 2026-12-07): the name says
+    Review, and the row's other words hold its plural. The same row found by a word no name
+    says is handed it, so a row that says nothing is told from one whose word never comes.
+    """
+    kept(shell, CHANGES)
+    served(shell, "reviews", both)
+
+    def handed(typed: str) -> Json:
+        """Type this and give the review selected, as its drawn row was handed it."""
+        shell.answer(typed)
+        shell.launcher_until(
+            lambda shown: (
+                shown["typed"] == typed
+                and (shown["selected"] or {}).get("name") in (TERN, GODWIT)
+                and shown["selected"]["also"] is not None
+            )
+        )
+        selected = cast("Json", shell.showing()["selected"])
+        shell.close_launcher()
+        return selected
+
+    plural = handed("reviews")
+    assert plural["also"] == "", (
+        f"a review's row says {plural['also']!r} after a name that says it: {plural}"
+    )
+    other = handed("reviews ch")
+    assert other["also"] == "changes", (
+        f"a review found by a word its name lacks says {other['also']!r} after it: {other}"
+    )
+
+
 def test_what_was_picked_orders_what_a_terminal_is_told_before_any_opening(shell: Shell) -> None:
     """Picks kept from before a restart order a find asked before the launcher has opened.
 
@@ -340,7 +377,9 @@ def test_an_open_launcher_is_asked_nothing_and_left_as_it_was(shell: Shell) -> N
     shell.close_launcher()
 
 
-def test_a_launcher_still_opening_is_asked_nothing(shell: Shell) -> None:
+def test_a_launcher_still_opening_is_asked_nothing(
+    shell: Shell, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Asked between the chord and its fill, the launcher says it's open and searches none.
 
     Its card takes Joel's keys before it says it's open, so a find let through then would
@@ -349,45 +388,174 @@ def test_a_launcher_still_opening_is_asked_nothing(shell: Shell) -> None:
     the opening fills as its wait for niri gives up, half a second on (Launcher.qml's
     fillUnpresented), so an ask whose answer came after that proves nothing of an opening
     and is tried again, up to OPENINGS_TRIED times, as the share's case of a kept opening is
-    (council 000010 over #8548).
+    (council 000010 over #8548). A try is late only where the shell's own record of the
+    opening says its wait for niri filled it: one filled by anything else was filled by the
+    ask or the product and fails as that, however long the try took (`stood`); every try's
+    answer is held to the rule, an open launcher's being the same; and a late try says so
+    past pytest's capture, so the build's log holds a race a later try won (councils 000011
+    and 000015). Each try is judged by what was read under the held niri before anything
+    waits on the launcher let go, so a wrong opening fails saying what find told and how it
+    stood, never as a wait that ran out (council 000016).
     """
     kept(shell, CHANGES)
     served(shell, "reviews", both)
     shell.unshared()
-    late: list[Json] = []
-    told, still = asked_while_opening(shell)
-    while still["open"] or not still["opening"]:
-        late.append(still)
-        assert len(late) < OPENINGS_TRIED, (
-            f"the opening had filled by the time the ask was answered, on every try: {late}"
+    late: list[str] = []
+    while True:
+        told, still, took, before = asked_while_opening(shell)
+        assert told.get("open") is True, f"a launcher begun opening didn't say it's open: {told}"
+        assert told.get("rows") == [], f"a launcher begun opening was searched: {told}"
+        # Only an opening already filled has a record that says what filled it.
+        opening = filled_since(shell, before) if still.get("open") else {}
+        how = stood(still, opening)
+        if how == "opening":
+            shut(shell)
+            break
+        assert how == "late", (
+            f"{took} ms after its chord, with niri held, the opening was {how}: the launcher "
+            f"showed {still}, its record of the opening is {opening}, and find told {told}"
         )
-        told, still = asked_while_opening(shell)
-    assert told["open"] is True, f"a launcher still opening didn't say it's open: {told}"
-    assert told["rows"] == [], f"a launcher still opening was searched: {told}"
+        late.append(f"answered and read {took} ms after its chord")
+        with capsys.disabled():
+            tried = f"try {len(late)} of {OPENINGS_TRIED}"
+            print(f"find's ask of an opening was {late[-1]}, the opening filled, on {tried}")
+        assert len(late) < OPENINGS_TRIED, (
+            f"the opening's wait for niri had filled it by the time the ask was answered, on "
+            f"every try, as a builder too busy for the case gives: {late}"
+        )
+        shut(shell)
 
 
-def asked_while_opening(shell: Shell) -> tuple[Json, Json]:
+def test_an_opening_its_wait_for_niri_filled_is_a_late_try(shell: Shell) -> None:
+    """Asked once a held niri's opening has filled by itself, a try is late and told the same.
+
+    No builder is busy to order, so the late try the opening's case is tried again for is
+    made here: the ask waits under the held niri until the launcher says it's open, which
+    only its wait for niri giving up brings there (Launcher.qml's fillUnpresented), and the
+    shell's record of that opening has to say so, as `stood` reads it, with the ask answered
+    as an open launcher's is. Without it the word a late try rests on was only read in the
+    product, never heard from it (council 000016 over #8612).
+    """
+    kept(shell, CHANGES)
+    served(shell, "reviews", both)
+    shell.unshared()
+    told, still, took, before = asked_while_opening(shell, filled=True)
+    opening = filled_since(shell, before)
+    how = stood(still, opening)
+    assert how == "late", (
+        f"asked {took} ms after its chord, once a held niri's opening had filled, the opening "
+        f"was {how}: the launcher showed {still}, its record of the opening is {opening}, and "
+        f"find told {told}"
+    )
+    assert told.get("open") is True, f"a launcher filled and open didn't say it's open: {told}"
+    assert told.get("rows") == [], f"a launcher filled and open was searched: {told}"
+    shut(shell)
+
+
+def stood(still: Json, opening: Json) -> str:
+    """Say how a try's opening stood once its ask was answered, by what the shell says of it.
+
+    "opening" while it still waited to be filled, which is the try the case is after;
+    "late" where its wait for niri had given up and filled it (Launcher.qml's
+    fillUnpresented), which no ask does and a busy builder gives; else what's wrong with it.
+    """
+    if still.get("opening") and not still.get("open"):
+        return "opening"
+    if not still.get("open"):
+        return "neither opening nor open"
+    if opening.get("filledBy") == "unpresented":
+        return "late"
+    return f"filled by {opening.get('filledBy')!r}, not by its wait for niri giving up"
+
+
+def test_only_an_opening_its_own_wait_filled_is_tried_again() -> None:
+    """A try still opening is the one wanted, and only a fill by the wait for niri is late.
+
+    The opening case's shell rarely gives it a late try, or a wrong one, to judge, so what
+    it makes of each is held here, as the share's case holds its own (opening-on-niri).
+    """
+    opening, filled = {"opening": True, "open": False}, {"opening": False, "open": True}
+    shut, wrong = "neither opening nor open", "not by its wait for niri giving up"
+    wanted: list[tuple[Json, Json, str]] = [
+        (opening, {}, "opening"),
+        # Still opening is judged first: its record isn't filled yet, whatever an old one says.
+        (opening, {"filledBy": "key"}, "opening"),
+        (filled, {"filledBy": "unpresented"}, "late"),
+        ({"opening": True, "open": True}, {"filledBy": "unpresented"}, "late"),
+        ({"opening": False, "open": False}, {"filledBy": "unpresented"}, shut),
+        ({}, {}, shut),
+        *(
+            (filled, {"filledBy": filler}, f"filled by {filler!r}, {wrong}")
+            for filler in ("frame", "presented", "key", "share", "click", "", None)
+        ),
+        (filled, {}, f"filled by None, {wrong}"),
+    ]
+    judged = [(still, record, stood(still, record)) for still, record, _ in wanted]
+    assert judged == wanted, f"the tries were judged: {judged}"
+
+
+def asked_while_opening(shell: Shell, *, filled: bool = False) -> tuple[Json, Json, int, int]:
     """Ask what words find of a launcher begun opening under a held niri.
 
-    Gives what it told and what the launcher showed just after, by which the caller knows
-    whether the opening still stood once the ask was answered, and leaves the launcher shut.
+    Gives what it told, what the launcher showed just after, by which the caller knows
+    whether the opening still stood once the ask was answered, how many milliseconds after
+    its chord the launcher was read, timed from before the chord, and the number of the
+    last opening recorded before this one. Filled, the ask waits for the opening to have
+    filled by itself first. The launcher is left as niri let go finds it, for the caller to
+    judge what was read before it waits on anything (`shut`).
     """
     # Only a launcher that has kept home begins an opening; one still warming opens whole in
     # the turn it's asked, which would read here as the product's fault and be this case's.
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    before = numbered(openings(shell))
     with launcher_on_niri.niri_held():
+        chord = time.monotonic()
         shell.as_account(shell.ipc("toggle"))
         deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
         shown = shell.showing()
-        while not (shown["opening"] or shown["open"]):
+        while not (shown["open"] or (shown["opening"] and not filled)):
             assert time.monotonic() < deadline, f"the launcher never began opening: {shown}"
             time.sleep(POLL)
             shown = shell.showing()
         told = found(shell, "reviews")
         still = shell.showing()
+        took = round((time.monotonic() - chord) * 1000)
+    return told, still, took, before
+
+
+def filled_since(shell: Shell, before: int) -> Json:
+    """Give the shell's record of the opening after the one numbered, saying what filled it.
+
+    One that will never say, as an opening made whole rather than kept, or one that hasn't
+    by the time the wait is up, is given as it stands, and none recorded as empty: the
+    caller then says what was wrong with the opening beside what find told, where a wait
+    running out here would say nothing of either (council 000016 over #8612).
+    """
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while True:
+        each = openings(shell)
+        fresh = numbered(each) > before
+        if fresh and ("filled" in each[-1] or not each[-1].get("kept")):
+            return each[-1]
+        if time.monotonic() > deadline:
+            return each[-1] if fresh else {}
+        time.sleep(POLL)
+
+
+def shut(shell: Shell) -> None:
+    """Close the launcher a try left opening or open, once niri let go has given it the keys."""
     shell.launcher_ready()
     shell.close_launcher()
-    return told, still
+
+
+def openings(shell: Shell) -> list[Json]:
+    """Give the shell's records of its last openings, each saying what filled it once filled."""
+    return cast("list[Json]", json.loads(shell.as_account(shell.ipc("openings"))))
+
+
+def numbered(each: list[Json]) -> int:
+    """Give the number of the last opening recorded, as only the last few are kept."""
+    return cast("int", each[-1].get("nth", len(each))) if each else 0
 
 
 def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
@@ -411,6 +579,21 @@ def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
     # a word: the real qs takes it as the function's argument, not an option of its own.
     status, printed = launcher(shell, "find", "--", "-qzxvkjw")
     assert status == NOT_FOUND, f"a word opening with a hyphen exited {status}: {printed}"
+    # And it's the word the search is given, hyphen and all, which a miss alone wouldn't
+    # say: a review whose name holds it is found by it, and the shell says back the word it
+    # searched for (council 000011 over #8548).
+    kept(shell, [*CHANGES, ("jsama/sea-plover", 3, timedelta(hours=2))])
+    served(shell, "plover", lambda rows: PLOVER in rows)
+    status, printed = launcher(shell, "find", "--json", "--", "-plover")
+    assert status == 0, f"launcher find --json -- -plover exited {status}: {printed}"
+    hyphened = cast("Json", json.loads(printed))
+    assert hyphened["found"] == "-plover", f"the shell searched for another word: {printed}"
+    assert names(hyphened) == [PLOVER], f"it printed: {printed}"
+    # The shell is one for the whole file, so the third change goes before the case ends:
+    # a case after this that compares whole lists would else read one with it and one
+    # without, as the daemon hears the next case's folder (council 000016 over #8612).
+    kept(shell, CHANGES)
+    served(shell, "plover", lambda rows: PLOVER not in rows)
 
 
 def test_a_review_no_longer_kept_is_no_longer_found(shell: Shell) -> None:

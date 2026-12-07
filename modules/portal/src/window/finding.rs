@@ -46,6 +46,10 @@ pub(super) struct Finding {
 /// part fits a narrow line.
 const NAMED: usize = 24;
 
+/// The most squares of a cell's name the command line's right says
+/// beside the address Tab wrote, where the name is the whole note.
+const OFFERED: usize = 48;
+
 /// The most squares the wait's note has for the awaited cell's name
 /// and the chord that ends the wait together, so the whole note fits
 /// the eighty squares a terminal opens at: the longer the chord the
@@ -391,12 +395,61 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Offers the command line the cells that could finish its `:b`:
+    /// those whose address starts with what was said, then those
+    /// whose name starts with it, then those whose name holds it, as
+    /// his editor's Tab takes a name's start before its inside, each
+    /// lot by name. So Tab's first is the cell Return alone would
+    /// open wherever that's one cell, and no name that holds an
+    /// address comes before the cell at it. With nothing said they
+    /// are every cell, as Tab after `:b` goes through every buffer.
+    pub(super) fn completes(&mut self, said: &str, back: bool) {
+        let all = cells::sessions(&self.held);
+        let sought = said.to_lowercase();
+        let rank = |cell: &Cell| {
+            let name = cell.name.to_lowercase();
+            if cell.address.to_lowercase().starts_with(&sought) {
+                Some(0)
+            } else if name.starts_with(&sought) {
+                Some(1)
+            } else if name.contains(&sought) {
+                Some(2)
+            } else {
+                None
+            }
+        };
+        let mut fitting: Vec<(u8, &Cell)> = all
+            .iter()
+            .filter_map(|cell| Some((rank(cell)?, cell)))
+            .collect();
+        fitting.sort_by(|(rank, one), (after, other)| {
+            let named = || finder::by_name(one).cmp(&finder::by_name(other));
+            rank.cmp(after).then_with(named)
+        });
+        if fitting.is_empty() {
+            // What a silent node last said is no word on what cells
+            // there are now.
+            self.modes.note = Some(if self.answering {
+                vec![format!("no cell matches {}", cut(said, NAMED))]
+            } else {
+                let silent = ["no word of the cells", "the node isn't answering"];
+                silent.map(str::to_owned).to_vec()
+            });
+        }
+        let offered = fitting
+            .iter()
+            .map(|(_, cell)| (cell.address.clone(), cut(&cell.name, OFFERED)))
+            .collect();
+        self.modes.offered(offered, back);
+    }
+
     /// Opens the cell a command named: the one at the address said,
     /// whatever its case, or else the one called what was said, or
-    /// else the one cell whose name holds it, as `:b` takes a buffer's
-    /// number, its name, or a part of its name no other has. What
-    /// names no cell, or more than one, is said so and opens nothing.
-    /// The keys stay the window's.
+    /// else the one cell whose name starts with it, or else the one
+    /// whose name holds it, as `:b` takes a buffer's number, its
+    /// name, or a part of its name no other has, a part at a name's
+    /// start before one inside it. What names no cell, or more than
+    /// one, is said so and opens nothing. The keys stay the window's.
     pub(super) fn named(&mut self, said: &str) {
         let all = cells::sessions(&self.held);
         let sought = said.to_lowercase();
@@ -412,8 +465,10 @@ impl<Out: Write> Window<Out> {
                 None
             } else if name == sought {
                 Some(1)
-            } else if name.contains(&sought) {
+            } else if name.starts_with(&sought) {
                 Some(2)
+            } else if name.contains(&sought) {
+                Some(3)
             } else {
                 None
             }

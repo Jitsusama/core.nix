@@ -120,6 +120,9 @@ class Shell:
         # Where the log stood as the shell last started, so a wait for what it says once a
         # start is done reads that start's alone, past a restart.
         self.launched = 0
+        # What the shell said of the bound it made a place by as it started, before any case
+        # asked it for another (launch).
+        self.making_shipped = ""
         self.daemons: dict[str, subprocess.Popen[bytes]] = {}
 
     def start(self) -> None:
@@ -245,6 +248,11 @@ class Shell:
             with contextlib.suppress(ValueError):
                 shown = json.loads(said) if status == 0 else None
                 if isinstance(shown, dict) and "threw" not in shown and shown.get("open") is False:
+                    # A place still being made as it opens is bounded by a time (Steady.js's
+                    # making), which no case may hang on: it's off for every case but the one
+                    # that holds it, which sets the bound far out. What the shell went by
+                    # until now is kept, for that case to hold it ships switched on.
+                    self.making_shipped = self.as_account(self.ipc("makingWithin", "0")).strip()
                     return
             time.sleep(POLL * 2)
         last = f"last exiting {status} and saying {said!r}"
