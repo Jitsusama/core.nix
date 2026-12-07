@@ -451,6 +451,42 @@ fn a_main_whose_build_is_stopped_isnt_said_to_fail_the_checks() {
             && !last.contains("not for a fault of its own alone"),
         "a main whose build was stopped is said to fail the checks: {said}"
     );
+    // The head failed by itself all the same, and the last line is
+    // all some readers keep.
+    assert!(
+        last.contains(
+            "can't merge as it stands: where one of the checks failed, take origin/main in, \
+             mend it there and ask again;"
+        ),
+        "the last line lost the head's own way out: {said}"
+    );
+}
+
+#[test]
+fn a_nix_that_timeout_couldnt_run_or_a_signal_ended_says_nothing_of_main() {
+    // Under `timeout` a nix that isn't there ends 127, one that can't
+    // be run 126, and a `timeout` that fails itself 125; a signal
+    // leaves no code at all. Each read as nix failing by itself, so
+    // main was built and said to fail the checks.
+    let unrun = "can't merge as it stands: nix didn't run here, so nothing is known of the \
+                 checks; ask again once it does";
+    let killed = "can't merge as it stands: the build was ended by a signal, so nothing is \
+                  known of the checks; ask again";
+    let ends = [
+        ("exit 125", unrun),
+        ("exit 126", unrun),
+        ("exit 127", unrun),
+        ("kill -9 $$", killed),
+    ];
+    for (index, (script, way_out)) in ends.into_iter().enumerate() {
+        let (said, asked, _) = weighed_running(&format!("no-word-{index}"), script, "exit 1");
+        let last = said.lines().last().unwrap_or_default();
+        assert!(
+            asked == 1 && last.ends_with(way_out),
+            "a build that ended by `{script}` was followed by one at main, or its last \
+             line doesn't say how it ended: {said}"
+        );
+    }
 }
 
 #[test]
@@ -462,7 +498,8 @@ fn a_build_stopped_at_its_limit_says_so_on_the_last_line() {
     assert!(
         last.ends_with(
             "can't merge as it stands: the build was stopped at its limit, so nothing is \
-             known of the checks; ask again once the machine has room for it"
+             known of the checks; ask again, and where it is stopped again look in what it \
+             said for a check that doesn't end at this head"
         ),
         "the last line doesn't say the build was stopped: {said}"
     );
@@ -495,12 +532,14 @@ fn a_nix_that_doesnt_run_isnt_asked_for_again_at_main() {
 fn what_a_build_said_is_quoted_with_no_mark_a_terminal_obeys() {
     // A check's log is written by the tree's text, and quoted as it
     // came it reached the terminal of whoever asked.
-    let script = "printf 'one\\033[2Jtwo\\rthree\\tfour\\n' >&2; exit 1";
+    // The last mark is one past ASCII: a terminal reads it as it does
+    // an escape and a bracket.
+    let script = "printf 'one\\033[2Jtwo\\rthree\\tfour\\302\\233five\\n' >&2; exit 1";
     let said = built(&|| stand_in(script), "/a", "abc", &["one"])
         .expect_err("a build that failed passed")
         .said;
     assert_eq!(
-        said, "exit status: 1, saying:\none [2Jtwo three four",
+        said, "exit status: 1, saying:\none [2Jtwo three four five",
         "what the build said is quoted with marks a terminal obeys"
     );
 }
