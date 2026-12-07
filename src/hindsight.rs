@@ -505,6 +505,7 @@ mod tests {
                     past: Vec::new(),
                     lively: None,
                     cordoned: None,
+                    refuses: None,
                     room: true,
                     busy: 0,
                     idle: 0,

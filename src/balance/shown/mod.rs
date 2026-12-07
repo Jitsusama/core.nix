@@ -239,6 +239,16 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
         }
         Some(("cordoned", said))
     }));
+    // One that refuses by the cordon's key is named too, or its row
+    // reads as one with room that placement is passing over.
+    sentences.extend(reading.machines.iter().filter_map(|one| {
+        let why = why_kept(one.refuses.as_deref()?);
+        let mut said = format!("{} {TOLERATING}", named(&one.machine));
+        if !why.is_empty() {
+            let _ = write!(said, ", since {why}");
+        }
+        Some(("refuses", said))
+    }));
     if let Some(held) = reading.held.as_ref().filter(|held| !held.is_empty()) {
         let named: Vec<String> = held.iter().map(short).collect();
         sentences.push((
@@ -523,19 +533,40 @@ fn lively_only(one: &Load) -> bool {
 fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
     let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
     match flag {
-        // A cool machine that is cordoned is kept off by the cordon,
-        // which is no fault of place's weights.
-        Flag::HotWhileCool { hot, cool }
-            if load(cool).is_some_and(|one| one.cordoned.is_some()) =>
-        {
+        // A cool machine that refuses takes none of the work.
+        Flag::HotWhileCool { hot, cool } if load(cool).is_some_and(|one| one.refuses.is_some()) => {
             (
                 "hot while cool",
                 format!(
-                    "{hot} is over while {cool} has room, but {cool} is cordoned, so {ONLY_WHERE}",
+                    "{hot} is over while {cool} has room, but {cool} {TOLERATING}",
                     hot = unmarked(hot),
                     cool = unmarked(cool),
                 ),
             )
+        }
+        // A cordoned machine with room goes before one that is over,
+        // so the cordon keeps work off the cool one only for a machine
+        // with room that isn't cordoned, which is no fault of place's
+        // weights. With none, the work still goes to the cordoned one.
+        Flag::HotWhileCool { hot, cool }
+            if load(cool).is_some_and(|one| one.cordoned.is_some()) =>
+        {
+            let said = if reading.machines.iter().any(takes_as_any) {
+                format!(
+                    "{hot} is over while {cool} has room, but {cool} is cordoned, so {ONLY_WHERE}",
+                    hot = unmarked(hot),
+                    cool = unmarked(cool),
+                )
+            } else {
+                format!(
+                    "{hot} is over while {cool} has room; new work should go to {cool}, \
+                     cordoned as it is, since no machine that isn't has room, and each minute \
+                     of this counts against place's weights",
+                    hot = unmarked(hot),
+                    cool = unmarked(cool),
+                )
+            };
+            ("hot while cool", said)
         }
         Flag::HotWhileCool { hot, cool } => (
             "hot while cool",
@@ -580,8 +611,19 @@ fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
 }
 
 /// What placement keeps of a cordoned machine, as the sentences of a
-/// machine it would otherwise send new work to end.
+/// machine it would otherwise send new work to end. Of work that
+/// doesn't tolerate the cordon's key, which weighs it as any machine.
 const ONLY_WHERE: &str = "new work goes there only where no other machine fits as well";
+
+/// What a machine that refuses by the cordon's key does, after its
+/// name: the key is said as a start names it (`--tolerate`).
+const TOLERATING: &str = "takes only work that tolerates `cordoned`";
+
+/// Whether `one` takes new work as any machine does: ready, with room,
+/// and neither cordoned nor refusing by the cordon's key.
+fn takes_as_any(one: &Load) -> bool {
+    one.ready && one.room && one.cordoned.is_none() && one.refuses.is_none()
+}
 
 /// What an imbalanced realm means: which machine carries most, which
 /// least, and where new work leans, or would but for a cordon.
@@ -604,7 +646,12 @@ fn imbalanced(reading: &Reading) -> String {
     // is kept off the least loaded the lean is said as a cordon keeps
     // it, whatever the others are: one over, saturated or unheard
     // doesn't fit as well, and the work still goes to the cordoned.
-    let leans = if least.cordoned.is_some() {
+    let leans = if least.refuses.is_some() {
+        format!(
+            "which would lean new work to {}, but it {TOLERATING}",
+            unmarked(&least.machine)
+        )
+    } else if least.cordoned.is_some() {
         format!(
             "which would lean new work to {}, but it is cordoned, so {ONLY_WHERE}",
             unmarked(&least.machine)
