@@ -32046,6 +32046,30 @@ mod tests {
         }
     }
 
+    // A worker's README written apart from one here that says nothing
+    // certain of the mark goes beside it, as any written apart does:
+    // this machine's stands as it was, so the log says no mend.
+    #[test]
+    fn a_workers_readme_put_beside_one_that_said_nothing_certain_says_no_mend() {
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&readme_marked("", ""));
+        let before = crate::lines::said().len();
+        let cut = format!("---\nid: {QUEST}\nstatus: here\n");
+        skiff.write("README.md", &cut);
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(cut.as_str()),
+            "this end's README, cut short, stands"
+        );
+        assert!(
+            skiff.read(&theirs_beside("README.md", "kestrel")).is_some(),
+            "and the worker's is beside it"
+        );
+        let said = said_since(before, "nothing certain");
+        assert!(said.is_empty(), "so no mend is said: {said:?}");
+    }
+
     // A README here cut short after its mark says the mark in the
     // part that can be read, and an answer keeps its quest home. A
     // worker's whole README without the mark isn't taken over it,
