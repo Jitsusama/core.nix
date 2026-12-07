@@ -20998,6 +20998,152 @@ mod tests {
         .await;
     }
 
+    // Home's journal, 7 December 2026: each session a link was left
+    // untold of, past the most it is told, was said in a line of its
+    // own, 5,480 of them in the minute home dialled its rooms again
+    // and 879 in the ten minutes after, over a third of its log,
+    // each naming no session. One line says how many, and why, at
+    // the link's first keep: a link made again meets its most a few
+    // sessions a pass, as the links beside it come back.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_in_one_line_how_many_sessions_a_room_is_left_untold_of() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 3);
+        for nth in 0..=stubs::MOST_FROM {
+            seated(&skiff, &format!("gull{nth:03}"), "gull");
+        }
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        seated(&skiff, "wren067", "wren");
+        seated(&skiff, "heron01", "heron");
+        heard_until(&mut lines, |frame| presence_of(frame, "heron01")).await;
+        let early = said_past(before, "living elsewhere");
+        assert_eq!(early.len(), 0, "no pass says those it left out: {early:?}");
+
+        through_keeps(&mut lines, 1).await;
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 5 sessions living elsewhere, each counted once a \
+                     link: 4 as wren already has 64 told, 1 as gull already has 64 told"
+                ),
+            "its first keep counts all left out, the cause of the most first: {said:?}"
+        );
+    }
+
+    // A line names three causes, those of the most sessions, and
+    // counts the rest together: a cause names a machine, and a link
+    // may be at its most of many.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_names_three_causes_of_those_left_untold_and_counts_the_rest() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        for (worker, over) in [("gull", 1), ("heron", 1), ("osprey", 3)] {
+            skiff.mark_worker(worker, true);
+            for nth in 0..stubs::MOST_FROM + over {
+                seated(&skiff, &format!("{worker}{nth:03}"), worker);
+            }
+        }
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren062").await;
+        // The link is heard as it opens, and times its keeps once it
+        // has: a minute moved on before it turns again would pass
+        // before its first keep was timed.
+        time_passes(Duration::from_millis(1)).await;
+
+        through_keeps(&mut lines, 1).await;
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 7 sessions living elsewhere, each counted once a \
+                     link: 3 as osprey already has 64 told, 2 as 256 are told in all, 1 as \
+                     gull already has 64 told, and 1 for 1 other cause"
+                ),
+            "the three causes of the most are named and the rest counted: {said:?}"
+        );
+    }
+
+    // One left out after a line was said waits for the next, which a
+    // keep says once ten minutes have passed since the last, however
+    // many lines came before: a session started on a room at its
+    // most is one line a link in ten minutes, not one at once on
+    // each.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_those_left_untold_since_no_sooner_than_ten_minutes_on() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        // Its keeps are timed once it has opened, as it turns again.
+        time_passes(Duration::from_millis(1)).await;
+        through_keeps(&mut lines, 1).await;
+        let first = said_past(before, "living elsewhere");
+        assert_eq!(first.len(), 1, "the first keep says the first: {first:?}");
+
+        for (nth, more) in ["wren065", "wren066"].into_iter().enumerate() {
+            let marks = format!("gull{nth:02}");
+            seated(&skiff, more, "wren");
+            seated(&skiff, &marks, "gull");
+            heard_until(&mut lines, |frame| presence_of(frame, &marks)).await;
+            through_keeps(&mut lines, 8).await;
+            let early = said_past(before, "living elsewhere");
+            assert_eq!(
+                early.len(),
+                nth + 1,
+                "eight minutes after a line no other is said: {early:?}"
+            );
+
+            through_keeps(&mut lines, 3).await;
+            let said = said_past(before, "living elsewhere");
+            assert!(
+                said.len() == nth + 2
+                    && said[nth + 1].ends_with(
+                        "kestrel isn't told of 1 more session living elsewhere, each counted \
+                         once a link: 1 as wren already has 64 told"
+                    ),
+                "a keep past ten minutes says the one left out since: {said:?}"
+            );
+        }
+    }
+
+    // And a link that ends inside those ten minutes says what it
+    // gathered as it goes, dropped where it stood as each a node
+    // serves is when a newer build is installed, so the counts in a
+    // log add up to the sessions left out.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_dropped_says_those_it_left_untold_since_its_last_line() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        // Its keeps are timed once it has opened, as it turns again.
+        time_passes(Duration::from_millis(1)).await;
+        through_keeps(&mut lines, 1).await;
+        seated(&skiff, "wren065", "wren");
+        seated(&skiff, "gull01", "gull");
+        heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+        let early = said_past(before, "living elsewhere");
+        assert_eq!(early.len(), 1, "the one left out since waits: {early:?}");
+
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 2 && said[1].contains("kestrel isn't told of 1 more session living"),
+            "the link dropped says the one it left out since: {said:?}"
+        );
+    }
+
     // The hold is one link's own (the round on these pins, 000087
     // F11): what a room says it links lessens only what that room is
     // told. So a second room, which says nothing of tern, is told a
