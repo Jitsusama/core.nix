@@ -130,15 +130,16 @@ def shown(
     return lines + (module(root, BUILTIN) if language else "")
 
 
-def tool(root: Path, lines: str) -> str:
-    """Move Shown from among Qt's modules to beside a tool, and give its lines as moved.
+def tool(root: Path, lines: str, name: str = SHOWN) -> str:
+    """Move a module, Shown unless named, from among Qt's modules to beside a tool.
 
-    A tool's own QML files are a module nothing imports: its qmldir and type file are written
-    beside the tool, and its files are copied by a target of the tool's folder.
+    A tool's own QML files are a module kept apart: its qmldir and type file are written
+    beside the tool, and its files are copied by a target of the tool's folder. The module's
+    lines of the graph are given as moved.
     """
     (root / "build" / "tools").mkdir()
-    (root / "build" / MODULES / SHOWN).rename(root / "build" / TOOL)
-    return lines.replace(f"{MODULES}/{SHOWN}/", f"{TOOL}/")
+    (root / "build" / MODULES / name).rename(root / "build" / "tools" / name)
+    return lines.replace(f"{MODULES}/{name}/", f"tools/{name}/")
 
 
 def ran(root: Path, monkeypatch: pytest.MonkeyPatch, order: str | None = None) -> int:
@@ -238,10 +239,11 @@ def test_an_import_is_followed_however_it_is_written(tmp_path: Path, main: str) 
     assert read(tmp_path, *lines) == ([], DRAWN_THINGS), f"a file saying {main!r}"
 
 
-def test_a_script_imported_by_its_path_brings_nothing(tmp_path: Path) -> None:
-    main = f'import "script.js" as Script\n{PLAIN}'
+@pytest.mark.parametrize("script", ["script.js", "script.mjs"])
+def test_a_script_imported_by_its_path_brings_nothing(tmp_path: Path, script: str) -> None:
+    main = f'import "{script}" as Script\n{PLAIN}'
     lines = [shown(tmp_path, main), step(tmp_path)]
-    assert read(tmp_path, *lines) == ([], set()), "a file importing a script"
+    assert read(tmp_path, *lines) == ([], set()), f"a file importing {script}"
 
 
 @pytest.mark.parametrize("path", ['"parts"', "'parts'"], ids=["double quotes", "single quotes"])
@@ -311,6 +313,34 @@ def test_a_file_is_held_to_the_things_of_its_own_module(tmp_path: Path, *, apart
         lines, qmldir = tool(tmp_path, lines), f"{TOOL}/qmldir"
     compiled = step(tmp_path, qmldir=qmldir).replace(ON_SHOWN, "")
     assert read(tmp_path, lines, compiled) == ([], SHOWN_THINGS), "a step waiting for no own thing"
+
+
+def test_a_tools_module_imported_by_its_name_is_followed(tmp_path: Path) -> None:
+    # Drawn is kept beside a tool, and its qmldir still names it Drawn, which is how an import
+    # would find it were its folder among those searched.
+    drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN)
+    unread, lacking = read(tmp_path, shown(tmp_path), drawn, step(tmp_path))
+    assert (unread, lacking) == ([], DRAWN_THINGS), "a file importing a tool's module by name"
+
+
+def test_a_type_file_named_outside_the_build_is_refused_in_a_sentence(tmp_path: Path) -> None:
+    inside = f"{tmp_path}/build/{MODULES}/{SHOWN}/shown.qmltypes"
+    moved = shown(tmp_path, PLAIN).replace(inside, f"{tmp_path}/apart/shown.qmltypes")
+    unread, _ = read(tmp_path, moved, step(tmp_path))
+    wanted = [
+        f"{tmp_path}/apart/qmldir isn't written yet",
+        "Main.qml isn't among the QML files Shown copies",
+        "nothing found makes the QML files of Shown",
+        "nothing found makes the type file of Shown",
+    ]
+    assert unread == wanted, "a registration target naming a type file outside the build"
+
+
+def test_a_file_is_held_to_each_qmldir_its_step_names(tmp_path: Path) -> None:
+    second = f"{tmp_path}/build/{MODULES}/{DRAWN}/qmldir"
+    lines = [shown(tmp_path, PLAIN), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN, second)]
+    wanted = ["Main.qml isn't among the QML files Drawn copies"]
+    assert read(tmp_path, *lines) == (wanted, set()), "a step naming a second module's qmldir"
 
 
 def test_a_tool_whose_things_nothing_makes_is_refused(tmp_path: Path) -> None:
@@ -452,6 +482,16 @@ def test_a_wait_lacked_where_two_modules_share_a_folder_is_refused(tmp_path: Pat
     assert (unread, lacking) == (wanted, set()), "a folder holding two modules' copy targets"
 
 
+def test_a_wait_lacked_where_no_module_holds_the_folder_is_refused(tmp_path: Path) -> None:
+    elsewhere = step(tmp_path).replace("src/shown/.rcc", "src/apart/.rcc")
+    unread, lacking = read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN), elsewhere)
+    wanted = [
+        f"src/apart holds 0 modules, so which must wait for Drawn_{thing} can't be named"
+        for thing in ("copy_qml", "qmltyperegistration")
+    ]
+    assert (unread, lacking) == (wanted, set()), "a step writing where no module copies"
+
+
 def test_a_graph_written_with_ninjas_line_breaks_reads_the_same(tmp_path: Path) -> None:
     lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN)]
     broken = [line.replace(" || ", " $\n    || ") for line in lines]
@@ -538,6 +578,8 @@ def test_a_wait_lacked_fails_in_the_words_the_patch_takes(
     )
     assert failed, "a graph lacking two waits passed"
     assert wanted in said, f"it said {said}"
+    # The words qt-as-it-comes.sh takes for the reader having named waits.
+    assert "\n2 waits are missing" in said, f"it said {said}"
 
 
 def test_a_graph_in_order_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -602,6 +644,16 @@ def test_an_order_running_as_many_compiles_and_another_is_refused(
     )
     assert failed, "an order of one other compile passed over a graph of one"
     assert wanted in said, f"it said {said}"
+
+
+def test_an_order_running_a_compile_twice_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN))
+    failed = ran(tmp_path, monkeypatch, RUNS + RUNS)
+    said = capsys.readouterr().err
+    assert failed, "an order running the one compile twice passed"
+    assert "ninja alone would write Shown_Main_qml.cpp" in said, f"it said {said}"
 
 
 def test_an_order_running_no_compile_shows_what_ninja_said(

@@ -10,8 +10,8 @@ in one build and not in the next, and the libraries built differed from build to
 (NixOS/nixpkgs issue 463706).
 
 For each step this follows the file's own module, by the qmldir its step names, whether that
-is among Qt's modules or kept beside a tool, where no import finds it and the step compiling
-its files still reads it, and the module every file imports unasked. A module
+is among Qt's modules or kept beside a tool, where the step compiling its files reads it
+whether an import would find it or not, and the module every file imports unasked. A module
 is followed through its qmldir as qmlcachegen's importer does (its `import`, `depends` and
 `default import` lines, never an `optional import`), and through the imports written in its
 own QML files, the compiled file among them, which the importer reads with a file once a type
@@ -170,7 +170,8 @@ def module_of(file: str) -> str:
     """Give the module whose folder of the build a file is in.
 
     One among Qt's modules is named as an import names it. A tool's own QML files are a module
-    kept beside the tool, which no import finds, and is named by the path of its qmldir.
+    kept beside the tool, apart from where an import is looked for, and it is named here by
+    the path of its qmldir.
     """
     folder = str(Path(file).parent)
     if file.startswith(MODULES):
@@ -178,10 +179,23 @@ def module_of(file: str) -> str:
     return f"{folder}/qmldir"
 
 
-def where(build: Path, module: str) -> Path:
-    """Give where a module's qmldir is written, however the module is named."""
-    path = module if module.endswith("/qmldir") else f"{MODULES}{module.replace('.', '/')}/qmldir"
-    return build / path
+def where(module: str) -> str:
+    """Give where in the build a module's qmldir is written, however the module is named."""
+    return module if module.endswith("/qmldir") else f"{MODULES}{module.replace('.', '/')}/qmldir"
+
+
+def apart(build: Path, things: Things) -> dict[str, str]:
+    """Give each module kept apart from Qt's modules by the name its qmldir gives it.
+
+    An import names a module by that name wherever its qmldir is kept, so should one find a
+    tool's module it is followed there, and not passed by as a module this tree doesn't build.
+    """
+    found = {}
+    for module in sorted({module for module, _ in things if module.endswith("/qmldir")}):
+        if (build / module).exists():
+            said = [line.split() for line in text(build / module).splitlines()]
+            found.update({line[1]: module for line in said if line[:1] == ["module"] and line[1:]})
+    return found
 
 
 def named(source: Path) -> list[str]:
@@ -280,16 +294,20 @@ def strays(steps: list[Step], files: dict[str, set[str]]) -> list[str]:
     ]
 
 
-def imported(build: Path, first: Iterable[str], files: dict[str, list[str]]) -> set[str]:
+def imported(
+    build: Path, first: Iterable[str], files: dict[str, list[str]], kept: dict[str, str]
+) -> set[str]:
     """Give each of the modules named first that this tree holds, and each module those bring.
 
-    A module brings what its qmldir imports and what its own QML files import.
+    A module brings what its qmldir imports and what its own QML files import. One of those
+    kept apart from Qt's modules is found by the name its qmldir gives it.
     """
     names = list(first)
     seen: set[str] = set()
     while names:
         name = names.pop()
-        qmldir = where(build, name)
+        name = kept.get(name, name)
+        qmldir = build / where(name)
         if name in seen or not qmldir.exists():
             continue
         seen.add(name)
@@ -335,11 +353,11 @@ def unfound(build: Path, things: Things, files: dict[str, set[str]]) -> list[str
         ),
     ]
     for module in sorted({module for module, _ in things}):
-        qmldir = where(build, module)
+        qmldir = build / where(module)
         if not qmldir.exists():
-            unread.append(f"{qmldir.relative_to(build)} isn't written yet")
+            unread.append(f"{where(module)} isn't written yet")
         elif files.get(module) == set() and re.search(r"\.qml(?:\s|$)", text(qmldir)):
-            unread.append(f"{qmldir.relative_to(build)} names QML files no command found copies")
+            unread.append(f"{where(module)} names QML files no command found copies")
     return unread
 
 
@@ -374,6 +392,7 @@ def unwaited(build: Path) -> tuple[list[str], list[str], dict[tuple[str, str], l
     odd, steps = compiles(before)
     unread = [*odd, *unfound(build, things, own), *strays(steps, own), *beside(build, own.values())]
     files = written(build, own)
+    tools = apart(build, things)
     done = settled(before, things)
     lacking = defaultdict(list)
     for output, source, qmldirs in steps:
@@ -383,7 +402,7 @@ def unwaited(build: Path) -> tuple[list[str], list[str], dict[tuple[str, str], l
         # own module is asked of whether its qmldir is found or not, so one this looked for in
         # the wrong place is refused for the things nothing was found to make.
         first = {module_of(one) for one in qmldirs}
-        asked = imported(build, [BUILTIN, *first], files) | first
+        asked = imported(build, [BUILTIN, *first], files, tools) | first
         for module, thing in product(sorted(asked), KINDS):
             read, target = things.get((module, thing), ("", ""))
             if not read:
@@ -404,9 +423,11 @@ def disorder(order: Path, outputs: list[str]) -> list[str]:
     """Say when ninja's order, as `ninja -n` printed it, runs other than the compiles read.
 
     The graph is read here by its lines and by ninja as it would build it, so a compile either
-    missed is said, by the name of what it writes. With none in the order its opening lines
-    are said instead, since ninja asked for the order of a graph it would first write again
-    gives none and fails nothing, and the lines tell that from compiles named some other way.
+    missed is said, by the name of the file it writes, which is all the order says of where:
+    the same name written in two folders is told apart only by how often it is run. With none
+    in the order its opening lines are said instead, since ninja asked for the order of a
+    graph it would first write again gives none and fails nothing, and the lines tell that
+    from compiles named some other way.
     """
     lines = text(order, errors="replace").splitlines()
     run = Counter(Path(found[1]).name for found in map(RUN.search, lines) if found)
