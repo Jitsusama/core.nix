@@ -725,7 +725,9 @@ dropped: the journal says once how many wait, and each is woken as
 the count allows, with no new line. A seat woken reads as parked
 until its holder starts it, so for 5 minutes, or until its hold's
 record says it started or the node keeps a new park of it, a further
-line for it is settled with no second wake.
+line for it is settled with no second wake. A look that can't list
+the folder of holds wakes none and forgets no seat being started,
+since a folder that can't be read says nothing of its holds.
 
 What a node settled, each seat's line that woke it or that it was
 read running long enough after, is kept in `roused` beside its
@@ -737,7 +739,13 @@ say they were sent no more than 10 minutes before that floor and
 no more than a minute after its own clock, and those against what
 was settled: so it wakes a seat for a line that landed while none
 ran and for none settled before, and reads no older line however
-many its store holds. A line stamped further ahead would be sent
+many its store holds. A seat that ran across the start reads as
+ended until it presents to the node started after, since its
+presence was the node before's, so each line read then stays to
+be judged for 5 minutes after, among the 256 kept, and is owed a
+seat from when the seat is first read, not from when the line
+was: a seat that presents later than that is owed none of them.
+A line stamped further ahead would be sent
 after every floor to come, so it is passed over, and the journal
 says how many were. A line the node's watch lost while it ran,
 found when it next reads its store whole, is judged whenever it

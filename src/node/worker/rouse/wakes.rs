@@ -25,6 +25,12 @@ impl<S: Store> Shared<S> {
         if kept.owed.is_empty() && kept.woken.is_empty() {
             return 0;
         }
+        // A folder of holds that can't be listed says nothing of
+        // its holds: each would read as parked no more, and every
+        // seat being started would be forgotten.
+        if std::fs::read_dir(&self.held).is_err() {
+            return 0;
+        }
         let (_, parked) = stands::wakes(&self.held);
         // A hold whose record says parked no more has started its seat.
         kept.woken.retain(|_, woken| parked.contains(&woken.wake));
