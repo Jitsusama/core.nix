@@ -7751,6 +7751,34 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_run_at_mains_newest_head_that_fails_while_a_settle_writes_is_owed() {
+        // The run waited for the settle's write, half an hour or more
+        // at most heads, with its failure kept nowhere but its job: a
+        // round's pass at an older head could take the write first and
+        // clear the hold. A round and the quick look owe it there.
+        let (state, world) = held_since_m("forward-fails-busy");
+        let world = world.exits("k", "vm-a", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        while_a_settle_writes(&settler, || handed(&settler, "m", "k"));
+        assert_eq!(
+            (
+                owed(&state),
+                state.hold().map(|hold| hold["fails_at"].clone())
+            ),
+            (vec![("vm-a".to_owned(), "k".to_owned())], Some(Value::Null)),
+            "a run at main's newest head waited on a settle's write to keep its failure: {}",
+            said(&state)
+        );
+        // The net started next writes what this one owed.
+        Settler::new(&world, &state).write(|| ());
+        assert_eq!(
+            state.hold().map(|hold| hold["fails_at"].clone()),
+            Some(json!("k")),
+            "a failure owed by a run at main's newest head wasn't written by the next write"
+        );
+    }
+
     /// A hold on vm-a whose test first failed at `m`, a main of `m k n`
     /// where it fails at `n` and passes at `k`, and a round at `n` that
     /// found the hold's write taken, so left that failure unwritten.
