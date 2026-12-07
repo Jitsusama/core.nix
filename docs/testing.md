@@ -472,12 +472,14 @@ pass clears a hold only at a head not before the one its test last failed
 at: the hold's `fails_at` once the test has failed again, and until then
 the head it failed at when the hold was made. So a round taken up again at an older head
 can't clear it past a later failure. A held test's failure that isn't
-written to its hold as it is heard is owed to the hold: one heard while
-another write of the hold is under way or as the net leaves, one whose own
+written to its hold as it is heard is owed to the hold. One whose own
 write fails, and one git can't yet place against where the test last
-failed, wherever it is heard: in the test's run before a round's others,
-among them as each ends, by the quick look, or in its run at main's
-newest head. It is kept in
+failed, is owed wherever it is heard: in the test's run before a round's
+others, among them as each ends, by the quick look, or in its run at main's
+newest head. One heard while another write of the hold is under way, or as
+the net leaves, is owed by a round and by the quick look. The run at main's
+newest head waits for the write instead, and where the net leaves meanwhile
+its job is kept for the net started next to take up. What is owed is kept in
 `~/.local/state/net/unwritten.json`, so a net replaced meanwhile still owes
 it, and is written at the hold's next write. While git can't say whether a
 failure owed comes before where the test last failed, it stays owed and holds
@@ -489,7 +491,8 @@ hands its run again. Each failure owed is said in
 the net's log as it is written, dropped or given up, and a held test's run
 at main's newest head that ends with no pass or failure says why once for
 a head: handed again at the same head for the same hold it says no more,
-until a line says the test's run begins again or the net is started again.
+until another line about that test's run comes between or the net is started
+again.
 A hold clears too once
 main lists its test as quarantined or no longer has it, since no head would
 ever pass it. The clear's own write first writes what is owed that git can
