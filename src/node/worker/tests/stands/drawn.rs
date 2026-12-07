@@ -67,3 +67,36 @@ async fn a_seat_kept_for_a_parked_hold_stands_parked_by_what_its_node_kept() {
     said_as(&program, "idle").expect("woken, it is that session");
     assert_eq!(stands_as(&shared, "05f6"), json!("running"), "woken");
 }
+
+// Our council 000093 (F1, F21): a seat says it parked while its
+// program still runs, so those watching the sessions read it closed
+// then. The node's mark is made after, as its connection closes, and
+// changes no session, so nothing told them: a launcher watching a
+// quiet room kept the seat closed while it slept, though a plain
+// read said parked.
+#[tokio::test]
+async fn those_watching_the_sessions_are_told_as_a_seat_is_kept_parked() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let hold = shared.held.join("5e551011.json");
+    rests(&hold, false);
+    let parking = connects(&shared, &holdings, Some(500));
+    said_as(&parking, "parked").expect("it is present, parked");
+    assert_ne!(
+        stands_as(&shared, "05f6"),
+        json!("parked"),
+        "its word alone, before its hold parks, is no park"
+    );
+    let told = *shared.said.sessions.borrow();
+
+    rests(&hold, true);
+    parking.leave();
+    holdings.let_go_ended(&shared);
+    let after = *shared.said.sessions.borrow();
+    assert!(
+        after > told,
+        "told as the node kept it: {told} then {after}"
+    );
+    assert_eq!(stands_as(&shared, "05f6"), json!("parked"), "and parked");
+}
