@@ -99,7 +99,14 @@ pub fn carries(commit: &str, main: &str, named: &Named) -> Result<bool, Uncarrie
          merge as it is at {}, here",
         short(commit)
     );
-    match at_the_merge(commit, main, named) {
+    carried(commit, at_the_merge(commit, main, named))
+}
+
+/// What `carries` makes of what nix `said` of the tests at `commit`,
+/// saying which way it went. Only a nix that said nothing is given on
+/// as that: a test built otherwise is owed, as it was.
+fn carried(commit: &str, said: Result<(), Uncarried>) -> Result<bool, Uncarried> {
+    match said {
         Ok(()) => {
             eprintln!(
                 "merge-net: each VM test merge-net needs named is built at the merge as it \
@@ -199,7 +206,7 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, U
         .output()
         .map_err(|error| Uncarried {
             why: unsaid(&format!(
-                "it didn't run here ({error}), {AGAIN} once nix runs"
+                "it didn't run here ({error}), {AGAIN} once nix runs{OR}"
             )),
             again: true,
         })?;
@@ -227,6 +234,12 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, U
 /// What a nix that said nothing of the tests leaves its writer to do.
 const AGAIN: &str = "which says nothing of them: ask merge-net ready again";
 
+/// The way out where asking again ends the same each time: a head
+/// that holds main is asked for its tests' passes there, and nix for
+/// nothing.
+const OR: &str = ", or take origin's main in and pass each VM test at that head, which asks \
+                  nix nothing";
+
 /// How a nix that `ran` and failed ended, for whoever asked, and
 /// whether the ask is made again. One stopped at its limit, ended by a
 /// signal or never run says nothing of the tests, so each says to ask
@@ -236,13 +249,14 @@ const AGAIN: &str = "which says nothing of them: ask merge-net ready again";
 fn ended(ran: &Output) -> (String, bool) {
     match ran.status.code() {
         Some(code) if STOPPED.contains(&code) => (
-            format!("it was stopped, not done within {WITHIN} seconds, {AGAIN}"),
+            format!("it was stopped, not done within {WITHIN} seconds, {AGAIN}{OR}"),
             true,
         ),
-        Some(code) if UNRUN.contains(&code) => {
-            (format!("it didn't run here, {AGAIN} once nix runs"), true)
-        }
-        None => (format!("it was ended by a signal, {AGAIN}"), true),
+        Some(code) if UNRUN.contains(&code) => (
+            format!("it didn't run here, {AGAIN} once nix runs{OR}"),
+            true,
+        ),
+        None => (format!("it was ended by a signal, {AGAIN}{OR}"), true),
         Some(_) => {
             let words = String::from_utf8_lossy(&ran.stderr);
             let last = words.lines().rev().find(|line| !line.trim().is_empty());
@@ -398,7 +412,9 @@ mod tests {
                 "stopped",
                 "exit 124",
                 two,
-                "stopped, not done within 300 seconds, which says nothing of them: ask",
+                "stopped, not done within 300 seconds, which says nothing of them: ask \
+                 merge-net ready again, or take origin's main in and pass each VM test at \
+                 that head, which asks nix nothing",
             ),
             ("killed-late", "exit 137", two, "stopped, not done within"),
             (
@@ -466,6 +482,25 @@ mod tests {
                 .as_ref()
                 .is_err_and(|said| said.again && said.why.contains("didn't run here (")),
             "a nix that couldn't be started wasn't told to be asked again: {unstarted:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_nix_that_said_nothing_is_given_on_as_that() {
+        let unsaid = Uncarried {
+            why: "nix was stopped: ask again".to_owned(),
+            again: true,
+        };
+        let moved = Uncarried::owed("main reached vm-a".to_owned());
+        assert_eq!(
+            (
+                carried("c1", Ok(())),
+                carried("c1", Err(moved)),
+                carried("c1", Err(unsaid.clone()))
+            ),
+            (Ok(true), Ok(false), Err(unsaid)),
+            "tests built the same carried no pass, one built otherwise wasn't owed, or a \
+             nix that said nothing was read as either"
         );
     }
 
