@@ -2829,6 +2829,9 @@ mod tests {
         unasked: Vec<(String, String)>,
         /// Commits git can't place on main's line.
         unplaced: Vec<String>,
+        /// What happens as git is asked which of two commits comes
+        /// first, as another hand does while one waits on git.
+        as_git_is_asked: Option<Box<dyn Fn() + Send + Sync>>,
         changed: Changed,
         exits: Mutex<HashMap<(String, String), Vec<i32>>>,
         built: Mutex<Vec<(String, String)>>,
@@ -3014,6 +3017,9 @@ mod tests {
         /// error, as one git doesn't have is, so a case whose hold
         /// names a break off the line fails rather than clears.
         fn before(&self, head: &str, commit: &str) -> Result<bool, String> {
+            if let Some(happens) = &self.as_git_is_asked {
+                happens();
+            }
             if self.unplaced.iter().any(|lost| lost == commit) {
                 return Err(format!("bad revision '{commit}'"));
             }
@@ -8344,7 +8350,7 @@ mod tests {
     }
 
     #[test]
-    fn a_held_tests_run_that_waits_its_turn_runs_at_the_head_handed_last() {
+    fn a_held_tests_run_that_waits_its_turn_runs_at_the_newer_head_handed() {
         // One held test's run goes at a time, and a pass waits on its
         // hold's write, half an hour or more behind a settle. Another
         // held test's run waited its turn behind it, and the run a
@@ -8354,8 +8360,8 @@ mod tests {
         assert_eq!(
             handed_before_a_worker("forward-waiting-takes-newer", &["k", "n"]),
             (names("n"), None),
-            "a run that waited its turn ran at the head first handed, not the one handed \
-             last, which fixed it"
+            "a run that waited its turn ran at the head first handed, not the newer one \
+             handed since, which fixed it"
         );
     }
 
@@ -8408,7 +8414,7 @@ mod tests {
     #[test]
     fn a_run_handed_in_place_of_one_that_waits_is_kept_and_said_once() {
         // The job kept on disk is what a net that leaves takes up
-        // again, so it names the head handed last too.
+        // again, so it names the newer head too.
         let state = state("forward-in-place-kept");
         let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
         state.set_hold(&hold).unwrap();
@@ -8489,6 +8495,91 @@ mod tests {
             ),
             "a run at no newer head took the place of the one that waited, or was said to"
         );
+        // Only the head git can't place is said: a net that reads no
+        // line of it couldn't tell a fix dropped from an older head.
+        let unsaid =
+            "vm-a's run that waits stays at n, as git doesn't say whether x comes after it";
+        assert_eq!(
+            (
+                said(&state).matches(unsaid).count(),
+                said(&state).matches("stays at").count()
+            ),
+            (1, 1),
+            "a run git couldn't place wasn't said to be left out, or another was: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn of_two_hands_that_cross_as_git_is_asked_the_newest_is_left_waiting() {
+        // Git is asked with the queue let go, so a second hand can swap
+        // the run that waits while the first hand's ask is out. The
+        // first then found another run in the place it asked of: it
+        // gave up, and where it named the newest head, that head, which
+        // a round hands once, was dropped for one between the two.
+        for (name, first, second) in [("first-newest", "p", "n"), ("first-older", "n", "p")] {
+            let state = state(&format!("forward-in-place-cross-{name}"));
+            let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+            state.set_hold(&hold).unwrap();
+            // The first ask of git waits, at most ten seconds, until
+            // the second hand is through: it is looked for every few
+            // milliseconds, as nothing wakes the one that waits.
+            let asks = std::sync::Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
+            let waits = std::sync::Arc::clone(&asks);
+            let world = Stand {
+                head: "p".into(),
+                merges: names("m k n p"),
+                as_git_is_asked: Some(Box::new(move || {
+                    if waits.0.swap(true, Ordering::SeqCst) {
+                        return;
+                    }
+                    let until = Instant::now() + Duration::from_secs(10);
+                    while !waits.1.load(Ordering::SeqCst) && Instant::now() < until {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                })),
+                ..Stand::default()
+            }
+            .exits("k", "vm-a", &[1, 1])
+            .exits("n", "vm-a", &[1, 1])
+            .exits("p", "vm-a", &[0]);
+            let settler = Settler::new(&world, &state);
+            let run_at = |newest: &str| Job::Forward {
+                head: "m".into(),
+                newest: newest.into(),
+                test: "vm-a".into(),
+            };
+            // None is under way: a settler not yet started only queues.
+            settler.hand(run_at("k"));
+            std::thread::scope(|scope| {
+                scope.spawn(|| settler.hand(run_at(first)));
+                // Until the first hand's ask of git is out, or ten
+                // seconds at most, so a hand that never asks fails the
+                // case below and doesn't hang it.
+                let until = Instant::now() + Duration::from_secs(10);
+                while !asks.0.load(Ordering::SeqCst) && Instant::now() < until {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                settler.hand(run_at(second));
+                asks.1.store(true, Ordering::SeqCst);
+            });
+            std::thread::scope(|scope| {
+                settler.start(scope);
+                settler.close();
+            });
+            let at: Vec<String> = world
+                .built()
+                .into_iter()
+                .map(|(commit, _)| commit)
+                .collect();
+            assert_eq!(
+                (at, state.hold()),
+                (names("p"), None),
+                "{name}: of two hands that crossed, the run left waiting wasn't at the \
+                 newest head: {}",
+                said(&state)
+            );
+        }
     }
 
     #[test]
@@ -8580,10 +8671,16 @@ mod tests {
                 while world.built().is_empty() && Instant::now() < until {
                     std::thread::sleep(Duration::from_millis(5));
                 }
+                let taken = !world.built().is_empty();
                 settler.hand(run_of("vm-b", "k"));
                 settler.hand(run_of("vm-b", "n"));
+                settler.hand(run_of("vm-b", "k"));
                 handed.store(true, Ordering::SeqCst);
                 settler.close();
+                assert!(
+                    taken,
+                    "vm-a's run never took the lane, so no run waited behind it"
+                );
             });
         });
         let built = world.built();
