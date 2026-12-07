@@ -1012,6 +1012,38 @@ mod tests {
         assert!(stopped.await.is_ok(), "the program was left running");
     }
 
+    // A link this end ended, its way in's output still open, has its
+    // process stopped as the link is dropped, with nothing waited on,
+    // and no line says how: the node's own line says why it ended.
+    #[tokio::test]
+    async fn a_way_in_whose_link_ended_here_is_stopped_saying_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
+        let body = format!(
+            "echo $$ > '{}'\necho ready\nexec sleep 600\n",
+            pid.display()
+        );
+        let way = through(dir.path(), &body);
+        let mut connection = way.dial("work").await.expect("the program starts");
+        let mut ready = [0; 6];
+        connection
+            .reading
+            .read_exact(&mut ready)
+            .await
+            .expect("it says it is ready");
+
+        drop(connection);
+
+        let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
+        let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
+        assert!(stopped.await.is_ok(), "the program was left running");
+        assert_eq!(
+            crate::lines::said(),
+            [""; 0],
+            "a process stopped with its link says nothing of its end"
+        );
+    }
+
     /// A provider program at `dir`/provider running `body`.
     fn provider(dir: &std::path::Path, body: &str) -> String {
         let program = dir.join("provider");
