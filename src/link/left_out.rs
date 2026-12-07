@@ -105,3 +105,29 @@ impl Gathered {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Past the causes a line counts apart, how many causes the rest
+    // were of is not known (the round on this line, 000099 F33): the
+    // line said them as one cause more, so nine sessions of nine
+    // causes read as nine of one.
+    #[test]
+    fn those_of_causes_past_the_most_counted_apart_are_said_as_of_more_than_it_counted() {
+        let mut gathered = Gathered::default();
+        for nth in 0..WHYS_COUNTED + 2 {
+            gathered.add(&format!("wren{nth:03} already has 64 told"));
+        }
+
+        let line = gathered.left("kestrel").expect("a line of those gathered");
+
+        let rest = WHYS_COUNTED - WHYS_SAID;
+        let ending = format!(", and {} for more than {rest} other causes", rest + 2);
+        assert!(
+            line.ends_with(&ending),
+            "the rest are of more causes than were counted: {line}"
+        );
+    }
+}
