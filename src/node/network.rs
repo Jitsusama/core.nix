@@ -64,11 +64,29 @@ pub fn records(held: &Holding<'_>, standing: &Standing<'_>) -> BTreeMap<String, 
     let Made {
         mut mycelium,
         heard,
+        ..
     } = made(held, standing);
     // Only its networks are made records, so its cells are let go before
     // they are, never held beside them.
     let networks = std::mem::take(&mut mycelium.networks);
     drop(mycelium);
+    of_networks(networks, &heard)
+}
+
+/// The records of the networks `made` holds, which it is left without:
+/// for one making that gives the cells' records too
+/// ([`super::cell::records_of`]), which are made first, so the cells
+/// are let go by the time these are made.
+pub(super) fn records_of(made: &mut Made) -> BTreeMap<String, daemon::Record> {
+    of_networks(std::mem::take(&mut made.mycelium.networks), &made.heard)
+}
+
+/// Each of `networks` as its record, by key, heard when the latest of
+/// its cells was by `heard`, or its team where its cells say nothing.
+fn of_networks(
+    networks: Vec<networks::Network>,
+    heard: &HashMap<String, i64>,
+) -> BTreeMap<String, daemon::Record> {
     networks
         .into_iter()
         .map(|network| {
@@ -96,6 +114,9 @@ pub(super) struct Made {
     /// When each cell and each orchestration's team was last heard, in
     /// milliseconds since the epoch, by name.
     pub heard: HashMap<String, i64>,
+    /// How many cells hold each tree's and each folder's network now,
+    /// as the networks formed were told.
+    pub holding: BTreeMap<String, usize>,
 }
 
 /// The mycelium `held` makes, each session standing as `standing` says,
@@ -150,7 +171,11 @@ pub(super) fn made(held: &Holding<'_>, standing: &Standing<'_>) -> Made {
         .map(|network| (network.name.clone(), network.cells.len()))
         .collect();
     held.formed.saw(&holding, now);
-    Made { mycelium, heard }
+    Made {
+        mycelium,
+        heard,
+        holding,
+    }
 }
 
 /// The record of `kind` keyed `name`, heard at `heard`, holding `made`'s
