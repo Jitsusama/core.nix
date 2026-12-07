@@ -1145,6 +1145,18 @@ impl Homed {
         matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker)
     }
 
+    /// Whether a word said on this end's machine may come back under
+    /// a worker's label ([`said_back`]): only an end that hears a
+    /// machine as a worker keeps its word so, and none hears a lasting
+    /// machine as one. A lasting machine marks nothing it hears
+    /// ([`Self::marks_heard`]), so it can't tell a word it heard from
+    /// one said on it, and the label read as said back would let
+    /// another machine's word, labelled as said here, be counted with
+    /// no id (round council-20261207T062327401-000067, F42, F51, F57).
+    const fn may_be_kept_as_a_workers(&self) -> bool {
+        !matches!(self.here, Here::Lasting)
+    }
+
     /// Whether this end tells the other of no more than
     /// [`stubs::MOST_FROM`] of its machine's sessions: it declares itself
     /// a worker, and the other end did too, or has yet to say its
@@ -5572,7 +5584,8 @@ impl<S: Store> End<S> {
             let (whose, own) = (kept_as(&held), said_on(&held) == Some(other.as_str()));
             // Read before the mark is struck: a word this machine heard
             // over a link is no word said here, whatever label it lacks.
-            let here = (!heard_over_a_link(&held)).then_some(self.here.as_str());
+            let here = (self.homed.may_be_kept_as_a_workers() && !heard_over_a_link(&held))
+                .then_some(self.here.as_str());
             let held = unmarked(held);
             if held == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
@@ -11827,9 +11840,10 @@ fn unmarked(mut body: Value) -> Value {
 /// is this machine's own over a word it heard over a link, which is
 /// given no `here`: that says another machine's word was said here
 /// (round council-20261207T053536400-000065, F22, F24, F32, F36). A
-/// machine that marks nothing it hears ([`Homed::marks_heard`]) can't
-/// tell such a word from one said on it, and takes the label for
-/// either.
+/// lasting machine marks nothing it hears and can't tell such a word
+/// from one said on it, and is given no `here` either, since no end
+/// keeps its word as a worker's
+/// ([`Homed::may_be_kept_as_a_workers`]).
 fn said_back(held: &Value, body: &Value, here: Option<&str>) -> bool {
     let plain = |said: &Value| {
         let mut said = unmarked(said.clone());
@@ -26214,6 +26228,161 @@ mod tests {
             said.iter().any(|line| line.ends_with(ended)),
             "and the four more said back are counted: {said:?}"
         );
+    }
+
+    // Round council-20261207T062327401-000067 (F42, F51, F57): a
+    // lasting machine marks nothing it hears, so a word it heard from
+    // another machine is kept as one said on it is, and one that came
+    // back labelled as said on it read as said back: counted, its id
+    // unsaid. No end keeps a lasting machine's word as a worker's, so
+    // each is other words there, said with its id.
+    #[tokio::test]
+    async fn a_word_that_comes_back_to_a_lasting_machine_labelled_as_said_on_it_is_said_each() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let starting = starting_declaring(dir.path(), &declares(false));
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let store = skiff.clone();
+        let skiff_end = tokio::spawn(async move {
+            let over = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(store, &realm("skiff"), over, None, Some(starting)).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let ids: Vec<String> = (1..=3).map(|n| recent(0, "HBZALA", n)).collect();
+        let last = recent(0, "SAK9FZ", 4);
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str, body: Value| Frame::Message {
+            id: id.to_owned(),
+            body,
+            path: Vec::new(),
+        };
+        // Kept plain, as a lasting machine keeps its own sessions'
+        // words and those it hears from a machine that is no worker.
+        for id in &ids {
+            skiff.send_here(id, body(id, "HBZALA"));
+        }
+        says(&mut far_writing, &opening("tern")).await;
+        // Skiff has said what it is, a lasting machine, once its
+        // machine's facts are heard.
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let again = [
+            message(&ids[0], body(&ids[0], "HBZALA")),
+            message(&ids[1], said_on_worker(body(&ids[1], "HBZALA"), "skiff")),
+            message(&ids[2], said_on_worker(body(&ids[2], "HBZALA"), "skiff")),
+            present("sak9fz"),
+            message(&last, body(&last, "SAK9FZ")),
+        ];
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        drop((lines, far_writing));
+        let _ = skiff_end.await;
+        let refused = "which a worker can't write over, so it isn't taken";
+        let said = crate::lines::said();
+        let cant: Vec<&String> = said.iter().filter(|line| line.contains(refused)).collect();
+        let wanted = [
+            format!(
+                "tern said {} back as it was told it, kept here as no worker's word, {refused}",
+                ids[0]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as no worker's word, {refused}",
+                ids[1]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as no worker's word, {refused}",
+                ids[2]
+            ),
+        ];
+        assert!(
+            cant.len() == 3 && (cant.iter().zip(&wanted)).all(|(said, line)| said.ends_with(line)),
+            "the one said back is said whole, and each labelled as said here: {cant:?}"
+        );
+        assert!(
+            !said
+                .iter()
+                .any(|line| line.contains("tern's link ended with")),
+            "and none is counted: {said:?}"
+        );
+    }
+
+    // Round council-20261207T062327401-000067 (F41, F47): a worker's
+    // own word, kept here under its label, said back by it as this
+    // machine told it, label and all, is a word said back as any
+    // other: the first is said, with whose it is kept as, and the
+    // rest counted. No test held which class it fell in.
+    #[tokio::test]
+    async fn a_workers_own_kept_word_said_back_under_its_label_is_counted_as_one_said_back() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let ids: Vec<String> = (1..=2).map(|n| recent(0, "SAK9FZ", n)).collect();
+        let last = recent(0, "SAK9FZ", 3);
+        let body =
+            |id: &str| json!({"id": id, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str, body: Value| Frame::Message {
+            id: id.to_owned(),
+            body,
+            path: Vec::new(),
+        };
+        let terns = |id: &String| said_on_worker(body(id), "tern");
+        for id in &ids {
+            skiff.send_here(id, terns(id));
+        }
+        says(&mut far_writing, &opening("tern")).await;
+        let again = [
+            message(&ids[0], terns(&ids[0])),
+            message(&ids[1], terns(&ids[1])),
+            present("sak9fz"),
+            message(&last, body(&last)),
+        ];
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+        let refused = "which a worker can't write over, so it isn't taken";
+        let said = crate::lines::said();
+        let cant: Vec<&String> = said.iter().filter(|line| line.contains(refused)).collect();
+        let whole = format!(
+            "tern said {} back as it was told it, kept here as said on tern, {refused}",
+            ids[0]
+        );
+        assert!(
+            cant.len() == 1 && cant[0].ends_with(&whole),
+            "the first is said whole, as tern's own: {cant:?}"
+        );
+        let ended = "tern's link ended with 1 more of what it said back as it was told, unsaid \
+                     past a line each 10 minutes";
+        assert!(
+            said.iter().any(|line| line.ends_with(ended)),
+            "and the one more is counted: {said:?}"
+        );
+    }
+
+    // Round council-20261207T062327401-000067 (F45, F53): a lasting
+    // machine keeps a label as another end said it, so the name in a
+    // line is cut as any word another end chose is, and a label that
+    // names no machine is said as a worker's word. Neither was held.
+    #[test]
+    fn a_label_another_end_chose_is_cut_in_a_line_and_one_naming_none_is_a_workers_word() {
+        let long = "w".repeat(WORD_SHOWN + 5);
+        assert_eq!(
+            super::kept_as(&json!({"worker": long})),
+            format!("said on {}", "w".repeat(WORD_SHOWN))
+        );
+        assert_eq!(super::kept_as(&json!({"worker": 7})), "a worker's word");
+        assert_eq!(super::kept_as(&json!({"worker": null})), "a worker's word");
+        assert_eq!(super::kept_as(&json!({"text": "done"})), "no worker's word");
     }
 
     /// Whether `store` holds, living or gone, a presence of `session`
