@@ -19349,7 +19349,7 @@ mod tests {
         skiff
             .put_presence("tern01", "tern", &relayed)
             .expect("tern's word of it, as another machine's");
-        let (_skiff_end, _far_reading, mut far_writing) =
+        let (_skiff_end, far_reading, mut far_writing) =
             skiff_over(skiff.clone(), |connection| connection, None);
         let said = opens_saying("kestrel", vec![stub_of_terns("tern01"), present("kest01")]);
         says(&mut far_writing, &said).await;
@@ -19382,6 +19382,16 @@ mod tests {
         assert!(
             lives_on(&skiff, "tern01", "tern"),
             "and tern's word of it stands"
+        );
+
+        // None goes uncounted: the link says as it ends how many it
+        // left unsaid.
+        far_writing.shutdown().await.expect("shut");
+        drop((far_writing, far_reading));
+        let ended = said_holding("link ended having said 3 more presences").await;
+        assert!(
+            ended.starts_with("kestrel's link ended"),
+            "the three stubs it refused unsaid are counted as the link ends: {ended}"
         );
     }
 
