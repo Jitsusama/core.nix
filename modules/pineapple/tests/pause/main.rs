@@ -18,7 +18,7 @@ mod reach;
 mod realms;
 mod script;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
@@ -46,7 +46,8 @@ struct Unit {
 /// file can be written in its place. How many
 /// programs each batch run together held is kept in `batches`. Whether
 /// the realm `lands` holds its starts, which its node refuses to say it
-/// did, is kept in `landed`.
+/// did, is kept in `landed`, and what the realm `reads` answers each act
+/// on its starts, where a case says, in `says`.
 #[derive(Default)]
 struct Machine {
     asked: Vec<String>,
@@ -63,6 +64,7 @@ struct Machine {
     block: Option<PathBuf>,
     starts_stopped: bool,
     landed: bool,
+    says: BTreeMap<&'static str, Vec<String>>,
 }
 
 /// What a run says when mycelium couldn't run the command there at all.

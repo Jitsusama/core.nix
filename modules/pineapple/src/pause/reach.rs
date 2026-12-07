@@ -56,10 +56,12 @@ pub(super) const BEGUN: &str = "pineapple: begun there";
 const OWN_FAILURE: u8 = 70;
 
 /// How much of an answer mycelium gave in place of the one asked for is
-/// told, a refusal's own words among them: its start alone, since a
-/// whole answer names Joel's folders, and a tail that changes each look
-/// would spend a realm's lines on one cause. The script cuts as many
-/// bytes, where this cuts characters.
+/// told, a refusal's own words among them: its start alone. A whole
+/// answer lists agents' newest starts, each with the folder of Joel's it
+/// began in, and a tail that changes each look would spend a realm's
+/// lines on one cause; a refusal says its cause first, as mycelium's
+/// node words each of the two it gives, so its start keeps it. The
+/// script cuts as many bytes, where this cuts characters.
 const ANSWER_TOLD: usize = 80;
 
 /// How mycelium answered an act on agents' starts. Its client prints the
@@ -147,33 +149,61 @@ pub fn stop_starts(plan: &Plan, runs: &mut dyn Runs, failed: &mut Vec<String>) -
     };
     let mut stopped = Vec::new();
     for realm in realms(plan) {
-        if listed_stopped(runs, mycelium, realm.as_deref()) == Some(true) {
+        let before = listed_stopped(runs, mycelium, realm.as_deref());
+        if before == Some(true) {
             continue;
         }
         let args = asked(&["starts", "stop"], realm.as_deref());
         // Kept to be let go when refusing failed in a way that may have
         // landed, since letting go what was never refused does no harm;
         // but not when the node said it refused nothing, as a resume the
-        // node goes on refusing would then never end. Its saying so isn't
-        // taken alone, since a refusal may follow a hold that landed: the
-        // realm is forgotten only where the list, asked once more, doesn't
-        // say the starts stand refused, as it didn't a moment before.
+        // node goes on refusing would then never end.
         let what = in_realm("refuse agents' starts", realm.as_deref());
         match asks(runs, mycelium, &args, true) {
             Starts::Stand => {}
             Starts::Refused(why) => {
                 let told = couldnt(&what, &why);
-                if listed_stopped(runs, mycelium, realm.as_deref()) != Some(true) {
-                    failed.push(told);
-                    continue;
+                match after_refusal(runs, mycelium, realm.as_deref(), before) {
+                    Some(false) => {
+                        failed.push(told);
+                        continue;
+                    }
+                    Some(true) => {
+                        failed.push(format!("{told}, though mycelium now says they are refused"));
+                    }
+                    None => failed.push(format!(
+                        "{told}, and mycelium no longer says how they stand, so they are let \
+                         go at the resume"
+                    )),
                 }
-                failed.push(format!("{told}, though mycelium now says they are refused"));
             }
             Starts::Untold(why) => failed.push(couldnt(&what, &why)),
         }
         stopped.push(realm.unwrap_or_default());
     }
     stopped
+}
+
+/// How agents' starts in `realm` stand once its node refused to hold
+/// them, having listed them as `before`: its saying it refused nothing
+/// isn't taken alone, since a refusal may follow a hold that landed. So
+/// where the list said they stood open, it is asked once more: refused
+/// now is this stop's hold, kept to be let go, open is a hold that never
+/// landed, forgotten, and a list that no longer says is none, kept, since
+/// only a hold forgotten can outlast its resume untold. Where the first
+/// list couldn't say, nothing tells a hold of this stop's from one of
+/// Joel's own, and the node refuses a list as it does a hold wherever no
+/// person's login asks, so there the realm is forgotten unasked, as open.
+fn after_refusal(
+    runs: &mut dyn Runs,
+    mycelium: &Path,
+    realm: Option<&str>,
+    before: Option<bool>,
+) -> Option<bool> {
+    if before.is_none() {
+        return Some(false);
+    }
+    listed_stopped(runs, mycelium, realm)
 }
 
 /// Whether agents' starts stand refused in `realm`, as mycelium lists
@@ -427,13 +457,18 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>) -> String {
     // as asked, as here, since its client ends 0 on a refusal too: so a
     // refused resume writes no mark and is asked again. `says` reads an
     // answer as this machine does, by where `stopped` sits and not by its
-    // bytes: spaces dropped, then first or last in `Starts`, as another
-    // machine's mycelium may print it, and never a `stopped` of some
-    // start listed in it. The list is read the same way.
-    // A hold the node there refused leaves no mark that the stop refused
-    // starts, as here, so its resume has nothing to ask of a node that
-    // would go on refusing; unless the list, asked once more, says they
-    // stand refused after all.
+    // bytes: spaces dropped, then first or last in a `Starts` that ends
+    // the answer, as another machine's mycelium may print it, and never
+    // a `stopped` of some start listed in it. The list is read the same
+    // way. It parts from this machine's reading where `stopped` sits
+    // between two other things, which reads as untold there, and it
+    // trusts mycelium to print one answer and nothing after it.
+    // A hold the node there refused is kept or forgotten as here
+    // (`after_refusal`): its mark goes, so its resume has nothing to ask
+    // of a node that would go on refusing, unless the list said the
+    // starts stood open and, asked once more, doesn't say they still do.
+    // Where it says they stand refused after all the stop took, and the
+    // script ends well; where it no longer says, the stop is told failed.
     let (unreached, note) = if act == "resume" {
         (
             format!("[ -e \"$d/{}.json\" ] || exit 0\n", file_of(id)),
@@ -455,13 +490,18 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>) -> String {
     } else {
         format!(
             "found\n\
-             a=$(\"$m\" starts list{flag}) || a=\n\
-             if says true \"$a\"; then : > \"$kept\"; \
+             l=$(\"$m\" starts list{flag}) || l=\n\
+             if says true \"$l\"; then : > \"$kept\"; \
              else : > \"$stopped\"; \
              a=$(\"$m\" starts stop{flag}) || exit {OWN_FAILURE}; \
              if ! says true \"$a\"; then \
-             if refused \"$a\"; then l=$(\"$m\" starts list{flag}) || l=; \
-             says true \"$l\" || rm -f \"$stopped\"; fi; \
+             if refused \"$a\"; then \
+             if says false \"$l\"; then l=$(\"$m\" starts list{flag}) || l=; \
+             if says true \"$l\"; then exit 0; fi; \
+             says false \"$l\" || \
+             untold \"agents' starts may not be refused, as their list no longer says\" \"$a\"; \
+             fi; \
+             rm -f \"$stopped\"; fi; \
              untold \"agents' starts weren't refused\" \"$a\"; fi; fi\n"
         )
     };
@@ -486,9 +526,10 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>) -> String {
          found() {{ [ -n \"$m\" ] || {{ echo 'no mycelium here' >&2; exit 127; }}; }}\n\
          flat() {{ printf %s \"$1\" | tr -d ' \\t\\r\\n'; }}\n\
          says() {{ case $(flat \"$2\") in \
-         '{{\"Ok\":{{\"Starts\":{{\"stopped\":'\"$1\"[,}}]*|\
+         '{{\"Ok\":{{\"Starts\":{{\"stopped\":'\"$1\"'}}}}}}'|\
+         '{{\"Ok\":{{\"Starts\":{{\"stopped\":'\"$1\"','*'}}}}}}'|\
          '{{\"Ok\":{{\"Starts\":{{'*',\"stopped\":'\"$1\"'}}}}}}') return 0;; esac; return 1; }}\n\
-         refused() {{ case $(flat \"$1\") in '{{\"Err\":'*) return 0;; esac; return 1; }}\n\
+         refused() {{ case $(flat \"$1\") in '{{\"Err\":'*'}}') return 0;; esac; return 1; }}\n\
          untold() {{ if [ -n \"$2\" ]; \
          then printf '%s: mycelium answered %.{ANSWER_TOLD}s\\n' \"$1\" \"$2\" >&2; \
          else printf '%s: mycelium answered nothing\\n' \"$1\" >&2; fi; \

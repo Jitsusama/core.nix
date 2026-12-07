@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use pineapple::pause::{self, Plan, Took};
 use serde_json::Value;
 
+use super::realms::{READ, Read};
 use super::{
     DROPPED, FORKS, Machine, NEVER_RAN, asked_with, json, machine, plan, resumed, scratch, tend,
 };
@@ -569,17 +570,111 @@ fn a_refusal_is_told_by_its_start_alone() {
     let realms = joining(&["wordy"]);
     let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     let line = pause::said("stopping", &took, None);
-    let start = "the starts' stop couldn't be changed: /home/joel/.local/state/mycelium/wordy/sta";
+    let start = "this asks from app-pi-0123456789abcdef0123456789abcdef0.scope, an agent's, so it";
     assert_eq!(start.chars().count(), 80, "the first 80 characters of why");
     for told in [
         format!("couldn't list the sessions in wordy: {start}, so"),
         format!("couldn't refuse agents' starts in wordy: {start}"),
     ] {
         assert!(
-            line.contains(&told) && !line.contains("os error 30"),
-            "a refusal's words are cut as any answer told is, so a tail that names a \
-             folder or changes each look isn't told: {line}"
+            line.contains(&told) && !line.contains("can't stop"),
+            "a refusal's words are cut as any answer told is, to a start that says its \
+             cause: {line}"
         );
     }
     let _ = fs::remove_dir_all(&state);
+}
+
+/// Stops `stop-all-1` in the realm `reads`, whose mycelium answers each
+/// act on its starts as `says` has it, and answers the realms kept to be
+/// let go, what the stop said failed and each list or stop it asked.
+fn stopped_reading(name: &str, says: &[(&'static str, &[&str])]) -> (Value, Vec<String>, usize) {
+    let state = scratch(name);
+    let mut here = machine();
+    for (act, answers) in says {
+        let answers = answers.iter().map(|one| (*one).to_owned()).collect();
+        here.says.insert(*act, answers);
+    }
+    let realms = joining(&["reads"]);
+    let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let kept = json(&state.join("paused/stop-all-1.json"))["starts"].clone();
+    let _ = fs::remove_dir_all(&state);
+    let asked = asked_with(&here, "mycelium starts").len();
+    (kept, took[0].failed.clone(), asked)
+}
+
+#[test]
+fn each_answer_to_a_stop_of_starts_is_read_here_as_the_table_says() {
+    for (name, answer, here, _) in READ {
+        let (kept, failed, _) = stopped_reading(&format!("reads-{name}"), &[("stop", &[answer])]);
+        let read = match (kept == serde_json::json!(["reads"]), failed.is_empty()) {
+            (true, true) => Some(Read::Stand),
+            (true, false) => Some(Read::Untold),
+            (false, false) => Some(Read::Refused),
+            (false, true) => None,
+        };
+        assert_eq!(
+            read,
+            Some(*here),
+            "a stop of starts answered {answer:?} kept {kept} and said {failed:?}"
+        );
+        let (kept, _, asked) = stopped_reading(&format!("lists-{name}"), &[("list", &[answer])]);
+        let refused = kept == serde_json::json!([]) && asked == 1;
+        assert_eq!(
+            refused,
+            *here == Read::Stand,
+            "a list of starts answered {answer:?} is read as already refused only where it \
+             says so: kept {kept} after {asked} asks"
+        );
+    }
+}
+
+const OPEN: &str = r#"{"Ok":{"Starts":{"stopped":false,"newest":[]}}}"#;
+const HELD: &str = r#"{"Ok":{"Starts":{"stopped":true,"newest":[]}}}"#;
+const NOT_JOELS: &str = concat!(
+    r#"{"Err":"this asks from a.scope, an agent's, so it can't stop, resume or "#,
+    r#"list agents' starts: only the person's own login does"}"#,
+);
+
+#[test]
+fn a_refusal_where_the_list_never_said_how_starts_stood_is_forgotten_unasked() {
+    let told = "couldn't refuse agents' starts in reads: this asks from a.scope, an agent's, so \
+                it can't stop, resume or list agents' sta";
+    for (name, list) in [("refused", NOT_JOELS), ("mute", "")] {
+        let (kept, failed, asked) = stopped_reading(
+            &format!("starts-unlisted-{name}"),
+            &[("list", &[list, HELD]), ("stop", &[NOT_JOELS])],
+        );
+        assert_eq!(
+            (kept, failed, asked),
+            (serde_json::json!([]), vec![told.to_owned()], 2),
+            "a node that refuses a list as it does a hold, as where no person's login asks, \
+             leaves its resume nothing to ask, and a list that says refused only after \
+             isn't taken for this stop's hold, which may be Joel's own"
+        );
+    }
+}
+
+#[test]
+fn a_refusal_the_list_no_longer_speaks_to_is_kept_and_told_so() {
+    let refusal = r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#;
+    let (kept, failed, asked) = stopped_reading(
+        "starts-list-fades",
+        &[("list", &[OPEN, ""]), ("stop", &[refusal])],
+    );
+    assert_eq!(
+        (kept, failed, asked),
+        (
+            serde_json::json!(["reads"]),
+            vec![
+                "couldn't refuse agents' starts in reads: the starts' stop couldn't be \
+                 changed: read-only, and mycelium no longer says how they stand, so they \
+                 are let go at the resume"
+                    .to_owned()
+            ],
+            3
+        ),
+        "only a list that says the starts stand open shows a refused hold never landed: one \
+         that stops saying keeps the realm, since a hold forgotten outlasts its resume untold"
+    );
 }

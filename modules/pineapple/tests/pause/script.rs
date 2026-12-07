@@ -8,6 +8,7 @@ use std::path::Path;
 use pineapple::pause;
 use serde_json::Value;
 
+use super::realms::{READ, Read};
 use super::{FORKS, json, scratch};
 
 /// Runs the script a machine runs for `act` of `said`, with a fake
@@ -82,48 +83,65 @@ fn script_answered(
     )
 }
 
-/// A fake mycelium's own script: it writes down what it's asked, prints
-/// `list` to a list of starts, and `answer` to a stop or a resume of
-/// them, then ends with `starts_end`.
-fn answering(list: &str, answer: &str, starts_end: u8) -> String {
-    format!(
-        "#!/bin/sh\necho \"$@\" >> \"$HOME/asked\"\n\
-         [ \"$1 $2\" = 'starts list' ] &&\n\
-         echo '{list}' && exit 0\n\
-         echo '{answer}'\n\
-         exit {starts_end}\n"
-    )
+/// What a fake mycelium prints to each act on starts, and the status it
+/// ends each with: to a list, each of `lists` in turn and the last to
+/// every list after, and `answer` to a stop or a resume.
+struct Fake {
+    lists: Vec<(String, u8)>,
+    answer: (String, u8),
 }
 
-/// A fake mycelium whose node keeps a hold on starts as a real one does,
-/// in a file, and says how they stand from it; it answers a stop with
-/// `refusal` after placing the hold when `lands` is set, and without
-/// placing it otherwise.
-fn refusing(refusal: &str, lands: bool) -> String {
-    let stood = r#"{"Ok":{"Starts":{"stopped":'"$stood"',"newest":[]}}}"#;
-    let place = if lands { ": > \"$HOME/held\"; " } else { "" };
-    format!(
-        "#!/bin/sh\necho \"$@\" >> \"$HOME/asked\"\n\
-         stood=false; [ -e \"$HOME/held\" ] && stood=true\n\
-         case \"$1 $2\" in\n\
-         'starts list') echo '{stood}';;\n\
-         'starts stop') {place}echo '{refusal}';;\n\
-         *) echo '{refusal}';;\n\
-         esac\n"
-    )
+/// A fake mycelium that prints `list` to a list of starts and ends well,
+/// and `answer` to a stop or a resume of them, ending with `starts_end`.
+fn answering(list: &str, answer: &str, starts_end: u8) -> Fake {
+    listing(&[(list, 0)], answer, starts_end)
 }
+
+/// As [`answering`], with each of `lists` printed in turn to a list of
+/// starts, ending as it says.
+fn listing(lists: &[(&str, u8)], answer: &str, starts_end: u8) -> Fake {
+    Fake {
+        lists: lists
+            .iter()
+            .map(|(list, ends)| ((*list).to_owned(), *ends))
+            .collect(),
+        answer: (answer.to_owned(), starts_end),
+    }
+}
+
+/// The fake mycelium's own script: it writes down what it's asked, then
+/// prints the file that holds its answer and ends with the status kept
+/// beside it, so no answer's own quotes are read as the script's.
+const FAKE: &str = "#!/bin/sh\necho \"$@\" >> \"$HOME/asked\"\n\
+    f=\"$HOME/says/act\"\n\
+    if [ \"$1 $2\" = 'starts list' ]; then\n\
+    f=\"$HOME/says/list.$(grep -c '^starts list' \"$HOME/asked\")\"\n\
+    [ -e \"$f\" ] || f=\"$HOME/says/list\"\n\
+    fi\n\
+    cat \"$f\"\n\
+    exit \"$(cat \"$f.ends\")\"\n";
 
 /// Runs the script a machine runs for `act` of `said` in `realm`, with
 /// `fake` as the mycelium on its path, answering what it asked of it, how
 /// it ended and what it said on its error output.
-fn script_against(home: &Path, said: &Value, act: &str, realm: Option<&str>, fake: &str) -> Ran {
+fn script_against(home: &Path, said: &Value, act: &str, realm: Option<&str>, fake: &Fake) -> Ran {
     let _held = FORKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let bin = home.join("bin");
     fs::create_dir_all(&bin).expect("a bin folder");
+    let says = home.join("says");
+    let _ = fs::remove_dir_all(&says);
+    fs::create_dir_all(&says).expect("a folder of answers");
+    let nth = (1..).map(|nth| format!("list.{nth}"));
+    let last = fake.lists.last().map(|list| ("list".to_owned(), list));
+    let lists = nth.zip(&fake.lists).chain(last);
+    for (name, (text, ends)) in lists.chain([("act".to_owned(), &fake.answer)]) {
+        fs::write(says.join(&name), format!("{text}\n")).expect("an answer");
+        fs::write(says.join(format!("{name}.ends")), ends.to_string()).expect("its end");
+    }
     let mycelium = bin.join("mycelium");
-    fs::write(&mycelium, fake).expect("a fake mycelium");
+    fs::write(&mycelium, FAKE).expect("a fake mycelium");
     std::process::Command::new("chmod")
         .arg("+x")
         .arg(&mycelium)
@@ -153,28 +171,34 @@ fn script_against(home: &Path, said: &Value, act: &str, realm: Option<&str>, fak
     }
 }
 
-/// Runs the script for `act` of `said` on a machine with no mycelium
-/// anywhere it looks: a path holding only the few programs it needs, and
-/// a login whose profile doesn't exist, so the real one is never found.
-fn script_bare(home: &Path, said: &Value, act: &str) -> Ran {
+/// Runs the script for `act` of `said` on a machine whose path holds
+/// only the few programs it needs, and a login whose profile doesn't
+/// exist, so the real mycelium is never found: with none anywhere it
+/// looks, or with `mycelium` as one on that path, written with nothing
+/// but what sh itself does.
+fn script_bare(home: &Path, said: &Value, act: &str, mycelium: Option<&str>) -> Ran {
     let _held = FORKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let bin = home.join("bare");
     fs::create_dir_all(&bin).expect("a bare bin folder");
-    for program in ["sh", "mkdir", "mv", "tr"] {
+    let mut made = vec![("id", "#!/bin/sh\necho nobody-here\n")];
+    made.extend(mycelium.map(|fake| ("mycelium", fake)));
+    for program in ["sh", "mkdir", "mv", "tr", "rm"] {
         let found = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
             .map(|dir| dir.join(program))
             .find(|path| path.exists())
             .expect("the program on the path");
         let _ = std::os::unix::fs::symlink(found, bin.join(program));
     }
-    fs::write(bin.join("id"), "#!/bin/sh\necho nobody-here\n").expect("a fake id");
-    std::process::Command::new("chmod")
-        .arg("+x")
-        .arg(bin.join("id"))
-        .status()
-        .expect("chmod runs");
+    for (name, script) in made {
+        fs::write(bin.join(name), script).expect("a fake program");
+        std::process::Command::new("chmod")
+            .arg("+x")
+            .arg(bin.join(name))
+            .status()
+            .expect("chmod runs");
+    }
     let ran = std::process::Command::new(bin.join("sh"))
         .arg("-c")
         .arg(pause::script(said, act, None))
@@ -194,19 +218,44 @@ fn script_bare(home: &Path, said: &Value, act: &str) -> Ran {
 fn a_stop_with_no_mycelium_there_leaves_its_resume_nothing_to_fail_on() {
     let home = scratch("script-bare");
     let said = pause::record("stop-all-1", "here", 1);
-    let stop = script_bare(&home, &said, "stop");
+    let stop = script_bare(&home, &said, "stop", None);
     assert_eq!(
         stop.ended,
         Some(127),
         "the stop can't refuse starts: {:?}",
         stop.said
     );
-    let resume = script_bare(&home, &said, "resume");
+    let resume = script_bare(&home, &said, "resume", None);
     assert_eq!(
         resume.ended,
         Some(0),
         "the stop refused nothing there, so its resume ends well: {:?}",
         resume.said
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn the_script_reads_a_refusal_with_only_the_few_programs_it_names() {
+    let home = scratch("script-bare-refused");
+    let said = pause::record("stop-all-1", "here", 1);
+    let fake = "#!/bin/sh\ncase \"$2\" in\n\
+                list) echo '{\"Ok\":{\"Starts\":{\"stopped\":false,\"newest\":[]}}}';;\n\
+                *) echo '{\"Err\":\"read-only\"}';;\nesac\n";
+    let stop = script_bare(&home, &said, "stop", Some(fake));
+    assert_eq!(
+        (stop.ended, stop.said.lines().last()),
+        (
+            Some(70),
+            Some(r#"agents' starts weren't refused: mycelium answered {"Err":"read-only"}"#)
+        ),
+        "a refused hold is read and told where the path holds sh, mkdir, mv, tr and rm alone"
+    );
+    assert!(
+        !home
+            .join(".local/state/pineapple/stops/stop-all-1.stopped")
+            .exists(),
+        "and its mark taken away, which reading the refusal and removing the mark each need"
     );
     let _ = fs::remove_dir_all(&home);
 }
@@ -464,131 +513,187 @@ fn a_resume_mycelium_refuses_there_is_asked_again() {
     let _ = fs::remove_dir_all(&home);
 }
 
+const OPEN: &str = r#"{"Ok":{"Starts":{"stopped":false,"newest":[]}}}"#;
+const HELD: &str = r#"{"Ok":{"Starts":{"stopped":true,"newest":[]}}}"#;
+const REFUSAL: &str = r#"{"Err":"the newest starts couldn't be read"}"#;
+
 #[test]
-fn a_refusal_that_follows_a_hold_that_landed_keeps_it_to_be_let_go() {
+fn a_refusal_that_follows_a_hold_that_landed_is_a_stop_that_took() {
     let home = scratch("script-refused-landed");
     let said = pause::record("stop-all-1", "here", 1);
-    let refusal = r#"{"Err":"the newest starts couldn't be read"}"#;
-    let fake = refusing(refusal, true);
-    let stop = script_against(&home, &said, "stop", None, &fake);
+    let landed = listing(&[(OPEN, 0), (HELD, 0)], REFUSAL, 0);
+    let stop = script_against(&home, &said, "stop", None, &landed);
     assert_eq!(
         (stop.asked.as_str(), stop.ended),
-        ("starts list\nstarts stop\nstarts list\n", Some(70)),
-        "a refused hold has the list asked once more: {:?}",
+        ("starts list\nstarts stop\nstarts list\n", Some(0)),
+        "a refused hold on starts the list said stood open has the list asked once more, \
+         and where it says they stand refused after all the stop took there: {:?}",
         stop.said
     );
     assert_eq!(
         script_run(&home, &said, "resume", false),
         "starts resume\n",
-        "and where it says the hold landed after all, the resume lets it go"
+        "so the resume lets it go"
     );
     let elsewhere = scratch("script-refused-unlanded");
-    let stop = script_against(&elsewhere, &said, "stop", None, &refusing(refusal, false));
+    let stop = script_against(
+        &elsewhere,
+        &said,
+        "stop",
+        None,
+        &answering(OPEN, REFUSAL, 0),
+    );
+    let told = format!("agents' starts weren't refused: mycelium answered {REFUSAL}");
     assert_eq!(
-        (stop.asked.as_str(), stop.ended),
-        ("starts list\nstarts stop\nstarts list\n", Some(70)),
-        "while a hold that never landed: {:?}",
-        stop.said
+        (stop.asked.as_str(), stop.ended, stop.said.lines().last()),
+        (
+            "starts list\nstarts stop\nstarts list\n",
+            Some(70),
+            Some(told.as_str())
+        ),
+        "while a hold the list says never landed is told as one"
     );
     assert_eq!(
         script_run(&elsewhere, &said, "resume", false),
         "",
-        "has nothing asked of its resume"
+        "and has nothing asked of its resume"
     );
     let _ = fs::remove_dir_all(&home);
     let _ = fs::remove_dir_all(&elsewhere);
 }
 
 #[test]
-fn an_answer_not_saying_how_starts_stand_ends_the_script_failed() {
-    let home = scratch("script-unsaid");
+fn a_refusal_the_list_no_longer_speaks_to_is_kept_and_told_so() {
     let said = pause::record("stop-all-1", "here", 1);
-    let open = starts_stand(false);
-    let nested = r#"{"Ok":{"Starts":{"newest":[{"at":1,"stopped":true}]}}}"#;
-    for answer in ["", r#"{"Ok":"Done"}"#, open.as_str(), nested] {
-        let stop = script_answered(&home, &said, "stop", None, false, answer, 0);
+    for (name, after) in [("fails", ("", 1)), ("refuses", (REFUSAL, 0))] {
+        let home = scratch(&format!("script-list-{name}"));
+        let fake = listing(&[(OPEN, 0), after], REFUSAL, 0);
+        let stop = script_against(&home, &said, "stop", None, &fake);
+        let told = format!(
+            "agents' starts may not be refused, as their list no longer says: mycelium \
+             answered {REFUSAL}"
+        );
         assert_eq!(
-            stop.ended,
-            Some(70),
-            "a hold on starts is done only once mycelium says they stand stopped, \
-             not on {answer:?}: {:?}",
-            stop.said
+            (stop.asked.as_str(), stop.ended, stop.said.lines().last()),
+            (
+                "starts list\nstarts stop\nstarts list\n",
+                Some(70),
+                Some(told.as_str())
+            ),
+            "only a list that says the starts stand open shows a refused hold never landed; \
+             one that {name} ends the script with its own code, told as it is"
         );
         assert_eq!(
             script_run(&home, &said, "resume", false),
             "starts resume\n",
-            "and one that may have landed all the same is let go on the resume"
+            "and keeps the hold to be let go, since one forgotten outlasts its resume untold"
         );
-        let _ = fs::remove_dir_all(home.join(".local"));
+        let _ = fs::remove_dir_all(&home);
     }
+}
+
+#[test]
+fn a_refusal_where_the_list_never_said_how_starts_stood_is_forgotten_unasked() {
+    let said = pause::record("stop-all-1", "here", 1);
+    for (name, before) in [("refused", (REFUSAL, 0)), ("failed", ("", 1))] {
+        let home = scratch(&format!("script-unlisted-{name}"));
+        let fake = listing(&[before, (HELD, 0)], REFUSAL, 0);
+        let stop = script_against(&home, &said, "stop", None, &fake);
+        assert_eq!(
+            (stop.asked.as_str(), stop.ended),
+            ("starts list\nstarts stop\n", Some(70)),
+            "a node that refuses a list as it does a hold, as where no person's login asks, \
+             isn't asked for the list again: {:?}",
+            stop.said
+        );
+        assert_eq!(
+            script_run(&home, &said, "resume", false),
+            "",
+            "and its resume asks nothing, so it ends, and a hold of Joel's own listed only \
+             after stays his"
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
+}
+
+#[test]
+fn a_list_of_starts_that_fails_there_still_has_them_refused() {
+    let home = scratch("script-list-failed");
+    let said = pause::record("stop-all-1", "here", 1);
+    let fake = listing(&[("", 1)], HELD, 0);
+    let stop = script_against(&home, &said, "stop", None, &fake);
+    assert_eq!(
+        (stop.asked.as_str(), stop.ended),
+        ("starts list\nstarts stop\n", Some(0)),
+        "starts mycelium can't list are refused, which is harmless twice, and the list's \
+         own failing doesn't end the script: {:?}",
+        stop.said
+    );
+    assert_eq!(
+        script_run(&home, &said, "resume", false),
+        "starts resume\n",
+        "and are let go on the resume"
+    );
     let _ = fs::remove_dir_all(&home);
 }
 
-/// A stop of starts answered as mycelium's client prints it, read from
-/// its source at 8d837676 rather than captured: the node's answer as one
-/// compact line in the order its wire declares, `stopped` then `newest`,
-/// with a start the node refused listed in it.
-const AS_PRINTED: &str = concat!(
-    r#"{"Ok":{"Starts":{"stopped":true,"newest":[{"at":1796600000000,"#,
-    r#""by":{"Agent":"fence"},"started_by":"OX4WFV","folder":"/home/joel/src","#,
-    r#""program":"pi","refused":"the person stopped agents starting sessions"}]}}}"#,
-);
-
 #[test]
-fn the_script_reads_how_starts_stand_however_mycelium_prints_it() {
+fn each_answer_to_a_stop_of_starts_is_read_there_as_the_table_says() {
     let said = pause::record("stop-all-1", "here", 1);
-    let spaced = r#"{"Ok": {"Starts": {"stopped": true, "newest": []}}}"#;
-    let last = r#"{"Ok":{"Starts":{"newest":[{"at":1,"stopped":false}],"stopped":true}}}"#;
-    let alone = r#"{"Ok":{"Starts":{"stopped":true}}}"#;
-    for (name, answer) in [
-        ("printed", AS_PRINTED),
-        ("spaced", spaced),
-        ("last", last),
-        ("alone", alone),
-    ] {
+    for (name, answer, _, there) in READ {
         let home = scratch(&format!("script-reads-{name}"));
         let stop = script_answered(&home, &said, "stop", None, false, answer, 0);
+        let resume = script_run(&home, &said, "resume", false);
+        let read = match (stop.ended, resume.as_str()) {
+            (Some(0), "starts resume\n") => Some(Read::Stand),
+            (Some(70), "starts resume\n") => Some(Read::Untold),
+            (Some(70), "") => Some(Read::Refused),
+            _ => None,
+        };
         assert_eq!(
+            read,
+            Some(*there),
+            "a stop of starts answered {answer:?} ended {:?} saying {:?}, and its resume \
+             asked {resume:?}",
             stop.ended,
-            Some(0),
-            "a hold mycelium says stands is done, as this machine reads the same answer, \
-             printed as {answer:?}: {:?}",
             stop.said
         );
-        let fake = answering(answer, &starts_stand(true), 0);
+        let _ = fs::remove_dir_all(home.join(".local"));
+        let fake = answering(answer, HELD, 0);
         let listed = script_against(&home, &said, "stop", None, &fake);
+        let wanted = if *there == Read::Stand {
+            "starts list\n"
+        } else {
+            "starts list\nstarts stop\n"
+        };
         assert_eq!(
             (listed.asked.as_str(), listed.ended),
-            ("starts list\n", Some(0)),
-            "and a list printed so says starts already refused: {:?}",
+            (wanted, Some(0)),
+            "a list of starts answered {answer:?} is read as already refused only where it \
+             says so, or agents start through a stop that says it took: {:?}",
             listed.said
         );
         let _ = fs::remove_dir_all(&home);
     }
-    let home = scratch("script-reads-nested");
-    let nested = r#"{"Ok":{"Starts":{"stopped":false,"newest":[{"at":1,"stopped":true}]}}}"#;
-    let fake = answering(nested, &starts_stand(true), 0);
-    assert_eq!(
-        script_against(&home, &said, "stop", None, &fake).asked,
-        "starts list\nstarts stop\n",
-        "a start listed with a stop of its own isn't read as starts already refused, \
-         which would leave agents starting through a stop that says it took"
-    );
-    let _ = fs::remove_dir_all(&home);
 }
 
 #[test]
 fn an_answer_told_from_there_is_cut_to_its_start() {
     let home = scratch("script-cut");
     let said = pause::record("stop-all-1", "here", 1);
-    let tail = "/home/joel/a-folder-named-in-the-tail";
-    let refusal = format!(r#"{{"Err":"{}: {tail}"}}"#, "x".repeat(80));
+    let refusal = format!(
+        r#"{{"Err":"{}: and a tail past what is told"}}"#,
+        "x".repeat(80)
+    );
     let stop = script_answered(&home, &said, "stop", None, false, &refusal, 0);
-    let told = stop.said.lines().last().unwrap_or_default();
-    assert!(
-        told.starts_with("agents' starts weren't refused: mycelium answered {\"Err\":\"xxx")
-            && !told.contains("a-folder"),
-        "only an answer's first 80 bytes are told, so no folder its tail names is: {told}"
+    let told = format!(
+        "agents' starts weren't refused: mycelium answered {}",
+        &refusal[..80]
+    );
+    assert_eq!(
+        stop.said.lines().last(),
+        Some(told.as_str()),
+        "an answer's first 80 bytes are told, and nothing after them"
     );
     let _ = fs::remove_dir_all(&home);
 }
