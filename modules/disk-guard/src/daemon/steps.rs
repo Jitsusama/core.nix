@@ -137,7 +137,7 @@ impl Guard {
             kept: Vec::new(),
             ledgers_noted: crate::survey::LedgerNotes::default(),
             ledgers_said: BTreeMap::new(),
-            held: Vec::new(),
+            unoffered: BTreeMap::new(),
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
             remeasure: false,

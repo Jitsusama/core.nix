@@ -24,7 +24,9 @@
   with how it ended, with ready refusing a head whose gate passed before, naming its mark, and
   with subtests needs names for a hand; tries next run a gate that found nowhere to run or no
   builder answered, and four times one that judged nothing otherwise, as a command not found or
-  a signal, before marking the head as failed; gates again a head marked with no words by an
+  a signal, before marking the head as failed, each run counted as it begins, so one ended with
+  its lander is counted, a VM test's apart from the gate's, and a count written 08 read as
+  eight; gates again a head marked with no words by an
   older tool; merges it at its head
   once its gate, the VM test needs names and ready pass, saying both revs and a line for the
   person, the one it waited on while green moved on too; says a refused merge and merges on

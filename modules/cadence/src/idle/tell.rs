@@ -459,20 +459,17 @@ pub fn tell_idle(
             .map(|q| (q, p))
         })
         .collect();
-    let there = running(&quiet);
-    let each: Vec<Quiet> = quiet
+    let (gone, here) = (departed(&read), terminal_kit::environment::machine());
+    let each: Vec<Quiet> = led(mesh, &here, now, quiet, &gone)
         .into_iter()
-        .map(|(q, p)| {
-            let lead = p.helps().filter(|lead| there.contains(lead));
-            placed(q.helping(lead), &alone, &told, now, &zone)
-        })
+        .map(|q| placed(q, &alone, &told, now, &zone))
         .collect();
     let quests: Vec<Quest> = read.values().filter_map(|readme| quest(readme)).collect();
     let sessions = set_aside(
         each,
-        &departed(&read),
+        &gone,
         &quests,
-        &elsewhere(mesh, &presences, &terminal_kit::environment::machine(), now),
+        &elsewhere(mesh, &presences, &here, now),
     );
     let tells = said(&sessions, &mut told, now, paused);
     for note in told.notes.iter().chain(&unkept) {
@@ -493,14 +490,98 @@ pub fn tell_idle(
     outcome
 }
 
-/// Every address a session that runs goes by, in capitals, among `read`,
-/// each session with its presence: a helper on its lead's quest is told
-/// from the quest's successor by whether one of the quest's name still
-/// runs (see `Presence::helps`).
-fn running(read: &[(Quiet, &Presence)]) -> BTreeSet<String> {
-    read.iter()
-        .filter(|(q, _)| q.running)
-        .flat_map(|(_, p)| p.addresses.iter().map(|a| a.to_ascii_uppercase()))
+/// Each session of `quiet`, read with its presence at `now` on the
+/// machine `here`, as its lead's helper where that lead is there (see
+/// `there_to_lead`) and hasn't put its quest down, as `gone` lists
+/// (see `leads`), and as its presence alone says otherwise.
+fn led(
+    mesh: &Mesh,
+    here: &str,
+    now: i64,
+    quiet: Vec<(Quiet, &Presence)>,
+    gone: &BTreeMap<String, BTreeSet<String>>,
+) -> Vec<Quiet> {
+    let rosters = mesh.rostered(now);
+    let there = |q: &Quiet, p: &Presence| there_to_lead(mesh, &rosters, here, now, q, p);
+    let leading = leads(&quiet, gone, there);
+    helped(quiet, &leading)
+}
+
+/// Whether the session `p` describes, read as `q`, is there to lead its
+/// helpers at `now`: one mirrored from a machine other than `here` by
+/// its last word (see `put::there`), since its pid and boot are that
+/// machine's; one here that doesn't say it ended, while it is parked,
+/// since a question starts it again, or while its process runs and,
+/// hosted, its host's roster among `rosters` still holds it, since a
+/// host that dropped its conversation lives on under the same pid. One
+/// that says it ended is gone whatever runs under its pid: a host whose
+/// roster can't be read holds every session, so by the roster alone an
+/// ended lead in it led on. A mirrored lead's last word stands for half
+/// a day, as the hour reads it, since a session at rest writes no
+/// presence and a shorter wait would miss the lead of an idle helper;
+/// so a lead on a machine gone quiet leads until that wait is out.
+fn there_to_lead(
+    mesh: &Mesh,
+    rosters: &mesh::Rosters,
+    here: &str,
+    now: i64,
+    q: &Quiet,
+    p: &Presence,
+) -> bool {
+    if put::mirrored(p, here) {
+        return put::there(p, now);
+    }
+    let held = |h: &mesh::Hosted| rosters.holds(&h.host, &p.session);
+    let runs = q.running && p.hosted.as_ref().is_none_or(held);
+    p.state != "ended" && (mesh.is_parked(&p.session) || runs)
+}
+
+/// The quest's own cell `p` is, by its quest's short id in capitals: the
+/// name a helper on that quest reads as its lead's (see
+/// `Presence::helps`), where `p` keeps it as an address. A session of
+/// another quest that lists the name among its addresses is no such
+/// cell: taken as one, it led every helper of a quest it wasn't on.
+fn own_cell(p: &Presence) -> Option<String> {
+    let name = p.quest.as_deref()?.rsplit('-').next()?;
+    let kept = p.addresses.iter().any(|a| a.eq_ignore_ascii_case(name));
+    kept.then(|| name.to_ascii_uppercase())
+}
+
+/// The leads there to be helped among `quiet`, each session with its
+/// presence, by the name its helpers read (see `own_cell`): a helper on
+/// its lead's quest is told from the quest's successor by whether that
+/// cell is still `there`, which the caller says of each, and hasn't put
+/// the quest down, as its README lists in `gone` (from `departed`).
+/// Taken from any presence whose process ran and kept the name, a seat
+/// that handed its quest on, or ended inside a host that still ran,
+/// made its successor a helper, woken as one and told of to no one; and
+/// a lead parked, or mirrored from another machine, was missed, so its
+/// helper sat unasked.
+fn leads(
+    quiet: &[(Quiet, &Presence)],
+    gone: &BTreeMap<String, BTreeSet<String>>,
+    there: impl Fn(&Quiet, &Presence) -> bool,
+) -> BTreeSet<String> {
+    let left = |p: &Presence| {
+        p.quest
+            .as_deref()
+            .and_then(|id| gone.get(id))
+            .is_some_and(|ids| ids.contains(&p.session))
+    };
+    quiet
+        .iter()
+        .filter(|(q, p)| there(q, p) && !left(p))
+        .filter_map(|(_, p)| own_cell(p))
+        .collect()
+}
+
+/// Each session of `quiet` as its lead's helper where its presence names
+/// one of `leads` (see `Quiet::helping`), and as its presence alone says
+/// where it names none there.
+fn helped(quiet: Vec<(Quiet, &Presence)>, leads: &BTreeSet<String>) -> Vec<Quiet> {
+    quiet
+        .into_iter()
+        .map(|(q, p)| q.helping(p.helps().filter(|lead| leads.contains(lead))))
         .collect()
 }
 
@@ -557,6 +638,212 @@ mod tests {
             "owner": {"pid": pid, "startedAt": started_ms, "bootId": "b"},
         }))
         .expect("a presence")
+    }
+
+    /// A session's presence as the tick reads it: going by `addresses`
+    /// on `quest`, hearing `group`, its pi running in boot `b`.
+    fn seat(session: &str, addresses: &[&str], quest: &str, group: &str) -> Presence {
+        serde_json::from_value(serde_json::json!({
+            "session": session,
+            "addresses": addresses,
+            "state": "listening",
+            "at": "2030-01-01T00:00:00Z",
+            "quest": quest,
+            "groups": [group],
+            "owner": {"pid": 7, "startedAt": 1, "bootId": "b"},
+        }))
+        .expect("a presence")
+    }
+
+    /// `p` as the tick reads it, its process running or not.
+    fn read_as(p: &Presence, runs: bool) -> Quiet {
+        Quiet::from(p, None, Some("b"), (false, BTreeSet::new()), |_| runs).expect("one")
+    }
+
+    const LEADS_QUEST: &str = "QEST-20261128-CGFUHT";
+
+    /// `p` as a conversation `host` holds.
+    fn hosted_on(mut p: Presence, host: &str) -> Presence {
+        p.hosted = Some(mesh::Hosted {
+            host: host.to_owned(),
+            conversation: p.session.clone(),
+        });
+        p
+    }
+
+    /// A helper's case: the other sessions read beside it, those its
+    /// quest lists as detached, those parked, who then leads it, and
+    /// what the case is.
+    type Led<'a> = (
+        &'a [&'a Presence],
+        &'a [&'a str],
+        &'a [&'a str],
+        Option<&'a str>,
+        &'a str,
+    );
+
+    /// On 7 December a seat that had handed its quest on, still running,
+    /// made its successor a helper: woken as one, and told of to nobody.
+    /// And any running session that listed a quest's name among its
+    /// addresses led that quest's helpers.
+    #[test]
+    fn a_helper_is_led_only_by_its_quests_own_cell_there_and_still_on_it() {
+        let helper = seat(
+            "s-help",
+            &["8C7D8C31"],
+            LEADS_QUEST,
+            "#orchestration/CGFUHT",
+        );
+        assert_eq!(helper.helps().as_deref(), Some("CGFUHT"), "whose it helps");
+        // The lead keeps its quest's name second, in lower case.
+        let lead = seat(
+            "s-lead",
+            &["A8C00B3B", "cgfuht"],
+            LEADS_QUEST,
+            "#orchestration/cgfuht",
+        );
+        // Another quest's session that lists the name among its own.
+        let namesake = seat(
+            "s-other",
+            &["XY9H5C", "CGFUHT"],
+            "QEST-20261201-XY9H5C",
+            "#orchestration/XY9H5C",
+        );
+        // Two more of the quest's own, each a conversation of the host
+        // h1, whose roster holds the first alone.
+        let own = |session: &str| seat(session, &["CGFUHT"], LEADS_QUEST, "#orchestration/CGFUHT");
+        let (kept, dropped) = (
+            hosted_on(own("s-held"), "h1"),
+            hosted_on(own("s-dropped"), "h1"),
+        );
+        let by_it = Some("CGFUHT");
+        let cases: [Led<'_>; 7] = [
+            (&[&lead], &[], &["s-lead"], by_it, "its lead parked"),
+            (&[], &[], &[], None, "no other session"),
+            (&[&lead], &[], &[], None, "its lead not there"),
+            (&[&lead], &["s-lead"], &["s-lead"], None, "it detached"),
+            (&[&namesake], &[], &["s-other"], None, "only a namesake"),
+            (&[&kept], &[], &[], by_it, "its lead on its host's roster"),
+            (&[&dropped], &[], &[], None, "its lead dropped by its host"),
+        ];
+        for case in cases {
+            let (.., wanted, which) = case;
+            assert_eq!(
+                led_beside(&helper, case).as_deref(),
+                wanted,
+                "with {which}, the helper was led wrongly"
+            );
+        }
+    }
+
+    /// Who leads `helper`, read beside a case's other sessions on a
+    /// scratch mesh as the tick reads them: only a hosted session's
+    /// process runs, so any other is there by being parked, and by
+    /// nothing the case hands in; the host h1's roster holds `s-held`
+    /// alone.
+    fn led_beside(helper: &Presence, (others, gone, parked, ..): Led<'_>) -> Option<String> {
+        let root = tempfile::tempdir().expect("a folder");
+        let mesh = Mesh {
+            root: root.path().to_path_buf(),
+        };
+        let (parks, rosters) = (
+            mesh.root.join("park-workflow/parked"),
+            mesh.root.join("host-rosters"),
+        );
+        fs::create_dir_all(&parks).expect("the parked folder");
+        fs::create_dir_all(&rosters).expect("the rosters' folder");
+        let roster = serde_json::json!({"sessions": [{"sessionId": "s-held"}]});
+        fs::write(rosters.join("h1.json"), roster.to_string()).expect("a roster");
+        for session in parked {
+            fs::write(parks.join(format!("{session}.json")), "{}").expect("parked");
+        }
+        let quiet: Vec<(Quiet, &Presence)> = std::iter::once(helper)
+            .chain(others.iter().copied())
+            .map(|p| (read_as(p, p.hosted.is_some()), p))
+            .collect();
+        let left: BTreeSet<String> = gone.iter().map(|s| (*s).to_owned()).collect();
+        let gone = BTreeMap::from([(LEADS_QUEST.to_owned(), left)]);
+        let first = led(&mesh, "desk", 1_893_456_000, quiet, &gone)
+            .into_iter()
+            .next();
+        first.and_then(|q| q.orchestrated_by)
+    }
+
+    /// A lead parked, or mirrored from another machine, was missed, so
+    /// its helper sat unasked; and one whose host had dropped it led on
+    /// while the host's pid lived.
+    #[test]
+    fn a_lead_is_there_parked_mirrored_or_running_on_its_hosts_roster() {
+        let root = tempfile::tempdir().expect("a folder");
+        let mesh = Mesh {
+            root: root.path().to_path_buf(),
+        };
+        let parked = mesh.root.join("park-workflow/parked");
+        fs::create_dir_all(&parked).expect("the parked folder");
+        fs::write(parked.join("s-parked.json"), "{}").expect("parked");
+        // The host h1's roster holds one session; another host's can't
+        // be read now, and a third has none.
+        let held = BTreeSet::from(["s-held".to_owned()]);
+        let rosters = mesh::Rosters(BTreeMap::from([
+            ("h1".to_owned(), Some(held)),
+            ("torn".to_owned(), None),
+        ]));
+        // 1 January 2030 at 00:00 UTC, when each presence says it was written.
+        let now = 1_893_456_000;
+        let own = |session: &str| seat(session, &["CGFUHT"], LEADS_QUEST, "#orchestration/CGFUHT");
+        let hosted = |session: &str, host: &str| hosted_on(own(session), host);
+        let mut away = own("s-away");
+        away.machine = Some("laptop".to_owned());
+        let (mut ended, mut away_ended) = (own("s-own"), away.clone());
+        ended.state = "ended".to_owned();
+        away_ended.state = "ended".to_owned();
+        let there = |p: &Presence, runs: bool, now: i64| {
+            there_to_lead(&mesh, &rosters, "desk", now, &read_as(p, runs), p)
+        };
+        let cases = [
+            (
+                there(&own("s-own"), true, now),
+                true,
+                "running in a pi of its own",
+            ),
+            (there(&own("s-own"), false, now), false, "not running"),
+            (there(&own("s-parked"), false, now), true, "parked"),
+            (there(&ended, true, now), false, "that says it ended"),
+            (
+                there(&hosted("s-held", "h1"), true, now),
+                true,
+                "on its host's roster",
+            ),
+            (
+                there(&hosted("s-dropped", "h1"), true, now),
+                false,
+                "dropped by its host",
+            ),
+            (
+                there(&hosted("s-torn", "torn"), true, now),
+                true,
+                "in a host whose roster can't be read",
+            ),
+            (
+                there(&hosted("s-new", "h2"), true, now),
+                true,
+                "in a host with no roster",
+            ),
+            (there(&away_ended, false, now), false, "mirrored and ended"),
+            (
+                there(&away, false, now),
+                true,
+                "mirrored and there by its last word",
+            ),
+            (
+                there(&away, false, now + QUIET_AT_MOST + 1),
+                false,
+                "mirrored, its machine gone quiet",
+            ),
+        ];
+        for (was, wanted, which) in cases {
+            assert_eq!(was, wanted, "a lead {which} was read wrongly");
+        }
     }
 
     #[test]

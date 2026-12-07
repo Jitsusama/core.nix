@@ -6,6 +6,8 @@
 //! Long because how far a record is trusted to say its own join is
 //! tested here beside it, a record at a time.
 
+use std::collections::HashMap;
+
 use daemon_serve::watch::Held;
 use serde_json::Value;
 use terminal_kit::failure::shell_word;
@@ -111,6 +113,52 @@ pub fn at(held: &Held, address: &str) -> Option<Cell> {
 pub fn sessions(held: &Held) -> Vec<Cell> {
     held.records()
         .filter_map(|(_, record)| cell(record))
+        .collect()
+}
+
+/// When each session's cell last took a turn, by its address, as its
+/// record says it (the harness's `usage.last_turn`), each kept as
+/// `instant` puts it, so the later of two is the one whose letters sort
+/// after. A cell that has said none isn't among them, nor one that
+/// said it in a way `instant` can't read.
+pub type Turns = HashMap<String, String>;
+
+/// An instant as a record says it, put so that the later of two sorts
+/// after the earlier whatever each was written to: a harness writes
+/// thousandths of a second and a `Z`, the node's own examples whole
+/// seconds and none, and by their letters as written a whole second
+/// would sort after every part of it. Read is a date, a `T` and a time
+/// to the second, then up to nine digits of a second's parts, then a
+/// `Z` or nothing, both taken as no offset. Anything else is as none
+/// said, an offset among them: ordering one wrongly would say more
+/// than leaving it out does.
+fn instant(said: &str) -> Option<String> {
+    let whole = said.strip_suffix('Z').unwrap_or(said);
+    let (second, parts) = whole.split_once('.').unwrap_or((whole, ""));
+    let shaped = second.len() == SECOND.len()
+        && second.bytes().zip(SECOND.bytes()).all(|(said, shape)| {
+            if shape == b'0' {
+                said.is_ascii_digit()
+            } else {
+                said == shape
+            }
+        });
+    let counted = parts.len() <= 9 && parts.bytes().all(|part| part.is_ascii_digit());
+    (shaped && counted).then(|| format!("{second}.{parts:0<9}"))
+}
+
+/// The shape of an instant to the second: a digit where this has a
+/// nought, and elsewhere the letter this has.
+const SECOND: &str = "0000-00-00T00:00:00";
+
+/// When each session's cell the node holds last took a turn.
+pub fn turns(held: &Held) -> Turns {
+    held.records()
+        .filter(|(_, record)| text(record, "type") == "session")
+        .filter_map(|(_, record)| {
+            let turned = instant(record.get("usage")?.get("last_turn")?.as_str()?)?;
+            Some((text(record, "name").to_owned(), turned))
+        })
         .collect()
 }
 
@@ -475,6 +523,71 @@ mod tests {
     #[test]
     fn the_cells_that_need_joel_and_the_stuck_are_counted_apart() {
         assert_eq!(wanting(&some()), (2, 1));
+    }
+
+    #[test]
+    fn a_cell_s_last_turn_is_read_from_its_record_and_a_machine_s_never() {
+        let turned = |name: &str, kind: &str, usage: Value| {
+            json!({"key": format!("cell:{name}"), "kind": "cell", "type": kind, "name": name,
+                "usage": usage})
+        };
+        let held = held(&json!([
+            turned(
+                "GATE01",
+                "session",
+                json!({"last_turn": "2026-12-07T03:53:45.575Z"})
+            ),
+            turned("MIRROR", "session", json!({"turns_today": 4})),
+            turned("ROOMS1", "session", json!({"last_turn": 7})),
+            turned(
+                "lighthouse",
+                "machine",
+                json!({"last_turn": "2026-12-07T04:00:00.000Z"})
+            ),
+            session("ROOMS2", "π - Keys for Rooms - mycelium", "quiet"),
+        ]));
+        let said = [(
+            "GATE01".to_owned(),
+            "2026-12-07T03:53:45.575000000".to_owned(),
+        )];
+        assert_eq!(turns(&held), Turns::from(said));
+    }
+
+    #[test]
+    fn the_later_of_two_instants_sorts_after_whatever_each_was_written_to() {
+        // Earliest first; by their letters as written the first would
+        // sort after the two that follow it.
+        let said = [
+            "2026-12-07T04:00:00Z",
+            "2026-12-07T04:00:00.5Z",
+            "2026-12-07T04:00:00.575",
+            "2026-12-07T04:00:00.575001Z",
+            "2026-12-07T04:00:01",
+        ];
+        let put: Vec<String> = said.iter().filter_map(|said| instant(said)).collect();
+        assert_eq!(put.len(), said.len(), "an instant wasn't read");
+        assert!(
+            put.windows(2).all(|pair| pair[0] < pair[1]),
+            "a later instant didn't sort after an earlier: {put:?}"
+        );
+        assert_eq!(instant("2026-12-07T04:00:00.000Z"), instant(said[0]));
+    }
+
+    #[test]
+    fn an_instant_said_any_other_way_is_as_none_said() {
+        for said in [
+            "",
+            "yesterday",
+            "2026-12-07",
+            "2026-12-07 04:00:00Z",
+            "2026-12-07T04:00:00+01:00",
+            "2026-12-07T04:00:00.5-05:00",
+            "2026-12-07T04:00:00.1234567890Z",
+            "2026-12-07T04:00:0xZ",
+            "2026-12-07T04:00:00.5aZ",
+        ] {
+            assert_eq!(instant(said), None, "{said:?} was read as an instant");
+        }
     }
 
     #[test]

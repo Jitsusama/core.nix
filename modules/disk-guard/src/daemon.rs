@@ -384,10 +384,11 @@ pub struct Guard {
     /// What the daemon has said of them and not seen mended, each said once
     /// when first noted, so its log isn't told it every survey.
     ledgers_said: BTreeMap<PathBuf, crate::survey::LedgerNote>,
-    /// The commands the last survey held off for a keep, each by the
-    /// name its offer goes by with why, for the daemon's own surveys to
-    /// say: a plan's survey holds them too, and says nothing.
-    held: Vec<(String, String)>,
+    /// Why each command the last survey offered nothing has none, by
+    /// the name its offer goes by: what the survey found of its folder,
+    /// or the keep that held it off. For the daemon's own surveys to
+    /// say: a plan's survey finds them too, and says nothing.
+    unoffered: BTreeMap<String, String>,
     /// What the last survey offered, less what passes took since, so a
     /// holder can say how much of it the guard may clear, and how much a
     /// clear would take now; none before the first survey, which a disk

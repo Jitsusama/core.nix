@@ -355,6 +355,7 @@ impl Guard {
             uses: &uses,
             kept: Vec::new(),
             ledger_notes: std::cell::RefCell::default(),
+            unoffered: std::cell::RefCell::default(),
             counted: std::cell::RefCell::default(),
             sizes: std::cell::RefCell::new(std::mem::take(&mut self.sizes)),
             walked: 0,
@@ -367,7 +368,7 @@ impl Guard {
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
         let (kept, mut sizes) = (std::mem::take(&mut world.kept), world.sizes.take());
-        let ledger_notes = world.ledger_notes.take();
+        let (ledger_notes, unoffered) = (world.ledger_notes.take(), world.unoffered.take());
         drop(world);
         // Only a whole survey asks for every size it would, so only one
         // may forget the rest.
@@ -384,6 +385,7 @@ impl Guard {
                 "told to stop during the survey, so it takes nothing",
             ));
         }
+        self.unoffered = unoffered;
         self.hold_kept(&mut offers)?;
         if part.is_some() {
             return Ok((scan, offers));
@@ -415,13 +417,13 @@ impl Guard {
     /// volume, so a keep inside its storage's `volumes` holds neither: a
     /// database's volume is the likeliest keep there.
     ///
-    /// The commands held are kept as `held`, by name with which keep,
-    /// the first by name that holds each, for the daemon's own surveys
-    /// to say; a plan's survey says nothing.
+    /// The commands held join `unoffered`, by name with which keep, the
+    /// first by name that holds each and how many more, for the
+    /// daemon's own surveys to say; a plan's survey says nothing.
     fn hold_kept(&mut self, offers: &mut Vec<Offer>) -> io::Result<()> {
         let keeps =
             crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
-        let mut held = Vec::new();
+        let mut held = BTreeMap::new();
         offers.retain(|offer| {
             let (path, command) = match &offer.action {
                 Action::Run { source, .. } if self.config.leaves_files(source) => return true,
@@ -433,16 +435,19 @@ impl Guard {
                 .filter(|source| self.config.prunes_images(source))
                 .map(|_| resolved.join("volumes"));
             let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
-            let Some(kept) = crate::keeps::touching(&keeps, &resolved).find(|kept| !left(kept))
-            else {
+            let mut holding = crate::keeps::touching(&keeps, &resolved).filter(|kept| !left(kept));
+            let Some(kept) = holding.next() else {
                 return true;
             };
             if let Some(source) = command {
-                held.push((source.clone(), crate::survey::held_by(kept)));
+                held.insert(
+                    source.clone(),
+                    crate::survey::held_by(kept, holding.count()),
+                );
             }
             false
         });
-        self.held = held;
+        self.unoffered.extend(held);
         Ok(())
     }
 
@@ -458,19 +463,32 @@ impl Guard {
         }
     }
 
-    /// Says each command a keep held off the whole survey that offered
-    /// `offers`, by the name its offer goes by with which keep, when
-    /// that isn't what was last said of it, and keeps it as `unrun_why`:
-    /// a whole survey held a command off without a word, and a producer
-    /// run only from a band, or podman, is heard by no other. It isn't
-    /// rested, no look hearing it.
-    pub(super) fn say_held(&mut self, offers: &[Offer]) {
-        self.forget_offered(offers);
-        for (source, why) in std::mem::take(&mut self.held) {
+    /// Says why each command the whole survey just ended offered nothing
+    /// has none, by the name its offer goes by, when that isn't what was
+    /// last said of it, and keeps it as `unrun_why`: a whole survey left
+    /// a command unoffered without a word, and a producer run only from
+    /// a band, or podman, is heard by no other. It isn't rested, no
+    /// look hearing it; and it says won't run, not didn't, since it says
+    /// so whether or not a band would have run it. A whole survey judges
+    /// every command configured, so what it has no word for is offered
+    /// or gone from the configuration, and what was said of it goes, its
+    /// rest too: only an offer dropped the words, so a command held by a
+    /// keep let go since, and unoffered now for its folder, stayed held
+    /// by that keep.
+    pub(super) fn say_unoffered(&mut self) {
+        let unoffered = std::mem::take(&mut self.unoffered);
+        let memory = &mut self.memory;
+        memory
+            .unrun
+            .retain(|source, _| unoffered.contains_key(source));
+        memory
+            .unrun_why
+            .retain(|source, _| unoffered.contains_key(source));
+        for (source, why) in unoffered {
             if self.memory.unrun_why.get(&source) == Some(&why) {
                 continue;
             }
-            say!("disk-guard: {source}'s command didn't run, {why}");
+            say!("disk-guard: {source}'s command won't run, {why}");
             self.memory.unrun_why.insert(source, why);
         }
     }

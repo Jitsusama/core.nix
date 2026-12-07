@@ -242,7 +242,8 @@ fn open(
         (cell, words, Came::Named, Vec::new())
     } else {
         let all = cells::sessions(&held);
-        let opening = finder::opening(&all, |cell| reach.joins(cell))?;
+        let turns = cells::turns(&held);
+        let opening = finder::opening(&all, &turns, |cell| reach.joins(cell))?;
         let came = if opening.chooses {
             Came::Listed
         } else {

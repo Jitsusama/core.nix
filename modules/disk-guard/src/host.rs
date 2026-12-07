@@ -147,24 +147,8 @@ impl Scan {
         if !current {
             // Only those it couldn't read: the system's guard reads no
             // more processes than it's asked about.
-            let request = socket::Request::Processes {
-                roots: voucher.roots.clone(),
-                pids: unread.iter().map(|&(pid, _)| pid).collect(),
-            };
-            let ask = || match socket::ask(&voucher.socket, &request, ASK_TIMEOUT) {
-                Ok(socket::Reply::Answer(answer)) => Ok(answer),
-                Ok(other) => Err(format!("the system daemon answered {other:?}")),
-                Err(error) => Err(error.to_string()),
-            };
-            // Another of the account's askers, a plan beside the daemon,
-            // may have just asked: the daemon allows one ask in a moment.
-            let heard = match ask() {
-                Err(why) if why == socket::TOO_SOON => {
-                    std::thread::sleep(socket::ASK_EVERY);
-                    ask()
-                }
-                heard => heard,
-            };
+            let pids: Vec<u32> = unread.iter().map(|&(pid, _)| pid).collect();
+            let heard = vouch::ask(&voucher.socket, &voucher.roots, &pids, ASK_TIMEOUT);
             self.went_unheard |= heard.is_err();
             voucher.heard = Some((Instant::now(), heard));
             voucher.asked_about = unread;

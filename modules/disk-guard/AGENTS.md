@@ -414,7 +414,15 @@ or launchd, and [`home.nix`][2] the account's.
   kept every candidate while that process lived,
   and a disk mounted by such a name failed the heartbeat for every
   disk. For the moments of a switch that one daemon is from before,
-  it reads such a path as one naming nothing. `disk-guard
+  the ask about processes sends it no such path, since it reads one
+  as naming nothing and a process sitting in such a folder as
+  touching none of the account's files: the asker says it reads such
+  a path (`raw`), a daemon from before refuses the word and is asked
+  again without it and never with such a root, the pass's line saying
+  the daemon is older, and an asker that didn't say it is refused an
+  answer holding one. The heartbeat, a footprint and a collect send
+  one as it is: misread, it names a disk the daemon collects nothing
+  on and a folder holding nothing. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
   outside every home, so the account's alone never said where most of a
@@ -474,14 +482,22 @@ or launchd, and [`home.nix`][2] the account's.
   volume, so a keep inside its storage's `volumes` holds neither, and
   one anywhere else in the storage, on it or around it holds both. The
   guard's log says a rest, naming its path and why as the survey found
-  it, the keep that held it or what its folder says, and again when
+  it, the keep that held it or what its folder was, and again when
   why changes, and `unrun_why` in its memory keeps what it last said.
-  A whole survey that holds a command off for a keep, podman's prunes
-  included, logs `held by the keep on` with the folder kept, the first
-  by name of those that hold it, and keeps it as `unrun_why` without
-  resting the command; a plan's survey holds it and says nothing. The
-  next whole or producers' survey to offer a command drops what was
-  said of it and its rest, whether or not a pass runs it. The rest
+  Why is the survey's own word, noted as it reads the folder: read
+  from the folder afterwards, one gone at the survey and back since
+  was said to be on a disk unknown. A whole survey that offers a
+  command nothing, podman's prunes included, logs why the same way,
+  `held by the keep on` with the folder kept, the first by name of
+  those that hold it and how many more, or what its folder was, and
+  keeps it as `unrun_why` without resting the command; a plan's survey
+  says nothing. A kept folder's name is logged with its control
+  characters escaped, since a person names it and a newline in one
+  would forge a line. The next whole or producers' survey to offer a
+  command drops what was said of it and its rest, whether or not a
+  pass runs it, and a whole survey drops what it no longer finds so
+  of any command: a keep let go and the folder gone since, it says
+  the folder, not the keep. The rest
   ends so, or with a run by any pass, and goes with a
   producer the configuration names no longer. One a pass left untried,
   stopped, given way or failed, or on a disk not yet watched, was
