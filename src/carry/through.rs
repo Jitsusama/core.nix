@@ -833,6 +833,21 @@ impl Hands for Through {
                          stays so until the quest ends or `mycelium unshare {quest} --from \
                          {to}`"
                     );
+                    // A person's word took it back and none gave it
+                    // by hand since, and this gives it again unasked
+                    // of them, so it is said: what a carry gives
+                    // lifts nothing for that room's own seats, and
+                    // they may want it taken back.
+                    if let Ok(Some(at)) = self.shares.taken_back(to, quest)
+                        && !self.shares.given_by_hand_since(to, quest)
+                    {
+                        said!(
+                            "mycelium: {quest} was taken back from {to} here at {at}, and \
+                             this carry gives {to} it to write again; {to}'s own seats \
+                             still start none of it here until a person shares it with \
+                             {to} by hand"
+                        );
+                    }
                 }
                 given
             }

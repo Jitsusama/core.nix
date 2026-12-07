@@ -4512,11 +4512,13 @@ impl Handing {
 
     /// Answers `ask` that its arrival is refused for a mark this end
     /// didn't make, and why, in words that open as `opens`, and says
-    /// so on the log.
-    fn refuse_unmarked(&self, ask: u64, opens: &str, error: &str) {
+    /// so on the log. `what` says which the mark was for, a carry or
+    /// its seat's own, since what mends the refusal differs: a carry
+    /// is carried again, a seat's own waits on a person.
+    fn refuse_unmarked(&self, ask: u64, opens: &str, what: &str, error: &str) {
         let (here, room) = &self.named;
         let why = format!(
-            "its quest's handover can't be marked here as taken from {room} for a carry: \
+            "its quest's handover can't be marked here as taken from {room} for {what}: \
              {error}"
         );
         said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
@@ -8589,13 +8591,18 @@ impl<S: Store> End<S> {
             ""
         };
         let handing = self.handing();
+        let what = if marking.is_a_seats_own() {
+            "its seat's own"
+        } else {
+            "a carry"
+        };
         let Ok(turn) = Arc::clone(&self.marks).try_acquire_owned() else {
             let waiting = format!(
                 "{MARKS_AT_ONCE} arrivals {} asked already wait for their marks here, as many \
                  as this end makes at once: carry it again once one has ended",
                 self.other
             );
-            return handing.refuse_unmarked(ask, opens, &waiting);
+            return handing.refuse_unmarked(ask, opens, what, &waiting);
         };
         tokio::spawn(async move {
             let marked = tokio::task::spawn_blocking(move || marking.make()).await;
@@ -8612,7 +8619,7 @@ impl<S: Store> End<S> {
                     said!("carry: let {room}, a sibling room, ask {arrival}");
                     handing.hand(ask, start).await;
                 }
-                Err(error) => handing.refuse_unmarked(ask, opens, &error),
+                Err(error) => handing.refuse_unmarked(ask, opens, what, &error),
             }
         });
     }
@@ -43662,7 +43669,7 @@ mod tests {
         )
         .await;
         let unmarked = "nothing started: skiff starts no arrival for tern: its quest's handover \
-                        can't be marked here as taken from tern for a carry: ";
+                        can't be marked here as taken from tern for its seat's own: ";
         assert!(
             matches!(answers.as_slice(), [Err(why)] if why.starts_with(unmarked)),
             "refused before its node is asked, saying the mark can't be made: {answers:?}"
