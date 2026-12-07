@@ -683,6 +683,17 @@ if [[ ${under} != "${west}" ]]; then
 fi
 west=${landed}
 git tag -d origin/main > /dev/null
+# And the remote's tags stay the remote's: fetched into a name, main
+# brought every tag on its line with it until the change after 7
+# December 2026, so a tag pushed as origin/main would have stood in
+# for the branch in every checkout a train ran in, wherever it is
+# asked for by that name.
+if git rev-parse -q --verify refs/tags/main > /dev/null; then
+  echo "FAIL a train's reading of main brings none of the remote's tags into" \
+    "the checkout" >&2
+  failed=1
+  git tag -d main > /dev/null
+fi
 git push -q origin --delete refs/tags/main
 # Main is read into the checkout's own name for it whatever the checkout
 # is set to fetch: one cloned to follow another branch alone maps no
@@ -724,7 +735,8 @@ west=${landed}
 # there. It moves main from the clone of another's MOVES_FROM names, as
 # a peer's landing does, so the checkout the train runs in learns of it
 # only by fetching: moved from that checkout, its own push would tell
-# it, and a train that never fetched again would pass.
+# it, and a train that never fetched again would pass. Where GATE_ENDS
+# is set it judges nothing and ends so, as a gate git failed under does.
 git checkout -q -b moving "${west}"
 cat > scripts/merge-gate.sh << 'GATE'
 #!/usr/bin/env bash
@@ -736,6 +748,10 @@ move() {
   on=$(git -C "${MOVES_FROM}" commit-tree "${at}^{tree}" -p "${at}" -m "main moves on")
   git -C "${MOVES_FROM}" push -q origin "${on}:refs/heads/main"
 }
+if [[ -n ${GATE_ENDS:-} ]]; then
+  echo "fatal: the gate was stopped" >&2
+  exit "${GATE_ENDS}"
+fi
 if [[ -n ${MOVES_ALWAYS:-} || ! -e ${MOVES_ONCE} ]]; then
   : > "${MOVES_ONCE}"
   move
@@ -1038,6 +1054,10 @@ if [[ ${laid_again} != 3 ]]; then
     "${laid_again}: ${said}" >&2
   failed=1
 fi
+if [[ ${said} != *"under each of the 4 tips made of it here"* ]]; then
+  echo "FAIL and it counts the four tips made of it: ${said}" >&2
+  failed=1
+fi
 git fetch -q origin main
 west=$(git rev-parse refs/remotes/origin/main)
 # The same of a tip that held main as the train read it: the first
@@ -1062,8 +1082,46 @@ if [[ ${laid_again} != 2 ]]; then
     "main moving again, not ${laid_again}: ${said}" >&2
   failed=1
 fi
+# Three tips were made of it, and it was the fourth main moved under:
+# until the change after 7 December 2026 it was told of four made.
+if [[ ${said} != *"under each of the 3 tips made of it here"* ]]; then
+  echo "FAIL and it counts the three tips made of it, not itself: ${said}" >&2
+  failed=1
+fi
 git fetch -q origin main
 west=$(git rev-parse refs/remotes/origin/main)
+
+# An end of the gate that is neither its yes nor a refusal of its own,
+# 1 or 3, is no verdict: git failed under it, or it was stopped. Until
+# the change after 7 December 2026 the train read any such end as the
+# gate's considered no, and told the writer of a tip made again that
+# no build would change it and to make the train again.
+stopped=$(adds "${west}" stopped)
+rode goes "riding ${stopped:0:12}" "a train is made that the gate will be stopped over" \
+  make "${stopped}"
+halted=$(made)
+pass "${halted}"
+GATE_ENDS=2 rode refuses "the gate ended 2 without judging ${halted:0:12}" \
+  "a tip the gate was stopped over is said as not judged" land "${halted}"
+if [[ ${said} != *"land ${halted} again"* ]]; then
+  echo "FAIL and it is told to land the tip again: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and nothing lands"
+west=$(moves "${west}")
+GATE_ENDS=128 rode refuses "the gate ended 128 without judging" \
+  "a tip made again the gate was stopped over is said as not judged" land "${halted}"
+if [[ ${said} == *"no build of its checks would change that"* \
+  || ${said} == *"build the checks there"* ]]; then
+  echo "FAIL and it is told neither to build nor that no build would help:" \
+    "${said}" >&2
+  failed=1
+fi
+if [[ ${said} != *"land ${halted} again"* ]]; then
+  echo "FAIL and it is told to land the tip that passed again: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and nothing lands"
 
 # Main moves while the gate judges a tip that held it: the push that
 # would land refuses rather than force, main keeps what came first, and
