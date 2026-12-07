@@ -27,9 +27,10 @@
 //!   own. A pass sent to a lent builder, or brought from another
 //!   machine, left what it built there, so each check named would be
 //!   built here from nothing, beside the person's work.
-//! - a run of changed-checks that `ready` started itself at the head
-//!   goes on, ended without passing, or can't be asked after. A full
-//!   run speaks for its head, and nothing narrower is weighed over it.
+//! - a gate goes in the tree asked from, or a run of changed-checks
+//!   that `ready` started itself at the head, from any tree, goes on,
+//!   didn't pass or can't be asked after. A full run speaks for its
+//!   head, and nothing narrower is weighed over it.
 //! - `needs` wasn't heard, or named a VM test for a head behind main.
 //!   A VM test passes only at the head merged, and none is built here.
 //!   A head that holds main is the head merged, so `ready` asks for
@@ -204,8 +205,9 @@ pub fn weighs(asked: &Asked) -> Result<Vec<String>, String> {
     }
     if asked.full_run {
         return Err(
-            "a run of changed-checks that merge-net started at this head goes on, ended \
-             without passing, or can't be asked after, and a full run speaks for its head"
+            "a gate goes in this tree, or a run of changed-checks that merge-net started \
+             at this head goes on, didn't pass or can't be asked after, and a full run \
+             speaks for its head"
                 .to_owned(),
         );
     }
