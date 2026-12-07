@@ -9,7 +9,7 @@ use crate::keeps::{Keeps, Stamp};
 use crate::pass::{Outcome, Reclaimer};
 use crate::plan::Candidate;
 use crate::survey::{Action, Offer};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 
 /// A reclaimer that takes nothing a keep holds as the keeps are now.
@@ -23,6 +23,23 @@ pub(super) struct KeptNow<R> {
     /// The keeps as last read, and the file's stamp then: read again
     /// only once the file has changed, a pass taking thousands of files.
     read: Option<(Option<Stamp>, Keeps)>,
+    /// The candidates held here, by path, for the guard to tell from
+    /// those its pass tried: a command held never ran.
+    held: BTreeSet<PathBuf>,
+}
+
+/// Whether a source made `offer`, as a survey judges only those by the
+/// keeps. The store's garbage, a profile's generations and what the
+/// system daemon is asked for join the offers after, and no keep holds
+/// them, a keep being no root of Nix's: judged here, a keep on a
+/// folder inside the store held every `nix store gc`, and keeps that
+/// wouldn't read held every collection, on a disk that needed them.
+fn of_a_source(guard: &Guard, offer: &Offer) -> bool {
+    match &offer.action {
+        Action::Collect { .. } | Action::Ask { .. } | Action::Expire { .. } => false,
+        Action::Run { source, .. } => guard.config.names_command(source),
+        _ => true,
+    }
 }
 
 impl<R> KeptNow<R> {
@@ -36,6 +53,7 @@ impl<R> KeptNow<R> {
     pub(super) fn new(inner: R, guard: &Guard, offers: &[Offer]) -> Self {
         let judged = offers
             .iter()
+            .filter(|offer| of_a_source(guard, offer))
             .filter_map(|offer| {
                 let (folder, podman, _) = what_a_keep_holds(&guard.config, offer)?;
                 let mut folders = vec![folder.to_owned()];
@@ -55,7 +73,13 @@ impl<R> KeptNow<R> {
             declared: guard.config.keep.clone(),
             judged,
             read: None,
+            held: BTreeSet::new(),
         }
+    }
+
+    /// The candidates held so far, which are then forgotten.
+    pub(super) fn take_held(&mut self) -> BTreeSet<PathBuf> {
+        std::mem::take(&mut self.held)
     }
 
     /// Why `candidate` stays, when a keep holds it now. Keeps that
@@ -85,7 +109,10 @@ impl<R> KeptNow<R> {
 impl<R: Reclaimer> Reclaimer for KeptNow<R> {
     fn reclaim(&mut self, candidate: &Candidate) -> Outcome {
         match self.held(candidate) {
-            Some(why) => Outcome::Kept(why),
+            Some(why) => {
+                self.held.insert(candidate.path.clone());
+                Outcome::Kept(why)
+            }
             None => self.inner.reclaim(candidate),
         }
     }

@@ -13,7 +13,7 @@ use crate::pass::{End, Goal, Outcome, Report};
 use crate::plan::Class;
 use crate::survey::{Action, Offer, World, survey};
 use crate::{finished, garbage};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{fs, io};
@@ -694,15 +694,23 @@ impl Guard {
     /// failing command waits its window too. A command its pass came to
     /// counts as run though it never started, its folder gone since the
     /// survey or the guard stopped as it began: its news is spent, and it
-    /// runs next on its schedule or from its band.
+    /// runs next on its schedule or from its band. One among `held`, which
+    /// a keep made since the survey held as the pass reached it, doesn't:
+    /// its news and its window stay as they were, as with one a survey
+    /// holds, so it runs once the keep is let go. Noted as run, it waited
+    /// out its window after, an hour for one run from a band.
     pub(super) fn note_actions(
         &mut self,
         here: &[Offer],
         actions: &[(PathBuf, Outcome)],
         (wall, given_up): (f64, &[String]),
+        held: &BTreeSet<PathBuf>,
     ) {
         for (taken, outcome) in actions {
             self.tried.insert(taken.clone());
+            if held.contains(taken) {
+                continue;
+            }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered
             {

@@ -589,15 +589,16 @@ fn a_whole_survey_says_what_now_keeps_a_command_from_running() {
     );
 }
 
-/// What the first step's pass did with two commands run only from a
-/// nearly full band, `one` and `two`: each runs on `path` of its name
-/// and, once it has noted its run, runs `then` of the other's name.
-/// How many ran, and why the journal says the rest were kept.
-fn two_that_each_then(
+/// A guard after its first step, at `start`, whose pass came to two
+/// commands run only from a nearly full band, `one` and `two`: each
+/// runs on `path` of its name and, once it has noted its run in the
+/// home's `ran`, runs `then` of the other's name.
+pub(crate) fn stepped_with_two_that_each_then(
     home: &Home,
+    start: f64,
     path: impl Fn(&str) -> std::path::PathBuf,
     then: impl Fn(&str) -> String,
-) -> (usize, Vec<String>) {
+) -> disk_guard::daemon::Guard {
     let marker = home.root.join("ran");
     let mut config = nearly_full(home);
     for (name, other) in [("one", "two"), ("two", "one")] {
@@ -608,14 +609,25 @@ fn two_that_each_then(
         config.sources.insert(name.to_owned(), source);
     }
     let mut guard = home.guard(config);
-    guard.step(&after(wall().floor(), 0.0), &CALM).unwrap();
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    guard
+}
+
+/// What that first step's pass did with the two: how many ran, and why
+/// the journal says the rest were kept.
+fn two_that_each_then(
+    home: &Home,
+    path: impl Fn(&str) -> std::path::PathBuf,
+    then: impl Fn(&str) -> String,
+) -> (usize, Vec<String>) {
+    stepped_with_two_that_each_then(home, wall().floor(), path, then);
     let kept = home
         .journal()
         .iter()
         .filter(|line| line["outcome"] == "kept")
         .filter_map(|line| line["reason"].as_str().map(str::to_owned))
         .collect();
-    (runs(&marker), kept)
+    (runs(&home.root.join("ran")), kept)
 }
 
 /// A keep made while a pass works holds what the pass hasn't taken

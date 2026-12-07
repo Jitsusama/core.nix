@@ -676,6 +676,7 @@ impl Guard {
         );
         // Only these two fields, as what reclaims still holds the journal.
         no_pass_at_work(&mut self.passing, &self.beaten);
+        let held = reclaim.inner.take_held();
         let collected = reclaim.inner.inner.take_collected();
         let given_up = collected.given_up.clone();
         let answer = self.after_deletes(tick, (device, measured, why), collected, &report.end);
@@ -683,7 +684,7 @@ impl Guard {
         // or a clear's walks just their own, so it judges nothing else.
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);
         self.learn_from_pass(tick, device, (goal, why, whole), &report, scan, started);
-        self.note_actions(here, &report.actions, (tick.wall, &given_up));
+        self.note_actions(here, &report.actions, (tick.wall, &given_up), &held);
         let end = ending(&report.end);
         let seconds = started.elapsed().as_secs_f64();
         let failing = say_pass(&report, scan, seconds, &crate::clock::stamp(tick.wall));

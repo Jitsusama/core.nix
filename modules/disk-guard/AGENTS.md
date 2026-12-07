@@ -1019,7 +1019,12 @@ or launchd, and [`home.nix`][2] the account's.
   command is judged there on the folder its configuration names too,
   resolved as the pass reaches it, since a link turned since the survey
   has it clear a folder no survey judged. Keeps that won't read then
-  hold everything a keep could. A holder a keep covers says his reason, and carries it as `kept`,
+  hold everything a keep could. A command held so isn't counted as run,
+  so it runs at the first pass after its keep is let go. Only what a
+  source offered is judged, as at a survey: no keep holds the store's
+  garbage, a profile's generations or a collect asked of the system
+  daemon, a keep being no root of Nix's.
+  A holder a keep covers says his reason, and carries it as `kept`,
   while `clearable` and `clears` stay what the guard judged of it. The
   command marks the status file's holders itself before it ends, and
   every writer of the file marks what it writes the same way, so the
