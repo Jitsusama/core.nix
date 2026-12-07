@@ -662,6 +662,49 @@ mod tests {
         );
     }
 
+    // KP0L6A's third condition for the packer's loop switching on at
+    // home (2026-12-07): the balance says which machine new work is
+    // kept off and why. The row says it of the taint a node gives by
+    // the cordon's key, which only prefers not, and of no other.
+    #[test]
+    fn a_machine_its_node_cordons_says_why_in_its_row_and_no_other_does() {
+        use crate::declared::{Effect, Taint};
+        let tainted = |name: &str, key: &str, effect: Effect| {
+            let mut one = machine(name, 16, 64, 40, 4.6, 20);
+            one.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+                key: key.to_owned(),
+                effect,
+                why: format!("the {key} file names it"),
+            }];
+            one
+        };
+        let realm = [
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+            tainted("osprey", "fleets", Effect::PreferNot),
+            tainted("tern", placement::CORDONED, Effect::PreferNot),
+            // Said as `never` the key refuses as any taint does, which
+            // is the machine's own word and no cordon.
+            tainted("wren", placement::CORDONED, Effect::Never),
+        ];
+        let said = serde_json::to_value(read(&realm, &[], now())).expect("a reading");
+        let row = |name: &str| {
+            let rows = said["machines"].as_array().expect("its rows");
+            let named = |row: &&serde_json::Value| row["machine"] == name;
+            rows.iter()
+                .find(named)
+                .expect("the machine")
+                .get("cordoned")
+        };
+        assert_eq!(
+            row("tern"),
+            Some(&json!("the cordoned file names it")),
+            "the machine cordoned says why, as the taint does"
+        );
+        for other in ["kestrel", "osprey", "wren"] {
+            assert_eq!(row(other), None, "{other} says nothing of a cordon");
+        }
+    }
+
     #[test]
     fn a_load_is_over_exactly_when_past_a_limit_or_its_lively_ceiling() {
         let lively = |mut one: Machine| {

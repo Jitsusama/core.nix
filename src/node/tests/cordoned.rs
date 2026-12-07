@@ -148,6 +148,35 @@ fn a_cordoned_machine_takes_no_new_work_while_another_heard_with_room_fits() {
     );
 }
 
+// KP0L6A's third condition for the loop switching on at home
+// (2026-12-07): `mycelium balance`, which reads the machines its node
+// answers with, says which machine new work is kept off and why.
+#[test]
+fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let cordon = dir.path().join("cordon.json");
+    let shared = given_a_cordon(dir.path(), &cordon);
+    idle_and_loaded(&shared, "harbour", "tern");
+    let shown = || {
+        let now = jiff::Timestamp::now();
+        let reading = crate::balance::read(&shared.machines(), &[], now);
+        crate::balance::said(&reading, "work", crate::swarm::WHOLE, false)
+    };
+    let before = shown();
+    assert!(
+        before.contains("\n  harbour ") && !before.contains("cordoned"),
+        "with no file, the balance of what the node answers says no cordon:\n{before}"
+    );
+    cordon_naming(&cordon, &["harbour"]);
+    let after = shown();
+    let kept_off = "cordoned: new work is kept off harbour while another machine fits, since \
+                    the cordon file names it\n";
+    assert!(
+        after.contains(kept_off) && after.matches("cordoned").count() == 1,
+        "with the file naming harbour it says so, of harbour alone:\n{after}"
+    );
+}
+
 // KP0L6A's second bound: a cordon never causes a make. A machine is made
 // only for work no machine takes ([`Shared::placed`]), and a start goes
 // to the cloud instead only where it is placed past a machine's room, so

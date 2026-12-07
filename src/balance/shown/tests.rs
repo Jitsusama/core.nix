@@ -598,6 +598,58 @@ fn row<'a>(shown: &'a str, name: &str) -> &'a str {
         .unwrap_or_else(|| panic!("no row for {name}:\n{shown}"))
 }
 
+/// `load` as a line kept of it says it, with `why` new work is kept
+/// off it.
+fn cordoned(load: &Load, why: &str) -> Load {
+    let mut said = serde_json::to_value(load).expect("a load");
+    said["cordoned"] = why.into();
+    serde_json::from_value(said).expect("a load")
+}
+
+// KP0L6A's third condition for the packer's loop switching on at home
+// (2026-12-07): the balance says which machine new work is kept off
+// and why, in a sentence of its own.
+#[test]
+fn a_machine_new_work_is_kept_off_is_said_with_why_before_the_pack() {
+    let plain = vec![
+        machine("kestrel", 0.3, 2, 0.25),
+        machine("tern", 0.1, 0, 0.0),
+    ];
+    let mut read = reading(plain.clone(), Some(0.03), vec![]);
+    read.pack = Some(Box::new(three_packing()));
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    assert!(
+        !shown.contains("cordoned"),
+        "nothing is said of a cordon where no machine is cordoned:\n{shown}"
+    );
+
+    read.machines = vec![
+        plain[0].clone(),
+        cordoned(&plain[1], "the cordon file names it"),
+        cordoned(
+            &machine("te\u{1b}[31mrn", 0.1, 0, 0.0),
+            "it said \u{1b}[31mso",
+        ),
+    ];
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let kept_off = "cordoned: new work is kept off tern while another machine fits, since the \
+                    cordon file names it\n";
+    let (at, pack) = (shown.find(kept_off), shown.find("pack: this minute"));
+    assert!(
+        at.is_some() && at < pack,
+        "the machine and why are said, before whether the machines pack:\n{shown}"
+    );
+    // A machine may say a taint by the cordon's key of itself, so the
+    // name is drawn as the pack's sentence draws one and the why with
+    // nothing a terminal would act on.
+    let odd = "cordoned: new work is kept off \"te\\u{1b}[31mrn\" while another machine fits, \
+               since it said [31mso\n";
+    assert!(
+        shown.contains(odd) && !shown.contains('\u{1b}'),
+        "an odd name is quoted as it was said and the why is cleaned:\n{shown}"
+    );
+}
+
 #[test]
 fn a_machine_over_by_its_lively_ceiling_alone_says_so_and_why() {
     let mut queued = machine("kestrel", 0.9, 28, 1.75);
