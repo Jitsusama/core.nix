@@ -63,6 +63,7 @@ mod held_once;
 mod hyphae;
 mod interest;
 mod late;
+mod left_out;
 mod line;
 pub mod membership;
 mod outbox;
@@ -1699,6 +1700,7 @@ async fn run_paced(
             .as_ref()
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
+        left_out: left_out::Gathered::default(),
         linked: stubs::Linked::default(),
         stubs_lapse: None,
         untold: HashSet::new(),
@@ -4519,10 +4521,13 @@ struct End<S: Store> {
     /// from the next's ([`Self::senses_here`]).
     opened: i64,
     /// Each session the other end wasn't told of as a stub and the log
-    /// was told why, so it is said once for as long as the link stands;
+    /// is told of, so it is counted once for as long as the link stands;
     /// none where this end's node is another's worker, so tells no link
     /// of the sessions living through its others ([`stubs`]).
     unstubbed: Option<HashSet<String>>,
+    /// How many of those the log has yet to say, and why each was
+    /// left out ([`left_out`]).
+    left_out: left_out::Gathered,
     /// The machines each end links itself, as it said with its machine.
     linked: stubs::Linked,
     /// When the first stub the other end holds of a session no link
@@ -5281,8 +5286,8 @@ enum Unseated {
 /// is every end but a node killed outright, whose line is lost.
 ///
 /// And it says what the link's log is still owed of the messages it
-/// kept late and of those its keeps set aside
-/// ([`End::say_what_is_left`]).
+/// kept late, of those its keeps set aside and of the sessions it
+/// left the other end untold of ([`End::say_what_is_left`]).
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
@@ -5299,10 +5304,12 @@ impl<S: Store> Drop for End<S> {
 
 impl<S: Store> End<S> {
     /// Says what the link's log is owed, as the link goes, of the
-    /// messages it kept late since its last keep ([`late`]) and of
-    /// those its keeps set aside since the last line of them
-    /// ([`set_aside`]), which is said once in ten minutes. A link
-    /// that leaves has said both by then and nothing is left to say.
+    /// messages it kept late since its last keep ([`late`]), and of
+    /// those its keeps set aside and of the sessions living elsewhere
+    /// it left the other end untold of, each since the last line of
+    /// them ([`set_aside`], [`left_out`]), which is said once in ten
+    /// minutes. A link that leaves has said the first two by then,
+    /// and says the last here, dropped as it returns.
     /// One dropped where it stood, as each link a node serves is when
     /// a newer build is installed and as the node stops, took them
     /// with it: no line covered its last minutes, and the counts in
@@ -5312,6 +5319,9 @@ impl<S: Store> End<S> {
             said!("{line}");
         }
         if let Some(line) = (self.aside).left(&self.other, HELD_FOR, now()) {
+            said!("{line}");
+        }
+        if let Some(line) = self.left_out.left(&self.other) {
             said!("{line}");
         }
     }
@@ -10621,6 +10631,11 @@ impl<S: Store> End<S> {
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
         }
+        // Those left untold are said here and at no pass: a link made
+        // again meets its most a few sessions a pass.
+        if let Some(line) = (self.left_out).owed(&self.other, tokio::time::Instant::now()) {
+            said!("{line}");
+        }
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
         let living = self.living().await?;
@@ -11846,8 +11861,10 @@ impl<S: Store> End<S> {
 
     /// Puts into `living` a stub of each session living through another
     /// link, where that link or this one is a worker's and this end's
-    /// node is nobody's worker ([`stubs`]), and answers which went in. Why one is left out is said
-    /// once for as long as the link stands.
+    /// node is nobody's worker ([`stubs`]), and answers which went in.
+    /// Those left out are counted, each once for as long as the link
+    /// stands, for a keep to say in a line of all of them with why
+    /// ([`left_out`]).
     fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
         if self.unstubbed.is_none() {
             return HashSet::new();
@@ -11888,11 +11905,7 @@ impl<S: Store> End<S> {
                 .as_mut()
                 .is_some_and(|unstubbed| unstubbed.insert(session))
             {
-                said!(
-                    "{} isn't told of a session living elsewhere: {}",
-                    self.other,
-                    crate::declared::controls_escaped(&why)
-                );
+                self.left_out.add(&why);
             }
         }
         let stubbed = told.stubs.keys().cloned().collect();
@@ -20996,6 +21009,152 @@ mod tests {
             ended.get() == stubs::MOST_FROM
         })
         .await;
+    }
+
+    // Home's journal, 7 December 2026: each session a link was left
+    // untold of, past the most it is told, was said in a line of its
+    // own, 5,480 of them in the minute home dialled its rooms again
+    // and 879 in the ten minutes after, over a third of its log,
+    // each naming no session. One line says how many, and why, at
+    // the link's first keep: a link made again meets its most a few
+    // sessions a pass, as the links beside it come back.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_in_one_line_how_many_sessions_a_room_is_left_untold_of() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 3);
+        for nth in 0..=stubs::MOST_FROM {
+            seated(&skiff, &format!("gull{nth:03}"), "gull");
+        }
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        seated(&skiff, "wren067", "wren");
+        seated(&skiff, "heron01", "heron");
+        heard_until(&mut lines, |frame| presence_of(frame, "heron01")).await;
+        let early = said_past(before, "living elsewhere");
+        assert_eq!(early.len(), 0, "no pass says those it left out: {early:?}");
+
+        through_keeps(&mut lines, 1).await;
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 5 sessions living elsewhere, each counted once a \
+                     link: 4 as wren already has 64 told, 1 as gull already has 64 told"
+                ),
+            "its first keep counts all left out, the cause of the most first: {said:?}"
+        );
+    }
+
+    // A line names three causes, those of the most sessions, and
+    // counts the rest together: a cause names a machine, and a link
+    // may be at its most of many.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_names_three_causes_of_those_left_untold_and_counts_the_rest() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        for (worker, over) in [("gull", 1), ("heron", 1), ("osprey", 3)] {
+            skiff.mark_worker(worker, true);
+            for nth in 0..stubs::MOST_FROM + over {
+                seated(&skiff, &format!("{worker}{nth:03}"), worker);
+            }
+        }
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren062").await;
+        // The link is heard as it opens, and times its keeps once it
+        // has: a minute moved on before it turns again would pass
+        // before its first keep was timed.
+        time_passes(Duration::from_millis(1)).await;
+
+        through_keeps(&mut lines, 1).await;
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 7 sessions living elsewhere, each counted once a \
+                     link: 3 as osprey already has 64 told, 2 as 256 are told in all, 1 as \
+                     gull already has 64 told, and 1 for 1 other cause"
+                ),
+            "the three causes of the most are named and the rest counted: {said:?}"
+        );
+    }
+
+    // One left out after a line was said waits for the next, which a
+    // keep says once ten minutes have passed since the last, however
+    // many lines came before: a session started on a room at its
+    // most is one line a link in ten minutes, not one at once on
+    // each.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_those_left_untold_since_no_sooner_than_ten_minutes_on() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        // Its keeps are timed once it has opened, as it turns again.
+        time_passes(Duration::from_millis(1)).await;
+        through_keeps(&mut lines, 1).await;
+        let first = said_past(before, "living elsewhere");
+        assert_eq!(first.len(), 1, "the first keep says the first: {first:?}");
+
+        for (nth, more) in ["wren065", "wren066"].into_iter().enumerate() {
+            let marks = format!("gull{nth:02}");
+            seated(&skiff, more, "wren");
+            seated(&skiff, &marks, "gull");
+            heard_until(&mut lines, |frame| presence_of(frame, &marks)).await;
+            through_keeps(&mut lines, 8).await;
+            let early = said_past(before, "living elsewhere");
+            assert_eq!(
+                early.len(),
+                nth + 1,
+                "eight minutes after a line no other is said: {early:?}"
+            );
+
+            through_keeps(&mut lines, 3).await;
+            let said = said_past(before, "living elsewhere");
+            assert!(
+                said.len() == nth + 2
+                    && said[nth + 1].ends_with(
+                        "kestrel isn't told of 1 more session living elsewhere, each counted \
+                         once a link: 1 as wren already has 64 told"
+                    ),
+                "a keep past ten minutes says the one left out since: {said:?}"
+            );
+        }
+    }
+
+    // And a link that ends inside those ten minutes says what it
+    // gathered as it goes, dropped where it stood as each a node
+    // serves is when a newer build is installed, so the counts in a
+    // log add up to the sessions left out.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_dropped_says_those_it_left_untold_since_its_last_line() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        // Its keeps are timed once it has opened, as it turns again.
+        time_passes(Duration::from_millis(1)).await;
+        through_keeps(&mut lines, 1).await;
+        seated(&skiff, "wren065", "wren");
+        seated(&skiff, "gull01", "gull");
+        heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+        let early = said_past(before, "living elsewhere");
+        assert_eq!(early.len(), 1, "the one left out since waits: {early:?}");
+
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 2 && said[1].contains("kestrel isn't told of 1 more session living"),
+            "the link dropped says the one it left out since: {said:?}"
+        );
     }
 
     // The hold is one link's own (the round on these pins, 000087
