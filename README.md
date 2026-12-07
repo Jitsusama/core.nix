@@ -161,3 +161,12 @@ that needs him, then Shift+Escape, a search, `V` and `y`; the check
 holds the window's title, the portal's line after each key as kitty
 says its screen reads, the desktop's clipboard and the window
 closing on `:q`. Its own README has the key-by-key table.
+
+## omni-go-1
+
+Core's branch `jitsusama/omni-opens-a-session` at ad21366311c6 (pull
+request 8751): the portal's first screen when kitty starts it as
+`omni mycelium session go`, from that same check run once by hand
+with those words in place of `portal`, and what a terminal says of
+the new route. Its five pictures were the same files as
+`in-kitty-1`'s, so one is kept. Its own README has the transcript.
