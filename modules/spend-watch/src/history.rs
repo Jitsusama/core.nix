@@ -1445,10 +1445,11 @@ mod tests {
             (77_000, 77_000, 77_000),
             "a history said to wait 77 s was opened or looked at waiting otherwise"
         );
-        assert_eq!(
-            waits(&History::open(&plain).unwrap().db),
-            WAIT.as_millis(),
-            "a history no test spoke of waits other than as every history does"
+        let plainly = waits(&History::open(&plain).unwrap().db);
+        assert!(
+            plainly == WAIT.as_millis() && plainly != 77_000,
+            "a history no test spoke of waits {plainly} ms: other than as every history does, \
+             or as the one said to wait long"
         );
     }
 

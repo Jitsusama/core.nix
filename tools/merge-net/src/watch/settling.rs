@@ -760,8 +760,9 @@ impl<'a> Settler<'a> {
     }
 
     /// Settle `job` beside the rounds, unless one for its test is held:
-    /// then it is dropped, but for a held test's run handed while the
-    /// run before it still waits its turn (`hand_in_place`).
+    /// then it is dropped, but for a held test's run at a newer head
+    /// handed while the run before it still waits its turn
+    /// (`hand_in_place`).
     ///
     /// A failed test that finds no room to search asks whether main's
     /// newest head fixed it first, rather than waiting to. On 8 November six
@@ -790,36 +791,80 @@ impl<'a> Settler<'a> {
     }
 
     /// Put `job`, a held test's run, in the place of the run of its
-    /// test that still waits its turn, so the turn runs at the head
-    /// handed last, which is main's newest then. One held test's run
+    /// test that still waits its turn, where it names a newer head, so
+    /// the turn runs at the newest head handed. One held test's run
     /// goes at a time, and a pass waits on its hold's write, half an
     /// hour or more behind a settle: until 7 December the run handed
     /// for another held test meanwhile, at the head that fixed it, was
     /// dropped behind the one that waited, which then ran at the older
     /// head, and a round hands a head once. A run under way is left
     /// be, as is any other job.
+    ///
+    /// Nothing orders the hands: a round, the quick look and a hold's
+    /// write each read main's head themselves and hand on a thread of
+    /// their own, so the run handed last can name the older head. Git
+    /// is asked which is newer, and a run at the same head, at an
+    /// older one, or at one git can't place leaves the one that waits.
+    ///
+    /// Git is asked with the queue let go, so no worker waits on it,
+    /// and another hand may take the run's place meanwhile. The run
+    /// found waiting then is asked of in its turn, so of hands that
+    /// cross the newest is the one left waiting, whichever came first.
     fn hand_in_place(&self, job: Job) {
         let Job::Forward { newest, test, .. } = &job else {
             return;
         };
-        let mut queue = lock(&self.queue);
-        let waits = queue.waiting.iter_mut().find_map(|waits| match waits {
-            Job::Forward { test: waiting, .. } if waiting == test => Some(waits),
-            _ => None,
-        });
-        let Some(waits) = waits.filter(|waits| **waits != job) else {
-            return;
+        let waits_at = |queue: &Queue| {
+            queue.waiting.iter().find_map(|waits| match waits {
+                Job::Forward {
+                    test: waiting,
+                    newest: at,
+                    ..
+                } if waiting == test => Some(at.clone()),
+                _ => None,
+            })
         };
-        // Kept while the queue is held, so no worker takes the run up,
-        // and lets its job go, between this and its place in the queue.
-        if let Err(why) = self.state.keep_settling(test, &job.to_json()) {
-            self.failed(why);
+        let mut found = waits_at(&lock(&self.queue));
+        while let Some(was) = found {
+            match self.world.before(&was, newest) {
+                Ok(true) => {}
+                Ok(false) => return,
+                Err(why) => {
+                    self.state.say(&format!(
+                        "{test}'s run that waits stays at {}, as git doesn't say whether {} \
+                         comes after it: {why}",
+                        short(&was),
+                        short(newest)
+                    ));
+                    return;
+                }
+            }
+            let mut queue = lock(&self.queue);
+            found = waits_at(&queue);
+            // Taken up meanwhile, or its place taken by another hand:
+            // only the run git was asked of goes, and one found in its
+            // place is asked of next.
+            if found.as_ref() != Some(&was) {
+                continue;
+            }
+            let waits = queue.waiting.iter_mut().find(
+                |waits| matches!(waits, Job::Forward { test: waiting, .. } if waiting == test),
+            );
+            let Some(waits) = waits else {
+                return;
+            };
+            // Kept while the queue is held, so no worker takes the run up,
+            // and lets its job go, between this and its place in the queue.
+            if let Err(why) = self.state.keep_settling(test, &job.to_json()) {
+                self.failed(why);
+            }
+            self.state.say(&format!(
+                "{test}'s run, which waits its turn, goes at {}, handed since",
+                short(newest)
+            ));
+            *waits = job;
+            return;
         }
-        self.state.say(&format!(
-            "{test}'s run, which waits its turn, goes at {}, handed since",
-            short(newest)
-        ));
-        *waits = job;
     }
 
     /// Take up the jobs kept on disk that aren't held: those a restart cut
