@@ -1840,6 +1840,16 @@ impl Store for Folders {
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
+    fn told_whole_until(&self, machine: &str) -> Option<i64> {
+        let file = self.claims.join(format!("{}.whole", safe(machine).ok()?));
+        mark_in(&file)
+    }
+
+    fn mark_told_whole(&self, machine: &str, at: i64) -> io::Result<()> {
+        let file = format!("{}.whole", safe(machine)?);
+        write_whole(&self.claims, &file, &Value::from(at))
+    }
+
     fn admitted_at(&self, machine: &str) -> Option<i64> {
         let file = self
             .claims
@@ -1864,14 +1874,27 @@ impl Store for Folders {
         let Ok(name) = safe(machine) else {
             return BTreeSet::new();
         };
-        let Ok(text) = read_plain(&self.claims.join(format!("{name}.held"))) else {
-            return BTreeSet::new();
+        // One never written holds none and says nothing. One that
+        // can't be read holds none either, and says so: the link that
+        // opens on it judges again nothing the last one held back.
+        let read = match read_plain(&self.claims.join(format!("{name}.held"))) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return BTreeSet::new(),
+            Err(error) => Err(error.to_string()),
+            Ok(text) => serde_json::from_slice::<BTreeSet<String>>(&text)
+                .map_err(|error| format!("it is no list of ids: {error}")),
         };
-        serde_json::from_slice::<BTreeSet<String>>(&text)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|id| sent_since(id, since))
-            .collect()
+        match read {
+            Ok(ids) => (ids.into_iter())
+                .filter(|id| sent_since(id, since))
+                .collect(),
+            Err(why) => {
+                said!(
+                    "the record of what was held back from {name} can't be read, so it is \
+                     taken as empty and none of it is judged again: {why}"
+                );
+                BTreeSet::new()
+            }
+        }
     }
 
     fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()> {

@@ -1382,14 +1382,61 @@ The lines are:
    never that no person works there;
    a word that comes back between keeps is said at the keep, each
    line going whole from the word on.
-   What the last link kept reaches back an hour, so the first link
-   of a build with this rule carries the last hour's and none
-   older. The machine a person works at
-   keeps it as any word of that worker's and sends it on where it
-   can be used, to the room its peer lives on among them where
-   that room's `Have` didn't name it, since it can't know the
-   rooms' own link carried it: that room keeps the one copy it
-   has, whichever came first, and says nothing of the other. A
+   Where its hello already said it made this machine, that
+   judging comes with its `Have`, before the catch-up sends what
+   the last link kept, so the log's count is of what it kept that
+   the `Have` didn't name.
+   What the last link kept reaches back an hour, and a link
+   reaches back ten minutes before the last word the last one
+   heard, so a line held back longer than the hour before its
+   link ended is in neither: on 7 December 2026 rooms held their
+   own lines back for hours from the machine that made them, and
+   what was older than the hour reached it by no link after. So
+   a machine that comes to send the one that made it each line
+   reads back, once a link, behind its next catch-up, what its
+   own sessions said before the link's reach, a day at most, and
+   sends each that the other end's `Have` didn't name, saying in
+   its log `HERE read back N of its own sessions' lines from
+   before this link's reach, a day back at most, and sent MAKER
+   the M of them it isn't known to hold`, and how many messages
+   of that time couldn't be read and are left out, where any. It
+   reads back only for an end it reads as its maker for itself,
+   as it weighs a take: by the record laid as this machine was
+   made, over a link a pinned key proved, never by that end's
+   word, which any end let in can say; of one that said so and
+   isn't read so the log says `HERE reads back none of its own
+   sessions' lines for MAKER, which says it made this machine:`
+   with why. A `Have` names what its end holds within its own
+   reach and no older, so most of a first reading is held there
+   already, and kept there once. A line written is no line
+   arrived, so the reading is marked as sent only once two
+   keeps have passed it, at a keep at which the other end was
+   heard since the keep before, a frame of its taken between
+   the two: the mark, kept beside what is held back, is the last
+   word heard, the log says `HERE marks MAKER as sent each line
+   its own sessions said until the last word it heard: the link
+   after this reads back no further`, and each keep after moves
+   it while this machine sends that one each line. The next
+   link's reading starts at the mark, so a day is read once and
+   never at each redial, but for a link that ends before its
+   mark, whose reading the next sends again. A mark that can't
+   be kept is said once a link, and the next link reads from the
+   one before. A machine never linked is marked as its first
+   link is let in, so no link with it reads back past that one,
+   which reaches back to nothing; and one a person works at that
+   made nobody here is sent what a link holds and no more. A
+   record of what was held back that can't be read is said, as
+   `the record of what was held back from MACHINE can't be read,
+   so it is taken as empty and none of it is judged again:` with
+   why. The machine a
+   person works at
+   keeps each such word as any of that worker's and sends it on
+   where it can be used, to the room its peer lives on among them
+   where that room's `Have` didn't name it, since it can't know
+   the rooms' own link carried it: that room keeps the one copy it
+   has, whichever came first, and says nothing of the other. One
+   read back so reaches a session it never reached up to a day
+   late, and wakes it there as any line does. A
    word this machine keeps marked as heard over a link is never
    sent so, being its sender's; one it kept unmarked, as a machine
    that declares no worker keeps what another such says, is sent
