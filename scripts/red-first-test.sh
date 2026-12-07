@@ -2350,9 +2350,9 @@ mkdir "${work}/bin-held"
 cat > "${work}/bin-held/git" << EOF
 #!${BASH}
 if [[ " \$* " == *" ls-tree --name-only "* ]]; then
-  echo asked >> "${work}/asked-held"
-  asked=\$(wc -l < "${work}/asked-held")
-  if ((asked == FAIL_AT)); then
+  kind=\$("${real_git}" cat-file -t "\$3")
+  if [[ \${kind} == "\${FAIL_OF}" && ! -e "${work}/asked-held" ]]; then
+    : > "${work}/asked-held"
     echo "fatal: the objects can't be read" >&2
     exit 128
   fi
@@ -2360,12 +2360,38 @@ fi
 exec "${real_git}" "\$@"
 EOF
 chmod +x "${work}/bin-held/git"
-FAIL_AT=1 PATH="${work}/bin-held:${PATH}" expect 2 main cases-renamed \
+# The two are told apart by what is asked of: a commit is the
+# head's, a tree is main's code, and the stand-in fails the first
+# asked of the one kind and no other, so a script that read either
+# failure as no such file would go on to a verdict.
+FAIL_OF=commit PATH="${work}/bin-held:${PATH}" expect 2 main cases-renamed \
   "git couldn't say whether" \
   "a git that fails saying whether the head holds a file judges nothing"
 rm -f "${work}/asked-held"
-FAIL_AT=2 PATH="${work}/bin-held:${PATH}" expect 2 main cases-renamed \
+FAIL_OF=tree PATH="${work}/bin-held:${PATH}" expect 2 main cases-renamed \
   "git couldn't say whether" \
   "nor one that fails saying whether main's code does"
+rm -f "${work}/asked-held"
+
+# It is git's own list that is set aside, not names written out
+# here: a name a later git lists is set aside as well. The stand-in
+# lists one more and fails wherever it is still held.
+mkdir "${work}/bin-later"
+cat > "${work}/bin-later/git" << EOF
+#!${BASH}
+if [[ "\$*" == "rev-parse --local-env-vars" ]]; then
+  "${real_git}" "\$@"
+  echo GIT_A_LATER_NAME
+  exit
+fi
+if [[ -n \${GIT_A_LATER_NAME:-} ]]; then
+  echo "fatal: a later name is held" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-later/git"
+GIT_A_LATER_NAME=held PATH="${work}/bin-later:${PATH}" expect 0 main red "red: holds" \
+  "a name a later git lists as a repository's own is set aside too"
 
 exit "${failed}"
