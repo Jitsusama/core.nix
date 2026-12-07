@@ -16,7 +16,7 @@ mod words;
 
 pub(crate) use words::unseen;
 pub use words::{
-    cut, drawn, hanging, hung, one_line, paragraph, shortened, spaced, typed, wrapped,
+    cut, drawn, hanging, hung, json_escaped, one_line, paragraph, shortened, spaced, typed, wrapped,
 };
 
 /// Whether `words` hold anything the kit keeps from the terminal, so a

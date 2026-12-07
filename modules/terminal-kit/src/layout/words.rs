@@ -12,6 +12,7 @@
 //! with several lines to say sets each apart.
 
 use std::borrow::Cow;
+use std::fmt::Write as _;
 
 use unicode_width::UnicodeWidthChar;
 
@@ -161,6 +162,34 @@ fn kept(words: &str, instead: impl Fn(char) -> Option<char>) -> Cow<'_, str> {
             .filter_map(|c| if unseen(c) { instead(c) } else { Some(c) })
             .collect(),
     )
+}
+
+/// JSON as serde wrote it, with each character the kit keeps from a
+/// terminal written as its JSON escape, which a parser reads as the same
+/// string. JSON's own escapes stop at U+001F, so the one-character CSI
+/// (U+009B), DEL or a mark that turns a run of text about, in a name from
+/// outside, would reach a terminal as it came when JSON is asked for
+/// there, as an agent asks. Only a string holds one: what lays JSON out
+/// is spaces and line breaks, which are left, as is all of ASCII but
+/// DEL, so it's for JSON a writer has already escaped and nothing else.
+pub fn json_escaped(written: &str) -> Cow<'_, str> {
+    let escaped = |c: char| c == '\u{7f}' || (!c.is_ascii() && unseen(c));
+    if !written.chars().any(escaped) {
+        return Cow::Borrowed(written);
+    }
+    let mut out = String::with_capacity(written.len() + 16);
+    let mut units = [0u16; 2];
+    for c in written.chars() {
+        if escaped(c) {
+            for unit in c.encode_utf16(&mut units) {
+                // Writing to a String can't fail.
+                let _ = write!(out, "\\u{unit:04x}");
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    Cow::Owned(out)
 }
 
 /// A name cut to `room` cells at a whole word, ending in an ellipsis, and
