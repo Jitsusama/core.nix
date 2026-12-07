@@ -31922,6 +31922,44 @@ mod tests {
         );
     }
 
+    // A worker's README of a quest kept home that differs from this
+    // end's only in sessions, and keeps the mark, is merged as one of
+    // a quest that keeps nothing home is: what the merge makes says
+    // the mark, so no copy goes beside and nothing is said of a mark.
+    #[test]
+    fn a_workers_readme_merged_by_session_that_keeps_the_home_mark_is_merged() {
+        for worker in ["kestrel", "tern"] {
+            let front = |sessions: &[String]| {
+                let sessions = sessions.concat();
+                format!("---\nid: {QUEST}\ndocuments: home\nsessions:\n{sessions}---\n# A Quest\n")
+            };
+            let old = session_of("old", "skiff");
+            let (skiff, far_machine, mut near, mut far) =
+                lent_marked_to(worker, &front(std::slice::from_ref(&old)));
+            let before = crate::lines::said().len();
+            skiff.write(
+                "README.md",
+                &front(&[old.clone(), session_of("here", "skiff")]),
+            );
+            far_machine.write("README.md", &front(&[old, session_of("room", worker)]));
+            talked_out(&mut near, &mut far);
+            let read = skiff.read("README.md").expect("a README");
+            assert!(
+                ["id: old", "id: here", "id: room", "documents: home"]
+                    .iter()
+                    .all(|held| read.contains(held)),
+                "each machine's sessions stand, and the mark, the worker {worker}: {read}"
+            );
+            assert_eq!(
+                skiff.read(&theirs_beside("README.md", worker)),
+                None,
+                "with no copy beside"
+            );
+            let said = said_since(before, "without the mark that keeps its documents home");
+            assert!(said.is_empty(), "and nothing said of a mark: {said:?}");
+        }
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
