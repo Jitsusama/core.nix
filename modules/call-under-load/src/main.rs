@@ -17,8 +17,10 @@
 //!
 //! It keeps out of Joel's calls: it asks `a-call-is-on --here`, which hears
 //! a call on this machine by its microphone, before it starts and every five seconds after,
-//! and the calendar, keeping ten minutes clear of any meeting there. A run
-//! stopped or skipped writes nothing.
+//! and the calendar, keeping ten minutes clear of any meeting there. It
+//! keeps off while Joel is at the keys too, since its Chromiums load his
+//! apps' own slice, unless no hour has been measured in four (src/gate.rs
+//! says how). A run stopped or skipped writes nothing.
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -90,9 +92,12 @@ fn help() -> Help {
             Help::new("run", "the hour's test call, as its timer runs it")
                 .example(
                     "call-under-load run",
-                    "measures the hour, unless Joel is in a call",
+                    "measures the hour, unless Joel is in a call or at the keys",
                 )
-                .exit(Exit::Done, "measured, or skipped for a call or a meeting")
+                .exit(
+                    Exit::Done,
+                    "measured, or skipped for a call, a meeting or Joel at the keys",
+                )
                 .exit(
                     Exit::Unavailable,
                     "Chromium, the calendar or the call check isn't there",
@@ -451,6 +456,15 @@ fn run(context: &Context) -> Result<(), Failure> {
                     .try_this("a-call-is-on --here"),
             );
         }
+    }
+    // swayidle-away's mark, where its module keeps it.
+    let there = runtime.join("someone-at-the-machine");
+    // rhythm's minutes unread say nothing of him, so the mark alone tells.
+    let seen = fs::read_to_string(state().join("rhythm/seen")).unwrap_or_default();
+    // An hour unread is none measured, so the call runs for it.
+    let last = fs::read_to_string(folder().join("hour.json")).unwrap_or_default();
+    if let Some(why) = gate::at_the_keys(&there, &seen, &last, seconds_now()) {
+        return skip(why);
     }
     let socket = runtime.join("daemons/google.sock");
     let calendar = gate::ask(&socket).and_then(|answer| gate::calendar(&answer));
