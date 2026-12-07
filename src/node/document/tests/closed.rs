@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::{Documents, kept_home, shape_of};
+use super::super::{Documents, kept_home, readme_says_home, shape_of};
 use super::{HOVERS, KESTRL, PLAN, asked, found, hovering, kept, minted, write};
 use crate::node::hyphae::Hyphae;
 use crate::wire::{Document, Kept};
@@ -97,6 +97,31 @@ fn a_home_mark_below_its_key_is_read_from_the_next_line_alone() {
             "a quest opening {front:?} says no word for its documents"
         );
     }
+}
+
+// A worker's README is weighed against the mark this machine's README
+// holds on its disk. A store that can't be read now says neither that
+// the mark is there nor that it isn't, so the reading fails, and the
+// worker's README isn't taken on it; a store that isn't there holds
+// no README, and no mark to take off.
+#[test]
+fn a_store_that_cant_be_read_says_nothing_of_the_mark_on_its_disk() {
+    let (dir, _documents) = kept("---\ndocuments: home\n---\n", HOVERS);
+    let store = dir.path();
+    assert!(
+        readme_says_home(store, KESTRL).is_ok(),
+        "a README in a store that reads is read"
+    );
+    assert!(
+        readme_says_home(&store.join("no-store"), KESTRL).is_ok(),
+        "a store that isn't there holds no mark, and is no error"
+    );
+    // A plain file where the store should be can't be read as one.
+    write(store, "a-file", "no store");
+    assert!(
+        readme_says_home(&store.join("a-file"), KESTRL).is_err(),
+        "a store that can't be read is its error"
+    );
 }
 
 // A link answers a quest's record to an end that reaches the quest only
