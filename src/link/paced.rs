@@ -7,7 +7,12 @@
 //! than every ten minutes, since nothing on a worker acts on a far `at`:
 //! there it only dates and orders the node's records and health's count
 //! of presences left saying they run, which no launcher reads and which
-//! ten minutes' lag leaves true enough.
+//! ten minutes' lag leaves true enough. So does a worker's link to a
+//! sibling it links, and to either what a session's step, what it
+//! waits on and what only a launcher reads say is unread as its `at`
+//! is ([`WORKER_UNREAD`]): on 7 December 2026 a room where nobody
+//! worked had 198 of its 460 presence files written whole in 24
+//! seconds, about 150 of them for a step, a clock and a usage alone.
 //!
 //! A presence is written each time anything in it moves, and most moves
 //! are of fields that tick as a session works. Each far reader of another
@@ -55,6 +60,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use tokio::time::{Duration, Instant};
 
+use super::interest::LAUNCHER;
 use crate::mesh;
 use crate::networks::kept::{self, Kept};
 
@@ -73,6 +79,22 @@ pub const WORKER_REFRESH: Duration = Duration::from_secs(10 * 60);
 
 /// The fields of a presence no far reader takes as news.
 const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
+
+/// The fields of a presence whose words nothing on a worker acts on,
+/// beside [`UNREAD`] and what only a launcher reads
+/// (`interest::LAUNCHER`): what a session does this moment. Whether
+/// it says each is read, so one a worker comes to be told whole goes
+/// on the pace. The harness's list of peers reads `stepDetail` to
+/// say how long a step has run, so there a step reads up to a span
+/// old.
+const WORKER_UNREAD: [&str; 2] = ["step", "stepDetail"];
+
+/// What a session waits on of its own, of which a worker's node reads
+/// only whether there is any, to tell no lane idle that waits: so
+/// that is what is read of it there. The last turn that node reads of
+/// a far session's usage moves as `state` and `busy` do, which go on
+/// the pace with the latest of the rest.
+const WAITS: &str = "waits";
 
 /// The fields of a presence a far end routes messages by.
 const ROUTED: [&str; 3] = ["addresses", "groups", "stops"];
@@ -226,15 +248,27 @@ impl Going {
 }
 
 /// What of a presence's `body` far readers read: all but its unread
-/// fields, and of its usage only what the launcher's lists show.
+/// fields, and of its usage only what the launcher's lists show. Where
+/// the far end is told as a `worker` is, what its step and what only
+/// a launcher reads say is unread too, and of what it waits on only
+/// whether there is any.
 #[must_use]
-pub fn read(body: &Value) -> Value {
+pub fn read(body: &Value, worker: bool) -> Value {
     let mut read = body.clone();
     if let Some(fields) = read.as_object_mut() {
         for name in UNREAD {
             fields.remove(name);
         }
-        if let Some(usage) = fields.get_mut("usage") {
+        if worker {
+            for name in WORKER_UNREAD.iter().chain(&LAUNCHER) {
+                if let Some(said) = fields.get_mut(*name) {
+                    *said = Value::Null;
+                }
+            }
+            if let Some(waits) = fields.get_mut(WAITS) {
+                *waits = Value::Bool(waits.as_array().is_some_and(|waits| !waits.is_empty()));
+            }
+        } else if let Some(usage) = fields.get_mut("usage") {
             let shown = kept::pruned(usage, usage_read());
             *usage = shown;
         }
@@ -274,22 +308,27 @@ pub struct Pacing {
     sent: BTreeMap<String, Instant>,
     /// When each session held back may go.
     held: BTreeMap<String, Instant>,
-    /// The body each session's read was last judged from, and that read.
-    reads: BTreeMap<String, (Arc<Value>, Arc<Value>)>,
+    /// The body each session's read was last judged from, that read,
+    /// and whether it was judged as a worker reads.
+    reads: BTreeMap<String, (Arc<Value>, Arc<Value>, bool)>,
 }
 
 impl Pacing {
-    /// What far ends read of `session`'s `body`: the read last judged
-    /// while the body is the same one, else judged again.
-    pub fn read(&mut self, session: &str, body: &Arc<Value>) -> Arc<Value> {
+    /// What far ends read of `session`'s `body`, an end told as a
+    /// `worker` is reading less ([`read`]): the read last judged while
+    /// the body is the same one and the end told the same, else judged
+    /// again.
+    pub fn read(&mut self, session: &str, body: &Arc<Value>, worker: bool) -> Arc<Value> {
         #[cfg(test)]
         super::built::one("judged");
         match self.reads.get(session) {
-            Some((last, read)) if Arc::ptr_eq(last, body) => Arc::clone(read),
+            Some((last, read, as_worker)) if Arc::ptr_eq(last, body) && *as_worker == worker => {
+                Arc::clone(read)
+            }
             _ => {
-                let read = Arc::new(read(body));
-                self.reads
-                    .insert(session.to_owned(), (Arc::clone(body), Arc::clone(&read)));
+                let read = Arc::new(read(body, worker));
+                let judged = (Arc::clone(body), Arc::clone(&read), worker);
+                self.reads.insert(session.to_owned(), judged);
                 read
             }
         }
@@ -384,8 +423,8 @@ mod tests {
             "usage": {"turns": {"today": 4}},
         });
 
-        assert_eq!(read(&before), read(&ticked));
-        assert_ne!(read(&before), read(&turned));
+        assert_eq!(read(&before, false), read(&ticked, false));
+        assert_ne!(read(&before, false), read(&turned, false));
     }
 
     #[test]
@@ -410,7 +449,7 @@ mod tests {
         // judged.
         let mut pacing = Pacing::default();
         let mut said = |body: &Arc<Value>, leases: Vec<Value>| {
-            let read = pacing.read("16V6F4", body);
+            let read = pacing.read("16V6F4", body, false);
             Said::of(Arc::clone(body), read, leases, None, None)
         };
         let first = Arc::new(json!({"session": "16V6F4", "at": "18:00:00", "step": "a"}));
@@ -447,7 +486,7 @@ mod tests {
         let mut pacing = Pacing::default();
         let mut said = |step: &str, at: &str, leases: Vec<Value>| {
             let body = Arc::new(json!({"session": "16V6F4", "at": at, "step": step}));
-            let read = pacing.read("16V6F4", &body);
+            let read = pacing.read("16V6F4", &body, false);
             Said::of(body, read, leases, None, None)
         };
         let lease = || vec![json!({"kind": "change"})];
@@ -474,7 +513,7 @@ mod tests {
         let mut pacing = Pacing::default();
         let mut said = |step: &str, at: &str, held: Option<&str>| {
             let body = Arc::new(json!({"session": "16V6F4", "at": at, "step": step}));
-            let read = pacing.read("16V6F4", &body);
+            let read = pacing.read("16V6F4", &body, false);
             let leases = vec![json!({"kind": "change"})];
             Said::of(body, read, leases, held.map(str::to_owned), None)
         };
@@ -495,7 +534,7 @@ mod tests {
         let mut pacing = Pacing::default();
         let mut said = |body: Value| {
             let body = Arc::new(body);
-            let read = pacing.read("16V6F4", &body);
+            let read = pacing.read("16V6F4", &body, false);
             Said::of(body, read, vec![], None, None)
         };
         let sent = said(json!({"session": "16V6F4", "fence": "fence", "quest": "tern"}));

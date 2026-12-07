@@ -1553,7 +1553,14 @@ The lines are:
    what the launcher's lists show), at most once every 60 seconds, so
    a far `at` lags by about a minute at most. To a worker, which acts
    on none of them, such a change goes at most once every 10 minutes,
-   so there a far `at` lags by about ten minutes at most. A change held
+   so there a far `at` lags by about ten minutes at most. So it goes
+   from a worker to a sibling it links. To either, none reads what a
+   session's `step` or `stepDetail` says, what only a launcher reads
+   (`trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
+   `repo`, `paused`, `strip`), or more of its `waits` than whether it
+   holds any: a change of those alone goes at most once every 10
+   minutes too, and the latest of them goes with whatever else moves
+   sooner. A change held
    back goes as its body then reads, once its time comes, and before
    the session is said to have ended; one a far end reads goes on its
    own pace though a refresh is held. An older end sent a presence

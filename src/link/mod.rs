@@ -11128,7 +11128,11 @@ impl<S: Store> End<S> {
                 .as_deref()
                 .and_then(|held| self.starters.of(held))
                 .map(str::to_owned);
-            let read = self.pacing.read(&session, &body);
+            // An end told as a worker is, or a session told as who it
+            // is alone, reads no step, and ticks as to a worker, which
+            // acts on no far `at`.
+            let lightly = light || self.sends_to_a_worker();
+            let read = self.pacing.read(&session, &body, lightly);
             let leases = if stub || light {
                 Vec::new()
             } else {
@@ -11146,13 +11150,7 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                // One told as who it is alone ticks as to a worker,
-                // which acts on no far `at`.
-                going
-                    if !self
-                        .pacing
-                        .allows(&session, now, going.after(self.worker || light)) =>
-                {
+                going if !self.pacing.allows(&session, now, going.after(lightly)) => {
                     continue;
                 }
                 _ => {}
