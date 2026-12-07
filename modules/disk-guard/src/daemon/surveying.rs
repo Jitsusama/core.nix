@@ -760,7 +760,7 @@ impl Guard {
                 }
                 // What they kept is garbage now, which no listing holds.
                 Some(Action::Expire { .. }) if *outcome == Outcome::Reclaimed => {
-                    self.relist_for_expired();
+                    self.relist.expired(self.listing_out.is_some());
                 }
                 // The listing's other batches would meet the same, so the
                 // store is listed again, a listing under way being new
@@ -783,7 +783,7 @@ impl Guard {
                 }
                 Some(Action::Collect { .. }) if stale(outcome) => {
                     self.stale_listing = true;
-                    self.relist_for_stale();
+                    self.relist.stale(self.listing_out.is_some());
                 }
                 _ => {}
             }
