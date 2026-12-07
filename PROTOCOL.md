@@ -10158,7 +10158,15 @@ does it have nix root the build
 the link names as `links/mycelium.before`, and the build taken as
 `links/mycelium.taken`, since nix collects
 a build nothing roots, so a build refused moves neither; where the
-link then can't be pointed, both are put back as they were. Where
+link then can't be pointed, both are put back as they were, the root of
+the build taken first and the other only once that is back, so a build
+the node runs that a root held stays held throughout. Where one can't be
+put back the log says which, and how it is left: `mycelium: ROOT isn't
+put back as it was before a take that wasn't made`, then of
+`links/mycelium.taken`, `so it and BEFORE stand as that take left them
+until one that is made moves them`, and of `links/mycelium.before`, `and
+stands as that take left it until one that is made moves it; TAKEN is
+back as it was`. Where
 nix can't root the build the link names, and `links/mycelium.taken`
 names that build, the take is refused, since that root is the one
 about to move and the build the node runs would be held by nothing.
@@ -10177,7 +10185,8 @@ minutes a silent link is kept, it leaves the empty file
 `links/mycelium.onward`, a link to the path, where the take asked for
 the build to go onward, and removes what stands there where it didn't.
 Then it points the link at the path, by a sibling link moved over it,
-taking the word away again where that or the record before it can't be
+taking away again the word and whatever else it laid where that or the
+record before it can't be
 written,
 answers `restarting` and stops as its service manager's stop does.
 What starts the node must start it again however it ended. While
@@ -10228,7 +10237,14 @@ build it pointed back from, for the node it starts next to say as
 is the word of no trial from then: the script takes it away as it
 points back, and a node that starts with no build on trial takes away
 whatever stands there, as one from before the word leaves it and a
-hand going back may, saying in its log where it can't. A node started
+hand going back may, saying in its log what it took away and what that
+named, `mycelium: FILE, left with no build on trial and naming WHAT, is
+taken away`, `WHAT` a build's path or `no build`. Where it can't, its
+log says that, and that no build of mycelium is taken there until a hand
+takes it away, since each take clears the word before it lays its own.
+Only a `links/mycelium.was` that isn't there says no build is on trial:
+beside one that stands and can't be read, the word is left. A node
+started
 without that variable
 counts its own start, and one that finds a start counted points the
 link back and ends badly, to be started on the build before. There
@@ -10657,13 +10673,16 @@ anything else is decided of it, where the refusal ends `; nothing held
 the build before it was fetched`; and when nix holds the build against
 its collection, just before the link is pointed, where it ends `;
 nothing held the build before nix was asked to keep it` and nix's roots
-are put back as they were. Either leaves the link as it was and nothing
+are put back as they were, or the log says which couldn't be, as of a
+take whose link can't be pointed. Either leaves the link as it was and
+nothing
 held for the build, and says only that the read before held nothing,
 which is so of a mark that can't be looked at as of one laid. A mark
 laid after the last read holds the next take and not this one, and the
 node's log says so as it restarts: `mycelium: took PATH, and restarts on
 it, though MARK stands, and keeps this room on the build it runs until
-one is asked of it by name; the last read of the mark found none, so
+one is asked of it by name; the read before the link was pointed found
+none, so
 that holds the next build passed on and not this one`. A mark that is no
 file, or that can't be looked at, holds as it does for the other, and is
 said there in its own words. Two builds passed on are answered and not

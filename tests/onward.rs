@@ -41,8 +41,10 @@ fn bounded(pid: rustix::process::Pid) -> (mpsc::Sender<()>, Arc<AtomicBool>) {
     let fired = Arc::clone(&killed);
     std::thread::spawn(move || {
         if waited.recv_timeout(PATIENCE) == Err(mpsc::RecvTimeoutError::Timeout) {
-            fired.store(true, Ordering::SeqCst);
-            let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+            // Said only of a kill that was taken: a node that ended by
+            // itself as the wait ran out was killed by nothing here.
+            let sent = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+            fired.store(sent.is_ok(), Ordering::SeqCst);
         }
     });
     (done, killed)

@@ -163,9 +163,9 @@ const UNASKED: &str =
 /// ([`alone`]), or its take asked for no passing ([`UNASKED`]), or
 /// something stood where its word would that didn't name it
 /// (`stray`, which says what: [`super::pointed::Was::stray`]), so the
-/// take is read as asking none. The mark is read now, as the proof ends: one laid while the build was
-/// on trial is the reason said, and holds a build whatever its take
-/// asked.
+/// take is read as asking none. The mark is read now, as the proof
+/// ends: one laid while the build was on trial is the reason said, and
+/// holds a build whatever its take asked.
 ///
 /// A proof told its node of itself, and the node passed the build on,
 /// so one room's take went on to every room in its reach, whoever asked
