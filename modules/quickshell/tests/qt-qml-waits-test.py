@@ -130,16 +130,17 @@ def shown(
     return lines + (module(root, BUILTIN) if language else "")
 
 
-def tool(root: Path, lines: str, name: str = SHOWN) -> str:
+def tool(root: Path, lines: str, name: str = SHOWN, folder: str = "") -> str:
     """Move a module, Shown unless named, from among Qt's modules to beside a tool.
 
     A tool's own QML files are a module kept apart: its qmldir and type file are written
-    beside the tool, and its files are copied by a target of the tool's folder. The module's
-    lines of the graph are given as moved.
+    beside the tool, in a folder named for the module unless another is given, and its files
+    are copied by a target of the tool's folder. The module's lines of the graph are given as
+    moved.
     """
-    (root / "build" / "tools").mkdir()
-    (root / "build" / MODULES / name).rename(root / "build" / "tools" / name)
-    return lines.replace(f"{MODULES}/{name}/", f"tools/{name}/")
+    (root / "build" / "tools").mkdir(exist_ok=True)
+    (root / "build" / MODULES / name).rename(root / "build" / "tools" / (folder or name))
+    return lines.replace(f"{MODULES}/{name}/", f"tools/{folder or name}/")
 
 
 def ran(root: Path, monkeypatch: pytest.MonkeyPatch, order: str | None = None) -> int:
@@ -316,11 +317,42 @@ def test_a_file_is_held_to_the_things_of_its_own_module(tmp_path: Path, *, apart
 
 
 def test_a_tools_module_imported_by_its_name_is_followed(tmp_path: Path) -> None:
-    # Drawn is kept beside a tool, and its qmldir still names it Drawn, which is how an import
-    # would find it were its folder among those searched.
-    drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN)
+    # Drawn is kept beside a tool in a folder of another name, and its qmldir still names it
+    # Drawn, which is how an import would find it were its folder among those searched.
+    drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN, "sketch")
     unread, lacking = read(tmp_path, shown(tmp_path), drawn, step(tmp_path))
     assert (unread, lacking) == ([], DRAWN_THINGS), "a file importing a tool's module by name"
+
+
+def test_a_tools_module_is_not_found_by_its_folders_name(tmp_path: Path) -> None:
+    drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN, "Sketch")
+    main = f"import Sketch\n{PLAIN}"
+    unread, lacking = read(tmp_path, shown(tmp_path, main), drawn, step(tmp_path))
+    assert (unread, lacking) == ([], set()), "a file importing the name of a tool's folder"
+
+
+def test_a_tools_qmldir_naming_no_module_is_found_by_no_name(tmp_path: Path) -> None:
+    drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN)
+    (tmp_path / "build" / "tools" / DRAWN / "qmldir").write_text("module\n", "utf-8")
+    unread, lacking = read(tmp_path, shown(tmp_path), drawn, step(tmp_path))
+    assert (unread, lacking) == ([], set()), "a tool's qmldir whose module line names nothing"
+
+
+def test_a_tools_module_named_as_one_of_qts_is_refused(tmp_path: Path) -> None:
+    moved = tool(tmp_path, shown(tmp_path, PLAIN))
+    (tmp_path / "build" / TOOL / "qmldir").write_text(f"module {DRAWN}\n", "utf-8")
+    lines = [moved, module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN, qmldir=f"{TOOL}/qmldir")]
+    wanted = [f"{TOOL}/qmldir and {MODULES}/{DRAWN}/qmldir both name the module {DRAWN}"]
+    assert read(tmp_path, *lines) == (wanted, set()), "a tool's qmldir naming a module of Qt's"
+
+
+def test_two_tools_modules_of_one_name_are_refused(tmp_path: Path) -> None:
+    moved = tool(tmp_path, shown(tmp_path, PLAIN))
+    (tmp_path / "build" / TOOL / "qmldir").write_text(f"module {DRAWN}\n", "utf-8")
+    drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN, "sketch")
+    lines = [moved, drawn, step(tmp_path, ON_DRAWN, qmldir=f"{TOOL}/qmldir")]
+    wanted = [f"tools/sketch/qmldir and {TOOL}/qmldir both name the module {DRAWN}"]
+    assert read(tmp_path, *lines) == (wanted, set()), "two tools' qmldirs naming one module"
 
 
 def test_a_type_file_named_outside_the_build_is_refused_in_a_sentence(tmp_path: Path) -> None:
@@ -337,10 +369,14 @@ def test_a_type_file_named_outside_the_build_is_refused_in_a_sentence(tmp_path: 
 
 
 def test_a_file_is_held_to_each_qmldir_its_step_names(tmp_path: Path) -> None:
+    # The step waits for neither module's things, so reading only its first qmldir or only
+    # its last would each lose one module's.
     second = f"{tmp_path}/build/{MODULES}/{DRAWN}/qmldir"
-    lines = [shown(tmp_path, PLAIN), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN, second)]
+    compiled = step(tmp_path, "", second).replace(ON_SHOWN, "")
+    lines = [shown(tmp_path, PLAIN), module(tmp_path, DRAWN), compiled]
     wanted = ["Main.qml isn't among the QML files Drawn copies"]
-    assert read(tmp_path, *lines) == (wanted, set()), "a step naming a second module's qmldir"
+    held = SHOWN_THINGS | DRAWN_THINGS
+    assert read(tmp_path, *lines) == (wanted, held), "a step naming a second module's qmldir"
 
 
 def test_a_tool_whose_things_nothing_makes_is_refused(tmp_path: Path) -> None:

@@ -10,7 +10,8 @@
   target gathering them, takes nothing named after `|@` for a wait, reads ninja's line breaks
   and a space in a path, and refuses a graph in which it finds no module's type file or
   copied files, no step, a step of two files or naming no qmldir, a module or a tool with no
-  qmldir written, a type file named outside the build, a qmldir naming QML files no command
+  qmldir written, a type file named outside the build with no qmldir written beside it, a
+  module name two qmldirs give, a qmldir naming QML files no command
   found copies, a compiled file its own module's or tool's copy step doesn't name, a module
   read that nothing makes the type file or the QML files of, the language's and the step's
   own among them, a wait lacked in a folder of two modules or of none, a folder imported by

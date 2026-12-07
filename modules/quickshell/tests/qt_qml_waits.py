@@ -28,7 +28,8 @@ modules/quickshell/qtdeclarative-qml-compiled-after-what-it-imports.patch.
 A graph this can't read is refused as well, since one it found nothing in would otherwise pass
 as one in order: one with no step, a step compiling other than one file or naming no qmldir, a
 compiled file its own module's copy step doesn't name, no module's type file or copied files
-found, a module with no qmldir written, a module imported that nothing found makes the type
+found, a module with no qmldir written, a module name two qmldirs give, since an import of it
+is followed to one alone, a module imported that nothing found makes the type
 file or the QML files of, the module of the language among those, a wait lacked in a folder
 holding other than one module, a qmldir naming QML files no command found copies, a file
 importing a folder by its path, its own folder aside while every file in it is its own
@@ -184,18 +185,25 @@ def where(module: str) -> str:
     return module if module.endswith("/qmldir") else f"{MODULES}{module.replace('.', '/')}/qmldir"
 
 
-def apart(build: Path, things: Things) -> dict[str, str]:
+def apart(build: Path, things: Things) -> tuple[dict[str, str], list[str]]:
     """Give each module kept apart from Qt's modules by the name its qmldir gives it.
 
     An import names a module by that name wherever its qmldir is kept, so should one find a
     tool's module it is followed there, and not passed by as a module this tree doesn't build.
+    A name two qmldirs give is said, one of Qt's own modules among them, since an import of it
+    followed to either would leave the other's things unasked for.
     """
-    found = {}
+    found: dict[str, str] = {}
+    unread = []
     for module in sorted({module for module, _ in things if module.endswith("/qmldir")}):
-        if (build / module).exists():
-            said = [line.split() for line in text(build / module).splitlines()]
-            found.update({line[1]: module for line in said if line[:1] == ["module"] and line[1:]})
-    return found
+        said = text(build / module).split("\n") if (build / module).exists() else []
+        lines = [words for words in map(str.split, said) if words[:1] == ["module"] and words[1:]]
+        for name in [words[1] for words in lines[:1]]:
+            other = where(name) if (build / where(name)).exists() else found.get(name)
+            if other:
+                unread.append(f"{module} and {other} both name the module {name}")
+            found[name] = module
+    return found, unread
 
 
 def named(source: Path) -> list[str]:
@@ -295,7 +303,7 @@ def strays(steps: list[Step], files: dict[str, set[str]]) -> list[str]:
 
 
 def imported(
-    build: Path, first: Iterable[str], files: dict[str, list[str]], kept: dict[str, str]
+    build: Path, first: Iterable[str], files: dict[str, list[str]], tools: dict[str, str]
 ) -> set[str]:
     """Give each of the modules named first that this tree holds, and each module those bring.
 
@@ -306,7 +314,7 @@ def imported(
     seen: set[str] = set()
     while names:
         name = names.pop()
-        name = kept.get(name, name)
+        name = tools.get(name, name)
         qmldir = build / where(name)
         if name in seen or not qmldir.exists():
             continue
@@ -390,9 +398,10 @@ def unwaited(build: Path) -> tuple[list[str], list[str], dict[tuple[str, str], l
     holders = owners(before)
     own = kept(before, things)
     odd, steps = compiles(before)
+    tools, clashes = apart(build, things)
     unread = [*odd, *unfound(build, things, own), *strays(steps, own), *beside(build, own.values())]
+    unread += clashes
     files = written(build, own)
-    tools = apart(build, things)
     done = settled(before, things)
     lacking = defaultdict(list)
     for output, source, qmldirs in steps:
