@@ -56,6 +56,7 @@ def test_the_ways_in_are_pictured(desktop: Desktop) -> None:
     step("2-portal-row", lambda: portal_row(desktop))
     step("6-finder", lambda: finder(desktop))
     step("3-alt-n", lambda: alt_n(desktop))
+    step("7-for-you", lambda: for_you(desktop))
     step("2-portal-needs", lambda: portal_to_what_needs_him(desktop))
     said(f"niri's windows at the end: {desktop.as_account('niri msg --json windows')}")
 
@@ -251,6 +252,30 @@ def alt_n(desktop: Desktop) -> None:
     said(f"the window focused after Alt+n: {focused}")
     desktop.as_account("niri msg action close-window")
     time.sleep(3)
+
+
+def for_you(desktop: Desktop) -> None:
+    """(7) For You while a cell asks: Now's row for it, the place, then d and u on a row."""
+    machine = desktop.machine
+    machine.send_key("meta_l-o")
+    desktop.in_now("For You")
+    shot(desktop, "7-now-opens-on-for-you-while-a-cell-asks")
+    said(f"Now shows: {json.dumps(desktop.showing())[:1500]}")
+    desktop.step_in()
+    desktop.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
+    time.sleep(3)
+    shot(desktop, "7-for-you-while-a-cell-asks")
+    said(f"For You shows: {json.dumps(desktop.showing())[:2500]}")
+    desktop.normal()
+    machine.send_chars("d")
+    time.sleep(3)
+    shot(desktop, "7-for-you-after-d-on-its-first-row")
+    said(f"after d, For You shows: {json.dumps(desktop.showing())[:2500]}")
+    machine.send_chars("u")
+    time.sleep(3)
+    shot(desktop, "7-for-you-after-u")
+    said(f"after u, For You shows: {json.dumps(desktop.showing())[:2500]}")
+    desktop.close_launcher()
 
 
 def portal_to_what_needs_him(desktop: Desktop) -> None:
