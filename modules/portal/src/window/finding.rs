@@ -5,7 +5,6 @@
 use std::io::{self, Write};
 use std::time::Instant;
 
-use alacritty_terminal::grid::Scroll;
 use crossterm::event::{Event, KeyCode, KeyEventKind};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
@@ -15,7 +14,7 @@ use crate::cell::Joined;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Choice, Shows};
 use crate::frame::{Caret, Frame};
-use crate::modes::{Mode, Step};
+use crate::modes::{Mode, Move, Step};
 use crate::reach::{Answered, Asked};
 
 /// What a window holds while its finder floats.
@@ -196,7 +195,7 @@ impl<Out: Write> Window<Out> {
         self.finding = Finding::default();
         if cell.address == self.cell.address {
             // Back at its newest, as every way back to the cell is.
-            self.joined.scroll(Scroll::Bottom);
+            self.joined.scroll(Move::Bottom);
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }

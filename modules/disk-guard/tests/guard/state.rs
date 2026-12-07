@@ -217,8 +217,95 @@ fn a_path_is_kept_as_its_text_and_one_that_isnt_utf8_to_the_byte() {
         assert_eq!(text(&odd), kept, "{odd:?} wasn't kept as expected");
         assert_eq!(path(kept), odd, "{kept:?} didn't read back to the byte");
     }
-    // Only a hand leaves a `%` no two hex digits follow.
-    assert_eq!(path("\0/a%zz/b%4"), Path::new("/a%zz/b%4"));
+}
+
+/// Every string of up to `most` of `letters`.
+fn strings<T: Copy>(letters: &[T], most: usize) -> Vec<Vec<T>> {
+    let mut all = vec![Vec::new()];
+    let mut last = all.clone();
+    for _ in 0..most {
+        last = last
+            .iter()
+            .flat_map(|string| {
+                letters.iter().map(move |letter| {
+                    let mut longer = string.clone();
+                    longer.push(*letter);
+                    longer
+                })
+            })
+            .collect();
+        all.extend(last.iter().cloned());
+    }
+    all
+}
+
+// Four cases by hand held the round trip. Every short path over the
+// bytes that matter reads back to the byte, and no two share a text, so
+// a map by path keeps each of its keys.
+#[test]
+fn every_short_path_reads_back_to_the_byte_and_shares_its_text_with_none() {
+    use disk_guard::state::paths::{path, text};
+    let paths = strings(&[b'a', b'%', b'2', b'5', b'E', 0xe9, 0xc3, 0xa9], 4);
+    let mut texts = std::collections::BTreeSet::new();
+    for bytes in &paths {
+        let odd = crate::odd(bytes);
+        let kept = text(&odd);
+        assert_eq!(path(&kept), odd, "{kept:?} didn't read back to the byte");
+        texts.insert(kept);
+    }
+    assert_eq!(texts.len(), paths.len(), "two paths were kept as one text");
+}
+
+// A text the guard never wrote, as only a hand could leave, read as the
+// path another text keeps: `\0a%e9` as `\0a%E9`, `\0abc` as `abc`, and
+// `\0a%+5b`, a sign taken for a digit, as a byte and a `b`. Two keys of
+// a map then read as one path, and the later took the earlier's place
+// with no word. Each is read as it stands now, a path naming nothing,
+// so every text reads as a path of its own.
+#[test]
+fn a_text_the_guard_never_wrote_is_read_as_no_other_texts_path() {
+    use disk_guard::state::paths::{path, text};
+    use std::path::Path;
+    for (unwritten, written) in [
+        ("\0a%e9", "\0a%E9"),
+        ("\0abc", "abc"),
+        ("\0a%+5b", "a\u{5}b"),
+        ("\0%C3%A9%FF", "\0\u{e9}%FF"),
+        ("\0/a%zz/b%4\u{e9}%E9", "\0/a%25zz/b%254\u{e9}%E9"),
+    ] {
+        assert_ne!(
+            path(unwritten),
+            path(written),
+            "{unwritten:?} was read as the path {written:?} keeps"
+        );
+        assert_eq!(path(unwritten), Path::new(unwritten));
+    }
+    let letters: Vec<char> = "\0%25E9a\u{e9}".chars().collect();
+    for letters in strings(&letters, 5) {
+        let kept: String = letters.into_iter().collect();
+        assert_eq!(
+            text(&path(&kept)),
+            kept,
+            "a text was read as a path another text keeps"
+        );
+    }
+}
+
+// A memory from before the guard said which guard it was, and a survey
+// from before a candidate said its checkout, name neither: read through
+// `paths::maybe` each needs its `default` said, where a plain `Option`
+// had it unsaid, or the file is refused as damaged and begun afresh.
+#[test]
+fn a_file_from_before_a_path_was_kept_in_it_is_still_read() {
+    use disk_guard::state::Owners;
+    let owners: Owners = serde_json::from_str(r#"{"boot":"b","spent":[]}"#)
+        .unwrap_or_else(|error| panic!("owners naming no guard were refused: {error}"));
+    assert_eq!(owners.guard, None);
+    let candidate = r#"{"path":"/t/target","class":"Target","idle":60.0,"size":5,
+        "occupied":false,"spent":false}"#;
+    let candidate: Candidate = serde_json::from_str(candidate)
+        .unwrap_or_else(|error| panic!("a candidate naming no checkout was refused: {error}"));
+    assert_eq!(candidate.checkout, None);
 }
 
 // One such path in the memory, a disk mounted by such a name or a tree

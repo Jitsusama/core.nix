@@ -15,6 +15,7 @@
   "SessionWindows.js"
   "TalkAttached.qml"
   "TalkCommands.qml"
+  "TalkHeld.js"
   "TalkLine.qml"
   "TalkLine.js"
   "TalkLineMark.qml"
