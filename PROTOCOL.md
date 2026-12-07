@@ -2140,6 +2140,10 @@ The lines are:
     says and nothing weighs; the answering end hands it to its node
     with the asking machine's name, for the node's own log
     ([One Document of a Quest](#one-document-of-a-quest)).
+    Where `document` is a view's word, `open`, the answer is the
+    quest's open view ([A Quest's Open View](#a-quests-open-view)),
+    which the other end answers of any quest its node holds, asking
+    no mark of what this end reaches.
     The other end answers where this end is its worker, or a
     machine its node made which its way in releases, as for a lend.
     A machine that declares itself a worker refuses it, as it does
@@ -12306,6 +12310,19 @@ quest: what it reads a stranger may be told. A hold is judged as its
 ask is taken and not again before the answer, since what it is
 answered then it could have asked a moment sooner.
 
+One ask names no document: `{"Hyphae": {"quest": id, "document":
+"open"}}`, a quest's open view ([A Quest's Open
+View](#a-quests-open-view)), asked with the word `open` whole, a
+quest and no `after`. It is asked by a session in a hold, as every
+read here is, so a strict hold is refused it; and so is a process in
+no hold, as a unit or a timer is, since nothing here yet tells one
+from a process that left a strict hold behind. A node that hangs from
+a machine asks that machine for a view, even of a quest its own
+index holds, since that machine holds the quest whole and knows who
+works on it; its refusal, or why it couldn't be asked, is said as
+what came of asking it, and what it answers is remembered as no
+quest read elsewhere.
+
 A record the index doesn't hold is refused as
 `this node's index holds no such quest`, the index's word and not the
 store's, which may hold one made since the last look or one the index
@@ -15918,6 +15935,100 @@ for it. An ask that finds none within ten seconds is told to ask
 again, and so is one whose read hasn't ended ten seconds after its
 turn came, so a store that stops answering holds four threads and no
 asker.
+
+#### A Quest's Open View
+
+A cell that has none of a quest's files can still ask what the quest
+leaves open (Joel, 6 December 2026: "a clean mechanism to grab these
+without having direct file access"). It asks as it asks for a
+document, with the word `open` where a document's name would stand:
+`{"Hypha": {"quest": "QEST-20261116-KESTRL", "document": "open"}}`.
+The word is no document's name, having no `.md` and no folder, and
+only the word whole and as written asks for the view: `Open`,
+`open.md`, `open/` and `plans/open` each name a document and are held
+to every term a document is. The answer is
+`{"Ok": {"Hypha": {"record", "document": {"Open": view}}}}`, the
+quest's record as ever and a view of these fields:
+
+- `summary`: the first paragraph under the README's `Summary`
+  heading, on one line and cut to 600 letters; null where it has
+  none.
+- `documents`: each document the record names but `JOURNEY.md`, as
+  `{"name", "stage", "items", "kept", "dropped"}`. `stage` is the
+  word its front matter says for `stage`, or null. `items` holds each
+  line that opens `- [ ]` outside a fenced block, as
+  `{"line", "heading", "text", "cut"}`: the line it stands on counted
+  from one, the heading it stands under cut to 160 letters, that
+  first line alone cut to 160 letters, and whether it was cut. No
+  line under an item is said. `kept` is null, or why nothing of the
+  document is said, as a document's own answer says it (`"Token"`,
+  `"Long"`). `dropped` counts the unticked items that aren't said.
+- `holders`: the sessions the answering node knows work on the
+  quest, at most 64, as `{"address", "machine", "state", "since",
+  "last_turn"}`: `state` is `busy`, `idle`, `ended` or
+  `unreachable`, `since` is since when it has stood so, and
+  `last_turn` is when its last turn ended where the node holds that.
+  Neither is when the session was last heard, which says nothing of
+  whether it works. A node knows the sessions of the machines it
+  hears, so the machine a room hangs from names more than a room.
+- `home`: whether the quest keeps its documents home.
+- `more`: whether more stood open than the answer says.
+
+Nothing else a document says is in a view. These bounds hold for
+every way one is asked (HBZALA, 7 December 2026):
+
+- Every document read is one the node's own record of the quest
+  names, opened inside the quest's folder and never through a link,
+  as a document asked for by name is. No name or path comes from the
+  ask.
+- A document whose name or text holds something shaped like a token
+  says no item and is `kept` as `"Token"`. An item whose line holds
+  such a shape is dropped whole and counted in `dropped`, a heading
+  that does is left unsaid, and a Summary that does is null, each
+  before any cut, so no cut leaves part of one. The shape is looked
+  for in the line as it was written and as it is said, on one line
+  with each mark that turns it taken out, so none hides a token
+  written around it.
+- A quest that keeps its documents home (`documents: home` in its
+  README's front matter) has none of them opened or named: its view
+  says `home`, its holders and nothing else, and the record beside
+  it lists no document. A quest whose open items
+  carry words not meant for every cell of the realm is marked so.
+- A view holds at most 96 KiB of items, each counted with its
+  heading. The document that reaches the bound counts its remaining
+  items in `dropped`, no document after it is read, and `more` is
+  true. It is true too where the quest holds more documents than its
+  record names, and where one the record names couldn't be read,
+  which fails no view.
+- The log says who asked for which quest's open view and how it was
+  answered, as it says a document asked for, and never a word of
+  what the view held.
+
+A view is answered of more quests than a document is, since it is
+the node's own bounded words and no file. Over a link, an end that
+may ask this machine for a quest at all is answered a view of any
+quest this machine's node holds, with no mark asked whether it
+reaches the quest ([A Link](#a-link)); every other ask keeps that
+reach. Since no mark was asked, the link lets only a view cross for
+a view's word, or why the quest has none: a node that answered one
+with a document's words, or with a record alone, has that refused at
+the link and never written to the end. The quest's record rides
+with its view, as it rides with a document, so such an end learns of
+any quest what a record says: its id, title, status, priority and
+parent, and the names and sizes of its documents. Of a quest kept
+home the record that rides with a view names no document, since a
+record that names them is answered only to an end the quest was
+given ([A Link](#a-link)). On a room's
+worker socket a view is asked by a session in a hold, as every read
+is, so a strict hold reads none ([The Worker
+Socket](#the-worker-socket)). What a session is handed is said as the
+answering machine's words, `read from MACHINE`, and never as its own
+quest's text.
+
+A node from before this view refuses the ask as a document its
+record doesn't name, or as a name no record lists, in those words.
+`mycelium hyphae show ID --open` prints a view, and with `-o json`
+the answer as the node gave it.
 
 ## A Held Session
 
