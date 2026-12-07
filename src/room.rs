@@ -81,7 +81,10 @@ pub struct Room {
     /// How many more of each kind of work its queue would start now.
     pub takes: Takes,
     /// The queue's limits the machine is at or past now, none when it is
-    /// under none, or unknown from a queue too old to say.
+    /// under none, or unknown from a queue too old to say. A limit this
+    /// build doesn't know is left out of what is read
+    /// ([`limits_known_here`]).
+    #[serde(default, deserialize_with = "limits_known_here")]
     pub over: Option<Vec<Limit>>,
     /// Whether the machine's own node judges its processors saturated,
     /// over time rather than by this pressure alone (placement's
@@ -279,6 +282,28 @@ pub enum Limit {
     /// So much waits on a processor that the queue starts no build beside
     /// a VM test.
     Cpu,
+}
+
+/// The limits a room is past as another machine says them, those this
+/// build knows. One it doesn't is left out, as it is from a queue's
+/// own record ([`said`]), so the room reads as under it until the
+/// reader is a build that knows it: read strictly it cost a reader
+/// the machine and every other in the answer. The log is told
+/// ([`crate::facts::passed_over`]).
+fn limits_known_here<'de, D>(from: D) -> Result<Option<Vec<Limit>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let said = Option::<Vec<serde_json::Value>>::deserialize(from)?;
+    let known = |limit: &serde_json::Value| {
+        let known = Limit::deserialize(limit).ok();
+        if known.is_none() {
+            let reads = "is left out, so the room reads as under it";
+            crate::facts::passed_over("a limit a room is past", limit, reads);
+        }
+        known
+    };
+    Ok(said.map(|said| said.iter().filter_map(known).collect()))
 }
 
 /// The share of the last ten seconds in which some work waited on each,
@@ -885,6 +910,52 @@ mod tests {
         assert!(
             owners(&kept, KEPT_AT + UNKEPT_SECONDS).is_empty(),
             "a queue nobody keeps names no work"
+        );
+    }
+
+    // A node too old to say which limits its machine is past says no
+    // `over`, and its room still reads.
+    #[test]
+    fn a_room_that_says_no_limits_it_is_past_reads_them_as_untold() {
+        let room = said(&record(1, KEPT_AT), KEPT_AT + 30).expect("a room");
+        assert_eq!(room.over, Some(vec![Limit::Memory]), "its queue's own");
+        let mut unsaid = serde_json::to_value(&room).expect("a room is json");
+        (unsaid.as_object_mut().expect("a map")).remove("over");
+        let older: Room = serde_json::from_value(unsaid.clone()).expect("an older room reads");
+        assert_eq!(older.over, None, "none said reads as untold");
+        unsaid["over"] = serde_json::Value::Null;
+        let older: Room = serde_json::from_value(unsaid).expect("a room saying nothing reads");
+        assert_eq!(older.over, None, "as does nothing said in its place");
+    }
+
+    // A later queue may name a limit this build doesn't know, and read
+    // strictly in another machine's word that cost a reader the
+    // machine, and with it every machine in the answer.
+    #[test]
+    fn a_limit_unknown_here_in_a_room_said_is_left_out_and_the_rest_read() {
+        let room = said(&record(1, KEPT_AT), KEPT_AT + 30).expect("a room");
+        let mut later = serde_json::to_value(&room).expect("a room is json");
+        later["over"] = serde_json::json!(["disk", "cpu", 7, "disk"]);
+        let read = serde_json::from_value::<Room>(later)
+            .map(|room| room.over)
+            .map_err(|refused| refused.to_string());
+        assert_eq!(
+            read,
+            Ok(Some(vec![Limit::Cpu])),
+            "the limit known here is kept"
+        );
+        let told: Vec<String> = (crate::lines::said().into_iter())
+            .filter(|line| line.contains("a limit a room is past"))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                "a limit a room is past was said as `disk`, which this build doesn't know and \
+                 is left out, so the room reads as under it",
+                "a limit a room is past was said as a number, which this build doesn't know \
+                 and is left out, so the room reads as under it",
+            ],
+            "and each left out is said once"
         );
     }
 
