@@ -139,8 +139,9 @@ def tool(root: Path, lines: str, name: str = SHOWN, folder: str = "") -> str:
     moved.
     """
     (root / "build" / "tools").mkdir(exist_ok=True)
-    (root / "build" / MODULES / name).rename(root / "build" / "tools" / (folder or name))
-    return lines.replace(f"{MODULES}/{name}/", f"tools/{folder or name}/")
+    path = name.replace(".", "/")
+    (root / "build" / MODULES / path).rename(root / "build" / "tools" / (folder or name))
+    return lines.replace(f"{MODULES}/{path}/", f"tools/{folder or name}/")
 
 
 def ran(root: Path, monkeypatch: pytest.MonkeyPatch, order: str | None = None) -> int:
@@ -324,13 +325,6 @@ def test_a_tools_module_imported_by_its_name_is_followed(tmp_path: Path) -> None
     assert (unread, lacking) == ([], DRAWN_THINGS), "a file importing a tool's module by name"
 
 
-def test_a_tools_module_is_not_found_by_its_folders_name(tmp_path: Path) -> None:
-    drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN, "Sketch")
-    main = f"import Sketch\n{PLAIN}"
-    unread, lacking = read(tmp_path, shown(tmp_path, main), drawn, step(tmp_path))
-    assert (unread, lacking) == ([], set()), "a file importing the name of a tool's folder"
-
-
 def test_a_tools_qmldir_naming_no_module_is_found_by_no_name(tmp_path: Path) -> None:
     drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN)
     (tmp_path / "build" / "tools" / DRAWN / "qmldir").write_text("module\n", "utf-8")
@@ -338,21 +332,31 @@ def test_a_tools_qmldir_naming_no_module_is_found_by_no_name(tmp_path: Path) -> 
     assert (unread, lacking) == ([], set()), "a tool's qmldir whose module line names nothing"
 
 
-def test_a_tools_module_named_as_one_of_qts_is_refused(tmp_path: Path) -> None:
-    moved = tool(tmp_path, shown(tmp_path, PLAIN))
-    (tmp_path / "build" / TOOL / "qmldir").write_text(f"module {DRAWN}\n", "utf-8")
-    lines = [moved, module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN, qmldir=f"{TOOL}/qmldir")]
-    wanted = [f"{TOOL}/qmldir and {MODULES}/{DRAWN}/qmldir both name the module {DRAWN}"]
-    assert read(tmp_path, *lines) == (wanted, set()), "a tool's qmldir naming a module of Qt's"
+def test_a_name_a_tool_and_a_module_of_qts_both_give_is_followed_to_both(tmp_path: Path) -> None:
+    # Which of the two an import of Drawn finds is told by the folders searched, which the
+    # graph doesn't say, so the file is held to the things of both.
+    deep = tool(tmp_path, module(tmp_path, DEEP), DEEP, "sketch")
+    (tmp_path / "build" / "tools" / "sketch" / "qmldir").write_text(f"module {DRAWN}\n", "utf-8")
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), deep, step(tmp_path)]
+    held = DRAWN_THINGS | DEEP_THINGS
+    assert read(tmp_path, *lines) == ([], held), "a tool's module named as one of Qt's is"
 
 
-def test_two_tools_modules_of_one_name_are_refused(tmp_path: Path) -> None:
-    moved = tool(tmp_path, shown(tmp_path, PLAIN))
-    (tmp_path / "build" / TOOL / "qmldir").write_text(f"module {DRAWN}\n", "utf-8")
+def test_a_name_two_tools_give_is_followed_to_both(tmp_path: Path) -> None:
     drawn = tool(tmp_path, module(tmp_path, DRAWN), DRAWN, "sketch")
-    lines = [moved, drawn, step(tmp_path, ON_DRAWN, qmldir=f"{TOOL}/qmldir")]
-    wanted = [f"tools/sketch/qmldir and {TOOL}/qmldir both name the module {DRAWN}"]
-    assert read(tmp_path, *lines) == (wanted, set()), "two tools' qmldirs naming one module"
+    deep = tool(tmp_path, module(tmp_path, DEEP), DEEP, "sketched")
+    (tmp_path / "build" / "tools" / "sketched" / "qmldir").write_text(f"module {DRAWN}\n", "utf-8")
+    lines = [shown(tmp_path), drawn, deep, step(tmp_path)]
+    held = DRAWN_THINGS | DEEP_THINGS
+    assert read(tmp_path, *lines) == ([], held), "two tools' modules of one name"
+
+
+def test_a_tools_module_is_followed_by_each_name_its_qmldir_gives(tmp_path: Path) -> None:
+    deep = tool(tmp_path, module(tmp_path, DEEP), DEEP, "sketch")
+    named = f"module {DEEP}\nmodule {DRAWN}\n"
+    (tmp_path / "build" / "tools" / "sketch" / "qmldir").write_text(named, "utf-8")
+    unread, lacking = read(tmp_path, shown(tmp_path), deep, step(tmp_path))
+    assert (unread, lacking) == ([], DEEP_THINGS), "a file importing a qmldir's second name"
 
 
 def test_a_type_file_named_outside_the_build_is_refused_in_a_sentence(tmp_path: Path) -> None:

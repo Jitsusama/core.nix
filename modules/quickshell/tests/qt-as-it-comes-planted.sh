@@ -11,7 +11,8 @@
 # it must pass one that names both, whether laid out as the patch lays
 # them or not. Each reader fails unless told to read the folder it is run
 # in and the order beside it, and says a line where a reader says what it
-# couldn't read, which the script must pass on.
+# couldn't read, which the script must pass on, as it must what a reader
+# it can't count by printed.
 set -euo pipefail
 
 it=${1:?the script to hold}
@@ -102,6 +103,8 @@ Shown waits for Drawn_copy_qml" mend bash reader one 1
 refused "names a wait more than the patch" "the patch doesn't name:
 Shown waits for Far_copy_qml" mend bash reader third 1
 refused "counts 3 waits and names 2" "says 3 waits are missing, and 2 were" \
+  mend bash reader miscounted 1
+refused "miscounts, of what it printed" "Main.qml reads Drawn's QML files" \
   mend bash reader miscounted 1
 refused "is held to a patch naming no wait" "No wait was read from the patch" \
   empty bash reader both 1

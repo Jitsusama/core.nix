@@ -100,12 +100,13 @@ judgement, which is why this is a skill and not a script.
      the patch alone has, the wait's target may be one the new Qt no
      longer has, which the failed configure above named: those are cut
      already once that passes. For any other, or when it says Qt
-     passed, either Qt gives the wait itself now or the reader has
+     passed, either Qt needs the wait no longer, its file importing
+     the module no more, or gives it itself now, or the reader has
      stopped seeing it, and the check can't tell which. Cut such a
      wait, or the patch and its checks, only once the change in Qt that
-     orders the compile is found, or Qt built twice without the patch
-     on a busy machine comes out the same; a wait cut while Qt still
-     lacks it reopens a race that says nothing.
+     dropped the import or orders the compile is found, or Qt built
+     twice without the patch on a busy machine comes out the same; a
+     wait cut while Qt still lacks it reopens a race that says nothing.
    - Breaks are independent of each other more often than not: a
      terminal's patch, a test's stand-in module, a unit's new name. Give
      each a tree and a builder of its own and run them side by side,

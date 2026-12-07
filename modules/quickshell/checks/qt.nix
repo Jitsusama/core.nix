@@ -68,9 +68,10 @@ in
   # written by hand, so this is where the reader is seen to refuse a graph
   # Qt wrote, and for all of it: a reader that lost sight of some waits
   # would pass the patched graph, which names more than it then asks for.
-  # A wait the patch names that this no longer finds lacked is one Qt gives
-  # itself now, one the reader stopped seeing or one whose target Qt no
-  # longer has, which the failure says and can't tell apart.
+  # A wait the patch names that this no longer finds lacked is one Qt needs
+  # no longer or gives itself now, one whose target Qt no longer has or
+  # one the reader stopped seeing, which the failure says and can't tell
+  # apart.
   qt-as-it-comes-is-refused-for-its-waits = configured "qt-as-it-comes-is-refused-for-its-waits" (
     shells.overrideAttrs
       (old: {
