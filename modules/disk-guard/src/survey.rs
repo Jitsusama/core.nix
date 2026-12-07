@@ -654,8 +654,8 @@ pub(crate) fn says_a_keep(why: &str) -> bool {
 /// byte that isn't UTF-8 and each character the terminal kit wouldn't
 /// draw as it is, a control, a mark that turns text about or breaks its
 /// line, or one that draws nothing, by the kit's own word of which
-/// those are, and a blank that ends the name, which the end of a line
-/// hides. How many keeps is said before the name, which could
+/// those are, and a blank that ends the name, a space or what the kit
+/// counts as one, which the end of a line hides. How many keeps is said before the name, which could
 /// otherwise say it.
 pub fn held_by(kept: &Path, more: usize) -> String {
     let undrawn = |character: char| {
@@ -677,7 +677,8 @@ pub fn held_by(kept: &Path, more: usize) -> String {
             _ = write!(name, "\\x{byte:02x}");
         }
     }
-    if let Some(last) = name.chars().next_back().filter(|last| last.is_whitespace()) {
+    let blank = |last: &char| last.is_whitespace() || matches!(last, '\u{115f}' | '\u{2800}');
+    if let Some(last) = name.chars().next_back().filter(blank) {
         name.truncate(name.len() - last.len_utf8());
         name.extend(last.escape_unicode());
     }

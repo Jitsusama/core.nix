@@ -484,8 +484,9 @@ or launchd, and [`home.nix`][2] the account's.
   any keep beneath it until it sets `leaves_files` or names the folder
   it clears. A `path` named through a link is offered where it lives,
   as a keep names its own folder: a pass refuses to open a link, so
-  such a command was offered and then failed at every pass. podman's prunes take images and build cache and never a
-  volume, so a keep inside its storage's `volumes` holds neither, and
+  such a command was offered and then failed at every pass. podman's
+  prunes take images and build cache and never a volume, so a keep
+  inside its storage's `volumes` holds neither, and
   one anywhere else in the storage, on it or around it holds both.
   Which keeps hold a command is told by what its offer is, a
   producer's or podman's, never by its name: podman's second prune

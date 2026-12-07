@@ -190,6 +190,91 @@ fn the_status_judges_a_keeps_hold_as_keeps_change_at_a_survey_and_a_minute_on() 
     );
 }
 
+/// A hold that can't be judged stands twice as long after each try in
+/// a row that fails, to half an hour and no longer: doubling without
+/// end, a folder back after a day away was told as held for a day
+/// more. Each try's span counts from the first step after it, however
+/// many statuses the step that tried makes.
+#[test]
+fn a_hold_that_cant_be_judged_is_tried_each_half_hour_at_the_longest() {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let mut config = nearly_full(&home);
+    let source = band_run(&home.root.join("ran"), &link, false);
+    config.sources.insert("gc".to_owned(), source);
+    let state = home.root.join("state");
+    let kept = cache.join("inner");
+    let start = wall().floor();
+    keep(&state, &kept, "the only copies", start).unwrap();
+    let mut guard = home.guard(config);
+    // Two surveys that take nothing rest the disk six hours, so none
+    // judges the command in what follows.
+    for seconds in [0.0, 70.0] {
+        guard.step(&after(start, seconds), &CALM).unwrap();
+    }
+    let told = |home: &Home| home.status()["wont_run"]["gc"].as_str().map(str::to_owned);
+    fs::remove_file(&link).unwrap();
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    // Each try fails, the folder gone; the folder is back for one step
+    // just inside the span the try stands, which mustn't judge it.
+    let spans = [60.0, 120.0, 240.0, 480.0, 960.0, 1800.0, 1800.0];
+    let mut tried = 80.0;
+    let mut inside = Vec::new();
+    for span in spans {
+        for seconds in [tried, tried + 5.0] {
+            guard.step(&after(start, seconds), &CALM).unwrap();
+            // A step makes its status more than once, each at its tick,
+            // and one made again at the step that tried starts no span.
+            _ = guard.status(start + seconds);
+        }
+        std::os::unix::fs::symlink(&cache, &link).unwrap();
+        guard.step(&after(start, tried + span), &CALM).unwrap();
+        inside.push(told(&home));
+        fs::remove_file(&link).unwrap();
+        tried += 5.0 + span;
+    }
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    guard.step(&after(start, tried), &CALM).unwrap();
+    let held = held_by(&kept);
+    assert_eq!(
+        (
+            inside,
+            told(&home),
+            home.memory()["unrun_why"]["gc"].as_str()
+        ),
+        (
+            vec![Some(held.clone()); spans.len()],
+            Some(NO_KEEP_NOW.to_owned()),
+            Some(held.as_str())
+        ),
+        "a hold that couldn't be judged wasn't tried at spans of {spans:?} seconds, each from \
+         the step after its try, or a survey judged it"
+    );
+}
+
+/// A kept folder's name that ends in a blank says which, whichever
+/// blank it is: the terminal kit counts the braille blank and the
+/// Hangul filler as blanks too, and a name ending in one read as the
+/// name without it.
+#[test]
+fn a_kept_name_ending_in_any_blank_says_which() {
+    for (name, said) in [
+        ("/k/a ", r"/k/a\u{20}"),
+        ("/k/a\u{2800}", r"/k/a\u{2800}"),
+        ("/k/a\u{115f}", r"/k/a\u{115f}"),
+    ] {
+        let why = disk_guard::survey::held_by(std::path::Path::new(name), 0);
+        assert!(
+            why.ends_with(said),
+            "a keep on {name:?} was said as {why:?}, the blank that ends it unsaid"
+        );
+    }
+}
+
 /// A producers' survey drops what the status judged, as a whole one
 /// does: it finds the hold its memory has already, which changes
 /// neither the memory nor the keeps, so what was judged while the
