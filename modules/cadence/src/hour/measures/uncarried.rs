@@ -71,8 +71,8 @@ fn number(read: &Value, field: &str) -> Option<usize> {
     usize::try_from(n).ok()
 }
 
-/// The two lines from `counts`, the keeper's file as text (none when it
-/// can't be read), at `now` in seconds, each owned by `owner` and never
+/// The two lines from `counts`, the keeper's file as text, or why it
+/// couldn't be read, at `now` in seconds, each owned by `owner` and never
 /// judged: unread, saying why, when the file is missing, torn, undated,
 /// stale or ahead, or names no count for it. The open work says how
 /// many quests it lies on, how much of it is on quests being driven or
@@ -81,19 +81,19 @@ fn number(read: &Value, field: &str) -> Option<usize> {
 /// or a date: its words are another session's, and none of them goes
 /// onto the card.
 #[must_use]
-pub fn lines(counts: Option<&str>, now: i64, owner: &str) -> Vec<Measure> {
+pub fn lines(counts: Result<&str, String>, now: i64, owner: &str) -> Vec<Measure> {
     let work = "open work no live session carries";
     let asks = "Joel's asks no live session carries";
     let line = |key: &str, says: String| Measure::unjudged(key, Class::Cells, says, owner);
-    let read: Option<Value> = counts.and_then(|text| serde_json::from_str(text).ok());
-    let why = match &read {
-        None => Some("the open-work counts couldn't be read".to_owned()),
-        Some(read) => unsaid(read, now),
-    };
-    let read = match (read, why) {
-        (Some(read), None) => read,
-        (_, why) => {
-            let why = why.unwrap_or_default();
+    let read = counts
+        .and_then(|text| {
+            serde_json::from_str::<Value>(text)
+                .map_err(|_| "the open-work counts aren't whole JSON".to_owned())
+        })
+        .and_then(|read| unsaid(&read, now).map_or(Ok(read), Err));
+    let read = match read {
+        Ok(read) => read,
+        Err(why) => {
             return vec![
                 unread(line(OPEN_WORK, work.to_owned()), &why),
                 unread(line(ASKS, asks.to_owned()), &why),
@@ -124,14 +124,22 @@ pub fn lines(counts: Option<&str>, now: i64, owner: &str) -> Vec<Measure> {
     vec![work, figured(line(ASKS, says), number(asked, "count"))]
 }
 
-/// The two lines, read from the file at `path`; none where the
-/// machine's settings name no file, as one with no keeper of the open
-/// work names none.
+/// The two lines, read from the file at `path`, unread with the
+/// system's own reason where it can't be; none where the machine's
+/// settings name no file, as one with no keeper of the open work names
+/// none.
 #[must_use]
 pub fn read(path: Option<&str>, now: i64, owner: &str) -> Vec<Measure> {
-    path.map_or_else(Vec::new, |path| {
-        lines(fs::read_to_string(path).ok().as_deref(), now, owner)
-    })
+    let Some(path) = path else {
+        return Vec::new();
+    };
+    match fs::read_to_string(path) {
+        Ok(text) => lines(Ok(&text), now, owner),
+        Err(err) => {
+            let why = format!("the open-work counts couldn't be read: {}", err.kind());
+            lines(Err(why), now, owner)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -173,7 +181,7 @@ mod tests {
     fn the_keepers_counts_are_two_lines_never_judged_and_none_of_its_words() {
         // Dated as its keeper dates it, to the minute with its offset: six
         // minutes before the hour reads it.
-        let read = lines(Some(&counts("2026-12-06T19:54-05:00")), NOW, "ORCH");
+        let read = lines(Ok(&counts("2026-12-06T19:54-05:00")), NOW, "ORCH");
         assert_eq!(
             said(&read),
             [
@@ -201,27 +209,24 @@ mod tests {
     #[test]
     fn counts_missing_torn_undated_stale_or_ahead_are_said_unread_with_why() {
         let cases = [
-            (None, "the open-work counts couldn't be read"),
             (
-                Some("{".to_owned()),
-                "the open-work counts couldn't be read",
+                Err("the open-work counts couldn't be read: barred".to_owned()),
+                "the open-work counts couldn't be read: barred",
             ),
-            (
-                Some(counts("yesterday")),
-                "the open-work counts aren't dated",
-            ),
+            (Ok("{".to_owned()), "the open-work counts aren't whole JSON"),
+            (Ok(counts("yesterday")), "the open-work counts aren't dated"),
             // Two hours to the second is still read; a second more is not.
             (
-                Some(counts("2026-12-06T22:59:59Z")),
+                Ok(counts("2026-12-06T22:59:59Z")),
                 "the open-work counts are 2 h 00 min old",
             ),
             (
-                Some(counts("2026-12-07T01:01:01Z")),
+                Ok(counts("2026-12-07T01:01:01Z")),
                 "the open-work counts are dated 1 min ahead",
             ),
         ];
         for (text, why) in cases {
-            let read = lines(text.as_deref(), NOW, "ORCH");
+            let read = lines(text.as_deref().map_err(String::clone), NOW, "ORCH");
             assert_eq!(
                 said(&read),
                 [
@@ -239,7 +244,7 @@ mod tests {
                 "counts that say nothing were read as a figure"
             );
         }
-        let fresh = lines(Some(&counts("2026-12-06T23:00:00Z")), NOW, "ORCH");
+        let fresh = lines(Ok(&counts("2026-12-06T23:00:00Z")), NOW, "ORCH");
         assert!(
             (fresh[0].now - 390.0).abs() < f64::EPSILON,
             "counts two hours old to the second went unread: {fresh:?}"
@@ -254,7 +259,7 @@ mod tests {
         partial["open_work_no_live_owner"]["quests"] = serde_json::json!("ninety");
         partial["open_work_no_live_owner"]["driving_or_active"] = serde_json::json!(-1);
         partial["quests_unread"] = serde_json::json!(0);
-        let read = lines(Some(&partial.to_string()), NOW, "ORCH");
+        let read = lines(Ok(&partial.to_string()), NOW, "ORCH");
         assert_eq!(
             said(&read),
             [
@@ -276,8 +281,11 @@ mod tests {
         );
         let nowhere = super::read(Some("/nonexistent/open-work-counts.json"), NOW, "ORCH");
         assert!(
-            nowhere.len() == 2 && nowhere.iter().all(|m| m.says.contains("couldn't be read")),
-            "a file named and missing gave no unread line: {nowhere:?}"
+            nowhere.len() == 2
+                && nowhere.iter().all(|m| m
+                    .says
+                    .contains("(unread: the open-work counts couldn't be read: ")),
+            "a file named and missing gave no unread line saying why: {nowhere:?}"
         );
     }
 }
