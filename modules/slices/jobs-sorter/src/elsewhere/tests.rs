@@ -117,9 +117,12 @@ fn listing(realm: &str, twice: bool) -> (String, Answered) {
     (realm.to_owned(), answered)
 }
 
-/// What a [`Twice`] says over `rounds`, each the answers heard and the
-/// realms served.
-fn said_over(rounds: &[(Vec<(String, Answered)>, Vec<String>)]) -> Vec<Vec<String>> {
+/// One round for a [`Twice`]: the answers heard, each by its realm, and
+/// the realms served a socket.
+type Round = (Vec<(String, Answered)>, Vec<String>);
+
+/// What a [`Twice`] says over `rounds`.
+fn said_over(rounds: &[Round]) -> Vec<Vec<String>> {
     let mut twice = Twice::default();
     rounds
         .iter()
