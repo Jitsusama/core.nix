@@ -9849,9 +9849,16 @@ impl<S: Store> Shared<S> {
     /// in a panic.
     async fn line_apart(&self, request: Request) -> io::Result<Vec<u8>> {
         let shared = self.clone();
-        let made =
-            tokio::task::spawn_blocking(move || as_line(&Answer::from(shared.answer(request))));
+        let made = tokio::task::spawn_blocking(move || shared.line(request));
         made.await.map_err(io::Error::other)?
+    }
+
+    /// The line that answers `request`: [`Self::answer`]'s answer,
+    /// written once it is whole, so nothing the answer was read under
+    /// is held while it is written.
+    fn line(&self, request: Request) -> io::Result<Vec<u8>> {
+        let answer = Answer::from(self.answer(request));
+        as_line(&answer)
     }
 
     fn answer(&self, request: Request) -> Reply {
