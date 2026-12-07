@@ -5207,7 +5207,7 @@ onLinux {
           # the main file, by name.
           borrows = [
             "use super::{"
-            "    Hands, Key, LENDS_NOTHING_TO, Lender, Source, Unhanded, Written, key, lend_of,"
+            "    Hands, Key, LENDS_NOTHING_TO, Lender, Source, Unhanded, Written, key, lend_of, name_only_said,"
             "    spend_watch_allows,"
             "};"
           ];
@@ -5755,14 +5755,19 @@ onLinux {
           # What the lender does with that answer, each place it asks: a
           # request is refused where no lend or more than one is the
           # machine's, and in its look at a hand a machine is handed
-          # nothing, or the file said unread, there too. Each run is read
-          # from its function's first line, so the name asked of is the
-          # one the function is given, as given. Where its caller has
-          # that name from is not read.
+          # nothing, or the file said unread, there too. A lend that
+          # names the machine whole is its own only where the function
+          # is told its name was proved: told it was only said, the
+          # request is refused and the look hands nothing. Each run is
+          # read from its function's first line, so the name asked of
+          # is the one the function is given, as given. Where its
+          # caller has that name from, and how it knows the name was
+          # proved, is not read; the look that is told neither takes
+          # the name as proved.
           lends = [
             "fn allowed("
             "    lender: &Lender,"
-            "    machine: &str,"
+            "    (machine, proved): (&str, bool),"
             "    lend: &Lend,"
             "    used: &mut Used,"
             ") -> Result<(Asking, Budget, Limits), Refusal> {"
@@ -5775,9 +5780,17 @@ onLinux {
             "        Named::ByNone => return Err(refused(403, format!(\"{LENDS_NOTHING_TO}{machine}\"))),"
             "        Named::BySeveral(doubled) => return Err(refused(403, doubled.why(machine))),"
             "    };"
+            "    if !proved && matches!(vm.whom, Whom::Name(_)) {"
+            "        return Err(refused(403, name_only_said(machine)));"
+            "    }"
+          ];
+          looksPlain = [
+            "    pub fn looks_at(&self, machine: &str) -> Looked {"
+            "        self.looks_at_named(machine, true)"
+            "    }"
           ];
           hands = [
-            "    pub fn looks_at(&self, machine: &str) -> Looked {"
+            "    pub fn looks_at_named(&self, machine: &str, proved: bool) -> Looked {"
             "        let Source::File(file, declarers) = &self.source else {"
             "            return Looked::unfed(Ok(ToHand::Nothing(None)));"
             "        };"
@@ -5797,6 +5810,9 @@ onLinux {
             "                \"{LENDS_NOTHING_TO}{machine}\""
             "            ))))),"
             "            Named::BySeveral(doubled) => Looked::unfed(Err(Unhanded::Unread(doubled.why(machine)))),"
+            "            Named::By(vm) if !proved && matches!(vm.whom, Whom::Name(_)) => {"
+            "                Looked::unfed(Ok(ToHand::Nothing(Some(name_only_said(machine)))))"
+            "            }"
             "            Named::By(vm) => Looked {"
             "                found: self.hands_of(machine, vm, &written, &raw),"
             "                fed: self.feeds.is_some(),"
@@ -5841,6 +5857,7 @@ onLinux {
             && runsIn "named.rs" saying chooses
             && runsIn "mod.rs" lines lends
             && runsIn "mod.rs" lines cuts
+            && runsIn "looked.rs" looking looksPlain
             && runsIn "looked.rs" looking hands
             && runsIn "looked.rs" looking budgeted
             && runsIn "looked.rs" looking handing
@@ -5863,12 +5880,14 @@ onLinux {
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
             && reading (countScan "named.rs" saying "impl Vm {" 1)
-            # A lend's prefix or name is read by neither, past the line
-            # of the main file that takes its type.
-            && reading (countScan "mod.rs" lines "whom" 0)
-            && reading (countScan "mod.rs" lines "Whom" 1)
-            && reading (countScan "looked.rs" looking "whom" 0)
-            && reading (countScan "looked.rs" looking "Whom" 0)
+            # A lend's prefix or name is read by each in one line, in a
+            # run read here, which asks only whether the lend names the
+            # machine whole; each names the type there and in the line
+            # that takes it.
+            && reading (countScan "mod.rs" lines "whom" 1)
+            && reading (countScan "mod.rs" lines "Whom" 2)
+            && reading (countScan "looked.rs" looking "whom" 1)
+            && reading (countScan "looked.rs" looking "Whom" 2)
             && unmounted "mod.rs" lines
             && unmounted "looked.rs" looking
             && unmounted "named.rs" saying
@@ -7596,7 +7615,9 @@ onLinux {
         # two such asks with its node at once and refuses one past them.
         # Read at mycelium e8658844, where it came in, and named with the
         # lock at 9069eb1c; read again at 3397dfbf, the lock after it,
-        # which these words are from.
+        # which these words are from, and at 0f0da14a, the lock after
+        # that, which moves neither the code that answers the ask nor
+        # how a dial is placed.
         "frame Stood"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.

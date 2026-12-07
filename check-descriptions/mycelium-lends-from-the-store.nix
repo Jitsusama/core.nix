@@ -26,9 +26,13 @@
   says that prefix, by its function read whole from its first line; the lender's
   main file and the file that looks at what a machine is handed each name that function in
   one line, asking it of the name the function that line stands in is given, and read the
-  lends it holds in none and no lend's prefix or name in any, the first refusing the request,
+  lends it holds in none and a lend's prefix or name in one line each, which asks only whether
+  the lend names the machine whole, the first refusing the request,
   and the second handing the machine nothing or saying the file unread, where no one lend is
-  the machine's, by lines read whole from that function's first, each before that refusing, or
+  the machine's, the first refusing it and the second handing nothing too where the one lend
+  names the machine whole and the function is told its name was only said, the look that is
+  told neither taking the name as proved,
+  by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
   it was handed where it has none, by two functions read whole from first line to last and
@@ -63,7 +67,7 @@
   above its own tests, which run to its last line and are not counted, in the one line that
   reads the lends and the lines that read each one's prefix or name, in a function read
   whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
-  look do otherwise with the one lend chosen, where their callers have the name they ask by, which
+  look do otherwise with the one lend chosen, where their callers have the name they ask by and how they know it proved, which
   file its callers make the lender of, who calls the two functions that have a handed lender
   made, a lender made or its source set in words that say neither that field nor that maker,
   how
