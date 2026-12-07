@@ -458,7 +458,7 @@ impl ready::stale::Asks for Stale<'_> {
         let said = format!(
             "the same change passed at {}, but main has since moved {}; {said}",
             short(self.checked),
-            self.shared.join(", ")
+            ready::plainly(&self.shared.join(", "))
         );
         (sent, said)
     }

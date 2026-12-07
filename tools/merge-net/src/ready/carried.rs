@@ -369,12 +369,11 @@ fn ended(ran: &Output, within: &str, or: &str) -> (String, bool) {
         None => (format!("it was ended by a signal, {AGAIN}{or}"), true),
         Some(_) => {
             let words = String::from_utf8_lossy(&ran.stderr);
-            let last = words.lines().rev().find(|line| !line.trim().is_empty());
-            let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
-            let said = last.map_or_else(
-                || "it failed with no word".to_owned(),
-                |line| line.trim().chars().map(plain).collect(),
-            );
+            // Said plainly before the last is chosen, so a line of marks
+            // no reader sees isn't taken as nix's word.
+            let plain = |line: &str| super::plainly(line).trim().to_owned();
+            let last = words.lines().rev().map(plain).find(|line| !line.is_empty());
+            let said = last.unwrap_or_else(|| "it failed with no word".to_owned());
             (said, false)
         }
     }

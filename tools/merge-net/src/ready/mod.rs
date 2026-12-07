@@ -36,6 +36,30 @@ use crate::apart::{
     LISTS, apart, cases_apart, checks_apart, is_cases, is_prose, lines_apart, prose_apart,
 };
 
+/// `text` as `ready` says it where the tree, nix or another program
+/// wrote it: each letter the terminal kit keeps from a terminal said as
+/// a space. Which those are is the kit's to say
+/// (`modules/terminal-kit/src/layout/words.rs`): what a terminal obeys
+/// and what a reader can't see, and not the joiners that shape a
+/// script or the tags that spell a flag. The kit drops most of them; a
+/// space here keeps the words either side apart, as these lines did
+/// before. A path is the tree's own text and a check's log is its own,
+/// and whoever asked `ready` keeps its last line: a newline in one
+/// would forge a line of what `ready` says, and a mark that turns text
+/// round would show a path as another.
+pub fn plainly(text: &str) -> String {
+    let plain = |letter: char| {
+        let mut bytes = [0; 4];
+        let alone: &str = letter.encode_utf8(&mut bytes);
+        if terminal_kit::layout::one_line(alone) == alone {
+            letter
+        } else {
+            ' '
+        }
+    };
+    text.chars().map(plain).collect()
+}
+
 /// Whether nix-offload's record for a commit holds a changed-checks run that
 /// passed there and built what it named, against a base `on_main` says
 /// origin's main holds, so it named everything a merge onto main moves.
