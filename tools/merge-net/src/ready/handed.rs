@@ -8,7 +8,7 @@
 //!
 //! So an older merge-net now does those steps itself: it builds main's
 //! with nix, asks it `needs` where that answers from what a passed run
-//! kept ([`unasked`]), and hands it the ask, ending as it ends. What
+//! kept ([`unasked`]), and hands it the ask, ending on its yes or no. What
 //! main's prints of `ready` is the answer, never read here, and its
 //! last line is still the one line a caller keeps. The merge-net handed
 //! to is told so ([`HANDED`]), and where it finds itself older too, as
@@ -331,7 +331,13 @@ pub fn on(commit: &str, main: &str, refusal: &str) -> ExitCode {
         run: &|program| Command::new(program),
         say: &|line| eprintln!("merge-net: {line}"),
     };
-    ExitCode::from(handed(commit, main, refusal, &hand))
+    // `ready` ends on a yes or a no, the two the commands' table gives
+    // a question, so whatever else main's ended with is a no here: no
+    // number of another program's becomes this one's end.
+    match handed(commit, main, refusal, &hand) {
+        0 => ExitCode::SUCCESS,
+        _ => ExitCode::FAILURE,
+    }
 }
 
 #[cfg(test)]
