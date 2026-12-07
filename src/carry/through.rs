@@ -4197,6 +4197,44 @@ mod tests {
         assert_eq!(heard.borrow().len(), 1, "said once: {heard:?}");
     }
 
+    // The round on weighing a stale refusal's time first (7 December):
+    // a carry that passed another's refusal over as an earlier carry's
+    // forgot the error a carry kept beside it still held, so a session
+    // carried twice within two seconds had it said again at every
+    // judgement, as #712's round (A) found of one passed over unread.
+    #[test]
+    fn a_refusal_passed_over_as_an_earlier_carrys_is_not_said_again() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let first: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let second = first + jiff::SignedDuration::from_secs(1);
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = |since| {
+            refused(handover, "s-odd", since, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        // Written as the first carry began and saying a time between
+        // the two: the first's by its time, an earlier one's to the
+        // second.
+        let said_between = ("s-other", "2026-11-15T16:00:00.5Z");
+        refusal_stamped(handover, "s-odd", said_between, Duration::ZERO);
+        for _ in 0..2 {
+            assert_eq!(
+                read(first).as_deref(),
+                Some(UNREADABLE_REFUSAL),
+                "it stops the first"
+            );
+            assert_eq!(
+                read(second),
+                None,
+                "and is an earlier carry's to the second"
+            );
+        }
+        assert_eq!(heard.borrow().len(), 1, "said once: {heard:?}");
+    }
+
     // #712's second round (A): a refusal said unreadable, then mended and
     // judged only by carries asked since it changed, was never read again,
     // so its next outage, its error the same, went unsaid.
