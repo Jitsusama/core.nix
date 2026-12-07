@@ -7782,14 +7782,49 @@ onLinux {
         # two such asks with its node at once and refuses one past them.
         # Read at mycelium e8658844, where it came in, and named with the
         # lock at 9069eb1c; read again at 3397dfbf, the lock after it,
-        # which these words are from, and at 0f0da14a, the lock after
-        # that, which moves none of the code that answers the ask, that
-        # places a dial, or that says a key proved a name or a dial
-        # pinned one. What a lender is told of a name there is worked
-        # out beside those and read by none of them: it is told proved
-        # where a key the link came in by proved the name, or a make of
-        # this node's booked it and this node's dial pinned it.
+        # which these words are from, and at 09580ab9, the lock after
+        # that. There who is answered is as it was, and three things
+        # beside it moved. An asker sends the frame only where something
+        # held the other machine to its name before it said one: the key
+        # its link came in by, or this node's own dial through a
+        # provider's program to a place that is that name. So none is
+        # sent over a line of the SSH file, over a program's dial of a
+        # place that isn't the name said, over an `--ssh` word, or over
+        # a link the other machine dialled that no key proved. The
+        # asking node passes an answer on whole or not at all: one that
+        # says another machine's name, one with a word out of the shape
+        # a room says it in, and an answer to anything else are refused
+        # there. And a dial through a provider's program is told apart
+        # by whether the place it dialled is the name its far end said.
+        # What a lender is told of a name is worked out beside the code
+        # that answers this ask and read by none of it: it is told
+        # proved where a key the link came in by proved the name, or a
+        # make of this node's booked it and this node's dial pinned it.
         "frame Stood"
+        # Another machine asking that this machine stay on the build it
+        # runs, taking none a room beside it passes on, or stop staying:
+        # its node lays the mark beside its link that says so, or lifts
+        # it, and answers what stands there after. This machine's end of
+        # a link hands the ask to its node only where the key the link
+        # came in by proved the other machine and this machine's record
+        # names that machine as the one that made it. An end weighed as
+        # a worker, a room beside this one whether a key proved it or
+        # not, and an end that only says which machine it is are each
+        # refused before the node is asked, and each refusal is said in
+        # the end's log. The node judges again who hands it the word,
+        # and acts only where it reads for itself that its record names
+        # the asker, that the record was laid as this machine was made
+        # and not kept on the first word of an end that said it made it,
+        # and that what this machine declares is a worker's. So a
+        # machine nothing made lays no mark at any link's word. Of its
+        # own the ask holds only whether the mark is laid or lifted: it
+        # starts, steers and ends no session and moves no build. A mark
+        # that stands already is left as it is, whoever laid it, and one
+        # laid so says in its file which machine asked. An asker sends
+        # the frame only to a link end whose hello says `stays`. It came
+        # in at mycelium 8c0b0344; read at 09580ab9, the lock it is
+        # named with.
+        "frame Stays"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
         "frame Take"
