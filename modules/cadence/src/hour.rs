@@ -90,7 +90,7 @@ const CORE_HELD: &str = "integration/core-held.json";
 const CODE_HEALTH: &str = "code-health/hour.json";
 
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...
-/// [--owner PREFIX=ADDRESS]...`:
+/// [--owner PREFIX=ADDRESS]... [--open-work PATH]`:
 /// prints the hour's card and, given the orchestrator's address, keeps it
 /// in [`CARD`] and asks each owner its lines; one without `--to` is a look,
 /// keeping nothing. Each
@@ -103,12 +103,16 @@ const CODE_HEALTH: &str = "code-health/hour.json";
 /// lines the machine's settings keep; a run that sends lays by those it
 /// is handed alone, as the timer's is handed each, and says when it was
 /// handed none while the settings keep some. The line `nones=ADDRESS`
-/// names who reads a `None` here, which a finding's ask then says.
+/// names who reads a `None` here, which a finding's ask then says. The
+/// file `--open-work` names holds its keeper's counts of open work and
+/// of Joel's asks that no live session carries, shown and never judged;
+/// an hour handed none shows neither.
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let mut to = None;
     let mut checkouts = Vec::new();
     let mut realms = Vec::new();
     let mut owning = Vec::new();
+    let mut open_work = None;
     while let Some(flag) = args.next() {
         match (flag.as_str(), args.next()) {
             ("--to", Some(address)) => to = Some(address),
@@ -117,6 +121,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
             ("--owner", Some(line)) if line.contains('=') => {
                 owning.extend(measures::owner_line(&line));
             }
+            ("--open-work", Some(path)) => open_work = Some(path),
             _ => {
                 return Err(wrongly(
                     "hour",
@@ -125,7 +130,14 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
             }
         }
     }
-    hour(to.as_deref(), &checkouts, &realms, &owning).map_err(failed)
+    hour(
+        to.as_deref(),
+        &checkouts,
+        &realms,
+        &owning,
+        open_work.as_deref(),
+    )
+    .map_err(failed)
 }
 
 /// What the hour kept, in its folder; the axes read it there too.
@@ -241,6 +253,7 @@ fn hour(
     checkouts: &[String],
     realms: &[String],
     owning: &[(String, String)],
+    open_work: Option<&str>,
 ) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let owning = &owning_here(owning, &home, to.is_none());
@@ -284,7 +297,7 @@ fn hour(
     // counted though no realm is named to lay each to a cell.
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
     let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
-    landings_to_see(&mut measures, &state_home, now);
+    read_apart(&mut measures, &state_home, open_work, now);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
@@ -526,6 +539,20 @@ impl Outcomes {
             at,
         }
     }
+}
+
+/// Counts into `measures` what no realm's node says, so each is counted
+/// though no realm is named: the landings that gave Joel nothing to see,
+/// and the counts of what was left open with nobody on it, another
+/// session's read kept in the file `open_work` names, shown and judged
+/// by its keeper.
+fn read_apart(measures: &mut Vec<Measure>, state_home: &Path, open_work: Option<&str>, now: i64) {
+    landings_to_see(measures, state_home, now);
+    measures.extend(measures::uncarried::read(
+        open_work,
+        now,
+        measures::ORCHESTRATOR,
+    ));
 }
 
 /// Counts the landings that gave Joel nothing to see into `measures`, from

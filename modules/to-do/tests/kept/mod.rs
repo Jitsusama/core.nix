@@ -8,8 +8,9 @@ use std::sync::mpsc;
 
 use serde_json::Value;
 
-use crate::common::{Running, command, state};
+use crate::common::{Running, state};
 use crate::said::heard;
+use crate::started::command;
 
 /// Starts the daemon over `dir` keeping its verdicts in `dir/own` too, a
 /// folder it alone writes; the verdicts read are the ones it keeps there.

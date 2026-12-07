@@ -8,7 +8,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::measures::{Class, HELD_BY_A_HOLD, Measure, count, rounds, wear};
+use super::measures::{BY_CLASS, Class, HELD_BY_A_HOLD, Measure, count, rounds, uncarried, wear};
 use crate::DAY;
 
 /// The measure's key, from one hour to the next.
@@ -49,17 +49,29 @@ pub struct Hour {
 /// The measures made only while they are red, so their going is a fall.
 const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 
+/// The measures shown and never judged that came after the hours were
+/// first kept: none can be a red line, so none gone unjudged is a red
+/// line gone unread. Counted, each would leave this measure unjudged for
+/// the week after it first shows, with one more unjudged than the hour a
+/// week back, as the count of sessions by class would have. Those shown
+/// so from the start were in every kept hour's count and stay in it.
+const SHOWN_ONLY: [&str; 3] = [BY_CLASS, uncarried::OPEN_WORK, uncarried::ASKS];
+
 /// This hour's count at `now`, in seconds, of `measures`, this one left
 /// out, since it can't count itself, and a worn drive left out, since it
 /// stays red until it's replaced and would keep the count from ever
 /// reaching none. A switch hold's holder's line left unjudged is left out
 /// too: it keeps its holder's ask open while the hold charges nothing, so
-/// it was read, and is no line gone unread.
+/// it was read, and is no line gone unread. Those [`SHOWN_ONLY`] are
+/// left out as well.
 #[must_use]
 pub fn hour(measures: &[Measure], now: i64) -> Hour {
     let others = || {
         measures.iter().filter(|m| {
-            m.key != KEY && m.key != wear::WORN && !(m.key == HELD_BY_A_HOLD && m.target.is_none())
+            m.key != KEY
+                && m.key != wear::WORN
+                && !SHOWN_ONLY.contains(&m.key.as_str())
+                && !(m.key == HELD_BY_A_HOLD && m.target.is_none())
         })
     };
     Hour {
@@ -303,6 +315,37 @@ mod tests {
             (hour(&[past("a")], NOW), 2, 2),
             "a hold's line kept unjudged was counted as one unread or seen, or its charge \
              went uncounted"
+        );
+    }
+
+    /// The count of sessions by class first showed on 7 December: every
+    /// hour of the week after held one more unjudged than its hour a week
+    /// back, which would have left the red lines unjudged all that week.
+    #[test]
+    fn a_line_only_ever_shown_leaves_the_fall_judged_the_week_it_first_shows() {
+        let shown = SHOWN_ONLY.map(|key| Measure::unjudged(key, Class::Cells, String::new(), "O"));
+        let before = hour(&[past("a")], NOW - WEEK);
+        let mut measures = vec![past("a")];
+        measures.extend(shown);
+        let this = hour(&measures, NOW);
+        assert_eq!(
+            (this.red, this.unjudged, this.seen),
+            (before.red, before.unjudged, before.seen),
+            "a line shown and never judged was counted as one unread or one made"
+        );
+        assert_eq!(
+            falling(&[before], this).target,
+            Some(0.0),
+            "the week a shown-only line first showed, the red lines went unjudged"
+        );
+        // Any other line gone unjudged since still leaves it unjudged.
+        let mut unread = past("b");
+        unread.target = None;
+        measures.push(unread);
+        assert_eq!(
+            falling(&[before], hour(&measures, NOW)).target,
+            None,
+            "a line gone unread beside a shown-only one was taken for a line fixed"
         );
     }
 

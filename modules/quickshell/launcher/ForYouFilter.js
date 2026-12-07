@@ -41,7 +41,7 @@ const SOURCE_ID = "for-you:source:";
 const MARKS = {
     kind: { do: "waitsOnJoel", agent: "agent", look: "look", try: "toTry" },
     source: { mail: "mail", calendar: "calendar", desktop: "desktop", sessions: "agent",
-        pineapple: "stopped" }
+        pineapple: "stopped", caught: "branch" }
 };
 const PROGRAMS = { slack: "slack" };
 const OWN_MARK = "forYou";

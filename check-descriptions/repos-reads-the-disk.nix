@@ -4,7 +4,8 @@
   last written, a tree whose folder is gone said so, each checkout's store weighed as git's
   auto-gc samples it and due as its config sets, over stores laid out by hand and one git wrote,
   every view of them fitting each width, and the GitHub receptor said with its counts, each
-  change asking review as owner/name#N of a declared owner and the realm's owners, none of
+  change asking review as owner/name#N of a declared owner, followed by who wrote it only
+  where GitHub says a person's account did, and the realm's owners, none of
   them while a read failed, and the daemon's homes for Code, every repository and present tree
   at its Code address by key whatever the reading's order, written whole and readable by the
   server through no link left in its way, not again while the file holds them, put right once

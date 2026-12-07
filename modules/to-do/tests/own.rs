@@ -22,9 +22,11 @@ use serde_json::{Value, json};
 mod common;
 mod kept;
 mod said;
-use common::{Running, command, state, to_dos, until};
+mod started;
+use common::{Running, state, to_dos, until};
 use kept::{says_done, start_heard, start_keeping};
 use said::refusal;
+use started::command;
 
 /// A second name, in `dir`, for the file at `path` as it is now. The
 /// daemon writes a file anew and renames it, so once it has written

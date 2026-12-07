@@ -67,6 +67,29 @@ pub fn verbs() -> &'static [Verb] {
     VERBS.get_or_init(|| read(KEYS))
 }
 
+/// Where a key works that is taken from the cell, as the file says it.
+const CELL: &str = "while the cell has the keys";
+
+/// The chord that does one of the leader's verbs outright from inside
+/// a cell, with that verb, where the file lists one.
+fn outright(keys: &str) -> Option<(String, String)> {
+    listed(keys).iter().find_map(|key| {
+        let verb = said(key, "goes")?;
+        let chord = said(key, "chord")?;
+        (said(key, "when") == Some(CELL)).then(|| (chord.to_owned(), verb.to_owned()))
+    })
+}
+
+/// The chord that opens the next cell that needs Joel from inside a
+/// cell, and the verb it does, as the portal's line names them there.
+pub fn onward() -> Option<(&'static str, &'static str)> {
+    static ONWARD: OnceLock<Option<(String, String)>> = OnceLock::new();
+    ONWARD
+        .get_or_init(|| outright(KEYS))
+        .as_ref()
+        .map(|(chord, verb)| (chord.as_str(), verb.as_str()))
+}
+
 #[cfg(test)]
 mod tests {
     use std::slice::from_ref;
@@ -79,7 +102,6 @@ mod tests {
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     /// Where a key works, as the file says it.
-    const CELL: &str = "while the cell has the keys";
     const FINDER: &str = "in the finder";
     const COMMAND: &str = "on the command line";
     const LINES: &str = "in the finder or on the command line";
@@ -101,6 +123,7 @@ mod tests {
             held | match *modifier {
                 "Shift" => SHIFT,
                 "Ctrl" => CONTROL,
+                "Alt" => ALT,
                 other => panic!("{spelled} holds {other}, which no key here does"),
             }
         });
@@ -134,6 +157,16 @@ mod tests {
         does: String,
         act: Option<String>,
         verb: Option<String>,
+        /// The leader's verb it does outright, where it does one.
+        goes: Option<String>,
+    }
+
+    impl Listed {
+        /// What the chord asks of the window besides where the keys go:
+        /// the verb it does outright, or nothing.
+        fn asks(&self) -> Vec<Does> {
+            self.goes.as_deref().map_or(vec![], |verb| led(verb).0)
+        }
     }
 
     fn chords() -> Vec<Listed> {
@@ -151,6 +184,7 @@ mod tests {
                     does,
                     act: owned(key, "act"),
                     verb: owned(key, "verb"),
+                    goes: owned(key, "goes"),
                 }
             })
             .collect()
@@ -228,13 +262,14 @@ mod tests {
     fn every_chord_the_key_map_lists_is_one_the_portal_takes_where_it_says() {
         let chords = chords();
         assert!(chords.len() > 30, "the file lists few keys: {chords:?}");
-        for Listed {
-            chord, keys, when, ..
-        } in &chords
-        {
+        for listed in &chords {
+            let Listed {
+                chord, keys, when, ..
+            } = listed;
             let takes = match (when.as_str(), chord.as_str()) {
-                // Taken from the cell, a chord reaches it as nothing.
-                (CELL, _) => outcome(Modes::default(), keys) == (vec![], Mode::Normal),
+                // Taken from the cell, a chord reaches it as nothing,
+                // and asks of the window only the verb it says it does.
+                (CELL, _) => outcome(Modes::default(), keys) == (listed.asks(), Mode::Normal),
                 // Escape's work in Normal is that nothing more happens,
                 // which the modes' own tests hold; here it cancels both
                 // lines, and Normal doesn't say it isn't its key.
@@ -566,30 +601,30 @@ mod tests {
     #[test]
     fn the_cell_hears_every_key_but_those_the_key_map_lists_as_taken_from_it() {
         let chords = chords();
-        let ways_out: Vec<&Vec<Event>> = chords
-            .iter()
-            .filter(|listed| listed.when == CELL)
-            .map(|listed| &listed.keys)
-            .collect();
+        let leaving: Vec<&Listed> = chords.iter().filter(|listed| listed.when == CELL).collect();
+        let ways_out: Vec<&Vec<Event>> = leaving.iter().map(|listed| &listed.keys).collect();
         assert!(!ways_out.is_empty(), "the file lists no way out of a cell");
         let mut keyboard = every_key();
         keyboard.extend(ways_out.iter().flat_map(|keys| keys.iter().cloned()));
         for first in &keyboard {
             let (did, mode) = outcome(Modes::default(), from_ref(first));
-            let begins: Vec<_> = ways_out
+            let begins: Vec<_> = leaving
                 .iter()
-                .filter(|keys| keys[0] == as_listed(first))
+                .filter(|listed| listed.keys[0] == as_listed(first))
                 .collect();
             if !begins.is_empty() {
-                assert_eq!(did, [], "{first:?} begins a way out and reached the cell");
+                assert!(
+                    !did.iter().any(|does| matches!(does, Does::Send(_))),
+                    "{first:?} begins a way out and reached the cell"
+                );
                 // However the terminal sent its first key, the way out
-                // ends as the file lists it.
-                for rest in begins.iter().map(|keys| &keys[1..]) {
-                    let whole: Vec<Event> =
-                        [first.clone()].into_iter().chain(rest.to_vec()).collect();
+                // ends as the file lists it, asking only what it says.
+                for listed in &begins {
+                    let rest = listed.keys[1..].to_vec();
+                    let whole: Vec<Event> = [first.clone()].into_iter().chain(rest).collect();
                     assert_eq!(
                         outcome(Modes::default(), &whole),
-                        (vec![], Mode::Normal),
+                        (listed.asks(), Mode::Normal),
                         "{whole:?} is a way out and didn't leave the cell"
                     );
                 }
@@ -616,6 +651,35 @@ mod tests {
                     "{both:?} are the cell's, and it didn't hear both whole"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn the_line_names_the_chord_the_file_lists_as_doing_next_from_a_cell() {
+        assert_eq!(onward(), Some(("Alt+n", "next")));
+        // A key that does a verb outright only from Normal is none the
+        // line could name over a cell, nor is a file that lists none.
+        let normal = "[[key]]\nchord = \"Alt+n\"\ndoes = \"Go on\"\ngoes = \"next\"\n";
+        assert_eq!(outright(normal), None);
+        // Whatever it names is a chord taken from the cell that does
+        // the verb it says.
+        let named: Vec<Listed> = chords()
+            .into_iter()
+            .filter(|listed| listed.goes.is_some())
+            .collect();
+        assert_eq!(
+            named.len(),
+            2,
+            "one chord does a verb outright, in two places"
+        );
+        for listed in &named {
+            let place = places(&listed.when).remove(0);
+            assert_eq!(
+                outcome(place, &listed.keys),
+                (listed.asks(), Mode::Normal),
+                "{} doesn't do the verb it names",
+                listed.chord
+            );
         }
     }
 

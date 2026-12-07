@@ -187,6 +187,8 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::spent::KEY,
         measures::wifi::KEY,
         measures::BY_CLASS,
+        measures::uncarried::OPEN_WORK,
+        measures::uncarried::ASKS,
     ];
     shown.extend(unjudged.map(|key| held(key, None)));
     let undefined = undefined(&shown);
