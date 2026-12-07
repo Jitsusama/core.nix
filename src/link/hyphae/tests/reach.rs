@@ -395,6 +395,48 @@ async fn an_answer_of_a_kind_this_build_doesnt_know_crosses_to_no_end() {
             "a later kind crosses for no name: {document}"
         );
     }
+    // Our council 000105: nothing asked what the log says of it.
+    let said = told();
+    for which in [
+        format!("a document of {GIVEN}"),
+        format!("{GIVEN}'s open view"),
+    ] {
+        let line = format!(
+            "mycelium: tern asked skiff for {which}, for \"5e551011\", which its node \
+             didn't answer: what it said is of a kind this link doesn't read"
+        );
+        assert!(said.contains(&line), "the log says why: {said:?}");
+    }
+}
+
+// Our council 000105: a view too long for a link's line was kept as
+// a document too long is, and crossed as a record beside that, where
+// only a view crosses for a view's word.
+#[tokio::test]
+async fn a_view_too_long_to_write_crosses_as_no_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let long = dir.path().join("long.sock");
+    let _asks = saying_node(&long, json!({"Open": {"summary": "a".repeat(400 * 1024)}}));
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    ask(
+        &answering,
+        Ok((long.as_path(), &places)),
+        (ABOVE, Some("open"), "5e551011"),
+        &replies,
+    );
+    assert_eq!(
+        next(&mut answers).await,
+        Err("the quest's view is past what a link answers in one line".to_owned()),
+        "a view past the most is refused whole"
+    );
+    let line = format!(
+        "mycelium: tern asked skiff for {ABOVE}'s open view, for \"5e551011\", which its \
+         node answered past what a link writes"
+    );
+    let said = told();
+    assert!(said.contains(&line), "and the log says so: {said:?}");
 }
 
 /// What skiff's link refuses its node's answer to a view's word with
