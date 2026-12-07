@@ -85,6 +85,13 @@ impl Scene {
     }
 }
 
+/// The time `ago` seconds before [`NOW`], as a table writes one.
+fn at(ago: i64) -> String {
+    jiff::Timestamp::from_second(NOW - ago)
+        .expect("a time")
+        .to_string()
+}
+
 /// The addresses a read's lines go to, in the order they were made.
 fn told(due: &[Line]) -> Vec<&str> {
     due.iter().map(|line| line.to.as_str()).collect()

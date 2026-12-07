@@ -254,8 +254,26 @@ through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
 at each commit. A head behind origin's main merges as it stands where
-main has moved none of its files since, and one whose files main has
-moved takes main in and is gated again. It
+main has moved none of its files since. Where main has moved one, or one
+in a crate the change's crates read or are read by, `ready` builds again,
+at what the head lands as, each check the earlier pass's run named, VM
+tests apart: one main's moves don't reach builds nothing, and nothing is
+taken in. A head whose pass went stale takes main in and is gated again
+instead, and is told why, where the machine
+doesn't build its own checks (`nix-offload/builds-itself`) or kept no
+pass of its own, where a run `ready` started at the head goes on or
+failed, where `needs` wasn't heard or named a VM test for a head
+behind main, where
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
+file among those that left it stale, where the
+change took a path away, which a file main moved may name, or where the
+run named a check nix can't be handed. A check main added since, or one
+renamed or first made to read the change's files in a nix file outside
+the crates the change shares with main, isn't built, and the net runs it
+after the merge, as it does for a head whose files main left alone. A
+head that holds main is asked
+for a pass there of each VM test `needs` named, as any head is, and what
+the earlier pass named is built all the same. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and
@@ -280,15 +298,26 @@ the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
-and for at most fifteen minutes; a machine that isn't x86_64-linux
+where its store holds code-health as the tree builds it and in minutes
+where it doesn't, each run of nix stopped at fifteen minutes; a machine that
+isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check
 `every-check-weighed-at-the-merge-exists` holds each name on the list
 to a check the flake has, so a rename can't leave one unweighed, and is
-on the list itself. Where they fail, ready builds them at main too, unless
-the build was stopped at its limit: a main that fails them as well
-refuses every head behind it until it is mended, and the refusal says the
-fault isn't the head's alone, after what main's build said. Two heads
+on the list itself. Where they fail, ready builds them at main too, though
+only after a build that ended by itself: one stopped at its limit, ended
+by a signal or never begun says which on the refusal's last line, that
+nothing is known of the checks, and to ask again. A signal nix handles
+itself, as an interrupt, ends it with a failure of its own, which reads as
+a build that ended by itself. A main that fails them
+as well refuses every head behind it until it is mended, and the refusal
+says the fault isn't the head's alone, after what main's build said; a
+main whose build didn't end by itself is said as unknown, never as
+failing. What a build said is quoted with each control character made a
+space, so an escape a check's log carries reaches no terminal as one;
+other marks, and lines that read as merge-net's own, pass as they are.
+Two heads
 asked of at the same main still pass each other, and the net after the
 merge is what sees those. Last, it
 refuses a head until each VM test `needs` named for it
@@ -401,8 +430,10 @@ louder: no run saw what main moved since, and on 2026-11-26 a change that
 passed at two commits merged as it stood after main moved a file it
 shared, and formatting went red on main. `ready` is a command its writer
 runs alone, and its writer merges on its yes: nothing queues a head. A
-head behind main that shares files with what main moved takes main in,
-and on the head that makes `ready` starts the run again itself. Until
+head that shares files with what main moved has the checks its pass
+named built again at the merge, by `ready` itself; where that can't be
+done it takes main in, and on the head that makes `ready` starts the run
+again itself. Until
 2026-12-07 such a change boarded a merge train, which merged every
 change aboard on one run of the merged tree; it was a queue, and two
 changes that break each other on main are now mended by whoever landed
@@ -413,7 +444,8 @@ main's moves; a clean pass past those goes unread, which costs a run at
 the head, and never lets a stale
 pass merge. `ready` holds no head for another's gate: a writer
 merges the minute its own checks pass at its head, and one whose pass a
-merge then left stale takes main in and runs again for what main moved.
+merge then left stale has `ready` build again what that pass named, at
+the merge.
 Until 2026-12-07 two changes sharing a file merged in the order their
 gates started: `ready` held the later one while the earlier gate ran and
 for ten minutes after, and `ready --wait` waited that out. It was a queue
@@ -464,22 +496,43 @@ at: the hold's `fails_at` once the test has failed again, and until then
 the head it failed at when the hold was made. So a round taken up again at an older head
 can't clear it past a later failure. A held test's failure that isn't
 written to its hold as it is heard is owed to the hold: one heard while
-another write of the hold is under way, one whose own write fails, and one
-git can't yet place against where the test last failed. It is kept in
+another write of the hold is under way or as the net leaves, one whose own
+write fails, and one git can't yet place against where the test last
+failed. It is owed wherever it is heard: in the test's run before a round's
+others, among them as each ends, by the quick look, or in its run at main's
+newest head. What is owed is kept in
 `~/.local/state/net/unwritten.json`, so a net replaced meanwhile still owes
 it, and is written at the hold's next write. While git can't say whether a
 failure owed comes before where the test last failed, it stays owed and holds
 back every clear by a pass, for at most a day. Given up, it has the test run
 at main's head as last fetched, and the log says why where no run can be
-handed or the run settles nothing; the hold then stands until a round whose
-head isn't main's newest hands its run again. Each failure owed is said in
-the net's log as it is written, dropped or given up. A hold clears too once
+handed or the run settles nothing; the hold then stands as any does, until
+its test passes in a later round or a round whose head isn't main's newest
+hands its run again. Each failure owed is said in
+the net's log as it is written, dropped or given up, and a held test's run
+at main's newest head that ends with no pass or failure says why once for
+a head: handed again at the same head while its hold's record stays as it
+was, it says no more until the log says the test's run begins again or that
+its hold isn't asked of again, or the net is started again. A run no builder
+took still says so each time it is sent; only the line that ends it is said
+once.
+A hold clears too once
 main lists its test as quarantined or no longer has it, since no head would
-ever pass it, and nothing owed to it holds that clear back. Two
+ever pass it. The clear's own write first writes what is owed that git can
+place. A failure left owed after that doesn't hold the clear back; one
+written does, as it does a pass, so a round taken up again at a head from
+before it leaves the hold for a round at a later head. Two
 breaks can stand at once: each keeps a hold of its own in the one file, the
 later under the earlier's `behind`, and one that lets switches through never
 stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same
-way and holds nothing, as no later head can say it passes. A test that
+way and holds nothing, as no later head can say it passes. The net compares a Mac's checks only at
+a merge whose gate marked a comparison skipped, and a gate on a Linux room asks none: a round whose
+unmarked merges moved files a Mac's checks read by name says so in the net's log and keeps
+`mac-unweighed.json` in the net's state, which names the head a Mac's checks have stood unweighed
+since. The net can't tell a gate that compared them on a Mac of its own, and it goes by name
+alone, so a package's sources, which a gate with a Mac counts too, aren't said. Nothing clears
+the file: remove it once a Mac has built its checks at a head, and the next such round starts it
+again. A test that
 failed before that merge too, or
 that didn't exist before it, as when a split moves a failing case under a
 new name, is a finding for its owner, and nothing is held. So is one

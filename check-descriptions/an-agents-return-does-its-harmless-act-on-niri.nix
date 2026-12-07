@@ -30,5 +30,8 @@
   anew bringing the row back whole, Agents opened just after sessions ended and one began
   lists the one begun among the sessions with none of the ended standing, one ending after
   that dimming where it stood, the shell having gone by half a second for it until the
-  harness asked otherwise, and d on Sessions to Reopen there puts the last boot's off
+  harness asked otherwise, and d on Sessions to Reopen there puts the last boot's off; and a
+  follow refused from Super+S's thread says why on the thread's own foot, the thread and the
+  launcher left as they were, a tell too long for the foot is drawn within its room, and an
+  orchestration's drawer names its own acts and none of the lines said to it
 ''

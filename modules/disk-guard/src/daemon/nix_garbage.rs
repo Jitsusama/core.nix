@@ -95,34 +95,21 @@ pub(super) const COLLECT_FIRST_REST: f64 = 120.0;
 pub(super) const COLLECT_LONGEST_REST: f64 = 1800.0;
 
 /// How many times its own length a listing rests after it ends before a
-/// relist brings another on a healthy disk, so listing takes at most a
-/// tenth of the guard's time, kept with the listing so a restart rests
+/// relist brings another on a healthy disk, so listing takes about a
+/// tenth of the guard's time, or a quarter while generations expire
+/// during each, kept with the listing so a restart rests
 /// too. A store of 400 GiB took 108 s and 75 s of CPU to list on 31
 /// October, and roots left so often that one began as each ended, a core
 /// spent to free kilobytes. A filling disk rests the same short of
 /// nearly full: on 8 November one at 75% listed back to back, five to six
 /// minutes of a core each with the machine's processors 45 to 55% stalled,
 /// and each pass found nothing more to clear. Nearly full and past, none,
-/// nor after a listing that ran while generations expired.
+/// nor after a listing that ran while generations expired, two in a row
+/// at most.
 /// A listing that failed rests the same before it's tried again, nearly
 /// full too: on 9 November one failing on Nix's own temporary paths, five
 /// minutes of a core each time, was tried again six times in two hours.
 pub(super) const LISTING_REST: f64 = 9.0;
-
-/// Whether garbage is to be listed again, generations having expired or
-/// a batch having found its listing stale, and how soon: the soonest
-/// last, so `max` keeps the sooner of two asks.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Relist {
-    No,
-    /// Once the last listing has rested.
-    AfterRest,
-    /// Once the listing under way is kept, with no rest: generations
-    /// expired while it ran, so it may have called what they kept alive.
-    /// On 7 December the next rested while a pass reached with the
-    /// first, freed nothing and rested the store six hours.
-    AtOnce,
-}
 
 /// The longest a filling store's listing that's due waits for the machine
 /// to have room before it begins at idle priority anyway, so a machine
@@ -284,28 +271,10 @@ impl Guard {
         self.left_by_collect = left;
     }
 
-    /// Has the store listed again once generations expired, what they kept
-    /// being garbage no listing holds, one under way perhaps included.
-    pub(super) fn relist_for_expired(&mut self) {
-        let how = match self.listing_out {
-            Some(_) => Relist::AtOnce,
-            None => Relist::AfterRest,
-        };
-        self.relist = self.relist.max(how);
-    }
-
-    /// Has the store listed again once a batch found its listing stale, a
-    /// listing under way being new enough.
-    pub(super) fn relist_for_stale(&mut self) {
-        if self.listing_out.is_none() {
-            self.relist = self.relist.max(Relist::AfterRest);
-        }
-    }
-
     /// Begins listing Nix's garbage on its own thread when it's due, once
     /// the last listing, kept or failed, has rested its own length nine
     /// times over short of nearly full, unless it was kept and generations
-    /// expired while it ran: soon after a root leaves or a
+    /// expired while it ran, two in a row at most: soon after a root leaves or a
     /// process holding paths ends on a filling disk, six hours on at a spare
     /// moment, or a day on whenever there's power, at idle priority; and
     /// when the store's filesystem is filling and the listing is an hour
@@ -318,13 +287,9 @@ impl Guard {
         if self.listing_out.is_some() {
             return;
         }
-        let Some((_, device)) = self.store() else {
+        let Some(band) = self.store_band() else {
             return;
         };
-        let band = self
-            .watched
-            .get(&device)
-            .map_or(Band::Healthy, |watched| watched.band);
         let pressed = band > Band::Healthy;
         if overloaded && !pressed || held_off(self.writers_held, band) {
             return;
@@ -340,16 +305,17 @@ impl Guard {
         // A listing that failed rests at any band: on 24 November a nearly
         // full laptop's ran past its half hour three times running, each
         // holding Nix's lock for all of it while every build waited. One
-        // kept that ran while generations expired owes no rest.
-        let owes_none = band >= Band::NearlyFull || self.relist == Relist::AtOnce;
-        let rested = owes_none && !self.listing_failed
-            || self
-                .listing_ended
-                .is_none_or(|(ended, took)| now - ended >= LISTING_REST * took);
+        // kept that ran while generations expired owes no rest, unless it
+        // was the second in a row to skip one.
+        let owes_none = band >= Band::NearlyFull || self.relist.owes_no_rest();
+        let waited = self
+            .listing_ended
+            .is_none_or(|(ended, took)| now - ended >= LISTING_REST * took);
+        let rested = owes_none && !self.listing_failed || waited;
         let let_go =
             self.root_left && since >= ROOT_LEFT_GAP || self.held_ended && since >= HELD_ENDED_GAP;
         let due = rested
-            && (self.relist != Relist::No
+            && (self.relist.asked()
                 || pressed && let_go
                 || since >= retry
                     && if pressed {
@@ -383,10 +349,16 @@ impl Guard {
                 let _ = tell.send(garbage::list(&nix, &store, idle));
             });
         self.listing_begun = Some(now);
-        self.relist = Relist::No;
+        let unrested = self.relist.begun(waited, band < Band::NearlyFull);
         self.root_left = false;
         self.held_ended = false;
         match listing {
+            Ok(_) if unrested => {
+                say!(
+                    "disk-guard: listing Nix's garbage again unrested, generations having expired"
+                );
+                self.listing_out = Some((now, out));
+            }
             Ok(_) => self.listing_out = Some((now, out)),
             Err(error) => say!("disk-guard: listing Nix's garbage: {error}"),
         }
@@ -495,6 +467,14 @@ impl Guard {
         }
         let garbage = &self.config.system.as_ref()?.garbage;
         Some((garbage, pool(&self.config.nix.store).ok()?))
+    }
+
+    /// The band the store's filesystem was last measured in, healthy while
+    /// it isn't watched, or none for a guard that collects no garbage.
+    pub(super) fn store_band(&self) -> Option<Band> {
+        let (_, device) = self.store()?;
+        let watched = self.watched.get(&device);
+        Some(watched.map_or(Band::Healthy, |watched| watched.band))
     }
 
     /// The listing's garbage that is still there, in the batches and the

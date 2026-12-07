@@ -114,8 +114,16 @@ nix flake check --keep-going           # every check at once; no merge needs it
 A check built as you go goes to a builder, with the working tree's changes,
 and builds here only while this machine is idle; never `nix build` it here,
 where each evaluates the flake beside Joel's work. `merge-net ready` is the
-one that does: it builds the few checks `tools/merge-net/at-the-merge.txt`
-names at what a head lands as, each reading only the tree's text, in seconds.
+one that does, on x86_64-linux alone: it builds the few checks
+`tools/merge-net/at-the-merge.txt` names at what a head lands as, each
+reading the tree's text or no more of the flake than its checks' names,
+in seconds where the store holds code-health and minutes where it
+doesn't. Each run of that build is stopped at fifteen minutes, and a head whose
+checks fail has main built the same way. On a Mac it builds nothing, says so,
+and the head passes unweighed. On a machine that builds its own checks it
+builds more for a head whose pass main's moves left stale: each check that
+pass named, VM tests apart, which takes minutes where main's moves reach them
+(`tools/merge-net/src/ready/overlap.rs`).
 
 Prove a change with the cheapest check that shows it while editing, and run
 everything once, before pushing, never after each edit:

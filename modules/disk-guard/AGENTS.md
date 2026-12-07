@@ -283,7 +283,30 @@ or launchd, and [`home.nix`][2] the account's.
   left spent end that rest too, once a survey's spacing allows. The first
   rests a minute, as expiring generations or a build
   ending leaves garbage only the next pass can take, and one that couldn't
-  ask the system daemon never counts, having lacked only its word. Its status
+  ask the system daemon never counts, having lacked only its word. Nor does
+  one that ran out while Nix's garbage is listed again or is to be, by this
+  guard or by the system daemon it asked, whose collect answers `relisting`
+  rather than `exhausted` then: that listing may name garbage the pass
+  couldn't take, so it rests as any that fell short. On 7 December two
+  passes a minute apart, made before the next listing was kept, rested a
+  disk six hours. Five such passes in a row at most, though: the sixth
+  counts, since a failed listing rests for hours with its ask standing,
+  any account can keep one asked for, and a nearly full disk surveys at
+  every pass. They are counted rather than told by the last rest's
+  length, which a disk just out of a six-hour rest had already spent.
+  The row begins again when a pass told of no listing empties a disk
+  just out of an emptied rest, and with whatever drops its rest: a pass
+  that reaches, is stopped or is cut by its length, a healthy reading.
+  A restart forgets the count too, though it keeps an emptied rest. A
+  disk emptied while told of a listing, or by the pass that ends a row,
+  gets one pass a rest until then: a row begun again at every emptied
+  rest would give an ask that stands, or one let go as its row ends,
+  seven surveys a rest, where asks an account times now buy a row at
+  every other rest. Once a listing has spared a pass, one that runs out
+  told of none adds to the row too, as answers that alternate would
+  else buy a survey between each two spared passes, eleven in a row. A
+  pass that fell short otherwise neither adds to the row nor begins it
+  again. Its status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the
@@ -784,16 +807,27 @@ or launchd, and [`home.nix`][2] the account's.
   moment, and on a filling disk also half a minute after a root leaves and
   two minutes after a process holding paths ends, since a listing of a
   large store takes a core for minutes. A listing that expired generations
-  or found its batches stale brings another, though on a healthy disk not
-  until the last has rested nine times its own length, a rest a restart
-  keeps, so listing takes at most a tenth of its time. Its length counts
+  or found its batches stale brings another, though short of nearly full
+  not until the last has rested nine times its own length, a rest a restart
+  keeps, so listing takes about a tenth of its time, or a quarter while
+  generations expire during each. Its length counts
   at most the half hour a listing may run, since it is heard only at the
   step after it ends, and a pass between may have taken hours. The one
   listing that owes no rest is one under way while generations expired,
   which may have begun before what they kept was garbage: once it's kept
-  the next begins at once. On 7 December the next rested nine times the
+  the next begins unrested, the guard saying so, though still only once
+  the machine has room. On 7 December the next rested nine times the
   first one's length while a pass reached with the first, freed nothing
-  and rested the store six hours. A listing
+  and rested the store six hours. Two listings in a row may begin
+  unrested, since a store that goes from healthy to filling while its
+  listing runs expires routine generations in the step that begins that
+  listing and young ones in the step that begins the next. Generations
+  that expire while the second runs wait out its rest, the guard saying
+  so once, at the first that finds a rest owed, since any account may
+  ask for a pass that expires and each listing could otherwise bring
+  the next without end. Nearly full no listing owes
+  a rest, so nothing is said of one and a listing begun there ends the
+  row, though an ask given there skips no rest short of it. A listing
   that failed rests the same however full the store, since it freed
   nothing, and Nix's locked one held the lock all along. A failed
   listing is saved nowhere, so a restart forgets its rest. It lists without

@@ -9,6 +9,7 @@ mod keeps_now;
 mod nix_garbage;
 mod passes;
 mod put_off;
+mod relist;
 mod revived;
 mod runaways;
 mod status;
@@ -90,6 +91,10 @@ struct Rest {
     /// (`passes::emptied_rest`) and the status says it has
     /// cleared all it may, whatever passes run on other disks meanwhile.
     emptied: bool,
+    /// How many passes in a row, up to this rest, ran out short of
+    /// emptying the disk since one was told Nix's garbage was listed
+    /// again, those spared among them (`relist::row_after`).
+    row: u8,
 }
 
 /// How far back writes are weighed when choosing what to freeze.
@@ -250,7 +255,7 @@ pub struct Guard {
     /// heartbeat.
     system_heard: bool,
     /// Whether garbage is to be listed again, and how soon.
-    relist: nix_garbage::Relist,
+    relist: relist::Relist,
     /// What this round's passes have tried, so the pass on the disk beneath
     /// an image doesn't try again what the image's own pass did: a target
     /// taken stays an empty folder, a trimmed log stays, and a command

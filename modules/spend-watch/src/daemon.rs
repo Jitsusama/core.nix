@@ -2036,14 +2036,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         std::fs::write(&state, "a file where the folder goes").unwrap();
-        let began = Instant::now();
-        let taken = waited(&state, began + Duration::from_secs(30));
+        let until = Instant::now() + Duration::from_secs(30);
+        let taken = waited(&state, until);
         assert!(
             taken.is_err(),
             "the watch took a lock in a folder that isn't one"
         );
+        // Bounded by the wait it was given, so a busy machine's slow
+        // return isn't taken for having waited it out.
         assert!(
-            began.elapsed() < Duration::from_secs(5),
+            Instant::now() < until,
             "the watch waited out a state folder nothing will mend"
         );
     }

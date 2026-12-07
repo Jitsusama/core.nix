@@ -48,6 +48,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -80,6 +81,9 @@ const FAILED_RUNNING: u32 = 3;
 /// How long a seat asked for, or an answer waited on, costs its asker
 /// nothing worth a line: one look of this signal, in seconds.
 const WAITED: i64 = 600;
+/// How long a spell said to the lead is held by rows unread alone, in
+/// seconds, from the first read that left it to them.
+const UNPROVEN: i64 = 86_400;
 /// The state's file in cadence's folder, named as the first cut kept
 /// it, so what that one said isn't said again by this.
 const KEPT: &str = "fan-out-signal.json";
@@ -175,11 +179,17 @@ pub struct State {
     /// When the queue's own slowness was said, while its spell lasts.
     #[serde(default)]
     queue_stood: Option<Value>,
+    /// Since when rows unread alone have held the queue's spell.
+    #[serde(default)]
+    queue_unproven: Option<Value>,
     #[serde(default)]
     runs: BTreeMap<String, Value>,
     /// When three or more runs waiting at once were said, while they do.
     #[serde(default)]
     runs_waited: Option<Value>,
+    /// Since when rows unread alone have held that spell.
+    #[serde(default)]
+    runs_unproven: Option<Value>,
 }
 
 /// What `cadence fan-out` was asked.
@@ -206,8 +216,10 @@ fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, String> {
             return Err(format!("{flag} has no value"));
         };
         match flag.as_str() {
-            "--lead" => asked.who.lead = value,
-            "--rooms-owner" => asked.who.rooms_owner = value,
+            // Both kept trimmed, as a keeper's address is: a lead padded
+            // with a space would else be taken and match no session.
+            "--lead" => value.trim().clone_into(&mut asked.who.lead),
+            "--rooms-owner" => value.trim().clone_into(&mut asked.who.rooms_owner),
             "--no-room" => asked.who.no_room.push(value),
             "--realm" => asked.realm = Some(value),
             "--seats" => asked.seats = Some(PathBuf::from(value)),
@@ -215,7 +227,13 @@ fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, String> {
             "--merges" => asked.merges = Some(PathBuf::from(value)),
             "--runs" => asked.runs = Some(PathBuf::from(value)),
             "--keeper" => {
-                let Some((record, address)) = value.split_once('=') else {
+                // Kept trimmed, as it is checked: a record padded with a
+                // space would else be taken and name no one.
+                let named = value
+                    .split_once('=')
+                    .map(|(record, address)| (record.trim(), address.trim()))
+                    .filter(|(record, address)| !record.is_empty() && !address.is_empty());
+                let Some((record, address)) = named else {
                     return Err(format!("--keeper takes RECORD=ADDRESS, not {value}"));
                 };
                 asked
@@ -246,6 +264,31 @@ fn seconds(at: &Value) -> Option<i64> {
     }
 }
 
+/// Ends a `spell` said to the lead while fewer than three are `known`
+/// to cost, unless it is held: three could cost with the `may` whose
+/// rows went unread, and rows unread have held it under [`UNPROVEN`]
+/// since the first read that left it to them, kept in `unproven`. A
+/// row that never reads would else hold it open for as long as the row
+/// stays, and counting from when the spell began would end one over a
+/// day old on a single read gone blind, to be said again at the next.
+fn lapse(
+    spell: &mut Option<Value>,
+    unproven: &mut Option<Value>,
+    (known, may): (usize, usize),
+    now: i64,
+) {
+    // A kept time that doesn't read counts from this read, and is kept
+    // anew as one that does.
+    let since = unproven.as_ref().and_then(seconds).unwrap_or(now);
+    let could = known + may >= COSTS_THE_LEAD_AT;
+    if spell.is_some() && could && now - since < UNPROVEN {
+        *unproven = Some(Value::from(since));
+    } else {
+        *spell = None;
+        *unproven = None;
+    }
+}
+
 /// The seconds of a time written as `2026-12-07T05:43:42Z`, or to its
 /// minute as a table kept by hand has it.
 fn stamped(text: &str) -> Option<i64> {
@@ -269,7 +312,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let asked = asking(args).map_err(|why| wrongly("fan-out", why))?;
     let (_, state_home, folder) = folders().map_err(failed)?;
     let kept_at = folder.join(KEPT);
-    let mut state = kept(&kept_at);
+    let mut state = kept(&kept_at, asked.show)?;
     let now = now_ms() / 1000;
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
@@ -350,21 +393,35 @@ fn to_keep<'a>(before: &'a State, moved: &'a State, due: usize, unsent: usize) -
     }
 }
 
-/// What was said and not yet let go, as last kept. A file that can't
-/// be read as that is set aside beside itself, said on stderr, and the
-/// signal starts anew: each standing spell is then said once more,
-/// which costs less than a signal that fails at every run and tells no
-/// one.
-fn kept(kept_at: &Path) -> State {
-    read_kept(kept_at).unwrap_or_else(|why| {
+/// What was said and not yet let go, as last kept. A file that reads
+/// and isn't JSON of its shape is set aside beside itself, said on
+/// stderr, and the signal starts anew: each standing spell is then
+/// said once more, which costs less than a signal that fails at every
+/// run and tells no one. With `show`, which keeps nothing, the file is
+/// left where it is and read as nothing said.
+///
+/// # Errors
+///
+/// When the file is there and can't be read, which a later run may
+/// read: it is kept as it is, and nothing is said twice for one fault
+/// of the disk.
+fn kept(kept_at: &Path, show: bool) -> Result<State, Failure> {
+    let why = match read_kept(kept_at) {
+        Ok(state) => return Ok(state),
+        Err(err) if err.kind() == io::ErrorKind::InvalidData => err,
+        Err(err) => return Err(failed(err)),
+    };
+    let moved = if show {
+        "left where it is, as --show keeps nothing".to_owned()
+    } else {
         let aside = kept_at.with_extension("json.unread");
-        let moved = match fs::rename(kept_at, &aside) {
+        match fs::rename(kept_at, &aside) {
             Ok(()) => format!("set aside as {}", aside.display()),
             Err(err) => format!("and it couldn't be set aside: {err}"),
-        };
-        eprintln!("cadence fan-out: what it had said went unread, {moved}; it starts anew: {why}");
-        State::default()
-    })
+        }
+    };
+    eprintln!("cadence fan-out: what it had said went unread, {moved}; it starts anew: {why}");
+    Ok(State::default())
 }
 
 /// What the records beyond the rooms give: the lines due, and how each
@@ -415,20 +472,29 @@ fn further(
         match merges::record(path, look.now) {
             Ok(None) => read_as.push("no merge requests' table".to_owned()),
             Ok(Some(rows)) => {
-                read_as.push(format!("{} merge requests read", rows.len()));
+                let unjudged = match merges::unjudged_of(&rows) {
+                    0 => String::new(),
+                    count => format!(", {count} of them with a part unread"),
+                };
+                read_as.push(format!("{} merge requests read{unjudged}", rows.len()));
                 due.extend(merges::lines(look, &rows, &hubs, state));
             }
             Err(why) => read_as.push(format!("the merge requests went unread: {why}")),
         }
     }
-    let asked_runs = asked.runs.as_deref().map(runs::record);
-    match asked_runs {
-        None | Some(Ok(None)) => read_as.push("no table of runs asked for".to_owned()),
-        Some(Ok(Some(rows))) => {
-            read_as.push(format!("{} runs asked for read", rows.len()));
-            due.extend(runs::lines(look, &rows, state));
+    if let Some(path) = asked.runs.as_deref() {
+        match runs::record(path) {
+            Ok(None) => read_as.push("no table of runs asked for".to_owned()),
+            Ok(Some(rows)) => {
+                let unjudged = match runs::unjudged_of(&rows) {
+                    0 => String::new(),
+                    count => format!(", {count} of them with a part unread"),
+                };
+                read_as.push(format!("{} runs asked for read{unjudged}", rows.len()));
+                due.extend(runs::lines(look, &rows, state));
+            }
+            Err(why) => read_as.push(format!("the runs asked for went unread: {why}")),
         }
-        Some(Err(why)) => read_as.push(format!("the runs asked for went unread: {why}")),
     }
     (due, read_as)
 }

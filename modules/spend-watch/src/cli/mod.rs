@@ -37,9 +37,11 @@ const CUTS: [&str; 10] = [
 /// Its own flags, beside the kit's.
 const OPTIONS: [&str; 3] = ["--config", "--session", "--wait"];
 
+mod budgets;
 mod cut;
 mod failures;
 mod help;
+use budgets::budgets;
 use cut::cut_command;
 use failures::{broke, held, running, stopped, unread, wrote};
 pub use help::help;
@@ -393,57 +395,6 @@ fn report_command(
 /// starts, so it ages by two passes and the wait between, which a trust of
 /// the idle wait alone ran past.
 pub(crate) const WRITTEN_LASTS: f64 = crate::daemon::FAILING.as_secs_f64();
-
-/// The budgets as the daemon's last pass wrote them, while that's recent
-/// enough to be how they stand. Every pi session asks for them, all at once
-/// after an update reloads them, so the daemon's answer spares each a pass
-/// of its own over the whole history.
-fn written_budgets(config: &Config, now: f64) -> Option<Value> {
-    let text = std::fs::read_to_string(config.runtime().ok()?.join("budgets.json")).ok()?;
-    let written: Value = serde_json::from_str(&text).ok()?;
-    let at = crate::time::parse(written.get("at")?.as_str()?)?;
-    let current = written.get("v")?.as_u64()? == u64::from(crate::standing::VERSION);
-    // A daemon that stopped leaves its file behind, so the word is taken
-    // only while one still listens, which a stopped one's socket refuses.
-    let listening = std::os::unix::net::UnixStream::connect(config.socket()).is_ok();
-    (current && listening && (0.0..=WRITTEN_LASTS).contains(&(now - at))).then_some(written)
-}
-
-/// `budgets`: how each budget stands, as JSON for the harness, or a line
-/// each for a person. Without a session, the JSON is the daemon's last
-/// pass's while it's recent.
-fn budgets(context: &Context, config: &Config, session: Option<&str>) -> Result<(), Failure> {
-    no_own_form(context, "budgets")?;
-    let schema = "spend-watch.budgets/1";
-    if session.is_none()
-        && context.format().is_json()
-        && let Some(written) = written_budgets(config, crate::time::now())
-    {
-        return answer(context, schema, written);
-    }
-    let (_, picture) = picture(context, config)?;
-    let standing = crate::standing::standing(&picture, config, session);
-    if context.format().is_json() {
-        return answer(context, schema, &standing);
-    }
-    let total = &standing.total.periods["this month"];
-    let mut out = format!("{} this month, {}.\n\n", total.shown, standing.total.words);
-    // Writing to a String can't fail, so what `writeln!` returns is let go.
-    for budget in &standing.budgets {
-        let default = if budget.default { ", the default" } else { "" };
-        _ = writeln!(out, "  {}{default}: {}", budget.label, budget.standing);
-    }
-    if let Some(session) = &standing.session {
-        _ = writeln!(
-            out,
-            "\nSession {} draws on {}: {} in all.",
-            session.id,
-            session.budget.as_deref().unwrap_or("nothing yet"),
-            session.spent.shown
-        );
-    }
-    wrote(context.say(&out))
-}
 
 /// `findings`: every standing finding.
 fn findings(context: &Context, config: &Config) -> Result<(), Failure> {
