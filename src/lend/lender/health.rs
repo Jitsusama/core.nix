@@ -4,7 +4,7 @@
 
 use serde_json::json;
 
-use super::{EVERY, Lender, Source, Written, cuts};
+use super::{EVERY, Lender, Source, Whom, Written, cuts};
 
 impl Lender {
     /// How the lend stands, as the daemon interface's `health` names a
@@ -51,11 +51,15 @@ fn unkept(written: &Written) -> Option<String> {
         let mut named = std::iter::once(&vm.budget).chain(&vm.also);
         named
             .find(|budget| !written.budgets.contains_key(*budget))
-            .map(|budget| {
-                format!(
-                    "the machines {}* name the budget {budget}, which it doesn't keep",
-                    vm.prefix
-                )
+            .map(|budget| match &vm.whom {
+                Whom::Prefix(prefix) => {
+                    format!(
+                        "the machines {prefix}* name the budget {budget}, which it doesn't keep"
+                    )
+                }
+                Whom::Name(name) => {
+                    format!("the machine {name} names the budget {budget}, which it doesn't keep")
+                }
             })
     })
 }

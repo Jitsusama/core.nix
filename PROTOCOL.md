@@ -11485,19 +11485,33 @@ upstream's 421 is answered 502.
 
 The lending machine's node is started with `--lend FILE`, a file
 sealed as `declared.json` is, read again at every lend:
-`{"vms": [{"prefix", "budget", "requests_a_day", "usd_a_day"}],
-"budgets": {NAME: {"upstream", "host", "paths", "auth_header", "key",
-"prices", "spend_watch"}}}`. A link's end
+`{"vms": [{"prefix" or "name", "budget", "requests_a_day",
+"usd_a_day"}], "budgets": {NAME: {"upstream", "host", "paths",
+"auth_header", "key", "prices", "spend_watch"}}}`. A link's end
 answers each lend the other machine asks by it, and a node started
 without one refuses every lend 403. A machine is known by its link's
 name, which a worker reached by `--via` says itself in its first hello,
-so a `prefix` trusts the machines its provider makes. Of the `vms`
-whose `prefix` starts a machine's name the one with the longest is
-that machine's lend, and the rest say nothing of it, so an entry
-naming one machine whole stands beside the entry its provider's
-machines share. A lend is refused 403 for a
-machine cut off, one no `prefix` starts or whose longest is said by
-more than one entry, a
+so a `prefix` trusts the machines its provider makes. An entry says
+a `prefix` or a `name`, never both, and a file holding one that says
+neither, or an empty `name`, isn't taken. An entry that says a
+`name` is the lend of the machine named so, whole, and of no other
+its name starts. Where none names a machine, of the `vms` whose
+`prefix` starts its name the one with the longest is that machine's
+lend, and the rest say nothing of it; an empty `prefix` starts every
+name, so it is the lend of each machine no other entry names. So an
+entry for one machine stands beside the entry its provider's
+machines share. Which entry is a machine's own turns on the name its
+link is known by, so an entry trusts no more narrowly than that name
+was pinned: a machine a make dials is held to the name booked for
+it, and one first reached another way is known by what it said. A
+file whose entries overlap, or that says a `name`, is written only
+once every lender that reads it runs a build that knows this rule:
+an older one refuses the machines two entries start, or the whole
+file for the `name` it doesn't know, and a lender pointed back to
+one does so again. A lend is refused 403 for a
+machine cut off, one no entry names, or one that more than one
+entry names whole or whose longest `prefix` more than one says,
+the refusal saying which and how many, a
 budget asked that isn't the machine's, a method but `POST` or `GET`,
 or a path not one of `paths`, nor below one of them ending `/*`
 (a path names only itself, since below one a model serves can lie
@@ -11695,7 +11709,10 @@ that isn't cut off, a budget or a take-back alike, carries `"feeds":
 [{"name", "token", "until"}]`, `until` when the token stands to,
 as above. One to a
 machine cut off, or one the lend file doesn't name, carries none, so
-a cut stops its tokens as it stops its calls; so does one to an end
+a cut stops its tokens as it stops its calls. A feed follows being
+named, by one entry alone, whatever that entry lends: a machine
+whose entry lends it no requests a day is fed all the same, and
+only a cut stops both. None is carried either to an end
 that isn't a worker, and an end of an older build reads none. Feeds
 ride a hand said, so while none can be made, its key not had or its
 lend file unread, none is fed. A token is minted as a hand is made,
