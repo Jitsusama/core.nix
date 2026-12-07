@@ -127,6 +127,23 @@ async fn claimed(dir: &Path, store: &Memory) -> (PathBuf, PathBuf, Held) {
     (socket, places, held)
 }
 
+// Our round on #1444 (2026-12-07, F10): nothing held that an orderer
+// still going by the address it claimed by is told once, nor that what
+// its order says of who asks picks nobody.
+#[tokio::test]
+async fn an_orderer_going_by_the_address_it_claimed_by_is_told_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, places, _held) = claimed(dir.path(), &store).await;
+    orders(&socket, json!({"by": "OSPREY", "from": "OSPREY"})).await;
+    refuses(&places);
+    assert_eq!(
+        told_at(&store, 2).await,
+        ["peer.wcjqsg"],
+        "once, at the address it claimed by, whatever its order said of who asks"
+    );
+}
+
 // The same round (F11, F16, F20): the address was read as the carry was
 // ordered, and it ends up to five hours on.
 #[tokio::test]

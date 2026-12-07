@@ -4964,6 +4964,25 @@ mod tests {
         );
     }
 
+    // Our round on #1444 (2026-12-07, F8): the commonest carry of
+    // several has one start running beside the one whose pi ended.
+    #[test]
+    fn a_start_seen_running_holds_no_wait_open_for_one_whose_pi_ended() {
+        let mut realm = realm();
+        realm.afresh = 2;
+        realm.ended_there = std::iter::once("s-naps02".to_owned()).collect();
+        realm.owed = (0..20).map(|look| owing(40 - look, 0)).collect();
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains("NAPS02 started on tern but its pi there has ended")
+                && said.contains(&format!("at most 38 files of {QUEST}")),
+            "BUSY01 runs there and waits for nothing more, so it fails within the wait it \
+             had: {said}"
+        );
+    }
+
     // A hub's carry of 7 December 2026 said "2 sessions carried into the
     // handover" of a hub alone: the quest's own work was the other.
     #[test]
