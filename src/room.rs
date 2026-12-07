@@ -223,12 +223,17 @@ where
 /// What a room said it lacks, as heard from another node: held to the
 /// names a queue's record is read by ([`lacks_formed`]), so no node
 /// passes on a name no record could have said, and none of them where
-/// any is not one.
+/// any is not one. What is no list of texts, as a later build might
+/// say it, is none said too, so it costs only itself and never the
+/// room it is said of.
 fn lacks_heard<'de, D>(heard: D) -> Result<Option<Vec<String>>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    Ok(Option::<Vec<String>>::deserialize(heard)?.and_then(lacks_formed))
+    let heard = serde_json::Value::deserialize(heard)?;
+    Ok(serde_json::from_value::<Vec<String>>(heard)
+        .ok()
+        .and_then(lacks_formed))
 }
 
 /// The heavy runs a queue has in hand, as its harness's record says

@@ -8912,7 +8912,9 @@ lowercase letters, digits and `-` from a letter or digit on,
 twenty-four at most, eight names at most and none twice, since they
 are a session's word shown to people; where any isn't, where the part
 is no text or is named twice, none is said, and a node holds a
-`lacks` it hears from another node to the same names. A machine whose
+`lacks` it hears from another node to the same names; one it hears
+that is no list of texts is none said too, and the rest of that room
+stands. A machine whose
 room lacks anything carries a taint for each, below. Each is left
 out as `in_hand` is: by a machine
 within another, whose host says its own, by a node too old to pass
