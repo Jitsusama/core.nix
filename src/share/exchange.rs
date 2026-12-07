@@ -5538,8 +5538,9 @@ impl Exchange {
         // A worker says so once a file as it takes a quest, so what
         // it holds is written soon and not at each word.
         let mut held = looked.to_change();
+        let again = Ledger::read_again(&self.other, &files);
         if held.ledger.read_by(&self.other, files) {
-            held.keep_soon()?;
+            held.keep_soon(again)?;
         }
         Ok(())
     }
@@ -9408,7 +9409,7 @@ impl Exchange {
         if sight.is_new() || asked {
             held.keep()?;
         } else if sent {
-            held.keep_soon()?;
+            held.keep_soon(held.ledger.sent_again(&self.other, key))?;
         }
         if sight == Sight::Changed {
             self.unsay(id, key);

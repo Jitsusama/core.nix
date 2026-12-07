@@ -590,6 +590,13 @@ impl Ledger {
         let Some(hash) = self.files.get(key).and_then(|entry| entry.hash.clone()) else {
             return false;
         };
+        self.sent_as(worker, key, hash)
+    }
+
+    /// Keeps that `worker` was sent the copy of file `key` whose
+    /// content hashes to `hash`, as [`Self::sends`] does of the copy
+    /// this machine holds now.
+    fn sent_as(&mut self, worker: &str, key: &str, hash: String) -> bool {
         let sent = self.sent.entry(worker.to_owned()).or_default();
         let sent = sent.entry(key.to_owned()).or_default();
         if sent.last() == Some(&hash) {
@@ -601,6 +608,31 @@ impl Ledger {
             sent.remove(0);
         }
         true
+    }
+
+    /// What [`Self::sends`] enters of `worker` and file `key` as this
+    /// ledger stands, to be entered again in a ledger kept soon
+    /// ([`Held::keep_soon`]).
+    pub fn sent_again(&self, worker: &str, key: &str) -> impl Fn(&mut Self) + Send + Sync + use<> {
+        let (worker, key) = (worker.to_owned(), key.to_owned());
+        let hash = self.files.get(&key).and_then(|entry| entry.hash.clone());
+        move |ledger: &mut Self| {
+            if let Some(hash) = &hash {
+                ledger.sent_as(&worker, &key, hash.clone());
+            }
+        }
+    }
+
+    /// What [`Self::read_by`] enters of `worker` and `files`, to be
+    /// entered again in a ledger kept soon ([`Held::keep_soon`]).
+    pub fn read_again(
+        worker: &str,
+        files: &BTreeMap<String, State>,
+    ) -> impl Fn(&mut Self) + Send + Sync + use<> {
+        let (worker, files) = (worker.to_owned(), files.clone());
+        move |ledger: &mut Self| {
+            ledger.read_by(&worker, files.clone());
+        }
     }
 
     /// Whether `hash` is that of a copy of file `key` this machine sent
@@ -817,16 +849,18 @@ impl Held {
     /// worker's late word of that copy reads as the worker's own
     /// writing. Another process sees it only once written. One with
     /// no file yet is written now, since nothing would say it is
-    /// there.
+    /// there. The change is kept with it as `again`, which makes it
+    /// in a ledger given it, and makes nothing more of one that
+    /// holds it already.
     ///
     /// # Errors
     ///
     /// As [`Self::keep`].
-    pub fn keep_soon(&self) -> io::Result<()> {
+    pub fn keep_soon(&self, again: impl Fn(&mut Ledger) + Send + Sync + 'static) -> io::Result<()> {
         if self.stopped()? {
             return Ok(());
         }
-        let since = (unwritten().get(&self.path)).map(|(since, _)| *since);
+        let since = (unwritten().get(&self.path)).map(|(since, _, _)| *since);
         let due = since.is_some_and(|since| since.elapsed() >= unwritten_for());
         let Some(metadata) = fs::metadata(&self.path).ok().filter(|_| !due) else {
             return self.keep_anew();
@@ -836,8 +870,12 @@ impl Held {
             self.path.clone(),
             (Stamp::of(&metadata), Arc::clone(&ledger)),
         );
-        let since = since.unwrap_or_else(Instant::now);
-        unwritten().insert(self.path.clone(), (since, ledger));
+        let mut held_back = unwritten();
+        let (_, kept, changes) = held_back
+            .entry(self.path.clone())
+            .or_insert_with(|| (Instant::now(), Arc::clone(&ledger), Vec::new()));
+        *kept = ledger;
+        changes.push(Arc::new(again));
         Ok(())
     }
 }
@@ -870,12 +908,17 @@ fn write_whole(path: &Path, ledger: Arc<Ledger>) -> io::Result<()> {
 const UNWRITTEN_FOR: Duration = Duration::from_secs(2);
 
 /// The ledgers this process changed and has yet to write
-/// ([`Held::keep_soon`]), by path: since when, and the ledger, which
-/// is the one kept as read.
+/// ([`Held::keep_soon`]), by path: since when, the ledger, which is
+/// the one kept as read, and each change it holds that its file
+/// doesn't.
 static UNWRITTEN: LazyLock<Mutex<Unwritten>> = LazyLock::new(Mutex::default);
 
 /// Each ledger held back unwritten, by its path.
-type Unwritten = HashMap<PathBuf, (Instant, Arc<Ledger>)>;
+type Unwritten = HashMap<PathBuf, (Instant, Arc<Ledger>, Vec<Again>)>;
+
+/// A change kept soon ([`Held::keep_soon`]): what makes it again in
+/// a ledger given it.
+type Again = Arc<dyn Fn(&mut Ledger) + Send + Sync>;
 
 /// The ledgers held back unwritten, whatever a holder that panicked
 /// left: each entry is put whole.
@@ -922,7 +965,8 @@ fn unwritten_for() -> Duration {
 /// ([`Held::keep`]). One that can't be written stays held back, to
 /// be tried again once as long has passed again.
 fn write_held_back(path: &Path, ledger: &Arc<Ledger>, whenever: bool) -> io::Result<()> {
-    let Some((since, kept)) = unwritten().get(path).cloned() else {
+    let held_back = (unwritten().get(path)).map(|(since, kept, _)| (*since, Arc::clone(kept)));
+    let Some((since, kept)) = held_back else {
         return Ok(());
     };
     if !Arc::ptr_eq(&kept, ledger) {
@@ -950,7 +994,7 @@ fn write_held_back(path: &Path, ledger: &Arc<Ledger>, whenever: bool) -> io::Res
 /// sooner than a change kept now would be written, and by no look
 /// before then.
 fn tried_later(path: &Path) {
-    if let Some((since, _)) = unwritten().get_mut(path) {
+    if let Some((since, _, _)) = unwritten().get_mut(path) {
         *since = Instant::now();
     }
 }
@@ -1609,7 +1653,7 @@ impl Ledgers {
     fn write_held(&self, whenever: bool, waits: bool) {
         let due = |since: &Instant| whenever || since.elapsed() >= unwritten_for();
         let held_back: Vec<PathBuf> = (unwritten().iter())
-            .filter(|(path, (since, _))| path.starts_with(&self.folder) && due(since))
+            .filter(|(path, (since, _, _))| path.starts_with(&self.folder) && due(since))
             .map(|(path, _)| path.clone())
             .collect();
         let (lock, left) = if waits {
@@ -2070,8 +2114,12 @@ mod tests {
     /// Holds `quest`'s ledger, adds `folder` to it and keeps it soon.
     fn kept_soon(ledgers: &Ledgers, quest: &str, folder: &str) {
         let mut held = ledgers.hold(quest).expect("held");
-        held.ledger.scratch.insert(folder.to_owned());
-        held.keep_soon().expect("kept soon");
+        let folder = folder.to_owned();
+        held.ledger.scratch.insert(folder.clone());
+        let again = move |ledger: &mut Ledger| {
+            ledger.scratch.insert(folder.clone());
+        };
+        held.keep_soon(again).expect("kept soon");
     }
 
     // K205V7's 1b6ef55d, 7 December 2026: a node wrote one quest's
