@@ -140,16 +140,20 @@ The harness mesh's messages and presence, carried between machines:
   doesn't say its figures and what it lacks. A reading that weighs
   none says nothing of it. Before it, a sentence `cordoned` names
   each machine new work is kept off while another machine fits as
-  well, and why, in 120 characters at most: the one the cordon file
-  of the node asked names (`mycelium pack`, below), by the taint
-  that node gives it. Only a node started with `--cordon FILE` gives
-  it, so asked of any other that isn't said, which is not that none
-  is cordoned. A machine that says of itself that it would rather
-  not, by the key `cordoned`, is ordered alike and so said alike on
-  any node, with its own why; one that refuses by that key isn't
-  said. Where the realm is imbalanced and its least loaded machine
-  is cordoned, that sentence says the lean to it is held. In
-  those two sentences alone, a name that couldn't be a machine's, or
+  well, and why, in 120 characters at most with `…` after a why
+  cut short: the one the cordon file of the node asked names
+  (`mycelium pack`, below), by the taint that node gives it. Only a
+  node started with `--cordon FILE` gives it, so asked of any other
+  that isn't said, which is not that none is cordoned. A machine
+  that says of itself that it would rather not, by the key
+  `cordoned`, is ordered alike and so said alike on any node, with
+  its own why, which may be any words, the node's among them; one
+  that refuses by that key takes no new work and isn't said. Where
+  the least loaded machine of an imbalanced realm is cordoned, or
+  the one with room beside a machine that is over, the sentences
+  `imbalanced` and `hot while cool` say new work goes there only
+  where no other machine fits as well. In `pack` and `cordoned`
+  alone, a name that couldn't be a machine's, or
   that holds no letter or digit, is said in quotes as it was given,
   in plain ASCII with any other character as its escape, and cut
   short past 64 characters drawn.

@@ -62,6 +62,23 @@ pub const MEASURES: &str = "balance/2";
 /// itself, so it is free text.
 pub const MOST_WHY_CHARS: usize = 120;
 
+/// `why` as a row keeps it and its sentence draws it: cleaned as any
+/// word drawn is, then its first [`MOST_WHY_CHARS`] characters, and
+/// where that cut it, ended as a cut is, in no space and no joiner
+/// left joining nothing, with `\u{2026}` after it. Cleaned first, so
+/// what draws nothing spends none of the bound and the row and the
+/// sentence cut the same text; one already kept comes back as it is,
+/// so the sentence bounds a row another build kept and cuts none twice.
+pub(crate) fn why_kept(why: &str) -> String {
+    let clean = crate::swarm::unmarked(why);
+    let mut kept: String = clean.chars().take(MOST_WHY_CHARS).collect();
+    if kept.len() < clean.len() {
+        kept = crate::swarm::unmarked_and_ended(&kept);
+        kept.push('\u{2026}');
+    }
+    kept
+}
+
 /// Processor pressure, in percent, at which a machine is over: the
 /// harness queue's own line, past which it starts no build beside a VM
 /// test.
@@ -188,12 +205,14 @@ pub struct Load {
     pub lively: Option<String>,
     /// Why new work is kept off it while another machine fits as
     /// well: what its first taint by the cordon's key
-    /// ([`placement::CORDONED`]) that only prefers not says, cut at
-    /// [`MOST_WHY_CHARS`] characters. The node asked gives that taint
-    /// to the machine its cordon file names, and only a node given
-    /// such a file does; a machine may also say it of itself, which
-    /// placement orders alike, so it is said alike and the why tells
-    /// the two apart. One that refuses by that key isn't said here.
+    /// ([`placement::CORDONED`]) that only prefers not says, as
+    /// [`why_kept`] keeps it. The node asked gives that taint to the
+    /// machine its cordon file names, and only a node given such a
+    /// file does; a machine may also say it of itself, which placement
+    /// orders alike, so it is said alike. The row can't tell the two
+    /// apart: the why is the machine's own free text there, and may be
+    /// the node's very words. One that refuses by that key, whatever
+    /// else it says by it, takes no new work and isn't said here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,
     /// Whether it has room for more: not over, stalling under
@@ -325,11 +344,17 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .and_then(|(lively, room)| placement::past_lively(lively, room));
     let over = !past.is_empty() || lively.is_some();
     let cordoned = machine.declared.as_ref().and_then(|declared| {
-        let cordons = |taint: &&crate::declared::Taint| {
-            taint.key == placement::CORDONED && taint.effect == crate::declared::Effect::PreferNot
-        };
-        let taint = declared.taints.iter().find(cordons);
-        taint.map(|taint| taint.why.chars().take(MOST_WHY_CHARS).collect())
+        use crate::declared::Effect;
+        let mut by_key = declared
+            .taints
+            .iter()
+            .filter(|taint| taint.key == placement::CORDONED);
+        // One that refuses by the key takes no new work at all.
+        if by_key.clone().any(|taint| taint.effect == Effect::Never) {
+            return None;
+        }
+        let taint = by_key.find(|taint| taint.effect == Effect::PreferNot);
+        taint.map(|taint| why_kept(&taint.why))
     });
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
