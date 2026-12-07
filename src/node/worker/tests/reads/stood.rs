@@ -341,10 +341,21 @@ async fn a_seat_that_hangs_up_once_its_ask_crossed_keeps_the_turn_until_it_is_an
 async fn an_ask_of_its_own_rooms_take_waits_its_turn_among_the_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
-    let every = crate::node::worker::reads::TURNS
-        .acquire_many(4)
-        .await
-        .expect("the turns stay open");
+    // Taken only where all four are free, never waited for: a waiter
+    // for all four keeps every read of another test behind it, one
+    // that holds three of them as it asks for the fourth among them
+    // (council 20261207T213244523-000002, F1, F7, F21).
+    let turns = &crate::node::worker::reads::TURNS;
+    let every = tokio::time::timeout(Duration::from_secs(60), async {
+        loop {
+            if let Ok(every) = turns.try_acquire_many(4) {
+                break every;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the four turns come free");
     let mut seat = client_of(&room);
     seat.say(&json!({"Stood": {"machine": "skiff"}}));
     let read = asked(&room, json!("Builders"))
@@ -501,9 +512,12 @@ async fn a_refusal_a_room_chose_is_never_read_as_this_sockets_own() {
     );
 }
 
-/// How long what a node does at once is given, far less than a link's
-/// ask is waited on.
-const SOON: Duration = Duration::from_secs(10);
+/// How long what a node does at once is given: less than a link's
+/// ask is waited on, so a test of what waits on no such ask fails
+/// before one ends, and long enough for a builder that is busy. It
+/// only has a failure come sooner: each test that uses it holds its
+/// point by the order of what it hears.
+const SOON: Duration = Duration::from_secs(20);
 
 /// What `doing` comes to, failing where it isn't done [`SOON`].
 async fn soon<T>(doing: impl Future<Output = T>) -> T {
@@ -635,6 +649,35 @@ async fn a_fifth_ask_of_a_room_with_four_in_hand_is_refused_at_once() {
     );
     said(&mut writing, &json!({"ask": 4, "reply": went("turnstone")})).await;
     assert_eq!(after.await.expect("the seat's run"), went("turnstone"));
+}
+
+/// What a seat hears of `machine`, a room beside, which refuses its
+/// ask in the words `chosen`.
+async fn refused_by(machine: &str, chosen: &str) -> Value {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&room, &beside(machine)).await;
+    let mut seat = asked(&room, json!({"Stood": {"machine": machine}}));
+    assert_eq!(
+        handed(&mut lines, &mut seat).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "{machine}'s link is handed the seat's ask"
+    );
+    said(&mut writing, &json!({"ask": 0, "reply": {"Err": chosen}})).await;
+    seat.await.expect("the seat's run")
+}
+
+// HBZALA 0b4414bf and council 20261207T213244523-000002 (F8), 7
+// December 2026, the pin: a refusal of as many characters as are
+// passed on is passed on whole, with no word that it was cut.
+#[tokio::test]
+async fn a_refusal_of_as_many_characters_as_are_passed_on_is_said_whole() {
+    let chosen = "y".repeat(600);
+    assert_eq!(
+        refused_by("dunlin", &chosen).await,
+        json!({"Err": chosen}),
+        "600 characters, and none of them said to be cut"
+    );
 }
 
 // Council 000199 (F17), 7 December 2026: what a room answers is held
