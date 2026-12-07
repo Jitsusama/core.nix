@@ -1,6 +1,7 @@
 //! Two rooms linked to each other with no home between them: each
-//! tells the other every session it holds, those past the first
-//! sixty-four as who they are alone, and keeps as many of the other's,
+//! tells the other every session it holds, whole only those that work
+//! with one of the other's and of those the first sixty-four, the
+//! rest as who they are alone, and keeps as many of the other's,
 //! so a seat past a room's first sixty-four is one a sibling's
 //! sessions can write to; and says to each end which machines tell it
 //! their sessions themselves, so home tells it no stub of one. And
@@ -48,13 +49,17 @@ fn session(machine: &str, nth: usize) -> String {
     format!("{machine}-{nth:03}")
 }
 
+/// The quest group every session here works in, so each works with
+/// every other.
+const WORKS_IN: &str = "#quest/harbor";
+
 /// The presence of the `nth` session `machine` holds, as its harness
 /// writes one: who it is, and `model`, which is no part of that.
 fn presence(machine: &str, nth: usize) -> Value {
     json!({
         "session": session(machine, nth),
         "addresses": [format!("{}{nth:03}", &machine[..3].to_uppercase())],
-        "groups": [],
+        "groups": [WORKS_IN],
         "title": format!("the seat {nth} of {machine}"),
         "model": "a model no other machine reads",
     })
@@ -131,6 +136,17 @@ impl Far {
         };
         theirs["Machine"]["name"] = json!(machine);
         self.say(&theirs);
+    }
+
+    /// Says a session of `machine`'s own, which works where each of
+    /// the node's does, so the node tells it whole those it would: a
+    /// room beside reads whole only what works with one of its own.
+    fn works_beside(&mut self, machine: &str) {
+        self.say(&json!({"Presence": {
+            "session": session(machine, 1),
+            "body": presence(machine, 1),
+            "leases": [],
+        }}));
     }
 
     /// Hears the end until it says its machine linking `links`, the
@@ -242,12 +258,18 @@ fn seated(kept: &Path) {
 /// `told`, is of `seats` of them as they stay: the first [`WHOLE`] in
 /// the order of their ids whole, the rest as who they are.
 fn settles(far: &Far, told: &mut BTreeMap<String, Value>, seats: usize) {
+    settles_with(far, told, seats, WHOLE);
+}
+
+/// Hears the end as [`settles`] does, until the first `whole` of the
+/// sessions are told whole and the rest as who they are.
+fn settles_with(far: &Far, told: &mut BTreeMap<String, Value>, seats: usize, whole: usize) {
     let settled = |told: &BTreeMap<String, Value>| {
         told.len() == seats
             && told
                 .values()
                 .enumerate()
-                .all(|(nth, body)| body.get("model").is_some() == (nth < WHOLE))
+                .all(|(nth, body)| body.get("model").is_some() == (nth < whole))
     };
     let by = Instant::now() + PATIENCE;
     while !settled(told) {
@@ -279,7 +301,8 @@ fn a_room_tells_a_sibling_each_session_past_the_first_as_who_it_is() {
     let home = home.path();
     seated(&presences(home));
     let _node = kestrel(home);
-    let far = linked(home, "osprey");
+    let mut far = linked(home, "osprey");
+    far.works_beside("osprey");
 
     let mut told = BTreeMap::new();
     settles(&far, &mut told, SEATS);
@@ -303,7 +326,8 @@ fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
     let kept = presences(home);
     seated(&kept);
     let _node = kestrel(home);
-    let far = linked(home, "osprey");
+    let mut far = linked(home, "osprey");
+    far.works_beside("osprey");
     let mut told = BTreeMap::new();
     settles(&far, &mut told, SEATS);
 
@@ -320,6 +344,33 @@ fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
         next.get("model").is_some(),
         "the first told as who it is didn't go whole: {next}"
     );
+}
+
+// A room told a sibling its first sixty-four sessions whole, their
+// steps and doings with them, whatever the sibling worked on. It
+// tells whole only a session that works with one of the sibling's
+// own, so a sibling with no session reads each as who it is, and the
+// first sixty-four whole once a session of its own works where they
+// do.
+#[test]
+fn a_room_tells_a_sibling_whole_only_once_a_session_of_its_own_works_with_them() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    seated(&presences(home));
+    let _node = kestrel(home);
+    let mut far = linked(home, "osprey");
+
+    let mut told = BTreeMap::new();
+    settles_with(&far, &mut told, SEATS, 0);
+    let first = &told[&session("kestrel", 1)];
+    assert_eq!(
+        (&first["addresses"], &first["title"]),
+        (&json!(["KES001"]), &json!("the seat 1 of kestrel")),
+        "one told as who it is says what it is reached by"
+    );
+
+    far.works_beside("osprey");
+    settles(&far, &mut told, SEATS);
 }
 
 // The end that hears held to sixty-four too, whatever it was told, so
