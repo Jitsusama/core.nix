@@ -3919,6 +3919,54 @@ mod tests {
         );
     }
 
+    /// Writes `session`'s refusal in `handover`, naming `names` and
+    /// saying the time `at`, its file changed `before` a carry begun at
+    /// 16:00 on 15 November.
+    fn refusal_stamped(
+        handover: &Path,
+        session: &str,
+        (names, at): (&str, &str),
+        before: Duration,
+    ) {
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let path = handover.join(format!("{session}.refused.json"));
+        fs::write(
+            &path,
+            format!(r#"{{"session": "{names}", "why": "a lease", "at": "{at}"}}"#),
+        )
+        .expect("a refusal");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::from(began) - before))
+            .expect("stamped before the carry");
+    }
+
+    // The round on reading a refusal stamped behind the clock (7
+    // December): within the two seconds a file naming another session
+    // stopped the carry whatever time it said, so a carry stopped by
+    // one and ordered again at once was stopped by what the first left.
+    #[test]
+    fn what_an_earlier_carry_left_stops_no_carry_though_it_names_another_session() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let said_before = ("s-other", "2026-11-15T15:59:59Z");
+        refusal_stamped(handover, "s-odd", said_before, Duration::from_secs(1));
+        assert_eq!(
+            refusals(handover, began),
+            Ok(Vec::new()),
+            "it says a time before this carry, so it is an earlier one's, whoever it names"
+        );
+        assert_eq!(
+            refused(handover, "s-odd", began, &Unreadable::default(), |error| {
+                panic!("an earlier carry's is said as this one's: {error}")
+            }),
+            None,
+            "and whoever asks how the carry stands reads none of it"
+        );
+    }
+
     #[test]
     fn a_session_is_seen_refusing_or_leaving_only_since_the_carry() {
         let handover = tempfile::tempdir().expect("a handover");
