@@ -73,11 +73,32 @@ if git diff --quiet "${broke}" "${back_tip}" -- src/share ||
   echo "FAIL the tip of the cases below puts src/share back as main held it" >&2
   failed=1
 fi
+# It owes no tests: it only takes back one merge of main's, and leaves
+# src/share as main held it before that merge.
+yes="holds main and every check a merge waits for passed there"
+expect merges "${back_tip}" "${yes}" \
+  "a head that only takes back one merge of main's owes no tests"
+words="${back:0:12} only takes back ${broke:0:12}, a merge on main's own line, and"
+words+=" leaves src/share as main held it before that, at ${first:0:12}"
+expect merges "${back_tip}" "${words}" \
+  "and the gate says which merge it takes back and what main held before"
 # The checks every merge waits for are owed at its tip as at any.
 rm -f "${MERGE_GATE_PASSED}/${back_tip}"
 expect refuses "${back_tip}" "says these passed at ${back_tip:0:12}" \
   "a tip that takes a merge back still owes the checks every merge waits for"
 pass "${back_tip}"
+# Made again on a main that moved elsewhere, it merges on its pass.
+moved=$(head_on "${broke}" src/other.rs)
+onward=$(lands "${broke}" "${moved}")
+again=$(laid "${onward}" "${back}")
+code=0
+said=$(bash "${gate}" --remade "${back_tip}" "${again}" 2>&1) || code=$?
+if ((code != 0)) || [[ ${said} != *"made again there"* ]]; then
+  echo "FAIL a way back made again on a main that moved elsewhere merges on" \
+    "its pass: it ends ${code}, saying: ${said}" >&2
+  failed=1
+fi
+git push -q -f origin "${broke}:main"
 
 # A head that takes the merge back and changes more in the same commit
 # is no such head: its tree isn't the one git makes of taking it back.
@@ -90,6 +111,9 @@ more_tip=$(laid "${broke}" "${more}")
 pass "${more_tip}"
 expect refuses "${more_tip}" "${owed}, ${more:0:12}" \
   "a head that takes a merge back and changes more owes the tests"
+expect refuses "${more_tip}" \
+  "${more:0:12} says it takes back ${broke:0:12}, and holds other than git makes" \
+  "and is told that it holds other than the taking back"
 # Nor is one that sits on a commit of its own: the head is more than
 # the one commit.
 under=$(head_on "${broke}" src/other.rs)
@@ -98,6 +122,9 @@ over_tip=$(laid "${broke}" "${over}")
 pass "${over_tip}"
 expect refuses "${over_tip}" "${owed}, ${over:0:12}" \
   "a taking back that sits on a commit of its head's own owes the tests"
+expect refuses "${over_tip}" \
+  "${over:0:12} says it takes back ${broke:0:12}, and isn't one commit on a commit" \
+  "and is told that it isn't one commit on what main holds"
 # Nor a merge that holds the same tree, whatever its message says.
 tree=$(git rev-parse "${back}^{tree}")
 words=$(git log -1 --format=%B "${back}")
@@ -106,6 +133,9 @@ joined_tip=$(laid "${broke}" "${joined}")
 pass "${joined_tip}"
 expect refuses "${joined_tip}" "${owed}, ${joined:0:12}" \
   "a merge that holds what a taking back would, and says it is one, owes the tests"
+expect refuses "${joined_tip}" \
+  "${joined:0:12} says it takes back ${broke:0:12}, and isn't one commit on a commit" \
+  "and is told that it isn't one commit"
 # Nor one that takes back a commit that is no merge on main's own
 # line: the head's own commit, which main holds under a merge.
 git checkout -q -B inner "${broke}"
@@ -115,6 +145,9 @@ inner_tip=$(laid "${broke}" "${inner}")
 pass "${inner_tip}"
 expect refuses "${inner_tip}" "${owed}, ${inner:0:12}" \
   "a head that takes back a commit under a merge of main's owes the tests"
+expect refuses "${inner_tip}" \
+  "${inner:0:12} says it takes back ${share:0:12}, which is no merge of two on main's" \
+  "and is told that what it names is no merge of two on main's own line"
 # Nor a commit on main's own line that is no merge.
 git checkout -q -B straight "${broke}"
 echo "straight onto main" >> src/share/exchange.rs
@@ -127,6 +160,9 @@ unstraight_tip=$(laid "${straight}" "${unstraight}")
 pass "${unstraight_tip}"
 expect refuses "${unstraight_tip}" "${owed}, ${unstraight:0:12}" \
   "a head that takes back a commit of main's line that is no merge owes the tests"
+expect refuses "${unstraight_tip}" \
+  "${unstraight:0:12} says it takes back ${straight:0:12}, which is no merge of two" \
+  "and is told that what it names is no merge of two"
 git push -q -f origin "${broke}:main"
 
 # Where a later merge changed src/share before the taking back was
@@ -139,12 +175,18 @@ mixed_tip=$(laid "${since}" "${mixed}")
 pass "${mixed_tip}"
 expect refuses "${mixed_tip}" "${owed}, ${mixed:0:12}" \
   "a taking back cut after a later merge changed src/share owes the tests"
+changed="yet src/share has changed since ${broke:0:12} landed, so taking it back"
+changed+=" doesn't leave what main held before it, at ${first:0:12}"
+expect refuses "${mixed_tip}" "${mixed:0:12} says it takes back ${broke:0:12}, ${changed}" \
+  "and is told that src/share has changed since the merge it takes back"
 # The same where main changed the folder after the taking back was
 # cut: the head holds what main held, and its merge doesn't.
 late_tip=$(laid "${since}" "${back}")
 pass "${late_tip}"
 expect refuses "${late_tip}" "${owed}, ${back:0:12}" \
   "a taking back that main changed src/share under owes the tests"
+expect refuses "${late_tip}" "${back:0:12} says it takes back ${broke:0:12}, ${changed}" \
+  "and is told the same"
 # And where the merge holds what main held and the head doesn't: main
 # took the later merge back itself, so the two join as main once was,
 # and the head alone is still a tree main never held there.
@@ -158,6 +200,8 @@ if ! git diff --quiet "${first}" "${joined_tip}" -- src/share; then
 fi
 expect refuses "${joined_tip}" "${owed}, ${mixed:0:12}" \
   "a taking back whose head holds a src/share main never held owes the tests"
+expect refuses "${joined_tip}" "${mixed:0:12} says it takes back ${broke:0:12}, ${changed}" \
+  "and is told the same again"
 git push -q -f origin "${broke}:main"
 
 # A taking back git can't make cleanly, its marks left in the tree,
@@ -186,6 +230,9 @@ if ! git diff --quiet "${first}" "${marked_tip}" -- src/share; then
 fi
 expect refuses "${marked_tip}" "${owed}, ${marked:0:12}" \
   "a taking back that holds the marks of its clash owes the tests"
+expect refuses "${marked_tip}" \
+  "${marked:0:12} says it takes back ${wide:0:12}, and holds other than git makes" \
+  "and is told that it holds other than the taking back"
 git push -q -f origin "${broke}:main"
 
 # Tests kept at a head that isn't one are its answer as before, and of
@@ -194,8 +241,31 @@ second=$(head_on "${broke}" src/share/exchange.rs)
 two_tip=$(laid "${back_tip}" "${second}")
 pass "${two_tip}"
 ask "${two_tip}"
+if ((code != 1)) || [[ ${said} != *"${owed}, ${second:0:12}:"* ]]; then
+  echo "FAIL of a taking back and a change to src/share, the change alone" \
+    "owes the tests: it ends ${code}, saying: ${said}" >&2
+  failed=1
+fi
 printf '{"check":"checks.x86_64-linux.%s","dir":null}\n' "${suite}" \
   >> "${MERGE_GATE_PASSED}/${second}"
+expect merges "${two_tip}" "${yes}" \
+  "and with the tests kept at the change it merges"
 
+# A git that fails making the taking back has said neither that the
+# head is one nor that it isn't, so the gate judges nothing.
+real_git=$(command -v git)
+mkdir "${work}/failing-git"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" --merge-base=${broke} "* ]]; then
+  echo "fatal: the objects can't be written" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+chmod +x "${work}/failing-git/git"
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${back_tip}" \
+  "git couldn't make the taking back of ${broke:0:12} on ${broke:0:12}" \
+  "a git that fails making the taking back is no yes and no refusal"
 
 finish
