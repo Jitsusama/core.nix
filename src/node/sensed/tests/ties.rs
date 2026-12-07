@@ -441,7 +441,7 @@ async fn what_a_receptor_found_shows_among_the_nodes_ties_and_in_no_network() {
         "who watches the ties is told as the feeding counts"
     );
     let now = jiff::Timestamp::now().as_millisecond();
-    let woven = shared.ties_named(&shared.who(), now);
+    let woven = &shared.ties_named(&shared.who(), now).ties;
     assert!(
         !woven.keys().any(|key| key.contains("receptor:")),
         "what networks are woven of holds no feeding: {:?}",

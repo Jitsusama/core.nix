@@ -22,6 +22,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::Value;
@@ -104,6 +105,11 @@ pub(super) struct Arrivals {
     kept: Mutex<BTreeMap<String, Kept>>,
     /// The carry each session was started here by.
     carries: Mutex<BTreeMap<String, Waited>>,
+    /// How many carries were noted. One noted lets the cell its
+    /// session arrived with go, and so the ties it brought, with no
+    /// watch told until the cells are next read: what is kept of the
+    /// ties is held to this beside what their watches were told.
+    noted: AtomicU64,
 }
 
 impl Arrivals {
@@ -139,6 +145,9 @@ impl Arrivals {
             return false;
         }
         kept.remove(session);
+        // Counted once the cell is gone, so nothing kept at this count
+        // holds it.
+        self.noted.fetch_add(1, Ordering::SeqCst);
         drop(kept);
         let waited = Waited {
             carry,
@@ -156,6 +165,11 @@ impl Arrivals {
             }
         }
         true
+    }
+
+    /// How many carries were noted so far.
+    pub(super) fn noted_so_far(&self) -> u64 {
+        self.noted.load(Ordering::SeqCst)
     }
 
     /// Reads, once, the cell each of `sessions` running on `machine`
