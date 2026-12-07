@@ -5286,8 +5286,9 @@ enum Unseated {
 /// is every end but a node killed outright, whose line is lost.
 ///
 /// And it says what the link's log is still owed of the messages it
-/// kept late, of those its keeps set aside and of the sessions it
-/// left the other end untold of ([`End::say_what_is_left`]).
+/// kept late, of those its keeps set aside, of the sessions it left
+/// the other end untold of and of the word it took of its lines'
+/// paths ([`End::say_what_is_left`]).
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
@@ -5314,7 +5315,14 @@ impl<S: Store> End<S> {
     /// a newer build is installed and as the node stops, took them
     /// with it: no line covered its last minutes, and the counts in
     /// a log added up to less than was set aside.
+    ///
+    /// And it says whose word of its lines' paths this end took
+    /// since its last keep ([`Self::say_paths`]), which a link that
+    /// leaves said too. That line is the one trace of why a sender
+    /// was never told its line reached nobody, so a link dropped
+    /// within its minute took a worker's word and left no mark of it.
     fn say_what_is_left(&mut self) {
+        self.say_paths();
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
         }
@@ -11455,8 +11463,9 @@ impl<S: Store> End<S> {
     /// Says in the log whose word of its lines' paths this end took
     /// since it last said so, and of how many it passed one over
     /// ([`Self::note_path`]): once a minute, at the keep, and as the
-    /// link ends, or one that ended within its minute would take a
-    /// worker's word and say nothing of it.
+    /// link ends, left or dropped ([`Self::say_what_is_left`]), or
+    /// one that ended within its minute would take a worker's word
+    /// and say nothing of it.
     fn say_paths(&mut self) {
         let Paths {
             lines,

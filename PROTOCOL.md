@@ -1199,8 +1199,9 @@ The lines are:
    or longer than 64 bytes, or that is no list of names at all, is
    passed over whole and the line kept all the same; the worker's own
    name and the hearing machine's count for nothing. Its log says each
-   minute, and as the link ends, whose word it took, of how many lines
-   and for which machines, and of how many it passed a `path` over.
+   minute, and as the link ends, left or dropped where it stood, whose
+   word it took, of how many lines and for which machines, and of how
+   many it passed a `path` over.
    The word is of where the worker sends the line, never that it was
    read there, and a worker that names a path falsely costs its own
    sender the telling and nobody else. A line that waited for its
@@ -1404,7 +1405,11 @@ The lines are:
    by the first keep of a link to set any aside, then once ten
    minutes have passed, and as the link ends, left or dropped where
    it stood by its node, as each is when a newer build is installed
-   there. It says how many, when
+   there. An end another machine's dial started is a program of its
+   own, and what it says, this line too, is said in the dialling
+   node's log behind the link's name for as long as that dial
+   stands: what it says once the dial is gone, nobody reads. It
+   says how many, when
    they were sent, the three peers the most of them name, and the
    newest by its id. A keep of a link that holds presences the other
    end said unkept, each refused by the store here or not yet
