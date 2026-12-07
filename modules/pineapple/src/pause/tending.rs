@@ -274,7 +274,7 @@ impl Tending {
             if !looked_at || fails(what) {
                 return true;
             }
-            let Some(held) = held_again(what) else {
+            let Some(held) = held_again(what, fails) else {
                 return false;
             };
             let ended = told.ends(&held, "that failing", at);

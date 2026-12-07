@@ -134,6 +134,8 @@ fn rests_on_none_of(what: &str, other: &str, over: &str) {
 const UNNOTED: &str = "none of agents' work or timers started since the stop is left unnoted";
 const UNFROZEN: &str = "none of agents' work systemd lists as running is left unfrozen";
 const LISTED: &str = "agents' work is listed again";
+const LISTED_IN_PART: &str = "agents' work is listed again, but for any among the running \
+                              units systemd still doesn't show";
 const SHOWN: &str = "systemd shows every running unit again";
 const ONE_ASK: &str = "systemd shows the running units in one ask again";
 
@@ -153,7 +155,7 @@ fn a_look_that_showed_a_part_says_no_end_of_what_it_didnt_see_whole() {
 #[test]
 fn a_show_in_part_or_in_parts_holds_back_no_end_it_says_nothing_of() {
     for (what, other, over) in [
-        ("work's list", "work's show", LISTED),
+        ("work's list", "work's show", LISTED_IN_PART),
         ("work's list", "work's parts", LISTED),
         ("work's show", "work's freeze", SHOWN),
         ("work's show", "work", SHOWN),

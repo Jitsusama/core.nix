@@ -157,7 +157,9 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
 /// new to the record, which names `froze`, and what is told of a show
 /// that took parts: where a part went unshown, that; and where every
 /// part was shown, that the one show failed and looks take longer,
-/// as a thing of its own, since all the work is held.
+/// as a thing of its own, since all the work is listed. It says no
+/// more than that of the work, as it is worded before any of it is
+/// noted or frozen, which have lines of their own where they fail.
 fn shown_again(found: units::Work, froze: &[String]) -> (Vec<String>, Vec<String>, Option<Unheld>) {
     let mut again: Vec<String> = found.shown.into_iter().map(|unit| unit.id).collect();
     let new = again.iter().filter(|unit| !froze.contains(unit));
@@ -176,8 +178,8 @@ fn shown_again(found: units::Work, froze: &[String]) -> (Vec<String>, Vec<String
         None => Unheld {
             what: WORK_PARTED.to_owned(),
             why: format!(
-                "{}, so each look shows them in parts and takes longer, though agents' \
-                 work is held all the same; one ask is tried again at each look",
+                "{}, so each look shows them in parts and takes longer, though none of \
+                 agents' work goes unlisted; one ask is tried again at each look",
                 couldnt("show the running units in one ask", &parted.why)
             ),
         },
@@ -582,9 +584,10 @@ pub(super) fn each_look(what: &str) -> bool {
 /// frozen; and work that couldn't be listed, or was shown only in
 /// part, says nothing of whether systemd would show it all, in parts
 /// or in one ask. Work listed again rests on neither: a look that
-/// shows a part says the list's failing ended beside what it couldn't
-/// show, so that the list failing after is told again and the last
-/// word isn't of a part held.
+/// shows a part says the list's failing ended, in words of
+/// [`held_again`] that say a part still goes unshown, so that the
+/// list failing after is told again and the last word isn't of a
+/// part held.
 pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
         WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED],
@@ -602,12 +605,20 @@ pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
 /// claim no more than the look showed: a unit that wouldn't freeze may
 /// have ended, starts that couldn't be refused may have been refused by
 /// another, and a record written at this look is not each write that
-/// failed made again. None for a thing this doesn't know, which is
+/// failed made again. Work listed again at a look that showed only a
+/// part, which `fails` says of each thing that look couldn't hold, is
+/// said to be but for that part, whose own line may be held back as
+/// told within the hour and would leave this the last word. None for a
+/// thing this doesn't know, which is
 /// neither of those nor a realm's starts as [`starts_of`] names them,
 /// so its end goes unsaid rather than said in words about another.
-pub(super) fn held_again(what: &str) -> Option<String> {
+pub(super) fn held_again(what: &str, fails: impl Fn(&str) -> bool) -> Option<String> {
     let held = match what {
         WORK => "none of agents' work or timers started since the stop is left unnoted",
+        WORK_LISTED if fails(WORK_SHOWN) => {
+            "agents' work is listed again, but for any among the running units systemd \
+             still doesn't show"
+        }
         WORK_LISTED => "agents' work is listed again",
         WORK_SHOWN => "systemd shows every running unit again",
         WORK_PARTED => "systemd shows the running units in one ask again",

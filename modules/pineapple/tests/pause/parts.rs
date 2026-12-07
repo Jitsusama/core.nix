@@ -23,8 +23,8 @@ const SECOND: &str = "work-33-1.scope kitty-z.scope";
 /// What a look tells where a part went unshown, and where every part
 /// was shown.
 const IN_PARTS: &str = "couldn't show the running units in one ask: refused here, so each \
-                        look shows them in parts and takes longer, though agents' work is \
-                        held all the same; one ask is tried again at each look";
+                        look shows them in parts and takes longer, though none of agents' \
+                        work goes unlisted; one ask is tried again at each look";
 const AT_LOOK: &str = "couldn't show every running unit: refused here, so agents' work among \
                        those not shown runs on, but for what the stop's record names; it is \
                        listed again at each look";
@@ -175,8 +175,8 @@ fn a_show_of_them_all_refused_is_asked_again_in_parts_and_all_their_work_frozen(
     assert_eq!(
         (whys(&look), whats, shows(&here)),
         (vec![IN_PARTS], vec!["work's parts"], 3),
-        "a look asks the same three, and says that it took parts and that the work is \
-         held, as a thing of its own"
+        "a look asks the same three, and says that it took parts and that none of the \
+         work goes unlisted, as a thing of its own"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -485,9 +485,12 @@ fn a_look_that_shows_only_a_part_says_no_end_it_didnt_see_and_none_of_its_own_un
     here.refusing = Some(SECOND);
     assert_eq!(
         told(8, &mut here),
-        ["agents' work is listed again"],
-        "a look that shows a part again says the list's failing ended, and nothing more \
-         of the part not shown, told within the hour and never said to have ended"
+        [
+            "agents' work is listed again, but for any among the running units systemd \
+             still doesn't show"
+        ],
+        "a look that shows a part again says the list's failing ended but for the part \
+         not shown, whose own line is held back as told within the hour"
     );
     here.refusing = Some("list-units --type=service,scope");
     let again = told(9, &mut here);
@@ -507,6 +510,25 @@ fn a_look_that_shows_only_a_part_says_no_end_it_didnt_see_and_none_of_its_own_un
             "systemd shows every running unit again"
         ],
         "the look that shows them all says each end"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_takes_parts_says_no_more_of_the_work_than_that_it_is_listed() {
+    let state = scratch("parts-taken-unfrozen");
+    let mut here = crowded();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.stuck.push("work-1-2.scope");
+    here.refusing = Some(ALL);
+    let look = tended(&plan(), &state, 2, &mut here);
+    let whys = whys(&look);
+    assert!(
+        whys.len() == 2
+            && whys[0] == IN_PARTS
+            && whys[1].starts_with("couldn't freeze work-1-2.scope: "),
+        "a look that took parts and couldn't freeze a unit says both, and its line of \
+         the parts doesn't say the work is held: {whys:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
