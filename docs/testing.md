@@ -314,9 +314,7 @@ The head is held too while which pull request it is can't be learnt, or
 while the findings of a change that counts for it, or what was decided of
 them, can't be read, since each may hide one nobody decided, and the
 refusal names the file to mend; a rounds file that can't be read tells of
-no change, so `ready` says so and it holds nothing. That is
-asked when `ready` is, so a finding filed after a head boarded the train
-doesn't take it off.
+no change, so `ready` says so and it holds nothing.
 For the round's reading of the head, it looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
 from other machines into `review/runs-from` beside them, where a range
@@ -382,12 +380,18 @@ needs only to read as a list of tests, each held whole once or each of its
 subtests once. Passing at more commits of the same change speaks no
 louder: no run saw what main moved since, and on 2026-11-26 a change that
 passed at two commits merged as it stood after main moved a file it
-shared, and formatting went red on main. Where main moves faster than a
-run, the change boards the merge train, whose run checks the merged tree.
+shared, and formatting went red on main. `ready` is a command its writer
+runs alone, and its writer merges on its yes: nothing queues a head. A
+head behind main that shares files with what main moved takes main in,
+and on the head that makes `ready` starts the run again itself. Until
+2026-12-07 such a change boarded a merge train, which merged every
+change aboard on one run of the merged tree; it was a queue, and two
+changes that break each other on main are now mended by whoever landed
+second.
 Each pass `ready` reads there costs a diff of what main moved since its
 base, so it reads at most two of a change's passes that share files with
 main's moves; a clean pass past those goes unread, which costs a run at
-the head, or the train's run of the merged tree, and never lets a stale
+the head, and never lets a stale
 pass merge. Two changes sharing a file merge in the order their gates
 started, so the one nearly through isn't the one made to run again:
 `nix-offload there --changed` says each gate going in

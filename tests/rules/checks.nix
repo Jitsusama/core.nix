@@ -394,6 +394,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "loader-first-in-boot-order" ../../modules/lanzaboote/loader-first.sh
             { };
         lock-follows = script "lock-follows" ../../modules/lock-follows/lock-follows.sh { };
+        lock-follows-lands = script "lock-follows-lands" ../../modules/lock-follows/lands.sh { };
         lock-for-sleep = script "lock-for-sleep" ../../modules/swayidle/lock-for-sleep.sh { };
         lock-screen = script "lock-screen" ../../modules/swayidle/lock-screen.sh { };
         mpv-command = script "mpv-command" ../../modules/mpv/command.sh { };
@@ -679,6 +680,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
               orchestrator = "O";
               owners.crashes = "A";
               checkouts.mycelium = "/src/mycelium";
+              openWork = "/kept/open-work-counts.json";
               revive = {
                 restart = "pi";
                 orchestrators = [ "R" ];

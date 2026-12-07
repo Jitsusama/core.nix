@@ -312,13 +312,10 @@ impl Running {
 #[test]
 fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     let running = running("echo the held cell; cat");
-    let rows = running.until("the cell over the line", |rows| {
-        rows[0] == "the held cell" && rows[23].contains("Gate on a Room")
-    });
-    assert_eq!(
-        rows[23], " \u{2192} Gate on a Room \u{b7} moving",
-        "the line under the cell"
-    );
+    let rows = running.until("the cell over the line", |rows| rows[0] == "the held cell");
+    // At rest, with no cell needing him, the line says nothing: the
+    // cell's own program says which it is and how it stands.
+    assert_eq!(rows[23], "", "the line under the cell");
 
     running.type_in("typed here");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -331,8 +328,8 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         .say
         .send(json!({"changed": [{"key": "cell:MIRROR", "standing": "needs-you"}]}))
         .expect("the stand-in hears");
-    running.until("a cell elsewhere needing him", |rows| {
-        rows[23].ends_with("\u{25cf} 1 needs you")
+    running.until("a cell elsewhere needing him, and the key to it", |rows| {
+        rows[23].ends_with("\u{25cf} 1 needs you \u{b7} Alt+n next")
     });
 
     // Escape is the cell's, which says it back as a terminal draws it;
@@ -352,7 +349,9 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.until("Escape going to the cell", |rows| rows[3] == "^[");
     running.press(KeyCode::Esc, KeyModifiers::SHIFT);
-    running.until("normal mode named", |rows| rows[23].starts_with(" NOR "));
+    running.until("normal mode named, and the cell with it", |rows| {
+        rows[23].starts_with(" NOR \u{2192} Gate on a Room \u{b7} moving")
+    });
     running.type_in(":q");
     running.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -499,7 +498,7 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     );
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the cell chosen, in the window", |rows| {
-        rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
+        rows[0] == "the mirror"
     });
     // The keys are the new cell's, and its join's end is the window's,
     // said of the cell it was showing and not the one it was run on.
@@ -549,8 +548,10 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     // The room long gone needs him too and is listed first, but has
     // nothing to join, so the window opens on the next that does.
+    // The line says where it stands among those that do, the room long
+    // gone before it, and the key that opens the next.
     let rows = running.until("the cell that needs him", |rows| {
-        rows[0] == "the mirror" && rows[23].contains("The Mirror Builds")
+        rows[0] == "the mirror" && rows[23].ends_with("2 of 2 need you \u{b7} Alt+n next")
     });
     assert!(
         !rows
@@ -605,7 +606,7 @@ fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_j
     running.type_in("gate");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the cell chosen, in the window", |rows| {
-        rows[0] == "the gate" && rows[23].contains("Gate on a Room")
+        rows[0] == "the gate"
     });
 }
 
@@ -692,9 +693,7 @@ fn asked_to_hold_a_signal_s_end_goes_at_once() {
     // to press Return. The join's parent is the portal, so the cell
     // here is what sends it.
     let running = held("echo ready; read -r go; kill -TERM $PPID; sleep 300");
-    running.until("the window open on the cell", |rows| {
-        rows[0] == "ready" && rows[23].contains("Gate on a Room")
-    });
+    running.until("the window open on the cell", |rows| rows[0] == "ready");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(130));
     let said = running.rows().join("\n");
@@ -791,9 +790,7 @@ fn a_signal_ends_it_as_interrupted_with_the_terminal_given_back() {
     // The join's parent is the portal, so the cell here is what sends
     // the portal the signal.
     let running = running("echo ready; read -r go; kill -TERM $PPID; sleep 300");
-    running.until("the window open on the cell", |rows| {
-        rows[0] == "ready" && rows[23].contains("Gate on a Room")
-    });
+    running.until("the window open on the cell", |rows| rows[0] == "ready");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(running.ended(), Some(130));
     assert_eq!(

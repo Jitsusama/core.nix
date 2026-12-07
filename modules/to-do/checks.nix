@@ -9,6 +9,7 @@
   passesClippy,
   pkgs,
   self,
+  shellFolderLint,
   ...
 }:
 # The daemon reads Linux's inotify, /proc and sysfs, and builds only there.
@@ -47,18 +48,51 @@ onLinux {
   # nothing the daemon writes, in its own folder or beside the to-dos,
   # waking it to write, by whatever name either folder is reached and
   # whatever else it is heard for, while every other file there is
-  # heard; and a folder moved aside and made again watched afresh.
+  # heard; and a folder moved aside and made again watched afresh; and
+  # each thing a receptor keeps is a record worded from its file alone,
+  # never its author, the newest first, one thirty days old or ahead of
+  # the clock left out, a file unsound, a link or too large keeping what
+  # was last read and said as failing, and over its socket a watch is
+  # told a change as its file lands and gone once unnamed, with the
+  # receptors' folder heard though made later or made again; and a
+  # change the reviews receptor keeps is told apart from GitHub's of its
+  # name, never with an author, with where it opens only where the
+  # daemon was told a place, which it takes only as https and a host's
+  # name, in a word of its own, read as mycelium writes its file and
+  # never with a place of the file's own; and a repository's owner and
+  # name are held as the node holds each.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });
   # The daemon runs in each account with its own git, journalctl and
   # systemctl named, its checks on the user manager's environment as it is
-  # when each runs, its socket systemd's and the looks and Joel's word read
-  # beside it, its verdicts kept in a folder of its own, and a switch
-  # restarts it.
+  # when each runs, its socket systemd's and the looks, Joel's word and
+  # what the receptors keep read beside it, its verdicts kept in a folder
+  # of its own, and a switch restarts it; and it's told where the reviews
+  # receptor's changes open only where the account says a place, which
+  # the account may say only as the daemon takes one, https and a host's
+  # name, since a place the daemon refused would stop it whole.
   to-do-runs-in-each-account =
     let
       home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.to-do ]; } ]);
+      # What the daemon is started with in an account saying `place`.
+      startedAt =
+        place:
+        let
+          placed = account (bareNixos [
+            {
+              home-manager.sharedModules = [
+                self.homeModules.to-do
+                { jitsusama.to-do.reviewsAt = place; }
+              ];
+            }
+          ]);
+        in
+        lib.concatStringsSep " " (lib.toList placed.systemd.user.services.to-do.Service.ExecStart);
+      startedPlaced = startedAt "https://changes.example";
+      # Whether the account may not say `place`, as the daemon wouldn't
+      # take it (tests/caught.rs).
+      refused = place: !(builtins.tryEval (startedAt place)).success;
       service = home.systemd.user.services.to-do;
       socket = home.systemd.user.sockets.to-do;
       # Home Manager keeps a unit's ExecStart as a list of its lines, and
@@ -66,7 +100,7 @@ onLinux {
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
     in
     holds "to-do-runs-in-each-account"
-      "The to-do daemon lacks a tool, its socket or its own folder, or outlives a switch."
+      "The to-do daemon lacks a tool, its socket, a folder it reads or the place reviews open at."
       (
         lib.hasInfix "--git /nix/store/" started
         && lib.hasInfix "--journalctl /nix/store/" started
@@ -74,6 +108,16 @@ onLinux {
         && lib.hasInfix "--socket %t/daemons/to-do.sock" started
         && lib.hasInfix "/pi/agentic-harness.pi/looks" started
         && lib.hasInfix "/mission/settled.json" started
+        && lib.hasInfix "--caught " started
+        && lib.hasInfix "/mycelium/receptors" started
+        && !lib.hasInfix "--reviews-at" started
+        && lib.hasInfix "--reviews-at https://changes.example" startedPlaced
+        && lib.all refused [
+          "http://changes.example"
+          "https://changes.example/pull"
+          "https://changes.example:8443"
+          "https://Changes.example"
+        ]
         && lib.hasInfix "--own " started
         && lib.hasInfix "/mission/verdicts " started
         && socket.Socket.ListenStream == "%t/daemons/to-do.sock"
@@ -81,4 +125,27 @@ onLinux {
         && service.Service.Environment == [ ]
         && service.Unit.X-SwitchMethod == "restart"
       );
+
+  # What For You's rows of what the receptors caught work out of the
+  # daemon's caught records, Caught.js's, run in Qt's own engine
+  # (tests/caught-rows.qml): each change once however it's spelt, the
+  # longest waiting first, a call and anything the receptors couldn't name
+  # left out, the page Return opens and what a row says; and a review
+  # asked on the host the reviews receptor reads a row of its own, opened
+  # at the place its record says and left out where that says none, as
+  # is a record in another source's word or of a source not known.
+  what-the-receptors-caught-shows-each-change-once =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "what-the-receptors-caught-shows-each-change-once" { } ''
+      cp ${./tests/caught-rows.qml} caught-rows.qml
+      cp ${./Caught.js} Caught.js
+      cp ${../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ ]; }}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml caught-rows.qml
+      touch $out
+    '';
 }

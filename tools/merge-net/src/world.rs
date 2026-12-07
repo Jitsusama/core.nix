@@ -22,7 +22,6 @@ use crate::holds;
 use crate::running;
 use crate::state::{now, short};
 use crate::subtests;
-use crate::train::CHANGED_FAILED;
 use crate::watch::{
     Bad, Changed, DROPPED, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, untaken,
 };
@@ -32,6 +31,11 @@ use crate::watch::{
 /// waited an hour behind sessions' gates and tested nothing meanwhile. Its
 /// VM tests stay bulk, behind sessions', as `there_args` says.
 const FIRST: &str = "--first";
+
+/// What changed-checks says when the builds it ran ended and one failed:
+/// the one way it gives up for which each failure is a build's, so the
+/// errors above it say what failed and it says nothing more.
+const CHANGED_FAILED: &str = "\u{2715} a check the change touched failed";
 
 /// Where the quarantine list is in the repository.
 pub const QUARANTINE: &str = "tools/merge-net/quarantine.json";
@@ -312,8 +316,7 @@ impl Clock {
 pub struct Real {
     /// The net's state folder.
     pub state: PathBuf,
-    /// Its clone of the repository: the watch's, under `state`, or the
-    /// train's own, which holds the base the train just fetched.
+    /// Its clone of the repository: the watch's, under `state`.
     pub checkout: PathBuf,
     /// The repository's URL on GitHub, as origin.
     pub url: String,

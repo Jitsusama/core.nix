@@ -154,6 +154,43 @@
       touch $out
     '';
 
+  # For You's rows of what the receptors caught (../../to-do/Caught.qml), over
+  # a stand-in for the to-do daemon's caught records with the launcher shut:
+  # a review is one row, drawn from what it names, its Return opening its page,
+  # and a line that changes nothing makes no row, while one change caught or
+  # changed makes its row alone, and a review asked on another host is a row
+  # of its own beside GitHub's of its name, opening at its own place
+  # (modules/quickshell/tests/caught-rows-kept.qml).
+  what-the-receptors-caught-keeps-each-row-it-can =
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs them with.
+    pkgs.runCommandLocal "what-the-receptors-caught-keeps-each-row-it-can" { } ''
+      mkdir -p launcher runtime/daemons && chmod -R 700 runtime
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Watch.js} Watch.js
+      ${copied [
+        "Daemon.qml"
+        "Words.qml"
+        "launcher/ForYou.js"
+        "launcher/Provider.qml"
+        "launcher/words.json"
+      ]}
+      cp ${../../to-do/Caught.qml} launcher/Caught.qml
+      cp ${../../to-do/Caught.js} launcher/Caught.js
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      cp ${singleton "Niri.qml" ''
+        property var spawned: []
+        function spawn(command) { spawned = spawned.concat([command]); }
+      ''} Niri.qml
+      cp ${singleton "Report.qml" "function say(text) {}"} Report.qml
+      cp ${../tests/caught-rows-kept.qml} shell.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
+      touch $out
+    '';
+
   # pi, as an agent source, sorts the node's sessions into those running,
   # parked and closed this boot, and says each as the agent source
   # contract's record, leaving out what pi didn't say, as

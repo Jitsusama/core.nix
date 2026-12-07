@@ -7,8 +7,11 @@
   didn't ask for on the screen until Return where asked to, a session's own end among them,
   lets go at once a window he closed or a signal stopped, and on a signal sent while it
   holds gives the terminal back, sends what's typed to the cell in the keyboard
-  modes the cell asked for, says on its line each cell that comes to need Joel as the node
-  says it, keeps Escape the cell's and stops the typing by Shift+Escape, closes by :q
+  modes the cell asked for, says on its line, while the keys are the cell's, only how many
+  cells need Joel, where this one stands among them and the chord to the next, as the node
+  says each, and the cell shown once he takes the keys, opens the next cell that needs him
+  by Alt+n from inside a cell with the keys left the window's, keeps Escape the cell's and
+  stops the typing by Shift+Escape, closes by :q
   leaving the cell running and without waiting on a join that ignores the hang-up, gives its
   terminal back on closing, on a join's end and on a signal, says a join that failed with the
   join's own last words and every other end by its code, runs a record's words only on the

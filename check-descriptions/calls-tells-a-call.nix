@@ -14,8 +14,9 @@
   kind, all 64 kept in it, a name kept to a host name's letters opening with a letter or digit
   and a call under no name still counted once, taking no named machine's place, and said in its
   place, and records under no name, under this machine's whole host name, or its short one
-  written otherwise, or two written as it in one answer in either order, stale or undated
-  ones among them, counted and said, this machine's own record known by its host name up to
+  written otherwise, or two or three written as it in one answer in either order, stale or
+  undated ones among them, counted and said, two said first as this machine listed twice,
+  this machine's own record alone said nothing of, known by its host name up to
   the first dot, a mistyped flag refused while --verbose isn't, and under --json no
   caution is said in words;
   and that calls-heard's

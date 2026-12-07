@@ -306,9 +306,60 @@ pub fn ungated(root: &Path, commit: &str) -> String {
     )
 }
 
+/// What `ready` says of `commit`, behind origin's main at `main`, which
+/// since moved `shared` of its files unseen by its run at `checked`. A
+/// run again at a head behind main would check it against the same old
+/// base, so its writer takes main in first: on the head that makes,
+/// `ready` starts the run again itself, which builds only what main
+/// moved. Nothing else takes it there: until 7 December such a head
+/// boarded a merge train as it stood, and each waited on every other
+/// aboard. No answer is kept here, since the head that takes main in
+/// keeps the one line its change counts (`answers.rs`).
+pub fn behind(commit: &str, main: &str, checked: &str, shared: &[String]) -> String {
+    format!(
+        "the same change passed at {}, but origin's main, {}, has since moved {}, which its \
+         run didn't see; take origin/main in at {}, by a merge or a rebase, push, and ask \
+         merge-net ready of that head, which runs changed-checks again there for what main \
+         moved",
+        short(checked),
+        short(main),
+        shared.join(", "),
+        short(commit)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A head behind main that shares files with what main moved is its
+    // writer's to bring up: it is told which pass went stale, what main
+    // moved, and the one step that ends it, and of no train.
+    #[test]
+    fn a_head_behind_main_that_shares_its_moves_is_told_to_take_main_in() {
+        let (head, main, passed) = ("a".repeat(40), "b".repeat(40), "c".repeat(40));
+        let said = behind(
+            &head,
+            &main,
+            &passed,
+            &names(&["docs/testing.md", "flake.nix"]),
+        );
+        for holds in [
+            "the same change passed at cccccccccccc,",
+            "origin's main, bbbbbbbbbbbb, has since moved docs/testing.md, flake.nix,",
+            "take origin/main in at aaaaaaaaaaaa, by a merge or a rebase, push, and ask \
+             merge-net ready of that head",
+        ] {
+            assert!(
+                said.contains(holds),
+                "a head behind main wasn't told {holds:?}: {said}"
+            );
+        }
+        assert!(
+            !said.contains("train") && !said.contains("board"),
+            "a head behind main was told of a train: {said}"
+        );
+    }
 
     fn names(tests: &[&str]) -> Vec<String> {
         tests.iter().map(|test| (*test).to_owned()).collect()

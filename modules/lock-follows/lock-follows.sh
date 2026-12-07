@@ -20,7 +20,7 @@
 # deleted. A branch standing with no pull request is opened on when it
 # holds the tool's own commit, an earlier run having failed before
 # opening it, and is left as taken when it holds anything else. It never
-# pushes over a branch, and never merges.
+# pushes over a branch, and merges only given --merge, as below.
 #
 # Given --green REF, a branch's full ref, it follows the commit upstream's
 # REF names rather than its newest: a branch its owner moves forward to
@@ -31,12 +31,11 @@
 # lock --override-input`, and the new lock must differ from main's only in
 # that input's rev and what nix reads from it, as the tool's own commit
 # must, or the run ends before it pushes. Given --ready, its pull request
-# opens ready rather than as a draft, for a merge train that boards each
-# new one by itself and lands it once its checks pass, with no person
+# opens ready rather than as a draft, for whoever lands it with no person
 # reading it. While one of its own for the input is open ready, of any
-# rev, it opens no other and says it waits: that one is the train's until
-# it merges or is closed, as replacing it would throw away the train's
-# work on it. One moving the lock from a rev other than main's now can't
+# rev, it opens no other and says it waits: that one is its lander's
+# until it merges or is closed, as replacing it would throw away the
+# gate run on it. One moving the lock from a rev other than main's now can't
 # land: an older rev's is replaced as its own drafts are, and the one
 # for green's own rev, whose branch can't be cut again, is said stuck.
 # One GitHub says it opened over two hours ago, of green's rev or an
@@ -44,6 +43,25 @@
 # what ends it, and fails the run once every input has had its turn.
 # Each body says the move on a line of its own, INPUT: FROM..TO, both
 # in full.
+#
+# Given --merge beside --ready, it is its own pull request's writer, and
+# lands it as a writer does: a merge train landed these until 7 December,
+# and with none, one opened ready stood until a hand merged it. Each run
+# that finds one of its own open ready, on the tool's own commit and
+# moving the lock from the rev main locks, hands it to lock-follows-lands
+# (lands.sh), which merges it through GitHub, at that head alone, once
+# `merge-net ready` passes there, after the gate it runs once for a head
+# ready refuses; a head whose gate ran is marked (gated/HEAD beside the
+# record). It lands one only while its lock moves the input's rev,
+# narHash and lastModified and nothing else, to a rev on the line the
+# input's owner releases by: the green ref's commit or one behind it on
+# the first-parent line of the branch followed, given --green, and that
+# branch's first-parent line without. A merge is said in the run's line,
+# with the two revs and a line for the person, on stderr, and in the
+# merge's own words; what kept it from merging is said in the line as
+# `held`, and the two hours a stuck one is given count as before. It
+# merges nothing else: not a draft, not another's branch, not one whose
+# commit someone amended.
 #
 # Each input's run adds one JSON line to the record, and prints it: when,
 # the input, the rev locked, upstream's, and what it did. A failure writes
@@ -84,6 +102,9 @@ FLAGS
   --ready            open each PR ready, not a draft, and
                      none while one of its own is open
                      ready
+  --merge            with --ready, gate and merge its own
+                     open ready PR once merge-net ready
+                     passes at its head
 
 EXIT
   0   each input locked at upstream's newest, a PR open,
@@ -91,7 +112,8 @@ EXIT
       with --green, also REF missing, off the followed
       branch's line, or not after main's lock; with
       --ready, also one of its own open ready, opened
-      under two hours ago
+      under two hours ago; with --merge, also that one
+      merged
   1   a step failed, named in its line; the lock nix
       wrote moved more than the input's rev, or not
       to it; or one of its own open ready was opened
@@ -124,6 +146,7 @@ record=''
 pr=gh
 green=''
 ready=false
+merge=false
 while [ "$#" -gt 0 ]; do
   case $1 in
   --checkout | --repository | --prefix | --record | --pr | --green)
@@ -142,6 +165,10 @@ while [ "$#" -gt 0 ]; do
     ready=true
     shift
     ;;
+  --merge)
+    merge=true
+    shift
+    ;;
   --)
     shift
     break
@@ -155,6 +182,9 @@ done
 [ -n "$prefix" ] || asked_wrongly "needs --prefix"
 [ -n "$record" ] || asked_wrongly "needs --record"
 [ "$#" -gt 0 ] || asked_wrongly "needs an input to follow"
+if [ "$merge" = true ] && [ "$ready" = false ]; then
+  asked_wrongly "takes --merge only with --ready, as it merges no draft"
+fi
 case $green in
 '' | refs/heads/?*) ;;
 *) asked_wrongly "takes a branch's full ref after --green, as refs/heads/green" ;;
@@ -231,8 +261,8 @@ waited_long() {
 # once every input has had its turn.
 stuck_on() {
   local more when
-  more=$(jq -cn --arg pr "$1" --argjson since "$2" --arg why "$3" \
-    '{pr: $pr, since: $since, why: $why}')
+  more=$(jq -cn --arg pr "$1" --argjson since "$2" --arg why "$3" --arg held "$held" \
+    '{pr: $pr, since: $since, why: $why} + (if $held == "" then {} else {held: $held} end)')
   said stuck "$more"
   when=$(date -u -d "@$2" +%Y-%m-%dT%H:%M:%SZ)
   echo "✕ lock-follows: $1, open ready since $when, is stuck: $3." >&2
@@ -250,15 +280,18 @@ message() {
 
 # Says true when the lock NOW is the lock WAS with only NODE's moved, to
 # a rev starting REV: nix moves the rev and what it reads from it, and
-# nothing else, its original among them. Anything else, false.
+# nothing else, its original among them. Anything else, false. What it
+# reads from the rev is its narHash, lastModified and revCount, or, given
+# KEYS, a JSON list, only those named there beside the rev.
 moved_only() {
-  printf '%s\n%s\n' "$1" "$2" | jq -s --arg node "$3" --arg rev "$4" '
+  local keys=${5:-'["narHash", "lastModified", "revCount"]'}
+  printf '%s\n%s\n' "$1" "$2" | jq -s --arg node "$3" --arg rev "$4" --argjson keys "$keys" '
     .[0] as $was | .[1] as $now
     | ($now.nodes[$node].locked // {}) as $locked
     | ($locked.rev // "" | strings) as $moved
     | ($moved | test("^[0-9a-f]{40}$")) and ($moved | startswith($rev))
       and ($was | .nodes[$node].locked += ($locked | with_entries(select(.key
-        | IN("rev", "narHash", "lastModified", "revCount"))))) == $now'
+        | IN("rev", $keys[]))))) == $now'
 }
 
 # Whether origin's BRANCH holds the tool's own lock commit for INPUT at
@@ -301,6 +334,64 @@ ours() {
   fi
 }
 
+# Lands its own open ready pull request URL, whose BRANCH holds the
+# tool's own commit HEAD, given --merge, through lock-follows-lands
+# (lands.sh), which merges it once merge-net's ready passes at that
+# head. Two things are read of the commit first, and either keeps it
+# from merging. Its lock moves the input's rev, narHash and lastModified
+# alone: a revCount, which nix writes for an input git fetched, is more
+# than was passed to merge unread. And its rev is on the line the
+# input's owner releases by, at or behind what this run follows: the
+# rev itself, or one before it on its first-parent line, so a rev above
+# green, or off the branch, that an earlier run opened isn't merged.
+# Says in landed whether it merged, having written the run's line where
+# it did, and in held what kept it where something did; without --merge
+# it does nothing, held empty.
+land() {
+  local url=$1 head=$2 ended=0 merged below above to only line person words
+  landed=false
+  held=''
+  if [ "$merge" != true ]; then
+    return 0
+  fi
+  below=$(git show "$head^:flake.lock")
+  above=$(git show "$head:flake.lock")
+  to=$(jq -r --arg node "$node" '.nodes[$node].locked.rev // empty' <<<"$above")
+  only=$(moved_only "$below" "$above" "$node" "$to" '["narHash", "lastModified"]')
+  if [ "$only" != true ]; then
+    held="its lock moves more of $input than its rev, narHash and lastModified"
+    return 0
+  fi
+  if [ "$to" != "$upstream" ]; then
+    # A line git can't list here is one the rev isn't known to be on.
+    line=$(git rev-list --first-parent "$upstream" 2>/dev/null) || line=''
+    if ! grep -qxF -- "$to" <<<"$line"; then
+      held="its rev, ${to:0:8}, isn't on the line $input is released by up to ${upstream:0:8}"
+      return 0
+    fi
+  fi
+  person="$input ${locked:0:8}..${to:0:8} is in the lock; what it brings is listed in $url"
+  words="Moves $input from $locked to $to, merged by lock-follows, its writer. For the person: $person."
+  held=$(lock-follows-lands "$pr" "$record_folder/gated" "$url" "$head" "$3" "$words") || ended=$?
+  if [ "$ended" = 0 ]; then
+    held=''
+    landed=true
+    merged=$(jq -cn --arg pr "$url" --arg head "$head" --arg from "$locked" --arg to "$to" \
+      --arg person "$person" '{pr: $pr, head: $head, from: $from, to: $to, person: $person}')
+    said merged "$merged"
+    echo "lock-follows merged $url: $input $locked..$to" >&2
+  elif [ -z "$held" ]; then
+    held="its landing ended $ended, saying nothing"
+  fi
+}
+
+# The line of one of its own waited on, URL, with what held it from
+# merging where something did.
+waited_on() {
+  jq -cn --arg pr "$1" --arg held "$held" \
+    '{pr: $pr} + (if $held == "" then {} else {held: $held} end)'
+}
+
 # Appends NUMBER to the JSON list LIST names.
 listed_with() {
   local -n list=$1
@@ -314,6 +405,8 @@ input=''
 locked=''
 upstream=''
 step=''
+held=''
+landed=false
 written=0
 stuck=0
 trap ended EXIT
@@ -321,6 +414,7 @@ trap ended EXIT
 for input in "$@"; do
   locked=''
   upstream=''
+  held=''
   written=0
 
   step='cloning the repository'
@@ -417,9 +511,10 @@ for input in "$@"; do
       | "\(.url) \(.isDraft) \(.createdAt // "-")"' <<<"$open")
   if [ -n "$already" ]; then
     read -r url draft opened <<<"$already"
-    # One of its own open ready for this very rev is the train's, timed
-    # and checked as a riding older is, or a red gate while green stands
-    # still, or main's lock moved under it, would wait unsaid until green
+    # One of its own open ready for this very rev is landed where it
+    # can be, given --merge, and otherwise timed and checked as an
+    # older one waited on is, or a red gate while green stands still,
+    # or main's lock moved under it, would wait unsaid until green
     # next moved. Its branch is this rev's and can't be cut again, so one
     # that can't land is said stuck rather than replaced.
     if [ "$ready" = true ] && [ "$draft" != true ]; then
@@ -434,6 +529,11 @@ for input in "$@"; do
           stuck_on "$url" "$since" "main's lock moved under it, so it can't land"
           continue
         fi
+        step='landing the open pull request'
+        land "$url" "$theirs" "$branch"
+        if [ "$landed" = true ]; then
+          continue
+        fi
         long=$(waited_long "$since")
         if [ "$long" = true ]; then
           stuck_on "$url" "$since" "it was opened over two hours ago"
@@ -441,7 +541,7 @@ for input in "$@"; do
         fi
       fi
     fi
-    already=$(jq -cn --arg pr "$url" '{pr: $pr}')
+    already=$(waited_on "$url")
     said open-already "$already"
     continue
   fi
@@ -478,9 +578,8 @@ for input in "$@"; do
   # newest or green's being this one. Its branch is the stem and eight
   # hex digits, so an input whose name extends this one with a dash isn't
   # caught. One marked ready is someone's word that it's to land, and is
-  # left open: merge-net's train boards no draft, and marks what it
-  # boards with no label. Given --ready, one of its own open ready is its
-  # train's, and while one is, no other opens, unless it moves the lock
+  # left open. Given --ready, one of its own open ready is its
+  # lander's, and while one is, no other opens, unless it moves the lock
   # from a rev other than main's now: main's lock moved under it, so it
   # can't land, and is replaced as a draft is. Each is replaced, or
   # waited on, only while its branch holds the tool's own commit, read
@@ -495,6 +594,8 @@ for input in "$@"; do
   replaced=''
   riding=''
   riding_since=''
+  riding_at=''
+  riding_branch=''
   while read -r number older_branch draft opened url; do
     if [ -n "$number" ]; then
       theirs=$(ours "$older_branch" "$input" "${older_branch#"$prefix/$input-"}")
@@ -511,19 +612,27 @@ for input in "$@"; do
       elif [ -z "$riding" ]; then
         riding=$url
         riding_since=$(opened_at "$opened")
+        riding_at=$theirs
+        riding_branch=$older_branch
       fi
     fi
   done <<<"$olders"
-  # A wait past two hours is one no train is going to end: its gate went
+  # The one waited on is landed where it can be, given --merge. A wait
+  # past two hours is one nothing is going to end: its gate went
   # red, most likely, and nobody closed it. It still opens no other, but
   # says it's stuck, and the run ends 1 once every input has had its
   # turn, so the unit fails where someone looks.
   if [ -n "$riding" ]; then
+    step='landing the open pull request'
+    land "$riding" "$riding_at" "$riding_branch"
+    if [ "$landed" = true ]; then
+      continue
+    fi
     long=$(waited_long "$riding_since")
     if [ "$long" = true ]; then
       stuck_on "$riding" "$riding_since" "it was opened over two hours ago"
     else
-      riding=$(jq -cn --arg pr "$riding" '{pr: $pr}')
+      riding=$(waited_on "$riding")
       said waiting "$riding"
     fi
     continue
@@ -604,9 +713,12 @@ for input in "$@"; do
       fi
     done <<<"$replaced"
     echo
-    if [ "$ready" = true ]; then
-      echo "Opened ready by lock-follows for the merge train, which lands it once its"
-      echo "checks pass with no person reading it; lock-follows itself never merges."
+    if [ "$merge" = true ]; then
+      echo "Opened ready by lock-follows, which gates it and merges it itself once"
+      echo "merge-net ready passes at its head, with no person reading it."
+    elif [ "$ready" = true ]; then
+      echo "Opened ready by lock-follows for whoever lands it once its checks pass;"
+      echo "lock-follows itself never merges."
     else
       echo "Opened by lock-follows, which never merges."
     fi

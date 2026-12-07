@@ -46,7 +46,7 @@ let
     "/run/current-system/sw/bin"
     (lib.makeBinPath [
       changed-checks
-      # The train gives each call to gh a time limit through timeout.
+      # Each call to gh is given a time limit through timeout.
       pkgs.coreutils
       pkgs.gh
       pkgs.git
@@ -54,7 +54,8 @@ let
   ];
 in
 {
-  home.packages = [ net ];
+  # The command, for the account's own changes (modules/merge-ready).
+  imports = [ ../merge-ready/home.nix ];
 
   # A switch leaves the running net be, since stopping it mid-round loses
   # every run in flight; it follows the build installed and, once that is

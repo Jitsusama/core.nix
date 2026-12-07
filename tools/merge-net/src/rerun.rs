@@ -29,7 +29,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use crate::train::manager::{Door, Failed, Manager};
+use crate::manager::{Door, Failed, Manager};
 
 /// What `ready` does for a change that must run again.
 #[derive(Debug, PartialEq, Eq)]
@@ -131,8 +131,8 @@ pub fn failed(words: &str) -> bool {
         .is_some_and(|line| line.starts_with(FAILED))
 }
 
-/// The gate a change runs by hand, which the run again and the train's
-/// candidate are, asking to wait for its turn on a machine that builds
+/// The gate a change runs by hand, which the run again is, asking to
+/// wait for its turn on a machine that builds
 /// for itself: no session reads this gate's words to take it elsewhere,
 /// so nix-offload holds it in line, where a gate run by hand is turned
 /// away at once.
@@ -353,10 +353,7 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
             eprintln!("merge-net: {why}");
             None
         }
-        // `begun` says a unit of its own still stopping as the
-        // refusal it gets. Were it ever given as itself, the asker
-        // starts no run beside it, as under a silence.
-        Err(Failed::Silent(said) | Failed::Stopping(said)) => Some(unheard(&unit, &said)),
+        Err(Failed::Silent(said)) => Some(unheard(&unit, &said)),
     }
 }
 
@@ -369,7 +366,7 @@ fn unheard(unit: &str, said: &str) -> String {
         "{}, so whether merge-net's own run of changed-checks goes in this tree, as {unit}, \
          isn't known ({said}): start no run here and change nothing in this tree; ask \
          merge-net ready again",
-        crate::train::manager::UNHEARD
+        crate::manager::UNHEARD
     )
 }
 
@@ -453,7 +450,7 @@ fn begun(manager: &Manager, door: &Door, done: &Rerun, run: &Run) -> Result<(), 
             Failed::Refused(format!(
                 "the user's manager took no start of {unit}, which reads {} after it, so no \
                  run again is started here",
-                crate::train::manager::said_on(state)
+                crate::manager::said_on(state)
             ))
         },
         |silent| Failed::Silent(format!("its start may yet be taken, as {silent}")),
@@ -663,8 +660,8 @@ mod tests {
         );
         // #8091's second round, F38 and F57: nix-offload read who waits
         // for a turn from `--lent-only`, which a fenced session's gate
-        // carries too. The train's gate and this one ask by a mark of
-        // their own, since no session reads their words to move them.
+        // carries too. This gate asks by a mark of its own, since no
+        // session reads its words to move it.
         let asks: Vec<(String, Option<String>)> = gate
             .get_envs()
             .map(|(name, value)| {
@@ -706,7 +703,7 @@ mod tests {
         );
     }
 
-    use crate::train::manager::stand_ins::{StandIns, nothing};
+    use crate::manager::stand_ins::{StandIns, nothing};
 
     /// A state folder of `name`'s own, empty.
     fn state(name: &str) -> PathBuf {

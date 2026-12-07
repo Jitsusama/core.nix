@@ -28,7 +28,8 @@
 //!
 //! What a refresh reads is also said to the realm's mycelium node, as the
 //! GitHub receptor: how many open changes the realm's owners hold, how
-//! many ask Joel's review and which, each named only as `owner/name#N`.
+//! many ask Joel's review and which, each named only as `owner/name#N`
+//! and, where its author is a person's login, `@login` after it.
 //! Each sound read names the realm's owners too, so mycelium can clear
 //! what it kept; a failed read names neither (receptor.rs).
 

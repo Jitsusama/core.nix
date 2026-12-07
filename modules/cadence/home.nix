@@ -373,6 +373,20 @@ in
         `FETCH_HEAD` stays its own; every other main is read as it stands.
       '';
     };
+    openWork = lib.mkOption {
+      type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
+      default = null;
+      example = "/home/me/.local/share/open-work-counts.json";
+      description = ''
+        The file its keeper writes the counts of open work into: the plan
+        items, and the person's asks, left open on quests no live session
+        carries. The hourly card shows each as a line it never judges,
+        and says the counts unread when the file is missing, torn or more
+        than two hours old. Left unset, the card shows neither. Only
+        letters, digits and `._/+-` are taken, since the unit's line is
+        read by systemd, which gives other marks a meaning.
+      '';
+    };
     origins = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
@@ -724,6 +738,10 @@ in
           )
           ++ reading
           ++ owning
+          ++ lib.optionals (cfg.openWork != null) [
+            "--open-work"
+            cfg.openWork
+          ]
         );
         # git for the three mains, and journalctl for update-to-main's
         # looks at them, as the axes read them. A machine's own git comes

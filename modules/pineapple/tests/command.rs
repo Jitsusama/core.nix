@@ -152,7 +152,9 @@ fn it_resumes_what_a_scope_names_out_of_pis_reach() {
 }
 
 /// A pause plan naming a fake systemctl and mycelium, each writing down
-/// what it was asked in `asked`, and the plan's path.
+/// what it was asked in `asked`, and the plan's path. The mycelium
+/// answers each act on starts with how they then stand, as its node
+/// does, since only that says one was done.
 fn pause_plan(state: &Path) -> PathBuf {
     let asked = state.join("asked");
     let fake = |name: &str| {
@@ -161,7 +163,10 @@ fn pause_plan(state: &Path) -> PathBuf {
             &path,
             format!(
                 "#!/bin/sh\necho \"{name} $*\" >> '{}'\n\
-                 [ \"$1\" = sessions ] && echo '{{\"Ok\":{{\"Sessions\":[]}}}}'\nexit 0\n",
+                 [ \"$1\" = sessions ] && echo '{{\"Ok\":{{\"Sessions\":[]}}}}'\n\
+                 [ \"$1\" = starts ] && echo \"{{\\\"Ok\\\":{{\\\"Starts\\\":\
+                 {{\\\"stopped\\\":$([ \"$2\" = stop ] && echo true || echo false)}}}}}}\"\n\
+                 exit 0\n",
                 asked.to_string_lossy()
             ),
         )

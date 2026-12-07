@@ -1264,7 +1264,9 @@ ShellRoot {
                 && row.note === "Bootstrap the laptop",
             JSON.stringify([row.name, row.side, row.note]));
         // Told again with the same quests moved, as each opening finds
-        // them, it's the row it was rather than one made anew.
+        // them, it's the row it was rather than one made anew: the list is
+        // another each ask, as Quests makes it, and its rows the same.
+        quests.movedRows = quests.movedRows.slice();
         quests.movedRevision += 1;
         expect("told again with the same quests moved, it's the row it was", moved() === row,
             JSON.stringify(keys()));

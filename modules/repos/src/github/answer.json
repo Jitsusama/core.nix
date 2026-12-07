@@ -15,6 +15,7 @@
             "headRefOid": "38e77f30ab6c6ced1c893e40f1c066834f8b94b7",
             "updatedAt": "2026-11-15T15:10:03Z",
             "author": {
+              "__typename": "User",
               "login": "Jitsusama"
             },
             "reviewDecision": null,
@@ -38,6 +39,7 @@
             "headRefOid": "e86b826ecfbde509dfc1c888f0d1e92aaebd1b9d",
             "updatedAt": "2026-11-15T15:09:38Z",
             "author": {
+              "__typename": "User",
               "login": "Jitsusama"
             },
             "reviewDecision": null,
@@ -61,6 +63,7 @@
             "headRefOid": "743dd366cfdc6109a04e8bc239a50b36a10fb510",
             "updatedAt": "2026-11-15T15:07:27Z",
             "author": {
+              "__typename": "User",
               "login": "Jitsusama"
             },
             "reviewDecision": null,
@@ -93,6 +96,7 @@
             "headRefOid": "7f4ef356235de505066ed8af1f54ae8bd4917e2d",
             "updatedAt": "2026-11-15T15:10:37Z",
             "author": {
+              "__typename": "User",
               "login": "someone"
             },
             "reviewDecision": "APPROVED",
@@ -146,6 +150,7 @@
             "headRefOid": "a40f9f84ae7a2660ed9efb69faad811b30f85965",
             "updatedAt": "2026-11-15T15:10:19Z",
             "author": {
+              "__typename": "User",
               "login": "someone"
             },
             "reviewDecision": "REVIEW_REQUIRED",
@@ -199,6 +204,7 @@
             "headRefOid": "64ab4ca64ec01148259a667350ad93299e2823da",
             "updatedAt": "2026-11-15T15:10:09Z",
             "author": {
+              "__typename": "User",
               "login": "someone"
             },
             "reviewDecision": "CHANGES_REQUESTED",
