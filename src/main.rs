@@ -1749,8 +1749,14 @@ struct Attaching {
     /// With `--on` and a hold's id, joins it by the words this
     /// machine's node says join it over its own link, as a machine
     /// that reaches this one by its provider's program asks it to
-    /// for `attach --through`.
-    #[arg(long, requires = "on", conflicts_with_all = ["words", "host", "first_wait"])]
+    /// for `attach --through`. It is that machine's word and no
+    /// person's, so the help lists it nowhere.
+    #[arg(
+        long,
+        hide = true,
+        requires = "on",
+        conflicts_with_all = ["words", "host", "first_wait"]
+    )]
     through_here: bool,
 }
 
@@ -5422,20 +5428,35 @@ fn said_to_join(
 /// read those words of the node and run them already, so this gives
 /// the login nothing it lacks. `machine` and `id` only pick among what
 /// the node says, as there, so they are held to no shape.
+///
+/// What answers at `socket` chooses the words run here, so it is asked
+/// only where its folder is this account's alone, as a key's ask is
+/// ([`its_accounts_alone`]): a provider's program may start the
+/// command with no runtime folder named, and the one looked in then
+/// is the temporary one, where any account could stand a socket
+/// (round council-20261207T055706156-000066, F22). What isn't said
+/// is said with the socket asked, since the login a program gives
+/// may look somewhere its node doesn't serve.
 fn attach_through_here(
     realm: &str,
     socket: &Path,
     machine: &str,
     id: &str,
 ) -> io::Result<ExitCode> {
-    let stands = stands(socket).map_err(|(what, why)| {
+    let unopened = |why: &dyn std::fmt::Display| {
         not_found(format!(
-            "this machine's node didn't say {what} ({why}), so no session on {machine} is \
-             opened through it now"
+            "{why}, so no session on {machine} is opened through this machine now"
+        ))
+    };
+    its_accounts_alone(socket).map_err(|error| unopened(&error))?;
+    let stands = stands(socket).map_err(|(what, why)| {
+        unopened(&format_args!(
+            "this machine's node, asked at {}, didn't say {what} ({why})",
+            socket.display()
         ))
     })?;
     let words = said_to_join(&stands, (realm, machine, id)).map_err(not_found)?;
-    join_through(&words)
+    join_plainly(&words)
 }
 
 /// `words` as this machine runs them for a key's client: where they
@@ -5502,27 +5523,72 @@ fn asking_no_terminal(words: &[String]) -> Vec<String> {
 /// each key and hold each line back. Raw as it is found, it passes
 /// every key on as typed, Ctrl+C among them.
 fn join_through(words: &[String]) -> io::Result<ExitCode> {
-    use rustix::termios::{self, OptionalActions};
-    let input = io::stdin();
-    let was = termios::isatty(&input)
-        .then(|| termios::tcgetattr(&input))
-        .transpose()?;
-    if let Some(was) = &was {
-        let mut raw = was.clone();
-        raw.make_raw();
-        termios::tcsetattr(&input, OptionalActions::Now, &raw)?;
-    }
-    let failed = join_started(words).map_err(|error| {
-        let said = format!(
-            "`{}`, which this machine's node says joins it, didn't run: {error}",
-            words.join(" ")
-        );
-        io::Error::new(error.kind(), said)
-    });
-    if let Some(was) = &was {
-        let _ = termios::tcsetattr(&input, OptionalActions::Now, was);
-    }
+    let raw = Raw::held()?;
+    let failed = join_started(words).map_err(|error| unrun(words, &error));
+    raw.put_back();
     failed.map(|()| ExitCode::SUCCESS)
+}
+
+/// Runs `words`, which this machine's node says join a session on
+/// another machine, for the terminal a plain command was given
+/// ([`attach_through_here`]), and ends as they do, or as 1 where a
+/// signal ended them. The terminal is held raw while they run, as a
+/// key's is ([`join_through`]), and put back as it was found once
+/// they end, however they end: where a key's terminal is one sshd
+/// made for its client and goes with it, this may be a person's own,
+/// or one a provider's program lends the command and keeps, and left
+/// raw it would hear no Ctrl+C after (round
+/// council-20261207T055706156-000066, F2, F16). So the words are run
+/// and waited on here, where a key's are become.
+fn join_plainly(words: &[String]) -> io::Result<ExitCode> {
+    let [program, arguments @ ..] = words else {
+        return Err(io::Error::other("the node gave no words to join it by"));
+    };
+    let raw = Raw::held()?;
+    let ended = std::process::Command::new(program).args(arguments).status();
+    raw.put_back();
+    let ended = ended.map_err(|error| unrun(words, &error))?;
+    let code = ended.code().and_then(|code| u8::try_from(code).ok());
+    Ok(ExitCode::from(code.unwrap_or(1)))
+}
+
+/// That `words`, which this machine's node says join a session,
+/// didn't run, and why.
+fn unrun(words: &[String], error: &io::Error) -> io::Error {
+    let said = format!(
+        "`{}`, which this machine's node says joins it, didn't run: {error}",
+        words.join(" ")
+    );
+    io::Error::new(error.kind(), said)
+}
+
+/// This command's terminal held raw, and the modes it was found in;
+/// nothing where its input is no terminal.
+struct Raw(Option<rustix::termios::Termios>);
+
+impl Raw {
+    /// Puts the terminal this command reads in raw mode.
+    fn held() -> io::Result<Self> {
+        use rustix::termios::{self, OptionalActions};
+        let input = io::stdin();
+        let was = termios::isatty(&input)
+            .then(|| termios::tcgetattr(&input))
+            .transpose()?;
+        if let Some(was) = &was {
+            let mut raw = was.clone();
+            raw.make_raw();
+            termios::tcsetattr(&input, OptionalActions::Now, &raw)?;
+        }
+        Ok(Self(was))
+    }
+
+    /// Puts the terminal back in the modes it was found in.
+    fn put_back(&self) {
+        use rustix::termios::{self, OptionalActions};
+        if let Some(was) = &self.0 {
+            let _ = termios::tcsetattr(io::stdin(), OptionalActions::Now, was);
+        }
+    }
 }
 
 /// Keeps, in `state`'s `refused-keys.jsonl`, that `from`'s key asked
@@ -8166,7 +8232,22 @@ fn joined_through(
     // bare name with a wait of its own and none of what its node
     // says. So such a room is asked in a word of its own, which it
     // serves as it serves a pinned key's ask.
-    let plainly = way.first().is_some_and(|program| program != "ssh");
+    //
+    // Round council-20261207T055706156-000066 (F3, F8, F15): a way
+    // that opens as this program's own is no provider's program but
+    // a wrap round a join that this build didn't take off, as its
+    // node's may be until it is started again. Run with the ask
+    // after it, it would join another hold from here and ask the
+    // room, under this machine's pinned key, a word no key may.
+    let program = way.first().map(Path::new).and_then(Path::file_name);
+    if program.is_some_and(|program| program == "mycelium") {
+        return Err(format!(
+            "`{}`, which this machine's node says reaches {room}, is no way to it as this \
+             build reads one, so nothing is asked through it",
+            way.join(" ")
+        ));
+    }
+    let plainly = program.is_some_and(|program| program != "ssh");
     let on = ["--on", machine.as_str(), held.as_str()]
         .into_iter()
         .chain(plainly.then_some("--through-here"))
@@ -8230,7 +8311,36 @@ fn attach_through(realm: &str, socket: &Path, room: &str, asked: &str) -> io::Re
     tell!("mycelium: joining {}", opened.said);
     let waits = rejoin::Waits::default();
     let held = rejoin::Target::Held(opened.held);
-    attach_on(realm, socket, &opened.on, held, opened.words, waits)
+    let plainly = opened
+        .words
+        .last()
+        .is_some_and(|word| word == "--through-here");
+    let ended = joined_on(realm, socket, &opened.on, held, opened.words, waits)?;
+    if plainly {
+        ended_plainly(room, ended);
+    }
+    Ok(ExitCode::from(ended))
+}
+
+/// What is said and put back once a join through `room`, reached by a
+/// provider's program, ended with the code `ended`. Such a program
+/// names no code for a way that dropped, so a join that ended in
+/// anything but 0 may have been cut off with the session's modes
+/// still set on this terminal, which are put back as after a drop.
+/// And a room whose build is from before `--through-here` reads it as
+/// a usage error, which would read here as this command's own (round
+/// council-20261207T055706156-000066, F20, F21).
+fn ended_plainly(room: &str, ended: u8) {
+    if ended != 0 {
+        mycelium::lines::to_terminal(rejoin::RESET);
+    }
+    if ended == Exit::Usage.code() {
+        tell!(
+            "mycelium: {room} ended as one asked wrongly: where it said above that it \
+             doesn't know `--through-here`, its build is from before that word, and a \
+             session is opened through it once it runs a newer one"
+        );
+    }
 }
 
 /// The session `cell` is, by its `id`, as its node `stands`, and what
@@ -8492,6 +8602,19 @@ fn attach_on(
     words: Vec<String>,
     waits: rejoin::Waits,
 ) -> io::Result<ExitCode> {
+    joined_on(realm, socket, on, target, words, waits).map(ExitCode::from)
+}
+
+/// What [`attach_on`] does, answering the code its last try ended
+/// with.
+fn joined_on(
+    realm: &str,
+    socket: &Path,
+    on: &str,
+    target: rejoin::Target,
+    words: Vec<String>,
+    waits: rejoin::Waits,
+) -> io::Result<u8> {
     let words = if words.is_empty() {
         let joins = match &target {
             rejoin::Target::Held(id) => hold::start::attach_here(realm, id),
@@ -8527,7 +8650,7 @@ fn attach_on(
         };
         rejoin::rejoin(on, &mut over, waits, interrupted).await
     })?;
-    Ok(ExitCode::from(ended))
+    Ok(ended)
 }
 
 fn runtime() -> io::Result<tokio::runtime::Runtime> {
@@ -11335,6 +11458,96 @@ mod tests {
             assert!(
                 asked.is_ok(),
                 "which skiff's own command line reads as an ask"
+            );
+        }
+
+        // Round council-20261207T055706156-000066 (F3, F8, F15): the
+        // refusal of every way that wasn't SSH also stopped a wrap
+        // round a join that this build doesn't take off, as its
+        // node's may be until it is started again. Read as a
+        // provider's program, it ran from here with the ask after it.
+        #[test]
+        fn a_way_that_opens_as_this_programs_own_is_asked_nothing_through() {
+            let wrapped = words(
+                "mycelium --realm work attach --on skiff 11111111 --first-wait 5 -- ssh -t -- \
+                 worker@192.0.2.7 mycelium --realm work attach 11111111",
+            );
+
+            let opened = through(&stands(Some(wrapped)), "s-tern");
+
+            assert!(
+                opened
+                    .as_ref()
+                    .is_err_and(|why| why.contains("is no way to it as this build reads one")),
+                "nothing is asked through it: {opened:?}"
+            );
+            // And SSH named by its whole path is SSH still.
+            let by_its_path =
+                words("/usr/bin/ssh -t -- worker@192.0.2.7 mycelium --realm work attach 11111111");
+            let opened = through(&stands(Some(by_its_path)), "s-tern");
+            assert_eq!(
+                opened.map(|opened| opened.words.last().cloned()),
+                Ok(Some("7bf12940".to_owned())),
+                "asked as a pinned key's ask is, the hold its last word"
+            );
+        }
+
+        // Round council-20261207T055706156-000066 (F5, F10, F14, F17):
+        // the word a room is asked in goes with a machine and a hold
+        // and nothing else, which nothing held: with the conflicts
+        // gone, words after `--` were dropped unsaid.
+        #[test]
+        fn the_word_a_room_is_asked_in_goes_with_a_machine_and_a_hold_alone() {
+            let parsed = |said: &str| {
+                let line = ["mycelium", "--realm", "work"];
+                Command::try_parse_from(line.into_iter().chain(said.split(' ')))
+                    .map_err(|error| error.kind())
+                    .map(|parsed| parsed.action.expect("a command"))
+            };
+            let Ok(Action::Attach(asked)) = parsed("attach --on tern 7bf12940 --through-here")
+            else {
+                panic!("attach --on MACHINE ID --through-here is an attach");
+            };
+            assert_eq!(
+                (asked.through_here, asked.on.as_deref(), asked.id.join(" ")),
+                (true, Some("tern"), "7bf12940".to_owned()),
+                "read as the word, its machine and its hold"
+            );
+            assert!(
+                tree(&Action::Attach(asked)).is_none(),
+                "which no hold or cell here is joined for"
+            );
+            for both in [
+                "attach --on tern 7bf12940 --through-here -- ssh tern",
+                "attach --on tern 7bf12940 --through-here --host work-attended",
+                "attach --on tern 7bf12940 --through-here --first-wait 5",
+            ] {
+                assert_eq!(
+                    parsed(both).err(),
+                    Some(clap::error::ErrorKind::ArgumentConflict),
+                    "{both}"
+                );
+            }
+            assert_eq!(
+                parsed("attach --through-here 7bf12940").err(),
+                Some(clap::error::ErrorKind::MissingRequiredArgument),
+                "and never without a machine"
+            );
+        }
+
+        // Round council-20261207T055706156-000066 (F2, F16): the word
+        // a room is asked in is no person's, and typed at a shell it
+        // took that shell's terminal, so no help lists it.
+        #[test]
+        fn the_word_a_room_is_asked_in_is_listed_by_no_help() {
+            let mut command = <Command as clap::CommandFactory>::command();
+            let attach = command
+                .find_subcommand_mut("attach")
+                .expect("attach is a command");
+            let help = attach.render_long_help().to_string();
+            assert!(
+                help.contains("--through") && !help.contains("--through-here"),
+                "{help}"
             );
         }
 

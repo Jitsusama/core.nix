@@ -446,6 +446,7 @@ mod tests {
         for more in [
             "mycelium --realm work attach --on tern",
             "mycelium --realm work attach --on tern 7bf12940 -- ssh tern",
+            "mycelium --realm work attach --on tern 7bf12940 --through-here",
             "mycelium --realm work attach --on tern --host work-attended --session 0193-ab",
             "mycelium --realm work holds 7bf12940 attach --on tern",
         ] {
