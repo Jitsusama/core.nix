@@ -34,6 +34,7 @@ fn cell(address: &str, said: &[&str]) -> Cell {
         address: address.to_owned(),
         taken: taken.collect(),
         refused: Vec::new(),
+        unshown: Vec::new(),
     }
 }
 
