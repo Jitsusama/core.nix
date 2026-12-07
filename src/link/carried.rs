@@ -2959,4 +2959,38 @@ mod tests {
             "each refusal doubles the wait, and a link once carried starts over: {waited:?}"
         );
     }
+
+    // KP0L6A 46da9b43, 7 December 2026: how a take went is a frame an
+    // end from before it skips unread, so its asker would wait on
+    // nothing.
+    #[test]
+    fn how_a_take_went_is_asked_only_of_an_end_that_says_it_answers_that() {
+        use crate::link::membership::{Membership as _, Realm, VERSION};
+        let carried: Carried = serde_json::from_value(json!("Stood")).expect("the ask reads");
+        let asked = carried.asked().0;
+        let newer = Realm {
+            name: "work".to_owned(),
+            machine: "kestrel".to_owned(),
+        }
+        .hello();
+        let older = json!({"machine": "kestrel", "realm": "work", "version": VERSION,
+            "updates": true, "takes": true});
+        let older = serde_json::from_value(older).expect("an older hello reads");
+        assert_eq!(
+            super::super::cannot_carry(&asked, &newer),
+            None,
+            "this build's end says it answers that"
+        );
+        assert_eq!(
+            super::super::cannot_carry(&asked, &older),
+            Some("say how its take went"),
+            "an end whose hello lacks `stood` would skip the frame unread, so it is asked \
+             none, in these words"
+        );
+        assert_eq!(
+            super::super::cannot_carry(&Asked::Update, &older),
+            None,
+            "it is still asked to update"
+        );
+    }
 }

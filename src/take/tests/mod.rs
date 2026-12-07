@@ -23,6 +23,7 @@ mod staying;
 mod swapping;
 mod telling;
 mod unproved;
+mod went;
 
 /// Takes `take` on `given`'s machine as one a room beside it passed
 /// on.
