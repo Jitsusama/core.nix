@@ -62,7 +62,7 @@ use owing::{ask_claims, file_asking};
 pub use owing::{
     closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, withdrawn,
 };
-use records::{RECORD_READ, aboard, tail};
+use records::{RECORD_READ, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's
 /// rules and its quarantine are cadence's keeper's, the net that finds a
@@ -1136,15 +1136,10 @@ fn gather(
     // text holds ended by then, though the hour began minutes ago.
     let sends_at = now_ms() / 1000;
     let sends = tail(&state_home.join("nix-offload/there.jsonl"), RECORD_READ);
-    let train = state_home.join("net/train");
-    let landed = tail(&train.join("landed.jsonl"), RECORD_READ);
-    let aboard = aboard(&train.join("riders"));
     all.extend(measures::queues::queues(
         &measures::queues::Records {
             outcomes: outcomes.text.as_deref(),
             sends: sends.as_deref().map(|text| (text, sends_at)),
-            landed: landed.as_deref(),
-            aboard: aboard.as_deref(),
         },
         now,
         &mut kept.sends,
