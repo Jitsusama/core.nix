@@ -59,6 +59,15 @@ async fn the_worker_socket_moves_no_build_and_lays_no_mark() {
             why.starts_with(NO_SUCH_ASK),
             "{ask} opens no connection of the worker socket: {why}"
         );
+        // Council 000199 (F7): the command reads a node from before
+        // the ask by these words naming `Stood`, so each names its own.
+        let named = ask.as_object().and_then(|ask| ask.keys().next());
+        let named = format!(": unknown variant `{}`", named.expect("its name"));
+        assert!(
+            why.strip_prefix(NO_SUCH_ASK)
+                .is_some_and(|rest| rest.starts_with(&named)),
+            "{ask} is refused by its own name: {why}"
+        );
     }
     // Nor after a read of the realm, on the connection that read.
     for ask in moves {
@@ -78,10 +87,25 @@ async fn the_worker_socket_moves_no_build_and_lays_no_mark() {
     }
 }
 
-/// What wren's link says as it connects to a node: that it carries
-/// how a take went, over a link held to its name.
-fn wrens() -> Value {
-    json!({"Carry": {"machine": "wren", "reopens": true, "stood": true, "held": true}})
+/// What `machine`'s link says as it connects to a node: that it
+/// carries how a take went, over a link held to its name. Each test
+/// asks of a room named for itself alone: the turns asks of a room
+/// take are the process's, which every test here shares.
+fn beside(machine: &str) -> Value {
+    json!({"Carry": {"machine": machine, "reopens": true, "stood": true, "held": true}})
+}
+
+/// What `answering` comes to, failing where the link on `lines` is
+/// handed anything before it does.
+async fn handed_nothing<T>(
+    lines: &mut tokio::io::Lines<tokio::io::BufReader<OwnedReadHalf>>,
+    answering: impl Future<Output = T>,
+) -> T {
+    tokio::select! {
+        biased;
+        handed = heard(lines) => panic!("the link was handed {handed}"),
+        answer = answering => answer,
+    }
 }
 
 /// Whether nothing has answered `seat` yet, reading none of what may.
@@ -151,7 +175,7 @@ async fn a_hold_that_reads_the_realm_asks_how_its_own_rooms_take_went() {
 async fn a_seat_asks_how_a_room_besides_take_went_over_its_link_one_at_a_time() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &wrens()).await;
+    let (mut lines, mut writing) = carried(&room, &beside("wren")).await;
     let mut first = asked(&room, json!({"Stood": {"machine": "wren"}}));
     assert_eq!(
         handed(&mut lines, &mut first).await,
@@ -174,7 +198,7 @@ async fn a_seat_asks_how_a_room_besides_take_went_over_its_link_one_at_a_time() 
         unanswered(&second),
         "the second seat waits its turn while wren has the first's ask"
     );
-    let went = wrens_went();
+    let went = went("wren");
     said(&mut writing, &json!({"ask": 0, "reply": went.clone()})).await;
     assert_eq!(
         first.await.expect("the seat's run"),
@@ -203,14 +227,10 @@ async fn a_hold_that_reads_its_own_machine_alone_is_told_nothing_of_how_a_take_w
     for (fence, why) in holds {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = room(dir.path(), fence);
-        let (mut lines, _writing) = carried(&room, &wrens()).await;
-        for machine in ["skiff", "wren"] {
+        let (mut lines, _writing) = carried(&room, &beside("pipit")).await;
+        for machine in ["skiff", "pipit"] {
             let ask = json!({"Stood": {"machine": machine}});
-            let refusal = tokio::select! {
-                biased;
-                handed = heard(&mut lines) => panic!("wren's link was handed {handed}"),
-                refusal = refused(&room, &ask) => refusal,
-            };
+            let refusal = handed_nothing(&mut lines, refused(&room, &ask)).await;
             assert!(
                 refusal.contains(why) && refusal.contains("reads its own machine's cells alone"),
                 "a hold that {why} asks {ask} and is told why not: {refusal}"
@@ -219,9 +239,9 @@ async fn a_hold_that_reads_its_own_machine_alone_is_told_nothing_of_how_a_take_w
     }
 }
 
-/// How wren's take went, as wren says it of itself over its link.
-fn wrens_went() -> Value {
-    json!({"Ok": {"Stood": {"machine": "wren", "at": "2026-12-07T06:20:00Z",
+/// How `machine`'s take went, as it says it of itself over its link.
+fn went(machine: &str) -> Value {
+    json!({"Ok": {"Stood": {"machine": machine, "at": "2026-12-07T06:20:00Z",
         "path": "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium",
         "commit": "2".repeat(40), "revision": 1_796_609_999_u64,
         "since": "2026-12-07T06:00:00Z", "took": "2026-12-07T05:59:58Z", "passed_on": true,
@@ -229,13 +249,115 @@ fn wrens_went() -> Value {
         "now": 2, "lender": "tern", "kept": true}}})
 }
 
-/// Fails where the link on `lines` was handed anything more.
-async fn handed_no_more(lines: &mut tokio::io::Lines<tokio::io::BufReader<OwnedReadHalf>>) {
-    tokio::select! {
-        biased;
-        handed = heard(lines) => panic!("wren's link was handed {handed}"),
-        () = std::future::ready(()) => {}
-    }
+/// What a seat that asked hears next, read on a thread of its own.
+fn next(mut seat: Client) -> JoinHandle<Value> {
+    tokio::task::spawn_blocking(move || seat.next())
+}
+
+// Council 000199 (F3, F12), 7 December 2026: the test of one ask at
+// a time had its second seat ask of a room no link reaches, so one
+// that let two asks of a room cross its link at once went unseen.
+#[tokio::test]
+async fn a_second_seats_ask_of_a_room_crosses_its_link_once_the_first_is_answered() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&room, &beside("avocet")).await;
+    let of_avocet = json!({"Stood": {"machine": "avocet"}});
+    let mut first = asked(&room, of_avocet.clone());
+    assert_eq!(
+        handed(&mut lines, &mut first).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "avocet's link is handed the first seat's ask"
+    );
+    let mut second = client_of(&room);
+    second.say(&of_avocet);
+    // A read of the realm answered after, so the node has had the
+    // second seat's line.
+    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+        .await
+        .expect("the seat's run");
+    assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
+    assert!(
+        unanswered(&second),
+        "the second seat waits while avocet has the first's ask"
+    );
+    said(&mut writing, &json!({"ask": 0, "reply": went("avocet")})).await;
+    assert_eq!(first.await.expect("the seat's run"), went("avocet"));
+    let mut second = next(second);
+    assert_eq!(
+        handed(&mut lines, &mut second).await,
+        json!({"ask": 1, "asked": "Stood"}),
+        "then the second seat's ask crosses, the second its link is handed"
+    );
+    said(&mut writing, &json!({"ask": 1, "reply": went("avocet")})).await;
+    assert_eq!(second.await.expect("the seat's run"), went("avocet"));
+}
+
+// Council 000199 (F5, F8), 7 December 2026: nothing showed a seat
+// that hung up once its ask had crossed keeping its turn, which is
+// what holds a room's link to one frame of a seat's at a time.
+#[tokio::test]
+async fn a_seat_that_hangs_up_once_its_ask_crossed_keeps_the_turn_until_it_is_answered() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&room, &beside("knot")).await;
+    let of_knot = json!({"Stood": {"machine": "knot"}});
+    let mut gone = client_of(&room);
+    gone.say(&of_knot);
+    assert_eq!(
+        heard(&mut lines).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "knot's link is handed the first seat's ask"
+    );
+    drop(gone);
+    let mut behind = client_of(&room);
+    behind.say(&of_knot);
+    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+        .await
+        .expect("the seat's run");
+    assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
+    assert!(
+        unanswered(&behind),
+        "the seat behind waits on the ask that crossed, its asker gone or not"
+    );
+    said(&mut writing, &json!({"ask": 0, "reply": went("knot")})).await;
+    let mut behind = next(behind);
+    assert_eq!(
+        handed(&mut lines, &mut behind).await,
+        json!({"ask": 1, "asked": "Stood"}),
+        "its ask crosses once the first is answered"
+    );
+    said(&mut writing, &json!({"ask": 1, "reply": went("knot")})).await;
+    assert_eq!(behind.await.expect("the seat's run"), went("knot"));
+}
+
+// Council 000199 (F5, F8), 7 December 2026: an ask of the node's own
+// room was said to take a turn as a read of the sessions does, and
+// nothing held it to one.
+#[tokio::test]
+async fn an_ask_of_its_own_rooms_take_waits_its_turn_among_the_reads() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let every = crate::node::worker::reads::TURNS
+        .acquire_many(4)
+        .await
+        .expect("the turns stay open");
+    let mut seat = client_of(&room);
+    seat.say(&json!({"Stood": {"machine": "skiff"}}));
+    let read = asked(&room, json!("Builders"))
+        .await
+        .expect("the seat's run");
+    assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
+    assert!(
+        unanswered(&seat),
+        "it waits while every turn of the reads is taken"
+    );
+    drop(every);
+    let own = next(seat).await.expect("the seat's run");
+    assert_eq!(
+        own["Ok"]["Stood"]["machine"], "skiff",
+        "and is answered once one is free: {own}"
+    );
 }
 
 // Council 000198 (F18), 7 December 2026: one turn held every ask, so
@@ -245,22 +367,25 @@ async fn handed_no_more(lines: &mut tokio::io::Lines<tokio::io::BufReader<OwnedR
 async fn an_ask_of_its_own_rooms_take_waits_on_no_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &wrens()).await;
-    let mut first = asked(&room, json!({"Stood": {"machine": "wren"}}));
+    let (mut lines, mut writing) = carried(&room, &beside("dunlin")).await;
+    let mut first = asked(&room, json!({"Stood": {"machine": "dunlin"}}));
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
-        "wren's link is handed the seat's ask"
+        "dunlin's link is handed the seat's ask"
     );
-    let own = asked(&room, json!({"Stood": {"machine": "skiff"}}))
-        .await
-        .expect("the seat's run");
+    let own = handed_nothing(
+        &mut lines,
+        asked(&room, json!({"Stood": {"machine": "skiff"}})),
+    )
+    .await
+    .expect("the seat's run");
     assert_eq!(
         own["Ok"]["Stood"]["machine"], "skiff",
-        "its own room answers while wren has the first's ask: {own}"
+        "its own room answers while dunlin has the first's ask: {own}"
     );
-    said(&mut writing, &json!({"ask": 0, "reply": wrens_went()})).await;
-    assert_eq!(first.await.expect("the seat's run"), wrens_went());
+    said(&mut writing, &json!({"ask": 0, "reply": went("dunlin")})).await;
+    assert_eq!(first.await.expect("the seat's run"), went("dunlin"));
 }
 
 // Council 000198 (F11, F20), 7 December 2026: a seat that sent a line
@@ -271,41 +396,41 @@ async fn an_ask_of_its_own_rooms_take_waits_on_no_room_beside() {
 async fn a_seat_gone_by_its_turn_has_no_room_asked_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &wrens()).await;
-    let mut first = asked(&room, json!({"Stood": {"machine": "wren"}}));
+    let (mut lines, mut writing) = carried(&room, &beside("godwit")).await;
+    let of_godwit = json!({"Stood": {"machine": "godwit"}});
+    let mut first = asked(&room, of_godwit.clone());
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
-        "wren's link is handed the first seat's ask"
+        "godwit's link is handed the first seat's ask"
     );
     let mut gone = client_of(&room);
-    gone.say(&json!({"Stood": {"machine": "wren"}}));
+    gone.say(&of_godwit);
     gone.say(&json!("Builders"));
     drop(gone);
     // A read of the realm answered after, so the node has had the
     // gone seat's lines; then one more seat, behind it.
-    let read = asked(&room, json!("Builders"))
+    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
-    let last = asked(&room, json!({"Stood": {"machine": "heron"}}));
-    said(&mut writing, &json!({"ask": 0, "reply": wrens_went()})).await;
-    assert_eq!(first.await.expect("the seat's run"), wrens_went());
+    let mut last = asked(&room, of_godwit);
+    said(&mut writing, &json!({"ask": 0, "reply": went("godwit")})).await;
+    assert_eq!(first.await.expect("the seat's run"), went("godwit"));
+    // So the next frame is the second its link is handed, and the
+    // last seat's: the one that went had none.
     assert_eq!(
-        last.await.expect("the seat's run"),
-        json!({"Err": "no link reaches heron now"}),
+        handed(&mut lines, &mut last).await,
+        json!({"ask": 1, "asked": "Stood"}),
         "the seat behind the one gone has its turn"
     );
-    handed_no_more(&mut lines).await;
-    // So the next ask of wren is the second its link is handed.
-    let mut third = asked(&room, json!({"Stood": {"machine": "wren"}}));
+    said(&mut writing, &json!({"ask": 1, "reply": went("godwit")})).await;
+    let last = handed_nothing(&mut lines, last).await;
     assert_eq!(
-        handed(&mut lines, &mut third).await,
-        json!({"ask": 1, "asked": "Stood"}),
-        "wren's link was handed nothing for the seat that went"
+        last.expect("the seat's run"),
+        went("godwit"),
+        "godwit's link was handed nothing for the seat that went"
     );
-    said(&mut writing, &json!({"ask": 1, "reply": wrens_went()})).await;
-    assert_eq!(third.await.expect("the seat's run"), wrens_went());
 }
 
 // Council 000198 (F13), 7 December 2026: a hold whose session said
@@ -316,37 +441,36 @@ async fn a_seat_gone_by_its_turn_has_no_room_asked_for_it() {
 async fn a_hold_that_said_strict_as_its_ask_waited_has_no_room_asked_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &wrens()).await;
-    let mut first = asked(&room, json!({"Stood": {"machine": "wren"}}));
+    let (mut lines, mut writing) = carried(&room, &beside("plover")).await;
+    let mut first = asked(&room, json!({"Stood": {"machine": "plover"}}));
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
-        "wren's link is handed the first seat's ask"
+        "plover's link is handed the first seat's ask"
     );
     let mut second = client_of(&room);
-    second.say(&json!({"Stood": {"machine": "wren"}}));
-    let read = asked(&room, json!("Builders"))
+    second.say(&json!({"Stood": {"machine": "plover"}}));
+    let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
         .await
         .expect("the seat's run");
     assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
     says_its_fence(&room, "01d1", Some(json!("strict"))).await;
-    said(&mut writing, &json!({"ask": 0, "reply": wrens_went()})).await;
+    said(&mut writing, &json!({"ask": 0, "reply": went("plover")})).await;
     let since = "has said since this connection opened";
     let first = first.await.expect("the seat's run");
     assert!(
         first["Err"].as_str().is_some_and(|why| why.contains(since)),
-        "what wren said is sent to no hold that says strict by then: {first}"
+        "what plover said is sent to no hold that says strict by then: {first}"
     );
-    let second = tokio::task::spawn_blocking(move || second.next())
+    let second = handed_nothing(&mut lines, next(second))
         .await
         .expect("the seat's run");
     assert!(
         second["Err"]
             .as_str()
             .is_some_and(|why| why.contains(since)),
-        "nor is the seat that waited told anything: {second}"
+        "nor is the seat that waited told anything, and no room is asked for it: {second}"
     );
-    handed_no_more(&mut lines).await;
 }
 
 // Council 000198 (F12), 7 December 2026: a room's refusal is passed
@@ -358,18 +482,18 @@ async fn a_hold_that_said_strict_as_its_ask_waited_has_no_room_asked_for_it() {
 async fn a_refusal_a_room_chose_is_never_read_as_this_sockets_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &wrens()).await;
-    let mut seat = asked(&room, json!({"Stood": {"machine": "wren"}}));
+    let (mut lines, mut writing) = carried(&room, &beside("curlew")).await;
+    let mut seat = asked(&room, json!({"Stood": {"machine": "curlew"}}));
     assert_eq!(
         handed(&mut lines, &mut seat).await,
         json!({"ask": 0, "asked": "Stood"}),
-        "wren's link is handed the seat's ask"
+        "curlew's link is handed the seat's ask"
     );
     let chosen = format!("{NO_SUCH_ASK}: unknown variant `Stood`");
     said(&mut writing, &json!({"ask": 0, "reply": {"Err": chosen}})).await;
     assert_eq!(
         seat.await.expect("the seat's run"),
-        json!({"Err": format!("wren answered: {chosen}")}),
-        "said as wren's, so it begins as no word of this socket"
+        json!({"Err": format!("curlew answered: {chosen}")}),
+        "said as curlew's, so it begins as no word of this socket"
     );
 }

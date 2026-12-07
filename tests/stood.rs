@@ -32,6 +32,11 @@ const UNREACHED: &str = "no link reaches wren now";
 const OLDER: &str = "not an ask of the worker socket: unknown variant `Stood`, expected one \
     of `Presence`, `Cells`";
 
+/// What a worker socket answers an ask that it doesn't know and that
+/// is no ask of how a take went.
+const OTHER: &str = "not an ask of the worker socket: unknown variant `Take`, expected one \
+    of `Presence`, `Cells`";
+
 /// What a room chose to refuse in, said by the node here under that
 /// room's name.
 const CHOSEN: &str = "gull answered: not an ask of the worker socket: unknown variant `Stood`";
@@ -132,6 +137,8 @@ fn stood_on_a_room_asks_the_worker_socket_its_session_was_told() {
                 format!("{{\"Err\":\"{UNREACHED}\"}}\n")
             } else if line.contains("\"gull\"") {
                 format!("{{\"Err\":\"{CHOSEN}\"}}\n")
+            } else if line.contains("\"grebe\"") {
+                format!("{{\"Err\":\"{OTHER}\"}}\n")
             } else {
                 format!("{{\"Err\":\"{OLDER}\"}}\n")
             };
@@ -167,6 +174,9 @@ fn stood_on_a_room_asks_the_worker_socket_its_session_was_told() {
     for (room, says, hinted) in [
         ("wren", UNREACHED, false),
         ("gull", CHOSEN, false),
+        // Council 000199 (F7): the words for another ask it doesn't
+        // know say nothing of the node's age.
+        ("grebe", "unknown variant `Take`", false),
         ("heron", "unknown variant `Stood`", true),
     ] {
         let (went, printed, failed) = stood(room);

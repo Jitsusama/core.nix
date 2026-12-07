@@ -9727,9 +9727,12 @@ mod tests {
 
     // KP0L6A 4b166023, 7 December 2026: a seat on a room has no node
     // socket, so `mycelium stood` there asks the worker socket its
-    // node named to it, as a read of the machines does.
+    // node named to it, as a read of the machines does. Which socket
+    // it asks is held by tests/stood.rs; this holds that it is among
+    // the reads whose unasked worker socket is explained (council
+    // 000199, F10).
     #[test]
-    fn how_a_take_went_is_asked_of_the_worker_socket_a_seat_on_a_room_was_told() {
+    fn how_a_take_went_is_among_the_reads_whose_unasked_worker_socket_is_explained() {
         let stood = Action::Stood {
             machine: "tern".to_owned(),
         };
