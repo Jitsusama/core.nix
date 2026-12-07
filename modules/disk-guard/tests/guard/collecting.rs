@@ -1670,6 +1670,21 @@ fn a_keep_inside_the_store_holds_no_collection_of_its_garbage() {
     );
 }
 
+/// As its `nix store gc`, so a listed delete and a generation's expiry:
+/// a keep around the store and its profiles, as one on the disk's own
+/// root is, holds neither, at a pass as at a survey.
+#[test]
+fn a_keep_around_the_store_holds_neither_its_garbage_nor_its_generations() {
+    let store = Store::new();
+    let old = store.dead("aaa-old", 10.0 * DAY, 4096);
+    generations(&store);
+    disk_guard::keeps::keep(&store.root.join("state"), &store.root, "all of it", now()).unwrap();
+    let mut guard = store.guard(store.config("0%", "0%"));
+    store.step_until(&mut guard, |store| {
+        !old.exists() && !store.expired().is_empty()
+    });
+}
+
 #[test]
 fn a_user_daemon_collects_itself_while_the_system_daemon_is_down() {
     let store = Store::new();

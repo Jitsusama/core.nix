@@ -178,10 +178,37 @@ pub(super) fn replaced_taken(
 /// Why a clear of `path` is held off by `keeps`, when it is: the first
 /// by name of the keeps on, around or inside it, and how many more.
 /// One of podman's prunes leaves its storage's `volumes` alone, so no
-/// keep inside that holds it.
+/// keep inside that holds it. A path that is itself a link is judged
+/// where it lies as well as where it points: a store root lies in its
+/// tree and points into the store, where no keep on the tree reaches.
 pub(super) fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
-    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
-    held_at(keeps, &resolved, podman)
+    held_where_it_points(keeps, path, podman)
+        .or_else(|| held_at(keeps, &where_it_lies(path), podman))
+}
+
+/// Why a clear where `path` points is held off, a link at its end
+/// followed: how a command's folder is judged by the name its
+/// configuration gives it. The command clears where that points and
+/// leaves the link, so a keep around the link alone holds nothing of
+/// it; judged where the link lies too, a pass held the command its
+/// survey had offered, at every pass.
+pub(super) fn held_where_it_points(
+    keeps: &crate::keeps::Keeps,
+    path: &Path,
+    podman: bool,
+) -> Option<String> {
+    let points = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    held_at(keeps, &points, podman)
+}
+
+/// `path` with the folder holding it resolved but not the path itself,
+/// which is where a link lies whatever it points at.
+pub(super) fn where_it_lies(path: &Path) -> PathBuf {
+    match (path.parent(), path.file_name()) {
+        (Some(folder), Some(name)) => fs::canonicalize(folder).map(|folder| folder.join(name)),
+        _ => fs::canonicalize(path),
+    }
+    .unwrap_or_else(|_| path.to_owned())
 }
 
 /// What a keep would hold of `offer`: the folder a keep on, around or
