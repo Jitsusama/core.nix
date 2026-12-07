@@ -332,12 +332,12 @@ fn a_tend_that_fails_whole_ends_the_looks_passed_over() {
     assert_eq!(
         tending.told(&failed(), 6 * MINUTE + 2000),
         vec![format!(
-            "<4>{LOOKED}, but tending it fails, its own line held back by the hour's \
-             ration: the pause folder can't be opened"
+            "<4>{LOOKED}, but tending what a stop paused fails, the line for that held \
+             back by a ration of its own: the pause folder can't be opened"
         )],
         "a tend that fails after looks told as passed over says those are over and, its \
-         own line held back by the hour's ration, that it fails, so the journal's \
-         last word isn't that all is well"
+         own line held back by its ration, that it fails, so the journal's last word \
+         isn't that all is well"
     );
     assert!(
         tending.told(&failed(), 6 * MINUTE + 4000).is_empty(),
@@ -364,8 +364,8 @@ fn a_tend_that_fails_whole_ends_the_looks_passed_over() {
     assert_eq!(
         ended.told(&other, 6 * MINUTE + 2000),
         vec![format!(
-            "<4>{LOOKED}, but tending it fails, its own line held back by the hour's \
-             ration: its record can't be written"
+            "<4>{LOOKED}, but tending what a stop paused fails, the line for that held \
+             back by a ration of its own: its record can't be written"
         )],
         "and their end by a tend that fails in words not told before, whose own line \
          the hour's four hold back, as the one line says"
@@ -385,5 +385,50 @@ fn a_tend_that_fails_whole_ends_the_looks_passed_over() {
         fresh.told(&failed(), 5 * MINUTE + 2000),
         vec![LOOKED.to_owned(), rationed(WHY, 1)],
         "and a tend that then fails whole says they are over before why it failed"
+    );
+}
+
+#[test]
+fn the_one_line_keeps_the_two_rations_apart_and_the_looks_line_reads_whole() {
+    let mut tending = Tending::default();
+    assert_eq!(
+        tending.told(&failed(), 0).len(),
+        1,
+        "a tend that fails whole is told"
+    );
+    let said: Vec<Vec<String>> = (0..4)
+        .map(|spell| {
+            let from = MINUTE + spell * 6 * MINUTE;
+            let mut told = passed_each(&mut tending, from, from + 5 * MINUTE);
+            told.extend(tending.told(&failed(), from + 5 * MINUTE + 2000));
+            told
+        })
+        .collect();
+    let fails = "but tending what a stop paused fails, the line for that held back by a \
+                 ration of its own: the pause folder can't be opened";
+    assert_eq!(
+        said[0],
+        [
+            "<4>what a stop paused has gone unlooked at for five minutes or more: its \
+             lock is held, paused/.lock in pineapple's state folder, as by a stop or a \
+             resume that hangs, so nothing agents start while a stop stands is paused, \
+             a resume ends its stop but leaves what it paused as it is until the lock \
+             is let go, and a new stop on everything, where none stands, waits on the \
+             same lock; told again hourly while it fails the same way, line 1 of at \
+             most 4 in the last hour"
+                .to_owned(),
+            format!("<4>{LOOKED}, {fails}"),
+        ],
+        "five minutes of looks passed over are told in these words, and their end by \
+         a tend still failing in the one line"
+    );
+    assert_eq!(
+        said[3],
+        [
+            rationed(UNLOOKED, 4),
+            format!("<4>{}, {fails}", spent(LOOKED, "looks passed over")),
+        ],
+        "the fourth spell's end says the lines of looks passed over are spent, and \
+         that the failure's line is held back by a ration of its own"
     );
 }

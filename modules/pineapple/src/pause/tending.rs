@@ -72,9 +72,10 @@ const PASSED_GAP_MS: u64 = 60_000;
 /// at each telling.
 const UNLOOKED: &str = "<4>what a stop paused has gone unlooked at for five minutes or more: \
                         its lock is held, paused/.lock in pineapple's state folder, as by a \
-                        stop or a resume that hangs, so while a stop stands nothing agents \
-                        start is paused, no resume is finished, and a new resume, or a \
-                        new stop where none stands, waits on the same lock";
+                        stop or a resume that hangs, so nothing agents start while a stop \
+                        stands is paused, a resume ends its stop but leaves what it paused \
+                        as it is until the lock is let go, and a new stop on everything, \
+                        where none stands, waits on the same lock";
 
 /// What is said once looks are no longer passed over.
 const LOOKED: &str = "what a stop paused is no longer passed over";
@@ -110,9 +111,11 @@ impl Tending {
     /// folder, so it ends the looks passed over as one that looked does;
     /// where that is said and its own line is held back, the one line
     /// says both, so the journal's last word isn't that all is well,
-    /// and counts as the failure told, so its end is said. It says its
-    /// own line is held back, which holds whether the same words were
-    /// told within the hour or the hour's lines are spent on others.
+    /// and counts as the failure told, so its end is said. It says the
+    /// failure's line is held back by a ration of its own, which holds
+    /// whether the same words were told within the hour or the hour's
+    /// lines are spent on others, and isn't read as the ration of looks
+    /// passed over where the line says that one is spent.
     fn told(&mut self, tended: &io::Result<Tended>, at: u64) -> Vec<String> {
         match tended {
             Ok(tended) => self.lines(tended, at),
@@ -124,8 +127,8 @@ impl Tending {
                     (Some(over), None) => {
                         self.failing.told = true;
                         vec![format!(
-                            "<4>{over}, but tending it fails, its own line held back by \
-                             the hour's ration: {why}"
+                            "<4>{over}, but tending what a stop paused fails, the line \
+                             for that held back by a ration of its own: {why}"
                         )]
                     }
                     (over, told) => over.into_iter().chain(told).collect(),
