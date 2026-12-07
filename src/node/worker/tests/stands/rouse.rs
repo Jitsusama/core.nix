@@ -403,6 +403,38 @@ async fn a_line_that_lands_for_a_seat_no_judgement_has_read_is_owed_it_once_one_
     );
 }
 
+// Round council-20261207T015113089-000078 (F3, F8): that test, and
+// every other, runs in its node's first five minutes, where every
+// line is kept whatever it landed after. So nothing held the rule a
+// node goes by for the rest of its life: past those minutes a line
+// that landed since the last judgement began is kept for the next.
+#[tokio::test(start_paused = true)]
+async fn a_line_for_a_seat_no_judgement_has_read_is_owed_it_long_after_its_node_started() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let (hold, wake, _) = hold_of(&shared);
+    shared.read_sessions();
+    shared.read_messages();
+    looked(&shared).await;
+    tokio::time::advance(Duration::from_millis(300_001)).await;
+    rests(&hold, false);
+    let seat = connects(&shared, &holdings, Some(500));
+    said_as(&seat, "listening").expect("it is present, idle");
+    let asked = lands(&shared, &line(1, "@3WRKR5", "question")).await;
+    tokio::time::advance(Duration::from_millis(1)).await;
+    shared.read_sessions();
+    said_as(&seat, "parked").expect("it is present, parked");
+    rests(&hold, true);
+    seat.leave();
+    looked(&shared).await;
+    assert_eq!(
+        woken_for(&wake),
+        Some(asked),
+        "a line that landed before its seat was read is let go"
+    );
+}
+
 // A node marks a park on its own thread and tells of it after, and
 // a look made away from that thread may run between the two: it
 // reads the mark, wakes the seat from that very park, and only then
