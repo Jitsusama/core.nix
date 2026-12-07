@@ -477,3 +477,52 @@ fn a_node_given_no_first_key_and_nothing_beside_says_nothing_of_keys() {
         );
     }
 }
+
+// HBZALA 4ac8b859 and council 000175 (F2, F6, F11, F15): a first key
+// of blanks gave the node no key and no word of why, where a build
+// from before the keys beside read only beside a first said which
+// word was no key. A unit that means a key and names blanks takes no
+// build and can be mended by no take, so the node says it. And (F1,
+// F5, F10, F16) the blanks are handed on to the node started again
+// as no key of its own: its words hold none.
+#[test]
+fn a_node_given_a_first_key_of_blanks_says_it_reads_no_key_of_it() {
+    for also in [None, Some("one-1:a2V5")] {
+        let home = home();
+        let home = home.path();
+        let mut node = mycelium(home, &["node", "--machine", "tern"]);
+        node.env("MYCELIUM_TAKE_KEY", " \n")
+            .env_remove("MYCELIUM_TAKE_KEY_ALSO");
+        if let Some(also) = also {
+            node.env("MYCELIUM_TAKE_KEY_ALSO", also);
+        }
+        let (node, _watching) = served(home, &mut node);
+        let answered = take_answered(home);
+        assert!(
+            answered.contains("was given no key"),
+            "beside it {also:?}: it takes no mycelium, as a node given no key: {answered}"
+        );
+        #[cfg(target_os = "linux")]
+        {
+            let read = fs::read(format!("/proc/{}/cmdline", node.id())).expect("the system says");
+            let words = String::from_utf8_lossy(&read).replace('\0', " ");
+            assert!(
+                !words.contains("--take-key"),
+                "beside it {also:?}: it is started again with no key in its words: {words}"
+            );
+        }
+        let said = said_once_ended(home, node);
+        assert!(
+            said.contains(
+                "mycelium: this node reads no key from MYCELIUM_TAKE_KEY: it holds blanks \
+                 alone, which name no key, so this node takes no build of mycelium\n"
+            ),
+            "beside it {also:?}: its log says its first key names none: {said}"
+        );
+        assert_eq!(
+            said.contains("reads no key from MYCELIUM_TAKE_KEY_ALSO"),
+            also.is_some(),
+            "beside it {also:?}: and of the keys beside only where it was given some: {said}"
+        );
+    }
+}
