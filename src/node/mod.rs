@@ -39133,7 +39133,11 @@ exec sleep 30 >/dev/null 2>&1
             shared.take_hands("osprey", crate::lend::Hands::taken_back()),
             Ok(Response::Handed)
         );
-        assert_eq!(written(), None, "and what osprey takes back goes");
+        assert_eq!(
+            (written(), other()),
+            (None, None),
+            "and what osprey takes back goes, each token it fed"
+        );
         assert!(!shared.handed.lends(), "with the lend it handed");
     }
 
@@ -39174,6 +39178,23 @@ exec sleep 30 >/dev/null 2>&1
         let written = |name: &str| fs::read_to_string(folder.path().join(name)).ok();
         let both = || (written("forge"), written("other"));
         let some = |token: &str| Some(token.to_owned());
+        let lend = |feeds: Vec<crate::lend::Fed>| crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer handed-key".to_owned()),
+            feeds,
+        };
+        let planted = taken_back(vec![fed("forge", "planted")]);
+        assert_eq!(shared.take_hands("kestrel", planted), Ok(Response::Handed));
+        assert_eq!(both(), (None, None), "none but osprey's is written");
+        let handed = lend(vec![fed("forge", "handed")]);
+        assert_eq!(shared.take_hands("osprey", handed), Ok(Response::Handed));
+        assert!(shared.handed.lends(), "a lend stands");
         let first = taken_back(vec![fed("forge", "minted"), fed("other", "kept")]);
         assert_eq!(shared.take_hands("osprey", first), Ok(Response::Handed));
         assert_eq!(
@@ -39181,13 +39202,36 @@ exec sleep 30 >/dev/null 2>&1
             (some("minted"), some("kept")),
             "a take-back that carries tokens has them written"
         );
-        assert!(!shared.handed.lends(), "and hands no lend");
+        assert!(!shared.handed.lends(), "and ends the lend that stood");
         let anew = taken_back(vec![fed("forge", "minted-anew")]);
         assert_eq!(shared.take_hands("osprey", anew), Ok(Response::Handed));
+        let stand = (some("minted-anew"), some("kept"));
         assert_eq!(
             both(),
-            (some("minted-anew"), some("kept")),
+            stand,
             "the next writes what it carries and takes away none it doesn't"
+        );
+        // Whether a take-back is a cut's is read of what it carries,
+        // not of what is written of that.
+        let run_out = crate::lend::Fed {
+            until: 0,
+            ..fed("late", "run-out")
+        };
+        let late = taken_back(vec![run_out]);
+        assert_eq!(shared.take_hands("osprey", late), Ok(Response::Handed));
+        assert_eq!(
+            (both(), written("late")),
+            (stand.clone(), None),
+            "one whose only token has run out carries one, so it takes none away"
+        );
+        assert_eq!(
+            shared.take_hands("osprey", lend(Vec::new())),
+            Ok(Response::Handed)
+        );
+        assert_eq!(
+            both(),
+            stand,
+            "a lend that carries none, as where a mint failed, takes none away"
         );
         let cut = taken_back(Vec::new());
         assert_eq!(shared.take_hands("osprey", cut), Ok(Response::Handed));
@@ -39196,6 +39240,7 @@ exec sleep 30 >/dev/null 2>&1
             (None, None),
             "one that carries none, as a cut machine's does, takes each away"
         );
+        assert!(!shared.handed.lends(), "with the lend");
     }
 
     #[test]
