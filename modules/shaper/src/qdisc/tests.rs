@@ -127,10 +127,12 @@ fn installing_puts_the_lanes_up_and_cake_under_the_default_class_down() {
             "no {queue} on the IFB in {all:?}"
         );
     }
+    // The upload's lanes sort agents by a basic filter on the link itself
+    // (lanes.rs); only the IFB's filters are the way's to put up.
     assert!(
         !all.iter()
-            .any(|c| c.contains("police") || c.contains(" basic ")),
-        "installing put a filter up that the way it goes puts up: {all:?}"
+            .any(|c| c.contains("dev shaper3") && (c.contains("police") || c.contains(" basic "))),
+        "installing put a filter up on the IFB that the way it goes puts up: {all:?}"
     );
     assert!(
         all.iter()
