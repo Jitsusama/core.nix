@@ -71,9 +71,14 @@
 # bends a path asked for, or the lines a patch keeps, is set
 # aside, and so is every name git lists as one repository's own:
 # the check reads the repository it is asked in and works in a
-# clone of its own. Not covered: a merge driver or a `merge`
-# attribute, which decides what a revert here leaves, and a link
-# under `src` to a file under `tests`. A commit that
+# clone of its own, made with no template and naming no folder of
+# hooks, and reads no object in the stead of one the repository
+# has replaced. Not covered: a merge driver or a `merge`
+# attribute, which decides what a revert here leaves; a link
+# under `src` to a file under `tests`; a shell whose one way to
+# have git trust the folder was a setting it handed, which git
+# then refuses in its own words; and what else a writer's own
+# settings have git run in the clone, as a filter. A commit that
 # says it pins and adds no test this can name, as one pinning a
 # script's cases or tightening a test already there, is said, and
 # nothing of it is counted. Still read as code: an item under
@@ -114,23 +119,56 @@ unset GIT_ICASE_PATHSPECS GIT_DIFF_OPTS
 # shallow file, its replaced objects, or settings handed git as to
 # a hook's child still bent what was read here or ended the run.
 # A shell that named a repository is told that this reads the one
-# it is asked in.
-named=${GIT_DIR:-}
+# it is asked in, before anything is read of it, and one that
+# handed git settings that they were set aside: until the change
+# after that one the first came after three things were read, so
+# never where they failed, and the second not at all, which left
+# git's advice to set what the shell had set. One that names the
+# very repository it asks in, as git does for a hook of it, is
+# told nothing. Among git's names is the one that has it replace
+# no object, which is set here whatever the shell held: the clone
+# below holds none of the repository's words of what replaces
+# what, so with them read the head was one commit where it was
+# asked and another where it was run.
+shell_names=${GIT_DIR:-} shell_hands="" named_at=""
+if [[ -n ${shell_names} ]]; then
+  named_at=$(cd "${shell_names}" 2> /dev/null && pwd -P) || named_at=""
+fi
+if [[ ${GIT_CONFIG_COUNT:-0} != 0 ]]; then
+  shell_hands=GIT_CONFIG_COUNT
+fi
+if [[ -n ${GIT_CONFIG_PARAMETERS:-} ]]; then
+  shell_hands+=${shell_hands:+ and }GIT_CONFIG_PARAMETERS
+fi
 locals=$(git rev-parse --local-env-vars)
-while IFS= read -r name; do
-  [[ -z ${name} ]] || unset "${name}"
+while IFS= read -r git_name; do
+  [[ -z ${git_name} ]] || unset -v "${git_name}"
 done <<< "${locals}"
+export GIT_NO_REPLACE_OBJECTS=1
+if [[ -n ${shell_hands} ]]; then
+  echo "red-first: the shell hands git settings by ${shell_hands}, which are set aside:" \
+    "git reads the settings its files hold." >&2
+fi
 
 usage="red-first.sh BASE HEAD"
+no_top=0
+top=$(git rev-parse --show-toplevel) || no_top=$?
+if ((no_top)); then
+  if [[ -n ${shell_names} ]]; then
+    echo "red-first: the shell names a repository, ${shell_names}, which is set aside," \
+      "and this is asked in none." >&2
+  fi
+  exit "${no_top}"
+fi
+cd "${top}"
+read_at=$(git rev-parse --absolute-git-dir)
+if [[ -n ${shell_names} && ${named_at} != "${read_at}" ]]; then
+  echo "red-first: the shell names a repository, ${shell_names}, which is set aside:" \
+    "this reads the one it is asked in, ${top}." >&2
+fi
 base=$(git rev-parse --verify "${1:?Name the base: ${usage}}^{commit}")
 head=$(git rev-parse --verify "${2:?Name the head: ${usage}}^{commit}")
 cargo=${RED_FIRST_CARGO:-cargo}
-top=$(git rev-parse --show-toplevel)
-cd "${top}"
-if [[ -n ${named} ]]; then
-  echo "red-first: the shell names a repository, ${named}, which is set aside:" \
-    "this reads the one it is asked in, ${top}." >&2
-fi
 
 if ! git merge-base --is-ancestor "${base}" "${head}"; then
   echo "Can't judge: BASE isn't an ancestor of HEAD, so the diff and the commits to revert disagree; rebase HEAD onto BASE."
@@ -633,7 +671,13 @@ if [[ -n ${CARGO_TARGET_DIR:-} ]]; then
 fi
 red=$(mktemp -d)
 trap 'rm -rf "${red}"' EXIT
-git clone -q --shared --no-checkout "${top}" "${red}/tree"
+# The clone takes no template and names no folder of hooks, so no
+# hook of the shell's or of a writer's own settings runs in it:
+# until the change after 7 December 2026's second a folder of
+# templates, or of hooks those settings named, had a hook end the
+# checkout below, and the run with it, saying nothing.
+git clone -q --shared --no-checkout --template= -c core.hooksPath=/dev/null \
+  "${top}" "${red}/tree"
 cd "${red}/tree"
 git -c advice.detachedHead=false checkout -q "${head}"
 # Newest first, so each revert meets the code as its commit left it.
@@ -882,7 +926,7 @@ fi
 
 # Each result whose last part is the name, as libtest says it: `ok`,
 # `FAILED` or `ignored`, after a `- should panic` where the test has one.
-green=() unheld=() unnamed=() skipped=() unclear=() reds=0 held=0
+green=() unheld=() unnamed=() skipped=() unclear=() reds=0 held_pins=0
 for name in "${asked[@]}"; do
   verdicts=$(awk -v name="${name}" '
     $1 == "test" {
@@ -897,7 +941,7 @@ for name in "${asked[@]}"; do
     ok)
       if [[ -n ${pin[${name}]:-} ]]; then
         echo "pin: ${name}"
-        held=$((held + 1))
+        held_pins=$((held_pins + 1))
       else
         green+=("${name}")
       fi
@@ -986,5 +1030,5 @@ if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
   exit 2
 fi
 plural=pins
-((held != 1)) || plural=pin
-echo "${reds} red first, ${held} ${plural} that passed before."
+((held_pins != 1)) || plural=pin
+echo "${reds} red first, ${held_pins} ${plural} that passed before."
