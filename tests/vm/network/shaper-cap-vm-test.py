@@ -270,8 +270,9 @@ def test_the_cap_is_on_and_the_line_empty(rig: Rig) -> None:
     assert agents is not None, f"no class {AGENTS_CLASS} for agents:\n{rig.trace()}"
     ceiling = int(agents["ceil"]) * 8 // 1000
     assert ceiling == CAP_KBIT, f"agents' class reaches {ceiling} kbit/s:\n{rig.trace()}"
-    listed: Json = json.loads(rig.client.succeed("tc -j actions show action police"))
-    indices = [action.get("index") for action in listed.get("actions", [])]
+    # tc lists its actions as a list, a count first and then an entry holding the actions.
+    listed: list[Json] = json.loads(rig.client.succeed("tc -j actions show action police"))
+    indices = [action.get("index") for entry in listed for action in entry.get("actions", [])]
     assert POLICER in indices, f"no policer for agents among {indices}:\n{rig.trace()}"
 
 
