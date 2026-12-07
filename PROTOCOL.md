@@ -5618,7 +5618,18 @@ A change found while hearing the other end is said at the next look:
   to the next once two minutes pass in which the other end answers no
   ask of this end's, with a file or a piece of one, so an end that
   answers slowly keeps its turns and one that says nothing back holds
-  none. One given up is still waited on, taken if it comes late, and
+  none. One not yet answered at all gives its turn up sooner, as the
+  first answer comes to a file of the same quest whose ask left after
+  its own: an end answers a quest's asks in the order it hears them,
+  and answers one it refuses with nothing, so that ask was passed
+  over. The log says so of a quest once in fifteen minutes on a link,
+  with how many were since. Not judged so are another quest's asks,
+  which may be answered out of that order; a file a worker said again
+  since it was asked; and a file asked again while an earlier ask of
+  it may still be answered, as one passed over once is from then.
+  A link on which 65,536 files were asked more often than they were
+  answered judges none so from then, and says so once.
+  One given up is still waited on, taken if it comes late, and
   asked again as the other end next says it holds it.
   Nothing a `Holds` names is asked where a `Shares` of the other end's
   named its quest on this link and its last names it no longer, though

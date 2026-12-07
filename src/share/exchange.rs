@@ -2926,6 +2926,35 @@ pub struct Exchange {
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
     unanswered: BTreeSet<(String, String)>,
+    /// How many asks this link gave a place in the order they left,
+    /// each taking its place from it.
+    asks: u64,
+    /// The files asked in their quest's turn whose ask left and is
+    /// not yet answered at all, by quest and file, each with its
+    /// ask's place in the order asks left ([`Self::passes_over_asks`]).
+    unbegun: BTreeMap<(String, String), u64>,
+    /// The files asked in their quest's turn whose ask has yet to
+    /// leave, each to take its place as it does ([`Self::leaves`]).
+    unplaced: BTreeSet<(String, String)>,
+    /// How many asks of each file left for the other end with no file
+    /// or piece of it heard for them yet, by quest and file: one more
+    /// for each ask that leaves ([`Self::leaves`]), one fewer for each
+    /// file or piece of it heard ([`Self::first_answer`]). An end that
+    /// keeps a file asked twice once answers fewer than were asked,
+    /// and one refused is never answered, so a file may stay here
+    /// with no ask of it still to be answered. An ask of one kept
+    /// here takes no place in the order asks left. One is kept
+    /// though its quest is asked no longer: the other end may keep
+    /// the ask yet, and answer it once the quest is asked again.
+    /// None once it filled ([`OUT_MOST`]), from when no ask on this
+    /// link is counted or takes a place.
+    out: Option<BTreeMap<(String, String), u32>>,
+    /// By quest, when the log last said its asks were passed over,
+    /// and how many were given up unsaid since
+    /// ([`PASSED_SAID_APART`]). Kept while the link stands, so an
+    /// end that names a quest no longer and then again brings the
+    /// line no sooner.
+    passed_said: BTreeMap<String, (Instant, usize)>,
     /// When the other end last answered an ask of this end's, with a file
     /// or a piece of one: no ask gives its turn up until
     /// [`ANSWERED_WITHIN`] after it.
@@ -3598,6 +3627,19 @@ const ASKED_AT_ONCE: usize = 8;
 /// slowly, each ask behind others, keeps its turns.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 
+/// How long after the log says a quest's asks were passed over
+/// ([`Exchange::passes_over_asks`]) it says so of that quest again on
+/// the same link, with how many were since: an end refused in bulk
+/// would else say a line for each file as fast as answers come.
+const PASSED_SAID_APART: Duration = Duration::from_secs(15 * 60);
+
+/// The most files a link counts as asked and not yet answered
+/// ([`Exchange::out`]). An end keeps no more asks than this to read,
+/// so past it the count holds names never to be answered; from then
+/// no ask on the link takes a place in the order asked, and each
+/// waits out [`ANSWERED_WITHIN`] as before.
+const OUT_MOST: usize = 65_536;
+
 /// How long a file sent in pieces, hashed again as its first piece was
 /// asked, is sent under that hash before an ask from its start hashes it
 /// again: each hash reads the whole file, under its quest's ledger lock.
@@ -3936,6 +3978,11 @@ impl Exchange {
             to_want: BTreeMap::new(),
             ahead: BTreeMap::new(),
             unanswered: BTreeSet::new(),
+            asks: 0,
+            unbegun: BTreeMap::new(),
+            unplaced: BTreeSet::new(),
+            out: Some(BTreeMap::new()),
+            passed_said: BTreeMap::new(),
             answered: None,
             said_again: BTreeSet::new(),
             untrue: BTreeMap::new(),
@@ -6662,7 +6709,7 @@ impl Exchange {
                 quest: quest.clone(),
                 files: files.clone(),
             };
-            match self.hear(holds) {
+            match self.heard(holds) {
                 Ok(said) => wants.extend(said),
                 Err(error) => {
                     said!("hearing what {} holds of {quest}: {error}", self.other);
@@ -6698,7 +6745,7 @@ impl Exchange {
                 quest: quest.clone(),
                 files: files.clone(),
             };
-            match self.hear(holds) {
+            match self.heard(holds) {
                 Ok(said) => wants.extend(said),
                 // Kept on, so it is heard at the next look.
                 Err(error) => {
@@ -7680,6 +7727,7 @@ impl Exchange {
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
+        self.forgets_places(id);
         self.untrue.retain(|(quest, _), _| quest != id);
         self.no_body.unasked.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
@@ -7786,6 +7834,14 @@ impl Exchange {
     ///
     /// As [`Self::answer`] fails.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
+        let says = self.heard(say)?;
+        Ok(self.outbound(says))
+    }
+
+    /// Takes what the other end said as [`Self::hear`] does, returning
+    /// what this end says back before any of it leaves
+    /// ([`Self::outbound`]), for a look that says it with the rest.
+    fn heard(&mut self, say: Say) -> io::Result<Vec<Say>> {
         let say = if self.sibling() {
             match self.heard_of_sibling(say) {
                 Some(say) => say,
@@ -7794,20 +7850,109 @@ impl Exchange {
         } else {
             say
         };
-        let says = self.answer(say)?;
-        Ok(self.outbound(says))
+        let first = self.first_answer(&say);
+        let mut says = self.answer(say)?;
+        if let Some((file, place)) = first {
+            says.extend(self.passes_over_asks(&file, place));
+        }
+        Ok(says)
     }
 
     /// What of `says` leaves for the other end: to a worker each over
     /// what it said ([`Self::over_theirs`]), and to a worker beside
     /// this one only a carry's handover ([`Self::said_to_sibling`]).
-    fn outbound(&self, says: Vec<Say>) -> Vec<Say> {
+    /// Each ask that leaves is counted, and takes its place in the
+    /// order they leave ([`Self::leaves`]), so `says` goes through
+    /// this once, as it leaves.
+    fn outbound(&mut self, says: Vec<Say>) -> Vec<Say> {
         let says = self.over_theirs(says);
-        if self.sibling() {
+        let says = if self.sibling() {
             self.said_to_sibling(says)
         } else {
             says
+        };
+        for say in &says {
+            if let Say::Want { quest, file, .. } = say {
+                self.leaves((quest.clone(), file.clone()));
+            }
         }
+        // One asked in its turn and let go of before it left takes
+        // no place.
+        let wanted = &self.wanted;
+        self.unplaced.retain(|file| wanted.contains_key(file));
+        says
+    }
+
+    /// Counts an ask of `file` as one that left and is still to be
+    /// answered ([`Self::out`]). One made in its quest's turn
+    /// ([`Self::ask_more`]) takes its place in the order asks leave,
+    /// which is the order the other end hears them in, unless an
+    /// earlier ask of the file may still be answered: that answer
+    /// would come where the earlier ask was made, so the file then
+    /// has no place ([`Self::passes_over_asks`]). An ask made again
+    /// in the turn its file holds takes the file's place away too:
+    /// its answer may come where either ask was made.
+    fn leaves(&mut self, file: (String, String)) {
+        let Some(out) = self.out.as_mut() else {
+            return;
+        };
+        let before = out.get(&file).copied();
+        if before.is_none() && out.len() >= OUT_MOST {
+            self.out = None;
+            self.unbegun.clear();
+            self.unplaced.clear();
+            said!(
+                "sharing quests with {}: {OUT_MOST} files were asked of it on this link \
+                 more often than it answered them, so no ask of it gives its turn up as a \
+                 later one is answered until the link is made again",
+                self.other
+            );
+            return;
+        }
+        out.insert(
+            file.clone(),
+            before.map_or(1, |left| left.saturating_add(1)),
+        );
+        let turn = self.unplaced.remove(&file);
+        if turn && before.is_none() && self.wanted.contains_key(&file) {
+            self.asks += 1;
+            self.unbegun.insert(file, self.asks);
+        } else {
+            self.unbegun.remove(&file);
+        }
+    }
+
+    /// Counts `say`, a file or a piece of one, as the answer to one ask
+    /// of that file, and where it is the first answer to a file whose
+    /// ask holds a place in the order asks left, answers the file and
+    /// that place ([`Self::passes_over_asks`]). It is counted whether
+    /// or not it is then taken: the other end answered it in its turn
+    /// all the same.
+    fn first_answer(&mut self, say: &Say) -> Option<((String, String), u64)> {
+        let (Say::File { quest, file, .. } | Say::Piece { quest, file, .. }) = say else {
+            return None;
+        };
+        let file = (quest.clone(), file.clone());
+        if let Some(out) = self.out.as_mut() {
+            let left = out.get(&file).map_or(0, |left| left.saturating_sub(1));
+            if left == 0 {
+                out.remove(&file);
+            } else {
+                out.insert(file.clone(), left);
+            }
+        }
+        let place = self.unbegun.remove(&file)?;
+        Some((file, place))
+    }
+
+    /// Forgets the places the asks of quest `id` hold, as all this
+    /// link asked of the quest is forgotten. The asks that left are
+    /// counted still ([`Self::out`]): the other end may keep one
+    /// yet, so a file of the quest asked again takes no place while
+    /// that one may be answered.
+    fn forgets_places(&mut self, id: &str) {
+        self.unbegun.retain(|(quest, _), _| quest != id);
+        self.unplaced.retain(|(quest, _)| quest != id);
     }
 
     /// What of `say`, from a worker beside this one, this end hears,
@@ -8863,6 +9008,8 @@ impl Exchange {
             self.to_want.retain(|quest, _| named.contains(quest));
             self.wanted.retain(|(quest, _), _| named.contains(quest));
             self.unanswered.retain(|(quest, _)| named.contains(quest));
+            self.unbegun.retain(|(quest, _), _| named.contains(quest));
+            self.unplaced.retain(|(quest, _)| named.contains(quest));
         }
     }
 
@@ -9364,6 +9511,7 @@ impl Exchange {
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
+        self.forgets_places(id);
     }
 
     /// How many files of quest `id`'s handover are asked of the other
@@ -9426,6 +9574,12 @@ impl Exchange {
             } else {
                 self.ahead.insert(file.clone(), 0);
             }
+            // Asked in its quest's turn, it takes its place in the
+            // order asked as the ask leaves ([`Self::leaves`]), and
+            // holds none until then: one left of an ask let go
+            // would be judged before this ask left.
+            self.unbegun.remove(&file);
+            self.unplaced.insert(file.clone());
             self.wanted.insert(file, now);
             wants.push(Say::Want {
                 quest: id.to_owned(),
@@ -9476,18 +9630,7 @@ impl Exchange {
                 quests.into_iter().collect::<Vec<_>>().join(", "),
             );
         }
-        let mut again = Vec::new();
-        for file in gone {
-            self.wanted.remove(&file);
-            self.ahead.remove(&file);
-            if self.said_again.contains(&file) {
-                again.push(file);
-            } else {
-                self.unanswered.insert(file);
-            }
-        }
-        let wanted = &self.wanted;
-        self.said_again.retain(|file| wanted.contains_key(file));
+        let again = self.gives_up(gone);
         let mut asks = self.ask_each_more();
         // One a worker said again since it was asked waits its turn again,
         // as the answer that never came was of what it was, but behind
@@ -9500,6 +9643,119 @@ impl Exchange {
             asks.extend(self.ask_each_more());
         }
         asks
+    }
+
+    /// Takes the turn from each of `gone`, files asked of the other
+    /// end and not answered, which is waited on still, and answers
+    /// those a worker said again since each was asked, which are asked
+    /// again in their turn rather than waited on.
+    fn gives_up(&mut self, gone: Vec<(String, String)>) -> Vec<(String, String)> {
+        let mut again = Vec::new();
+        for file in gone {
+            self.wanted.remove(&file);
+            self.ahead.remove(&file);
+            self.unbegun.remove(&file);
+            if self.said_again.contains(&file) {
+                again.push(file);
+            } else {
+                self.unanswered.insert(file);
+            }
+        }
+        let wanted = &self.wanted;
+        self.said_again.retain(|file| wanted.contains_key(file));
+        again
+    }
+
+    /// Gives up the turn of each ask the other end passed over, as its
+    /// first answer to `file` comes, whose ask left at `place` in the
+    /// order asks left: each file of the same quest whose ask left
+    /// before it and is not yet answered at all. An end answers a
+    /// quest's asks in the order it hears them, and answers one it
+    /// refuses with nothing, so such an ask was refused, or lost with
+    /// an answer that will not come: it held a turn until the link
+    /// had been quiet for [`ANSWERED_WITHIN`], which a busy link never
+    /// is. It is waited on still, and taken if it comes late, as one
+    /// given up for the time is ([`Self::ask_in_turn`]). The quest's
+    /// next are asked in the turns given up and said back here,
+    /// unless the quest is withheld from the other end, which is
+    /// asked nothing, or that can't be told, where they wait for the
+    /// link's next look.
+    ///
+    /// Another quest's asks may be answered out of the order asked,
+    /// as a carry sends its quest's shares ahead, so none of those is
+    /// judged by this. Nor is one a worker said again since it was
+    /// asked, which waits out the time as it did, nor one asked again
+    /// while an earlier ask of it may still be answered, which has no
+    /// place: its answer may come where the earlier ask was made. So
+    /// a file passed over once and asked again holds its turn as it
+    /// did before, the earlier ask never counted as answered.
+    fn passes_over_asks(&mut self, file: &(String, String), place: u64) -> Vec<Say> {
+        let from = (file.0.clone(), String::new());
+        let unbegun = self.unbegun.range(from..);
+        let before = |(asked, at): (&(String, String), &u64)| {
+            let passed = *at < place && self.wanted.contains_key(asked);
+            (passed && !self.said_again.contains(asked)).then(|| asked.clone())
+        };
+        let gone: Vec<(String, String)> = unbegun
+            .take_while(|(asked, _)| asked.0 == file.0)
+            .filter_map(before)
+            .collect();
+        if gone.is_empty() {
+            return Vec::new();
+        }
+        self.says_passed_over(file, &gone);
+        let again = self.gives_up(gone);
+        // The answer is taken already, so a ledger that can't be read
+        // here costs what was said back nothing.
+        let next = if matches!(self.withholds_quest(&file.0), Ok(false)) {
+            self.ask_more(&file.0)
+        } else {
+            Vec::new()
+        };
+        // None was said again, as none such is judged; were one, it
+        // would wait behind those asked just now, as one lapsed does.
+        for (quest, file) in again {
+            self.to_want.entry(quest).or_default().insert(file);
+        }
+        next
+    }
+
+    /// Says in the log that the asks `gone` were passed over as the
+    /// other end answered `file`, once a quest in
+    /// [`PASSED_SAID_APART`] on this link, with how many were given up
+    /// unsaid since the last.
+    fn says_passed_over(&mut self, file: &(String, String), gone: &[(String, String)]) {
+        let Some((_, first)) = gone.first() else {
+            return;
+        };
+        let now = Instant::now();
+        let unsaid = match self.passed_said.get_mut(&file.0) {
+            Some((said, unsaid)) if now.duration_since(*said) < PASSED_SAID_APART => {
+                *unsaid += gone.len();
+                return;
+            }
+            Some((_, unsaid)) => *unsaid,
+            None => 0,
+        };
+        self.passed_said.insert(file.0.clone(), (now, 0));
+        let since = if unsaid == 0 {
+            String::new()
+        } else {
+            format!(", as {unsaid} more did since that was last said")
+        };
+        let (files, named, them, each) = match gone.len() {
+            1 => ("file", "", "it", "it"),
+            _ => ("files", "first ", "them", "each"),
+        };
+        said!(
+            "{} {files} of {} asked of {}, {named}{}, went unanswered as it answered {}, \
+             asked after {them}, so {each} gives its turn up{since}",
+            gone.len(),
+            file.0,
+            self.other,
+            crate::declared::controls_escaped(first),
+            crate::declared::controls_escaped(&file.1),
+        );
     }
 
     /// Asks for the next files of each quest with a turn free
@@ -18726,6 +18982,439 @@ mod tests {
         assert_eq!(wants(far.ask_more(QUEST)), ["record/note-04.md"]);
     }
 
+    /// Skiff holding ten notes of the quest, kestrel sharing it and
+    /// lacking them, their two ends of a link, and the eight notes
+    /// kestrel's end asks of skiff's first, in the order asked.
+    fn eight_asked_of_ten() -> (Machine, Machine, Exchange, Exchange, Vec<String>) {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        skiff.write("README.md", "# Shared\n");
+        for nth in 0..10 {
+            let note = format!("attachments/note-{nth:02}.md");
+            skiff.write(&note, &format!("note {nth}\n"));
+        }
+        share(&skiff, QUEST);
+        shared(&kestrel, QUEST, "# Shared\n");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.look().expect("skiff looks");
+        let queued = far.to_want.entry(QUEST.to_owned()).or_default();
+        for nth in 0..10 {
+            queued.insert(format!("record/attachments/note-{nth:02}.md"));
+        }
+        // They leave as any ask does.
+        let asks = far.ask_more(QUEST);
+        let asked = wanted_of(far.outbound(asks));
+        assert_eq!(asked.len(), ASKED_AT_ONCE, "eight are asked at once");
+        (skiff, kestrel, near, far, asked)
+    }
+
+    /// The files `says` asks for, in the order asked.
+    fn wanted_of(says: Vec<Say>) -> Vec<String> {
+        let files = says.into_iter().filter_map(|say| match say {
+            Say::Want { file, .. } => Some(file),
+            _ => None,
+        });
+        files.collect()
+    }
+
+    /// What `far` says back as it hears `near`'s answer to its ask for
+    /// file `key`.
+    fn answered(near: &mut Exchange, far: &mut Exchange, key: &str) -> Vec<Say> {
+        let mut says = Vec::new();
+        for say in sent(near, key) {
+            says.extend(far.hear(say).expect("the answer is heard"));
+        }
+        says
+    }
+
+    /// Whether `far` holds a turn for file `key` of the quest.
+    fn holds_turn(far: &Exchange, key: &str) -> bool {
+        far.wanted.contains_key(&(QUEST.to_owned(), key.to_owned()))
+    }
+
+    #[test]
+    fn an_ask_answered_in_its_turn_gives_up_no_turn_asked_after_it() {
+        let (_skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        // One whose name sorts ahead of all asked waits its turn, so
+        // the order asked is not the order of the names.
+        let early = "record/attachments/early.md";
+        let queued = far.to_want.entry(QUEST.to_owned()).or_default();
+        queued.insert(early.to_owned());
+        let next = wanted_of(answered(&mut near, &mut far, &asked[0]));
+        assert_eq!(
+            kestrel.read("attachments/note-00.md").as_deref(),
+            Some("note 0\n"),
+            "the first asked lands"
+        );
+        assert_eq!(next, [early], "and its turn alone goes to the next");
+        answered(&mut near, &mut far, &asked[1]);
+        assert!(
+            asked[2..].iter().all(|key| holds_turn(&far, key)) && holds_turn(&far, early),
+            "those asked after one answered keep their turns, whatever their names"
+        );
+        assert!(far.unanswered.is_empty(), "none: {:?}", far.unanswered);
+    }
+
+    // A file said again while it is asked is asked again in the turn
+    // it holds, and answered where it was first asked.
+    #[test]
+    fn a_file_said_again_while_asked_gives_up_no_turn_as_it_is_answered() {
+        let (skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        let before = crate::lines::said().len();
+        skiff.write("attachments/note-00.md", "note 0, written again\n");
+        near.watch.hear_anything();
+        let mut again = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            again.extend(far.hear(say).expect("kestrel hears"));
+        }
+        assert_eq!(wanted_of(again), [asked[0].clone()], "it is asked again");
+
+        answered(&mut near, &mut far, &asked[0]);
+        assert_eq!(
+            kestrel.read("attachments/note-00.md").as_deref(),
+            Some("note 0, written again\n"),
+            "it lands as it is now"
+        );
+        assert!(
+            asked[1..].iter().all(|key| holds_turn(&far, key)) && far.unanswered.is_empty(),
+            "those asked between its two asks keep their turns: {:?}",
+            far.unanswered
+        );
+        // Asked twice and answered once, it is asked a third time as
+        // it is said again, while the second ask may still be
+        // answered: that answer, come ahead of asks made since, gives
+        // up none of them either.
+        skiff.write("attachments/note-00.md", "note 0, written a third time\n");
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("kestrel hears");
+        }
+        let third = wanted_of(answered(&mut near, &mut far, &asked[1]));
+        assert_eq!(
+            third,
+            [asked[0].clone()],
+            "it is asked again in a turn freed"
+        );
+        answered(&mut near, &mut far, &asked[0]);
+        let since = "record/attachments/note-08.md";
+        assert!(
+            asked[2..].iter().all(|key| holds_turn(&far, key)) && holds_turn(&far, since),
+            "those asked since its second ask keep their turns: {:?}",
+            far.unanswered
+        );
+        let said = crate::lines::said();
+        assert_eq!(
+            times(&said[before..], "went unanswered"),
+            0,
+            "and none is said gone"
+        );
+    }
+
+    // A file said again while asked is asked again in the turn it
+    // holds, and the first of its two asks may never be answered: an
+    // answer to a file asked between the two is no word on the second.
+    #[test]
+    fn a_file_asked_again_in_its_turn_keeps_it_as_one_asked_between_is_answered() {
+        let (skiff, _kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        skiff.write("attachments/note-00.md", "note 0, written again\n");
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("kestrel hears");
+        }
+        answered(&mut near, &mut far, &asked[1]);
+        assert!(
+            holds_turn(&far, &asked[0]) && far.unanswered.is_empty(),
+            "asked twice, it keeps its turn as one asked between is answered: {:?}",
+            far.unanswered
+        );
+        assert_eq!(
+            far.asked_of(QUEST),
+            ASKED_AT_ONCE,
+            "and no more are asked at once"
+        );
+    }
+
+    // A carry sends its quest's shares ahead of other quests', so one
+    // quest's answer says nothing of another quest's asks.
+    #[test]
+    fn an_answer_gives_up_no_turn_of_another_quest() {
+        let (_skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        shared(&kestrel, KEPT_FIRST, "# Kept\n");
+        let other = (
+            KEPT_FIRST.to_owned(),
+            "record/attachments/other.md".to_owned(),
+        );
+        let queued = far.to_want.entry(other.0.clone()).or_default();
+        queued.insert(other.1.clone());
+        let asks = far.ask_more(KEPT_FIRST);
+        assert_eq!(far.outbound(asks).len(), 1, "the other quest's is asked");
+        // The ninth of the first quest is asked after it, as the first
+        // is answered, and answered once the eight before it are.
+        for key in &asked {
+            answered(&mut near, &mut far, key);
+        }
+        answered(&mut near, &mut far, "record/attachments/note-08.md");
+        assert_eq!(
+            kestrel.read("attachments/note-08.md").as_deref(),
+            Some("note 8\n"),
+            "the ninth lands"
+        );
+        assert!(
+            far.wanted.contains_key(&other) && far.unanswered.is_empty(),
+            "the other quest's ask, made before the ninth's, keeps its turn"
+        );
+    }
+
+    // A quest withheld from the other end is asked nothing: a file of
+    // it that comes is kept back, and its turn is asked no file more.
+    #[test]
+    fn an_answer_of_a_quest_withheld_asks_no_file_more() {
+        let (_skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        {
+            let mut held = kestrel.places.ledgers().hold(QUEST).expect("held");
+            held.ledger.above = true;
+            held.keep().expect("shared for those under it");
+        }
+        far.withhold_above(true);
+        let more = wanted_of(answered(&mut near, &mut far, &asked[1]));
+        assert!(more.is_empty(), "nothing is asked of it: {more:?}");
+        assert_eq!(
+            kestrel.read("attachments/note-01.md"),
+            None,
+            "nor its file taken"
+        );
+    }
+
+    // A worker's file said again while asked is asked no second time:
+    // the ask out brings it as it is now, and it waits out the time.
+    #[test]
+    fn an_ask_a_worker_said_again_keeps_its_turn_as_a_later_ask_is_answered() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let says = |near: &mut Exchange, key: &str, body: &[u8]| {
+            let wants = near
+                .hear(Say::Holds {
+                    quest: QUEST.to_owned(),
+                    files: BTreeMap::from([(key.to_owned(), holding(body))]),
+                })
+                .expect("skiff hears what tern holds");
+            asked(&wants).len()
+        };
+        let first = "record/attachments/a.md";
+        assert_eq!(says(&mut near, first, b"one\n"), 1, "asked");
+        assert_eq!(says(&mut near, first, b"two\n"), 0, "not again while asked");
+        let rest = (0..15).map(|n| format!("record/attachments/b{n:02}.md"));
+        let taken: usize = rest.map(|key| says(&mut near, &key, b"more\n")).sum();
+        assert_eq!(taken, ASKED_AT_ONCE - 1, "the turns left are taken");
+
+        let next = near
+            .hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: "record/attachments/b00.md".to_owned(),
+                state: holding(b"more\n"),
+                body: Some(STANDARD.encode("more\n")),
+                mode: None,
+            })
+            .expect("an answer taken");
+        assert_eq!(
+            asked(&next),
+            [(QUEST, "record/attachments/b07.md")],
+            "the answered file's turn goes to the next waiting"
+        );
+        assert!(
+            holds_turn(&near, first),
+            "and the one said again, asked before it, keeps its own"
+        );
+    }
+
+    // An ask the other end refuses is answered with nothing, and held
+    // one of its quest's eight turns until the link had been quiet two
+    // minutes, which a busy link never is. An end answers a quest's
+    // asks in the order they were made, so an ask not yet answered at
+    // all as the first answer to one made after it comes was passed
+    // over, and gives its turn up then.
+    #[test]
+    fn an_ask_passed_over_gives_its_turn_up_as_one_asked_after_it_is_answered() {
+        let (_skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        let before = crate::lines::said().len();
+        // The first asked is never answered, as one refused is; the
+        // second is.
+        let next = wanted_of(answered(&mut near, &mut far, &asked[1]));
+        let first = (QUEST.to_owned(), asked[0].clone());
+        assert!(
+            !far.wanted.contains_key(&first) && far.unanswered.contains(&first),
+            "the ask passed over holds no turn, and is waited on still"
+        );
+        assert_eq!(
+            next,
+            [
+                "record/attachments/note-08.md",
+                "record/attachments/note-09.md"
+            ],
+            "its turn and the answered one's go to the next two"
+        );
+        let said: Vec<String> = crate::lines::said()[before..].to_vec();
+        let passed: Vec<&String> = (said.iter())
+            .filter(|line| line.contains("went unanswered"))
+            .collect();
+        let line = format!(
+            "1 file of {QUEST} asked of skiff, record/attachments/note-00.md, went \
+             unanswered as it answered record/attachments/note-01.md, asked after it, so it \
+             gives its turn up"
+        );
+        assert_eq!(
+            passed,
+            [&line],
+            "said once, by what was passed over and by what"
+        );
+        assert!(
+            asked[2..].iter().all(|key| holds_turn(&far, key)),
+            "those asked after the one answered keep their turns"
+        );
+
+        // Its answer, come late, is taken still.
+        answered(&mut near, &mut far, &asked[0]);
+        assert_eq!(
+            kestrel.read("attachments/note-00.md").as_deref(),
+            Some("note 0\n"),
+            "a late answer lands"
+        );
+        assert!(
+            !far.unanswered.contains(&first),
+            "and it is waited on no more"
+        );
+
+        // Another passed over within the while is given up unsaid.
+        answered(&mut near, &mut far, &asked[3]);
+        let third = (QUEST.to_owned(), asked[2].clone());
+        assert!(far.unanswered.contains(&third), "the third is passed over");
+        let said = crate::lines::said();
+        assert_eq!(
+            times(&said[before..], "went unanswered as"),
+            1,
+            "and the log says no second line of the quest so soon"
+        );
+    }
+
+    // The answer to an ask given up may still be on its way as the
+    // file is asked again, and comes where it was first asked: asked
+    // again so, a file has no place in the order asked, and its
+    // answer says nothing of the asks made between the two.
+    #[test]
+    fn an_ask_made_again_while_its_first_may_be_answered_passes_over_none() {
+        let (skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        answered(&mut near, &mut far, &asked[1]);
+        let first = (QUEST.to_owned(), asked[0].clone());
+        assert!(far.unanswered.contains(&first), "the first is passed over");
+        let before = crate::lines::said().len();
+
+        // Said again, it waits for a turn, and takes the next freed.
+        skiff.write("attachments/note-00.md", "note 0, written again\n");
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("kestrel hears");
+        }
+        let next = wanted_of(answered(&mut near, &mut far, &asked[2]));
+        assert_eq!(
+            next,
+            [asked[0].clone()],
+            "it is asked again in a turn freed"
+        );
+
+        // The answer to its first ask comes, ahead of those asked since.
+        answered(&mut near, &mut far, &asked[0]);
+        assert_eq!(
+            kestrel.read("attachments/note-00.md").as_deref(),
+            Some("note 0, written again\n"),
+            "it lands"
+        );
+        let since = [
+            "record/attachments/note-08.md",
+            "record/attachments/note-09.md",
+        ];
+        let kept = asked[3..].iter().map(String::as_str).chain(since);
+        let lost: Vec<&str> = kept.filter(|key| !holds_turn(&far, key)).collect();
+        assert!(
+            lost.is_empty(),
+            "those asked since its first ask keep their turns: {lost:?}"
+        );
+        let said = crate::lines::said();
+        assert_eq!(
+            times(&said[before..], "went unanswered"),
+            0,
+            "and none is said gone"
+        );
+    }
+
+    // A large file's first piece is its first answer: an ask made
+    // before it and not answered is passed over then, and the large
+    // file, begun, is passed over by no file answered after it.
+    #[test]
+    fn a_first_piece_passes_over_an_ask_and_a_file_begun_keeps_its_turn() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let big = "attachments/00-big.md";
+        let length = usize::try_from(4 * PIECE).expect("a size");
+        skiff.write("README.md", "# Many\n");
+        skiff.write(big, &"x".repeat(length));
+        for n in 1..20 {
+            skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        wants.retain(|say| matches!(say, Say::Want { .. }));
+        let asked = wanted_of(wants.clone());
+        let key = format!("record/{big}");
+        let at = asked.iter().position(|file| *file == key);
+        let at = at.expect("the big file is among the first asked");
+        assert!(
+            at > 0 && at + 1 < asked.len(),
+            "one is asked before it and one after: {asked:?}"
+        );
+        let passed = |far: &Exchange, key: &String| {
+            let file = (QUEST.to_owned(), key.clone());
+            !far.wanted.contains_key(&file) && far.unanswered.contains(&file)
+        };
+
+        // Its first piece comes, and nothing of what was asked before.
+        for answer in near.hear(wants[at].clone()).expect("skiff answers") {
+            far.hear(answer).expect("kestrel hears the piece");
+        }
+        assert!(
+            asked[..at].iter().all(|key| passed(&far, key)),
+            "what was asked before the first piece is passed over: {:?}",
+            far.unanswered
+        );
+        assert_eq!(
+            far.asked_of(QUEST),
+            ASKED_AT_ONCE,
+            "and no more are asked at once"
+        );
+        // A small file asked after it is answered whole.
+        for answer in near.hear(wants[at + 1].clone()).expect("skiff answers") {
+            far.hear(answer).expect("kestrel hears the file");
+        }
+        assert_eq!(
+            far.asked_of(QUEST),
+            ASKED_AT_ONCE,
+            "nor as the small file lands"
+        );
+        assert!(
+            holds_turn(&far, &key) && !passed(&far, &key),
+            "and the file begun keeps its turn as one asked after it is answered"
+        );
+    }
+
     // What is named past a handover has no file before the handover's
     // to go by, and is found past all of them.
     #[test]
@@ -18811,16 +19500,29 @@ mod tests {
         }
         assert_eq!(far.asked_of(QUEST), ASKED_AT_ONCE, "every turn is asked");
         let key = format!("record/{big}");
-        let want = wants
+        // Answered in the order asked, as an end answers them: what was
+        // asked before the big file is answered before it, its turn
+        // going to the quest's next.
+        let asks = wants
             .into_iter()
-            .find(|say| matches!(say, Say::Want { file, .. } if *file == key))
-            .expect("the big file is among the first asked");
-        let said: Vec<Say> = near
-            .hear(want)
-            .expect("skiff answers")
-            .into_iter()
-            .flat_map(|piece| far.hear(piece).expect("kestrel hears the piece"))
-            .collect();
+            .filter(|say| matches!(say, Say::Want { .. }));
+        let (mut said, mut found) = (Vec::new(), false);
+        for want in asks {
+            found = matches!(&want, Say::Want { file, .. } if *file == key);
+            said.clear();
+            for answer in near.hear(want).expect("skiff answers") {
+                said.extend(far.hear(answer).expect("kestrel hears the answer"));
+            }
+            if found {
+                break;
+            }
+        }
+        assert!(found, "the big file is among the first asked");
+        assert_eq!(
+            far.asked_of(QUEST),
+            ASKED_AT_ONCE,
+            "every turn is asked still"
+        );
         assert!(
             matches!(said.as_slice(), [Say::Want { at: Some(at), .. }] if *at == PIECE),
             "only the next piece is asked: {said:?}"
