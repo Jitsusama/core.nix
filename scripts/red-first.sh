@@ -32,12 +32,23 @@
 # a `tests` folder or named `tests.rs`, and in any other Rust file only
 # lines under its `#[cfg(test)]` `mod tests`, from the line after the
 # one it opens on to the one before the `}` it closes on, or the whole
-# of a tests module the commit gives a file that had none. One that
+# of a tests module the commit gives a file that had none. The close is
+# the first line after the opening that starts with `}` at the margin
+# outside any `r#"` raw string, or the opening line itself where the
+# module closes on it: a `}` at the margin in a raw string of no `#`,
+# or in a plain string, would still be read as the close. One that
 # touches more could carry the change that makes its pin pass, so its
 # tests are judged as any are, the check saying which file kept them
 # in. So is a name another commit adds too, since results are read by a
-# test's last part, and a pin whose words at HEAD aren't as its commit
-# left them, since a later commit could rewrite one to pass.
+# test's last part, and a pin whose words at HEAD, the attributes
+# straight above its `#[test]` among them, aren't as its commit left
+# them, since a later commit could rewrite one to pass. And so is
+# every pin where any `test` commit in the range touches a Rust file
+# other than as a test's alone: no `test` commit is reverted, so main's
+# code here would hold what that one carries. A commit that says it
+# pins and adds no test this can name, as one pinning a script's cases
+# or tightening a test already there, is said, and nothing of it is
+# counted.
 #
 # A pin is run on main's code with the rest and must pass there: it is
 # said as `pin:` and counted apart. One that fails there held nothing
@@ -102,19 +113,43 @@ fi
 
 # The lines a file's own tests module opens and closes on, as commit
 # `$1` holds file `$2`: its `#[cfg(test)]` over `mod tests {`, and the
-# first `}` at the margin after it. Nothing where it has no such module
-# or the file can't be read.
+# first line after it that starts with `}` at the margin, or the line
+# it opens on where it closes there too. A line that starts inside a
+# raw string (`r#"` to its `"#`, of however many `#`) is none of
+# these. Nothing where it has no such module or the file can't be read.
 tests_of() {
   git show "$1:$2" 2> /dev/null | awk '
-    opens && /^\}$/ { print opens, NR; opens = 0; said = 1 }
-    said || opens { next }
+    # The mark that closes the raw string `line` ends inside, or
+    # nothing, where it starts inside the one `mark` closes, if any.
+    function left_open(line, mark,    i) {
+      while (1) {
+        if (mark != "") {
+          i = index(line, mark)
+          if (!i) return mark
+          line = substr(line, i + length(mark))
+          mark = ""
+        } else {
+          if (!match(line, /(^|[^A-Za-z0-9_])b?r#+"/)) return ""
+          mark = substr(line, RSTART, RLENGTH)
+          line = substr(line, RSTART + RLENGTH)
+          gsub(/[^#]/, "", mark)
+          mark = "\"" mark
+        }
+      }
+    }
+    { was = raw; raw = left_open($0, raw) }
+    was != "" || said { next }
+    opens && /^\}/ { print opens, NR; opens = 0; said = 1; next }
+    opens { next }
     /^#\[cfg\(test\)\]$/ { at = NR; next }
+    at && /^(pub(\([a-z]+\))? )?mod tests \{.*\}[[:space:]]*$/ { print at, NR; said = 1; next }
     at && /^(pub(\([a-z]+\))? )?mod tests \{/ { opens = at; next }
     { at = 0 }
   ' || true
 }
 
-# The test `$3` as commit `$1` holds it in file `$2`: its test attribute
+# The test `$3` as commit `$1` holds it in file `$2`: the attributes
+# straight above its test attribute, a line each, and that attribute
 # through the line its function closes on, or nothing.
 words_of() {
   git show "$1:$2" 2> /dev/null | awk -v name="$3" '
@@ -124,7 +159,12 @@ words_of() {
       if (substr($0, 1, length(margin) + 1) == margin "}") said = 1
       next
     }
-    /^[[:space:]]*#\[(tokio::)?test([](]|$)/ { held = $0; holding = 1; next }
+    /^[[:space:]]*#\[(tokio::)?test([](]|$)/ {
+      held = above == "" ? $0 : above "\n" $0
+      above = ""
+      holding = 1
+      next
+    }
     holding && /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
       holding = 0
       line = $0
@@ -139,7 +179,9 @@ words_of() {
       taking = 1
       next
     }
-    holding { held = held "\n" $0 }
+    holding { held = held "\n" $0; next }
+    /^[[:space:]]*#\[/ { above = above == "" ? $0 : above "\n" $0; next }
+    { above = "" }
   ' || true
 }
 
@@ -148,9 +190,10 @@ words_of() {
 # `tests.rs` is a test's, and so is a Rust file's change wholly inside
 # its tests module, before the commit and after it, or wholly the tests
 # module the commit gives a file that had none. A file changed in no
-# line it can read, as in its mode alone, is no test's alone.
+# line it can read, as in its mode alone, is no test's alone. Where
+# `$2` is `rust`, a file that is no Rust is passed over.
 not_tests_alone() {
-  local sha=$1 file before after hunks outside
+  local sha=$1 only=${2:-} file before after hunks outside
   local touched
   touched=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}")
   while read -r file; do
@@ -160,6 +203,9 @@ not_tests_alone() {
       tests.rs | */tests.rs) continue ;;
       *.rs) ;;
       *)
+        if [[ ${only} == rust ]]; then
+          continue
+        fi
         echo "${file}"
         return
         ;;
@@ -167,7 +213,7 @@ not_tests_alone() {
     before=$(tests_of "${sha}^" "${file}")
     after=$(tests_of "${sha}" "${file}")
     hunks=$(git diff --no-color --no-renames --unified=0 "${sha}^" "${sha}" \
-      -- ":(top,literal)${file}")
+      -- ":(literal)${file}")
     if [[ -z ${after} ]] || ! grep -q '^@@ ' <<< "${hunks}"; then
       echo "${file}"
       return
@@ -220,7 +266,7 @@ changed_since() {
   files=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}" -- '*.rs')
   while read -r file; do
     [[ -n ${file} ]] || continue
-    added=$(git diff --no-color --unified=0 "${sha}^" "${sha}" -- ":(top,literal)${file}" | named)
+    added=$(git diff --no-color --unified=0 "${sha}^" "${sha}" -- ":(literal)${file}" | named)
     while read -r name; do
       [[ -n ${name} && ${name} != '?' ]] || continue
       was=$(words_of "${sha}" "${file}" "${name}")
@@ -235,13 +281,28 @@ changed_since() {
 # The pins: tests a `test` commit that says it pins adds, where it
 # touches tests alone, no other commit adds the name, and HEAD holds
 # the test as the commit left it. A commit that says it pins and adds
-# no Rust test, as one pinning a script's cases, has none to say of.
+# no Rust test has none to run, and is said. A `test` commit, pin or
+# not, is left in main's code below, so one that touches a Rust file
+# other than as a test's alone stands in every pin's way.
 changes=$(git rev-list --format='%H %s' --no-commit-header "${base}..${head}")
-pinned="" others=""
+pinned="" others="" stands=""
 while read -r sha subject; do
   [[ -n ${sha} ]] || continue
   adds=$(git diff --no-color --unified=0 "${sha}^" "${sha}" -- '*.rs' | named)
-  if [[ -n ${adds} && ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
+  if [[ ${subject} == test\(* || ${subject} == test:* ]]; then
+    code=$(not_tests_alone "${sha}" rust)
+    if [[ -n ${code} ]]; then
+      stands+="${sha:0:12} (${subject}) is a \`test\` commit, so main's code here keeps it, but"
+      stands+=" it touches ${code}, which isn't a test's alone, so every pin is judged as any"
+      stands+=" test is."$'\n'
+    fi
+  fi
+  if [[ -z ${adds} && ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
+    echo "${sha:0:12} (${subject}) says it pins and adds no test this can name, so" \
+      "nothing of it is counted here."
+    continue
+  fi
+  if [[ ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
     kept_in=$(not_tests_alone "${sha}")
     if [[ -z ${kept_in} ]]; then
       changed=$(changed_since "${sha}")
@@ -263,6 +324,10 @@ pinned=$(sort -u <<< "${pinned}")
 others=$(sort -u <<< "${others}")
 pins=$(comm -12 <(printf '%s\n' "${names}") <(printf '%s\n' "${pinned}"))
 pins=$(comm -23 <(printf '%s\n' "${pins}") <(printf '%s\n' "${others}") | sed '/^$/d')
+if [[ -n ${pins} && -n ${stands} ]]; then
+  printf '%s' "${stands}"
+  pins=""
+fi
 declare -A pin=()
 while read -r name; do
   [[ -n ${name} ]] || continue
