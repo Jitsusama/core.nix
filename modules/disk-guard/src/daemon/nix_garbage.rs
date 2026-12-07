@@ -96,7 +96,8 @@ pub(super) const COLLECT_LONGEST_REST: f64 = 1800.0;
 
 /// How many times its own length a listing rests after it ends before a
 /// relist brings another on a healthy disk, so listing takes about a
-/// tenth of the guard's time, kept with the listing so a restart rests
+/// tenth of the guard's time, or a quarter while generations expire
+/// during each, kept with the listing so a restart rests
 /// too. A store of 400 GiB took 108 s and 75 s of CPU to list on 31
 /// October, and roots left so often that one began as each ended, a core
 /// spent to free kilobytes. A filling disk rests the same short of
@@ -348,7 +349,7 @@ impl Guard {
                 let _ = tell.send(garbage::list(&nix, &store, idle));
             });
         self.listing_begun = Some(now);
-        let unrested = self.relist.begun(waited);
+        let unrested = self.relist.begun(waited, band < Band::NearlyFull);
         self.root_left = false;
         self.held_ended = false;
         match listing {

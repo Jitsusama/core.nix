@@ -792,7 +792,8 @@ or launchd, and [`home.nix`][2] the account's.
   large store takes a core for minutes. A listing that expired generations
   or found its batches stale brings another, though short of nearly full
   not until the last has rested nine times its own length, a rest a restart
-  keeps, so listing takes about a tenth of its time. Its length counts
+  keeps, so listing takes about a tenth of its time, or a quarter while
+  generations expire during each. Its length counts
   at most the half hour a listing may run, since it is heard only at the
   step after it ends, and a pass between may have taken hours. The one
   listing that owes no rest is one under way while generations expired,
@@ -807,7 +808,8 @@ or launchd, and [`home.nix`][2] the account's.
   that expire while the second runs wait out its rest, the guard saying
   so, since any account may ask for a pass that expires and each listing
   could otherwise bring the next without end. Nearly full no listing owes
-  a rest, so none is held to one and nothing is said. A listing
+  a rest, so none is held to one, nothing is said, and one begun there
+  ends the row. A listing
   that failed rests the same however full the store, since it freed
   nothing, and Nix's locked one held the lock all along. A failed
   listing is saved nowhere, so a restart forgets its rest. It lists without
