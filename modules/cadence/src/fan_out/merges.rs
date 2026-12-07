@@ -20,7 +20,8 @@
 //! the reader couldn't read, a dash, says nothing either way: a
 //! request with such a part is left unsaid where it wasn't said and
 //! stays said where it was, and one that may have stood long keeps
-//! the queue's spell from ending.
+//! the queue's spell from ending, for a day and no longer. Such rows
+//! are counted on the run's own line ([`unjudged_of`]).
 //!
 //! The table names no session. A request is told to the hub the heads'
 //! table names for its change, where that is a session under the
@@ -32,7 +33,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::copies::{Row, cell, copied};
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, stamped};
+use super::{COSTS_THE_LEAD_AT, Line, Look, State, seconds, stamped};
 
 /// The first name of the table's header.
 const FIRST: &str = "change";
@@ -105,6 +106,24 @@ fn unjudged(row: &Row, now: i64) -> Option<(String, bool)> {
     (heads || stamped(cell(row, "ended")).is_none()).then_some((key, false))
 }
 
+/// The opening of every key kept for a row's change, where the row
+/// names a change and when it was asked went unread: a request's key
+/// holds that time, so with it unread the row matches no key, and what
+/// was said of its change's requests is kept by this instead.
+fn unasked(row: &Row) -> Option<String> {
+    let change = numbered(cell(row, "change"));
+    (!change.is_empty() && stamped(cell(row, "asked")).is_none()).then(|| format!("{change}:"))
+}
+
+/// How many rows had a part unread at `now`, so they were judged
+/// neither way: for the run's own line, since a reader that leaves
+/// parts unread would else read as a queue that costs no one.
+pub fn unjudged_of(rows: &[Row], now: i64) -> usize {
+    rows.iter()
+        .filter(|row| unjudged(row, now).is_some() || unasked(row).is_some())
+        .count()
+}
+
 /// What a row costs its writer at `now`, or nothing where it costs
 /// nothing a line would cure.
 fn wait(row: &Row, now: i64) -> Option<Wait> {
@@ -161,8 +180,13 @@ pub fn lines(
         .iter()
         .filter_map(|row| unjudged(row, look.now))
         .collect();
+    let unasked: Vec<String> = rows.iter().filter_map(unasked).collect();
     state.merges.retain(|kept, _| {
-        held.iter().any(|(key, _)| key == kept) || waits.iter().any(|wait| wait.key == *kept)
+        held.iter().any(|(key, _)| key == kept)
+            || waits.iter().any(|wait| wait.key == *kept)
+            || unasked
+                .iter()
+                .any(|change| kept.starts_with(change.as_str()))
     });
     let keeper = look.who.keepers.get("merges").map(String::as_str);
     let mut by_hub: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
@@ -217,7 +241,9 @@ pub fn lines(
 /// The lead's line while three or more requests stand in the queue at
 /// once, said once for the spell. `may_stand` more are old enough and
 /// went unjudged: the spell ends only once fewer than three could
-/// stand with them.
+/// stand with them, or once it is a day old with fewer than three
+/// known to stand, since a row that never reads would else hold it
+/// open for as long as the row stays.
 fn queue(look: &Look, waits: &[Wait], may_stand: usize, state: &mut State) -> Option<Line> {
     let standing: Vec<&str> = waits
         .iter()
@@ -225,7 +251,9 @@ fn queue(look: &Look, waits: &[Wait], may_stand: usize, state: &mut State) -> Op
         .map(|wait| wait.named.as_str())
         .collect();
     if standing.len() < COSTS_THE_LEAD_AT {
-        if standing.len() + may_stand < COSTS_THE_LEAD_AT {
+        let began = state.queue_stood.as_ref().and_then(seconds);
+        let long = began.is_some_and(|began| look.now - began >= LONG_LEFT);
+        if long || standing.len() + may_stand < COSTS_THE_LEAD_AT {
             state.queue_stood = None;
         }
         return None;

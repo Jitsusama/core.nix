@@ -204,6 +204,12 @@ fn a_row_whose_time_went_unread_for_one_read_keeps_what_was_said_of_it() {
     let mut state = State::default();
     let first = lines(&scene.look(NOW), &road, &mut state);
     assert_eq!(told(&first), ["HUBAAA"], "{first:?}");
+    assert_eq!(
+        state.runs.len(),
+        2,
+        "the ask that waits and the one refused weren't both said: {:?}",
+        state.runs
+    );
     let unread = asked(&[
         row("build", "WORK01", "waiting", "-", "-", "-"),
         row("big", "WORK02", "refused", "-", "-", "-"),
@@ -214,6 +220,83 @@ fn a_row_whose_time_went_unread_for_one_read_keeps_what_was_said_of_it() {
         (blind, seen),
         (Vec::new(), Vec::new()),
         "an ask said before was said again once its time read anew"
+    );
+}
+
+// An ask's asker, or a refusal's `since`, unread for one read: by when
+// it was asked the refusal is a day old, and neither is let go.
+#[test]
+fn an_ask_said_stays_said_while_its_asker_or_a_refusals_since_goes_unread() {
+    let scene = Scene::new();
+    let road = asked(&[
+        ask("build", "WORK01", "waiting", 700, "-"),
+        row("big", "WORK02", "refused", &at(90_000), &at(700), "-"),
+    ]);
+    let mut state = State::default();
+    let first = lines(&scene.look(NOW), &road, &mut state);
+    assert!(
+        told(&first) == ["HUBAAA"] && state.runs.len() == 2,
+        "the ask that waits and the one refused weren't both said to the hub: {first:?}"
+    );
+    let unread = asked(&[
+        row("build", "-", "waiting", &at(700), &at(700), "-"),
+        row("big", "WORK02", "refused", &at(90_000), "-", "-"),
+    ]);
+    let blind = lines(&scene.look(NOW + 600), &unread, &mut state);
+    let seen = lines(&scene.look(NOW + 1200), &road, &mut state);
+    assert_eq!(
+        (blind, seen),
+        (Vec::new(), Vec::new()),
+        "an ask said before was said again once its asker or its since read anew"
+    );
+}
+
+// A row whose time never reads holds the lead's spell open a day and
+// no longer; one asked from outside the lead's sessions, or refused,
+// holds none.
+#[test]
+fn a_row_that_never_reads_holds_the_spell_of_three_waiting_a_day_and_no_longer() {
+    let scene = Scene::new();
+    let waits = |tag: &str, asker: &str| ask(tag, asker, "waiting", 700, "every room is full");
+    let three = asked(&[
+        waits("a", "WORK01"),
+        waits("b", "WORK02"),
+        waits("c", "WORK04"),
+    ]);
+    let stuck = asked(&[
+        waits("a", "WORK01"),
+        waits("b", "WORK02"),
+        row("c", "WORK04", "waiting", "-", "-", "-"),
+    ]);
+    let mut state = State::default();
+    let due = lines(&scene.look(NOW), &three, &mut state);
+    assert_eq!(told(&due), ["HUBAAA", "LEAD01", "LEAD01"], "{due:?}");
+    let held = lines(&scene.look(NOW + 86_000), &stuck, &mut state);
+    assert!(
+        held.is_empty() && state.runs_waited.is_some(),
+        "a spell under a day old ended on a row unread, or a line was due: {held:?}"
+    );
+    let ended = lines(&scene.look(NOW + 86_400), &stuck, &mut state);
+    assert!(
+        ended.is_empty() && state.runs_waited.is_none(),
+        "a row that never reads held the spell past a day: {ended:?}"
+    );
+    let anew = lines(&scene.look(NOW + 86_460), &three, &mut state);
+    assert_eq!(
+        told(&anew),
+        ["LEAD01"],
+        "three waiting a day on went unsaid, or an ask said before was said again: {anew:?}"
+    );
+    let apart = asked(&[
+        waits("a", "WORK01"),
+        waits("b", "WORK02"),
+        row("c", "OUTSID", "waiting", "-", "-", "-"),
+        row("d", "WORK04", "refused", "-", "-", "-"),
+    ]);
+    let fewer = lines(&scene.look(NOW + 86_520), &apart, &mut state);
+    assert!(
+        fewer.is_empty() && state.runs_waited.is_none(),
+        "a row from outside the lead's sessions, or one refused, held the spell: {fewer:?}"
     );
 }
 
