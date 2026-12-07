@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use super::measures::{
     BY_CLASS, Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_FIXED, SAID_NONE, heavy, queues,
-    rounds, ruled, spent, wear, wifi,
+    rounds, ruled, spent, uncarried, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -29,11 +29,14 @@ pub fn figure(x: f64) -> String {
 /// unjudged queue has no figure, quiet or unread, nor does the drive's
 /// wear unjudged, which is only ever unread, nor a switch hold's line
 /// unjudged, which says what the hour couldn't read or judge, so each
-/// reads its words alone, which say why.
+/// reads its words alone, which say why. So does a count of the open
+/// work nobody carries gone unread: never judged, a read one ends in
+/// "unjudged" too, and a figure of nought beside it read as none dropped.
 fn line(m: &Measure) -> String {
     match m.target {
         None if m.key.starts_with(queues::QUEUE)
             || wear::unread_alone(&m.key)
+            || uncarried::unread_alone(m)
             || m.key == HELD_BY_A_HOLD =>
         {
             format!("· {}", m.says)
@@ -229,6 +232,38 @@ mod tests {
                 .iter()
                 .all(|line| line.contains("unread") && !line.contains(": 0")),
             "the drive's wear unread read as a measured 0: {shown:?}"
+        );
+    }
+
+    #[test]
+    fn open_work_unread_reads_its_words_with_no_figure_and_a_line_past_its_target() {
+        // 7 December 2026 at 01:00 UTC, the counts dated a minute before.
+        let now = 1_796_605_200;
+        let counts = serde_json::json!({
+            "at": "2026-12-07T00:59:00Z",
+            "open_work_no_live_owner": {"count": 390},
+            "asks_no_live_owner": {"count": 0, "as_of": "2026-12-06"},
+        })
+        .to_string();
+        let read = uncarried::lines(Ok(&counts), now, "O");
+        assert_eq!(
+            shown_lines(Class::Cells, &read.iter().collect::<Vec<_>>()),
+            [
+                "· open work no live session carries: 390, unjudged",
+                "· Joel's asks no live session carries, last checked 2026-12-06: 0, unjudged",
+                "✓ open-work counts the hour couldn't read: 0, at most 0",
+            ],
+            "counts read, none among them, didn't show their figures"
+        );
+        let unread = uncarried::lines(Err("the sweep stopped".to_owned()), now, "O");
+        assert_eq!(
+            shown_lines(Class::Cells, &unread.iter().collect::<Vec<_>>()),
+            [
+                "· open work no live session carries (unread: the sweep stopped)",
+                "· Joel's asks no live session carries (unread: the sweep stopped)",
+                "✕ open-work counts the hour couldn't read (the sweep stopped): 1, at most 0",
+            ],
+            "counts unread read as a measured 0, or showed no line past its target"
         );
     }
 

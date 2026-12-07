@@ -190,7 +190,10 @@ onLinux {
   # from the list a test of the hour's own reads (tests/readers.json,
   # src/hour/measures/owner.rs).
   # Given an orchestrator, the tick's, the day's and the hour's units each
-  # carry a plain line whole, as one argument after `--owner`.
+  # carry a plain line whole, as one argument after `--owner`. The same
+  # machine names the file of open-work counts, which the hour's unit
+  # carries after `--open-work`: dropped from the unit, the card's lines
+  # for it never showed and nothing said so.
   cadence-refuses-owners-it-would-misread =
     let
       account =
@@ -209,6 +212,7 @@ onLinux {
       asked = account {
         orchestrator = "ABOVE";
         owners."hour:apps:launcher" = "ADDRESS";
+        openWork = "/kept/open-work-counts.json";
       };
       carries =
         unit:
@@ -217,13 +221,16 @@ onLinux {
         );
     in
     holds "cadence-refuses-owners-it-would-misread"
-      "An owner line that is a bare `hour:`, or holds a `%`, a `$`, a backslash, a return or a newline in its prefix or its address, or an `=` in its prefix, isn't refused, or a plain one is, or a `nones` line naming what is no address is taken or one naming an address isn't, or the tick's, the day's or the hour's unit doesn't carry a plain one as one argument."
+      "An owner line that is a bare `hour:`, or holds a `%`, a `$`, a backslash, a return or a newline in its prefix or its address, or an `=` in its prefix, isn't refused, or a plain one is, or a `nones` line naming what is no address is taken or one naming an address isn't, or the tick's, the day's or the hour's unit doesn't carry a plain one as one argument, or the hour's unit doesn't carry the open-work counts' file."
       (
         lib.all carries [
           "cadence"
           "cadence-day"
           "cadence-hour"
         ]
+        && lib.hasInfix " --open-work /kept/open-work-counts.json" (
+          toString asked.systemd.user.services.cadence-hour.Service.ExecStart
+        )
         &&
           refused {
             "hour:" = "ADDRESS";
