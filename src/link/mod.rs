@@ -51177,6 +51177,42 @@ mod tests {
         );
     }
 
+    // The same round (F3, F7, F11, F12 and F17): the lines go to the
+    // end the link takes as the machine that made this one, which is
+    // its hello's word that it releases this machine, and any end a
+    // pinned key lets in can say that. Where this machine's record
+    // names another as its maker the word is taken as unsaid, and
+    // such an end, saying no person works at it, is sent what it can
+    // use and no more: a second end that says the word earns nothing
+    // by it.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_whose_word_that_it_made_a_room_is_struck_is_sent_no_line_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let state = places_in(&room).state;
+        std::fs::create_dir_all(&state).expect("its state");
+        std::fs::write(state.join("made-by"), "kestrel").expect("its maker kept");
+        let (skiff, own) = skiff_said_to_wrens(0);
+        let before = crate::lines::said().len();
+        let claims = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), claims).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert!(
+            !said_past(before, AGAINST_ITS_RECORD).is_empty(),
+            "tern's word wasn't struck, so this proves nothing: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            times(&heard, &own),
+            0,
+            "an end whose record names another maker heard the room's own word for a room \
+             beside it: {heard:?}"
+        );
+    }
+
     // The proof's hold: home was refused for twelve minutes, and what
     // the rooms' seats said meanwhile lay at home only once the rooms'
     // nodes were started again. Nothing starts again here: one store
