@@ -19054,10 +19054,10 @@ mod tests {
             json!({"turns": {"last": {"at": "2026-12-07T12:46:00Z"}}}),
             "of what one that works with a sibling's has used, when its last turn ended alone"
         );
-        let lone = last_said_of(&heard, "lane01");
+        let apart = last_said_of(&heard, "lane01");
         assert_eq!(
-            lone["state"], "busy",
-            "who it is and whether it works: {lone}"
+            apart["state"], "busy",
+            "who it is and whether it works: {apart}"
         );
         for field in [
             "doing",
@@ -19069,8 +19069,8 @@ mod tests {
             "fence",
         ] {
             assert!(
-                lone.get(field).is_none(),
-                "a sibling was told {field} of a session that works with none of its own: {lone}"
+                apart.get(field).is_none(),
+                "a sibling was told {field} of a session that works with none of its own: {apart}"
             );
         }
     }
