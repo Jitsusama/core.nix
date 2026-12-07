@@ -7871,6 +7871,32 @@ onLinux {
       "--item"
       "someone/thing#1@1bcdefghij-lmnopqrst0vwxyz-BCDEFGHIJKLM"
     ];
+    # What a reviews receptor adds where its host says who put the change
+    # up: an address after it, in the form mycelium's PROTOCOL.md gives
+    # (`--item OWNER/NAME#N@ADDRESS`). No program in this tree says one,
+    # and `jitsusama.mycelium.desks` takes an address in `by`, so the
+    # locked mycelium is held to keeping, in the reviews receptor's file,
+    # all that follows the number's `@`.
+    byAddress = address: [
+      "--owner"
+      "someone"
+      "--item"
+      "someone/thing#1@${address}"
+    ];
+    # Each is an address as that PROTOCOL.md shapes one, and as the option
+    # does: a plain one; the shortest; one with each of `.`, `-`, `_` and
+    # `+` on each side of its `@`, and both cases on each side; and the
+    # longest, 254 characters. Only the file's half is held. Nothing here
+    # starts the locked node on a table whose desk names an address, so a
+    # lock whose node refuses such a table, or feeds no desk by one, still
+    # passes.
+    lettered = count: letter: lib.concatStrings (lib.genList (_: letter) count);
+    addresses = [
+      "heron@harbour.example"
+      "a@b"
+      "Grey.Heron-2_tern+Wader@Harbour.2-quay_3+Mole"
+      "${lettered 126 "n"}@${lettered 127 "h"}"
+    ];
     # What call-transcripts adds: the calendar's event, in its test's form.
     evented = [
       "--event"
@@ -7938,6 +7964,7 @@ onLinux {
           (saying "github" "reading" edged)
           (saying "calls" "quiet" evented)
         ]
+        ++ map (address: saying "reviews" "reading" (byAddress address)) addresses
       )
     );
   in
@@ -7981,5 +8008,17 @@ onLinux {
         [ -z "$failed" ]
         touch $out
       '';
+
+    # The script that runs each saying is held too
+    # (tests/takes-each-receptor-s-say.sh): on a stand-in mycelium that
+    # keeps who put each change up whole it passes, and on one that keeps
+    # none, part of an address, or other than was said, it fails naming
+    # the item.
+    mycelium-fails-a-saying-kept-wrong =
+      pkgs.runCommandLocal "mycelium-fails-a-saying-kept-wrong" { }
+        ''
+          $BASH ${./tests/takes-each-receptor-s-say.sh} ${./takes-each-receptor-s-say.sh}
+          touch $out
+        '';
   }
 )
