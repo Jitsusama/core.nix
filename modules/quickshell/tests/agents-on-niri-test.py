@@ -4977,10 +4977,11 @@ def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: S
         shell.launcher_ready()
         shell.launcher_until(lambda shown: "Leaving Still Quest" in shown["rows"])
         # A put-off has no undo, so one put off by a slip is still found: typing finds its
-        # session in Agents, whose row still says what it asks and that it waits on him.
+        # session in Agents, whose row still says what it asks, its Return going to it as
+        # an asking session's does, though it shouts for him no longer.
         shell.type_in("leaving still", selecting="Leaving Still Quest")
         slipped = cast("Json", shell.showing()["selected"])
-        assert (slipped["note"], slipped["hue"]) == ("May I ship it?", "alert"), slipped
+        assert (slipped["note"], slipped["verb"]) == ("May I ship it?", "go to"), slipped
         shell.close_launcher()
         in_for_you(shell)
         assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
