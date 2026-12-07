@@ -705,8 +705,14 @@ listing=$(git rev-parse HEAD)
 listed_at=$(laid "${was}" "${listing}")
 pass "${listed_at}"
 listed_again=$(laid "${onward}" "${listing}")
-remade refuses "${listed_at}" "${listed_again}" "raises a count above main's as it is now" \
-  "a tip made again raising a count under main's own reader is refused"
+remade refuses "${listed_at}" "${listed_again}" \
+  "with main's own reader: fix the code the line names rather than listing it" \
+  "a tip made again raising a count under main's own reader is refused outright"
+if [[ ${said_last} == *"build the checks"* ]]; then
+  echo "FAIL and isn't sent to build checks that would only be refused" \
+    "the same: ${said_last}" >&2
+  failed=1
+fi
 if [[ ${said_last} == *"by a reader it brings"* ]]; then
   echo "FAIL a count raised under main's own reader isn't laid to a reader" \
     "the head brings: ${said_last}" >&2
@@ -719,5 +725,16 @@ git tag origin/main "${first}"
 gate_flag=--after expect merges "${moved}" "${moved:0:12} is on main's line" \
   "a tag named as main's branch is named doesn't stand in for main"
 git tag -d origin/main > /dev/null
+# Nor does a tag the remote itself names main: fetched by the short name
+# it is taken for the branch, which is left as it was last read, and
+# until 7 December 2026 the gate fetched main so.
+read_last=$(git rev-parse refs/remotes/origin/main)
+git push -q origin "${first}:refs/tags/main"
+git update-ref refs/remotes/origin/main "${first}"
+gate_flag=--after expect merges "${moved}" "${moved:0:12} is on main's line" \
+  "a tag the remote names main doesn't stand in for its branch"
+git push -q origin --delete refs/tags/main
+git tag -d main > /dev/null 2>&1 || true
+git update-ref refs/remotes/origin/main "${read_last}"
 
 finish
