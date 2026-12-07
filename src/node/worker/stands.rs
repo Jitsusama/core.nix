@@ -70,6 +70,32 @@ pub(super) fn kept_for(wake: &str) -> PathBuf {
     Path::new(wake).with_extension("kept")
 }
 
+/// The ids of the sessions parked on this machine, as the node says
+/// how each stands ([`crate::node::standing::standing`]): those the
+/// harness marked in `parked`, the node's account's folder of them,
+/// and those whose presence this node keeps for a hold in `held`
+/// that is parked now, by the mark it made beside that hold. A seat
+/// parked through its node marks its park in its own account, where
+/// the node's doesn't read, so a room's node stood each closed, as
+/// one that quit; what the node kept is its own word of the same
+/// park. The holds are read only where a mark stands among them, so
+/// a machine with no such seat pays one listing of the folder.
+pub(in crate::node) fn parked_here(parked: &Path, held: &Path) -> HashSet<String> {
+    let mut ids = crate::node::standing::parked(parked);
+    let marked = fs::read_dir(held).is_ok_and(|entries| {
+        (entries.filter_map(Result::ok))
+            .any(|entry| entry.path().extension().is_some_and(|ext| ext == "kept"))
+    });
+    if marked {
+        let kept = (wakes(held).1.into_iter())
+            .filter_map(|wake| crate::hold::read_small(&kept_for(&wake)))
+            .map(|said| said.trim().to_owned())
+            .filter(|id| !id.is_empty());
+        ids.extend(kept);
+    }
+    ids
+}
+
 /// Whether the presence `body` is one to keep for the parked hold
 /// `wake` wakes: its session's last word was that it parked, not that
 /// it ended, and the node named that hold as what wakes it.
