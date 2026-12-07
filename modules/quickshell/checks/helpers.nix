@@ -291,6 +291,10 @@ let
       # isn't, so its provider and what it imports are read as if it were.
       cp ${../../libvirt/Machines.qml} qs/launcher/vms.qml
       cp ${../../libvirt/Machines.js} qs/launcher/Machines.js
+      # What the receptors caught comes with a workstation's to-do daemon,
+      # which the account here isn't, so it's read as if it were.
+      cp ${../../to-do/Caught.qml} qs/launcher/caught.qml
+      cp ${../../to-do/Caught.js} qs/launcher/Caught.js
       # Neovim's and Chrome's acts are installed only where a machine brings
       # Neovim or Chrome, as the graphical example doesn't, so they're read
       # here as if one had.
