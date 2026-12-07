@@ -24,6 +24,7 @@ use crate::store::memory::Memory;
 use crate::wire::Request;
 
 mod apart;
+mod stood;
 
 /// Skiff as a room, its sessions run as an account of their own: the
 /// reading lane's own session in hold 5e551011, where this process runs

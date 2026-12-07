@@ -93,7 +93,8 @@ area, each a module of `tests.rs` that shares its helpers:
   answers, and steers nothing; a strict hold, one whose fence the node
   never said, and one beside its node's own account read their own
   machine's cells alone. Where such a read is answered is in
-  `reads/apart.rs` ([its README](reads/README.md)).
+  `reads/apart.rs`, and what the socket takes of a build's take in
+  `reads/stood.rs` ([their README](reads/README.md)).
 - `sensed.rs`: what cells sense, as a room asks it. A reader says what
   it found and a lane reads what its own cell was told, at once or
   waiting, only where the node's start line opens it; every unit so

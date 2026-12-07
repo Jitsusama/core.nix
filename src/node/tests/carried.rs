@@ -136,7 +136,7 @@ pub(super) async fn asks_to_carry(shared: &Shared<Memory>, carry: &Value) -> Val
 /// A link's end of a `Carry` connection to `shared`'s node, opened
 /// saying `carry` by the end of the link with the machine it names,
 /// once the node has said it carries.
-pub(super) async fn carried(
+pub(in crate::node) async fn carried(
     shared: &Shared<Memory>,
     carry: &Value,
 ) -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) {
@@ -152,7 +152,7 @@ pub(super) async fn carried(
 }
 
 /// Writes `line` to the node, as the link does.
-pub(super) async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
+pub(in crate::node) async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
     let line = format!("{line}\n");
     writing
         .write_all(line.as_bytes())
@@ -161,7 +161,7 @@ pub(super) async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
 }
 
 /// The next line the node hands the link.
-pub(super) async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
+pub(in crate::node) async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
     let line = tokio::time::timeout(PATIENCE, lines.next_line())
         .await
         .expect("the node says it in time")
@@ -172,7 +172,7 @@ pub(super) async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value 
 
 /// The line the link hears while `asking` waits on it, failing where
 /// `asking` is answered with the link handed nothing.
-pub(super) async fn handed<T: std::fmt::Debug>(
+pub(in crate::node) async fn handed<T: std::fmt::Debug>(
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
     asking: &mut (impl Future<Output = T> + Unpin),
 ) -> Value {
