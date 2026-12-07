@@ -1,7 +1,8 @@
 //! A resume's start of the timers its stop stopped. systemd starts
 //! several as one job, so one a switch took away while the stop stood
-//! fails the start of them all: the rest are asked once more without
-//! it, and only what is still left to start keeps the resume unfinished.
+//! fails the start of them all, as does one masked since: the rest are
+//! asked once more without it, and only what is still left to start
+//! keeps the resume unfinished.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -68,6 +69,53 @@ fn a_timer_a_switch_took_away_doesnt_keep_the_rest_from_starting() {
 }
 
 #[test]
+fn a_timer_masked_since_is_left_and_doesnt_keep_the_rest_from_starting() {
+    const DAY: &str = "systemctl --user start -- cadence-day.timer";
+    let (state, mut here) = stopped("start-masked");
+    here.masked.push("cadence-day.timer");
+    assert_eq!(
+        undone(&state, &mut here),
+        (
+            "resuming every session on here and mac; here couldn't start agents' timers: \
+             Failed to enqueue jobs: Unit cadence-day.timer is masked. (exit status: 1), \
+             tried again each minute"
+                .to_owned(),
+            vec![ALL.to_owned(), REST.to_owned()]
+        ),
+        "the timer systemd won't start fails the start of them all, so the two it will \
+         are asked started once more without it, and Joel is told what was said of it"
+    );
+    assert_eq!(
+        (here.timers.as_slice(), pause::left(&state)),
+        (
+            ["cadence.timer".to_owned(), "pain-hear.timer".to_owned()].as_slice(),
+            vec!["cadence-day.timer stopped".to_owned()]
+        ),
+        "both run again and only the masked one is left, where all three stayed \
+         stopped for as long as it was masked"
+    );
+    here.asked.clear();
+    tend(&state, 2 + 60_000, &mut here);
+    assert_eq!(
+        (
+            asked_with(&here, "systemctl --user start"),
+            pause::left(&state).len()
+        ),
+        (vec![DAY.to_owned()], 1),
+        "a minute on it alone is asked started, once, and is still left"
+    );
+    here.asked.clear();
+    here.masked.clear();
+    tend(&state, 2 + 120_000, &mut here);
+    assert_eq!(
+        (here.asked.as_slice(), pause::left(&state).len()),
+        ([DAY.to_owned()].as_slice(), 0),
+        "and once it is unmasked the next look starts it and the resume is finished"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_stop_that_stopped_no_timer_has_its_resume_ask_no_start() {
     let state = scratch("start-none");
     let mut here = machine();
@@ -117,7 +165,7 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
     // asked to start and to show the timers.
     type Staged = fn(&mut Machine);
     type Came = (&'static str, &'static [&'static str], (usize, usize));
-    let rows: [(&str, Staged, Came); 5] = [
+    let rows: [(&str, Staged, Came); 6] = [
         (
             "start-running-already",
             |here| {
@@ -135,6 +183,11 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
                 here.timers.push("cadence-day.timer".to_owned());
             },
             (UNSTARTED, &["pain-hear.timer stopped"], (2, 1)),
+        ),
+        (
+            "start-masked-rest-refused",
+            |here| here.masked.push("cadence-day.timer"),
+            (UNSTARTED, &[EVERY], (2, 1)),
         ),
         (
             "start-show-refused",
@@ -166,8 +219,9 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
                 asked
             ),
             "{name}: a timer that runs already or is gone has nothing left to start; \
-             one systemd says nothing of is still left; and where it won't say of any, \
-             or gave the start no answer and so isn't asked, every one is"
+             one systemd says nothing of is still left; where the start of the rest is \
+             refused a masked one is left with them; and where it won't say of any, or \
+             gave the start no answer and so isn't asked, every one is"
         );
         let _ = fs::remove_dir_all(&state);
     }

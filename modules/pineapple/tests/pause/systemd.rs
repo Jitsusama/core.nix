@@ -22,39 +22,59 @@ pub(super) fn asked_of(words: &[&str], timer: &str) -> bool {
         })
 }
 
-/// Each unit as `systemctl show` says it, its keys in an order other
-/// than the one asked, which nothing promises. A timer the machine says
+/// Each unit as `systemctl show` says it: the keys `asked` names, as
+/// `--property=` and a list, in an order other than the one asked,
+/// which nothing promises, and none it wasn't asked. A timer the machine says
 /// is gone isn't active though a list just named it, and systemd knows
-/// no such unit, as it knows none of work that ended; a unit is frozen
-/// as systemd says, whatever its cgroup is. One the machine leaves
-/// unshown is left out, which the real one was never seen to do.
-pub(super) fn show(here: &Machine, names: &[&str]) -> String {
+/// no such unit, as it knows none of work that ended; one it says is
+/// masked systemd knows and hasn't loaded, as the real one says of a
+/// masked unit; a unit is frozen as systemd says, whatever its cgroup
+/// is. One the machine leaves unshown is left out, which the real one
+/// was never seen to do.
+pub(super) fn show(here: &Machine, asked: &str, names: &[&str]) -> String {
+    let keys: Vec<&str> = asked
+        .strip_prefix("--property=")
+        .map(|keys| keys.split(',').collect())
+        .unwrap_or_default();
     names
         .iter()
         .filter(|name| !here.unshown.contains(name))
         .map(|name| {
             let unit = here.units.iter().find(|unit| unit.id == *name);
             let gone = here.gone.contains(name);
-            let timed = here.timers.iter().any(|timer| timer == name) && !gone;
+            let masked = here.masked.contains(name);
+            let timed = here.timers.iter().any(|timer| timer == name) && !gone && !masked;
             let is_timer = Path::new(name)
                 .extension()
                 .is_some_and(|kind| kind == "timer");
             let known = unit.is_some() || (is_timer && !gone);
-            format!(
-                "Slice={}\nLoadState={}\nId={name}\nActiveState={}\nFreezerState={}\n",
-                unit.map_or("", |unit| unit.slice),
-                if known { "loaded" } else { "not-found" },
-                if unit.is_some() || timed {
-                    "active"
-                } else {
-                    "inactive"
-                },
-                if unit.is_some_and(|unit| unit.says_frozen) {
-                    "frozen"
-                } else {
-                    "running"
-                },
-            )
+            let load = match (masked, known) {
+                (true, _) => "masked",
+                (false, true) => "loaded",
+                (false, false) => "not-found",
+            };
+            let active = if unit.is_some() || timed {
+                "active"
+            } else {
+                "inactive"
+            };
+            let freezer = if unit.is_some_and(|unit| unit.says_frozen) {
+                "frozen"
+            } else {
+                "running"
+            };
+            [
+                ("Slice", unit.map_or("", |unit| unit.slice)),
+                ("LoadState", load),
+                ("Id", *name),
+                ("ActiveState", active),
+                ("FreezerState", freezer),
+            ]
+            .iter()
+            .filter(|(key, _)| keys.contains(key))
+            .map(|(key, value)| format!("{key}={value}\n"))
+            .collect::<Vec<_>>()
+            .concat()
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -79,8 +99,15 @@ pub(super) fn stop(here: &mut Machine, words: &[&str]) -> Result<String, String>
 
 /// Starts the timers `names` as one job, as systemd does several: one
 /// the machine says is gone, as one a switch took away, fails the start
-/// of them all, and none is started.
+/// of them all, and none is started. One the machine says is masked
+/// fails it so too, which the one transaction systemctl 262 was read to
+/// make of several would, though that wasn't tried on the real one.
 pub(super) fn start(here: &mut Machine, names: &[&str]) -> Result<String, String> {
+    if let Some(name) = names.iter().find(|name| here.masked.contains(name)) {
+        return Err(format!(
+            "Failed to enqueue jobs: Unit {name} is masked. (exit status: 1)"
+        ));
+    }
     if let Some(name) = names.iter().find(|name| here.gone.contains(name)) {
         return Err(format!(
             "Failed to enqueue jobs: Unit {name} not found. (exit status: 5)"

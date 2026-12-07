@@ -183,12 +183,15 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
 
 /// Starts `timers`, and answers those left to start with why where
 /// systemd refused. systemd starts several as one job, as it stops them,
-/// which a name it no longer knows fails for them all: one whose unit a
-/// switch took away has nothing left to start, so it isn't a failure,
-/// and nor is one that runs already. The rest are asked started once
-/// more without those, and why is what that came to. A timer systemd
-/// says nothing of is still left, and where it won't say of any, or
-/// gave the start no answer and so isn't asked, every one is.
+/// which one it can't start fails for them all. One whose unit a switch
+/// took away has nothing left to start, so it isn't a failure, and nor
+/// is one that runs already; one systemd knows but hasn't loaded, as one
+/// masked since, is left, and why is what the start of them all said.
+/// The rest are asked started once more without any of those, and where
+/// that fails they are all left and why is what it came to. A timer
+/// systemd says nothing of is asked with the rest and left where they
+/// are, and where it won't say of any, or gave the start no answer and
+/// so isn't asked, every one is.
 pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     if timers.is_empty() {
         return None;
@@ -200,19 +203,22 @@ pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec
     let Ok(now) = show(plan, runs, timers) else {
         return Some((timers.to_vec(), why));
     };
+    let said = |timer: &String| now.iter().find(|unit| unit.id == *timer);
     let done = |timer: &String| {
-        now.iter()
-            .any(|unit| unit.id == *timer && (unit.load == "not-found" || unit.active == "active"))
+        said(timer).is_some_and(|unit| unit.load == "not-found" || unit.active == "active")
     };
     let left: Vec<String> = timers.iter().filter(|one| !done(one)).cloned().collect();
-    if left.is_empty() {
-        return None;
+    let (unable, able): (Vec<String>, Vec<String>) = left
+        .iter()
+        .cloned()
+        .partition(|one| said(one).is_some_and(|unit| unit.load != "loaded"));
+    if able.is_empty() || able.len() == timers.len() {
+        return (!left.is_empty()).then_some((left, why));
     }
-    if left.len() == timers.len() {
-        return Some((left, why));
+    match runs.run(&plan.systemctl, &user(&["start"], &able)) {
+        Ok(_) => (!unable.is_empty()).then_some((unable, why)),
+        Err(why) => Some((left, why)),
     }
-    let why = runs.run(&plan.systemctl, &user(&["start"], &left)).err()?;
-    Some((left, why))
 }
 
 /// Whether `name` is `pattern`, where each `*` stands for any run of

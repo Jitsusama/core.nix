@@ -67,6 +67,8 @@ struct Machine {
     units: Vec<Unit>,
     /// Timers systemd no longer knows, as ones a switch took away.
     gone: Vec<&'static str>,
+    /// Timers systemd knows and won't start, as ones masked since.
+    masked: Vec<&'static str>,
     /// Units systemd says nothing of when asked to show them.
     unshown: Vec<&'static str>,
     /// Units systemd can't freeze or thaw, though they run.
@@ -164,7 +166,7 @@ impl Runs for Machine {
                 .map(|unit| format!("{} loaded active running", unit.id))
                 .collect::<Vec<_>>()
                 .join("\n"),
-            ["--user", "show", _, "--", names @ ..] => systemd::show(self, names),
+            ["--user", "show", asked, "--", names @ ..] => systemd::show(self, asked, names),
             ["--user", "stop", names @ ..] => systemd::stop(self, names)?,
             ["--user", "start", "--", names @ ..] => systemd::start(self, names)?,
             ["--user", verb @ ("freeze" | "thaw"), "--", names @ ..] => {
