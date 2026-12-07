@@ -1014,4 +1014,60 @@ commit 'test(src): pin that it is plain'
 expect 0 long-parent long-parent-stand-in "0 red first, 1 pin that passed before." \
   "a file built for tests alone is read so where a long file declares it"
 
+# Pins of 7 December 2026, for shapes a council found no case held.
+# A stand-in is one where a file of its folder's name declares it,
+# where it is declared `pub(crate)`, and where it is a folder's
+# `mod.rs`, as the tree's own are:
+git checkout -q -b carry-base main
+printf '%s\n' '#[cfg(test)]' 'mod stand_in;' > src/carry.rs
+mkdir src/carry
+echo 'pub fn fake() {}' > src/carry/stand_in.rs
+commit 'feat(carry): a folder under a file of its name'
+git checkout -q -b carry-stand-in carry-base
+echo 'pub fn fake() { let _ = 1; }' > src/carry/stand_in.rs
+commit 'test(carry): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 carry-base carry-stand-in "0 red first, 1 pin that passed before." \
+  "a stand-in a file of its folder's name declares is a test's whole"
+git checkout -q -b open-base main
+printf '%s\n' '#[cfg(test)]' 'pub(crate) mod stand_in;' 'mod real;' > src/link/mod.rs
+commit 'refactor(link): the stand-in is the crate'"'"'s'
+git checkout -q -b open-stand-in open-base
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 open-base open-stand-in "0 red first, 1 pin that passed before." \
+  "as is one declared for the crate"
+git checkout -q -b folder-base main
+mkdir src/link/stand_in
+git mv src/link/stand_in.rs src/link/stand_in/mod.rs
+commit 'refactor(link): the stand-in is a folder'
+git checkout -q -b folder-stand-in folder-base
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in/mod.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 folder-base folder-stand-in "0 red first, 1 pin that passed before." \
+  "and one that is its folder's own file"
+# A file Rust names for the compiler to read stands where the string
+# is on the line under the name, and where a module is pointed at it:
+git checkout -q -b next-line main
+echo 'words' > NEXT.md
+printf '%s\n' 'const NEXT: &str = include_str!(' '    "../NEXT.md"' ');' >> src/tests.rs
+commit 'test(src): read the next words'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main next-line "touches NEXT.md, which isn't a test's alone" \
+  "a file Rust names on the line under the name sets every pin aside"
+git checkout -q -b pointed-at main
+echo 'fn kit() {}' > kit.inc
+printf '%s\n' '#[path = "../kit.inc"]' 'mod kit;' >> src/tests.rs
+commit 'test(src): a kit from beside the crate'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main pointed-at "touches kit.inc, which isn't a test's alone" \
+  "as does one a module is pointed at"
+
 exit "${failed}"
