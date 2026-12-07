@@ -3995,11 +3995,14 @@ for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
 memory, reads from there, and writes once two seconds have passed,
 at the next look of any of its links, which each look once a
-second; sooner with any other change, and as it stops. A node that
+second; sooner with any other change, as a link ends, and as it
+stops. A look waits for no ledger another holds, and leaves that
+one to the next look. A node that
 dies between loses what a worker says again only once its link is
 made again, and the record of a copy sent it; another process
-reads them once written, and where one wrote the ledger meanwhile
-they are dropped, which the log says. A write that fails is tried
+reads them once written, and where one wrote the ledger or took it
+away meanwhile they are dropped, which the log says. A write that
+fails is tried
 again and fails no reader.
 `mycelium unshare QEST-...` stops a share at once, with no node restart:
 it takes the ledger away, and each file a machine asks is judged as it
