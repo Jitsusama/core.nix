@@ -12515,6 +12515,31 @@ run has ended: a seat whose quit then fails stays marked until its
 program next ends. `MYCELIUM_PARKED` is told as before, for a
 program that may write there. A node from before this answers it
 `{"Err": "not an ask of the worker socket: ..."}`.
+`{"StartedOwn": {}}` asks who started the hold its asker runs in,
+found as `EndOwn` finds it and naming none, so a session tells an
+agent's start from another's by nothing it was handed as it
+started, which its starter chose. It is answered from the newest
+start this node's `starts.jsonl` keeps as that hold on this machine,
+one it let go ahead: `{"Ok": {"StartedOwn": {"held": "<id>", "by":
+{"cell": "<address>"}, "at": <milliseconds>, "relayed_from":
+"<machine>"}}}`, with `at` as the book keeps it and `relayed_from`
+only where another machine's node relayed the start here. `by` names
+the cell an agent's start counted toward, by a claim that proves
+nothing, and is `"unknown"` of every other: a hold the book keeps no
+start of, which has no `at` either, an agent's start no session
+claimed, and any the book keeps as the person's, relayed or asked
+here. The book's word for the person is what a node read of its
+asker's process where nothing said otherwise, enough to count a
+start by and too little to tell a session the person asked it, and
+a relayed start doesn't yet carry who asked it. So no answer says
+the person yet, and a reader takes anything it doesn't know there as
+it takes `"unknown"`. It is answered `{"Err": "why"}` where the
+process runs in no hold here or in more than one, or can't be told
+from one that took its number. It may open a connection, which it
+then ends, or be asked on the one that holds a presence, which goes
+on after. It writes nothing and the node's log says nothing of it:
+no command asks it yet. A node from before this answers it `{"Err":
+"not an ask of the worker socket: ..."}`.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:

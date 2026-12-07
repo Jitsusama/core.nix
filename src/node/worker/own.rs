@@ -2,13 +2,14 @@
 //! node finds by the kernel's word for the asking process and never by
 //! anything the session says: name it, so its presence says which hold
 //! it is, end it, name the program it starts with next, take that
-//! naming back, and mark it parked.
+//! naming back, mark it parked, and read who started it.
 
 use std::path::Path;
 
 use rustix::fs::{Mode, OFlags};
+use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::Shared;
+use super::super::{Shared, write};
 use super::{Asked, Processes, Reply, Said, reads};
 use crate::declared::Kind;
 use crate::store::Store;
@@ -429,6 +430,75 @@ pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> 
     }
     said!("{id}, held here, was marked parked by the worker's session in it");
     Ok(Said::Parked)
+}
+
+/// Who started a hold, as its node's book of starts keeps it
+/// ([`started`]).
+#[derive(Debug, serde::Serialize)]
+pub(super) struct Started {
+    /// The hold its asker runs in.
+    held: String,
+    /// Who asked its start.
+    by: Starter,
+    /// When it was asked, in milliseconds since the epoch: none where
+    /// the book holds no start of it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    at: Option<i64>,
+    /// The machine whose node relayed it here, where one did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    relayed_from: Option<String>,
+}
+
+/// Who asked a start, as far as this node may say.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Starter {
+    /// A session of this cell, by its address: the one the book counted
+    /// the start toward, by a claim that proves nothing.
+    Cell(String),
+    /// Nobody this node may name.
+    Unknown,
+}
+
+/// What a connection that asks who started its own hold is answered:
+/// the newest start this node's book keeps of the hold the process
+/// `client` runs in on this machine, while it is still the one that
+/// connected ([`asker_hold`]). A session reads it to tell an agent's
+/// start from another's, so nothing it is handed as it starts, which
+/// its starter chose, is asked. An agent's start names the cell the
+/// book counted it toward. Every other is unknown: one the book holds
+/// none of, an agent's no session claimed, and any it keeps as the
+/// person's, relayed or asked here. The book's word for the person is
+/// what a node read of its asker's process, taken where nothing said
+/// otherwise: enough to count a start by, too little to tell a session
+/// the person asked it, which only a node on a machine of the person's
+/// own may say, on proof (the desk's ruling of 7 December); and the node
+/// that relays a start doesn't yet say who asked it in words this one
+/// keeps. It writes nothing, and the log says nothing of a read.
+pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
+    let held = asker_hold(&shared.held, client, &shared.processes)?;
+    let kept = shared.starts.started(&held, &shared.machine);
+    let by = kept
+        .as_ref()
+        .filter(|one| matches!(one.by, crate::wire::By::Agent(_)))
+        .and_then(|one| one.started_by.clone())
+        .map_or(Starter::Unknown, Starter::Cell);
+    Ok(Said::StartedOwn(Started {
+        held,
+        by,
+        at: kept.as_ref().map(|one| one.at),
+        relayed_from: kept.and_then(|one| one.relayed_from),
+    }))
+}
+
+/// Answers `writing`, a connection whose first and only ask is who
+/// started its own hold, what [`started`] says of `client`.
+pub(super) async fn tell_started<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    mut writing: OwnedWriteHalf,
+) {
+    let _ = write(&mut writing, &started(shared, client)).await;
 }
 
 /// What a connection that asks an end of its own hold is

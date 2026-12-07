@@ -1194,6 +1194,17 @@ impl Starts {
             .and_then(|one| one.relayed_from.clone())
     }
 
+    /// The newest start the book keeps as `held` landed on `here`, where
+    /// it let that start go ahead: none for one refused or one that
+    /// landed elsewhere, as [`Starts::relayed_from`] reads none.
+    #[must_use]
+    pub fn started(&self, held: &str, here: &str) -> Option<Kept> {
+        self.lock()
+            .newest_on(here, held)
+            .filter(|one| one.refused.is_none())
+            .cloned()
+    }
+
     /// The strictest fence the book says an agent's start let go ahead on
     /// `here` ran `session` in: one that reopened, resumed or carried it,
     /// or one whose hold a session of that id on `here` among `sessions`

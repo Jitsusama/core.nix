@@ -1,16 +1,21 @@
 //! A hold marked parked through the worker socket, by the session that
 //! runs in it: the node writes the mark, in a folder of holds that is
-//! its alone, for the hold the kernel shows its asker below.
+//! its alone, for the hold the kernel shows its asker below. And who
+//! started that hold, as its node's book of starts says, asked by
+//! that session and answered of the same hold.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
+use super::super::super::Shared;
 use super::super::Holdings;
 use super::asker::{asked, present};
 use super::leases::refuses;
 use super::reads::{client_with, room, room_below, started};
+use crate::node::starts::Kept;
+use crate::store::memory::Memory;
 
 /// What a refusal says of a process that isn't the one that connected.
 const TAKEN: &str = "can't be told from one that took its number since";
@@ -120,4 +125,136 @@ async fn a_process_that_took_an_askers_number_marks_no_hold_parked() {
         "another process holds the presence by then: {refused}"
     );
     assert!(!mark.exists(), "and the hold isn't marked");
+}
+
+/// When the starts below were asked, in milliseconds since the epoch.
+const AT: i64 = 1_795_000_000_000;
+
+/// Keeps `line` in `room`'s book as a start that went ahead on
+/// `machine`, held there as `held`.
+fn booked(room: &Shared<Memory>, line: Value, machine: &str, held: &str) {
+    let kept: Kept = serde_json::from_value(line).expect("a start as the book keeps it");
+    let admitted = room.starts.admit(kept).expect("it may start");
+    let landed = Ok((machine.to_owned(), held.to_owned()));
+    room.starts.keep(admitted, landed, 0);
+}
+
+/// What `room` answers a connection that asks who started its hold.
+async fn told(room: &Shared<Memory>) -> Value {
+    let client = client_with(room, &Holdings::default());
+    asked(client, json!({"StartedOwn": {}})).await.1
+}
+
+// A harness cell's ask, 7 December: a room's session can't open its
+// node's own socket, and what it is told as it starts is its starter's
+// to say, so it had nobody to ask who started the hold it runs in. The
+// node answers from its book, of the hold the kernel shows.
+#[tokio::test]
+async fn a_rooms_seat_is_told_which_cell_its_nodes_book_says_started_its_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), None);
+    let unknown = json!({"Ok": {"StartedOwn": {"held": "5e551011", "by": "unknown"}}});
+    assert_eq!(told(&room).await, unknown, "the book holds no start of it");
+
+    // A start another machine holds under its id says nothing of it,
+    // nor does one this machine holds under another id.
+    let by_osprey = json!({"at": AT, "by": {"Agent": "strict"}, "started_by": "OSPREY"});
+    booked(&room, by_osprey.clone(), "tern", "5e551011");
+    booked(&room, by_osprey.clone(), "skiff", "b0b0d1ce");
+    assert_eq!(told(&room).await, unknown, "neither is its own start");
+
+    // A cell's sprout here: the cell the book counted it toward.
+    let mut sprout = by_osprey;
+    sprout["sprouted_from"] = json!("b0b0d1ce");
+    booked(&room, sprout, "skiff", "5e551011");
+    let by_cell = |cell: &str, at: i64| {
+        json!({"Ok": {"StartedOwn": {
+            "held": "5e551011",
+            "by": {"cell": cell},
+            "at": at,
+        }}})
+    };
+    assert_eq!(told(&room).await, by_cell("OSPREY", AT), "as the book says");
+
+    // The newest start under its id is the one it runs in, and one
+    // relayed here says the machine that relayed it.
+    let relayed = json!({
+        "at": AT + 5,
+        "by": {"Agent": "fence"},
+        "started_by": "HERON1",
+        "relayed_from": "kestrel",
+    });
+    booked(&room, relayed, "skiff", "5e551011");
+    let mut by_heron = by_cell("HERON1", AT + 5);
+    by_heron["Ok"]["StartedOwn"]["relayed_from"] = json!("kestrel");
+    assert_eq!(told(&room).await, by_heron, "the newest, and its relay");
+
+    // Asked on the connection that holds its presence, which goes on.
+    let seat = present(&room, &Holdings::default(), "01c3").await;
+    let (seat, after) = asked(seat, json!({"StartedOwn": {"held": "b0b0d1ce"}})).await;
+    assert_eq!(after, by_heron, "its own hold's, whatever the ask says");
+    let (_, tidies) = asked(seat, json!({"Tidies": {}})).await;
+    assert!(tidies["Ok"]["Tidies"].is_object(), "and goes on: {tidies}");
+}
+
+// The desk's ruling, 7 December: only a node on a machine of the
+// person's own judges that the person asked, and a room's node
+// never says it of an ask made on itself. A relaying node doesn't yet
+// say who asked it in words this node may believe, so a start the book
+// keeps as the person's is answered as unknown, relayed or not, and so
+// is an agent's that no cell's session claimed.
+#[tokio::test]
+async fn a_rooms_node_says_of_no_start_that_the_person_asked_it() {
+    let persons = json!({"at": AT, "by": "Person", "started_by": null});
+    let mut relayed = persons.clone();
+    relayed["relayed_from"] = json!("kestrel");
+    let mut claimed = relayed.clone();
+    claimed["started_by"] = json!("OSPREY");
+    let unclaimed = json!({"at": AT, "by": {"Agent": "strict"}, "started_by": null});
+    for (line, from) in [
+        (persons, None),
+        (relayed, Some("kestrel")),
+        (claimed, Some("kestrel")),
+        (unclaimed, None),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), None);
+        booked(&room, line.clone(), "skiff", "5e551011");
+        let mut unknown = json!({"Ok": {"StartedOwn": {
+            "held": "5e551011",
+            "by": "unknown",
+            "at": AT,
+        }}});
+        if let Some(from) = from {
+            unknown["Ok"]["StartedOwn"]["relayed_from"] = json!(from);
+        }
+        assert_eq!(told(&room).await, unknown, "of {line}");
+    }
+}
+
+// The hold is the one the kernel shows the asker below, while it is
+// still the process that connected: one below none is told of none,
+// and one that took the asker's number is told nothing of its hold.
+#[tokio::test]
+async fn a_process_in_no_hold_or_another_by_then_is_told_of_no_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let nowhere = room_below(dir.path(), None, None);
+    let refused = told(&nowhere).await;
+    assert!(
+        refuses(&refused, "this process runs in no hold here"),
+        "below no hold: {refused}"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), None);
+    let client = client_with(&room, &Holdings::default());
+    // The node has read who connected once its task waits on a line,
+    // which one yield runs it to on this runtime's one thread.
+    tokio::task::yield_now().await;
+    started(dir.path(), 501);
+    let (_, refused) = asked(client, json!({"StartedOwn": {}})).await;
+    assert!(
+        refuses(&refused, TAKEN),
+        "another process by then: {refused}"
+    );
 }
