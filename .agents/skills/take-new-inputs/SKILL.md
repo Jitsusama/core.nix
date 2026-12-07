@@ -84,6 +84,14 @@ judgement, which is why this is a skill and not a script.
      workaround, and its comment with it. A patch nixpkgs now carries
      itself is dropped, and a patch that no longer applies is rebased on
      the new source.
+   - The patch naming the waits of the shell's Qt
+     (`qtdeclarative-qml-compiled-after-what-it-imports.patch`) fails
+     Qt's configure on every target it names that the new Qt lacks, all
+     in one run. Cut those names first, then build
+     `qt-compiles-qml-after-what-it-imports`, which prints the lines to
+     add for the waits the new Qt lacks. Once
+     `qt-as-it-comes-is-refused-for-its-waits` fails because Qt passed,
+     Qt orders its own compiles and the patch and both checks go.
    - Breaks are independent of each other more often than not: a
      terminal's patch, a test's stand-in module, a unit's new name. Give
      each a tree and a builder of its own and run them side by side,
