@@ -13,8 +13,10 @@ use tokio::sync::mpsc;
 
 use super::super::super::tests::{P4242, alone_with, listed_as};
 use super::super::sprout::tests::beside::skiff_beside_rooms;
+use super::super::sprout::tests::named::{declares_a_worker, maker_said, says, says_made_by};
 use super::super::tests::{Client, presence, worker_within};
 use super::*;
+use crate::facts::Attended;
 use crate::store::memory::Memory;
 use crate::wire::Ran;
 
@@ -234,6 +236,45 @@ async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
         !room.runs.journal.exists(),
         "nor placed: the record of runs keeps none"
     );
+}
+
+// KP0L6A, 7 December 2026 (3808df17): a room names the room beside it
+// for a lane on that room's own word of which machine made it, and
+// the room named lets a run only where its maker said the asking room
+// was given the quest. So a run asked on that word was counted toward
+// its hold's four and answered as running, then refused a hop away.
+// A run follows the other two words alone: one a room's own word of
+// its maker would name is refused here, in one line, before anything
+// is counted or placed, and the maker's word names it as before.
+#[tokio::test]
+async fn a_run_names_no_room_on_that_rooms_own_word_of_its_maker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    declares_a_worker(&room);
+    let tern = room.asks.running_as("tern", vec![Ran::Exited(0)]);
+    says(&room, "tern", Attended::ByAPerson);
+    says_made_by(&room, "tern", &json!("kestrel"));
+    assert_eq!(
+        refused(&room, on("tern")).await,
+        "\"tern\" is no room beside skiff that a run here may name, since its node says a \
+         person works there, and what the machine that made this one said of those beside \
+         it names it under no quest this machine is served or reaches, and its node's \
+         word of which machine made it begins a lane there and lets no run, so 5e551011 \
+         runs nothing there: no such room is in reach",
+    );
+    assert!(asked_of(&tern).is_empty(), "tern is asked no run");
+    assert!(
+        !room.runs.journal.exists(),
+        "nor placed: the record of runs keeps none"
+    );
+    maker_said(dir.path(), "tern", "given");
+    let mut asking = asks(&room, on("tern"));
+    assert_eq!(
+        asking.next().await,
+        Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
+        "the word of the machine that made skiff names it for a run"
+    );
+    assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
 }
 
 // KP0L6A fa3b38f7: the quest is the one the node's own listing of the
