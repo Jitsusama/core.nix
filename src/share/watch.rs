@@ -742,6 +742,25 @@ mod tests {
     }
 
     #[test]
+    fn a_watch_with_no_watcher_walks_each_folder_there_at_every_look() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        fs::create_dir_all(scratch.join(QUEST).join("notes")).expect("made");
+        let mut watch = Watch::watched_by(scratch, records, |_| {
+            Err(notify::Error::generic("no watcher to be had"))
+        });
+        let both = shared(&["notes", "not-yet"]);
+        assert_eq!(watch.to_walk(QUEST, &both), both, "each is walked at first");
+        for look in 0..3 {
+            assert_eq!(
+                watch.to_walk(QUEST, &both),
+                BTreeSet::from([named("notes")]),
+                "look {look}: the one there is walked, unwatched, and the other not again"
+            );
+        }
+    }
+
+    #[test]
     fn a_folder_is_walked_when_named_and_then_only_once_it_changes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         for folder in ["notes", "bench"] {

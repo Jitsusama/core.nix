@@ -24409,6 +24409,93 @@ mod tests {
         }
     }
 
+    // A named folder made a clone once its files were entered holds no
+    // file that crosses any longer: the look that next walks it finds
+    // each file the ledger held under it gone, and enters it so.
+    #[test]
+    fn a_folder_made_a_clone_has_the_files_it_held_found_gone_as_it_is_next_walked() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let scratch = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:notes.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        put(&scratch, "notes/plan.md", "a plan\n");
+        share(&kestrel, QUEST);
+        kestrel.places.name_scratch(QUEST, "notes").expect("named");
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+        let held = || {
+            let ledger = kestrel.places.ledgers().look(QUEST).expect("looked at");
+            let entry = ledger.files.get("scratch/notes/plan.md");
+            entry.and_then(|entry| entry.hash.clone())
+        };
+        assert!(
+            held().is_some(),
+            "the file is entered while the folder is plain"
+        );
+
+        put(&scratch, "notes/.git/config", origin);
+        put(&scratch, "notes/.git/HEAD", "ref: refs/heads/main\n");
+        let more = scratch.join("notes/more.md");
+        fs::write(&more, "more\n").expect("written");
+        assert!(
+            near.watch.wait_for(&more, HEARD_WITHIN),
+            "the watcher hears the folder change"
+        );
+        let says = near.look().expect("looks");
+        assert_eq!(
+            held(),
+            None,
+            "the look that walks the folder, now a clone, enters the file gone: {says:?}"
+        );
+    }
+
+    // A folder that is a clone is in every look's walk. A plain folder
+    // named beside it, one holding a clone below its top too, is
+    // scanned all the same once it is heard to change.
+    #[test]
+    fn a_folder_named_beside_a_clone_folder_has_what_changes_in_it_said() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let scratch = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:crash.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        for clone in ["crash", "notes/ttc"] {
+            put(&scratch, &format!("{clone}/.git/config"), origin);
+            put(
+                &scratch,
+                &format!("{clone}/.git/HEAD"),
+                "ref: refs/heads/main\n",
+            );
+        }
+        share(&kestrel, QUEST);
+        for folder in ["crash", "notes"] {
+            kestrel.places.name_scratch(QUEST, folder).expect("named");
+        }
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+
+        let plan = scratch.join("notes/plan.md");
+        fs::write(&plan, "a plan\n").expect("written");
+        assert!(
+            near.watch.wait_for(&plan, HEARD_WITHIN),
+            "the watcher hears the plain folder change"
+        );
+        let says = near.look().expect("looks");
+        let said = says.iter().any(|say| match say {
+            Say::Holds { quest, files } => {
+                quest == QUEST && files.contains_key("scratch/notes/plan.md")
+            }
+            _ => false,
+        });
+        assert!(
+            said,
+            "the file made beside the clone folder is said: {says:?}"
+        );
+    }
+
     #[test]
     fn a_file_crosses_with_who_may_read_it() {
         use std::os::unix::fs::PermissionsExt;
