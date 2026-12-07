@@ -722,7 +722,12 @@ the seat owed longest first, one count whoever sent the lines, since
 it can't say which link a line came by as it lands, where a link
 counts for each far machine. A wake past the count is owed, not
 dropped: the journal says once how many wait, and each is woken as
-the count allows, with no new line. A seat woken reads as parked
+the count allows, with no new line. The count bounds how fast
+seats start on a room, so a start of its node begins no new one:
+when each seat of the last minute was woken is kept in `woken`
+beside the holds, one line of times in milliseconds, and a node
+started within a minute of a wake counts it as its own. A seat
+woken reads as parked
 until its holder starts it, so for 5 minutes, or until its hold's
 record says it started or the node keeps a new park of it, a further
 line for it is settled with no second wake. A look that can't list
@@ -750,10 +755,14 @@ owed a seat from when the seat is first read, not from when the
 line landed. Where more than 256 wait so, the first to reach this
 room are let go, and the journal says so once, with how many went
 then. A line that landed while the node ran reached it when it
-landed, by the node's own clock, and one read from the store when
-its id says it was sent, or at that read if it says later: so no
-stamp a sender chose holds a line here past one that landed after
-it, and one long on its way is as new as any that lands beside it.
+landed, by the node's own clock. One its store held as the node
+started reached it when its id says it was sent, and before both
+the node's listing of that store and every line the node saw
+land, however long the read took and whatever the id says. One
+its watch lost, found when it next reads its store whole, reached
+it as that read listed the store. So no stamp a sender chose holds
+a line here past one that landed after it, and one long on its way
+is as new as any that lands beside it.
 Past those 5 minutes each is a line as any other, owed from when
 it landed, so a seat that presents later is read as having run on
 it. In those 5 minutes a line yet to be judged holds the floor

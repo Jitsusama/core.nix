@@ -234,7 +234,12 @@ async fn a_node_started_again_judges_no_line_sent_long_before_the_one_before_las
 // the oldest line a seat is still owed, so the node after it judges
 // that line again; and nothing holds it back for good. A line never
 // settled holds it an hour and no longer, and a session read as
-// ended is owed nothing, so its lines hold it not at all.
+// ended is owed nothing, so its lines hold it not at all. The hour
+// is the bound once a node's first minutes are past (council
+// 000089, F13): within them a line owed holds the floor where the
+// node before left it, however far back, which `stopped.rs` holds.
+// This node's first look is where it starts from, so here the hour
+// bounds it from the first.
 #[tokio::test(start_paused = true)]
 async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_seats_not_at_all() {
     let room = tempfile::tempdir().expect("a temporary folder");

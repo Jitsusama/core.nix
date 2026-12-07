@@ -70,6 +70,7 @@
 //! by a whole reading's word and a short one's sessions would read
 //! a seat left out as gone, and drop what it is owed.
 
+mod read;
 mod record;
 mod seat;
 mod wakes;
@@ -146,7 +147,8 @@ const AHEAD_MOST: i64 = 60_000;
 
 /// The furthest back a line still owed holds the floor, in
 /// milliseconds, so one that is never settled holds it for an hour
-/// and no longer.
+/// and no longer once a node's first minutes are past
+/// ([`Kept::floor`]).
 const HELD_BACK_MOST: i64 = 3_600_000;
 
 /// A line that landed here and may give a seat a turn, yet to be
@@ -158,13 +160,16 @@ pub(in crate::node) struct Landed {
     /// landed where it says no time.
     sent: i64,
     /// When this room could first have held it, in milliseconds by
-    /// this node's own clock: when it landed here, or, for one read
-    /// from the store, when its id says it was sent where that is
-    /// before the read, since the store took it while no node
-    /// looked. Which line goes over [`PENDING_MOST`] is chosen by
-    /// this and never by `sent` alone, a stamp its sender chose: one
-    /// stamped ahead is no newer here than the moment it landed, and
-    /// one long on its way is as new as any that lands beside it.
+    /// this node's own clock: when it landed here; for one the
+    /// store held as this node started, when its id says it was
+    /// sent, and before both the listing of that store and every
+    /// line this node saw land, since the store took it while no
+    /// node looked; and for one its watch lost, when the read that
+    /// found it listed the store ([`Shared::rouse_read`]). Which
+    /// line goes over [`PENDING_MOST`] is chosen by this and never
+    /// by `sent` alone, a stamp its sender chose: one stamped ahead
+    /// is no newer here than the moment it landed, and one long on
+    /// its way is as new as any that lands beside it.
     reached: i64,
     /// The addresses it went to, lower case.
     to: Vec<String>,
@@ -267,8 +272,10 @@ struct Kept {
     /// Each session's lines that give it a turn and that nothing has
     /// shown it took.
     owed: HashMap<String, Owing>,
-    /// When each seat woken in the last minute was.
-    woke: VecDeque<Instant>,
+    /// When each seat woken in the last minute was, and by this
+    /// machine's clock in milliseconds, as it is kept beside the
+    /// holds: those the node before woke open it ([`Self::record`]).
+    woke: VecDeque<(Instant, i64)>,
     /// Each session woken that may still be waiting to start.
     woken: HashMap<String, Woken>,
     /// What is kept beside the holds, read once from its file.
@@ -325,8 +332,23 @@ fn now_ms() -> i64 {
 }
 
 impl Kept {
+    /// What is kept beside the holds in `held`, read once. Each
+    /// seat the node before woke within [`COUNTED_FOR`] counts
+    /// against this node's minute from when it was woken: the count
+    /// bounds how fast seats start on a room, which a start of its
+    /// node must not reset.
     fn record(&mut self, held: &Path) -> &mut Record {
-        (self.record).get_or_insert_with(|| Record::read(held, now_ms()))
+        let woke = &mut self.woke;
+        (self.record).get_or_insert_with(|| {
+            let (wall, now) = (now_ms(), Instant::now());
+            let record = Record::read(held, wall, COUNTED_FOR);
+            for at in record.woke.iter().rev() {
+                let ago = u64::try_from(wall.saturating_sub(*at)).unwrap_or(0);
+                let then = now.checked_sub(Duration::from_millis(ago));
+                woke.push_front((then.unwrap_or(now), *at));
+            }
+            record
+        })
     }
 
     /// Owes `session` the `line`: the newest [`OWED_MOST`] are kept,
@@ -390,12 +412,13 @@ impl Kept {
 
     /// Whether one more seat may be woken at `now`, counted if so.
     fn allows(&mut self, now: Instant) -> bool {
-        while (self.woke.front()).is_some_and(|woke| now.duration_since(*woke) >= COUNTED_FOR) {
+        let spent = |woke: &(Instant, i64)| now.duration_since(woke.0) >= COUNTED_FOR;
+        while self.woke.front().is_some_and(spent) {
             self.woke.pop_front();
         }
         let allowed = self.woke.len() < WAKES_A_MINUTE;
         if allowed {
-            self.woke.push_back(now);
+            self.woke.push_back((now, now_ms()));
         }
         allowed
     }
@@ -477,63 +500,6 @@ impl<S: Store> Shared<S> {
             held(&self.rousing.landed).push(landed);
             self.look_apart();
         }
-    }
-
-    /// Takes `landed`, the lines the node read among those its
-    /// store holds, away from its own thread. As it starts, only
-    /// those sent no more than [`SENT_BEFORE`] before the floor,
-    /// since the node before judged every older one that had landed,
-    /// and no more than [`AHEAD_MOST`] after now, since one stamped
-    /// further ahead would pass that floor at every start for good.
-    /// Where no node before left a floor, none of the first it reads
-    /// is taken: a store holds every line its room ever took, and
-    /// nothing says which of them a node of a build before this one
-    /// settled. Read again after its watch lost some, each is one
-    /// that landed while this node ran and no node judged, so all
-    /// are taken, whenever they were sent. Each reached this room
-    /// when it was sent, as far as this node can say, and no later
-    /// than this read ([`Landed::reached`]).
-    pub(in crate::node) fn rouse_read(&self, mut landed: Vec<Landed>) {
-        if !self.starts_apart {
-            return;
-        }
-        let now = now_ms();
-        for line in &mut landed {
-            line.reached = line.sent.min(now);
-        }
-        {
-            let mut kept = held(&self.rousing.kept);
-            if !std::mem::replace(&mut kept.read, true) {
-                // No seat that ran across this node's start can
-                // have presented before now: no client is taken
-                // until these lines are read.
-                kept.early_until = Some(Instant::now() + READ_FOR);
-                let from = kept.record(&self.held).floor;
-                kept.started_from = Some(from);
-                let record = kept.record(&self.held);
-                let since = record.floor.saturating_sub(SENT_BEFORE);
-                let (first, read) = (std::mem::take(&mut record.first), landed.len());
-                landed.retain(|line| !first && line.sent >= since);
-                if first && read > 0 {
-                    said!(
-                        "no node before this one left what it settled beside its holds, so \
-                         this one wakes no seat for the {read} lines its store held as it \
-                         started"
-                    );
-                }
-                let sent = landed.len();
-                landed.retain(|line| line.sent <= now.saturating_add(AHEAD_MOST));
-                if landed.len() < sent {
-                    said!(
-                        "{} lines the store held as this node started say they were sent \
-                         more than a minute after now, so it wakes no seat for them",
-                        sent - landed.len()
-                    );
-                }
-            }
-            held(&self.rousing.landed).extend(landed);
-        }
-        self.look_apart();
     }
 
     /// Takes it that the node now keeps a park of `session` whose
@@ -759,7 +725,10 @@ impl<S: Store> Shared<S> {
     /// ([`Kept::floor`]).
     fn keep_settled(&self, kept: &mut Kept, early: bool) {
         let floor = kept.floor(&self.held, now_ms(), early);
-        match kept.record(&self.held).keep(&self.held, floor) {
+        let woke = kept.woke.iter().map(|woke| woke.1).collect();
+        let record = kept.record(&self.held);
+        record.count(woke);
+        match record.keep(&self.held, floor) {
             Ok(()) => kept.told.unkept = false,
             Err(error) => {
                 if !std::mem::replace(&mut kept.told.unkept, true) {
