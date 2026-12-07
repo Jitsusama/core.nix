@@ -8,10 +8,11 @@
 # minutes of each other, and main counted 10753 against its 10750.
 #
 # A line is a check's name. Only checks that read the tree's text, or
-# no more of the flake than its checks' names as the last here does,
-# belong, since ready builds them on the machine it is asked on, each
-# time it is asked: one that builds a package of the tree's or evaluates
-# a machine waits for the net, which runs after the merge. Those that run
+# no more of the flake than its checks' names, as
+# every-check-weighed-at-the-merge-exists does, belong, since ready
+# builds them on the machine it is asked on, each time it is asked: one
+# that builds a package of the tree's or evaluates a machine waits for
+# the net, which runs after the merge. Those that run
 # code-health build it first where the store lacks it. A check a merge
 # no longer has is passed over there, so one is renamed or dropped in
 # the change that takes its line from here, and a check of this folder

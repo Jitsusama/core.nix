@@ -11,7 +11,8 @@
 //! They are built on the machine `ready` is asked on, by the checkout's
 //! own flake at that commit: a builder elsewhere couldn't fetch a commit
 //! nothing has pushed. The list holds only checks that read the tree's
-//! text, so each builds in seconds, and one already built at the same
+//! text, or the names of the flake's checks, so each builds in seconds,
+//! and one already built at the same
 //! tree on this machine builds nothing. On 7 December the five took
 //! under three seconds at a commit nix hadn't read, the evaluation
 //! holding 270 MB, from a clone and from a linked tree alike; where the
@@ -23,11 +24,14 @@
 //! passed over, so a change that renames or drops one can land with the
 //! program main builds. Every other way the build fails refuses the
 //! head, and the refusal's last line says what to do on its own, since
-//! lock-follows keeps only that line. Main is then built too: where it
-//! fails as well the fault isn't the head's alone, and the line says so
-//! rather than sending each writer behind a red main to mend it, after
-//! what main's build said. A build stopped at its limit isn't followed
-//! by one at main, which would wait as long and say nothing of the head.
+//! lock-follows keeps only that line. Where the build ended by itself
+//! main is then built too: where it fails as well the fault isn't the
+//! head's alone, and the line says so rather than sending each writer
+//! behind a red main to mend it, after what main's build said. A build
+//! stopped at its limit, ended by a signal or never begun says nothing
+//! of the checks: it isn't followed by one at main, which would end
+//! the same way, and a main whose own build ends so is said as unknown,
+//! not as failing them.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -61,6 +65,10 @@ const WITHIN: &str = "900";
 /// How `timeout` ends when it stopped what it ran, and when it had to
 /// kill it ten seconds on.
 const STOPPED: [i32; 2] = [124, 137];
+
+/// How `timeout` ends when nix never ran: it failed itself, or found
+/// nix and couldn't run it, or found none.
+const UNRUN: [i32; 3] = [125, 126, 127];
 
 /// The checks built at the merge.
 fn checks() -> Vec<&'static str> {
@@ -135,6 +143,8 @@ enum Ended {
     Itself,
     /// Stopped at its limit.
     Stopped,
+    /// Ended by a signal, as a kill of ready's own group ends it.
+    Killed,
     /// Never begun: its program didn't run.
     Unrun,
 }
@@ -153,7 +163,7 @@ fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(),
         // what was the machine's fault.
         let mains = match unbuilt.ended {
             Ended::Itself => build(main, &checks()).err(),
-            Ended::Stopped | Ended::Unrun => None,
+            Ended::Stopped | Ended::Killed | Ended::Unrun => None,
         };
         let (what, mend) = if lands == commit {
             (short(commit).to_owned(), "mend it")
@@ -201,8 +211,14 @@ fn way_out(ended: Ended, mains: Option<Ended>, mend: &str, main: &str) -> String
          ask again once it builds"
     );
     match (ended, mains) {
+        // Nothing says whether the machine was slow or a check at
+        // this head never ends, so the line sends its reader to both.
         (Ended::Stopped, _) => ": the build was stopped at its limit, so nothing is known of \
-                                the checks; ask again once the machine has room for it"
+                                the checks; ask again, and where it is stopped again look in \
+                                what it said for a check that doesn't end at this head"
+            .to_owned(),
+        (Ended::Killed, _) => ": the build was ended by a signal, so nothing is known of the \
+                               checks; ask again"
             .to_owned(),
         (Ended::Unrun, _) => ": nix didn't run here, so nothing is known of the checks; ask \
                               again once it does"
@@ -366,14 +382,14 @@ fn failed(ran: &Output, said: &str) -> Unbuilt {
         })
         .collect();
     let last = lines[lines.len().saturating_sub(SAID)..].join("\n");
-    let code = ran.status.code();
-    let (ended, how) = if code.is_some_and(|code| STOPPED.contains(&code)) {
-        (
+    let (ended, how) = match ran.status.code() {
+        Some(code) if STOPPED.contains(&code) => (
             Ended::Stopped,
             format!("stopped, not done within {WITHIN} seconds"),
-        )
-    } else {
-        (Ended::Itself, ran.status.to_string())
+        ),
+        Some(code) if UNRUN.contains(&code) => (Ended::Unrun, ran.status.to_string()),
+        Some(_) => (Ended::Itself, ran.status.to_string()),
+        None => (Ended::Killed, ran.status.to_string()),
     };
     Unbuilt {
         said: format!("{how}, saying:\n{last}"),
