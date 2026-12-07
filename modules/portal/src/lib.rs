@@ -1,7 +1,8 @@
 //! The portal: one terminal window into the mycelium. It shows one cell's
 //! own terminal the full width and height, with one line under it saying
-//! which cell this is, how it stands and how many cells need Joel
-//! anywhere, and nothing ever beside the cell (Joel, 2026-12-05: "one
+//! how many cells need Joel anywhere and, once he takes the keys from the
+//! cell, which cell this is and how it stands, and nothing ever beside
+//! the cell (Joel, 2026-12-05: "one
 //! window, one TUI"; "terminals cannot have left bars").
 //!
 //! - `cells`: the node's cells, which one a name means, and what joins it.
