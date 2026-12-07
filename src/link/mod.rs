@@ -19491,6 +19491,38 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_link_that_left_no_refusal_unsaid_says_nothing_of_them_as_it_ends() {
+        // A stub that waits behind its machine's own word has nothing
+        // wrong with it, however often it is said: it is no refusal
+        // left unsaid.
+        let skiff = Memory::default();
+        skiff
+            .put_presence("tern01", "tern", &json!({"session": "tern01"}))
+            .expect("tern's own word is kept");
+        let (skiff_end, far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let waits = || stub_of_terns("tern01");
+        let said = opens_saying(
+            "kestrel",
+            vec![waits(), waits(), waits(), present("kest01")],
+        );
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+
+        far_writing.shutdown().await.expect("shut");
+        drop((far_writing, far_reading));
+        let _ended = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("skiff's end ends");
+        assert_eq!(
+            said_times("link ended having said"),
+            0,
+            "nothing went unsaid, so nothing is said of it: {:?}",
+            crate::lines::said()
+        );
+    }
+
     // Held back behind tern's own word, kestrel's stub of tern's session
     // is the one way left to it once tern's word is let go: it lands
     // then, and nothing was said of its wait.
