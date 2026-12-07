@@ -13380,6 +13380,53 @@ mod tests {
         );
     }
 
+    // An ask and an answer are said for someone who waits with a time
+    // to give up at, and the sixteen are counted in whatever is heard
+    // ahead, presence most of all: behind a hundred sessions' words an
+    // answer waited out a share, an act on the disk, for each sixteen
+    // of them, as starts' answers did on 2026-11-26 behind every share.
+    // The share whose turn came waits for one such that hearing ahead
+    // reaches, and is heard as soon as that one was.
+    #[tokio::test]
+    async fn a_share_whose_turn_came_waits_for_an_answer_in_view() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let said = [wanting("one")].into_iter().chain((0..20).map(ended_at));
+        let said = said.chain([Frame::Taken { ask: 7 }]);
+        for frame in said.chain((20..40).map(ended_at)) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 42, false).await;
+        assert_eq!(
+            heard[20],
+            Frame::Taken { ask: 7 },
+            "the answer keeps its place among what is heard ahead: {heard:?}"
+        );
+        assert_eq!(
+            turns,
+            [21],
+            "the share is heard as soon as the answer was: {heard:?}"
+        );
+    }
+
+    // An end may say asks and answers without end, and a share waits
+    // that out no more than it does a stream of presence: only for as
+    // many as are looked through at once, past its sixteen.
+    #[tokio::test]
+    async fn a_share_waits_out_no_more_answers_than_are_looked_through_at_once() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let most = HEARD_AHEAD_MOST + FRAMES_LOOKED_THROUGH;
+        let answers = (0_u64..).map(|ask| Frame::Taken { ask });
+        for frame in [wanting("one")].into_iter().chain(answers.take(most + 8)) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, _) = turns_of_the_passed(&mut frames, most + 9, false).await;
+        assert_eq!(
+            turns,
+            [most],
+            "the share waits for the answers in view when its turn came, and no more"
+        );
+    }
+
     /// A run for `quest`, as a node says an agent's across a link.
     fn run_for(ask: u64, quest: Option<&str>) -> Frame {
         let mut run: Run = serde_json::from_value(json!({
