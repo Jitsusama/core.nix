@@ -71,7 +71,8 @@ points() {
 
 rode refuses "name the heads" "a train of nothing isn't made" make
 rode refuses "no verb" "a verb the train doesn't know is refused" leave
-rode refuses "full id" "a short id is refused, so only what was reviewed rides" \
+rode refuses "full id; name the head's sha whole" \
+  "a short id is refused, so only the commit its writer named rides" \
   make "${again:0:12}"
 rode refuses "full id" "a branch's name is refused the same" make rebased
 
@@ -86,7 +87,7 @@ git push -q origin HEAD:main
 base=$(git rev-parse HEAD)
 
 # Each rider is a branch of its own off main, touching a file of its own,
-# as two reviewed changes would.
+# as two writers' changes would.
 rider() {
   git checkout -q -b "$1" "${base}"
   echo "$1" > "$1"

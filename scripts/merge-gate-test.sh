@@ -36,9 +36,9 @@ echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${head}"
 expect merges "${head}" "a Mac built it" "a Mac's build is said"
 
-# A merge waits only for the checks that run no test; the tests in a
-# debug build and the release builds with theirs are left for main, and
-# named so they aren't forgotten.
+# A merge waits for every check but the tests in a debug build and the
+# release builds with theirs, which are left for main, and named so they
+# aren't forgotten.
 left=$(printf ' checks.x86_64-linux.%s' "${left_for_main[@]}")
 left=${left# }
 code=0
@@ -89,6 +89,11 @@ for check in "${left_for_main[@]}"; do
   gate_flag=--after expect refuses "${first}" \
     "passed at ${first:0:12}: checks.x86_64-linux.${check}. Build" \
     "main lacking ${check} alone, which is left for it, isn't to be taken, naming it and no other"
+  said=$(bash "${gate}" --after "${first}" 2>&1) || true
+  if [[ ${said} != *"/${first} checks.x86_64-linux.${check}" ]]; then
+    echo "FAIL main lacking ${check} alone is told to build that check and no other: ${said}" >&2
+    failed=1
+  fi
 done
 pass_as_main "${first}" mycelium-passes-clippy
 gate_flag=--after expect refuses "${first}" "checks.x86_64-linux.mycelium-passes-clippy. Build" \
