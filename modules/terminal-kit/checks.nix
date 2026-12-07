@@ -16,7 +16,8 @@ onLinux {
   # word is refused with the line put right, a failure reads in three
   # parts and exits with its code, an answer, a stream's line and a
   # failure asked for as JSON are written with each character the kit
-  # keeps from a terminal as its escape, a panic is a bug, and a local time
+  # keeps from a terminal as its escape, a tag character is kept from one
+  # but where it spells a flag, a panic is a bug, and a local time
   # is read and written back as Eastern time's clocks say it, summer's hour
   # included, in a run of the tests again under its zone.
   terminal-kit-gives-every-command-one-shape = pkgs.callPackage ./package.nix { };

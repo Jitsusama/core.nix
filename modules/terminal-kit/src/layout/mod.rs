@@ -14,17 +14,10 @@ use crate::ink::Pen;
 
 mod words;
 
-pub(crate) use words::unseen;
+pub(crate) use words::{Held, holds_unseen, seen};
 pub use words::{
     cut, drawn, hanging, hung, json_escaped, one_line, paragraph, shortened, spaced, typed, wrapped,
 };
-
-/// Whether `words` hold anything the kit keeps from the terminal, so a
-/// layout copies only the rare table, list or row that has to be held
-/// to one line, and leaves every other as it was given.
-fn holds_unseen(words: &str) -> bool {
-    words.chars().any(unseen)
-}
 
 /// How a run of items is joined on one line.
 pub const ITEMS: &str = " \u{b7} ";

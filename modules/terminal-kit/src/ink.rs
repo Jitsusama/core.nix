@@ -500,10 +500,11 @@ impl Pen {
 /// each colour a pen inks them in, `ESC [`, the codes `inked` allows and
 /// `m`, which moves nothing and can't end a link.
 fn inked_on_one_line(words: &str) -> Cow<'_, str> {
-    if !words.chars().any(crate::layout::unseen) {
+    if !crate::layout::holds_unseen(words) {
         return Cow::Borrowed(words);
     }
     let mut held = String::with_capacity(words.len());
+    let mut kit = crate::layout::Held::default();
     let mut rest = words;
     while let Some(c) = rest.chars().next() {
         let colour = rest.strip_prefix("\u{1b}[").and_then(|after| {
@@ -518,12 +519,13 @@ fn inked_on_one_line(words: &str) -> Cow<'_, str> {
             rest = &rest[colour..];
             continue;
         }
-        if !crate::layout::unseen(c) {
+        let after = &rest[c.len_utf8()..];
+        if !kit.keeps(c, after) {
             held.push(c);
         } else if matches!(c, '\n' | '\t' | '\u{2028}' | '\u{2029}') {
             held.push(' ');
         }
-        rest = &rest[c.len_utf8()..];
+        rest = after;
     }
     Cow::Owned(held)
 }

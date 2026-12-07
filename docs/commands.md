@@ -777,7 +777,12 @@ without a rebuild:
   stays (the soft hyphen, the joiners, variation selectors and a flag's
   tags), so a command that finds things by name folds those away before
   comparing, as eero does; look-alike letters from other scripts, and
-  one letter spelled two ways, aren't folded. The kit's layout, its wait
+  one letter spelled two ways, aren't folded. A tag character
+  (U+E0020 to U+E007F) stays only where it spells a flag: in a run
+  straight after the waving flag that the tag ending one closes. A run
+  anywhere else draws nothing and spells words all the same, which
+  whatever reads the terminal's text would be handed, so it goes, and
+  in JSON it's written as its escape. The kit's layout, its wait
   and a title hold the words they're given to one line besides, a line
   break drawn as a space: a table's cell, a list's row, a fact and its label, a
   paragraph, words hung after a mark, a failure's every part, a link and

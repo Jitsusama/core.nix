@@ -109,7 +109,7 @@ pub fn one_line(words: &str) -> Cow<'_, str> {
     kept(words, |c| (c == '\n' || parts(c)).then_some(' '))
 }
 
-/// Whether the kit keeps `c` from the terminal: a control character, a
+/// Whether the kit keeps `c` from the terminal wherever it stands: a control character, a
 /// Unicode line or paragraph separator, or a mark that sets, embeds,
 /// overrides or isolates a run of text's direction, the implicit ones
 /// (left-to-right, right-to-left and Arabic letter marks) among them, or
@@ -120,10 +120,11 @@ pub fn one_line(words: &str) -> Cow<'_, str> {
 /// alone, the interlinear marks, shorthand and music formatting, and the
 /// language tag with the unassigned rest of its block. Those would hide
 /// a difference between two names drawn alike. The soft hyphen, the
-/// joiners and fillers that shape a script, variation selectors and the
-/// tags that spell a flag stay, since an emoji or a word is drawn wrong
-/// without them; a command that compares names folds those away itself.
-pub(crate) fn unseen(c: char) -> bool {
+/// joiners and fillers that shape a script and variation selectors
+/// stay, since an emoji or a word is drawn wrong without them; a command
+/// that compares names folds those away itself. A tag character is kept
+/// or not by where it stands, which `Held` tells.
+fn unseen(c: char) -> bool {
     c.is_control()
         || matches!(
             c,
@@ -150,16 +151,85 @@ pub(crate) fn unseen(c: char) -> bool {
         )
 }
 
-/// Words with each character `unseen` keeps given to `instead`, which
-/// draws it as another character or drops it.
+/// The waving flag, which the tag characters straight after it spell a
+/// region onto: the one place Unicode has them draw anything.
+const FLAG: char = '\u{1f3f4}';
+
+/// How many tag characters at the start of `after`, the words straight
+/// after a flag, spell it: a run of them (U+E0020 to U+E007E) and the
+/// one that ends it (U+E007F). None where the run is empty, never ends
+/// or is parted, since those draw as the flag alone and hide the rest.
+fn spelled(after: &str) -> usize {
+    let mut run = 0;
+    for c in after.chars() {
+        match c {
+            '\u{e007f}' if run > 0 => return run + 1,
+            '\u{e0020}'..='\u{e007e}' => run += 1,
+            _ => return 0,
+        }
+    }
+    0
+}
+
+/// What the kit keeps from the terminal as words are walked a character
+/// at a time: each one `unseen` names, and each tag character but those
+/// that spell a flag. Tags draw nothing and spell ASCII, so a run of
+/// them in a name hides words that whatever reads the terminal's text,
+/// or the string a parser gives, is still handed (HBZALA, 2026-12-07).
+#[derive(Default)]
+pub(crate) struct Held {
+    /// How many of the characters to come are a flag's own tags.
+    flag: usize,
+}
+
+impl Held {
+    /// Whether `c` is kept from the terminal, where `after` is what
+    /// follows it. Asked of each character in turn; a caller may pass
+    /// over what it writes itself, as a pen's colour, between two asks,
+    /// which parts a flag from its tags as it would on the terminal.
+    pub(crate) fn keeps(&mut self, c: char, after: &str) -> bool {
+        if self.flag > 0 {
+            self.flag -= 1;
+            return false;
+        }
+        if c == FLAG {
+            self.flag = spelled(after);
+        }
+        unseen(c) || matches!(c, '\u{e0020}'..='\u{e007f}')
+    }
+}
+
+/// Each character of `words`, and whether the kit keeps it from the
+/// terminal.
+fn walked(words: &str) -> impl Iterator<Item = (char, bool)> + '_ {
+    let mut held = Held::default();
+    words
+        .char_indices()
+        .map(move |(at, c)| (c, held.keeps(c, &words[at + c.len_utf8()..])))
+}
+
+/// Whether `words` hold anything the kit keeps from the terminal, so a
+/// layout copies only the rare table, list or row that has to be held
+/// to one line, and leaves every other as it was given.
+pub(crate) fn holds_unseen(words: &str) -> bool {
+    walked(words).any(|(_, held)| held)
+}
+
+/// Words with everything the kit keeps from the terminal dropped, for
+/// a line that isn't drawn, as one a shell's completion reads.
+pub(crate) fn seen(words: &str) -> Cow<'_, str> {
+    kept(words, |_| None)
+}
+
+/// Words with each character the kit keeps from the terminal given to
+/// `instead`, which draws it as another character or drops it.
 fn kept(words: &str, instead: impl Fn(char) -> Option<char>) -> Cow<'_, str> {
-    if !words.chars().any(unseen) {
+    if !holds_unseen(words) {
         return Cow::Borrowed(words);
     }
     Cow::Owned(
-        words
-            .chars()
-            .filter_map(|c| if unseen(c) { instead(c) } else { Some(c) })
+        walked(words)
+            .filter_map(|(c, held)| if held { instead(c) } else { Some(c) })
             .collect(),
     )
 }
@@ -173,14 +243,14 @@ fn kept(words: &str, instead: impl Fn(char) -> Option<char>) -> Cow<'_, str> {
 /// is spaces and line breaks, which are left, as is all of ASCII but
 /// DEL, so it's for JSON a writer has already escaped and nothing else.
 pub fn json_escaped(written: &str) -> Cow<'_, str> {
-    let escaped = |c: char| c == '\u{7f}' || (!c.is_ascii() && unseen(c));
-    if !written.chars().any(escaped) {
+    let escaped = |(c, held): (char, bool)| c == '\u{7f}' || (!c.is_ascii() && held);
+    if !walked(written).any(escaped) {
         return Cow::Borrowed(written);
     }
     let mut out = String::with_capacity(written.len() + 16);
     let mut units = [0u16; 2];
-    for c in written.chars() {
-        if escaped(c) {
+    for (c, held) in walked(written) {
+        if escaped((c, held)) {
             for unit in c.encode_utf16(&mut units) {
                 // Writing to a String can't fail.
                 let _ = write!(out, "\\u{unit:04x}");

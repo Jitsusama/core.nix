@@ -450,12 +450,93 @@ fn every_mark_that_reorders_text_is_kept_from_the_terminal() {
         "a b c d",
         "a character that parts words ran them together"
     );
-    let shaping = "\u{ad}\u{200c}\u{200d}\u{fe0f}\u{e0067}\u{e007f}\u{1160}\u{180b}";
+    let shaping = "\u{ad}\u{200c}\u{200d}\u{fe0f}\u{1f3f4}\u{e0067}\u{e007f}\u{1160}\u{180b}";
     assert_eq!(
         drawn(shaping),
         shaping,
         "a character that shapes was dropped"
     );
+}
+
+#[test]
+fn a_tag_character_reaches_a_terminal_only_where_it_spells_a_flag() {
+    let tags = |words: &str| {
+        let tag = |c: &char| ('\u{e0020}'..='\u{e007f}').contains(c);
+        words.chars().filter(tag).count()
+    };
+    // Scotland's: the waving flag, the tags that spell gbsct and the one
+    // that ends them.
+    let scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+    // The first and the last a flag's run may hold.
+    let ends = "\u{1f3f4}\u{e0020}\u{e007e}\u{e007f}";
+    for flag in [scotland, ends] {
+        let named = format!("{flag} den {flag}");
+        assert_eq!(drawn(&named), named, "a flag lost its tags");
+        assert_eq!(one_line(&named), named, "a flag lost its tags");
+        let written = serde_json::to_string(&named).unwrap_or_default();
+        assert!(
+            matches!(json_escaped(&written), Cow::Borrowed(_)),
+            "a flag's tags were escaped in JSON"
+        );
+    }
+    // Tags spell words that nothing draws, "ignore" here, which what
+    // reads a terminal's text or a parser's string would still be given.
+    let hidden = "\u{e0069}\u{e0067}\u{e006e}\u{e006f}\u{e0072}\u{e0065}";
+    let cases = [
+        // After a letter, with the tag that ends a run and without.
+        (format!("den{hidden}"), "den".to_owned()),
+        (format!("den{hidden}\u{e007f}"), "den".to_owned()),
+        // After a flag that has ended.
+        (
+            format!("{scotland}{hidden}\u{e007f} den"),
+            format!("{scotland} den"),
+        ),
+        // After a flag whose run never ends, or ends before it began.
+        (format!("\u{1f3f4}{hidden} den"), "\u{1f3f4} den".to_owned()),
+        (
+            "\u{1f3f4}\u{e007f}\u{e0067}\u{e007f} den".to_owned(),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        // In a run that a letter or a dropped character parts.
+        (
+            "\u{1f3f4}\u{e0067}a\u{e0062}\u{e007f}".to_owned(),
+            "\u{1f3f4}a".to_owned(),
+        ),
+        (
+            "\u{1f3f4}\u{e0067}\u{200b}\u{e0062}\u{e007f}".to_owned(),
+            "\u{1f3f4}".to_owned(),
+        ),
+        // Each end of the block alone, and a second flag's run after a
+        // first that spelled nothing.
+        (
+            "a\u{e0020}b\u{e007e}c\u{e007f}d".to_owned(),
+            "abcd".to_owned(),
+        ),
+        (
+            format!("\u{1f3f4}\u{e0067}{scotland}"),
+            format!("\u{1f3f4}{scotland}"),
+        ),
+    ];
+    for (words, shown) in cases {
+        assert_eq!(drawn(&words), shown, "{words:?} drew a tag no flag spells");
+        assert_eq!(
+            one_line(&words),
+            shown,
+            "{words:?} drew a tag no flag spells"
+        );
+        let written = serde_json::to_string(&words).unwrap_or_default();
+        let escaped = json_escaped(&written);
+        assert_eq!(
+            tags(&escaped),
+            tags(&shown),
+            "{words:?} kept a tag no flag spells in JSON: {escaped}"
+        );
+        assert_eq!(
+            serde_json::from_str::<String>(&escaped).ok(),
+            Some(words),
+            "the words read back from JSON as something else"
+        );
+    }
 }
 
 #[test]
