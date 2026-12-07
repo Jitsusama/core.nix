@@ -521,10 +521,11 @@ fn marked_home(readme: fs::File) -> Result<bool, Missing> {
 /// Whether a README holding `readme` on this machine's disk says the
 /// mark that keeps its quest's documents home, read as [`marked_home`]
 /// reads one opened and as far in, but for what can't be known: a
-/// README that holds nothing, is cut short or is no text says no
-/// mark, though an answer keeps its quest home. For the share, which
-/// takes from a worker no README that would leave this machine's
-/// without a mark it says ([`readme_says_home`]).
+/// README that holds nothing, is no text or is cut short before any
+/// mark says none, though an answer keeps its quest home; one cut
+/// short after its mark says it. For the share, which takes from a
+/// worker no README that would leave this machine's without a mark
+/// it says ([`readme_says_home`]).
 pub(crate) fn text_says_home(readme: &[u8]) -> bool {
     let most = usize::try_from(README_READ).unwrap_or(usize::MAX);
     mark_in(&readme[..readme.len().min(most)]) == Some(true)
@@ -532,7 +533,9 @@ pub(crate) fn text_says_home(readme: &[u8]) -> bool {
 
 /// Whether the README of the quest `quest` in `store` says the mark
 /// ([`text_says_home`]), opened as an answer opens it ([`opened`]):
-/// one that isn't there, is a link or can't be read says none.
+/// one that isn't there or is a link says none, and one in a store
+/// that can't be read now is taken to say it, as an answer keeps
+/// its quest home.
 pub(crate) fn readme_says_home(store: &Path, quest: &str) -> bool {
     let said = || -> Result<bool, Missing> {
         let mut front = Vec::new();
@@ -540,7 +543,8 @@ pub(crate) fn readme_says_home(store: &Path, quest: &str) -> bool {
         readme.take(README_READ).read_to_end(&mut front)?;
         Ok(text_says_home(&front))
     };
-    forage::is_quest_id(quest) && said().unwrap_or(false)
+    let said = said().unwrap_or_else(|missing| matches!(missing, Missing::Store(_)));
+    forage::is_quest_id(quest) && said
 }
 
 /// Whether the quest `quest` in `store` keeps its documents home, for
@@ -669,7 +673,9 @@ fn keeps_home(readme: &[u8]) -> bool {
 
 /// Whether a README of which `readme` is the beginning says a word
 /// for `documents` in its front matter, as [`keeps_home`] reads one,
-/// or none where what it would have said can't be known.
+/// or none where what it would have said can't be known. A front
+/// matter that doesn't close within what was read says the mark
+/// where a line read says it, and nothing known where none does.
 fn mark_in(readme: &[u8]) -> Option<bool> {
     if readme.contains(&0) {
         return None;
@@ -684,12 +690,13 @@ fn mark_in(readme: &[u8]) -> Option<bool> {
         return lines.peek().is_some().then_some(false);
     }
     let rest: Vec<&str> = lines.collect();
-    let closes = rest.iter().position(|line| line.trim_end() == "---")?;
-    let front = &rest[..closes];
-    Some(front.iter().enumerate().any(|(at, line)| {
+    let closes = rest.iter().position(|line| line.trim_end() == "---");
+    let front = &rest[..closes.unwrap_or(rest.len())];
+    let said = front.iter().enumerate().any(|(at, line)| {
         let after = front[at + 1..].iter().find(|line| !line.trim().is_empty());
         marks(line, after.copied())
-    }))
+    });
+    (said || closes.is_some()).then_some(said)
 }
 
 /// Whether `line` of a front matter says a word for `documents`, the

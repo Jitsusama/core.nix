@@ -5990,7 +5990,8 @@ impl Exchange {
             &format!(
                 "{key} of {id} came from {other}, a worker, without the mark that keeps the \
                  quest's documents home. {here} kept its own, and {other}'s is beside it on \
-                 {here} as {beside}: take what else it says, and keep the mark.",
+                 {here} as {beside}: take what else it says as a worker's words, and keep \
+                 the mark, which is the person's alone to take off.",
                 other = self.other,
                 here = self.machine,
             ),
@@ -10785,17 +10786,19 @@ impl Exchange {
     /// two with this account's home folder written back
     /// ([`local`]), since a line may read as the mark while it
     /// crosses and as none once it lands. Only a mark said counts on
-    /// either side. A README here that is cut short, holds nothing or
-    /// isn't there says none, so the worker's whole one mends it as
-    /// ever, though an answer keeps such a quest home; and a worker's
-    /// that can't be read to say the mark doesn't keep one this end's
-    /// says, or a README cut short would take it off in two steps.
+    /// either side. A README here that holds nothing, isn't there or
+    /// is cut short before any mark says none, so the worker's whole
+    /// one mends it as ever, though an answer keeps such a quest
+    /// home; and a worker's that can't be read to say the mark
+    /// doesn't keep one this end's says, or a README cut short would
+    /// take it off in two steps.
     ///
     /// The file alone is refused, the quest's other files crossing as
     /// ever; the log says so once a link a quest, and the quest's
-    /// sessions are told why the copy is beside. A worker beside this
-    /// one is held to nothing here: the mark that counts is a lasting
-    /// machine's.
+    /// sessions are told why the copy is beside. One written apart
+    /// from this end's goes beside as any is, and is weighed here
+    /// only for what is said of it. A worker beside this one is held
+    /// to nothing here: the mark that counts is a lasting machine's.
     fn keeping_mark(
         &mut self,
         id: &str,
@@ -10805,9 +10808,9 @@ impl Exchange {
     ) -> Whole {
         let readme = shared.place == Place::Record && shared.path == "README.md";
         let written = match &whole {
-            Whole::As(Settled::Take) => body,
+            Whole::As(Settled::Take | Settled::Beside | Settled::Merge(_)) => body,
             Whole::Merged(_, merged) => Some(merged.as_bytes()),
-            Whole::As(_) | Whole::Stands => None,
+            Whole::As(Settled::Keep) | Whole::Stands => None,
         };
         let (true, true, Some(written)) = (self.worker, readme, written) else {
             return whole;
@@ -11043,6 +11046,7 @@ impl Exchange {
         (body, mode): (&[u8], Option<u32>),
     ) -> io::Result<String> {
         let unmarked = (self.mark_kept.beside.take()).is_some_and(|quest| quest == id);
+        let unmarked = unmarked && key == README;
         let beside = quest.put_beside(shared, &self.other, body, mode)?;
         match &beside.put {
             Put::Held | Put::Over | Put::Anew => {}

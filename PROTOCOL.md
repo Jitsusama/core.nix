@@ -4864,13 +4864,16 @@ stands on the disk, and in the worker's or the merge as it would land
 there, the home folder it crosses marked with written back, since a
 line may read as the mark while it crosses and as none once it
 lands. One said another way is a mark kept. Only a mark said counts,
-on either side: a README here that is cut short, holds nothing or
-isn't there says none, so a worker's whole one mends it as ever,
-though an answer keeps such a quest home; and a worker's that can't
-be read to say the mark keeps none, or one cut short would take the
-mark off in two steps. The quest's other files cross as ever, the
-node's log says it once a link a quest, and the quest's sessions are
-told why the copy is beside and to keep the mark. A worker may lay
+on either side: a README here that holds nothing, isn't there or is
+cut short before any mark says none, so a worker's whole one mends
+it as ever, though an answer keeps such a quest home; one cut short
+after its mark says it; and a worker's that can't be read to say the
+mark keeps none, or one cut short would take the mark off in two
+steps. A store that can't be read now is taken to say the mark. The
+quest's other files cross as ever, the node's log says it once a
+link a quest, and the quest's sessions are told why the copy is
+beside, one written apart from this machine's too, and to keep the
+mark, which is the person's alone to take off. A worker may lay
 the mark, and a worker beside this one is held to nothing here: the
 mark that counts is a lasting machine's.
 Where a file isn't merged and
