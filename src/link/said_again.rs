@@ -179,4 +179,32 @@ mod tests {
             "the one unsaid is said as the link ends, the once: {said:?}"
         );
     }
+
+    // Round council-20261207T062327401-000067 (F40, F44, F52, F58):
+    // nothing held the clock's count to its time, so one said at
+    // every keep passed every test.
+    #[test]
+    fn a_count_is_said_by_the_clock_at_its_time_and_not_a_moment_before() {
+        let (mut lately, start) = (SaidAgain::default(), Instant::now());
+        assert_eq!(lately.owed(start + SAID_EVERY), None, "none went unsaid");
+        assert_eq!(lately.said("tern", line(), start), Some(line()));
+        assert_eq!(lately.owed(start + SAID_EVERY), None, "one said whole");
+        assert_eq!(lately.said("tern", line(), start), None);
+        let before = start + SAID_EVERY - std::time::Duration::from_nanos(1);
+        assert_eq!(lately.owed(before), None, "a moment before");
+        let owed = lately.owed(start + SAID_EVERY);
+        assert!(
+            owed.as_ref()
+                .is_some_and(|said| said.starts_with("tern said back 1 more of what it was told")),
+            "at the time, the one: {owed:?}"
+        );
+        assert_eq!(
+            lately.owed(start + SAID_EVERY + SAID_EVERY),
+            None,
+            "said once"
+        );
+        // The clock having said the count, the next is said whole.
+        let next = lately.said("tern", line(), start + SAID_EVERY);
+        assert_eq!(next, Some(line()));
+    }
 }
