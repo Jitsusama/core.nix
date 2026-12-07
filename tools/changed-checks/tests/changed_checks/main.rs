@@ -17,6 +17,7 @@ mod keeping;
 mod lending;
 mod obtaining;
 mod pinning;
+mod probing;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -50,7 +51,10 @@ fn starting() -> MutexGuard<'static, ()> {
 /// `flake.lock` is `lock.<commit>`, once a test writes it. The commit a
 /// clean tree is holds what the tree does: the change to it is `diff`
 /// too, a folder is in it where the tree has one, and its lock is the
-/// tree's. Each change asked for is kept in `diffs`, from and to.
+/// tree's. Each change asked for is kept in `diffs`, from and to. Asked
+/// with `ls-tree -d` whether a commit holds a folder, it names the
+/// folder or says nothing, and once a test writes `probe-fails` it
+/// fails to say, as for a commit it doesn't have.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -72,7 +76,17 @@ case "$1" in
         esac ;;
       ls-files) ;;
       ls-tree)
-        if [ -e "$STAND_IN/quarantine.json" ]; then
+        if [ "$4" = -d ]; then
+          if [ -e "$STAND_IN/probe-fails" ]; then
+            echo "fatal: not a valid object name $5" >&2; exit 128
+          fi
+          held=no
+          case "$5" in
+            fedcba9876543210fedc) if [ -d "$STAND_IN/repo/$7" ]; then held=yes; fi ;;
+            *) if grep -qxF "$7" "$STAND_IN/based" 2>/dev/null; then held=yes; fi ;;
+          esac
+          if [ "$held" = yes ]; then printf '040000 tree 0000\t%s\n' "$7"; fi
+        elif [ -e "$STAND_IN/quarantine.json" ]; then
           printf 'tools/merge-net/quarantine.json\0'
         fi ;;
       rev-parse)
@@ -85,13 +99,6 @@ case "$1" in
         if [ -n "$7" ] && [ "$7" != fedcba9876543210fedc ]; then
           cat "$STAND_IN/diff.between" 2>/dev/null
         else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
-      cat-file)
-        case "$5" in
-          fedcba9876543210fedc:*) [ -d "$STAND_IN/repo/${5#*:}" ] ;;
-          *) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
-        esac || {
-          echo "fatal: path '${5#*:}' exists on disk, but not in '${5%%:*}'" >&2; exit 128
-        } ;;
       show)
         case "$4" in
           fedcba9876543210fedc:flake.lock)
@@ -126,8 +133,7 @@ esac
 /// leaves `tree-began` and waits for the base to fail, the base's first
 /// is killed once a second is under way, leaving `base-failed`, and that
 /// second goes on a second and a half more. Each chunk begun is kept in
-/// `chunks`, a line naming its side. Its git says a folder a commit
-/// lacks on its standard error, as git does. Once a test
+/// `chunks`, a line naming its side. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
