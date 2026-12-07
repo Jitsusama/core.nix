@@ -321,6 +321,47 @@ mod tests {
     }
 
     #[test]
+    fn a_find_whose_answer_is_coming_is_asked_again_at_its_own_pace_until_its_time_is_up() {
+        let began = Instant::now();
+        let answer = found(&stand_in::qs("found-reading"), "tada").expect("the stand-in answers");
+        let took = began.elapsed();
+        assert!(
+            matches!(&answer, Answer::Shown(shown) if still_reading(shown)),
+            "its time up, it gave something other than the answer still coming"
+        );
+        assert!(took >= FOUND_SETTLING, "it gave up after {took:?}");
+        assert!(
+            took < FOUND_SETTLING + FOUND_AGAIN + LEEWAY,
+            "it asked for {took:?}"
+        );
+        // Each ask is a whole search on the desktop's own thread, so it's
+        // asked again, and no oftener than its own pace allows.
+        let asks = stand_in::times("found-reading");
+        let most = usize::try_from(FOUND_SETTLING.as_millis() / FOUND_AGAIN.as_millis())
+            .map_or(usize::MAX, |whole| whole + 2);
+        assert!((2..=most).contains(&asks), "it asked {asks} times");
+    }
+
+    #[test]
+    fn a_find_is_said_from_the_first_answer_that_has_come() {
+        let began = Instant::now();
+        let answer = found(&stand_in::qs(stand_in::COMING), "tada").expect("the stand-in answers");
+        let Answer::Shown(shown) = &answer else {
+            panic!("a find answered with no rows to show");
+        };
+        assert!(
+            !still_reading(shown),
+            "it stopped at an answer still coming"
+        );
+        assert_eq!(shown["rows"].as_array().map(Vec::len), Some(1));
+        assert!(
+            began.elapsed() < FOUND_AGAIN + LEEWAY + LEEWAY,
+            "it waited {:?}",
+            began.elapsed()
+        );
+    }
+
+    #[test]
     fn a_place_is_still_reading_only_where_the_desktop_says_so() {
         let read = serde_json::json!({"reading": false,
             "rows": [{"name": "Disk", "side": null}]});
@@ -409,7 +450,7 @@ pub mod stand_in {
     use std::{env, fs, process};
 
     /// Each stand-in's name and the answer it prints.
-    const ANSWERS: [(&str, &str); 15] = [
+    const ANSWERS: [(&str, &str); 16] = [
         (
             "missed-reading",
             r#"{"missing":"speed","near":[],"in":["Network","Office"],"reading":true}"#,
@@ -451,6 +492,13 @@ pub mod stand_in {
                 "row":null,"acts":[],"rows":[{"id":"a","name":"A","kind":"thing",
                 "holds":false}]}"#,
         ),
+        // What it says of a find while an answer is coming, however often
+        // it's asked: only the case counting those asks runs it.
+        (
+            "found-reading",
+            r#"{"reading":true,"awaits":["Notices"],"found":"tada","in":[],"path":[],
+                "row":null,"rows":[],"acts":[]}"#,
+        ),
         // One only the case of what qs is asked runs, so no other case's
         // asking is read for its own.
         (
@@ -490,6 +538,19 @@ pub mod stand_in {
             .to_string()
     }
 
+    /// How many times the stand-in `name` has been run: each adds a mark
+    /// to a file beside itself.
+    pub fn times(name: &str) -> usize {
+        fs::read_to_string(written().join(format!("{name}.times")))
+            .unwrap_or_default()
+            .len()
+    }
+
+    /// A find's answer still coming the first time it's asked, and come
+    /// with a row from then on: the one stand-in whose answer changes, by
+    /// a file it leaves beside itself, so one case alone runs it.
+    pub const COMING: &str = "found-coming";
+
     /// Where the stand-ins are, every one written and closed before the
     /// first runs: a script still open for writing in one test while
     /// another starts a process can't be run (ETXTBSY).
@@ -501,14 +562,35 @@ pub mod stand_in {
             let shell = shell();
             for (name, answer) in ANSWERS {
                 let script = folder.join(name);
-                let run =
-                    format!("#!{shell}\nprintf '%s|' \"$@\" > \"$0.asked\"\necho '{answer}'\n");
-                fs::write(&script, run).expect("a stand-in written");
-                fs::set_permissions(&script, fs::Permissions::from_mode(0o755))
-                    .expect("a stand-in made runnable");
+                let run = format!(
+                    "#!{shell}\nprintf '%s|' \"$@\" > \"$0.asked\"\nprintf x >> \"$0.times\"\n\
+                     echo '{answer}'\n"
+                );
+                runnable(&script, &run);
             }
+            let (reading, read) = (answer("found-reading"), answer("found-short"));
+            let coming = format!(
+                "#!{shell}\nif [ -e \"$0.came\" ]; then echo '{read}'\n\
+                 else : > \"$0.came\"; echo '{reading}'; fi\n"
+            );
+            runnable(&folder.join(COMING), &coming);
             folder
         })
+    }
+
+    /// The answer the stand-in `name` prints.
+    fn answer(name: &str) -> &'static str {
+        ANSWERS
+            .iter()
+            .find(|(named, _)| *named == name)
+            .map_or("", |(_, answer)| answer)
+    }
+
+    /// Writes a stand-in's script and lets it be run.
+    fn runnable(script: &Path, run: &str) {
+        fs::write(script, run).expect("a stand-in written");
+        fs::set_permissions(script, fs::Permissions::from_mode(0o755))
+            .expect("a stand-in made runnable");
     }
 
     /// The shell running the tests, as the build sandbox has no /bin/sh.

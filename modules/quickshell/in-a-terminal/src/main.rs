@@ -132,11 +132,8 @@ fn run(asked: Asked, json: bool, words: &Words, look: &Look) -> Result<(), Failu
             let shown = found(&qs(), &typed, words)?;
             // Said beside the rows, on stderr, so a list that may be short
             // never reads as whole and a script's stdout holds rows alone.
-            // Its names are the desktop's and its words are argv's, so
-            // nothing in it that moves a terminal's cursor is written.
             if let Some(said) = awaited(&shown, &typed, words) {
-                let plain: String = said.chars().filter(|one| !one.is_control()).collect();
-                let _ = writeln!(io::stderr(), "{plain}");
+                let _ = writeln!(io::stderr(), "{said}");
             }
             let out = if json {
                 format!(
@@ -207,9 +204,14 @@ fn found(qs: &str, typed: &str, words: &Words) -> Result<Value, Failure> {
 
 /// What to say of the collections whose answer hadn't come once `find`
 /// had waited for it (the desktop's `awaits`), or nothing where each had.
+/// Its names are the desktop's and its words are argv's, so it's said on
+/// one line by the kit's own rule for words from outside, as a failure's
+/// are: nothing that moves a terminal's cursor or turns a run of text
+/// about reaches it, on the note beside the rows as on the exit's line.
 fn awaited(shown: &Value, typed: &str, words: &Words) -> Option<String> {
     let names = asking::strings(shown.get("awaits"));
-    (!names.is_empty()).then(|| words.find_awaits(&names.join(", "), typed))
+    (!names.is_empty())
+        .then(|| terminal_kit::layout::spaced(&words.find_awaits(&names.join(", "), typed)))
 }
 
 /// Does what the steps name: asked once unsure, and where the desktop asks
@@ -550,6 +552,22 @@ mod tests {
         let whole =
             found(&asking::stand_in::qs("found"), "reviews", &said).expect("it found a row");
         assert_eq!(awaited(&whole, "reviews", &said), None);
+    }
+
+    #[test]
+    fn what_is_said_of_an_answer_coming_holds_nothing_that_moves_a_terminal() {
+        let said = Words::from_value(&serde_json::json!({"terminal": {
+            "findAwaits": "{names} hadn't answered yet \u{b7} typing {words} may find more"}}));
+        // A collection's title from a machine's config, and argv: an
+        // escape, a C1 control, a mark turning the text about, a break.
+        let shown = serde_json::json!({"awaits": ["Emo\u{1b}[2Jji", "Qu\u{9b}ests\nNotices"],
+            "rows": []});
+        assert_eq!(
+            awaited(&shown, "ta\u{202e}da\tnow", &said).as_deref(),
+            Some(
+                "Emo[2Jji, Quests Notices hadn't answered yet \u{b7} typing tada now may find more"
+            )
+        );
     }
 
     #[test]

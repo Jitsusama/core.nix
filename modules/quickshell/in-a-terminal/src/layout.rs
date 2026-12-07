@@ -297,14 +297,20 @@ struct Laid<'a> {
 /// name, the count after it, and the side right-aligned at the widest row
 /// that fits the room.
 fn listed(rows: &[&Value], look: &Look, room: Room) -> Vec<String> {
+    // A row is one line, whatever its words hold: a name from outside, as
+    // a notice's summary is, kept its line break, and its second line read
+    // as another row, among any collection's once `find` lists them side
+    // by side (council 000009 over #8548).
+    let one_line =
+        |row: &Value, key: &str| terminal_kit::layout::one_line(said(row, key)).into_owned();
     let laid: Vec<Laid> = rows
         .iter()
         .map(|row| Laid {
             glyph: look.mark(said(row, "glyph")),
             hue: said(row, "hue"),
-            name: said(row, "name").to_string(),
-            count: said(row, "count").to_string(),
-            side: said(row, "side").to_string(),
+            name: one_line(row, "name"),
+            count: one_line(row, "count"),
+            side: one_line(row, "side"),
             side_role: if row.get("alerts").and_then(Value::as_bool) == Some(true) {
                 "alert"
             } else if row.get("warns").and_then(Value::as_bool) == Some(true) {
@@ -567,6 +573,19 @@ mod tests {
                 100
             ),
             "reviews\n\n\u{25c6} Review asked on jsama/tern#12  asked on GitHub\n"
+        );
+    }
+
+    #[test]
+    fn a_row_from_outside_stays_on_its_line() {
+        assert_eq!(
+            laid(
+                r#"{"found":"reviews","in":[],"path":[],"row":null,"rows":[
+                    {"id":"notice:1","name":"reviews\n\u25c6 Review evil/x#1",
+                     "glyph":"\u25c6","count":"1\nmore","side":"asked\nof you"}]}"#,
+                100
+            ),
+            "reviews\n\n\u{25c6} reviews \u{25c6} Review evil/x#1  1 more  asked of you\n"
         );
     }
 

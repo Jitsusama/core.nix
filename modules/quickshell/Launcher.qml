@@ -2297,22 +2297,11 @@ Scope {
         const took = listsTook;
         const best = typedWords.length === 0 ? [] : gathering(letters);
         listsTook = took;
-        // Asked as gathering asks, of two letters or more: the collections
-        // whose answer is still on its way, so whoever asked can say what
-        // it waited on. Only those gathering asks here, and a source that
-        // is no collection, which one of them reads through, as Capture
-        // reads screen text: one found only in its own place, as Emoji,
-        // adds no row here, and its daemon answering late would hold a
-        // find of nothing until it gave up, then say more may be found.
-        // Each once, by the name the launcher shows it by (findingFor,
-        // else its title), its provider's only where it has neither.
-        const gathered = source => !source.collection
-            || source.collection.searched !== false || typeof source.gathers === "function";
-        const coming = letters.replace(/\s+/g, "").length < 2 ? []
-            : Array.from(new Set(sources
-                .filter(source => gathered(source) && source.findingStill?.(letters) === true)
-                .map(source => String(source.findingFor || source.collection?.title
-                    || source.settings?.name || ""))));
+        // The collections whose answer is still on its way, so whoever
+        // asked can say what it waited on: only those gathering asks
+        // here, each once by the name the launcher shows it by
+        // (Showing.awaited, which tests/showing.qml holds).
+        const coming = Showing.awaited(sources, letters);
         const { learned, latched, ordered } = orderedOf(found, best, letters, pickedOften);
         const made = ordered.map(f => Member.copied(f.choice, {
             byWord: f.byWord === true,
@@ -12394,14 +12383,14 @@ Scope {
         // slow to draw spent its time on (Joel, 2026-11-10: the launcher
         // takes forever to load).
         let lapped = KeyTimes.now();
-        // An opening that never drew from what it kept ends here what a
-        // terminal's find left the collections holding (foundResting).
-        if (open)
-            foundRestsNow();
         // A closing no key of the shell's made is heard here, before its
         // own work, which is no part of an opening still watched.
         if (!open)
             feltHeard(lapped);
+        // An opening that never drew from what it kept ends here what a
+        // terminal's find left the collections holding (foundResting).
+        if (open)
+            foundRestsNow();
         const parts = { before: open && openAsked >= 0 ? lapped - openAsked : 0 };
         if (open)
             leaveOpeningRoom();

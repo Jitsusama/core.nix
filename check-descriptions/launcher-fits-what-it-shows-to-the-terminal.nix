@@ -6,5 +6,8 @@
   types every word after it, asks qs for them as one argument after `--`, gives what the
   desktop found and exits apart where it found nothing, was given no words or an option it
   doesn't take, was told the launcher is open, was told only that an answer hadn't come,
-  which it names, or was answered something that lists no rows
+  which it names, or was answered something that lists no rows; it asks again at its own
+  pace while an answer is coming and stops at the first that has come; and a row's name,
+  count and side from outside stay on its one line, and what it says of an answer coming
+  holds nothing that moves a terminal
 ''

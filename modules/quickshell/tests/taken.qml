@@ -215,7 +215,13 @@ ShellRoot {
             run: () => {
                 root.given = Taken.search("nobody answers");
             },
+            // A daemon that answered would end the wait just as well, so what
+            // holds is that nothing was asked of one and nothing heard: while
+            // an answer is coming it's still said coming, and once it has
+            // come its text is heard.
             holds: () => root.given === null && Taken.searching("nobody answers") === false
+                && !root.heard.includes("nobody answers")
+                && !root.askedSoFar().includes("search nobody answers")
         }
     ]
 

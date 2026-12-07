@@ -121,11 +121,13 @@ def both(rows: list[str]) -> bool:
     return TERN in rows and GODWIT in rows
 
 
-def launcher(shell: Shell, *words: str) -> tuple[int, str]:
+def launcher(shell: Shell, *words: str, notes: Path | None = None) -> tuple[int, str]:
     """Run the real launcher in a terminal against the check's shell, and give how it went.
 
     It asks through a qs of its own (LAUNCHER_QS), which here is Quickshell's given the
     folder the check's shell runs from, so every argument the launcher gives qs reaches it.
+    What it printed is what a script reads, its stdout alone; what it said beside that, on
+    stderr, is written to `notes` where one is given.
     """
     qs = shell.log.parent / "qs-of-the-shell"
     if not qs.exists():
@@ -133,7 +135,28 @@ def launcher(shell: Shell, *words: str) -> tuple[int, str]:
         qs.write_text(f"#!{shutil.which('bash')}\n{asked}\n")
         qs.chmod(0o755)
     run = ["env", f"LAUNCHER_QS={qs}", os.environ["LAUNCHER"], *words]
-    return shell.execute(" ".join(shlex.quote(word) for word in run))
+    typed = " ".join(shlex.quote(word) for word in run)
+    return shell.execute(typed if notes is None else f"{typed} 2> {shlex.quote(str(notes))}")
+
+
+def a_short_list_is_printed_and_noted(shell: Shell) -> None:
+    """With the notices' answer never coming, hold find to its rows and to its note beside them.
+
+    What another collection found is a list all the same, so it's printed and the exit is a
+    list's; that the notices hadn't answered is said on stderr, where a script reading the
+    rows never meets it, so a short list is never read as a whole one.
+    """
+    kept(shell, CHANGES)
+    served(shell, "reviews", both)
+    notes = shell.log.parent / "find-notes"
+    status, printed = launcher(shell, "find", OTHER, notes=notes)
+    noted = notes.read_text()
+    assert status == 0, f"rows found with an answer awaited, find exited {status}: {noted}"
+    assert TERN in printed, f"the review found wasn't printed beside the wait: {printed}"
+    assert NOTICES not in printed, f"the wait was said among the rows a script reads: {printed}"
+    assert NOTICES in noted, f"a short list didn't say whose answer hadn't come: {noted!r}"
+    assert noted.count("\n") == 1, f"the note ran past its one line: {noted!r}"
+    assert TERN not in noted, f"a row was printed with the note: {noted!r}"
 
 
 def search_of(shell: Shell, place: str) -> Json:
@@ -235,8 +258,10 @@ def test_a_collections_best_is_said_coming_until_its_daemon_answers(shell: Shell
     in a terminal asks again only while it's told an answer is coming. With the notices
     daemon held, every ask says it's the notices' answer that's coming and lists no notice,
     and the real launcher, its few seconds spent, exits as on an answer that hadn't come,
-    never as on a miss. No closing follows a find, so each collection is told to let go of
-    what it searched a moment after, or as the launcher next opens, as a closing tells it.
+    never as on a miss; what another collection finds meanwhile it prints as a list, the
+    wait said beside it on stderr. No closing follows a find, so each collection is told to
+    let go of what it searched a moment after, or as the launcher next opens, as a closing
+    tells it.
     """
     with shell.told(f"shows card {NOTICE}"):
         shell.as_account(f"notify-send --expire-time=1000 {NOTICE} 'a notice to find'")
@@ -256,6 +281,7 @@ def test_a_collections_best_is_said_coming_until_its_daemon_answers(shell: Shell
         assert NOTICE not in names(held), f"a notice was found with its daemon held: {held}"
         status, printed = launcher(shell, "find", NOTICE.lower())
         assert status == TRY_AGAIN, f"its answer never coming, find exited {status}: {printed}"
+        a_short_list_is_printed_and_noted(shell)
     told = settled(shell, NOTICE.lower())
     assert NOTICE in names(told), f"the notices' answer came and it still isn't found: {told}"
     assert told["awaits"] == [], f"settled, a terminal was told an answer is coming: {told}"
@@ -320,6 +346,10 @@ def test_a_launcher_still_opening_is_asked_nothing(shell: Shell) -> None:
     """
     kept(shell, CHANGES)
     served(shell, "reviews", both)
+    # Only a launcher that has kept home begins an opening; one still warming opens whole in
+    # the turn it's asked, which would read here as the product's fault and be this case's.
+    shell.unshared()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     with launcher_on_niri.niri_held():
         shell.as_account(shell.ipc("toggle"))
         deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
