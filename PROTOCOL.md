@@ -1646,7 +1646,8 @@ The lines are:
    `Lent` or `Started`, which are what the sending end says of its
    sessions and its answers; a `Follow` or a `Carries`; and what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
-   `Update`, a `Take`, an `End`, a `Hands`, a `Lend`, a `Hypha`, and
+   `Update`, a `Stood`, a `Take`, an `End`, a `Hands`, a `Lend`, a
+   `Hypha`, a `Senses`, and
    the `Unrun` or `Unlend` that stops a run or a lend. Until 5 December 2026 every
    ask kept its place, so a steer waited behind each share said before
    it, and each is an act on the disk. Shares and `Machine` frames
@@ -1654,13 +1655,18 @@ The lines are:
    decides which shares are heard. Neither waits for ever: once
    sixteen frames in a row were heard ahead of the `Share` or
    `Machine` waiting first, that one is heard in its turn and the
-   count begins again. An ask or an answer waits out no share for
-   that, since someone waits for it with a time to give up at: the
-   `Share` or `Machine` whose turn came waits while a `Ran`, `Taken`,
-   `Lent`, `Started`, `Stood`, `Senses` or one of the asks above, a
-   `Hands` apart, is where hearing ahead reaches it, and is heard as
-   soon as that one was, or once 1,024 more frames were heard ahead
-   of it where an end says such without end. Until 7 December 2026
+   count begins again. An ask or an answer waits out fewer shares
+   for that, since someone waits for it with a time to give up at:
+   the `Share` or `Machine` whose turn came waits while a `Started`,
+   the end of a `Ran`, the head or the end of a `Lent`, or one of
+   the asks above, a `Hands` apart, is where hearing ahead reaches
+   it, past a `Run` kept behind a share too where it passes that
+   run. It is heard as soon as that one was, or once 128 frames
+   were heard ahead of it in all, since asks come as often as
+   sessions steer each other. A piece a `Ran` or a `Lent` brings and
+   a `Taken` hold it back for nothing: they come as many as a
+   command prints or a model says, and nobody gives up on a piece.
+   Until 7 December 2026
    nothing bounded it, so
    an end that said of its sessions as fast as a busy node got round
    to its link was never heard to ask for a file, nor to say what it
