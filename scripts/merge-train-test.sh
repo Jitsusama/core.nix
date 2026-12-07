@@ -675,6 +675,13 @@ if [[ ${said} != *"${owed}"* || ${said} == *"build the checks there"* ]]; then
     "sends it to build the checks at the tip made again: ${said}" >&2
   failed=1
 fi
+cure="once they pass there, make the train again, build the checks at its tip and"
+cure+=" land that"
+if [[ ${said} != *"${cure}"* || ${said} == *"land ${shared} again"* ]]; then
+  echo "FAIL and the gate's cure is the train's, to make the train again:" \
+    "${said}" >&2
+  failed=1
+fi
 points refs/heads/main "${west}" "and main stays where it was for that too"
 
 # Main is the remote's branch, whatever else in the checkout shares its
