@@ -150,8 +150,10 @@ pub(super) const UNSENT_AT_MOST: usize = 50;
 /// read with nothing new due is kept as it moved, whatever they did.
 /// A question that went unsent is never kept as owed, since it says
 /// counts the next read moves on: what the keeper was asked of each
-/// record is put back as it stood `before`, so the next read finds
-/// the question due and asks it with the counts of then.
+/// record still unread is put back as it stood `before`, so the next
+/// read finds the question due and asks it with the counts of then.
+/// A record that read at this read was let go by it and stays so: put
+/// back, its next spell would be asked of a doubling late.
 /// The newest [`UNSENT_AT_MOST`] are kept, each older said on stderr.
 pub(super) fn to_keep(
     before: State,
@@ -166,7 +168,14 @@ pub(super) fn to_keep(
     } else {
         let mut moved = moved;
         if unsent.iter().any(|line| line.asks) {
-            moved.asked = before.asked;
+            moved.asked = moved
+                .asked
+                .into_keys()
+                .filter_map(|record| {
+                    let at = before.asked.get(&record).copied()?;
+                    Some((record, at))
+                })
+                .collect();
         }
         let told: Vec<Line> = unsent.into_iter().filter(|line| !line.asks).collect();
         (moved, told)
