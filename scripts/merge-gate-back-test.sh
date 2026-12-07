@@ -771,6 +771,21 @@ EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "git couldn't lay out what ${slip:0:12} changed in src/share" \
   "nor one that fails laying a folder out alone"
+# Nor has one that lays a folder out short and ends 0, as git
+# passes over a name it won't keep: what was laid out is another
+# folder, and nothing is judged of it.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" update-index -z --index-info "* ]]; then
+  echo "Ignoring path src/share/one-it-passes-over" >&2
+  tr '\\0' '\\n' | sed 1d | tr '\\n' '\\0' | "${real_git}" "\$@"
+  exit
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
+  "git couldn't lay out what ${slip:0:12} changed in src/share" \
+  "nor one that lays a folder out short and says it is done"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
 if [[ " \$* " == *" write-tree "* ]]; then
