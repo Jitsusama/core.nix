@@ -63,7 +63,13 @@ pub fn standing(own: &dyn Own) -> Stands {
     // merges none, so it isn't told it may merge. It is said whatever
     // else stands: said only once the VM tests had passed, it was found
     // after them.
-    let drafted = own.drafted().ok().flatten();
+    // GitHub failing to say reads as no draft, since it merges none all
+    // the same, but is said: the ask goes to it up to three times, and
+    // a failure of any hid a draft with no word.
+    let drafted = own.drafted().unwrap_or_else(|unasked| {
+        own.tell(&unasked);
+        None
+    });
     if let Some(said) = &drafted {
         own.tell(said);
     }
@@ -79,14 +85,17 @@ pub fn standing(own: &dyn Own) -> Stands {
             };
         }
     };
-    let owed = own.each_passed(&heard) == Tests::Owed;
+    let tests = own.each_passed(&heard);
+    let owed = tests == Tests::Owed;
     if !owed {
         own.mark_macs();
     }
+    // A test main's quarantine excuses holds nothing, and is asked for
+    // all the same, which is something to run.
     Stands {
         draft,
         owed,
-        asked: owed,
+        asked: tests != Tests::Passed,
     }
 }
 
@@ -181,7 +190,7 @@ mod tests {
         }
 
         /// Whether its steps are done, and what asking did, in turn.
-        fn asked(self) -> (bool, Vec<String>) {
+        fn judged(self) -> (bool, Vec<String>) {
             let done = done(&self);
             (done, self.did.into_inner())
         }
@@ -228,7 +237,7 @@ mod tests {
     #[test]
     fn a_head_with_each_step_done_may_merge_and_is_marked_for_a_mac() {
         assert_eq!(
-            Head::whole().asked(),
+            Head::whole().judged(),
             (true, did(&["each passed", "mark macs"])),
             "a head with each step of its own done wasn't passed, or wasn't marked for a Mac"
         );
@@ -243,7 +252,7 @@ mod tests {
             ..Head::whole()
         };
         assert_eq!(
-            head.asked(),
+            head.judged(),
             (
                 true,
                 did(&["tell: GitHub wasn't reached", "each passed", "mark macs"])
@@ -280,7 +289,7 @@ mod tests {
             ..Head::whole()
         };
         assert_eq!(
-            head.asked(),
+            head.judged(),
             (false, did(&["tell: a draft", "each passed", "mark macs"])),
             "a draft whose tests passed was passed, or its draft wasn't said before them"
         );
@@ -294,9 +303,39 @@ mod tests {
             ..Head::whole()
         };
         assert_eq!(
-            head.asked(),
+            head.judged(),
             (false, did(&["tell: a draft", "tell: needs wasn't asked"])),
             "a head needs was never asked of was passed, or told less than what stands"
+        );
+    }
+
+    #[test]
+    fn a_head_needs_was_never_asked_of_owes_a_step_to_run_though_no_draft() {
+        // The draft beside it refused the case above whatever needs
+        // came to, so nothing held that needs unasked refuses alone.
+        let head = Head {
+            asked: false,
+            ..Head::whole()
+        };
+        assert_eq!(
+            head.stands(),
+            (
+                Stands {
+                    draft: false,
+                    owed: true,
+                    asked: true
+                },
+                did(&["tell: needs wasn't asked"])
+            ),
+            "a head needs was never asked of, and no draft, owed nothing to run"
+        );
+        let unasked = Head {
+            asked: false,
+            ..Head::whole()
+        };
+        assert!(
+            !unasked.judged().0,
+            "a head needs was never asked of passed"
         );
     }
 
@@ -307,7 +346,7 @@ mod tests {
             ..Head::whole()
         };
         assert_eq!(
-            head.asked(),
+            head.judged(),
             (false, did(&["each passed"])),
             "a head whose VM tests hadn't passed was passed, or marked for a Mac"
         );

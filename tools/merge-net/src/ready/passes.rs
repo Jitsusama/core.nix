@@ -564,6 +564,27 @@ mod tests {
     }
 
     #[test]
+    fn what_the_tests_came_to_tells_one_excused_and_asked_for_from_a_pass() {
+        let named = Named {
+            whole: names(&["vm-flaky", "vm-passed"]),
+            subtests: Vec::new(),
+        };
+        let passed = [[check("vm-flaky"), check("vm-passed")].concat()];
+        let came_to =
+            |refused, records: &[String]| came_to(refused, Some(&named), records, &list());
+        assert_eq!(
+            (
+                came_to(false, &[check("vm-passed")]),
+                came_to(false, &passed),
+                came_to(true, &[]),
+                super::came_to(false, None, &[], &list()),
+            ),
+            (Tests::Excused, Tests::Passed, Tests::Owed, Tests::Passed),
+            "a test main lists whole with no pass kept, each passed, a refusal, and no names"
+        );
+    }
+
+    #[test]
     fn a_test_named_for_its_subtests_is_passed_by_them_or_by_the_whole() {
         let named = Named {
             whole: Vec::new(),

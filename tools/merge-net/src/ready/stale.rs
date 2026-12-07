@@ -10,17 +10,20 @@
 //! stands before the merge is said, so needs, a VM test it names or a
 //! draft are its writer's to settle beside the run's 13 minutes, not
 //! found out after them. Those steps say to run things at the head, and
-//! the run's line to start nothing in its tree, so where one stands the
-//! writer is told where each is done, between the two: the run's line
-//! stays the last, which lock-follows keeps as why its pull request
-//! waits. A line saying it was sent to run again is kept only where
-//! this ask sent it (`rerun::Offered`).
+//! the run's line to start nothing in its tree, so where one was said
+//! the writer is told where each is done, between the two: the run's
+//! line stays the last, which lock-follows keeps as why its pull
+//! request waits. A draft is marked ready and run nowhere, so one
+//! alone has no such line; a VM test main's quarantine excuses holds
+//! nothing and is asked for all the same, so it has. A line saying it
+//! was sent to run again is kept only where this ask sent it
+//! (`rerun::Offered`).
 
 use super::own::Stands;
 
-/// What a writer is told where a step of the head's own stands beside
-/// its run, between the two: the steps said to run things, and the
-/// run's line to start nothing in its tree.
+/// What a writer is told where something to run at the head was said
+/// beside its run, between the two: the steps said to run things, and
+/// the run's line to start nothing in its tree.
 const WHERE: &str = "the steps above are the head's own and no part of the run said next: \
     where that run goes in this tree, do them in another tree at this head, or here once it \
     has ended";
@@ -55,7 +58,7 @@ pub fn settle(behind: bool, asks: &dyn Asks) {
         return;
     }
     // The run starts whatever they say.
-    if !asks.own_steps().none() {
+    if asks.own_steps().asked {
         asks.tell(WHERE);
     }
     let (sent, said) = asks.run_again();

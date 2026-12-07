@@ -142,6 +142,11 @@ fn unasked_as_draft(commit: &str, why: &str) -> String {
 pub fn drafted(branch: &str, commit: &str) -> Result<Option<String>, String> {
     let asked = crate::git(&["remote", "get-url", "origin"])
         .and_then(|origin| pull_for(&slug_of(&origin), branch, commit));
+    as_draft(asked, commit)
+}
+
+/// What `drafted` makes of what GitHub was `asked` of `commit`.
+fn as_draft(asked: Asked, commit: &str) -> Result<Option<String>, String> {
     match asked {
         Ok(pull) => Ok(pull
             .filter(|pull| pull.draft)
@@ -360,6 +365,31 @@ mod tests {
         assert!(
             refused_as_draft(&pull).contains("#5645 is a draft"),
             "a draft's refusal doesn't say which is a draft"
+        );
+    }
+
+    #[test]
+    fn a_draft_is_refused_and_a_failure_to_ask_is_kept_with_why() {
+        let pull = |draft| Pull {
+            number: 7,
+            head: "abc".to_owned(),
+            draft,
+        };
+        assert_eq!(
+            (
+                as_draft(Ok(Some(pull(true))), "abc").map(|said| said.is_some()),
+                as_draft(Ok(Some(pull(false))), "abc"),
+                as_draft(Ok(None), "abc"),
+            ),
+            (Ok(true), Ok(None), Ok(None)),
+            "a draft wasn't refused, or one ready for review, or none, was"
+        );
+        let unasked = as_draft(Err("gh api: HTTP 502".to_owned()), "0123456789abcdef")
+            .expect_err("GitHub failing to answer read as an answer");
+        assert!(
+            unasked.contains("couldn't be asked whether 0123456789ab's pull request is a draft")
+                && unasked.ends_with(": gh api: HTTP 502"),
+            "a failure to ask doesn't name the commit, or drops why: {unasked}"
         );
     }
 
