@@ -9,6 +9,12 @@
 //! only one dials, so the key alone would have the room that dialled
 //! answer the other nothing.
 //!
+//! Asking the other way is narrower, so of two rooms only the one
+//! the other dialled asks it, and the machine that keeps the rooms
+//! asks each: whoever judges a build from a room hears the rooms
+//! that dialled it, and asks the rest from the machine that reaches
+//! them by its provider's program (council 000164, F24).
+//!
 //! What an end answers is read at the asking node as its machine's
 //! own word, and whoever judges a build rests on it. So an end asks
 //! only where something held that machine to its name before it
@@ -17,7 +23,9 @@
 //! no more (council 000158, 7 December 2026), so over a line of the
 //! SSH file, over a program's dial of a place that isn't the name
 //! said, over this node's own `--ssh` and over a link the other
-//! machine dialled that no key proved, the ask never crosses.
+//! machine dialled that no key proved, the ask never crosses. Nor
+//! over a link let in by a key pinned from a way passed on, which
+//! holds its far end to the word of whichever machine passed it.
 //!
 //! Each ask handed on holds a thread and a connection at the node's
 //! socket until the node answers, so an end hands on [`AT_ONCE`] and
@@ -26,6 +34,7 @@
 
 use std::sync::Arc;
 
+use super::membership::Pinned;
 use super::{Dialled, End, Housed, starts};
 use crate::store::Store;
 
@@ -51,14 +60,30 @@ impl Default for Turns {
     }
 }
 
+/// What `here`'s end of a link says as it opens, where the key that
+/// let `other` in was pinned to that name from a way passed on to
+/// `here` ([`super::membership::FromAWay`]): that it asks `other`
+/// nothing of how its take went, and why.
+pub(super) fn pinned_from_a_way(here: &str, other: &str) -> String {
+    format!(
+        "{other}'s link here came in by a key pinned to that name from a way passed on to \
+         {here}, which is the word of whichever machine passed it on: {other} is asked \
+         nothing of how its take went over it"
+    )
+}
+
 impl<S: Store> End<S> {
     /// Why this end asks the other nothing of how its take went,
     /// where it doesn't: what that end answers is read as its
     /// machine's own word, under the name it says. So it is asked
     /// only where something held it to that name before it said one:
     ///
-    /// - the key its link came in by, pinned to that name
-    ///   ([`End::proven`]);
+    /// - the key its link came in by, pinned to that name by a hand
+    ///   ([`End::proven`]), never from a way passed on to this
+    ///   machine ([`End::pinned`]): a way is the word of
+    ///   whichever machine passed it on, so a sibling could pin a key
+    ///   of its own to a name no machine holds and answer under it
+    ///   (council 000164);
     /// - the place this node's own dial by a provider's program
     ///   went to, where that place is the name ([`Dialled::Placed`]):
     ///   whoever told this node of the place wrote the name, and the
@@ -74,10 +99,16 @@ impl<S: Store> End<S> {
     /// origin is kept apart from the word of the machine it names.
     pub(super) fn takes_no_word_because(&self) -> Option<String> {
         let (here, other) = (&self.here, &self.other);
-        if self.proven {
+        let from_a_way = self.pinned == Pinned::FromAWay;
+        if self.proven && !from_a_way {
             return None;
         }
-        let lacking = if self.housed == Housed::ApartFromItsNode {
+        let lacking = if from_a_way {
+            format!(
+                "the key that let {other}'s link in was pinned to that name from a way passed \
+                 on to {here}, which is the word of whichever machine passed it on"
+            )
+        } else if self.housed == Housed::ApartFromItsNode {
             format!("{other} dialled {here}, and no key pinned to that name let its link in")
         } else {
             match self.dialled {

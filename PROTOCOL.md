@@ -2748,7 +2748,8 @@ The lines are:
     mycelium is too old to say how its take went`.
     And it is sent only to an end something held to its name before
     it said one, since what that end answers is read as its
-    machine's own word: the pinned key the link came in by; or the
+    machine's own word: the key the link came in by, where a hand
+    pinned it to that name; or the
     place the asking machine's node dialled by a provider's program,
     where that place is the name the far end says, as the machine
     that keeps the rooms reaches each. A line of the SSH file and a
@@ -2757,10 +2758,21 @@ The lines are:
     is none either, since a line's far end says its own way, and a
     machine that node made and booked under a name is asked only
     where its place is that name too. That node's own `--ssh` pins
-    no name. Of an end nothing held so the asker hears `HERE takes
+    no name. Nor is a key pinned from a way passed on to the asking
+    machine enough: a way is the word of whichever machine passed
+    it on, and a room beside may be the first to say one under a
+    name no machine holds, so a link let in by a line that says
+    `MYCELIUM_FROM_A_WAY` ([A Link](#a-link)) is asked nothing. Of
+    two rooms, then, the one that dialled asks the other nothing,
+    and the one it dialled asks it where a hand pinned its key; the
+    machine that keeps the rooms asks each.
+    Of an end nothing held so the asker hears `HERE takes
     OTHER's word of how its take went only where something held its
     link to OTHER's name before OTHER said it: LACKING`, and nothing
-    crosses. LACKING is one of `OTHER dialled HERE, and no key
+    crosses. LACKING is one of `the key that let OTHER's link in
+    was pinned to that name from a way passed on to HERE, which is
+    the word of whichever machine passed it on`, `OTHER dialled
+    HERE, and no key
     pinned to that name let its link in`, `HERE's node dials it by a
     provider's program, at a place that isn't named OTHER`, `HERE's
     node dials it by a line of its SSH file, which pins the first
@@ -2857,7 +2869,17 @@ Three seams shape a link:
   ID` or `mycelium --realm REALM attach --on MACHINE ID`, each in
   plain words; the last joins a session held on another machine
   through this one, for the machine that made this one alone ([A Held
-  Session](#a-held-session)). That link
+  Session](#a-held-session)). A line written from a way another
+  machine passed on, rather than by a hand, sets
+  `MYCELIUM_FROM_A_WAY` to any word in what it runs, as `env
+  MYCELIUM_FROM_A_WAY=1 mycelium --realm REALM ssh --from NAME`
+  does: the key is then pinned by that machine's word, and its link
+  is asked nothing of how NAME's take went (`Stood`, below), which
+  its end says in its log as it opens: `NAME's link here came in by a
+  key pinned to that name from a way passed on to HERE, which is the
+  word of whichever machine passed it on: NAME is asked nothing of
+  how its take went over it`. A build from before the variable reads
+  past it. That link
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.
@@ -7536,7 +7558,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -7669,7 +7691,12 @@ and to one that doesn't the node answers a take itself as
 `<machine>'s link here is too old to carry a take`. It says `stood`
 the same way, and to one that doesn't the node answers an ask of how
 a take went as `<machine>'s link here is too old to carry how a take
-went`. A link says `stays` as it connects too, since one older can't
+went`. A link that sends that ask on only to an end something held
+to its name says `held` besides, since one from before that hold
+stays up as its node takes a newer build and would ask any end; to
+one that says `stood` and no `held` the node answers `<machine>'s
+link here is too old to be asked how a take went`. A link says
+`stays` as it connects too, since one older can't
 read a `Stays`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a brake's word`.
 The link that is

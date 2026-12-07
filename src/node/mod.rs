@@ -18799,6 +18799,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             takes,
             stood,
             stays,
+            held,
         }) = request
         {
             let said = link::carried::Carries::of([
@@ -18809,6 +18810,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
                 (link::carried::Newer::Take, takes),
                 (link::carried::Newer::Stood, stood),
                 (link::carried::Newer::Stays, stays),
+                (link::carried::Newer::Held, held),
             ]);
             carry_to_link(&shared, (&machine, said), lines, writing).await;
             return;

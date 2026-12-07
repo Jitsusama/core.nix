@@ -470,7 +470,9 @@ async fn how_a_take_went_is_asked_of_another_machine_only_over_a_link_that_says_
     );
     // Another machine's link says it carries that, and is handed it;
     // what that machine answers is what the asker hears, word for word.
-    let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stood": true}});
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "stood": true, "held": true,
+    }});
     let (mut lines, mut writing) = carried(&shared, &newer).await;
     let asked = json!({"Stood": {"machine": "wren"}});
     let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
@@ -575,7 +577,9 @@ async fn how_a_take_went_is_asked_only_over_a_link_that_says_it_asks_none_but_an
 async fn what_another_room_answers_is_passed_on_only_in_the_shape_a_room_says_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = node(dir.path());
-    let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stood": true}});
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "stood": true, "held": true,
+    }});
     let (mut lines, mut writing) = carried(&shared, &newer).await;
     let asked = json!({"Stood": {"machine": "wren"}});
     let build = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium";
