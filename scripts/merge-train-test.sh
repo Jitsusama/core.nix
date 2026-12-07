@@ -1702,6 +1702,27 @@ fi
 whole "refs/heads/train/${read_back:0:12}" "" "which is gone"
 git push -q origin --delete "refs/tags/refs/heads/train/${read_back:0:12}"
 swept_at=${read_back}
+# Beside such a tag git itself, in no stand-in's words, refuses to
+# delete the branch as unclear: its words are said, and that the
+# train couldn't be deleted, and the branch stands.
+unclear=$(adds "${swept_at}" unclear)
+rode goes "riding ${unclear:0:12}" "a train is made to land beside a tag ending as it" \
+  make "${unclear}"
+beside_one=$(made)
+pass "${beside_one}"
+git push -q origin "${plain}:refs/tags/refs/heads/train/${beside_one:0:12}"
+RACE_FIRST=${swept_at} rode goes "main is now ${beside_one:0:12}" \
+  "a train lands beside a tag whose name ends as its branch's does" land "${beside_one}"
+words="couldn't delete train/${beside_one:0:12}; it's spent."
+if [[ ${said} != *"matches more than one"*"${words}"* ]]; then
+  echo "FAIL and git's words are said, and that it couldn't be deleted: ${said}" >&2
+  failed=1
+fi
+whole "refs/heads/train/${beside_one:0:12}" "${beside_one}" "and its branch stands"
+whole "refs/tags/refs/heads/train/${beside_one:0:12}" "${plain}" "as the tag does"
+git push -q origin --delete "refs/tags/refs/heads/train/${beside_one:0:12}"
+git push -q origin --delete "refs/heads/train/${beside_one:0:12}"
+swept_at=${beside_one}
 
 # Main carrying the gate itself, as mycelium's does, with no stand-in
 # around it: the train reads it off a pipe, and an end the gate didn't
