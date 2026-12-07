@@ -9269,9 +9269,10 @@ impl<S: Store> End<S> {
     }
 
     /// Whether the other end's machine is the one kept as having made
-    /// this one: the first end that said so, by the one record of it
-    /// ([`Exchange::made`]), and none where this machine's node shares
-    /// nothing, which keeps no such record.
+    /// this one: the end the one record of it names, over a link a
+    /// pinned key proved to be that machine's ([`Exchange::made`]),
+    /// and none where this machine's node shares nothing, which keeps
+    /// no such record.
     fn made_by_other(&self) -> bool {
         (self.exchange.as_ref()).is_some_and(Exchange::made_by_the_other)
     }

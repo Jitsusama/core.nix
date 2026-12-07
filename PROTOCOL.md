@@ -5417,14 +5417,22 @@ never whose. An end that says it
 first over a link no such key let in is not kept and made no machine
 either, and the log says so as its link opens: a provider's way in
 must let the maker in by a key pinned to its name for its word to be
-kept: that line says it is kept from its next link once such a key
-lets it in or the record names it, since the record raises no link
-that stands: it is read again while one does only to end it, as
-below. Where the record already names it, such an end is the
-maker as it was before the first word asked a key, its name as good
-as the way in that let it say so; so a record an older build wrote is
-as good as the first word then was, and is checked against the
-machine that made this one. The name is written through to
+kept: that line says it is kept from the next link of its that such
+a key lets in, unless the record names another by then, since the
+record raises no link that stands: it is read again while one does
+only to end it, as below. Where the record already names it, such an
+end is the maker no more than that: the name is its hello's word,
+which any end so let in can say, so its word of `given` isn't kept,
+what it tells of its carries is refused, ways cross with it only as
+with a machine that made nobody here, and the log says so as its link
+opens: `NAME says it made this machine, and the record of which
+machine did names it, but no key pinned to its name let its link
+in, so the name is its own word alone`, with what isn't kept until
+a link of its is let in by such a key. So a record, an older
+build's or one a machine's making wrote, makes an end the maker
+only over a link a key pinned to the name it holds let in. What
+the link itself shares with such an end from its opening still goes
+by its hello, as below. The name is written through to
 the disk before it is put in place, and the log says which end is kept
 as it is written. A record that names no machine and holds nothing,
 no byte or only blank and zero ones, as a power loss could leave one
@@ -5519,8 +5527,10 @@ stands as it did for all but a take, which is weighed by the record
 as read at each (A Link, frame 21): what a worker shares from a
 link's opening goes by
 the hello of the end that dialled, as above. So an end let in by no
-pinned key that says `releases` to a machine whose record names none
-is shared with as the machine that made it is until the record
+pinned key that says `releases` to a machine whose record names
+none, or names the name it says, is shared with as the machine that
+made it is, though nothing it says is kept as the maker's, until
+the record
 comes to name another machine: a link whose `releases` stood reads
 the record again each minute, and ends where it has come to name
 another, so the next one opens weighed by it. A record that can't
