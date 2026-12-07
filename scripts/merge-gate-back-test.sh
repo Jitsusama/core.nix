@@ -548,6 +548,20 @@ tests_kept "${lower}"
 expect merges "${down_tip}" \
   "${came} ${inside:0:12}, ${kept_at} ${lower:0:12}, ${unleft} ${first:0:12}" \
   "and owes none once they are kept at the head that merge laid"
+# Main gone back from that train's folder to green's in one commit,
+# past the folder it held just before: taking that back lays the
+# train's folder again, which main left, however its tests are kept.
+git checkout -q -B head "${built}"
+git checkout -q "${first}" -- src/share
+git commit -q -m "src/share as green holds it"
+bare=$(git rev-parse HEAD)
+gone=$(lands "${built}" "${bare}")
+regain=$(taken_back "${gone}" "${gone}")
+regain_tip=$(laid "${gone}" "${regain}")
+pass "${regain_tip}"
+expect refuses "${regain_tip}" \
+  "${regain:0:12} says it takes back ${gone:0:12}, ${other} ${built:0:12}" \
+  "a taking back to a folder main left for one it held two before owes the tests"
 # Nor one a merge of more than two brought, which this gate never
 # lets land, so nothing asked the tests of it.
 git push -q -f origin "${first}:main"
