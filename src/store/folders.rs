@@ -4966,24 +4966,36 @@ mod tests {
             start_ticks: start_ticks(1),
         };
         assert!(
+            process_exists(1),
+            "the first process's number is held, signalled or not, so an end said \
+             of it is kept until it is free"
+        );
+        let Some(began) = first.start_ticks else {
+            // A machine that hides another account's processes tells no
+            // start of its first, and a refusal with none to hold it to
+            // is no living writer.
+            let first_is = rustix::process::Pid::from_raw(1).expect("one is a process's number");
+            let refused = rustix::process::test_kill_process(first_is).is_err();
+            assert_eq!(
+                first.lives(boot.as_deref()),
+                !refused,
+                "with no start told, only a signal that reached it says it runs"
+            );
+            return;
+        };
+        assert!(
             first.lives(boot.as_deref()),
             "the machine's first process runs, signalled or not"
         );
+        let another = Owner {
+            start_ticks: Some(began + 1),
+            ..first
+        };
         assert!(
-            process_exists(1),
-            "and its number is held, so an end said of it is kept until it is free"
+            !another.lives(boot.as_deref()),
+            "one that began at another time has ended, whether or not the \
+             process that took its number may be signalled"
         );
-        if let Some(began) = first.start_ticks {
-            let another = Owner {
-                start_ticks: Some(began + 1),
-                ..first
-            };
-            assert!(
-                !another.lives(boot.as_deref()),
-                "one that began at another time has ended, whether or not the \
-                 process that took its number may be signalled"
-            );
-        }
     }
 
     // A number below one names a group of processes to the machine,
@@ -5016,103 +5028,45 @@ mod tests {
     #[test]
     fn a_refusal_is_believed_only_by_the_start_that_stands() {
         use rustix::io::Errno;
-        let began = |start_ticks| Stat {
-            start_ticks,
-            exited: false,
+        let at = |start_ticks| {
+            Some(Stat {
+                start_ticks,
+                exited: false,
+            })
         };
-        let exited = || Stat {
-            start_ticks: 7,
-            exited: true,
+        let dead = || {
+            Some(Stat {
+                start_ticks: 7,
+                exited: true,
+            })
         };
-        let rows = [
-            (
-                Err(Errno::PERM),
-                Some(7),
-                Some(began(7)),
-                true,
-                "refused, and the start it wrote stands: another account's writer runs",
-            ),
-            (
-                Err(Errno::PERM),
-                Some(7),
-                Some(began(8)),
-                false,
-                "refused by a process that took its number since",
-            ),
-            (
-                Err(Errno::PERM),
-                Some(7),
-                Some(exited()),
-                false,
-                "refused by one that has exited and isn't reaped yet",
-            ),
-            (
-                Err(Errno::PERM),
-                Some(7),
-                None,
-                false,
-                "refused where the machine tells nothing of the process",
-            ),
-            (
-                Err(Errno::PERM),
-                None,
-                Some(began(7)),
-                false,
-                "refused, and the presence names no start to hold it to",
-            ),
-            (
-                Err(Errno::PERM),
-                None,
-                None,
-                false,
-                "refused, with no start on either side",
-            ),
-            (
-                Err(Errno::SRCH),
-                Some(7),
-                Some(began(7)),
-                false,
-                "no process has the number",
-            ),
-            (
-                Ok(()),
-                Some(7),
-                Some(began(7)),
-                true,
-                "signalled, and its start stands",
-            ),
-            (
-                Ok(()),
-                Some(7),
-                Some(began(8)),
-                false,
-                "signalled, but it began at another time",
-            ),
-            (
-                Ok(()),
-                Some(7),
-                Some(exited()),
-                false,
-                "signalled, but it has exited",
-            ),
-            (
-                Ok(()),
-                Some(7),
-                None,
-                true,
-                "signalled where the machine tells no start, as on a Mac",
-            ),
-            (
-                Ok(()),
-                None,
-                None,
-                true,
-                "signalled, with no start on either side",
-            ),
-        ];
-        for (signal, written, now, lives, why) in rows {
+        let (refused, none, wrote) = (Err(Errno::PERM), Err(Errno::SRCH), Some(7));
+        let row = |signal, written, now: Option<Stat>, lives, why: &str| {
             assert_eq!(runs(signal, written, now.as_ref()), lives, "{why}");
-        }
+        };
+        // Refused: another account's process has the number.
+        row(refused, wrote, at(7), true, "its start stands");
+        row(refused, wrote, at(8), false, "one took its number");
+        row(refused, wrote, dead(), false, "exited, not reaped");
+        row(refused, wrote, None, false, "nothing told of it");
+        row(refused, None, at(7), false, "no start written");
+        row(refused, None, None, false, "no start at all");
+        // No process has the number.
+        row(none, wrote, at(7), false, "none has it");
+        row(none, None, None, false, "none, nothing told");
+        // The signal reached one.
+        row(Ok(()), wrote, at(7), true, "its start stands");
+        row(Ok(()), wrote, at(8), false, "begun another time");
+        row(Ok(()), wrote, dead(), false, "exited");
+        row(Ok(()), wrote, None, true, "no start told: a Mac");
+        row(Ok(()), None, None, true, "no start at all");
+        row(Ok(()), None, at(7), true, "no start written");
+        row(Ok(()), None, dead(), false, "none written, exited");
+        // The number is held under every answer but that none has it, so
+        // an end said of a seat is kept while the seat refuses.
+        assert!(holds(Ok(())), "a signal that reached one");
+        assert!(holds(Err(Errno::PERM)), "a refusal");
+        assert!(!holds(Err(Errno::SRCH)), "no such process");
     }
 
     /// A child that sleeps until it is killed, present in `store` as
