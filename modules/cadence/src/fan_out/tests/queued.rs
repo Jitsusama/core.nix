@@ -10,13 +10,6 @@ use crate::fan_out::merges::{lines, record};
 
 const HEADER: &str = "change\tbranch\tasked\tended\tcode\tasked_head\thead\tblockers";
 
-/// The time `ago` seconds before [`NOW`], as the table writes one.
-fn at(ago: i64) -> String {
-    jiff::Timestamp::from_second(NOW - ago)
-        .expect("a time")
-        .to_string()
-}
-
 /// A request of `change` still standing, asked `ago` seconds before
 /// [`NOW`], with `blockers` things barring its merge.
 fn standing(change: &str, ago: i64, blockers: &str) -> String {

@@ -72,11 +72,6 @@ fn a_booking_is_said_only_where_every_row_it_waits_on_is_done() {
 }
 
 fn heads_table() -> String {
-    let at = |ago: i64| {
-        jiff::Timestamp::from_second(NOW - ago)
-            .expect("a time")
-            .to_string()
-    };
     let row =
         |sha: &str, change: &str, reader: &str, state: &str, ago: i64, on: &str, hub: &str| {
             let sha = sha.repeat(40);

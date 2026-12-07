@@ -10,13 +10,6 @@ use crate::fan_out::runs::{lines, record, untimed};
 const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\tasked\tstate\t\
                       room\tsince\ttold\thop\tdone\twhy";
 
-/// The time `ago` seconds before [`NOW`], as the road writes one.
-fn at(ago: i64) -> String {
-    jiff::Timestamp::from_second(NOW - ago)
-        .expect("a time")
-        .to_string()
-}
-
 /// An ask of `asker` for 8 cores and 16 of memory, named by `tag`,
 /// with `asked` and `since` as the table holds them, in `state`, with
 /// the road's `why`.
