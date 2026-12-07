@@ -25,8 +25,7 @@ enum Ask {
 /// brings the next unrested. No band brings a third, nearly full
 /// owing no rest anyway, and any account may ask for a pass that
 /// expires, a profile's owner dating its links, so without an end
-/// each listing could bring the next, a core and Nix's lock held
-/// throughout.
+/// each listing could bring the next, a core held throughout.
 const UNRESTED_IN_A_ROW: u8 = 2;
 
 /// The ask for another listing, and how many listings in a row went

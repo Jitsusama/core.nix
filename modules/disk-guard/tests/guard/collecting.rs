@@ -1583,9 +1583,8 @@ fn a_listing_owed_no_rest_waits_for_room_and_begins_once_there_is_some() {
 fn generations_expired_while_a_second_unrested_listing_runs_wait_out_its_rest() {
     // Any account may ask for a pass that expires, and a profile's
     // owner dates its links, so were each expiry to bring a listing
-    // unrested they would follow one another without end, a core and
-    // Nix's lock held throughout: the second in a row to skip a rest
-    // is rested after.
+    // unrested they would follow one another without end, a core held
+    // throughout: the second in a row to skip a rest is rested after.
     let store = Store::new();
     generations(&store);
     fs::write(store.root.join("listed"), "").unwrap();
