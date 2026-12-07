@@ -18,6 +18,8 @@ use pineapple::sign_in::SignIn;
 use serde_json::{Value, json};
 
 mod phone;
+#[path = "../shell_written/mod.rs"]
+mod shell_written;
 mod unmade;
 
 /// One request the fake gateway took.
@@ -162,19 +164,13 @@ fn runs(dir: &Path) -> u32 {
 fn program(dir: &Path, then: &str) -> PathBuf {
     fs::create_dir_all(dir).expect("a folder");
     let program = dir.join("sign-in");
-    fs::write(
+    shell_written::program(
         &program,
-        format!(
+        &format!(
             "#!/bin/sh\nn=$(cat \"$0.count\" 2>/dev/null || echo 0); n=$((n + 1))\n\
              echo $n > \"$0.count\"; {then}\n"
         ),
-    )
-    .expect("a sign-in program");
-    std::process::Command::new("chmod")
-        .arg("+x")
-        .arg(&program)
-        .status()
-        .expect("chmod runs");
+    );
     program
 }
 
