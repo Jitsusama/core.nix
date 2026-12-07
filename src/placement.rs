@@ -42,6 +42,7 @@
 //! when it is asked, by its own queue and its own taints, so nothing here
 //! fits work against the room a machine has: its room only ranks it.
 
+use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -500,9 +501,9 @@ pub const DISK_FULL: &str = "disk-full";
 /// `lacks-tool-gateway`: each takes no start, since a session placed
 /// there would start and fail, and a start that needs none of a thing
 /// tolerates it by its key. A run is kept off by none of them
-/// ([`decide_run_as_of`]): it starts no session. No name a room may
+/// ([`as_a_run_meets`]): it starts no session. No name a room may
 /// say makes [`LACKS_FOLDER`], which is the node's own
-/// ([`crate::room::lacks_formed`]).
+/// ([`crate::room::Room::lacks`]).
 pub const LACKS: &str = "lacks-";
 
 /// The key of the refusal an agent's work meets on a machine whose ground
@@ -1397,7 +1398,8 @@ pub fn decide_newest_as_of(
 
 /// As [`decide_newest_as_of`], for a run: it goes to the machine with
 /// the most room and fills none ([`Weights::for_a_run`]), which its
-/// decision's weights say by keeping to nothing.
+/// decision's weights say by keeping to nothing. It is judged over
+/// the machines as a run meets them ([`as_a_run_meets`]).
 #[must_use]
 pub fn decide_run_as_of(
     work: &Work,
@@ -1408,8 +1410,8 @@ pub fn decide_run_as_of(
     now: jiff::Timestamp,
 ) -> Decision {
     decide_weighing(
-        &minding_no_lack(work, machines),
-        machines,
+        work,
+        &as_a_run_meets(machines),
         loads,
         (refused, kits),
         now,
@@ -1417,20 +1419,37 @@ pub fn decide_run_as_of(
     )
 }
 
-/// `work` as a run of it is judged: minding nothing that a room among
-/// `machines` says a session started there would lack
-/// ([`Room::lacks`]), since a run starts no session. No run the node
-/// asks of a room beside may name a toleration, so one judged as a
-/// start is would find every room that lost a token closed to builds.
-/// Whatever else refuses keeps a run off as it does a start.
-fn minding_no_lack(work: &Work, machines: &[Machine]) -> Work {
-    let mut work = work.clone();
-    for taint in machines.iter().flat_map(lacked) {
-        if !work.tolerating(&taint.key) {
-            work.tolerates.push(taint.key);
-        }
+/// `machines` as a run is judged over them: none saying what a session
+/// started there would lack ([`Room::lacks`]), since a run starts no
+/// session. No run the node asks of a room beside may name a
+/// toleration, so one judged as a start is would find every room that
+/// lost a token closed to builds. What is set aside is the room's own
+/// word, where it is said, and never a key: a taint a machine declares
+/// under a room's key, or is given, keeps a run off as any taint does,
+/// and so does whatever else refuses. What a node keeps of a run it
+/// keeps so ([`crate::placements::Record::machines`]), so a replay,
+/// which decides as a start is decided, answers as the node did.
+/// Borrowed where no room lacks a thing.
+#[must_use]
+pub fn as_a_run_meets(machines: &[Machine]) -> Cow<'_, [Machine]> {
+    let lacks = |one: &Machine| {
+        (one.room.as_ref())
+            .and_then(|room| room.lacks.as_ref())
+            .is_some_and(|lacks| !lacks.is_empty())
+    };
+    if !machines.iter().any(lacks) {
+        return Cow::Borrowed(machines);
     }
-    work
+    let unsaid = |one: &Machine| {
+        let mut one = one.clone();
+        if lacks(&one)
+            && let Some(room) = &mut one.room
+        {
+            room.lacks = None;
+        }
+        one
+    };
+    Cow::Owned(machines.iter().map(unsaid).collect())
 }
 
 /// Decides as of `now`, by a draw of its own, weighed by `weights`.
@@ -1903,9 +1922,38 @@ fn is_cordoned(rather_not: &[Taint]) -> bool {
 }
 
 /// The taints a machine carries now: those its configuration declares,
-/// and those its conditions set while they last.
+/// and those its conditions set while they last, what its room says a
+/// session started there would lack last among them ([`lacked`]).
 #[must_use]
 pub fn taints(machine: &Machine) -> Vec<Taint> {
+    let mut taints = apart_from_its_lacks(machine);
+    taints.extend(lacked(machine));
+    taints
+}
+
+/// Whether all that refuses on `machine` is what its room says a
+/// session started there would lack: a run is kept off by none of
+/// that ([`as_a_run_meets`]), so runs go there still, which what shows
+/// its refusal says beside it. Not so of a machine that refuses for
+/// any other reason too, a taint declared under a room's key among
+/// them, nor of one whose room lacks nothing.
+#[must_use]
+pub fn refuses_by_its_lacks_alone(machine: &Machine) -> bool {
+    let refuses = |taint: &Taint| taint.effect == Effect::Never;
+    lacked(machine).next().is_some() && !apart_from_its_lacks(machine).iter().any(refuses)
+}
+
+/// Whether `work` is kept off `machine` by a thing its room says a
+/// session started there would lack, which the work doesn't tolerate:
+/// what a room just made or started again says until it is handed
+/// what its sessions need, so a start it was woken for waits for that.
+#[must_use]
+pub fn kept_off_by_a_lack(work: &Work, machine: &Machine) -> bool {
+    lacked(machine).any(|taint| !work.tolerating(&taint.key))
+}
+
+/// The taints `machine` carries but for what its room lacks.
+fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
     let mut taints = machine
         .declared
         .as_ref()
@@ -2000,7 +2048,6 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
             ),
         });
     }
-    taints.extend(lacked(machine));
     taints
 }
 
@@ -2011,8 +2058,11 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
 /// of it once it is back, as its room's cores and memory don't, and a
 /// reason beside its being away would keep a stopped one from being
 /// started again and a start that may wait from waiting for it. Where
-/// it lacks several, each says so, since what shows one refusal of a
-/// machine shows the first.
+/// it lacks several, each says how many more, since what shows one
+/// refusal of a machine shows the first. Each why is short enough to
+/// be shown whole ([`crate::balance::MOST_WHY_CHARS`]), with that no
+/// run is kept off, for eight names of the most letters a name has;
+/// one name alone is said twice, so it is whole to twenty letters.
 fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
     let lacks = machine
         .room
@@ -2024,14 +2074,14 @@ fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
     lacks.iter().map(move |name| {
         let why = if many == 1 {
             format!(
-                "its room says a session started there would lack {name} (a start \
-                 that needs none may tolerate {LACKS}{name}; no run is kept off by it)"
+                "its room says a session there would lack {name} (tolerate \
+                 {LACKS}{name}; no run is kept off)"
             )
         } else {
             format!(
-                "its room says a session started there would lack {name}, one of {many} \
-                 things it lacks, each refusing by a key of its own (a start that needs \
-                 none of them may tolerate each; no run is kept off by them)"
+                "its room says a session there would lack {name} and {} more, each by \
+                 its own key; no run is kept off",
+                many - 1
             )
         };
         Taint {

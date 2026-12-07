@@ -2381,6 +2381,22 @@ pub struct Given {
 /// seconds, and its node in a few more.
 const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
 
+/// How long a room made or started again has, once its node links,
+/// to be handed what a session there would lack
+/// ([`crate::room::Room::lacks`]) before the start it was woken for
+/// is judged on what it says: a room's tokens come to it from
+/// elsewhere, minutes after it is up, so its first word is that a
+/// session there would lack them, and a start judged on that word is
+/// refused with the room it paid to wake standing empty. A quarter
+/// of an hour covers a feed that comes each ten minutes.
+// In tests it is long enough to see a start wait and short enough to
+// see the wait end, inside their patience.
+const FED_WITHIN: Duration = if cfg!(test) {
+    Duration::from_secs(3)
+} else {
+    Duration::from_secs(15 * 60)
+};
+
 /// What a start that waited for a machine to link says of it where it
 /// didn't start there: what was done to the machine, what it isn't where
 /// its own facts don't take the work, and what becomes of it.
@@ -10220,6 +10236,7 @@ impl<S: Store> Shared<S> {
         // This machine is measured first, so work asked on a worker stays
         // there unless it names another.
         let work = &placement::asked_on(work, &machines[0], &machines);
+        let (run, machines) = as_weighed(counts, work, machines);
         let now = jiff::Timestamp::now();
         let (loads, decision, start, unkept) = {
             let mut inner = self.lock();
@@ -10242,10 +10259,6 @@ impl<S: Store> Shared<S> {
             } else {
                 std::collections::BTreeSet::new()
             };
-            // An ask of where naming cores or memory, a run's needs
-            // alone, asks where a run would go, so it is weighed as
-            // that run is.
-            let run = counts == Counts::Run || (counts == Counts::Never && names_a_runs_need(work));
             // The most sessions a machine holds guards its workers' homes,
             // which a run takes none of; its load still weighs it.
             if !run {
@@ -17691,7 +17704,11 @@ impl<S: Store> Shared<S> {
     /// Starts `asked` on `made` once it has linked and its own facts, not
     /// the offer's, say it takes the work, on ground as firm as here where
     /// an agent in the fence `fence` asks. Where it doesn't, the refusal
-    /// says of the machine what `awaited` does.
+    /// says of the machine what `awaited` does. Linked, it is given
+    /// [`FED_WITHIN`] to be handed what its room says a session there
+    /// would lack and the work doesn't tolerate, and the refusal says
+    /// so where that ran out. Not waited for: a room whose node links
+    /// before its harness has said anything of what it lacks.
     async fn start_once_linked(
         &self,
         asked: Start,
@@ -17721,6 +17738,22 @@ impl<S: Store> Shared<S> {
                     awaited.then
                 )
             })?;
+        let unfed = |all: &[facts::Machine]| {
+            (all.iter().filter(|one| one.name == made.machine))
+                .any(|one| placement::kept_off_by_a_lack(&asked.work, one))
+        };
+        let fed = async {
+            while unfed(&self.machines()) {
+                let _ = changed.changed().await;
+            }
+        };
+        let given = match tokio::time::timeout(FED_WITHIN, fed).await {
+            Ok(()) => String::new(),
+            Err(_) => format!(
+                "; its room was given {}s to be handed what it lacks",
+                FED_WITHIN.as_secs()
+            ),
+        };
         let mut there = asked.work.clone();
         there.needs.push(Need::Machine(made.machine.clone()));
         // Pinned to the machine made for it, which is booked for its asker.
@@ -17741,7 +17774,7 @@ impl<S: Store> Shared<S> {
                     .filter(|miss| miss.machine == made.machine)
                     .collect();
                 Err(format!(
-                    "{} {}, but {}, {}: {}",
+                    "{} {}, but {}, {}: {}{given}",
                     made.machine,
                     awaited.was,
                     awaited.isnt,
@@ -20210,6 +20243,29 @@ fn while_it_runs(mut said: mpsc::Receiver<Ran>, counted: Option<Counted>) -> mps
         }
     });
     heard
+}
+
+/// Whether `work` is weighed as a run, and `machines` as it is judged
+/// over them. An ask of where naming cores or memory, a run's needs
+/// alone ([`names_a_runs_need`]), asks where a run would go, so it is
+/// weighed as that run is. A run is judged over rooms that say nothing
+/// of what a session there would lack
+/// ([`placement::as_a_run_meets`]), and kept as it was judged: a
+/// replay decides as a start is decided, so over the rooms as they
+/// said themselves it would find one refusing and count the node's
+/// own answer stale.
+fn as_weighed(
+    counts: Counts,
+    work: &Work,
+    machines: Vec<facts::Machine>,
+) -> (bool, Vec<facts::Machine>) {
+    let run = counts == Counts::Run || (counts == Counts::Never && names_a_runs_need(work));
+    if run {
+        let met = placement::as_a_run_meets(&machines).into_owned();
+        (run, met)
+    } else {
+        (run, machines)
+    }
 }
 
 /// Whether `work` names cores or memory, needed or preferred: a run's

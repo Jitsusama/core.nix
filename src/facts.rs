@@ -807,26 +807,60 @@ impl UnknownStates {
     }
 }
 
-/// Whether the log is to be told now of a state `shown` so
-/// ([`UnknownStates::says`]). A process keeps one list; a test's
-/// thread keeps its own, as it does its lines, so no test spends
-/// what another counts on.
+/// A list of what was said of late, as a process keeps it.
 #[cfg(not(test))]
-fn says_unknown(shown: &str) -> bool {
-    static SAID: std::sync::Mutex<UnknownStates> = std::sync::Mutex::new(UnknownStates::new());
-    SAID.lock()
+type SaidOfLate = std::sync::Mutex<UnknownStates>;
+
+/// As a process's, kept by a test's thread for itself, as it keeps
+/// its lines, so no test spends what another counts on.
+#[cfg(test)]
+type SaidOfLate = std::thread::LocalKey<std::cell::RefCell<UnknownStates>>;
+
+/// Whether the log is to be told now of `shown`, by `list`
+/// ([`UnknownStates::says`]).
+#[cfg(not(test))]
+fn says_by(list: &'static SaidOfLate, shown: &str) -> bool {
+    list.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .says(shown, std::time::Instant::now())
 }
 
 /// As a process's, of this thread's own list.
 #[cfg(test)]
+fn says_by(list: &'static SaidOfLate, shown: &str) -> bool {
+    list.with_borrow_mut(|said| said.says(shown, std::time::Instant::now()))
+}
+
+/// A list of what was said of late, none yet: a process's one, or
+/// each test thread's own.
+macro_rules! said_of_late {
+    ($name:ident) => {
+        #[cfg(not(test))]
+        static $name: SaidOfLate = std::sync::Mutex::new(UnknownStates::new());
+        #[cfg(test)]
+        thread_local! {
+            static $name: std::cell::RefCell<UnknownStates> =
+                const { std::cell::RefCell::new(UnknownStates::new()) };
+        }
+    };
+}
+
+/// Whether the log is to be told now of a state `shown` so, or of
+/// another word a machine says that this build doesn't know.
 fn says_unknown(shown: &str) -> bool {
-    thread_local! {
-        static SAID: std::cell::RefCell<UnknownStates> =
-            const { std::cell::RefCell::new(UnknownStates::new()) };
-    }
-    SAID.with_borrow_mut(|said| said.says(shown, std::time::Instant::now()))
+    said_of_late!(UNKNOWN);
+    says_by(&UNKNOWN, shown)
+}
+
+/// Whether the log is to be told now of a thing said in a way this
+/// build doesn't read, `shown` so. It has a list of its own, and so
+/// its own eight lines an hour: what goes unread is a session's to
+/// write, as its queue's record is, and one that cycled its ways
+/// would otherwise spend the lines a machine's unknown state is told
+/// by ([`says_unknown`]), which is how a node behind a build is seen.
+fn says_unread(shown: &str) -> bool {
+    said_of_late!(UNREAD);
+    says_by(&UNREAD, shown)
 }
 
 /// A state this build doesn't know, as the log shows it. A word is
@@ -884,9 +918,9 @@ where
 /// Tells the log that `what` was said in a way this build doesn't
 /// read, and so `reads` as it says: `how` names the way and never the
 /// words, which are a session's to write. Once for each way of each
-/// thing, of the eight an hour has ([`says_unknown`]).
+/// thing, of the eight an hour has ([`says_unread`]).
 pub(crate) fn unread(what: &str, how: &str, reads: &str) {
-    if says_unknown(&format!("{what} {how}")) {
+    if says_unread(&format!("{what} {how}")) {
         said!("{what} {how}, which this build doesn't read, {reads}");
     }
 }

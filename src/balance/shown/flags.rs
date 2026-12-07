@@ -157,8 +157,8 @@ pub(super) fn refusing(reading: &Reading) -> Vec<(&'static str, String)> {
             (refusers.iter()).filter(|one| one.1 == key).collect();
         let machines: Vec<&str> = (of_key.iter()).map(|one| one.0.machine.as_str()).collect();
         let who = listed(&machines);
-        let takes = if of_key.len() == 1 { "takes" } else { "take" };
-        let mut said = format!("{who} {takes} only work that tolerates {key}");
+        let runs = of_key.iter().all(|one| one.0.takes_runs);
+        let mut said = format!("{who} {}", takes(runs, of_key.len() != 1, key));
         let why = of_key.first().map_or("", |one| one.2.as_str());
         if !why.is_empty() && of_key.iter().all(|one| one.2 == why) {
             let _ = write!(said, ", since {why}");
@@ -338,7 +338,20 @@ const ONLY_WHERE: &str = "new work goes there only where no other machine fits a
 /// What a machine that refuses does, after its name: the key it
 /// refuses by is said as a start names it (`--tolerate`).
 fn tolerating(one: &Load) -> String {
-    format!("takes only work that tolerates {}", key_of(one))
+    takes(one.takes_runs, false, &key_of(one))
+}
+
+/// What one machine that refuses by `key` does, or `many` of them:
+/// where `runs` go there still ([`Load::takes_runs`]) it is said, so
+/// no reader takes a room that lacks a token for one closed to
+/// builds.
+fn takes(runs: bool, many: bool, key: &str) -> String {
+    let takes = if many { "take" } else { "takes" };
+    if runs {
+        format!("{takes} runs, and of sessions only those that tolerate {key}")
+    } else {
+        format!("{takes} only work that tolerates {key}")
+    }
 }
 
 /// Why new work still goes to a cordoned machine with room: no

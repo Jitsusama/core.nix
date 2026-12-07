@@ -46,7 +46,10 @@ pub struct Record {
     pub start: bool,
     /// The work placed.
     pub work: Work,
-    /// Every machine's facts, as placing read them.
+    /// Every machine's facts, as placing read them and judged over
+    /// them: of a run, no room says what a session started there
+    /// would lack ([`crate::placement::as_a_run_meets`]), so
+    /// deciding again over what is kept answers as the node did.
     pub machines: Vec<Machine>,
     /// Every machine's load beyond what its room says.
     pub loads: Loads,

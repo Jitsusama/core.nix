@@ -8917,14 +8917,20 @@ is no text or is named twice, none is said, and a node holds a
 that is no list of texts is none said too, and the rest of that room
 stands. A `lacks` said and not read lays no taint, so the room takes
 sessions as one that says none of it, and the node's log is told how
-it was unread, never the words. A machine whose
+it was unread, never the words: too many names, a name twice, one too
+long and one the node keeps are each told apart from names that
+aren't plain, each way once, of eight lines an hour that are kept
+apart from those a machine's unknown state is told by. A machine whose
 room lacks anything carries a taint for each, below. Each is left
 out as `in_hand` is: by a machine
 within another, whose host says its own, by a node too old to pass
 it on, and where no record is told or found; but the `lacks` a
 machine within another says is its own queue's, where its own login
 keeps a record, since a session started within is fed there, and
-never its host's.
+never its host's. It says none where it is told of a record another
+account keeps, which it reads no more than its own login's then, or
+where its host's word says no room: it says no room of its own
+there, so nothing of what a session within would lack.
 Where no queue's record is written at all, as on a room made in the
 cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
@@ -9568,11 +9574,21 @@ a full machine would; tolerating `disk-filling` doesn't lift it. A
 start that needs none of a thing a room lacks may tolerate that taint
 by its key. A run is kept off by no `lacks-` taint a room's word
 laid, tolerating nothing: it starts no session, and a run asked of a
-room beside may name no toleration. A machine stopped or out of reach
+room beside may name no toleration. What is set aside is the room's
+own word and never the key, so a `lacks-` taint a machine declares,
+or is given, keeps a run off as any taint does; and what a node
+keeps of a run's placement says no room's `lacks`, as the run was
+judged, so deciding it again answers as the node did. An ask of
+where is answered as a run only where its work names cores or
+memory, as below; one that names neither is answered as a start is,
+and so is refused a room that lacks a thing. A machine stopped or out of reach
 carries none of them, whatever its room last said: it says nothing of
 the machine once it is back, so it is no reason beside its being
 away. Where a room lacks several things each taint's `why` says how
-many, since what shows one refusal of a machine shows the first. The
+many more, since what shows one refusal of a machine shows the first,
+and each `why` says that no run is kept off, within the 120
+characters a row keeps of it for eight names of 24 letters (one name
+alone is said twice, so it is whole to 20). The
 person's work is held to it as an agent's is, so where every machine's
 disk is critically full a start goes to a machine made for it, or is
 refused with each disk named, rather than starting where it couldn't
@@ -10120,8 +10136,17 @@ whom it serves, and ends with a failure otherwise, saying why on its
 standard error. Once it ends well the node dials the machine again
 and the start waits for its link as one waits for a machine just
 made, so a room that kept its lanes is used before another is made
-beside it. One that costs is started only for a start that says it
-`may_cost`. Where none is started the start goes on to a make, and a
+beside it. Linked, a machine made or started again is given 15
+minutes more to be handed what its room says a session there would
+lack and the start doesn't tolerate, since a room's tokens come to it
+from elsewhere, minutes after it is up, and a start judged on its
+first word would be refused with the room standing empty; the start
+goes on the moment the room says it lacks none of it, and a refusal
+after says `its room was given 900s to be handed what it lacks`. A
+room whose node links before its harness has said anything of what
+it lacks is not waited for. One that costs is started only for a
+start that says it `may_cost`. Where none is started the start goes
+on to a make, and a
 refusal then says too why the stopped machine wasn't started: what
 it costs, that its provider is no longer asked, or its provider's
 words. Starts the machine would take meanwhile share the one asking:

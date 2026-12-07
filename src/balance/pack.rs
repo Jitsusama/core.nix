@@ -88,7 +88,10 @@ pub struct Pack {
     /// ([`Load::refuses`]). Placement sends them no work that doesn't
     /// tolerate the key, so none is weighed: it isn't counted among
     /// the machines, lends no room or cores, lacks nothing that
-    /// stops a verdict, and is never the one to go.
+    /// stops a verdict, and is never the one to go. One that takes
+    /// runs still ([`Load::takes_runs`]) is named here as any is: the
+    /// pack weighs where the sessions of a machine to go would land,
+    /// and none lands where a session would lack what it needs.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub refusing: Vec<String>,
     /// How many of them have room by the reading's own lines.

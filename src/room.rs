@@ -156,9 +156,10 @@ pub struct Room {
     pub store_main_age: Option<u64>,
     /// What a session started there would lack in its first minute,
     /// by name, as its harness's record says it, such as a token its
-    /// account lost at a restart: none of them where it says it lacks
+    /// account doesn't hold: none of them where it says it lacks
     /// nothing, and unknown as [`Room::in_hand`] is. A machine whose
-    /// room lacks anything takes no new work but what tolerates each
+    /// room lacks anything takes no start, carry or eased session but
+    /// what tolerates each, and every run still
     /// ([`crate::placement::LACKS`]).
     #[serde(
         default,
@@ -226,7 +227,7 @@ where
 }
 
 /// What a room said it lacks, as heard from another node: held to the
-/// names a queue's record is read by ([`lacks_formed`]), so no node
+/// names a queue's record is read by ([`lacks_misformed`]), so no node
 /// passes on a name no record could have said, and none of them where
 /// any is not one. What is no list of texts, as a later build might
 /// say it, is none said too, so it costs only itself and never the
@@ -241,9 +242,9 @@ where
         return Ok(None);
     }
     let how = match serde_json::from_value::<Vec<String>>(heard) {
-        Ok(names) => match lacks_formed(names) {
-            Some(names) => return Ok(Some(names)),
-            None => "names that aren't plain",
+        Ok(names) => match lacks_misformed(&names) {
+            None => return Ok(Some(names)),
+            Some(how) => how,
         },
         Err(_) => "what is no list of names",
     };
@@ -581,23 +582,36 @@ const LACK_AT_MOST: usize = 24;
 /// two things.
 const LACKS_THE_NODES_OWN: [&str; 1] = ["folder"];
 
-/// `names` as what a room lacks, where each is lowercase letters,
-/// digits and `-` from a letter or digit on, twenty-four at most, there
-/// are eight at most, none is said twice and none is the node's own
-/// ([`LACKS_THE_NODES_OWN`]): a name is a session's word shown to
-/// people and said in a refusal.
-pub(crate) fn lacks_formed(names: Vec<String>) -> Option<Vec<String>> {
+/// How `names` aren't what a room lacks, or nothing where they are:
+/// each lowercase letters, digits and `-` from a letter or digit on,
+/// twenty-four at most, eight of them at most, none said twice and
+/// none the node's own ([`LACKS_THE_NODES_OWN`]), since a name is a
+/// session's word shown to people and said in a refusal. It is how the
+/// log is told it, the first of these that holds: too many, letters
+/// that aren't plain, a name too long, one the node keeps, one said
+/// twice. Each is told apart, so whoever wrote a harness that says
+/// them isn't sent looking for a letter where the names were too many.
+fn lacks_misformed(names: &[String]) -> Option<&'static str> {
+    let lowercase = |letter: &u8| letter.is_ascii_lowercase() || letter.is_ascii_digit();
     let plain = |name: &String| {
-        let lowercase = |letter: &u8| letter.is_ascii_lowercase() || letter.is_ascii_digit();
-        name.len() <= LACK_AT_MOST
-            && name.as_bytes().first().is_some_and(lowercase)
+        name.as_bytes().first().is_some_and(lowercase)
             && name
                 .bytes()
                 .all(|letter| lowercase(&letter) || letter == b'-')
-            && !LACKS_THE_NODES_OWN.contains(&name.as_str())
     };
-    let once = names.iter().collect::<BTreeSet<_>>().len() == names.len();
-    (names.len() <= LACKS_AT_MOST && once && names.iter().all(plain)).then_some(names)
+    if names.len() > LACKS_AT_MOST {
+        Some("more than eight names")
+    } else if !names.iter().all(plain) {
+        Some("names that aren't plain")
+    } else if names.iter().any(|name| name.len() > LACK_AT_MOST) {
+        Some("a name of more than twenty-four letters")
+    } else if (names.iter()).any(|name| LACKS_THE_NODES_OWN.contains(&name.as_str())) {
+        Some("a name kept for a key of the node's own")
+    } else if names.iter().collect::<BTreeSet<_>>().len() != names.len() {
+        Some("a name twice")
+    } else {
+        None
+    }
 }
 
 /// What a session started on the room would lack, as `record`, a
@@ -605,7 +619,7 @@ pub(crate) fn lacks_formed(names: Vec<String>) -> Option<Vec<String>> {
 /// space between each (a list is never a part): none of them where the
 /// text is empty, and nothing said where it says none, where what it
 /// says is no text or where the names aren't formed
-/// ([`lacks_formed`]). The log is told of what is said and not read
+/// ([`lacks_misformed`]). The log is told of what is said and not read
 /// ([`lacks_unread`]).
 fn lacks(record: &[u8]) -> Option<Vec<String>> {
     #[derive(Deserialize)]
@@ -626,9 +640,10 @@ fn lacks(record: &[u8]) -> Option<Vec<String>> {
     let how = match &written {
         serde_json::Value::String(names) if names.is_empty() => return Some(Vec::new()),
         serde_json::Value::String(names) => {
-            match lacks_formed(names.split(' ').map(str::to_owned).collect()) {
-                Some(names) => return Some(names),
-                None => "names that aren't plain".to_owned(),
+            let names: Vec<String> = names.split(' ').map(str::to_owned).collect();
+            match lacks_misformed(&names) {
+                None => return Some(names),
+                Some(how) => how.to_owned(),
             }
         }
         other => crate::facts::shown(other),

@@ -179,6 +179,11 @@ pub struct Reading {
 
 /// One machine's load.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a field of a row apart, said by name to whoever reads `-o json`, so a \
+              row kept before one was said still reads"
+)]
 pub struct Load {
     /// The machine.
     pub machine: String,
@@ -246,7 +251,9 @@ pub struct Load {
     /// holds it to ([`placement::taints`]): those its configuration
     /// declares, its maker or the node asked gives it, and its
     /// conditions set. Placement sends such a machine no work that
-    /// doesn't tolerate the key, so the sentences offer it as no place
+    /// doesn't tolerate the key, but for the runs
+    /// [`takes_runs`](Self::takes_runs) says of, so the sentences
+    /// offer it as no place
     /// for new work, though a flag still names it where it has room
     /// beside one that is over: what reads the flags, a carry among
     /// them, tries it and says its refusal.
@@ -257,6 +264,15 @@ pub struct Load {
     /// said, where it is the cordon's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refuses_by: Option<String>,
+    /// Whether runs go there still: all that refuses is what its room
+    /// says a session started there would lack, which keeps no run
+    /// off ([`placement::refuses_by_its_lacks_alone`]), so the key
+    /// [`refuses_by`](Self::refuses_by) says is one a start, a carry
+    /// or an eased session meets and a run never does. Left out where
+    /// it refuses nothing or for any other reason too, and in a row
+    /// kept before it was said.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub takes_runs: bool,
     /// Whether it has room for more: not over, stalling under
     /// [`ROOM_STALL`] and using under [`ROOM_MEMORY`] of its memory.
     pub room: bool,
@@ -396,7 +412,9 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
     let refuses = refusal.map(|taint| why_kept(&taint.why));
     let refuses_by = refusal.map(|taint| why_kept(&taint.key));
     // One that refuses is said as that, whatever it would rather not:
-    // only work that tolerates the key goes there.
+    // only work that tolerates the key goes there, and the runs kept
+    // off by nothing a room lacks.
+    let takes_runs = placement::refuses_by_its_lacks_alone(machine);
     let cordoned = first(crate::declared::Effect::PreferNot, true)
         .filter(|_| refusal.is_none())
         .map(|taint| why_kept(&taint.why));
@@ -439,6 +457,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         cordoned,
         refuses,
         refuses_by,
+        takes_runs,
         room: has_room,
         busy,
         idle: count(State::Idle),
