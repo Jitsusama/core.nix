@@ -1277,6 +1277,53 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
     );
 }
 
+// A lender that hands a machine nothing takes back what it handed, and
+// said nothing of why where its file reads and names no budget to hand:
+// two rooms were read as handed a lend the file never named.
+#[tokio::test]
+async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
+    let lend = json!({
+        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room", "requests_a_day": 3},
+                 {"prefix": "tern-", "budget": "room", "requests_a_day": 3},
+                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3},
+                 {"prefix": "kestrel-1", "budget": "room", "requests_a_day": 3}],
+        "budgets": {"room": {
+            "upstream": "relay/room.sock",
+            "host": "models.example",
+            "paths": ["/v1/messages"],
+            "auth_header": "authorization",
+            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+        }},
+    });
+    let lending = Lending::with(&lend);
+    let why = |machine| lending.lender.hands_nothing_why(machine);
+    assert_eq!(why("skiff-1"), None, "one handed a budget has no why");
+    assert_eq!(
+        why("tern-1").as_deref(),
+        Some("its lend here names no budget to hand it, so tern-1 borrows each here"),
+        "a lend that names no budget to hand says so"
+    );
+    assert_eq!(
+        why("wren-1").as_deref(),
+        Some("this machine lends nothing to wren-1"),
+        "as does a file that names no lend for the machine"
+    );
+    assert_eq!(why("kestrel-1"), None, "two lends naming it can't say");
+    cut(&lending.state(), &Cut::Machine("skiff-1".to_owned())).expect("cut");
+    assert_eq!(
+        why("skiff-1").as_deref(),
+        Some("skiff-1 is cut off from this machine's lend"),
+        "a cut is why, whatever the file hands"
+    );
+    fs::write(lending.folder.path().join("lend.json"), "{").expect("the lend broken");
+    assert_eq!(why("tern-1"), None, "a lend that can't be read can't say");
+    assert_eq!(
+        Lender::handed(false, false).hands_nothing_why("skiff-1"),
+        None,
+        "and one that reads no lend file hands no machine anything"
+    );
+}
+
 #[tokio::test]
 async fn a_handed_lend_past_its_days_count_or_asked_an_unpriced_model_is_refused_here() {
     let mut lending = Lending::new();

@@ -2839,9 +2839,12 @@ impl Owner {
     /// nothing of whether it runs by refusing, so it lives only where
     /// the machine tells the start it wrote ([`runs`]). A number below
     /// one is a group of processes to the machine, which may refuse a
-    /// signal too, and never a writer. A writer gone between the two
-    /// asks ([`Self::asked`]) tells no start, so it lives to that ask
-    /// and not to the next.
+    /// signal too, and never a writer. A writer the signal reached
+    /// that is gone before its start is read ([`Self::asked`]) tells
+    /// no start, so it lives to that ask; the next says it doesn't
+    /// where its number is free by then, or taken by a process that
+    /// tells another start than the one written. Under a refusal no
+    /// start told is no life.
     fn lives(&self, boot: Option<&str>) -> bool {
         if let (Some(written), Some(now)) = (self.boot_id.as_deref(), boot)
             && written != now
@@ -5144,7 +5147,9 @@ mod tests {
         let row = |signal, written, now: Option<Stat>, ended, why: &str| {
             assert_eq!(runs_no_more(signal, written, now.as_ref()), ended, "{why}");
         };
-        // No process has the number, whatever was written.
+        // No process has the number, whatever was written. Nothing is
+        // asked of it after, so the two rows that tell a start lay
+        // what only a start read apart from its signal would give.
         row(none, wrote, None, true, "none has it, a start written");
         row(none, None, None, true, "none has it, no start at all");
         row(none, wrote, at(7), true, "none has it, a start told");

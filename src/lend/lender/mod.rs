@@ -491,6 +491,10 @@ pub struct Lender {
     kept: Option<kept::Keeps>,
     /// Set once the log has said that what it is handed isn't kept.
     unkept: OnceLock<()>,
+    /// Whether it has heard that it is handed nothing since it was
+    /// last handed a lend, so its node says so once and not each time
+    /// a take-back is said again ([`Self::hears_none_anew`]).
+    told_none: std::sync::atomic::AtomicBool,
     /// Held while a count is read and written, so two never count as one.
     counting: Mutex<()>,
     /// The lends being answered, which the node's stop waits on.
@@ -522,6 +526,7 @@ impl Lender {
             from: OnceLock::new(),
             kept: None,
             unkept: OnceLock::new(),
+            told_none: std::sync::atomic::AtomicBool::new(false),
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
@@ -580,6 +585,7 @@ impl Lender {
             from: OnceLock::new(),
             kept,
             unkept: OnceLock::new(),
+            told_none: std::sync::atomic::AtomicBool::new(false),
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
@@ -691,6 +697,10 @@ impl Lender {
             );
         };
         let now = Instant::now();
+        if !hands.is_taken_back() {
+            self.told_none
+                .store(false, std::sync::atomic::Ordering::Relaxed);
+        }
         let (handed, taken) = if hands.is_taken_back() {
             (None, Ok(()))
         } else {
@@ -729,6 +739,16 @@ impl Lender {
             );
         }
         taken
+    }
+
+    /// Whether it hears now, for the first time since it was made or
+    /// last handed a lend, that it is handed none: what its node asks
+    /// as a take-back comes, to say it once and not each time the
+    /// machine it borrows from says it again.
+    pub fn hears_none_anew(&self) -> bool {
+        !self
+            .told_none
+            .swap(true, std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Keeps `held` through its node's start in place of what was kept,
@@ -1079,6 +1099,33 @@ impl Lender {
     /// that can't be read from one that reads and refuses ([`Unhanded`]).
     pub fn hands_to(&self, machine: &str) -> Result<bool, Unhanded> {
         self.to_hand(machine).map(|to_hand| to_hand.is_some())
+    }
+
+    /// Why this machine hands `machine` no budget, where [`Self::hands_to`]
+    /// says it hands none: `machine` is cut off here, its file names
+    /// no lend for it, or the lend it names hands it nothing. None where
+    /// this machine reads no lend file, so hands no machine anything,
+    /// and where its file hands one or can't say ([`Unhanded`]).
+    #[must_use]
+    pub fn hands_nothing_why(&self, machine: &str) -> Option<String> {
+        let Source::File(file, declarers) = &self.source else {
+            return None;
+        };
+        if let Some(why) = self.cut_off_why(machine) {
+            return Some(why);
+        }
+        let written: Written = serde_json::from_value(raw(file, declarers).ok()?).ok()?;
+        let mut matching = written
+            .vms
+            .iter()
+            .filter(|vm| machine.starts_with(vm.prefix.as_str()));
+        match (matching.next(), matching.next()) {
+            (None, _) => Some(format!("{LENDS_NOTHING_TO}{machine}")),
+            (Some(vm), None) if vm.hands.is_none() => Some(format!(
+                "its lend here names no budget to hand it, so {machine} borrows each here"
+            )),
+            _ => None,
+        }
     }
 
     /// Whether `machine` is fed what this machine feeds, beside its hand:

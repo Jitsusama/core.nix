@@ -11239,7 +11239,10 @@ be read, or that names two lends for the machine, says nothing of
 whether it is handed, so it leaves what was handed standing until it
 lapses, and a bad edit on the lender never stops every borrower at
 once; a key that can't be had does the same. Each says why in the
-lender's log, once for each reason.
+lender's log, once for each reason, as a take-back does: that the
+machine is cut off, that no lend names it, or that its lend names no
+budget to hand it. A lender that reads no lend file hands no machine
+anything, and says nothing of it.
 
 Spend-watch is weighed as for the lender's own lends (see What a
 Model's Lend May Spend): one past an allowance takes the budget back,
@@ -11272,7 +11275,11 @@ so a lender that stops handing can't leave one standing; each it
 takes replaces the last whole, and
 one it refuses leaves nothing handed, never the one before it, which
 it says in its log once, so it borrows each lend until a lend it can
-take is handed. Its counts and cuts are kept in `lend/handed/` under the
+take is handed. Its log says a lend handed only where a budget came
+and it held none, and a take-back apart: that the lender took back
+what it held, or, once until a budget is next handed, that the
+lender hands it none and it borrows each. Its counts and cuts are
+kept in `lend/handed/` under the
 account's state folder, and the cuts in `lend/cuts.json`, which
 `mycelium lend cut` writes, cut it off too. Once it holds one, each
 lend is lent by it first, as a lender lends its own, and borrowed

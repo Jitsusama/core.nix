@@ -74,7 +74,10 @@ impl Handing {
     /// end lost is said anew. A file that can't be read leaves what was
     /// handed standing until it lapses, as a key not had does, since it
     /// says nothing of whether the machine is handed one ([`unhanded`]).
-    /// Why is said in the log each time it changes, never once a turn.
+    /// Why is said in the log each time it changes, never once a turn,
+    /// where a cut or the file hands it nothing as where one refuses.
+    /// A lender that reads no lend file hands no machine anything, and
+    /// says nothing of it.
     pub(super) fn start_paced(
         lender: Arc<Lender>,
         machine: String,
@@ -109,7 +112,10 @@ impl Handing {
                         }
                     },
                     Ok(false) => {
-                        said_why = None;
+                        match lender.hands_nothing_why(&machine) {
+                            Some(why) => note(&machine, &mut said_why, why),
+                            None => said_why = None,
+                        }
                         taken_back(&mut said_last, every)
                     }
                     Err(why) => unhanded(&machine, why, (&mut said_last, &mut said_why), every),
