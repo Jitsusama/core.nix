@@ -249,3 +249,12 @@ How this repository keeps Joel's repository standard:
   its parent declares under `#[cfg(test)]` is a test's whole.
   Nobody drops a pin to make the script end 0, and nobody words a pin
   as red first.
+  A change of pins alone is not run by the script: where no commit
+  is other than a `test` commit, every test added is a pin and the
+  change touches tests alone, it builds nothing and ends 0 on a last
+  line that opens `Nothing judged`, and it ends so for a pin that
+  fails. Its writer owes the suite at the head, rc 0, before it
+  merges, and its landing line quotes the `Nothing judged` line and
+  names that suite run's rc and the minute it ended at the head, so
+  the one check such a pin has before the merge is seen by whoever
+  reads the line.
