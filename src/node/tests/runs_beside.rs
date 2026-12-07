@@ -970,6 +970,129 @@ fn an_account_is_of_its_own_groups_and_of_no_other() {
     }
 }
 
+/// A look at `folder` that fails on its `nth`, as one that can't be
+/// read then.
+fn failing_on(
+    folder: &std::os::fd::OwnedFd,
+    nth: u32,
+) -> impl Fn() -> rustix::io::Result<Stood> + '_ {
+    let looked = std::cell::Cell::new(0);
+    move || {
+        looked.set(looked.get() + 1);
+        if looked.get() == nth {
+            Err(rustix::io::Errno::IO)
+        } else {
+            Stood::of(folder)
+        }
+    }
+}
+
+// The same: every look goes through the kernel too, and until 7
+// December 2026 no case could fail one. A folder set and then not
+// read back was refused with the kernel's bare word and left as set,
+// no put-back tried; and one that couldn't be read after its put-back
+// didn't say whether that put-back was taken. Each is said now, the
+// folder put back wherever it was set.
+#[test]
+fn a_folder_that_cant_be_read_is_put_back_and_says_what_was_tried() {
+    use rustix::fs::Mode;
+    use rustix::io::Errno;
+    let (_dir, below, folder, stood) = a_folder_kept(0o700);
+    let (account, group) = (its_account(stood), stood.group);
+    let dropping = |mode: Mode| rustix::fs::fchmod(&folder, mode.difference(Mode::SGID));
+    let unasked = |_: Mode| -> rustix::io::Result<()> { panic!("nothing is set unlooked at") };
+    let why = kept_shared(&account, group, failing_on(&folder, 1), unasked).expect_err("refused");
+    assert_eq!(why, Errno::IO.to_string(), "one that can't be looked at");
+    let why = kept_shared(&account, group, failing_on(&folder, 2), dropping).expect_err("refused");
+    assert_eq!(
+        why,
+        format!(
+            "set 2770, it couldn't be read back: {}, and is back at 0700",
+            Errno::IO
+        )
+    );
+    assert_eq!(open_to(&below), 0o700, "put back unread");
+    let why = kept_shared(&account, group, failing_on(&folder, 3), dropping).expect_err("refused");
+    assert_eq!(
+        why,
+        format!(
+            "set 2770, it was kept 0770, and was set back to 0700 unread, \
+             since it can't be read again: {}",
+            Errno::IO
+        )
+    );
+    assert_eq!(open_to(&below), 0o700, "put back all the same");
+    let stuck = |mode: Mode| {
+        if mode == SHARED {
+            rustix::fs::fchmod(&folder, mode.difference(Mode::SGID))
+        } else {
+            Err(Errno::PERM)
+        }
+    };
+    let why = kept_shared(&account, group, failing_on(&folder, 3), stuck).expect_err("refused");
+    assert_eq!(
+        why,
+        format!(
+            "set 2770, it was kept 0770, and could be neither put back ({}) \
+             nor read again: {}",
+            Errno::PERM,
+            Errno::IO
+        )
+    );
+    assert_eq!(open_to(&below), 0o770, "left as the kernel kept it");
+}
+
+// The same: a refusal names the folder refused. Until 7 December
+// 2026 it named the quest's `tmp` whichever of the two it was, so a
+// mode "left" was said of a folder not yet made where the quest's
+// own was the one refused.
+#[test]
+fn a_refusal_names_the_folder_refused() {
+    use rustix::fs::Mode;
+    use std::os::fd::OwnedFd;
+    if !a_group_is_handed_down_here() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let (quest, tmp) = (scratch.join(QUEST), scratch.join(QUEST).join("tmp"));
+    let this = Account::this();
+    // As the kernel sets that mode for an account outside the group.
+    let drops = |folder: &OwnedFd, mode: Mode| {
+        let lost = if mode == SHARED {
+            Mode::SGID
+        } else {
+            Mode::empty()
+        };
+        rustix::fs::fchmod(folder, mode.difference(lost))
+    };
+    let refused = |folder: &Path| {
+        format!(
+            "{} couldn't be opened to the group the folder above it is shared with: \
+             set 2770, it was kept 0770, and is back at {:04o}",
+            folder.display(),
+            open_to(folder)
+        )
+    };
+    let why = temporary_as(&scratch, QUEST, &this, drops).expect_err("refused");
+    assert_eq!(why, refused(&quest), "the quest's own");
+    assert_eq!(open_to(&quest) & 0o777, 0o700, "which is closed again");
+    assert!(!tmp.exists(), "and nothing is made in it");
+    let sets = std::cell::Cell::new(0);
+    let then_drops = |folder: &OwnedFd, mode: Mode| {
+        sets.set(sets.get() + 1);
+        if sets.get() == 1 {
+            rustix::fs::fchmod(folder, mode)
+        } else {
+            drops(folder, mode)
+        }
+    };
+    let why = temporary_as(&scratch, QUEST, &this, then_drops).expect_err("refused");
+    assert_eq!(why, refused(&tmp), "its tmp");
+    assert_eq!(open_to(&quest), 0o2770, "the quest's own opened before it");
+    assert_eq!(open_to(&tmp) & 0o777, 0o700, "and the tmp closed again");
+}
+
 // The same: the account the guards are asked of is read once, from
 // the kernel, and until 7 December 2026 the one case of it built what
 // it expected from the calls the reading makes. It is held here to
