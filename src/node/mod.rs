@@ -2769,6 +2769,54 @@ async fn carrying_alone(
     }
 }
 
+/// How often a way that holds a turn looks whether its link has said
+/// hello.
+const TURN_LOOKED_EVERY: Duration = Duration::from_secs(1);
+
+/// A way's turn to be dialled ([`refused::Bringing`]), given back as
+/// it is dropped, where what holds it hasn't given it back already.
+struct HeldTurn(tokio::task::JoinHandle<()>);
+
+impl Drop for HeldTurn {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Takes a turn for the way `dial` before it is dialled, where its
+/// dial starts a provider's program ([`Dial::takes_a_turn`]), waiting
+/// for one where all are held; none for any other way, which is
+/// dialled at once. The turn is held apart from the link, so it is
+/// given back at the first of three: the way's machine is claimed
+/// here, which a link does as it admits the hello, looked at every
+/// [`TURN_LOOKED_EVERY`]; what is returned is dropped, as the link
+/// ends; or [`refused::BROUGHT_UP_WITHIN`] has passed, so a program
+/// that hangs holds one turn that long and no longer. It is taken
+/// after a way has given way or rested, so one that waits on another
+/// link holds none.
+async fn taking_a_turn(
+    dial: &Arc<impl Dial>,
+    store: &impl Store,
+    bringing: &refused::Bringing,
+) -> Option<HeldTurn> {
+    if !dial.takes_a_turn() {
+        return None;
+    }
+    let held = bringing.turn(&dial.describe()).await;
+    let (dial, store) = (Arc::clone(dial), store.clone());
+    Some(HeldTurn(tokio::spawn(async move {
+        let _held = held;
+        let said_hello = || {
+            let machine = dial.machine();
+            machine.is_some_and(|machine| store.claimed_here().contains(&machine))
+        };
+        let until = tokio::time::Instant::now() + refused::BROUGHT_UP_WITHIN;
+        while !said_hello() && tokio::time::Instant::now() < until {
+            tokio::time::sleep(TURN_LOOKED_EVERY).await;
+        }
+    })))
+}
+
 /// Keeps a link up for as long as the node runs, dialling again after each
 /// drop, carrying the quests shared and starts. A link whose way in turned
 /// this machine away waits until its refusal is withdrawn instead, logging
@@ -2779,7 +2827,9 @@ async fn carrying_alone(
 /// may still come, isn't released as it hands over but dialled again, so
 /// what keeps it lets it go once it has stood empty. A way to a room
 /// beside this one whose name sorts first isn't dialled while a link
-/// here carries that room ([`resting_on_its_dial`]).
+/// here carries that room ([`resting_on_its_dial`]). A way whose dial
+/// starts a provider's program is dialled in its turn
+/// ([`taking_a_turn`]).
 async fn linking(
     dial: Arc<impl Dial>,
     store: impl Store,
@@ -2800,6 +2850,7 @@ async fn linking(
         carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let beside = |room: &str| beside(room, &store, shares.as_ref(), &starting, whose);
         resting_on_its_dial(&*dial, &store, &here, beside).await;
+        let turn = taking_a_turn(&dial, &store, &refusals.bringing).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
         // while its way in was saying it is stopped is dialled again.
@@ -2822,6 +2873,7 @@ async fn linking(
             }
             Err(error) => (Err(error), None),
         };
+        drop(turn);
         // A dial that can't even start fails at once, here, so it keeps
         // to a minute's waits rather than being taken as never up.
         let up = !matches!(&ended, Err(error) if link::never_up(error));
@@ -58063,6 +58115,155 @@ esac
             matches!(&answer, Some(Err(error)) if error.kind() == io::ErrorKind::TimedOut),
             "it fails as not answered in time: {answer:?}"
         );
+    }
+
+    /// Waits, no longer than ten seconds, until `done`.
+    async fn eventually(what: &str, done: impl Fn() -> bool) {
+        let waited = tokio::time::timeout(Duration::from_secs(10), async {
+            while !done() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        waited.await.unwrap_or_else(|_| panic!("{what}"));
+    }
+
+    /// A stand-in for a provider's program, laid in `dir`, whose link
+    /// to a place says it started, as a file `started-PLACE` there,
+    /// then waits to be told: to end, by a file `end-PLACE`, or to
+    /// say the hello laid for it as `hello-PLACE` and take what the
+    /// link says after, its own output left open, so its link stands.
+    fn told_provider(dir: &Path) -> PathBuf {
+        let provider = dir.join("provider");
+        let at = dir.display().to_string();
+        crate::stand_in::program(
+            &provider,
+            &format!(
+                "#!/bin/sh\n[ \"$1\" = link ] || exit 1\n: > '{at}'/started-\"$4\"\n\
+                 while :; do\n\
+                 [ -e '{at}'/end-\"$4\" ] && exit 1\n\
+                 [ -e '{at}'/hello-\"$4\" ] && {{ cat '{at}'/hello-\"$4\"; cat > /dev/null; }}\n\
+                 sleep 0.05\n\
+                 done\n"
+            ),
+        );
+        provider
+    }
+
+    // 16V6F4's finding (1ccd7ec1), 7 December 2026: home's node, as it
+    // started, dialled every way its links file names in the same two
+    // milliseconds, 69 of a provider's programs at once, and the machine
+    // a person works at stood at a load of 102 for a minute. No more
+    // than four of a provider's programs are brought up at a time: a way
+    // gives its turn on as its link says hello, as it ends, or thirty
+    // seconds on, and a way that is no provider's program takes none.
+    #[tokio::test]
+    async fn four_of_a_providers_programs_are_brought_up_at_a_time_and_the_rest_wait_a_turn() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let provider = told_provider(dir.path());
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (store, refusals) = (Memory::default(), Refusals::default());
+        let room = |number: usize| format!("room-{number:02}");
+        let started = || -> Vec<usize> {
+            let started = |number: &usize| {
+                let file = format!("started-{}", room(*number));
+                dir.path().join(file).exists()
+            };
+            (1..=7).filter(started).collect()
+        };
+        let mut keeping: Vec<_> = (1..=7)
+            .map(|number| {
+                let dial = Program {
+                    program: provider.display().to_string(),
+                    place: room(number),
+                    named: Arc::default(),
+                    worker: true,
+                };
+                tokio::spawn(keep_linked(
+                    Arc::new(dial),
+                    store.clone(),
+                    membership.clone(),
+                    (None, starting_in(dir.path()), refusals.clone()),
+                    Whose::Made,
+                    || false,
+                ))
+            })
+            .collect();
+        let waits = || {
+            let said = crate::lines::said();
+            said.iter()
+                .any(|line| line.contains("waits its turn to be dialled"))
+        };
+        eventually("the log says a way waits its turn", waits).await;
+        eventually("four programs start", || started().len() >= 4).await;
+
+        // A way that is no provider's program is dialled beside them.
+        let (dialled, mut dials) = mpsc::unbounded_channel();
+        keeping.push(tokio::spawn(keep_linked(
+            Arc::new(Saying::gone(dialled, false)),
+            store.clone(),
+            membership.clone(),
+            (None, starting_in(dir.path()), refusals.clone()),
+            Whose::Given(Named::for_good()),
+            || false,
+        )));
+        tokio::time::timeout(PATIENCE, dials.recv())
+            .await
+            .expect("a way that is no provider's program waits for no turn")
+            .expect("it is dialled");
+        let first = started();
+        assert_eq!(
+            first.len(),
+            4,
+            "four of a provider's programs are started and the rest wait: {first:?}"
+        );
+
+        // One's link says hello, and the next is started.
+        let hello = Realm {
+            name: "work".to_owned(),
+            machine: room(first[0]),
+        };
+        let mut said =
+            serde_json::to_vec(&link::Frame::Hello(hello.hello())).expect("a hello is written");
+        said.push(b'\n');
+        let aside = dir.path().join("hello.new");
+        fs::write(&aside, said).expect("the hello is laid aside");
+        fs::rename(&aside, dir.path().join(format!("hello-{}", room(first[0]))))
+            .expect("the hello is laid");
+        eventually("a way whose link said hello gives its turn on", || {
+            started().len() >= 5
+        })
+        .await;
+        assert_eq!(started().len(), 5, "one turn was given on, and no more");
+        assert!(
+            store.claimed_here().contains(&room(first[0])),
+            "the link that said hello stands, so it was no end that gave the turn on: {:?}",
+            crate::lines::said()
+        );
+
+        // One's program ends, and the next is started.
+        fs::write(dir.path().join(format!("end-{}", room(first[1]))), "")
+            .expect("the program is told to end");
+        eventually("a way whose link ended gives its turn on", || {
+            started().len() >= 6
+        })
+        .await;
+        assert_eq!(started().len(), 6, "one turn was given on, and no more");
+
+        // The four that hold a turn now never say hello and never end:
+        // each gives its turn on thirty seconds after it took it.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(31)).await;
+        tokio::time::resume();
+        eventually("a way that hangs gives its turn on in time", || {
+            started().len() == 7
+        })
+        .await;
+        for kept in keeping {
+            kept.abort();
+        }
     }
 
     // #698's round (A): a link the node keeps says its machine as the node

@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -198,6 +198,108 @@ impl Drop for Carrying {
     }
 }
 
+/// The most of a provider's programs a node brings up at once. On 7
+/// December 2026 a node that started dialled the 69 ways its links
+/// file named in the same two milliseconds, and the machine a person
+/// works at stood at a load of 102 for a minute while each program
+/// started: four is a sixth of the 24 seen running at once then.
+pub const PROGRAMS_AT_ONCE: usize = 4;
+
+/// How long a way holds its turn at the most: what an end that
+/// answers at once has to say hello ([`super::dial::HELLO_WITHIN`]).
+/// Under those 69 starts a way took 24 to 30 seconds to its link's
+/// first line, so a start among four ends well inside it, and a way
+/// that hangs holds one turn this long and no longer.
+pub const BROUGHT_UP_WITHIN: Duration = super::dial::HELLO_WITHIN;
+
+/// How often the log says at the most that a way waits its turn: ways
+/// no link reaches are dialled again every minute, and each may wait.
+pub const WAIT_SAID_EVERY: Duration = Duration::from_secs(600);
+
+/// The turns a node's ways in take to be dialled, where each dial
+/// starts a provider's program ([`super::dial::Dial::takes_a_turn`]):
+/// no more than [`PROGRAMS_AT_ONCE`] hold one, and the rest are dialled
+/// as one is given back, in the order they asked. A way gives its turn
+/// back once its program is up or over: its link said hello or ended,
+/// or [`BROUGHT_UP_WITHIN`] passed, whichever is first, so a turn is
+/// held for a program's start and never for a link's life. One for
+/// the node, as [`Carried`] is: every way in is handed a copy of the
+/// [`Refusals`] it rides in. Kept while the node runs and no longer.
+#[derive(Debug, Clone)]
+pub struct Bringing(Arc<Turns>);
+
+#[derive(Debug)]
+struct Turns {
+    /// The turns not held.
+    free: Arc<tokio::sync::Semaphore>,
+    /// How many ways wait for one.
+    waiting: AtomicUsize,
+    /// When the log last said a way waits.
+    said: Mutex<Option<tokio::time::Instant>>,
+}
+
+impl Default for Bringing {
+    fn default() -> Self {
+        Self(Arc::new(Turns {
+            free: Arc::new(tokio::sync::Semaphore::new(PROGRAMS_AT_ONCE)),
+            waiting: AtomicUsize::new(0),
+            said: Mutex::new(None),
+        }))
+    }
+}
+
+/// A way counted among those waiting for a turn, until it is dropped:
+/// as it takes one, or as its link is let go while it waits.
+struct Waiting<'a>(&'a AtomicUsize);
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+impl Bringing {
+    /// Waits for a turn for the way `described`, held until what is
+    /// returned is dropped. The log says that the first way to wait
+    /// does, once while any waits and no more than once every
+    /// [`WAIT_SAID_EVERY`], so ways that are dialled again and again
+    /// say it no oftener. A wait let go, as its link is, takes no
+    /// turn.
+    pub async fn turn(&self, described: &str) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        let free = Arc::clone(&self.0.free);
+        if let Ok(turn) = Arc::clone(&free).try_acquire_owned() {
+            return Some(turn);
+        }
+        let first = self.0.waiting.fetch_add(1, Ordering::Relaxed) == 0;
+        let _waiting = Waiting(&self.0.waiting);
+        if first && self.says_now() {
+            said!(
+                "{described} waits its turn to be dialled: {PROGRAMS_AT_ONCE} of a \
+                 provider's programs are brought up at a time, each giving its turn on as \
+                 its link says hello or ends, or {} seconds on; said once while any way \
+                 waits, and no more than once every {} seconds",
+                BROUGHT_UP_WITHIN.as_secs(),
+                WAIT_SAID_EVERY.as_secs()
+            );
+        }
+        // The turns are never closed, so one is always given; were
+        // they, a way would be dialled holding none.
+        free.acquire_owned().await.ok()
+    }
+
+    /// Whether the log may say now that a way waits: where it hasn't
+    /// within [`WAIT_SAID_EVERY`], which this marks it as saying.
+    fn says_now(&self) -> bool {
+        let mut said = self.0.said.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = tokio::time::Instant::now();
+        if said.is_some_and(|said| now.duration_since(said) < WAIT_SAID_EVERY) {
+            return false;
+        }
+        *said = Some(now);
+        true
+    }
+}
+
 /// How a node keeps the refusals of its links, and which of its ways in
 /// carries each machine.
 #[derive(Debug, Clone)]
@@ -216,6 +318,9 @@ pub struct Refusals {
     /// Which of the node's ways in carries each machine, one for the
     /// node, as every copy of these refusals shares it.
     pub carried: Carried,
+    /// The turns its ways in take to be dialled, one for the node as
+    /// what is carried is.
+    pub bringing: Bringing,
 }
 
 impl Default for Refusals {
@@ -225,6 +330,7 @@ impl Default for Refusals {
             look_every: LOOK_EVERY,
             again_after: None,
             carried: Carried::default(),
+            bringing: Bringing::default(),
         }
     }
 }
@@ -1042,7 +1148,7 @@ mod tests {
             folder: Some(dir.path().join("refused")),
             look_every: Duration::from_millis(10),
             again_after: Some(after),
-            carried: Carried::default(),
+            ..Refusals::default()
         };
         let kestrel = words("kestrel");
         let refusals = lapsing(Duration::from_millis(200));
