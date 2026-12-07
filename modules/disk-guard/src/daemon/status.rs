@@ -77,9 +77,10 @@ pub struct Status {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub disks: Vec<crate::disks::DiskStatus>,
     /// Why each cleanup command the guard won't run now won't, by the
-    /// name its offer goes by: what its log said once, while it holds.
+    /// name its offer goes by: what its log said once, while it holds,
+    /// a keep's hold read again at each writing.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub unrun: BTreeMap<String, String>,
+    pub wont_run: BTreeMap<String, String>,
 }
 
 /// A process writing most of what's written, as the status file says it.
@@ -639,7 +640,7 @@ impl Guard {
                 .disks
                 .as_ref()
                 .map_or_else(Vec::new, crate::disks::Watch::status),
-            unrun: self.memory.unrun_why.clone(),
+            wont_run: self.wont_run(),
         };
         status.notice = crate::notices::standing(&status);
         if let Some((at, measured, grew)) =

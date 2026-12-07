@@ -37,6 +37,19 @@ pub struct Keep {
 /// Every keep, by the folder kept.
 pub type Keeps = BTreeMap<PathBuf, Keep>;
 
+/// What tells one writing of the keeps file from another: when it was
+/// written, how long it is and which file it is.
+pub type Stamp = (std::time::SystemTime, u64, u64);
+
+/// The stamp of the keeps file in `state` as it is now, or none when
+/// there's no file to read one from. Every change of the keeps writes a
+/// new file over the old, so the same stamp is the same keeps.
+pub fn stamp(state: &Path) -> Option<Stamp> {
+    use std::os::unix::fs::MetadataExt;
+    let file = std::fs::metadata(state.join(FILE)).ok()?;
+    Some((file.modified().ok()?, file.len(), file.ino()))
+}
+
 /// The keeps in the state folder `state`: none when there's no file.
 pub fn load(state: &Path) -> io::Result<Keeps> {
     let kept: BTreeMap<String, Keep> = state::load(&state.join(FILE))?.unwrap_or_default();
