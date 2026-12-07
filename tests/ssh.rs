@@ -12,6 +12,9 @@ fn asking(dir: &std::path::Path, asked: &str) -> Output {
         .arg(dir)
         .env("SSH_ORIGINAL_COMMAND", asked)
         .env("XDG_RUNTIME_DIR", dir)
+        // Council 000176 (F2, F6, F16): a line that says nothing of a
+        // way, whatever the session running the tests was left.
+        .env_remove("MYCELIUM_FROM_A_WAY")
         // Round council-20261206T214342956-000066 (F18): the node's
         // socket is looked for under this one first, so a login that
         // sets it would have a test here ask that login's own node.
@@ -248,6 +251,68 @@ fn a_key_asking_for_no_host_fails_rather_than_being_asked_wrongly() {
         (&serde_json::json!(asked), Some(true)),
         "what it asked, and why it was refused: {kept}"
     );
+}
+
+/// As [`asking`], over a line of the file of keys that says, in
+/// `word`, that its key was pinned from a way passed on to this
+/// machine.
+fn asking_from_a_way(dir: &std::path::Path, asked: &str, word: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "ssh", "--from", "kestrel", "--state"])
+        .arg(dir)
+        .env("SSH_ORIGINAL_COMMAND", asked)
+        .env("MYCELIUM_FROM_A_WAY", word)
+        .env("XDG_RUNTIME_DIR", dir)
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .output()
+        .expect("mycelium runs")
+}
+
+// Council 000176 (F1, F11, F17): a room joins a session held on the
+// room beside it, where its maker asks through it, by asking that
+// room an attach under its own link key, which the room beside holds
+// from a way. So a line that says its key came from a way is
+// answered an attach by a hold's id, or within a pi host, as any
+// line is: refusing those would leave the person no session on a
+// machine their own node can't dial.
+#[test]
+fn a_key_a_way_pinned_is_answered_an_attach_by_id_or_in_a_host_as_any_key_is() {
+    let asks = [
+        "mycelium --realm work attach 0123abcd",
+        "mycelium --realm work holds 0123abcd attach",
+        "mycelium --realm work attach --host work-attended --session s1",
+    ];
+    for word in ["1", "", "0"] {
+        for asked in asks {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let by_a_hand = asking(dir.path(), asked);
+            let kept = || {
+                std::fs::read_to_string(dir.path().join("refused-keys.jsonl")).unwrap_or_default()
+            };
+            let kept_by_a_hand = kept();
+            let _ = std::fs::remove_file(dir.path().join("refused-keys.jsonl"));
+            let by_a_way = asking_from_a_way(dir.path(), asked, word);
+            assert_eq!(
+                (by_a_way.status.code(), &by_a_way.stderr, &by_a_way.stdout),
+                (
+                    by_a_hand.status.code(),
+                    &by_a_hand.stderr,
+                    &by_a_hand.stdout
+                ),
+                "{asked}, its line saying {word:?}: answered as over a hand's line: {}",
+                String::from_utf8_lossy(&by_a_way.stderr)
+            );
+            assert!(
+                !String::from_utf8_lossy(&by_a_way.stderr).contains("from a way"),
+                "{asked}, its line saying {word:?}: and nothing is said of its way"
+            );
+            assert_eq!(
+                kept().lines().count(),
+                kept_by_a_hand.lines().count(),
+                "{asked}, its line saying {word:?}: nor is more kept as refused"
+            );
+        }
+    }
 }
 
 #[test]
