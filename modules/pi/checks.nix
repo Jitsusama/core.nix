@@ -386,8 +386,8 @@ import ./host-checks.nix args
   );
 }
 # Checks a Mac can't evaluate or build: they run the Linux workstation's own
-# programs and units, read pipewire, which a Mac has none of, or read a file
-# of a source built for Linux while they evaluate.
+# programs and units, read pipewire, which a Mac has none of, or look
+# for a file of a source built for Linux as they build.
 // onLinux {
   # A pi started from a shell on Linux browses in Chromium, as a hosted one
   # does (host.nix says why), unless the machine names its own browser; a
@@ -549,7 +549,7 @@ import ./host-checks.nix args
   # The plan's model is said once, so naming another moves both pis to it.
   # The provider's file is read as the check builds and never as it's
   # evaluated: a built path read at evaluation is built there, inside
-  # every evaluation of the tree's checks after it moved.
+  # the first evaluation of the tree's checks on a store that lacks it.
   pi-runs-on-the-machines-plan =
     let
       onClaude = account (
