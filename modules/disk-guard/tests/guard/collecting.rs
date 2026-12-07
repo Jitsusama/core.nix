@@ -1520,6 +1520,36 @@ fn routine_upkeep_expires_old_generations_and_lists_the_garbage_again() {
 }
 
 #[test]
+fn generations_expired_while_a_listing_runs_bring_the_next_without_its_rest() {
+    // On 7 December a store's listing began in the step whose pass then
+    // expired three generations, so it called what they kept alive. The
+    // listing that would call it dead rested nine times the first one's
+    // length, and meanwhile a pass reached with the first, freed nothing
+    // and rested the store six hours.
+    let store = Store::new();
+    generations(&store);
+    fs::write(store.root.join("listed"), "").unwrap();
+    fs::write(store.root.join("listing-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "0%"));
+    step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| {
+        lists(store) == 1 && !store.expired().is_empty()
+    });
+    // It ends a minute after it began, so it would rest nine.
+    fs::remove_file(store.root.join("listing-slow")).unwrap();
+    heard_later(&mut guard, 60.0, &CALM);
+    let at = Tick {
+        wall: later(61.0),
+        ..tick()
+    };
+    guard.step(&at, &CALM).unwrap();
+    assert!(
+        lists(&store) == 2 || guard.lists_garbage(),
+        "a listing begun before the generations left rested the next: {:?}",
+        store.log()
+    );
+}
+
+#[test]
 fn a_filling_disk_takes_young_generations_too_but_never_one_that_boots_or_runs() {
     let store = Store::new();
     let system = generations(&store);
@@ -2903,6 +2933,36 @@ fn a_filling_store_short_of_nearly_full_rests_between_listings_too() {
     assert!(later.exists());
     step_later_until(&store, &mut guard, 1100.0, &CALM, |_, _| !later.exists());
     assert_eq!(lists(&store), 2, "{:?}", store.log());
+}
+
+#[test]
+fn generations_expired_once_a_listing_ended_bring_the_next_after_its_rest() {
+    // Only a listing under way as they expired can have missed what they
+    // kept: one already kept rests as any other, a listing costing a core.
+    let store = Store::new();
+    store.dead("aaa-old", 10.0 * DAY, 4096);
+    let mut guard = store.guard(store.config("0%", "0%"));
+    // The listing begins with no generation to expire. Heard 100 s on,
+    // its old garbage makes upkeep due, which expires them in that step.
+    let first = Tick {
+        wall: later(0.0),
+        ..tick()
+    };
+    guard.step(&first, &CALM).unwrap();
+    generations(&store);
+    step_later_until(&store, &mut guard, 100.0, &CALM, |store, _| {
+        !store.expired().is_empty()
+    });
+    step_later(&mut guard, 200.0, &CALM);
+    assert_eq!(
+        lists(&store),
+        1,
+        "generations expired as a listing of 100 s was heard, and it didn't rest: {:?}",
+        store.log()
+    );
+    step_later_until(&store, &mut guard, 1100.0, &CALM, |store, _| {
+        lists(store) == 2
+    });
 }
 
 #[test]

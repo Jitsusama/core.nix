@@ -249,9 +249,8 @@ pub struct Guard {
     /// For a user daemon, whether the system daemon answered its last
     /// heartbeat.
     system_heard: bool,
-    /// Whether garbage is to be listed again at once, generations having
-    /// expired since the listing began, or a batch having found it stale.
-    relist: bool,
+    /// Whether garbage is to be listed again, and how soon.
+    relist: nix_garbage::Relist,
     /// What this round's passes have tried, so the pass on the disk beneath
     /// an image doesn't try again what the image's own pass did: a target
     /// taken stays an empty folder, a trimmed log stays, and a command
