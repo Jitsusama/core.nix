@@ -16000,6 +16000,34 @@ mod tests {
         );
     }
 
+    /// Has the far end that writes over `far` send `session`, one of its
+    /// own reached by `address`, and waits until `skiff` keeps it.
+    async fn sends_its_own(
+        skiff: &store::folders::Folders,
+        far: &mut WriteHalf<DuplexStream>,
+        session: &str,
+        address: &str,
+    ) {
+        let theirs = Frame::Presence {
+            session: session.to_owned(),
+            body: json!({"session": session, "addresses": [address]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(far, &[theirs]).await;
+        let kept = within_patience(async {
+            while !skiff.presences().iter().any(|one| one.session == session) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await;
+        assert!(
+            kept.is_some(),
+            "skiff never kept the session its far end sent"
+        );
+    }
+
     // Home's busy thread spent 18.4% of a sample (7 December 2026)
     // working out where sessions live: each of forty-six links built
     // it of every presence at each pass that judged a message, though
@@ -16054,8 +16082,15 @@ mod tests {
             heard_until(&mut lines, |frame| presence_of(frame, "s-first")).await;
             ends.push((end, lines, far_writing));
         }
+        // Kestrel sends a session of its own, which only its link holds
+        // as its far end's.
+        sends_its_own(&skiff, &mut ends[0].2, "k-1", "KESTR1").await;
         let (unknown, known) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         let last = recent(0, "FIRST1", 3);
+        // No link has worked out where sessions live yet, as one does
+        // so only to judge a message and skiff holds none: so the
+        // first to judge the one below builds, and the count is one
+        // at least.
         built::taken("lives");
         let listed = skiff.presence_listings();
         // For a peer known nowhere, which a link no worker's carries on.
@@ -16066,7 +16101,7 @@ mod tests {
         let built = u64::try_from(built::taken("lives")).expect("a count");
         let readings = 1 + skiff.presence_listings() - listed;
         assert!(
-            built <= readings,
+            (1..=readings).contains(&built),
             "{} links judging one message worked out where sessions live {built} times \
              over {readings} readings of presence",
             FAR.len()
@@ -16100,6 +16135,20 @@ mod tests {
         said(&after, "@NEWONE");
         for (_, lines, _) in &mut ends {
             heard_until(lines, |frame| message_of(frame, &after)).await;
+        }
+        // One for the session kestrel sent goes to kestrel alone: each
+        // link judges by what its own far end sent, out of the one
+        // built for them all.
+        let (own, flush) = (recent(0, "FIRST1", 5), recent(0, "FIRST1", 6));
+        said(&own, "@KESTR1");
+        said(&flush, "#quest/any");
+        for ((_, lines, _), machine) in ends.iter_mut().zip(FAR) {
+            let heard = heard_until(lines, |frame| message_of(frame, &flush)).await;
+            assert_eq!(
+                heard.iter().any(|frame| message_of(frame, &own)),
+                machine == "kestrel",
+                "a message for a session kestrel sent, over the link to {machine}"
+            );
         }
     }
 

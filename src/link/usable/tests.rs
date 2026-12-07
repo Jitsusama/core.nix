@@ -482,3 +482,70 @@ fn what_a_reading_holds_is_built_once_while_it_would_be_built_the_same() {
         "another reading of the same is built for itself"
     );
 }
+
+#[test]
+fn each_session_a_machine_sent_is_one_its_link_holds() {
+    // Proves a machine's later sessions are held as its own beside
+    // its first: every case before gave a machine one presence, so
+    // keeping only the first, or only the last, of those it sent
+    // passed.
+    let reading = Reading::new(vec![
+        presence("osprey-1", Some("osprey"), json!({"addresses": ["16V6F4"]})),
+        presence("osprey-2", Some("osprey"), json!({"addresses": ["KP0L6A"]})),
+        presence("osprey-3", Some("osprey"), json!({"addresses": ["FIRST1"]})),
+    ]);
+    let goes = |there: &str, to: &str| {
+        let lives = Lives::among(known(&reading, NOW), there, false);
+        lives.use_for(&json!({"to": [to]}), |_| None)
+    };
+    for to in ["@16V6F4", "@KP0L6A", "@FIRST1"] {
+        assert!(goes("osprey", to), "{to} lives on osprey, which sent it");
+        assert!(!goes("kestrel", to), "and on no other machine");
+    }
+}
+
+#[test]
+fn what_was_built_stands_until_the_first_of_several_machines_counts_no_more() {
+    // Proves what was built of a reading stands only until the first
+    // of the machines out of reach counts no more, whichever order
+    // their presences come in: kept to the last of them, or to the
+    // one read last, a peer whose machine was gone too long would be
+    // judged as living there still.
+    let unreached = |session: &str, machine: &str, address: &str, left: i64| {
+        let mut one = presence(session, Some(machine), json!({"addresses": [address]}));
+        one.unreachable_since = Some(NOW - UNREACHED_STILL_COUNTS + left);
+        one
+    };
+    let osprey = unreached("osprey-1", "osprey", "16V6F4", 5_000);
+    let tern = unreached("tern-1", "tern", "KP0L6A", 9_000);
+    let goes = |reading: &Reading, to: &str, now: i64| {
+        let lives = Lives::among(known(reading, now), "kestrel", false);
+        lives.use_for(&json!({"to": [to]}), |_| None)
+    };
+    for presences in [vec![osprey.clone(), tern.clone()], vec![tern, osprey]] {
+        let reading = Reading::new(presences);
+        let built = || crate::link::built::taken("lives");
+        built();
+        assert!(
+            !goes(&reading, "@16V6F4", NOW) && !goes(&reading, "@KP0L6A", NOW + 4_999),
+            "each lives where its machine was, while that still counts"
+        );
+        assert_eq!(built(), 1, "built the once until then");
+        assert!(
+            goes(&reading, "@16V6F4", NOW + 5_000),
+            "the first to count no more is known nowhere from that moment"
+        );
+        assert!(
+            !goes(&reading, "@KP0L6A", NOW + 8_999),
+            "while the other still lives where its machine was"
+        );
+        assert_eq!(
+            built(),
+            1,
+            "built anew at the first, and kept to the second"
+        );
+        assert!(goes(&reading, "@KP0L6A", NOW + 9_000));
+        assert!(goes(&reading, "@16V6F4", NOW + 9_000));
+        assert_eq!(built(), 1, "and anew at the second");
+    }
+}
