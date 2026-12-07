@@ -17596,11 +17596,13 @@ mod tests {
         fs::remove_file(scratch_of(&skiff, "notes/older.md")).expect("removed");
         talk(&mut near, &mut far);
         let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
-        let held = ledger.files.get("scratch/notes/older.md");
-        assert_eq!(
-            held.and_then(|entry| entry.state().hash),
-            None,
-            "kestrel takes the deletion of a file its ledger held"
+        let older = "scratch/notes/older.md";
+        let held = ledger.files.get(older);
+        let deleted = held.is_some_and(|entry| entry.hash.is_none());
+        assert!(
+            (deleted || ledger.forgotten.contains_key(older)) && !ledger.away.contains_key(older),
+            "kestrel enters the deletion said of a file it holds no longer, or has forgotten \
+             it since as one both ends hold deleted, and keeps no state of it beside"
         );
         assert!(
             deletions_said(before).is_empty(),
@@ -17613,9 +17615,13 @@ mod tests {
         let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
         let held = ledger.files.get("scratch/notes/oldest.md");
         assert_eq!(
-            held.and_then(|entry| entry.state().hash),
-            None,
-            "kestrel takes the one sent as deleted too"
+            (
+                held.is_none(),
+                ledger.away.contains_key("scratch/notes/oldest.md")
+            ),
+            (true, true),
+            "one sent as deleted, unasked, of a file kestrel holds no longer is let be: \
+             nothing is entered of it, and the state it was last held at is kept"
         );
         assert!(
             deletions_said(before).is_empty(),
@@ -25357,6 +25363,131 @@ mod tests {
     /// What `machine` holds on its disk of the quest's note `name`.
     fn note_of(machine: &Machine, name: &str) -> Option<String> {
         fs::read_to_string(scratch_of(machine, &format!("notes/{name}"))).ok()
+    }
+
+    // A worker writes only a quest's record, never its scratch, so a
+    // worker's copy of a file held here no longer is never taken: it
+    // stays the worker's, nothing is put beside where the file would
+    // be, and nothing is entered or said deleted of it. The file comes
+    // back only from a machine that may write it here.
+    #[test]
+    fn a_workers_copy_of_a_file_held_no_longer_is_let_be() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/plan.md", "a plan\n");
+        put_in_scratch(&skiff, "notes/kept.md", "kept\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&tern, "kept.md").as_deref(),
+            Some("kept\n"),
+            "the notes cross to the worker"
+        );
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        talk(&mut near, &mut far);
+        // A link made again says the quest anew.
+        drop((near, far));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (
+                note_of(&tern, "kept.md").as_deref(),
+                note_of(&tern, "plan.md").as_deref()
+            ),
+            (Some("kept\n"), Some("a plan\n")),
+            "the worker keeps each file it held"
+        );
+        assert!(
+            !scratch_of(&skiff, "notes").exists(),
+            "and none comes back from it, nor is any copy put beside"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let key = "scratch/notes/kept.md";
+        assert_eq!(
+            (
+                ledger.files.contains_key(key),
+                ledger.away.contains_key(key)
+            ),
+            (false, true),
+            "nothing is entered of it, deleted or held, and what was last held is kept"
+        );
+    }
+
+    /// Two machines, `lost` and `other`, holding the quest's notes
+    /// alike, where `lost` then wrote kept.md again as each of `again`
+    /// in turn, with nothing said of it to `other`, had its notes
+    /// taken away whole, and looked: it holds kept.md no longer, and
+    /// last held it as `other` never saw it.
+    fn kept_unseen_by(
+        lost: &'static str,
+        other: &'static str,
+        again: &[&str],
+    ) -> (Machine, Machine) {
+        let (lost, other) = (Machine::new(lost), Machine::new(other));
+        lost.write("README.md", "# Shared\n");
+        put_in_scratch(&lost, "notes/plan.md", "a plan\n");
+        put_in_scratch(&lost, "notes/kept.md", "kept\n");
+        share(&lost, QUEST);
+        lost.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (lost.exchange(&other), other.exchange(&lost));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&other, "kept.md").as_deref(),
+            Some("kept\n"),
+            "the notes cross"
+        );
+        for text in again {
+            put_in_scratch(&lost, "notes/kept.md", text);
+            near.watch.hear_anything();
+            near.look().expect("it looks");
+        }
+        fs::remove_dir_all(scratch_of(&lost, "notes")).expect("taken away");
+        near.watch.hear_anything();
+        near.look().expect("it looks again");
+        (lost, other)
+    }
+
+    /// The version a file written twice on `machine` and nowhere else
+    /// is held at.
+    fn written_twice_on(machine: &str) -> Version {
+        Version::default().changed_on(machine).changed_on(machine)
+    }
+
+    // A deletion made apart from what a machine last held of a file,
+    // before its folder was taken away, has not seen that: it is
+    // passed over as it is said, and nothing is entered of the file.
+    #[test]
+    fn a_deletion_made_apart_of_a_file_held_no_longer_is_not_entered() {
+        let (skiff, kestrel) = kept_unseen_by("skiff", "kestrel", &["kept on\n"]);
+        fs::remove_file(scratch_of(&kestrel, "notes/kept.md")).expect("removed");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let key = "scratch/notes/kept.md";
+        assert!(
+            !ledger.files.contains_key(key),
+            "the deletion kestrel says is entered of no file skiff holds"
+        );
+        assert_eq!(
+            ledger.away.get(key).map(|kept| kept.version.clone()),
+            Some(written_twice_on("skiff")),
+            "and what skiff last held of it is kept as it was"
+        );
+        assert_eq!(
+            note_of(&skiff, "plan.md").as_deref(),
+            Some("a plan\n"),
+            "while the file kestrel holds as skiff held it comes back"
+        );
     }
 
     // 7 December 2026: a named folder taken away whole is no word on
