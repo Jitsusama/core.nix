@@ -13125,6 +13125,119 @@ mod tests {
         );
     }
 
+    /// Where each share or facts stood among `count` frames pulled
+    /// from `frames`, with all that was heard, the other end `unheard`
+    /// or not.
+    async fn turns_of_the_passed(
+        frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
+        count: usize,
+        unheard: bool,
+    ) -> (Vec<usize>, Vec<Frame>) {
+        let mut queued = Default::default();
+        let mut heard = Vec::new();
+        for _ in 0..count {
+            let next = pull(&mut queued, frames, unheard).await;
+            heard.push(next.expect("a frame").expect("read"));
+        }
+        let passed = |frame: &Frame| matches!(frame, Frame::Share(_) | Frame::Machine(_));
+        let turns = heard.iter().enumerate().filter(|(_, frame)| passed(frame));
+        (turns.map(|(at, _)| at).collect(), heard)
+    }
+
+    /// A session's end, as an end says it: a frame heard ahead of
+    /// shares and facts.
+    fn ended_at(at: usize) -> Frame {
+        Frame::Ended {
+            session: format!("s{at:03}"),
+        }
+    }
+
+    /// An ask for `file` of a quest, as an end's share says it.
+    fn wanting(file: &str) -> Frame {
+        Frame::Share(Say::Want {
+            quest: "QEST-20261207-SKIFF1".to_owned(),
+            file: file.to_owned(),
+            at: None,
+        })
+    }
+
+    // On 2026-12-07 nothing a Mac wrote was laid at home for twenty
+    // minutes while its link stood. Whatever held that, a share waited
+    // behind every frame heard ahead of it for as long as one more of
+    // those waited at each turn, so an end that says of its sessions
+    // as fast as a busy node gets round to its link was never heard to
+    // ask for a file, nor to say what it holds.
+    #[tokio::test]
+    async fn a_share_waits_out_no_more_than_sixteen_frames_heard_ahead_of_it() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let said = [wanting("one"), wanting("two")];
+        for frame in said.into_iter().chain((0..40).map(ended_at)) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 42, false).await;
+        assert_eq!(
+            turns,
+            [16, 33],
+            "each share is heard once sixteen frames were heard ahead of it: {heard:?}"
+        );
+        assert_eq!(
+            (&heard[16], &heard[33]),
+            (&wanting("one"), &wanting("two")),
+            "the shares keep their order"
+        );
+        let ends = heard
+            .iter()
+            .filter(|frame| matches!(frame, Frame::Ended { .. }));
+        assert!(
+            ends.eq((0..40).map(ended_at).collect::<Vec<_>>().iter()),
+            "what is heard ahead keeps its order: {heard:?}"
+        );
+    }
+
+    // An end that has yet to say its machine has its shares passed
+    // the same way, and is held to the same count.
+    #[tokio::test]
+    async fn a_share_of_an_end_unheard_waits_out_no_more_than_sixteen_either() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        for frame in [wanting("one")].into_iter().chain((0..20).map(ended_at)) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 21, true).await;
+        assert_eq!(
+            turns,
+            [16],
+            "the share is heard once sixteen frames were heard ahead of it: {heard:?}"
+        );
+    }
+
+    // Facts are passed as shares are, so they wait out no more, and
+    // the newest waiting are still the ones taken.
+    #[tokio::test]
+    async fn facts_wait_out_no_more_than_sixteen_frames_heard_ahead_of_them() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let tern = facts::measure("tern", &facts::Sources::nowhere());
+        let facts = |cores: u32| {
+            let mut machine = tern.clone();
+            machine.cpu.cores = Some(cores);
+            Frame::Machine(Box::new(machine))
+        };
+        let said = [facts(1)].into_iter().chain((0..20).map(ended_at));
+        for frame in said.chain([facts(2)]) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 21, false).await;
+        assert_eq!(
+            turns,
+            [16],
+            "facts are heard once sixteen frames were heard ahead of them: {heard:?}"
+        );
+        assert_eq!(
+            heard[16],
+            facts(2),
+            "and of the facts waiting, the newest are taken"
+        );
+    }
+
     /// A run for `quest`, as a node says an agent's across a link.
     fn run_for(ask: u64, quest: Option<&str>) -> Frame {
         let mut run: Run = serde_json::from_value(json!({
