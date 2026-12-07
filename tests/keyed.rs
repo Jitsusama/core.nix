@@ -31,13 +31,37 @@ fn home() -> tempfile::TempDir {
     home
 }
 
+/// A node that serves, ended as it is let go where nothing told it to
+/// stop: a test that fails before it reads the node's log left it
+/// running, holding whatever the test's own output went to, and
+/// whatever read that waited on it for good (council 000168, F23).
+struct Serving(Option<Child>);
+
+impl Serving {
+    /// What the system knows the node by.
+    fn id(&self) -> u32 {
+        self.0.as_ref().expect("a node that serves").id()
+    }
+}
+
+impl Drop for Serving {
+    fn drop(&mut self) {
+        if let Some(mut node) = self.0.take() {
+            let _ = node.kill();
+            let _ = node.wait();
+        }
+    }
+}
+
 /// The node `starting` starts under `home`, once it serves, with the
 /// watch that shows it does: it serves once it answers, since a
 /// socket bound is not yet a node that hears its service manager's
 /// stop. Its log is the file `said` there.
-fn served(home: &Path, starting: &mut Command) -> (Child, UnixStream) {
+fn served(home: &Path, starting: &mut Command) -> (Serving, UnixStream) {
     let said = fs::File::create(home.join("said")).expect("somewhere to say");
-    let node = starting.stderr(said).spawn().expect("the node starts");
+    let node = Serving(Some(
+        starting.stderr(said).spawn().expect("the node starts"),
+    ));
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
     let mut watching = UnixStream::connect(&socket).expect("the node answers");
@@ -54,14 +78,23 @@ fn served(home: &Path, starting: &mut Command) -> (Child, UnixStream) {
 
 /// What the node under `home` said in its log, once it is told to
 /// stop and has ended well.
-fn said_once_ended(home: &Path, mut node: Child) -> String {
-    let pid = rustix::process::Pid::from_child(&node);
-    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+fn said_once_ended(home: &Path, mut node: Serving) -> String {
+    use rustix::process::{Pid, Signal, kill_process};
+    // Told while its guard still holds it, and ended by this where
+    // it doesn't end in time: the wait takes it from its guard
+    // (council 000171: F2, F7, F11, F18).
+    let pid = Pid::from_child(node.0.as_ref().expect("a node that serves"));
+    kill_process(pid, Signal::TERM).expect("told to stop");
+    let mut node = node.0.take().expect("a node that serves");
     let (ending, ended) = mpsc::channel::<ExitStatus>();
     std::thread::spawn(move || {
         let _ = ending.send(node.wait().expect("it ends"));
     });
-    let status = ended.recv_timeout(PATIENCE).expect("the node ends");
+    let status = ended.recv_timeout(PATIENCE);
+    if status.is_err() {
+        let _ = kill_process(pid, Signal::KILL);
+    }
+    let status = status.expect("the node ends");
     let said = fs::read_to_string(home.join("said")).unwrap_or_default();
     assert!(status.success(), "the node ended {status}: {said}");
     said
@@ -210,6 +243,76 @@ fn a_node_given_keys_beside_no_first_takes_mycelium_by_those() {
         said.contains("mycelium: this node takes a build of mycelium signed by one-1\n"),
         "its log names the one it has: {said}"
     );
+}
+
+// Council 000168 (F4, F7): the flag given, the unit's words of a key
+// are left unread, each of them: the one place the two could be
+// summed, and a node would take builds by keys its flag never named.
+#[test]
+fn a_node_given_its_key_by_flag_reads_none_its_unit_says() {
+    let home = home();
+    let home = home.path();
+    let mut node = mycelium(
+        home,
+        &["node", "--machine", "tern", "--take-key", "house-1:a2V5"],
+    );
+    node.env("MYCELIUM_TAKE_KEY", "one-1:a2V5")
+        .env("MYCELIUM_TAKE_KEY_ALSO", "spare-1:a2V5");
+    let (node, _watching) = served(home, &mut node);
+    // Council 000171 (F8): and nothing it starts inherits them.
+    #[cfg(target_os = "linux")]
+    {
+        let started_with = |what: &str| {
+            let read = fs::read(format!("/proc/{}/{what}", node.id())).expect("the system says");
+            String::from_utf8_lossy(&read).replace('\0', " ")
+        };
+        let (variables, words) = (started_with("environ"), started_with("cmdline"));
+        assert!(
+            !variables.contains("MYCELIUM_TAKE_KEY"),
+            "nothing it starts inherits a key: {variables}"
+        );
+        assert_eq!(
+            words.matches("--take-key").count(),
+            1,
+            "it serves with the flag's key alone: {words}"
+        );
+    }
+    let said = said_once_ended(home, node);
+    assert!(
+        said.contains("mycelium: this node takes a build of mycelium signed by house-1\n"),
+        "its log names the flag's key and no other: {said}"
+    );
+}
+
+// Council 000171 (F4, F10): a node says it read no key of the keys
+// beside its first only where it was given some and read none. The
+// flag given, its unit's words are left unread and nothing is said
+// of them; and blanks beside no first key are no keys to say it of.
+#[test]
+fn a_node_says_nothing_of_keys_beside_its_first_where_it_was_given_none_to_read() {
+    for by_flag in [true, false] {
+        let home = home();
+        let home = home.path();
+        let mut node = mycelium(home, &["node", "--machine", "tern"]);
+        node.env_remove("MYCELIUM_TAKE_KEY");
+        if by_flag {
+            node.args(["--take-key", "house-1:a2V5"])
+                .env("MYCELIUM_TAKE_KEY_ALSO", "spare-1:a2V5");
+        } else {
+            node.env("MYCELIUM_TAKE_KEY_ALSO", " \n");
+        }
+        let (node, _watching) = served(home, &mut node);
+        let said = said_once_ended(home, node);
+        assert!(
+            !said.contains("MYCELIUM_TAKE_KEY_ALSO"),
+            "by its flag {by_flag}: nothing is said of keys it wasn't given to read: {said}"
+        );
+        assert_eq!(
+            said.contains("takes a build of mycelium signed by house-1\n"),
+            by_flag,
+            "by its flag {by_flag}: and it takes builds by the flag's key or by none: {said}"
+        );
+    }
 }
 
 // A list written wrongly widens nothing and narrows to nothing: one
