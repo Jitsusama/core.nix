@@ -1848,6 +1848,48 @@ mod tests {
         }
     }
 
+    // A node and the program beside it differ by days on every machine:
+    // a take moves the node and a switch moves the program. On 7
+    // December a program older than `stopped` read no machine at all
+    // once one read so, and run asks were placed blind for 55 minutes.
+    #[test]
+    fn a_state_this_build_does_not_know_reads_as_out_of_reach_and_the_rest_read() {
+        let said = |name: &str, state: &str| {
+            let mut machine =
+                serde_json::to_value(measure(name, &Sources::nowhere())).expect("it writes");
+            machine["state"] = state.into();
+            machine
+        };
+        let answer = serde_json::json!([
+            said("kestrel", "ready"),
+            said("osprey", "resting"),
+            said("tern", "resting"),
+        ]);
+        let read = serde_json::from_value::<Vec<Machine>>(answer)
+            .map(|read| read.iter().map(|one| one.state).collect::<Vec<_>>())
+            .map_err(|refused| refused.to_string());
+        assert_eq!(
+            read,
+            Ok(vec![
+                Readiness::Ready,
+                Readiness::Unreachable,
+                Readiness::Unreachable,
+            ]),
+            "each machine reads, one in a state unknown here as out of reach"
+        );
+        let told: Vec<String> = (crate::lines::said().into_iter())
+            .filter(|line| line.contains("`resting`"))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                "a machine's state reads `resting`, which this build doesn't know, so it is \
+                 taken as out of reach"
+            ],
+            "and said, once a word however many machines read so"
+        );
+    }
+
     #[test]
     fn a_machine_keeps_the_revision_its_node_said_and_one_that_said_none_says_none() {
         let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
