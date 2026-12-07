@@ -8,10 +8,10 @@ the stand-in of `keeps-1`. The cell is the script of `holds-1`: a
 session's talk, a prompt and a status line, and then, told to by a
 file, more lines under them twice: twelve and eight.
 
-The same run from the branch's later head `cf0582e51615`, which
+The same run from the branch's later heads `cf0582e51615`, which
 finds the line a search began on from where the view is held rather
-than by a count from the top of the talk, gave the same five
-pictures byte for byte.
+than by a count from the top of the talk, and `56555102ddc3`, the
+last, gave the same five pictures byte for byte.
 
 Before this change the search went from the row he had been on, which
 by the third picture was one of the cell's twelve new lines: "link"
