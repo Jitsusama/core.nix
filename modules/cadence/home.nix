@@ -83,8 +83,8 @@
 # whether last hour's moved, and keeps the card in hour.txt, sent to no
 # session: each owner is asked only its own lines. Its
 # Queues section reads each queue's wait over the day from the queue's own
-# record (the priority workflow's outcomes, nix-offload's sends, the merge
-# train's landings) against a target for its p90, with its flow beside it,
+# record (the priority workflow's outcomes, nix-offload's sends) against
+# a target for its p90, with its flow beside it,
 # and asks the owner of the worst one for its next change once a day.
 # It also reads what the sessions met on their way out: the model calls
 # pi made and how they ended, from the tail of each session's log; the

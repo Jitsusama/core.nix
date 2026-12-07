@@ -32,12 +32,12 @@
 //! `merge-net ready COMMIT`, asked before a branch's head merges, exits 0
 //! only when the head sits on origin's main as it is now and changed-checks
 //! built what it named there (`ready/`), and otherwise says what to run.
-//! It waits, too, for a gate that started before the head's own and shares
-//! its files, so changes merge in the order their gates started (`turn.rs`),
-//! a change run again after a merge left its pass stale keeping the place
-//! its tree's first gate had (`places.rs`). It is a command its writer
-//! runs alone: nothing queues a head, and nothing merges it but its
-//! writer. A change that passed, and that main then moved beside, takes
+//! It is a command its writer runs alone: nothing queues a head, nothing
+//! holds it for another's gate, and nothing merges it but its writer.
+//! Until 7 December it held a head while a gate that started before its
+//! own, and shared one of its files, still ran, so changes merged in the
+//! order their gates started: a queue of heads, which went with the
+//! train. A change that passed, and that main then moved beside, takes
 //! main in, and `ready` starts its run again itself, in the asking tree,
 //! where nothing else goes there (`rerun.rs`). Until 7 December such a
 //! change boarded a merge train, which merged every change aboard on one
@@ -65,27 +65,23 @@ mod command;
 mod comments;
 mod earlier;
 mod gated;
+mod going;
 mod holds;
-mod kit;
 mod lists;
 mod macs;
 mod manager;
 mod movers;
 mod needs;
 mod owners;
-mod places;
 mod pulls;
 mod quarantine;
 mod ready;
 mod rerun;
 mod rules;
 mod running;
-mod sharing;
 mod stall;
 mod state;
 mod subtests;
-mod turn;
-mod waited;
 mod watch;
 mod whole;
 mod world;
@@ -129,17 +125,7 @@ fn main() -> ExitCode {
             follow,
         } => watching(from, branch, once, follow),
         Asked::Needs { base } => needs::needs(&base),
-        Asked::Ready {
-            commit,
-            wait: false,
-        } => ready(&commit),
-        // A change held for its turn waits it out here, asking again until
-        // the turn ends (`turn.rs`), so it goes the moment it may.
-        Asked::Ready { commit, wait: true } => turn::ready_in_turn(
-            || ready(&commit),
-            &mut |seconds| std::thread::sleep(std::time::Duration::from_secs(seconds)),
-            turn::PATIENCE + turn::GRACE,
-        ),
+        Asked::Ready { commit } => ready(&commit),
         Asked::Status => Ok(status()),
         Asked::RunAgain { commit } => rerun::again(&commit),
     };
@@ -372,11 +358,6 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
             return ExitCode::FAILURE;
         }
         mark_skipped_macs(commit, passes);
-        // A change held for an earlier gate sharing its files stays held,
-        // rather than land ahead of it.
-        if turn::waiting(commit, passes, files) {
-            return ExitCode::FAILURE;
-        }
         // A draft is its owner's word that it isn't to land yet, and
         // GitHub merges none, so it isn't told it may merge.
         let branch = git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
@@ -391,7 +372,7 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
-        return turn::passed(commit, passes, files, said);
+        return ready::passes::merges(commit, files, said);
     }
     eprintln!(
         "merge-net: merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
@@ -449,14 +430,10 @@ fn needs_heard(
 
 /// What to do about `commit`, which must run again: wait for the run
 /// `ready` started for it in this tree, or run it, where it was left to
-/// its author (`rerun.rs`), once no reader of the kit owed its turn goes
-/// first (`kit.rs`).
+/// its author (`rerun.rs`).
 fn run_again(commit: &str) -> String {
-    if let Some(said) = turn::waits_to_run(commit) {
-        return said.trim_start_matches("merge-net: ").to_owned();
-    }
-    let gates = turn::folder()
-        .map(|folder| turn::gates(&folder))
+    let gates = going::folder()
+        .map(|folder| going::gates(&folder))
         .unwrap_or_default();
     env::current_dir()
         .ok()
@@ -519,8 +496,6 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                 );
                 return Ok(ExitCode::FAILURE);
             }
-            // Its run again keeps the place this pass's gate had.
-            turn::keep_place(&[commit, &checked]);
             answers::keep(
                 commit,
                 answers::Verdict::Regate(answers::Rerun::Files),

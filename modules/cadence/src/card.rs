@@ -4,6 +4,7 @@
 
 use std::fmt::Write;
 
+use crate::records::Revert;
 use crate::stats::spread;
 use crate::watch::Snapshot;
 
@@ -190,10 +191,10 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
             || "a merge it couldn't name".to_owned(),
             |pr| format!("#{pr}"),
         );
-        let revert = if hold.reverting {
-            "its revert is under way"
-        } else {
-            "nothing reverts it"
+        let revert = match hold.revert {
+            Revert::Merged => "its revert is under way",
+            Revert::Landing => "its revert is landing",
+            Revert::Unmerged | Revert::Nothing => "nothing reverts it",
         };
         let _ = writeln!(
             out,

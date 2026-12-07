@@ -147,36 +147,6 @@ pub fn lines_apart(base: &str, branch: &str, main: &str, head: &str) -> bool {
             .any(|(first, then)| merged(&base, first, then) == head)
 }
 
-/// Whether two changes from `base`, `one` and `other`, would meet as
-/// `lines_apart` asks once either is rebased onto the other: what a gate
-/// holding a change back on one of the `LISTS` is asked, before the
-/// rebase there is to judge.
-#[must_use]
-pub fn would_be_apart(base: &str, one: &str, other: &str) -> bool {
-    let base: Vec<&str> = base.lines().collect();
-    match (edits(&base, one), edits(&base, other)) {
-        (Some(one), Some(other)) => meet_apart(&one, &other),
-        _ => false,
-    }
-}
-
-/// Whether two changes from `base` to `file`, `one` and `other`, would
-/// meet apart once either is rebased onto the other, for the files a gate
-/// can judge so before the rebase: one of the `LISTS`, a pytest file or a
-/// note in docs/.
-#[must_use]
-pub fn would_stand_apart(file: &str, base: &str, one: &str, other: &str) -> bool {
-    if LISTS.contains(&file) {
-        would_be_apart(base, one, other)
-    } else if is_cases(file) {
-        cases::would_cases_be_apart(base, one, other)
-    } else if is_prose(file) {
-        prose::would_prose_be_apart(base, one, other)
-    } else {
-        false
-    }
-}
-
 /// What a side did to its base's lines: those it added, by the index of
 /// the base's line they come before, and the indexes of those it took
 /// away.
@@ -399,10 +369,6 @@ mod tests {
             lines_apart(LISTED, &ours, &theirs, &head),
             "two modules listed in two lists"
         );
-        assert!(
-            would_be_apart(LISTED, &ours, &theirs),
-            "two modules listed in two lists, before the rebase"
-        );
         let ours = added(LISTED, "./modules/c/home", "./modules/d/home");
         let theirs = added(LISTED, "./modules/c/home", "./modules/e/home");
         let first = added(&theirs, "./modules/c/home", "./modules/d/home");
@@ -433,10 +399,6 @@ mod tests {
         assert!(
             !lines_apart(LISTED, &ours, &theirs, &head),
             "main changed a line in place"
-        );
-        assert!(
-            !would_be_apart(LISTED, &ours, &theirs),
-            "main changed a line in place, before the rebase"
         );
         let theirs = taken(LISTED, "./modules/c/home");
         let head = taken(&ours, "./modules/c/home");

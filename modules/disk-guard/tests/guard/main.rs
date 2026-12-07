@@ -140,3 +140,10 @@ fn whole_seconds(seconds: f64) -> i64 {
 fn low_byte(n: u64) -> u8 {
     n.to_le_bytes()[0]
 }
+
+/// A path that isn't UTF-8, as a folder unpacked from an old archive is
+/// named in another encoding.
+fn odd(bytes: &[u8]) -> std::path::PathBuf {
+    use std::os::unix::ffi::OsStrExt;
+    std::path::PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
+}

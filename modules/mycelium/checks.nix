@@ -6270,6 +6270,16 @@ onLinux {
         "ask link"
         "ask attach"
         "ask attach-hosted"
+        # Another machine asking to join, through this one, the session
+        # held by an id on a third, by the words this machine's node says
+        # join it. The third's name and the hold's id are the asker's only
+        # words that pick what runs, each refused unless shaped as what it
+        # names. It is served only to the machine that made this one: a
+        # machine nothing made refuses every such ask before its node is
+        # asked of any session, and a refusal is kept beside the node's
+        # record. Read at mycelium 2ecf2e1c, where it came in, and again
+        # at 067520f6, the lock it is named with.
+        "ask attach-on"
         "frame Hello"
         "frame Have"
         "frame Message"
