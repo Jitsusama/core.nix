@@ -80,11 +80,13 @@ pub(super) fn cut(whole: String, most: usize) -> String {
     format!("{start} ... {end}")
 }
 
-/// Whether a line of what a run said says something once [`one_line`]
-/// has made it plain: one of nothing but blanks and characters never
-/// drawn says nothing, though a blank stands between two of them.
+/// Whether a line of what a run said says something once made plain:
+/// one of nothing but blanks and characters that [`breaks`] says
+/// nothing, however long it is and though blanks stand between two
+/// never drawn. It is asked of the line as it stands, since one cut
+/// to [`SAID_MOST`] holds the marks of its cut.
 pub(super) fn says(line: &str) -> bool {
-    !one_line(line, " ").trim().is_empty()
+    line.split(breaks).any(|piece| !piece.trim().is_empty())
 }
 
 /// That the machine couldn't `what`, and the first line of `why` that
@@ -143,18 +145,27 @@ mod tests {
             "lines of nothing drawn, of blanks, and of a blank between two never drawn \
              are passed over for the first that says something, told plain and alone"
         );
+        let blanks = " ".repeat(500);
+        let between = format!("\u{200b}{blanks}\u{200b}\n{blanks}");
         for nothing in [
             "",
             "\n",
             " \u{200b}\n\u{1b}\u{feff} \n",
             "\u{200b} \u{200b}",
+            &between,
         ] {
             assert_eq!(
                 couldnt("stop", nothing),
                 "couldn't stop: it failed",
-                "where no line says a thing, that it failed is all there is: {nothing:?}"
+                "where no line says a thing, that it failed is all there is, though a \
+                 line is longer than is kept of one: {nothing:?}"
             );
         }
+        assert_eq!(
+            couldnt("stop", &format!("{between}\nits node is gone")),
+            "couldn't stop: its node is gone",
+            "and lines of blanks past what is kept of one are passed over for the cause"
+        );
     }
 
     #[test]
