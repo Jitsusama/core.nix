@@ -3,7 +3,10 @@
 //! Escape reaches pi; Shift+Escape stops the typing, as it does there, or
 //! Ctrl+\ Ctrl+N where a terminal can't tell Shift+Escape from Escape;
 //! and then the keys are the portal's own, in Vim's normal mode and its
-//! command line (docs/design.md, Vi's Keys).
+//! command line (docs/design.md, Vi's Keys). One chord more is taken
+//! from the cell, Alt+N: it takes the keys and does the leader's `n` in
+//! one press, so the next cell that needs him is a key away from
+//! inside a cell.
 //!
 //! Normal has no cursor yet, so it has only the keys Vim scrolls a window
 //! by, and the rest say they aren't here rather than doing half of what
@@ -224,7 +227,7 @@ impl Modes {
                 .collect();
         };
         match self.mode {
-            Mode::Cell => self.typing(event, key, cell),
+            Mode::Cell => self.typing(event, key, cell, now),
             _ if key.kind == KeyEventKind::Release => Vec::new(),
             Mode::Normal => self.normal(key, now),
             Mode::Command(_) => self.command(key, now),
@@ -248,7 +251,9 @@ impl Modes {
     /// passes with none. The keys that take the keys from a cell are
     /// never nobody's, Shift+Escape and Ctrl+\ then Ctrl+N: they reach
     /// no cell, and taken for nothing would leave what follows typed
-    /// into the cell he believes he took them from.
+    /// into the cell he believes he took them from. Alt+N takes them
+    /// too, so pressed anew it's never nobody's either; held, it's the
+    /// key that asked, as the leader's letter is.
     pub fn still_held(&mut self, event: &Event, now: Instant) -> bool {
         let since = |then: Instant| now.saturating_duration_since(then);
         let typed = match event {
@@ -261,7 +266,10 @@ impl Modes {
             _ => None,
         };
         let takes = |key: &KeyEvent| !self.held.is_empty() && keys::ends_leaving(key);
-        if key.is_some_and(|key| keys::stops_typing(key) || takes(key)) {
+        let next = |key: &KeyEvent| {
+            keys::is_next(key) && key.kind == KeyEventKind::Press && !self.asker(key)
+        };
+        if key.is_some_and(|key| keys::stops_typing(key) || takes(key) || next(key)) {
             self.called_off();
             return false;
         }
@@ -378,11 +386,12 @@ impl Modes {
     /// Whether a key is the one that asked: Return under any modifier,
     /// as it chooses a cell under each, and a letter only as the leader
     /// takes it, since under Ctrl it's another key with work of its
-    /// own.
+    /// own, or as Alt+N, which asks for what the leader's `n` does.
     fn asker(&self, key: &KeyEvent) -> bool {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        let as_asked = plain || keys::is_next(key);
         self.asked
-            .is_some_and(|(asked, ..)| asked == key.code && (plain || asked == KeyCode::Enter))
+            .is_some_and(|(asked, ..)| asked == key.code && (as_asked || asked == KeyCode::Enter))
     }
 
     /// Notes when the node said how the cell asked for is joined, or
@@ -480,8 +489,23 @@ impl Modes {
         self.held.clear();
     }
 
-    fn typing(&mut self, event: &Event, key: &KeyEvent, cell: TermMode) -> Vec<Does> {
+    fn typing(&mut self, event: &Event, key: &KeyEvent, cell: TermMode, now: Instant) -> Vec<Does> {
         let send = |event: &Event| keys::typed(event, cell).map(Does::Send);
+        if keys::is_next(key) {
+            // Its release is nobody's: the cell never heard it pressed.
+            if key.kind == KeyEventKind::Release {
+                return vec![];
+            }
+            // One chord for the two it stands for: the keys are taken
+            // from the cell, and the leader's n is done. The keys stay
+            // the window's over the cell it opens, as they do after
+            // that n, so nothing typed reaches a cell he hasn't read.
+            self.held.clear();
+            self.gave = None;
+            self.mode = Mode::Normal;
+            self.asked = Some((key.code, now, Pressed::Once));
+            return vec![Does::Next];
+        }
         if self.gave == Some(key.code) {
             match key.kind {
                 // Pressed anew, it's the cell's own key.
@@ -566,6 +590,12 @@ impl Modes {
                 self.pair = Some((' ', led.map_or(now, |(_, pressed)| pressed)));
                 self.lists = listed;
                 vec![]
+            }
+            // The chord that does the leader's n from a cell does it
+            // here too, so one key goes on from cell to cell.
+            (_, KeyCode::Char('n')) if keys::asks_next(key) => {
+                self.asked = Some((key.code, now, Pressed::Once));
+                vec![Does::Next]
             }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
             (_, KeyCode::Char(pair @ ('g' | 'Z'))) if plain => {
@@ -997,6 +1027,48 @@ mod tests {
                 "{verb} long after was held"
             );
         }
+    }
+
+    #[test]
+    fn alt_n_takes_the_keys_from_a_cell_and_asks_for_the_next_in_one_press() {
+        let chord = key(KeyCode::Char('n'), KeyModifiers::ALT);
+        let let_go = released(KeyCode::Char('n'), KeyModifiers::ALT);
+        let now = Instant::now();
+        // From a cell, with the first of the two that leave one held:
+        // nothing of either reaches the cell.
+        let mut modes = Modes::default();
+        let first = key(KeyCode::Char('\\'), CONTROL);
+        assert_eq!(modes.take(&first, pi(), now), []);
+        assert!(!modes.still_held(&chord, now), "Alt+N was nobody's");
+        assert_eq!(modes.take(&chord, pi(), now), [Does::Next]);
+        assert_eq!(modes.mode, Mode::Normal);
+        // Held, it's the key that asked, and goes on to no cell more;
+        // let go, it's held no more and still says nothing.
+        let mut at = now;
+        for wait in [200, 25] {
+            at += Duration::from_millis(wait);
+            assert!(modes.still_held(&chord, at), "Alt+N held went on");
+        }
+        assert!(modes.still_held(&let_go, at), "its release was said");
+        // Pressed anew it goes on, from Normal as from a cell.
+        assert!(!modes.still_held(&chord, at), "Alt+N anew was nobody's");
+        assert_eq!(modes.take(&chord, pi(), at), [Does::Next]);
+        assert_eq!(modes.mode, Mode::Normal);
+        // A cell that never heard it pressed never hears it let go.
+        let mut modes = Modes::default();
+        assert_eq!(modes.take(&let_go, pi(), now), []);
+        assert_eq!(modes.mode, Mode::Cell);
+        // After the leader it's no verb, as no key under Alt is.
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &[letter(' '), chord.clone()]), []);
+        // It takes the keys whatever was typed ahead of a cell opened,
+        // as the keys that take them do: it reaches no cell.
+        let answered = now + Duration::from_secs(1);
+        let soon = answered + Duration::from_millis(200);
+        let mut modes = typed_ahead_into(now, answered);
+        assert!(!modes.still_held(&chord, soon), "Alt+N was held");
+        assert_eq!(modes.take(&chord, pi(), soon), [Does::Next]);
+        assert_eq!(modes.mode, Mode::Normal);
     }
 
     #[test]

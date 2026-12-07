@@ -278,8 +278,12 @@ fn said(record: &Value, now: i64) -> Option<Said> {
 }
 
 /// The seconds since the epoch of an RFC 3339 time in UTC, as mycelium
-/// writes it, `2026-11-17T14:16:00.36Z`; any other shape is none.
-fn seconds_of(stamp: &str) -> Option<i64> {
+/// writes it, `2026-11-17T14:16:00.36Z`; any other shape is none, as is
+/// a year before 1970 or past 9999, whose days would overflow. The jobs
+/// sorter reads its peers' records with this too, so both readers of one
+/// record take its time alike.
+#[must_use]
+pub fn seconds_of(stamp: &str) -> Option<i64> {
     let stamp = stamp.strip_suffix('Z')?;
     let (date, time) = stamp.split_once('T')?;
     let time = time.split_once('.').map_or(time, |(whole, _)| whole);

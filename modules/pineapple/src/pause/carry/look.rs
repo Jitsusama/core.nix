@@ -170,7 +170,10 @@ impl Unlisted {
     /// if it ends sooner, so each line says both ways it is rationed and
     /// where in its realm's four it stands: one line and then quiet, or the
     /// fourth and then quiet, would otherwise read as a realm that came
-    /// back. The count is this run's, so a restart begins a fresh four.
+    /// back. The hour is the one before each line, not a clock's hour, so
+    /// once four are spent each later line, told as the oldest ages out, is
+    /// again the fourth in its last hour. The count is this run's, so a
+    /// restart begins a fresh four.
     fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
         let failing: Vec<(String, String)> = listing
             .iter()
@@ -199,8 +202,8 @@ impl Unlisted {
                 let nth = said.len() + 1;
                 lines.push(format!(
                     "<4>couldn't list every machine to give a stop, told again hourly while it \
-                     fails the same way, line {nth} of at most {TELLS_AN_HOUR} this hour for its \
-                     realm: {line}"
+                     fails the same way, line {nth} of at most {TELLS_AN_HOUR} in the last hour \
+                     for its realm: {line}"
                 ));
                 said.push(Said {
                     line,
@@ -615,6 +618,12 @@ mod tests {
             ],
             [0, 1],
             "until an hour from the first, when it is told"
+        );
+        let line = unlisted.tells(&[in_realm("a", "down 6")], TELL_AGAIN_MS + 2);
+        assert!(
+            line.len() == 1 && line[0].contains("line 4 of at most 4 in the last hour"),
+            "once four are spent, each line told as the oldest ages out is again the fourth \
+             in its last hour: {line:?}"
         );
     }
 

@@ -720,6 +720,12 @@ The machine repository follows core.nix's pins, so updating is one input:
 nix flake update core
 ```
 
+A machine whose account imports `merge-ready` has `merge-net` on its PATH, so a
+change written there is gated and merged from there, with no net running on
+it: `merge-net needs` says which VM tests run first, and `merge-net ready`
+whether the change may merge. An account that imports `merge-net`, the net
+under main, has it already.
+
 A machine whose account imports `lock-follows` opens core.nix's lock pull
 requests by itself: every 15 minutes it compares the mycelium rev main locks
 with the commit mycelium's green branch names, the newest whose checks all
