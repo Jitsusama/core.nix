@@ -459,6 +459,10 @@ Scope {
     // to and whether it's parked, so a press that wakes one says so first, and on a line
     // answered or landed since, that the session hasn't ended rather than is on it (onItOf).
     readonly property var drawn: Thread.drawnOf(root.thread, root.follows, root.said)
+    // How often it was made anew, for the check that another session's coming makes none
+    // (an-agents-return-does-its-harmless-act-on-niri), which nothing drawn reads.
+    property int drawnMade: 0
+    onDrawnChanged: drawnMade += 1
 
     // Ctrl+] in the thread: the line is put away, its words kept, and Agents goes to the cell
     // as its Go To does (goToFor), raising its window or opening one on it, woken first where
@@ -858,7 +862,7 @@ Scope {
             bottom: up ? surface.margins.top + card.reach + card.height : -1,
             screen: surface.screen?.height ?? 0, scrolled: spoken.scrolled, picked,
             thread: root.thread, follows: root.follows, nerdy,
-            onIt: threadView.pinDrawn,
+            onIt: threadView.pinDrawn, drawnMade,
             hintsInside: offer.x >= 0,
             threadScrolled: threadView.scrolled,
             // Whether niri has given the surface the size it asks for, so a picture of it

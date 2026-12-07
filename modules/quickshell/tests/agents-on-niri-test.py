@@ -4345,6 +4345,19 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
         shell.launcher_until(
             lambda shown: shown["line"]["mode"] == "normal" and goes_to(shown["line"], "Ctrl+]")
         )
+        # Another session comes while the thread is open: the shell sorts its sessions anew,
+        # and the thread as drawn, held by what it says, isn't made again (councils 000422
+        # over #8439 and 000001 over #8470: its description said so and no case did).
+        made = shell.showing()["line"]["drawnMade"]
+        assert made >= 1, "the open thread was never counted as made"
+        arrived_shut(
+            shell, lambda: lay("BESIDE", "Beside Quest", {"state": "listening", "busy": False})
+        )
+        again = shell.showing()["line"]
+        assert again["drawnMade"] == made, (
+            f"the open thread was made {again['drawnMade'] - made} times as a session came"
+        )
+        assert goes_to(again, "Ctrl+]"), again
         # The line lands while its thread is open: nobody is on it now, and the cell begun
         # from it, still here, is said as a session that hasn't ended, the key still offered.
         landed = {"msg": "f3", "re": "f1", "owner": "BOSSES", "who": "Your orchestrator",
@@ -4378,7 +4391,9 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     finally:
         if shell.showing()["line"]["up"]:
             shell.as_account(line)
+        (PRESENCE / "beside.json").unlink(missing_ok=True)
         shell.close_launcher()
+        left_the_node("s-beside")
 
 
 @pytest.mark.usefixtures("said_over")
