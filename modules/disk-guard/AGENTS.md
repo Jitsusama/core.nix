@@ -309,7 +309,9 @@ or launchd, and [`home.nix`][2] the account's.
   again. An uncounted pass is journalled and told `relisting` too, not
   `exhausted`: the status doesn't say the disk has cleared all it may,
   and a nearly full disk's notice says its store is listed again and
-  asks nothing of its owner. An emptied disk's status
+  asks nothing of its owner, though a critically full one's still asks.
+  A collect the system daemon answers `relisting` is journalled so too;
+  any other pass that runs out says `exhausted`. An emptied disk's status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the

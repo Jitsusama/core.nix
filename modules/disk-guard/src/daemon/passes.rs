@@ -698,7 +698,7 @@ impl Guard {
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);
         self.learn_from_pass(tick, device, (goal, why, whole), &report, scan, started);
         self.note_actions(here, &report.actions, (tick.wall, &given_up), &held);
-        let end = self.ended(device, &report.end, scan);
+        let end = self.ended(device, why, (&report.end, answer.as_ref()), scan);
         let seconds = started.elapsed().as_secs_f64();
         let failing = say_pass(&report, scan, seconds, &crate::clock::stamp(tick.wall));
         // A journal on a full disk is told of and the step goes on, as each

@@ -1,7 +1,7 @@
 //! Whether Nix's garbage is to be listed again, generations having
 //! expired or a batch having found its listing stale, and how soon.
 
-use super::{Guard, Rest, ending};
+use super::{Guard, Rest, Why, ending};
 use crate::band::Band;
 use crate::host::Scan;
 use crate::pass::{End, RELISTING};
@@ -147,6 +147,21 @@ impl Relist {
     }
 }
 
+/// Whether a pass made for `why`, whose asker or guard was told it ended
+/// `told`, is journalled as meeting a listing and not as running out: a
+/// reach the row `spared`, or a collect answered so as the store is
+/// `relisting`, which the row of the system daemon's own disk says
+/// nothing of. Any other pass that ran out says so: nothing looks again
+/// for it, and a clear Joel asked for found what it found.
+fn met_listing(why: Why, told: &End, spared: bool, relisting: bool) -> bool {
+    let listed = match why {
+        Why::Reach => spared,
+        Why::Collect => relisting,
+        _ => false,
+    };
+    listed && matches!(told, End::Exhausted)
+}
+
 impl Guard {
     /// Has the store listed again once generations expired, and says
     /// when the listing under way, the last that may go unrested, holds
@@ -197,13 +212,22 @@ impl Guard {
             && rest.map_or(0, |rest| rest.row) < UNCOUNTED_IN_A_ROW
     }
 
-    /// How a pass on `device` that ended `end` is journalled and told.
-    /// One that ran out uncounted says the store is listed again rather
-    /// than that nothing is left: through five such passes the status
-    /// said the disk had cleared all it may, and a nearly full disk's
-    /// notice asked its owner to delete something after each.
-    pub(super) fn ended(&self, device: u64, end: &End, scan: &Scan) -> String {
-        if self.spared(device, end, scan) {
+    /// How a pass on `device`, made for `why`, is journalled and told:
+    /// it ended `end`, and its asker, if it had one, was told `answer`
+    /// where that differs. One that ran out uncounted says the store is
+    /// listed again rather than that nothing is left: through five such
+    /// passes the status said the disk had cleared all it may, and a
+    /// nearly full disk's notice asked its owner to delete something
+    /// after each.
+    pub(super) fn ended(
+        &self,
+        device: u64,
+        why: Why,
+        (end, answer): (&End, Option<&End>),
+        scan: &Scan,
+    ) -> String {
+        let told = answer.unwrap_or(end);
+        if met_listing(why, told, self.spared(device, told, scan), self.relisting()) {
             RELISTING.to_owned()
         } else {
             ending(end)
@@ -213,7 +237,64 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Band, Relist, Rest, row_after};
+    use super::{Band, End, Relist, Rest, Why, met_listing, row_after};
+
+    #[test]
+    fn only_a_reach_the_row_spared_or_a_collect_answered_so_says_the_store_is_listed_again() {
+        // Why the pass was made, how it was told to have ended, whether
+        // the row spared it and whether the store is listed again.
+        let cases = [
+            (
+                Why::Reach,
+                End::Exhausted,
+                true,
+                true,
+                true,
+                "a spared reach",
+            ),
+            (
+                Why::Reach,
+                End::Exhausted,
+                false,
+                true,
+                false,
+                "a counted one",
+            ),
+            (Why::Collect, End::Exhausted, false, true, true, "a collect"),
+            (
+                Why::Collect,
+                End::Exhausted,
+                true,
+                false,
+                false,
+                "one listed",
+            ),
+            (
+                Why::Collect,
+                End::Waiting,
+                true,
+                true,
+                false,
+                "one that waits",
+            ),
+            (Why::Clear, End::Exhausted, true, true, false, "a clear"),
+            (
+                Why::Upkeep,
+                End::Exhausted,
+                true,
+                true,
+                false,
+                "the routine",
+            ),
+        ];
+        for (why, told, spared, relisting, says, pass) in cases {
+            assert_eq!(
+                met_listing(why, &told, spared, relisting),
+                says,
+                "{pass} that ran out was journalled under the wrong word"
+            );
+        }
+    }
 
     #[test]
     fn a_row_counts_what_ran_out_once_begun_and_begins_again_out_of_a_rest_that_met_no_listing() {
