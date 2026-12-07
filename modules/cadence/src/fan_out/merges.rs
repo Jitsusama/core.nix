@@ -3,9 +3,9 @@
 //! `change`, and beside it a stamp file as the copied records have
 //! (copies.rs). A row is a change's newest request: `change`,
 //! `branch`, `asked` and `ended` (times, `ended` empty or `-` while it
-//! stands), `code` (why it ended), `asked_head` and `head` (the head
-//! it was asked at and the change's head now) and `blockers` (how many
-//! things still bar the merge, `-` where that went unread).
+//! stands), `code` (why it ended, or `-`), `asked_head` and `head`
+//! (the head it was asked at and the change's head now) and `blockers`
+//! (how many things still bar the merge, `-` where that went unread).
 //!
 //! Two ways a request costs its writer, counted over one account's
 //! two days of requests: 98 of 100 merged within forty minutes of
@@ -14,7 +14,8 @@
 //! a required check was still pending, which its writer learns of
 //! only by looking. A request that waits on an approval is nobody's to
 //! press and is never said, nor is one its writer took out, nor one
-//! whose change has a new head since, which its writer is on.
+//! whose change has a new head since, which its writer is on, nor one
+//! that ended a day ago or more, which its writer has left.
 //!
 //! The table names no session. A request is told to the hub the heads'
 //! table names for its change, where that is a session under the
@@ -36,6 +37,9 @@ const STOOD: i64 = 2400;
 /// How long a request refused may be left with no new head and no new
 /// request, in seconds, before it is said.
 const LEFT: i64 = 1800;
+/// How long ago a request may have ended, in seconds, and still be
+/// one its writer waits on.
+const LONG_LEFT: i64 = 86_400;
 /// The code of a request its own writer took out of the queue.
 const TAKEN_OUT: &str = "user_dequeue";
 
@@ -92,11 +96,15 @@ fn wait(row: &Row, now: i64) -> Option<Wait> {
             let age = now - stamped(ended)?;
             let head = cell(row, "head");
             let code = cell(row, "code");
-            if age < LEFT || code == TAKEN_OUT || head.is_empty() || head != cell(row, "asked_head")
+            let waited_on = (LEFT..LONG_LEFT).contains(&age);
+            if !waited_on || code == TAKEN_OUT || head.is_empty() || head != cell(row, "asked_head")
             {
                 return None;
             }
-            let why = if code.is_empty() { "refused" } else { code };
+            let why = match code {
+                "" | "-" => "refused",
+                code => code,
+            };
             let named = format!("#{change} ({branch}) ended {why} {} min ago", age / 60);
             (named, false)
         }

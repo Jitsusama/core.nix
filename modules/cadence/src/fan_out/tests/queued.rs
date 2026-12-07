@@ -109,8 +109,9 @@ fn a_request_refused_and_left_thirty_minutes_goes_to_its_hub_or_the_keeper_of_me
         ended("212", 2000, "admission_failed", "bbb"),
         ended("213", 2000, "user_dequeue", "aaa"),
         ended("214", 600, "admission_failed", "aaa"),
-        ended("215", 2000, "", "aaa"),
+        ended("215", 2000, "-", "aaa"),
         ended("216", 2000, "ci_failure", "aaa"),
+        ended("217", 90_000, "ci_failure", "aaa"),
     ]);
     let mut state = State::default();
     let due = lines(&scene.look(NOW), &asked, &hubs, &mut state);
@@ -150,10 +151,11 @@ fn a_request_refused_and_left_thirty_minutes_goes_to_its_hub_or_the_keeper_of_me
         "{}",
         due[0].text
     );
-    for theirs in ["#212", "#213", "#214"] {
+    for theirs in ["#212", "#213", "#214", "#217"] {
         assert!(
             !due[0].text.contains(theirs),
-            "one with a new head, taken out by its writer, or ended ten minutes ago was said: {}",
+            "one with a new head, taken out by its writer, or ended ten minutes or a day ago \
+             was said: {}",
             due[0].text
         );
     }
