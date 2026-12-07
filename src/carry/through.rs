@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::cell::{self, Brought};
-use super::{Done, Hands, Lent, PI_CARRY, Refused, Told, Untaken, ground, secrets};
+use super::{Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground, secrets};
 use crate::client::Client;
 use crate::placement::Placement;
 use crate::record::Session;
@@ -44,6 +44,12 @@ pub const PATIENCE: Duration = Duration::from_secs(15 * 60);
 /// minutes rather than after another quarter of an hour.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(5 * 60);
 
+/// The longest a carry waits in all for its starts to run there, from
+/// when it first waits for them, however its quest moves meanwhile: a
+/// quest whose files keep changing here keeps crossing, and would hold
+/// the wait open for as long.
+const ANSWERED_AT_MOST: Duration = Duration::from_secs(4 * 60 * 60);
+
 /// How a carry's hands put a request to the node from within it, rather
 /// than over its socket: answered as the asker the node vouched for.
 pub type Asking = Box<dyn Fn(&Request) -> Reply + Send>;
@@ -64,6 +70,9 @@ pub struct Through {
     /// them.
     handover: PathBuf,
     until: Instant,
+    /// When no wait begun afresh ends later than: [`ANSWERED_AT_MOST`]
+    /// from the first, and none until then.
+    afresh_by: Option<Instant>,
     /// Whether these hands say of the tell and the takes they put to
     /// the node that a link proved them ([`Self::proven`]).
     proven: bool,
@@ -107,6 +116,7 @@ impl Through {
             quest: quest.to_owned(),
             handover,
             until: Instant::now() + patience,
+            afresh_by: None,
             proven: false,
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
@@ -886,7 +896,21 @@ impl Hands for Through {
     }
 
     fn wait_afresh(&mut self) {
-        self.until = Instant::now() + ANSWERED_WITHIN;
+        let now = Instant::now();
+        let most = *self.afresh_by.get_or_insert(now + ANSWERED_AT_MOST);
+        self.until = (now + ANSWERED_WITHIN).min(most);
+    }
+
+    /// Read from the quest's ledger as last kept, holding and scanning
+    /// nothing, so a wait's looks take nothing from the links that
+    /// carry it. The pieces it counts are those this process's links
+    /// sent, so the node's own carry sees a large file move and a
+    /// command's sees files land whole only. One that can't be read
+    /// tells nothing.
+    fn owed(&mut self, quest: &str, to: &str) -> Option<Uncrossed> {
+        crate::share::crossing::owed(&self.shares, quest, to)
+            .ok()
+            .flatten()
     }
 
     fn clock(&self) -> crate::timings::Clock {
@@ -1548,7 +1572,7 @@ fn escaped_and_cut(text: &str, most: usize) -> String {
 /// `text` as [`escaped_and_cut`] quotes it, but cut from its middle: the
 /// first half of `most` characters and the last, with `...` between, so
 /// a trace keeps what was running as it began and the cause it ends on.
-fn escaped_and_cut_between(text: &str, most: usize) -> String {
+pub(super) fn escaped_and_cut_between(text: &str, most: usize) -> String {
     let (each, whole) = fitting(text.chars(), most);
     if whole {
         return each.concat();
@@ -4039,6 +4063,18 @@ mod tests {
             hands.until >= before + ANSWERED_WITHIN && hands.until <= after + ANSWERED_WITHIN,
             "the answer waits its own span from when it begins"
         );
+        // Begun afresh as its quest moves, it never ends later than
+        // the longest it waits in all, counted from its first.
+        let most = hands.afresh_by.expect("kept from the first");
+        assert!(
+            most >= before + super::ANSWERED_AT_MOST && most <= after + super::ANSWERED_AT_MOST
+        );
+        let nearly = Instant::now() + Duration::from_secs(60);
+        hands.afresh_by = Some(nearly);
+        hands.wait_afresh();
+        assert_eq!(hands.until, nearly, "the last of it is shorter");
+        hands.wait_afresh();
+        assert_eq!(hands.until, nearly, "and no later however often it moves");
         assert!(!hands.stopped(), "nor has anyone stopped");
         stopped.store(true, Ordering::Relaxed);
         assert!(

@@ -7490,21 +7490,43 @@ impl<S: Store> Shared<S> {
     /// its carry from here came to, `told`, as a finding from this node, or
     /// says in the log why it can't be told.
     fn tell_settled(&self, address: &str, told: String) {
-        let draft = peer(address).map(|session| Draft {
-            from: self.speaker(),
-            groups: vec![session],
-            intent: Some(Intent::Finding),
-            text: told,
-            re: None,
-            realm: None,
-            proposes: false,
-        });
-        if let Err(error) = draft.and_then(|draft| self.say(&draft)) {
+        if let Err(error) = self.tell_found(address, told) {
             said!(
                 "{}'s session can't be told where its trees stay: {error}",
                 address.escape_debug()
             );
         }
+    }
+
+    /// Tells the session at `address`, wherever it runs now, how the
+    /// carry it ordered, which this node carried on, ended: `told`, as a
+    /// finding from this node, or says in the log why it can't be told.
+    /// Only this node's log said it before, which no session reads: a
+    /// hub learned thirteen minutes on that its carry had been refused
+    /// (7 December 2026). A finding starts no turn, so one idle reads it
+    /// with its next.
+    fn tell_carried(&self, address: &str, told: String) {
+        if let Err(error) = self.tell_found(address, told) {
+            said!(
+                "{}'s session can't be told how the carry it ordered ended: {error}",
+                address.escape_debug()
+            );
+        }
+    }
+
+    /// Sends `told` to the session at `address` as a finding from this
+    /// node.
+    fn tell_found(&self, address: &str, told: String) -> Result<(), String> {
+        let draft = Draft {
+            from: self.speaker(),
+            groups: vec![peer(address)?],
+            intent: Some(Intent::Finding),
+            text: told,
+            re: None,
+            realm: None,
+            proposes: false,
+        };
+        self.say(&draft).map(drop)
     }
 
     /// Tells each cell running here of the lanes it started or owns that
@@ -13073,6 +13095,7 @@ impl<S: Store> Shared<S> {
         );
         let by = ordered.by.clone();
         let timings = self.timings.clone();
+        let telling = self.clone();
         let runtime = tokio::runtime::Handle::current();
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
@@ -13096,6 +13119,7 @@ impl<S: Store> Shared<S> {
                 .collect::<Vec<_>>()
                 .join(", ");
             let mut heard = crate::timings::Heard::default();
+            let mut failed = None;
             let carried = crate::carry::carry_told(
                 &mut hands,
                 (&quest, &here, &to),
@@ -13103,11 +13127,27 @@ impl<S: Store> Shared<S> {
                 &ordered,
                 &mut |line| {
                     heard.hear(line);
+                    failed = crate::carry::failed_at(line).or(failed.take());
                     said!("{names} carried by {by}: {line}");
                 },
             );
             if carried.is_err() {
                 said!("{names} carried by {by} to {to} failed");
+            }
+            // Its orderer hears how it ended from this node, since the
+            // command that told it is long done and no session reads
+            // this log; one carried itself knows it arrived.
+            let among = sessions
+                .iter()
+                .any(|one| one.address.eq_ignore_ascii_case(&by));
+            let ended = match &carried {
+                Ok(carried) if !among => Some(Ok(carried)),
+                Ok(_) => None,
+                Err(_) => Some(Err(failed.as_ref())),
+            };
+            if let Some(ended) = ended {
+                let told = crate::carry::ended_said((&quest, &names, &to), ended);
+                telling.tell_carried(&by, told);
             }
             // Timed from when it was told, as the command that told it
             // keeps none of a carry it handed here; on this blocking
@@ -13723,15 +13763,17 @@ impl<S: Store> Shared<S> {
         };
         // Named while its copy is still there, then the copy goes, so its
         // holder's next start reads a command that works at every moment.
+        // As its resume, never as one chosen for it, which would win
+        // over what its session names as it parks.
         let (held_in, held) = (self.held.clone(), started.held.clone());
         let named = tokio::task::spawn_blocking(move || {
-            let named = hold::name_next(&held_in, &held, &resumes);
+            let named = hold::name_resume(&held_in, &held, &resumes);
             drop(copied);
             named
         })
         .await;
         let unnamed = match named {
-            Ok(Ok(_)) => None,
+            Ok(Ok(())) => None,
             Ok(Err(error)) => Some(error.to_string()),
             Err(error) => Some(format!("naming it stopped: {error}")),
         };
@@ -30111,6 +30153,106 @@ esac
             ),
             "kept as carried by itself: {line}"
         );
+    }
+
+    // A hub's carry of 7 December 2026: its session refused, holding
+    // two leases, and only this node's log said so, which the cell
+    // that ordered it can't read; it learned of it thirteen minutes on.
+    #[tokio::test]
+    async fn whoever_ordered_a_carry_the_node_carries_on_is_told_why_it_failed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node, _client) = harbour_sharing(
+            &store,
+            &socket,
+            (&orchestrations(), &[]),
+            ("strict", STRICT),
+            Some(sharing),
+        )
+        .await;
+        asks_below(&socket, P7003);
+        let itself = json!({"act": "self-carry", "to": "tern",
+                            "why": "skiff is short of memory"});
+        let carried = ask(
+            socket.clone(),
+            Request::Steer {
+                address: "harbor".to_owned(),
+                steer: itself,
+                proven: false,
+            },
+        )
+        .await;
+        assert!(
+            matches!(
+                carried,
+                Ok(Response::Steered {
+                    carries_on: true,
+                    ..
+                })
+            ),
+            "this node carries it on: {carried:?}"
+        );
+
+        // Its session refuses, as the harness writes it: whole, beside
+        // its name, and renamed into place.
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
+        fs::create_dir_all(&handover).expect("its handover");
+        let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
+                             "at": jiff::Timestamp::now().to_string()});
+        let written = handover.join("s-harbour.refused.json.new");
+        fs::write(&written, refusal.to_string()).expect("its refusal");
+        fs::rename(&written, handover.join("s-harbour.refused.json")).expect("put in place");
+
+        let told = || -> Vec<_> {
+            store
+                .message_ids(0)
+                .iter()
+                .filter_map(|id| store.message(id))
+                .filter_map(|body| mesh::message(&body))
+                .collect()
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while told().is_empty() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("it is told in time");
+        let told = told();
+        assert_eq!(told.len(), 1, "one message: {told:?}");
+        let told = &told[0];
+        assert_eq!(
+            (&told.from, &told.groups, told.intent),
+            (
+                &"mycelium@skiff".to_owned(),
+                &vec![Group::new("peer.harbor").expect("a valid group")],
+                Some(Intent::Finding)
+            ),
+            "a finding from skiff's node to HARBOR, which ordered it: {told:?}"
+        );
+        for word in [
+            "QEST-20261115-HARBOR",
+            "tern",
+            "HARBOR refused its carry: it holds a lease",
+        ] {
+            assert!(
+                told.text.contains(word),
+                "saying {word:?}, the step's own words among them: {}",
+                told.text
+            );
+        }
     }
 
     /// A dial to tern whose far end the test plays: each dial hands it
@@ -53751,7 +53893,7 @@ exec sleep 30 >/dev/null 2>&1
         let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
         let_go.0.extend([holder, program]);
         assert!(
-            !hold::next(&dir.path().join("held"), &held).exists(),
+            !hold::resume(&dir.path().join("held"), &held).exists(),
             "nothing is named before it is present, so a pi that quits as it \
              starts forks its copy again"
         );
@@ -53787,7 +53929,7 @@ exec sleep 30 >/dev/null 2>&1
         let steps: Vec<&str> = record.steps.iter().map(|took| took.step.as_str()).collect();
         assert_eq!(steps, crate::fork::STEPS);
         let next: Vec<String> = serde_json::from_slice(
-            &fs::read(hold::next(&dir.path().join("held"), &held)).expect("its next is named"),
+            &fs::read(hold::resume(&dir.path().join("held"), &held)).expect("its resume is named"),
         )
         .expect("a command");
         assert_eq!(
@@ -53800,6 +53942,37 @@ exec sleep 30 >/dev/null 2>&1
                 &id
             ],
             "a start after its first resumes its session, its copy gone"
+        );
+    }
+
+    // A hub's carry of 7 December 2026: its session, a fork that hadn't
+    // parked since, named the carry's join as it closed. Its holder
+    // started the fork's resume instead, which had stood since the fork
+    // as the command chosen for it, and that wins over a session's own.
+    #[tokio::test]
+    async fn a_forks_resume_is_never_the_command_chosen_over_what_it_parks_with() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        logged(dir.path(), "s-here");
+        let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
+        let forking = skiff.forked(fork_of("s-here"), PATIENCE);
+        tokio::pin!(forking);
+        let given = holder_given(dir.path(), &mut forking).await;
+        let id = given_after(&given, "--session-id").to_owned();
+        let held = given_after(&given, "--id").to_owned();
+        let mut let_go = LetGo::default();
+        let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+        let_go.0.extend([holder, program]);
+        present(&skiff, &id, "FORK01");
+        let forked = tokio::time::timeout(PATIENCE, forking)
+            .await
+            .expect("it answers once present");
+        assert!(
+            matches!(forked, Ok(Response::Forked(_))),
+            "forked: {forked:?}"
+        );
+        assert!(
+            !hold::next(&dir.path().join("held"), &held).exists(),
+            "what its session names as it parks is what it starts with next"
         );
     }
 
@@ -54015,12 +54188,12 @@ exec sleep 30 >/dev/null 2>&1
         let mut let_go = LetGo::default();
         let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
         let_go.0.extend([holder, program]);
-        // Where its next command is first written leads into no folder, so
+        // Where its resume is first written leads into no folder, so
         // naming it fails while it is held, and ending it still takes the
         // link away.
         std::os::unix::fs::symlink(
-            dir.path().join("nowhere").join("next"),
-            dir.path().join("held").join(format!(".{held}.next")),
+            dir.path().join("nowhere").join("resume"),
+            dir.path().join("held").join(format!(".{held}.resume")),
         )
         .expect("in the way");
         present(&skiff, &id, "FORK01");

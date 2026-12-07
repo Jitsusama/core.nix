@@ -1,0 +1,108 @@
+//! The commands a held session may start again by, and the files that
+//! name them beside its hold's record: the one its program names as it
+//! parks, the one anyone else names for it, and the one its node
+//! resumes it by. Its holder reads each as it starts the program again,
+//! and takes each away once read.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use super::{Held, held, wake};
+
+/// The file a program held as `id` in `dir` may write, as it parks, with
+/// the command that takes it up again where it left off.
+#[must_use]
+pub fn again(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.again"))
+}
+
+/// The file anyone but the program may write with the command the
+/// session held as `id` in `dir` starts with when it next starts again.
+/// It wins over the one the program names as it parks, since a program
+/// names itself: one that runs on an old conversation would otherwise
+/// write that conversation over a newer one named for it while it ran.
+#[must_use]
+pub fn next(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.next"))
+}
+
+/// The file the node writes with the command the session held as `id`
+/// in `dir` resumes by, where the one it started with can't be run
+/// twice: a fork's, whose copy is gone once its session is present. It
+/// stands in for the hold's own command and no more, so the command
+/// its program names as it parks wins over it, as one named for it
+/// does. Named as [`next`] is, a fork's first park threw away whatever
+/// its session named, a carry's join among them (7 December 2026).
+#[must_use]
+pub fn resume(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.resume"))
+}
+
+/// Names `command` as what the session held as `id` in `dir` starts with
+/// when it starts again having named none itself, with none named for
+/// it ([`resume`]), and wakes nothing. The file is written whole, under
+/// another name first, so its holder never reads half of it.
+///
+/// # Errors
+///
+/// When nothing is held as `id`, `command` names no program, or the file
+/// can't be written.
+pub fn name_resume(dir: &Path, id: &str, command: &[String]) -> io::Result<()> {
+    named_for(dir, id, command)?;
+    write_named(
+        &dir.join(format!(".{id}.resume")),
+        &resume(dir, id),
+        command,
+    )
+}
+
+/// The hold `id` in `dir` that `command` is named for.
+///
+/// # Errors
+///
+/// When nothing is held as `id` or `command` names no program.
+fn named_for(dir: &Path, id: &str, command: &[String]) -> io::Result<Held> {
+    if command.first().is_none_or(String::is_empty) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a command names a program",
+        ));
+    }
+    held(dir)
+        .into_iter()
+        .find(|one| one.id == id)
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("nothing is held as {id}; `mycelium holds` lists what is"),
+            )
+        })
+}
+
+/// Writes `command` at `named`, whole: as `writing` first, beside it.
+fn write_named(writing: &Path, named: &Path, command: &[String]) -> io::Result<()> {
+    fs::write(
+        writing,
+        serde_json::to_vec(command).map_err(io::Error::other)?,
+    )?;
+    fs::rename(writing, named)
+}
+
+/// Names `command` as what the session held as `id` in `dir` starts with
+/// when it next starts again, and wakes it if it is parked, answering
+/// whether it woke it. The file is written whole, under another name
+/// first, so its holder never reads half of it.
+///
+/// # Errors
+///
+/// When nothing is held as `id`, `command` names no program, or the file
+/// can't be written.
+pub fn name_next(dir: &Path, id: &str, command: &[String]) -> io::Result<bool> {
+    let one = named_for(dir, id, command)?;
+    write_named(&dir.join(format!(".{id}.next")), &next(dir, id), command)?;
+    if one.parked {
+        fs::write(wake(dir, id), b"{\"named\":true}\n")?;
+    }
+    Ok(one.parked)
+}

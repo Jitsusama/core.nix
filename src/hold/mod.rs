@@ -39,6 +39,7 @@
 //! - [`journal`]: where a holder says how each run of its program ended
 //! - [`outcome`]: how a hold ended, and the last its program showed, kept
 //!   once it is gone as `<id>.ended`
+//! - [`named`]: the commands a held session may start again by
 //! - [`steering`]: the steers a parked program wakes for
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
 //!
@@ -54,6 +55,7 @@ pub mod holder;
 pub mod journal;
 pub mod kept_path;
 pub mod modes;
+pub mod named;
 pub mod outcome;
 pub mod start;
 pub mod steering;
@@ -61,6 +63,7 @@ pub mod title;
 pub mod turn;
 
 pub use fence::{fenced_by, fenced_in, say_fenced};
+pub use named::{again, name_next, name_resume, next, resume};
 
 use std::fs;
 use std::io;
@@ -387,57 +390,6 @@ fn said_small(file: fs::File) -> Option<String> {
 
 /// What a held program is told the path of [`reached`] in.
 pub const REACHED_SAID: &str = "MYCELIUM_REACHED";
-
-/// The file a program held as `id` in `dir` may write, as it parks, with
-/// the command that takes it up again where it left off.
-#[must_use]
-pub fn again(dir: &Path, id: &str) -> PathBuf {
-    dir.join(format!("{id}.again"))
-}
-
-/// The file anyone but the program may write with the command the
-/// session held as `id` in `dir` starts with when it next starts again.
-/// It wins over the one the program names as it parks, since a program
-/// names itself: one that runs on an old conversation would otherwise
-/// write that conversation over a newer one named for it while it ran.
-#[must_use]
-pub fn next(dir: &Path, id: &str) -> PathBuf {
-    dir.join(format!("{id}.next"))
-}
-
-/// Names `command` as what the session held as `id` in `dir` starts with
-/// when it next starts again, and wakes it if it is parked, answering
-/// whether it woke it. The file is written whole, under another name
-/// first, so its holder never reads half of it.
-///
-/// # Errors
-///
-/// When nothing is held as `id`, `command` names no program, or the file
-/// can't be written.
-pub fn name_next(dir: &Path, id: &str, command: &[String]) -> io::Result<bool> {
-    if command.first().is_none_or(String::is_empty) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "a command names a program",
-        ));
-    }
-    let Some(one) = held(dir).into_iter().find(|one| one.id == id) else {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            format!("nothing is held as {id}; `mycelium holds` lists what is"),
-        ));
-    };
-    let writing = dir.join(format!(".{id}.next"));
-    fs::write(
-        &writing,
-        serde_json::to_vec(command).map_err(io::Error::other)?,
-    )?;
-    fs::rename(&writing, next(dir, id))?;
-    if one.parked {
-        fs::write(wake(dir, id), b"{\"named\":true}\n")?;
-    }
-    Ok(one.parked)
-}
 
 /// The most bytes of a record that are read: past what any command a
 /// kernel starts, and the windows joined to it, come to.

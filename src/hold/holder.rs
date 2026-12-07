@@ -32,7 +32,7 @@ use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::{
     GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, ending, fenced, gone,
-    next, parked, reached, socket, steers, turn, wake,
+    next, parked, reached, resume, socket, steers, turn, wake,
 };
 use crate::node;
 use crate::record::Window;
@@ -405,6 +405,9 @@ struct Files {
     naming: PathBuf,
     /// Where its next command is named for it from outside.
     chosen: PathBuf,
+    /// Where its node names the command it resumes by, which stands in
+    /// for its own once that can't be run again.
+    resuming: PathBuf,
     /// Where it may say, as it parks, which steers wake it.
     steering: PathBuf,
     /// Where it says, as it exits [`GONE`], that its pi host is away.
@@ -427,6 +430,7 @@ impl Files {
             waking: wake(dir, id),
             naming: again(dir, id),
             chosen: next(dir, id),
+            resuming: resume(dir, id),
             steering: steers(dir, id),
             gone: gone(dir, id),
             parked: parked(dir, id),
@@ -469,6 +473,7 @@ impl Files {
             &self.waking,
             &self.naming,
             &self.chosen,
+            &self.resuming,
             &self.steering,
             &self.gone,
             &self.parked,
@@ -886,10 +891,17 @@ pub async fn hold(
                 // Where its steers land is said again at each park, so what
                 // this one said is spent whether a wake or a restart ends it.
                 let _ = fs::remove_file(&files.steering);
-                // Both are taken, so the program's own never waits for a
-                // later start; the one named for it wins.
+                // Each is taken, so the program's own never waits for a
+                // later start; the one named for it wins. The one its
+                // node resumes it by stands in only for the command it
+                // ran as, so it never wins over a word the program
+                // gave as it parked, as a carry's join is.
                 let its_own = named(&files.naming);
-                command = named(&files.chosen).or(its_own).unwrap_or(command);
+                let resumes = named(&files.resuming);
+                command = named(&files.chosen)
+                    .or(its_own)
+                    .or(resumes)
+                    .unwrap_or(command);
                 // A word that woke it waits its turn, as a first start does,
                 // so a word to every session starts a few at a time.
                 if woke == Some(Woke::Word)
@@ -2485,7 +2497,7 @@ mod tests {
 
     use super::super::environment::Given;
     use super::super::journal::SystemJournal;
-    use super::super::{attach, held as listed, name_next, next, steers};
+    use super::super::{attach, held as listed, name_next, name_resume, next, steers};
     use super::*;
 
     /// How long a test waits for what it expects to show before failing.
@@ -5208,6 +5220,75 @@ mod tests {
         window.types("\r").await;
         let ended = exited(holder).await;
         assert_eq!(ended, Some(3), "the command named for it ran");
+    }
+
+    // A hub's carry of 7 December 2026: a fork's resume, named as the
+    // command chosen for it, won over the carry's join its session named
+    // as it closed, so its holder started the session at home again.
+    #[tokio::test]
+    async fn the_command_a_program_names_as_it_parks_wins_over_its_resume() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        let resumes = ["sh", "-c", "echo resumes $((6 * 7)); read -r _; exit 3"].map(str::to_owned);
+        name_resume(&dir, &held.id, &resumes).expect("its resume is named");
+        window
+            .types(concat!(
+                r#"printf '%s' '["sh","-c","echo its own $((6 * 7)); read -r _; exit 4"]'"#,
+                " > \"$MYCELIUM_AGAIN\"; exit 75\r",
+            ))
+            .await;
+        listed_parked(&dir, &mut changes, true).await;
+        assert!(
+            resume(&dir, &held.id).exists(),
+            "a resume wakes nothing, and waits for its next start"
+        );
+
+        fs::write(wake(&dir, &held.id), b"{}").expect("the wake is written");
+        let woken = listed_parked(&dir, &mut changes, false).await;
+        window.sees("its own 42").await;
+        assert_eq!(
+            woken.command.last().map(String::as_str),
+            Some("echo its own $((6 * 7)); read -r _; exit 4"),
+            "the record says the command it named"
+        );
+        assert!(
+            !resume(&dir, &held.id).exists() && !again(&dir, &held.id).exists(),
+            "both are taken once read, so its resume never waits for a later start"
+        );
+        window.types("\r").await;
+        assert_eq!(exited(holder).await, Some(4), "the command it named ran");
+    }
+
+    #[tokio::test]
+    async fn a_program_that_names_nothing_as_it_parks_starts_by_its_resume() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let (dir, held, holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        let resumes = ["sh", "-c", "echo resumes $((6 * 7)); read -r _; exit 3"].map(str::to_owned);
+        name_resume(&dir, &held.id, &resumes).expect("its resume is named");
+        assert!(
+            !listed(&dir).iter().any(|one| one.parked),
+            "naming it parks and wakes nothing"
+        );
+        window.types("exit 75\r").await;
+        listed_parked(&dir, &mut changes, true).await;
+
+        fs::write(wake(&dir, &held.id), b"{}").expect("the wake is written");
+        let woken = listed_parked(&dir, &mut changes, false).await;
+        window.sees("resumes 42").await;
+        assert_eq!(woken.command, resumes, "the record says its resume");
+        assert!(!resume(&dir, &held.id).exists(), "taken once read");
+        window.types("\r").await;
+        assert_eq!(exited(holder).await, Some(3), "its resume ran");
+
+        assert_eq!(
+            name_resume(&dir, "nothing1", &resumes).map_err(|error| error.kind()),
+            Err(io::ErrorKind::NotFound),
+            "nothing is held by that id"
+        );
     }
 
     #[tokio::test]
