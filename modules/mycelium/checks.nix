@@ -5072,12 +5072,30 @@ onLinux {
             "    spend_watch_allows,"
             "};"
           ];
+          # The lender's type, from the struct above it to the field that
+          # holds its source: no attribute stands over it, so none derives
+          # a way to make one that names no source.
+          typed = [
+            "struct HandedBy {"
+            "    /// Its name, for the log."
+            "    machine: String,"
+            "    /// Whether a link reaches it now."
+            "    reached: Box<dyn Fn() -> bool + Send + Sync>,"
+            "}"
+            ""
+            "/// This machine's lend: what may be lent, and where it keeps its counts"
+            "/// and cuts."
+            "pub struct Lender {"
+            "    /// Where it reads what may be lent."
+            "    source: Source,"
+          ];
           parses =
             runsIn "mod.rs" lines (sourced ++ [ "" ] ++ cuts)
             && runsIn "mod.rs" lines made
             && runsIn "mod.rs" lines handedMade
             && runsIn "mod.rs" lines handedIn
             && runsIn "mod.rs" lines handedHere
+            && runsIn "mod.rs" lines typed
             # The handed maker is named where it stands and in those two,
             # and in no line of the look's file or the function's own.
             && reading (countScan "mod.rs" lines "handed_keeping" 3)
@@ -5265,6 +5283,18 @@ onLinux {
             "plain_file.rs" = 0;
             "spend.rs" = 0;
           };
+          # The lines of the seven that say a lender's source, each read
+          # as it stands: two comments and health.rs's one reading of it.
+          # None sets it.
+          besideSources = {
+            "feeds.rs" = [
+              "    /// names a source, the file read afresh: `refused` with why while the"
+            ];
+            "health.rs" = [
+              "    /// source: `refused` with why while its file isn't taken, a machine"
+              "        let file = match &self.source {"
+            ];
+          };
           # Why a lend naming a budget its file doesn't keep is unhealthy:
           # health.rs's one reading of the lends, which chooses no
           # machine's lend.
@@ -5398,6 +5428,14 @@ onLinux {
               && reading (countScan label counted "of_text" 0)
               # None names the function that makes a handed lender.
               && reading (countScan label counted "handed_keeping" 0)
+              # None says a lender's source but in the lines read here.
+              && (
+                let
+                  said = besideSources.${file} or [ ];
+                in
+                reading (countScan label counted "source" (lib.length said))
+                && lib.all (line: runsIn file held [ line ]) said
+              )
               && unmounted file held
               && (!above || runsIn file held unkeeps)
             ) (lib.attrNames besideCounts);
