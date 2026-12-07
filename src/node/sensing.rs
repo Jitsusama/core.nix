@@ -848,9 +848,7 @@ impl Sensing {
         let sensing = !held.cells.is_empty();
         held.cells.clear();
         held.looks.clear();
-        if sensing {
-            self.tray.stand(&held.cells, now);
-        }
+        let rested = sensing.then(|| self.tray.stand(&held.cells, now)).flatten();
         let covered = !held.cover.is_empty();
         held.cover.clear();
         drop(held);
@@ -858,11 +856,9 @@ impl Sensing {
         if !sensing {
             return Vec::new();
         }
-        vec![
-            "mycelium: gatherings of senses have stopped for a minute, so every sense is \
-             lowered until one is made"
-                .to_owned(),
-        ]
+        let lowered = "mycelium: gatherings of senses have stopped for a minute, so every sense \
+                       is lowered until one is made";
+        std::iter::once(lowered.to_owned()).chain(rested).collect()
     }
 
     /// Holds `cells`, each by its session, as what is sensed at `now`
@@ -1017,7 +1013,7 @@ impl Sensing {
         let changed = covered != *cover;
         *cover = covered;
         *was = cells;
-        self.tray.stand(was, now);
+        lines.extend(self.tray.stand(was, now));
         (lines, changed, changed || first)
     }
 

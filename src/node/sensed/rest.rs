@@ -7,6 +7,15 @@
 //! under another name and moved over the old, and only a file of its
 //! own read, without waiting on a writer. A link or a pipe planted at
 //! either name is never written through, followed or waited on.
+//!
+//! What a unit holds is read back as a receptor's line, and what
+//! rests of a record is believed only as its sense is said again
+//! ([`Record::taken_again`]), so a file the node wrote gives no cell
+//! a word the node didn't. One written by another hand of the node's
+//! account can: a record planted under a cell's digest is shown at
+//! the count, the time and the moved fields it says, within what the
+//! unit it names holds, and keeps a start from telling that sense
+//! afresh.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -18,6 +27,8 @@ use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 use rustix::io::Errno;
 use serde_json::{Map, Value, json};
 
+use super::again::{Again, MOST_RECORDS, RECORD_TAKES, RECORDS_TAKE};
+use super::record::Record;
 use super::source::{MOST_SAID, shown};
 use super::{FILE, Held, Kept, LARGEST, MOST_UNITS};
 use crate::receptor;
@@ -32,9 +43,43 @@ const STAGED: &str = "sensed.json.new";
 /// no node's.
 const MOST_COUNT: u64 = 1 << 52;
 
+/// What the file's other words may take past what was measured of
+/// them, in bytes, as the records are given what is left of it.
+const SPARE: usize = 1024;
+
+/// The text of each record of `held` as it rests
+/// ([`Record::resting`]), then of each that rested before this node
+/// and has yet to be taken up, as it rested: up to [`MOST_RECORDS`]
+/// of them and `room` bytes between them, one that takes more than
+/// [`RECORD_TAKES`] or than is left being passed over, so it keeps
+/// none after it from resting. One whose sense is of a unit the
+/// node has yet to judge doesn't rest: it was told nothing of that
+/// unit, which the node that starts next may judge, and its sense
+/// newly taken then is told how the unit stands.
+fn records(held: &Held, mut room: usize) -> Vec<String> {
+    let judged = |record: &&Record| !held.unjudged.keys().any(|unit| record.senses(unit));
+    let own = held
+        .records
+        .iter()
+        .filter(|(_, record)| judged(record))
+        .map(|((session, want), record)| record.resting(session, want, held.seq).to_string());
+    own.chain(held.again.resting().map(Value::to_string))
+        .filter(|record| {
+            let takes = record.len() + 1;
+            let fits = record.len() <= RECORD_TAKES && takes <= room;
+            room -= if fits { takes } else { 0 };
+            fits
+        })
+        .take(MOST_RECORDS)
+        .collect()
+}
+
 /// What `held` rests as: the count, each unit with what it holds,
 /// whether it ended and when it was last said, the count each last
-/// moved at, and whether lanes say into the tray. What rested of a
+/// moved at, what each record was told when ([`records`]), and
+/// whether lanes say into the tray. The records take only what the
+/// rest leaves of a file a node reads whole ([`LARGEST`]), and
+/// [`RECORDS_TAKE`] at most. What rested of a
 /// source the table has yet to judge rests on beside the rest, so a
 /// node put to rest before it read its table loses none of it. The
 /// counts units moved at rest by unit apart from what the units
@@ -55,7 +100,16 @@ pub(super) fn resting(held: &Held) -> String {
             })
         })
         .collect();
-    json!({"seq": held.seq, "units": units, "moved": moved, "lanes": held.lanes}).to_string()
+    let rests = json!({"seq": held.seq, "units": units, "moved": moved, "lanes": held.lanes});
+    let mut rests = rests.to_string();
+    let largest = usize::try_from(LARGEST).unwrap_or(usize::MAX);
+    let left = largest.saturating_sub(rests.len() + SPARE);
+    // Each record's text is made once and laid in as it is, so what
+    // was measured is what is written: the object's closing brace
+    // gives way to its last word, the records.
+    let records = records(held, left.min(RECORDS_TAKE)).join(",");
+    rests.truncate(rests.len() - 1);
+    rests + ",\"records\":[" + &records + "]}"
 }
 
 /// Holds each unit of `held` as having moved at the count `counts`
@@ -248,5 +302,13 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
         .as_ref()
         .and_then(|rested| rested.get("moved")?.as_object());
     counted(&mut held, counts);
+    // What each record was told when rests by its session and want,
+    // and is believed in nothing until its sense is said again: then
+    // only where it is that cell's and that sense's, and of counts
+    // this node has reached.
+    let records = rested
+        .as_ref()
+        .and_then(|rested| rested.get("records")?.as_array());
+    held.again = Again::of(records.map_or(&[], Vec::as_slice));
     Ok(Some(held))
 }

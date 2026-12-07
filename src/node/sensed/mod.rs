@@ -30,8 +30,20 @@
 //! and that count, rest in one file of the receptors' folder that the
 //! node's account alone reads and writes, so a node that starts again
 //! counts on from where it was and takes no change it knew for a new
-//! one. The records themselves are made again from the presences, each
-//! told afresh how things stand. Each unit held takes the count too
+//! one. Of each record there rest, in plain, the session and want it
+//! goes by, the count it moved at and, of each unit it told, the
+//! unit, the count, the time and the names of the fields that moved;
+//! its cell's address and its sense's words rest only within a digest
+//! of whose it is ([`Record::resting`]). A sense said again by that
+//! cell in those words takes its record up as it stood and moves at
+//! no count, so a node's start tells a cell nothing: one that waits
+//! is woken to look and reads nothing new. The node counts on by one
+//! for each all the same, as for a sense newly taken, so a start
+//! gives no count sooner than it did. That holds only where no
+//! unit beneath the sense moved since the record rested and the
+//! record waited no longer than ten minutes ([`again`]); any other is
+//! newly taken and told afresh how things stand. Each unit held takes
+//! the count too
 //! as it moves, the one its record moved at or the next where no
 //! record took the move, and rests with it, so which of the units
 //! held moved after a count is known whether or not a cell was told.
@@ -65,7 +77,7 @@ use super::sensing::{Cell, standing_here};
 use super::{Shared, store};
 use crate::declared::Kind;
 use crate::sense::changes::{self, Fields};
-use crate::sense::{Event, Open, Unit};
+use crate::sense::{Event, Open, Sense, Unit};
 use crate::store::Store;
 use crate::wire::{By, Reply, Response};
 
@@ -168,6 +180,9 @@ struct Held {
     /// Each sense's record, by the session its cell is kept by and the
     /// id its want goes by.
     records: BTreeMap<(String, String), Record>,
+    /// What rested of the records a node before this one held, each
+    /// until its sense is said again or it has waited long enough.
+    again: again::Again,
     /// What each room this node tells last asked of, kept a while
     /// past its ask and never put to rest.
     rooms: rooms::Rooms,
@@ -215,7 +230,7 @@ pub(super) struct Tray {
     /// Held while it is put to rest, so two rests never cross and the
     /// one written last is the newer.
     resting: Mutex<()>,
-    /// Told as any record moves.
+    /// Told as any record moves or is newly held.
     told: watch::Sender<u64>,
     /// How many asks wait for a record to move: each session's, and
     /// the person's on each cell, counted apart.
@@ -277,21 +292,39 @@ impl Tray {
     /// session, as the senses stand at `now` (milliseconds since the
     /// epoch): one newly taken, or taken as another sense than it was,
     /// is told how things stand; one newly refused says why; one no
-    /// longer said goes. What its changes hold stays, until no receptor
-    /// has said it for a [`SAID_WITHIN`], which is judged here too so
-    /// it goes where every receptor has stopped.
-    pub(super) fn stand(&self, cells: &BTreeMap<String, Cell>, now: i64) {
+    /// longer said goes. One a node before this one held, said again
+    /// by the same cell as the same sense, is taken up as it rested
+    /// ([`Record::taken_again`]) and moves at no count, so a node's
+    /// start is no word to a cell, though the node counts on by one
+    /// for it as for one newly taken: a file left behind what cells
+    /// read then puts the next move no nearer a count already given
+    /// than it did before records rested. Answers the line to say
+    /// once every record that rested was taken up or let go, of how
+    /// they went. Each
+    /// record newly held wakes the cells that wait to look, since one
+    /// taken up may be past the count its cell waits after. What its
+    /// changes hold stays, until no receptor has said it for a
+    /// [`SAID_WITHIN`], which is judged here too so it goes where
+    /// every receptor has stopped.
+    pub(super) fn stand(&self, cells: &BTreeMap<String, Cell>, now: i64) -> Option<String> {
         let at = at(now);
         let mut held = self.lock();
         let Held {
             seq,
             units,
+            unjudged,
             records,
+            again,
             unrested,
             ..
         } = &mut *held;
         *unrested |= let_go(units, now);
-        let before = (*seq, records.len());
+        *unrested |= again.let_go(now);
+        let before = (*seq, records.len(), again.len());
+        // A unit yet to be judged is none a record that rested was
+        // told of, so no sense that may hold one takes its record up.
+        let judged = |sense: &Sense| !unjudged.keys().any(|unit| sense.unit().holds(unit));
+        let mut held_anew = false;
         let mut standing = BTreeSet::new();
         for (session, cell) in cells {
             for wanted in &cell.taken {
@@ -301,9 +334,16 @@ impl Tray {
                         && record.stands == Stands::Taken(wanted.sense.clone())
                 });
                 if !stands {
+                    let (cell, sense) = (&cell.address, &wanted.sense);
+                    let stood = again.taken(&key, |rested| {
+                        let stood = || Record::taken_again(cell, sense, units, rested, *seq);
+                        judged(sense).then(stood).flatten()
+                    });
+                    let record =
+                        stood.unwrap_or_else(|| Record::taken(cell, sense, units, *seq + 1, &at));
                     *seq += 1;
-                    let record = Record::taken(&cell.address, &wanted.sense, units, *seq, &at);
                     records.insert(key.clone(), record);
+                    held_anew = true;
                 }
                 standing.insert(key);
             }
@@ -314,21 +354,28 @@ impl Tray {
                         && matches!(&record.stands, Stands::Refused(stood) if stood == refused)
                 });
                 if !stands {
+                    let stood = again.taken(&key, |rested| {
+                        Record::refused_again(&cell.address, refused, rested, *seq)
+                    });
+                    let record =
+                        stood.unwrap_or_else(|| Record::refused(&cell.address, refused, *seq + 1));
                     *seq += 1;
-                    let record = Record::refused(&cell.address, refused, *seq);
                     records.insert(key.clone(), record);
+                    held_anew = true;
                 }
                 standing.insert(key);
             }
         }
         records.retain(|key, _| standing.contains(key));
-        // The count rests too, so a node that starts again counts on.
-        let moved = before.0 != *seq;
-        *unrested |= moved;
+        // The count rests too, so a node that starts again counts on,
+        // and a record that went rests no longer.
+        *unrested |= before != (*seq, records.len(), again.len());
+        let line = again.line();
         drop(held);
-        if moved {
+        if held_anew {
             self.told.send_modify(|told| *told += 1);
         }
+        line
     }
 
     /// Takes `lines`, what a receptor of `source` said its units hold
@@ -541,7 +588,8 @@ impl Tray {
             Err(error) => (!self.failing.swap(true, Ordering::Relaxed)).then(|| {
                 format!(
                     "mycelium: what changes hold couldn't be put to rest, so a node that \
-                     starts again would take them as new: {error}"
+                     starts again would start from what last rested, behind what cells \
+                     were told: {error}"
                 )
             }),
         }
@@ -677,6 +725,7 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
         .any(|here| here.address == cell && session.is_none_or(|session| here.id == session))
 }
 
+mod again;
 mod lanes;
 mod record;
 mod rest;
