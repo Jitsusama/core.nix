@@ -1282,15 +1282,46 @@ impl Unreadable {
     }
 }
 
+/// How far ahead of this machine's clock a done file may say it was
+/// written and be held to it: its harness reads the same clock, so a
+/// time further ahead is only its writer's word.
+const SAID_AHEAD: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
+
 /// Whether `session` wrote its done file in `handover` since `since`, as
 /// a session leaving does.
+///
+/// The time the done file says it was written, `at`, is what tells,
+/// where it says one: a file's change time may be stamped behind the
+/// clock ([`STAMPED_BEHIND`]), so until 7 December 2026 a session that
+/// left within that of its carry's start read as never having left,
+/// and a done file an earlier carry left, touched since, as leaving.
+/// A done file is held to that time only where it is its session's
+/// own by the name it says and the time is no further ahead of this
+/// machine's clock than [`SAID_AHEAD`]. Any other, one an older
+/// harness wrote among them, is judged by when it changed, as each
+/// was before.
+///
+/// It is opened as every reader of a done file opens it ([`plain`]),
+/// so a link, a pipe or a folder at its name is no session leaving.
 #[must_use]
 pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
-    fs::metadata(handover.join(format!("{session}{DONE}")))
-        .and_then(|file| file.modified())
+    let Ok(stands) = plain(&handover.join(format!("{session}{DONE}"))) else {
+        return false;
+    };
+    let changed = stands
+        .kind
+        .modified()
         .ok()
-        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
-        .is_some_and(|changed| changed >= since)
+        .and_then(|changed| jiff::Timestamp::try_from(changed).ok());
+    let now = jiff::Timestamp::now();
+    let said = stands
+        .whole()
+        .ok()
+        .and_then(|read| serde_json::from_slice::<Value>(&read).ok())
+        .filter(|done| done["session"] == session)
+        .and_then(|done| done["at"].as_str()?.parse::<jiff::Timestamp>().ok())
+        .filter(|at| at.duration_since(now) <= SAID_AHEAD);
+    said.or(changed).is_some_and(|at| at >= since)
 }
 
 /// The done files in `handover` not yet started ([`Handed`]), as the
@@ -5088,5 +5119,127 @@ mod tests {
             Err("it holds no carry's done file".to_owned()),
             "one that is no text holds no done file"
         );
+    }
+
+    /// Writes `session`'s done file in `handover`, saying it is `names`'
+    /// and, where `at` is given, written then, its file changed at
+    /// `changed`.
+    fn done_stamped(
+        handover: &Path,
+        session: &str,
+        (names, at): (&str, Option<Value>),
+        changed: jiff::Timestamp,
+    ) {
+        let mut done = json!({"session": names, "trees": []});
+        if let Some(at) = at {
+            done["at"] = at;
+        }
+        let path = handover.join(format!("{session}.done.json"));
+        fs::write(&path, done.to_string()).expect("a done file");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::from(changed)))
+            .expect("stamped");
+    }
+
+    /// A carry's start a minute ago, and five seconds before and one
+    /// second after it, as a file's change time says either.
+    fn a_start_and_around_it() -> (jiff::Timestamp, jiff::Timestamp, jiff::Timestamp) {
+        let since = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(60);
+        let before = since - jiff::SignedDuration::from_secs(5);
+        let after = since + jiff::SignedDuration::from_secs(1);
+        (since, before, after)
+    }
+
+    // A harness says when it wrote a done file (7 December 2026), since
+    // a file's change time may be stamped behind the clock, as a
+    // refusal's was found to be that day: a session that left within
+    // that of its carry's start read as never having left.
+    #[test]
+    fn a_done_file_saying_a_time_since_the_carry_began_is_left_though_stamped_before() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let (since, before, _) = a_start_and_around_it();
+        let said = ("s-left", Some(json!(since.to_string())));
+        done_stamped(dir.path(), "s-left", said, before);
+        assert!(
+            left(dir.path(), "s-left", since),
+            "the very start it says is since the carry began, whatever its file is stamped"
+        );
+        let at = since - jiff::SignedDuration::from_millis(1);
+        let said = ("s-left", Some(json!(at.to_string())));
+        done_stamped(dir.path(), "s-left", said, before);
+        assert!(
+            !left(dir.path(), "s-left", since),
+            "and a moment before it is not"
+        );
+    }
+
+    // The same day: a done file an earlier carry left, laid again or
+    // touched since, read as this carry's session leaving.
+    #[test]
+    fn a_done_file_saying_a_time_before_the_carry_began_is_an_earlier_carrys() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let (since, _, after) = a_start_and_around_it();
+        let at = since - jiff::SignedDuration::from_hours(1);
+        let said = ("s-earlier", Some(json!(at.to_string())));
+        done_stamped(dir.path(), "s-earlier", said, after);
+        assert!(
+            !left(dir.path(), "s-earlier", since),
+            "the time it says is before the carry began, whenever its file changed"
+        );
+    }
+
+    // The same day: a done file is read never through a link nor from
+    // a pipe, yet either at its name read as its session leaving.
+    #[test]
+    fn what_is_no_file_at_a_done_files_name_is_no_session_leaving() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let (since, _, after) = a_start_and_around_it();
+        let said = ("s-link", Some(json!(after.to_string())));
+        done_stamped(dir.path(), "elsewhere", said, after);
+        let elsewhere = dir.path().join("elsewhere.done.json");
+        std::os::unix::fs::symlink(&elsewhere, dir.path().join("s-link.done.json"))
+            .expect("linked");
+        assert!(
+            !left(dir.path(), "s-link", since),
+            "a link is followed nowhere"
+        );
+        let made = std::process::Command::new("mkfifo")
+            .arg(dir.path().join("s-pipe.done.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        assert!(!left(dir.path(), "s-pipe", since), "a pipe is no done file");
+    }
+
+    // What held before a done file said when it was written, and holds
+    // of one that says no time it can be held to: none, one that is no
+    // time, one ahead of this machine's clock, which only its writer's
+    // word puts there, and one in a file naming another session.
+    #[test]
+    fn a_done_file_saying_no_time_it_can_be_held_to_is_judged_by_when_it_changed() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let (since, before, after) = a_start_and_around_it();
+        let ahead = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let within = since + jiff::SignedDuration::from_millis(1);
+        for (session, names, at) in [
+            ("s-none", "s-none", None),
+            ("s-word", "s-word", Some(json!("soon"))),
+            ("s-count", "s-count", Some(json!(7))),
+            ("s-ahead", "s-ahead", Some(json!(ahead.to_string()))),
+            ("s-misfiled", "s-other", Some(json!(within.to_string()))),
+        ] {
+            done_stamped(dir.path(), session, (names, at.clone()), before);
+            assert!(
+                !left(dir.path(), session, since),
+                "{session}: changed before the carry began, it is not its leaving"
+            );
+            done_stamped(dir.path(), session, (names, at), after);
+            assert!(
+                left(dir.path(), session, since),
+                "{session}: changed since the carry began, it is"
+            );
+        }
     }
 }
