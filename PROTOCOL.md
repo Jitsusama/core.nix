@@ -5241,6 +5241,11 @@ spends it. A look walks a quest's
 record, or a named scratch folder, only when a watch heard it change,
 when it is first looked at or newly named, or when it can't be watched;
 a watch that fails or overflows has every record and folder walked.
+A named folder that can't be watched because it is not on the disk is
+walked once as a look finds it gone, which forgets a clone kept under
+it, and is then left out of what a look walks until a look finds it
+there; a walk of everything still takes it in. A folder that can't be
+told to be there or not is walked at every look.
 
 A watcher whose stream doesn't start hears nothing of anything it
 holds, what it watched before among it: macOS's starts only while it

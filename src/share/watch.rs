@@ -4,7 +4,11 @@
 //!
 //! A record or folder that can't be watched, one newly named, and every one
 //! after the watch fails or overflows, is walked anyway, so a watch that
-//! misses something costs a walk, never a change.
+//! misses something costs a walk, never a change. A named folder that is
+//! not on the disk is the one not walked at every look for being
+//! unwatched: it is walked once as a look finds it gone, again at the
+//! look that finds it there, and whenever everything is walked, and each
+//! look asks the disk which it is, so nothing in it waits on a watch.
 //!
 //! A quest's record and folders are watched in one batch as it's looked
 //! at, and only those there to watch, so macOS's watcher, which starts its
@@ -53,7 +57,7 @@ pub struct Watch {
     /// The quests' records, one a quest, by its id.
     records: Root,
     /// The watcher, unless one couldn't be made, when every record and
-    /// folder is walked at every look.
+    /// every folder that is there is walked at every look.
     watcher: Option<Box<dyn Watcher + Send>>,
     /// The folders watched.
     watched: BTreeSet<Folder>,
@@ -68,6 +72,11 @@ pub struct Watch {
     stale: BTreeSet<Folder>,
     /// The records it may hold though they aren't watched, likewise.
     records_stale: BTreeSet<String>,
+    /// The folders not watched that a look found not on the disk, and
+    /// walked once for it: none is walked again for being unwatched
+    /// until it is there. Emptied whenever anything may have been
+    /// missed, so each is walked once more.
+    absent: BTreeSet<Folder>,
     /// What the watcher heard, not yet taken.
     heard: mpsc::Receiver<Heard>,
     /// What was taken from `heard` early, by a wait, to be taken again.
@@ -200,6 +209,7 @@ impl Watch {
             records_watched: BTreeSet::new(),
             stale: BTreeSet::new(),
             records_stale: BTreeSet::new(),
+            absent: BTreeSet::new(),
             heard,
             early: Vec::new(),
             changed: BTreeSet::new(),
@@ -210,7 +220,9 @@ impl Watch {
 
     /// What of quest `id` to walk at this look: the folders among
     /// `folders`, those it shares, that changed since the last or aren't
-    /// watched yet, and whether its record did or isn't. Those not watched
+    /// watched yet, and whether its record did or isn't. One not watched
+    /// that is not on the disk is walked at the one look that finds it
+    /// gone, and not again until a look finds it there. Those not watched
     /// yet are watched from now on, in one batch, where they can be. While
     /// the watcher's stream isn't running it is all of them and the
     /// record, once in fifteen looks of the quest, and at once for a
@@ -258,10 +270,25 @@ impl Watch {
             if self.changed.remove(&named) {
                 walk.insert(folder.clone());
             }
-            if !self.watched.contains(&named) {
-                new.push(named);
-                walk.insert(folder.clone());
+            if self.watched.contains(&named) {
+                continue;
             }
+            // One not on the disk holds no file to find, and each walk
+            // has the look hold the quest's ledger. It is walked once
+            // as a look finds it gone, since that walk is what forgets
+            // a clone kept under it and lets go what was passed over
+            // there, and again at the look that finds it there. One
+            // that can't be told to be there or not is walked as any
+            // not watched is.
+            if matches!(self.folder_path(&named).try_exists(), Ok(false)) {
+                if self.absent.insert(named) {
+                    walk.insert(folder.clone());
+                }
+                continue;
+            }
+            self.absent.remove(&named);
+            new.push(named);
+            walk.insert(folder.clone());
         }
         let unwatched = with_record && !self.records_watched.contains(id);
         let record = with_record && (self.records_changed.remove(id) || unwatched);
@@ -302,6 +329,9 @@ impl Watch {
     fn deafen(&mut self, why: &notify::Error) {
         self.stale.append(&mut self.watched);
         self.records_stale.append(&mut self.records_watched);
+        // What comes and goes while nothing is heard is walked while
+        // it is there, so its going is walked once the stream runs.
+        self.absent.clear();
         if self.deaf.is_none() {
             self.deaf = Some(Deaf::default());
             said!(
@@ -334,6 +364,7 @@ impl Watch {
         }
         self.watched.retain(|folder| !ours(folder));
         self.stale.retain(|folder| !ours(folder));
+        self.absent.retain(|folder| !ours(folder));
         self.changed.retain(|folder| !ours(folder));
         self.records_changed.remove(id);
         if let Some(deaf) = self.deaf.as_mut() {
@@ -408,7 +439,8 @@ impl Watch {
         // A folder that is a git clone crosses as its remote, and walking it
         // only finds its `.git`, where watching it whole could spend the
         // watches a machine has on a large clone's every folder. One not
-        // there yet is walked until it is, then watched.
+        // there is left out here: a look walks it once as it finds it
+        // gone, and walks and watches it at the look that finds it there.
         let folders: Vec<&Folder> = folders
             .iter()
             .filter(|folder| {
@@ -463,6 +495,8 @@ impl Watch {
         {
             match heard {
                 Heard::Anything => {
+                    // Every folder is walked, one not there too.
+                    self.absent.clear();
                     self.changed.extend(self.watched.iter().cloned());
                     self.records_changed
                         .extend(self.records_watched.iter().cloned());
@@ -497,8 +531,8 @@ impl Watch {
 /// stale by the watcher's `answer`. One refused that the watcher holds
 /// nothing of is neither, so a forget gives back only what it holds; one
 /// it holds still is answered held and goes stale, as one does whose
-/// stream didn't start. Either way it is walked, and watched again at
-/// its next look.
+/// stream didn't start. Either way it is walked while it is there, and
+/// watched again at its next look.
 fn keep<T: Ord>(answer: Answer, path: T, watched: &mut BTreeSet<T>, stale: &mut BTreeSet<T>) {
     match answer {
         Answer::Watched => {
