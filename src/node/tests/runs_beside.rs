@@ -552,19 +552,23 @@ fn keep(folder: &Path, mode: u32) {
 }
 
 /// Whether a folder may be asked here to hand its group down at all.
-/// A sandbox a build runs its tests in refuses the asking outright,
-/// whoever asks, so no shared scratch can be stood there to ask
-/// anything of; it is said, and the case asks nothing. The kernel
-/// dropping the bit with no word is no such refusal, though the
-/// folder is this account's own group's, and `keep` fails on it: a
-/// case that asked nothing there would say nothing of whether a
-/// scratch can be shared (our council 000151, 7 December 2026).
+/// A sandbox a Linux build runs its tests in refuses the asking
+/// outright, whoever asks, so no shared scratch can be stood there
+/// to ask anything of; it is said, and the case asks nothing. The
+/// kernel dropping the bit with no word is no such refusal, though
+/// the folder is this account's own group's, and `keep` fails on it:
+/// a case that asked nothing there would say nothing of whether a
+/// scratch can be shared (our council 000151, 7 December 2026). Nor
+/// is any refusal on a Mac, whose build runs its tests in no sandbox:
+/// there `keep` fails on it, saying what the kernel answered (our
+/// council 000152, the same day).
 fn a_group_is_handed_down_here() -> bool {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let asked = given_this_accounts_group(dir.path())
         .and_then(|()| fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o2770)));
-    let refused = asked.is_err_and(|why| why.kind() == io::ErrorKind::PermissionDenied);
+    let refused = cfg!(target_os = "linux")
+        && asked.is_err_and(|why| why.kind() == io::ErrorKind::PermissionDenied);
     if refused {
         eprintln!("no folder may hand its group down here, so no shared scratch is asked of");
     }
