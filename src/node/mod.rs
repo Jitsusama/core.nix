@@ -4674,6 +4674,10 @@ thread_local! {
     /// holds a session's record to one making while nothing it says
     /// moves.
     static SESSIONS_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many message records this thread made, for the test that
+    /// holds a message's record to one making however often it is
+    /// asked for.
+    static MESSAGES_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// What the node's loop and every client share.
@@ -5322,6 +5326,8 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                     .latest_by_group(MESSAGES_EACH)
                     .into_iter()
                     .map(|message| {
+                        #[cfg(test)]
+                        MESSAGES_MADE.set(MESSAGES_MADE.get() + 1);
                         let heard = millis_at(&message.at);
                         let id = message.id.clone();
                         let record = daemon::record(kind, &id, heard, json_of(&message));
@@ -61415,6 +61421,43 @@ esac
             !shared.tie_records().contains_key(TIE),
             "yet the ties, asked, have let go of what the cell it came with before brought"
         );
+    }
+
+    // A message is written once and never changed, yet every build of
+    // the messages' records copied each of the latest out of the node
+    // and wrote it as JSON again (K205V7's split, 7 December).
+    #[tokio::test]
+    async fn a_messages_record_is_made_once_however_often_it_is_asked_for() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let before = MESSAGES_MADE.get();
+        let made = || MESSAGES_MADE.get() - before;
+        let messages = || daemon::Holds::records(&shared, "message").expect("the messages");
+        let first = messages();
+        assert_eq!(first.len(), 2, "the two asked each other once");
+        assert_eq!(made(), 2, "each message's record is made");
+        assert_eq!(messages(), first, "asked again they say what they said");
+        assert_eq!(
+            made(),
+            2,
+            "and none is made again, a message never changing"
+        );
+        talked(&store, "TERN01", "KELP01");
+        shared.read_messages();
+        let more = messages();
+        assert_eq!(more.len(), 4, "those since heard are among them");
+        for (key, record) in &first {
+            assert_eq!(
+                more.get(key),
+                Some(record),
+                "one heard before says what it said"
+            );
+        }
+        assert_eq!(made(), 4, "and only those since heard are made");
     }
 
     // K205V7's split of that read, 7 December: what made the records
