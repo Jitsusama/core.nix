@@ -25,10 +25,10 @@ fn now() -> f64 {
 /// back as the folder beside it, a replacement character for the byte.
 /// A UTF-8 name holding a backslash keeps the kit's word, which
 /// closes its quotes around each one so fish reads it back as bash
-/// does: in `$'…'`, which fish doesn't read, the line named a folder
-/// nobody keeps there. A UTF-8 name goes in `$'…'` only when the kit
-/// won't draw its word, for two blanks together, a tab or a line
-/// break, so a refused clear on such a folder said nothing to try.
+/// does: in `$'…'`, which fish refuses, the line let go of nothing
+/// there. A UTF-8 name goes in `$'…'` only when the kit won't draw
+/// its word, as for two blanks together, a tab or a line break, so
+/// a refused clear on such a folder said nothing to try.
 /// A quote and a backslash go as their `\xNN` too: a shell with no
 /// `$'…'` reads a `$` and a quoted word, and a quote written `\'`
 /// closed that word there, so the rest of the folder's name ran as

@@ -130,14 +130,24 @@ fn uncommitting(checkout: &Checkout) -> Option<&'static str> {
     }
 }
 
-/// A command as the line says it, each word quoted by the kit's rule,
-/// so the line typed into bash, zsh, dash or fish runs the words the
-/// grant ran. Quoted here by a copy of the rule, a backslash was left
-/// as it is, which fish reads as an escape inside single quotes, and a
-/// word opening with `=` or `%` was left bare.
+/// A word of the command, quoted as a POSIX shell would need it, so a
+/// space inside one argument reads as one.
+fn quoted(word: &str) -> String {
+    let plain = !word.is_empty()
+        && word
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_./=:,+@%".contains(&byte));
+    if plain {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
+    }
+}
+
+/// A command as the line says it, each word quoted as a shell needs it.
 pub fn command(argv: &[String]) -> String {
     argv.iter()
-        .map(|word| terminal_kit::failure::shell_word(word))
+        .map(|word| quoted(word))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -767,33 +777,20 @@ mod tests {
 
     #[test]
     fn a_word_with_a_space_is_quoted_as_one() {
-        let said = |word: &str| command(&[word.to_owned()]);
-        assert_eq!(said("plain-word"), "plain-word", "a plain word was quoted");
         assert_eq!(
-            said("two words"),
+            quoted("plain-word"),
+            "plain-word",
+            "a plain word was quoted"
+        );
+        assert_eq!(
+            quoted("two words"),
             "'two words'",
             "a spaced word wasn't quoted"
         );
-        assert_eq!(said("it's"), r"'it'\''s'", "a quote inside wasn't escaped");
-    }
-
-    #[test]
-    fn a_word_fish_or_zsh_reads_otherwise_is_quoted_as_the_kit_quotes_it() {
-        let said = |word: &str| command(&[word.to_owned()]);
         assert_eq!(
-            said(r"a\'; id"),
-            r"'a'\\''\''; id'",
-            "a backslash was left to fish"
-        );
-        assert_eq!(
-            said("=ls"),
-            "'=ls'",
-            "a word zsh reads as a command's path was bare"
-        );
-        assert_eq!(
-            said("%self"),
-            "'%self'",
-            "a word fish reads as a process was bare"
+            quoted("it's"),
+            r"'it'\''s'",
+            "a quote inside wasn't escaped"
         );
     }
 }

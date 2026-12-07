@@ -1179,7 +1179,9 @@ three parts, as [A Wrong Word][wrong] shows.
   quotes unless it's plain, a quote or a backslash of its own escaped
   outside them, so that word pasted into bash, zsh, dash or fish reads
   back whole and runs nothing. A name the disk guard writes as bytes,
-  in its `$'…'` form, is one bash and zsh read and fish doesn't.
+  in its `$'…'` form, is one bash and zsh read and not every
+  shell: fish refuses the line and a shell without that form reads
+  another word, so neither runs anything of the name.
 
 No stack, no `anyhow` chain and no source path by default; `--verbose`
 adds the chain. Errors of one kind are grouped under one line saying how
