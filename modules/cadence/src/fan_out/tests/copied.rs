@@ -263,19 +263,38 @@ fn a_copy_is_judged_by_its_stamp_and_one_with_no_header_row_is_refused() {
         Err("it was last copied 17 min ago".to_owned()),
         "a copy three rounds old was read"
     );
+    // The stamp is 176 s before NOW: at fifteen minutes old the copy
+    // still reads, and a second on it doesn't.
+    assert!(
+        copied(folder.path(), "sheet.tsv", "id", NOW + 724).is_ok_and(|rows| rows.is_some()),
+        "a copy fifteen minutes old, at the bound, was refused"
+    );
+    assert_eq!(
+        copied(folder.path(), "sheet.tsv", "id", NOW + 725),
+        Err("it was last copied 15 min ago".to_owned()),
+        "a copy a second past the bound was read"
+    );
     // A stamp well ahead is no fresher than one well behind; one a
-    // clock's drift ahead still reads.
+    // clock's drift ahead still reads, at two minutes and not a
+    // second past them.
     fs::write(at("sheet.tsv.read"), "2026-12-07T06:03:00Z 6007783d\n").expect("the stamp");
     assert_eq!(
         copied(folder.path(), "sheet.tsv", "id", NOW),
         Err("its stamp says it was copied 20 min from now".to_owned()),
         "a copy stamped well ahead was read as fresh"
     );
-    fs::write(at("sheet.tsv.read"), "2026-12-07T05:57:00Z 6007783d\n").expect("the stamp");
+    fs::write(at("sheet.tsv.read"), "2026-12-07T05:44:56Z 6007783d\n").expect("the stamp");
     assert!(
         copied(folder.path(), "sheet.tsv", "id", NOW).is_ok_and(|rows| rows.is_some()),
-        "a copy stamped fourteen minutes ahead, within the bound, was refused"
+        "a copy stamped two minutes ahead, at the bound, was refused"
     );
+    fs::write(at("sheet.tsv.read"), "2026-12-07T05:44:57Z 6007783d\n").expect("the stamp");
+    assert_eq!(
+        copied(folder.path(), "sheet.tsv", "id", NOW),
+        Err("its stamp says it was copied 2 min from now".to_owned()),
+        "a copy stamped a second past the bound ahead was read as fresh"
+    );
+    fs::write(at("sheet.tsv.read"), "2026-12-07T05:44:56Z 6007783d\n").expect("the stamp");
     // The copier's own error line, laid as the record on 7 December.
     fs::write(
         at("sheet.tsv"),
@@ -341,8 +360,8 @@ fn a_record_unread_three_reads_running_is_asked_of_the_keeper_and_again_at_six()
          the sixth alone: {six:?}"
     );
     let line = &six[2].1[0];
-    let last = "That read's last words: it opens with no header row but: cat: \
-                /x/bookings.tsv: No such file or directory";
+    let last = "That read's last words: \"it opens with no header row but: cat: \
+                /x/bookings.tsv: No such file or directory\"";
     assert!(
         line.asks
             && line
