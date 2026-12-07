@@ -1,0 +1,296 @@
+//! The checks main has added since a change's pass, which `ready`
+//! builds at the merge where main moved a nix file that left the pass
+//! stale.
+//!
+//! A nix file in a crate the change shares with main is where that
+//! crate's checks are made, renamed and wired to what they read, and a
+//! check made there since the pass was named by no run. Until 7
+//! December such a head took main in and was gated again. For a change
+//! to a crate nearly every other reads, each crate's folder is shared,
+//! so a nix file moved anywhere closed the road: on 7 December one
+//! such head was refused for it twice in forty minutes, each refusal a
+//! twenty-minute run at a head that took main in, while main moved
+//! again.
+//!
+//! Nix is asked for the names of the checks at the head and at what it
+//! lands as, which it says in seconds, where saying which checks build
+//! otherwise at the two is a whole evaluation of each, the twenty
+//! minutes this is in place of. Each check the merge has that the head
+//! lacks, one main made or renamed, is built beside those the pass
+//! named (`overlap.rs`), VM tests apart: the net runs those after the
+//! merge, as it does all of main's.
+//!
+//! Still not built: a check main first made to read the change's files
+//! there under the name it had. The net runs it after the merge, as it
+//! does one so wired in a nix file outside the shared crates.
+
+use std::path::Path;
+
+use super::carried::{Uncarried, listed};
+use super::merged::{Nix, lands_as, stopped_within};
+use crate::SYSTEM;
+use crate::state::short;
+
+/// How long nix may take to say a commit's checks' names, in seconds:
+/// it says them in seconds, so one past five minutes waits on
+/// something that isn't coming.
+const WITHIN: &str = "300";
+
+/// The way out where asking again ends the same each time.
+const OR: &str = ", or take origin's main in, which asks nix nothing of them";
+
+/// `named`, with each check main has added since the pass where a nix
+/// file is among `shared`, the files main moved that left the pass
+/// stale, and how many of them that is. `added` says the checks, given
+/// the file, and is asked only then: it has nix evaluate twice.
+pub fn with_added(
+    mut named: Vec<String>,
+    shared: &[String],
+    added: &dyn Fn(&str) -> Result<Vec<String>, Uncarried>,
+) -> Result<(Vec<String>, usize), Uncarried> {
+    let is_nix = |file: &&String| {
+        Path::new(file)
+            .extension()
+            .is_some_and(|kind| kind == "nix")
+    };
+    let Some(file) = shared.iter().find(is_nix) else {
+        return Ok((named, 0));
+    };
+    let mut count = 0;
+    for check in added(file)? {
+        if !named.contains(&check) {
+            named.push(check);
+            count += 1;
+        }
+    }
+    Ok((named, count))
+}
+
+/// The checks what `commit` lands on `main` as has that `commit`
+/// lacks, VM tests apart, asked of nix since main moved `file`, saying
+/// so and what came of it.
+pub fn added(commit: &str, main: &str, file: &str) -> Result<Vec<String>, Uncarried> {
+    eprintln!(
+        "merge-net: main has moved {file} since the pass, a nix file among those that left \
+         it stale, so nix is asked which checks the merge has that {} lacks, here",
+        short(commit)
+    );
+    let top = crate::git(&["rev-parse", "--show-toplevel"]).map_err(Uncarried::owed)?;
+    let nix = || stopped_within(WITHIN);
+    let added = added_by(&nix, (Path::new("."), &top), (commit, main))?;
+    if added.is_empty() {
+        eprintln!(
+            "merge-net: the merge has no check that {} lacks, VM tests apart",
+            short(commit)
+        );
+    } else {
+        eprintln!(
+            "merge-net: the merge has these checks that {} lacks, built beside those its \
+             pass named: {}",
+            short(commit),
+            added.join(", ")
+        );
+    }
+    Ok(added)
+}
+
+/// As [`added`], of the repository `at.0`, whose checkout `nix` reads
+/// at `at.1`, for the commit `of.0` and the main `of.1`. A head that
+/// holds main is what lands, so nix is asked nothing of it.
+fn added_by(nix: Nix, at: (&Path, &str), of: (&str, &str)) -> Result<Vec<String>, Uncarried> {
+    let ((repo, top), (commit, main)) = (at, of);
+    let lands = lands_as(repo, main, commit).map_err(Uncarried::owed)?;
+    if lands == commit {
+        return Ok(Vec::new());
+    }
+    let (at_head, at_merge) = (names(nix, top, commit)?, names(nix, top, &lands)?);
+    newly(&at_head, at_merge).map_err(Uncarried::owed)
+}
+
+/// What nix is given to say the names of the checks at `rev`, a commit
+/// of the checkout at `top`.
+fn names_args(top: &str, rev: &str) -> Vec<String> {
+    vec![
+        "eval".to_owned(),
+        "--json".to_owned(),
+        format!("git+file://{top}?rev={rev}#checks.{SYSTEM}"),
+        "--apply".to_owned(),
+        "builtins.attrNames".to_owned(),
+    ]
+}
+
+/// The names of the checks at `rev`, as `nix` says them. A nix that
+/// was stopped, killed or never ran says nothing of them, so the ask
+/// is made again (`carried.rs`).
+fn names(nix: Nix, top: &str, rev: &str) -> Result<Vec<String>, Uncarried> {
+    let unsaid = |why: &str| format!("nix didn't say which checks {} has: {why}", short(rev));
+    let said = listed(nix, &names_args(top, rev), (WITHIN, OR), &unsaid)?;
+    // No flake of this tree is without a check, so a list of none is
+    // no answer, and would read as every check the merge has added.
+    if said.is_empty() {
+        return Err(Uncarried::owed(unsaid("its answer names none")));
+    }
+    Ok(said)
+}
+
+/// Each of the checks `at_merge` that isn't among `at_head`, VM tests
+/// apart. A name nix wouldn't read as one refuses the lot, with the
+/// name: each is handed to nix as part of a flake's address.
+fn newly(at_head: &[String], at_merge: Vec<String>) -> Result<Vec<String>, String> {
+    let plain = |name: &str| {
+        let letters = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
+        !name.is_empty() && name.chars().all(letters)
+    };
+    let added: Vec<String> = at_merge
+        .into_iter()
+        .filter(|check| !check.starts_with("vm-") && !at_head.contains(check))
+        .collect();
+    match added.iter().find(|check| !plain(check)) {
+        Some(odd) => Err(format!(
+            "the merge has a check named {odd:?}, which nix isn't handed as part of a flake's \
+             address"
+        )),
+        None => Ok(added),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use super::*;
+    use crate::ready::merged::tests::{apart, stand_in};
+
+    fn checks(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    #[test]
+    fn only_a_nix_file_that_left_the_pass_stale_has_nix_asked_what_main_added() {
+        let named = checks(&["one", "two"]);
+        let unasked = |_: &str| -> Result<Vec<String>, Uncarried> {
+            panic!("nix was asked what main added, with no nix file among what it moved")
+        };
+        let plain = checks(&["tools/a/src/main.rs", "tools/a/checks.nix.md", "nix"]);
+        assert_eq!(
+            with_added(named.clone(), &plain, &unasked),
+            Ok((named.clone(), 0)),
+            "a pass no nix file left stale wasn't built as it was named"
+        );
+        let wired = checks(&["tools/a/src/main.rs", "tools/a/checks.nix"]);
+        let asked_of = std::cell::RefCell::new(Vec::new());
+        let added = |file: &str| {
+            asked_of.borrow_mut().push(file.to_owned());
+            Ok(checks(&["three", "one"]))
+        };
+        assert_eq!(
+            (with_added(named.clone(), &wired, &added), asked_of.take()),
+            (
+                Ok((checks(&["one", "two", "three"]), 1)),
+                checks(&["tools/a/checks.nix"])
+            ),
+            "a check main added wasn't built beside those the pass named, once each, or \
+             nix wasn't asked once, of the nix file"
+        );
+        let unsaid = Uncarried {
+            why: "nix was stopped: ask again".to_owned(),
+            again: true,
+        };
+        assert_eq!(
+            with_added(named, &wired, &|_| Err(unsaid.clone())),
+            Err(unsaid),
+            "a nix that said nothing of what main added was read as none added"
+        );
+    }
+
+    #[test]
+    fn the_checks_the_merge_has_that_the_head_lacks_are_those_main_added() {
+        let at_head = checks(&["one", "two", "vm-a"]);
+        assert_eq!(
+            newly(&at_head, checks(&["one", "three", "two", "vm-a", "vm-b"])),
+            Ok(checks(&["three"])),
+            "a check the head has, or a VM test, was taken as one main added, or one main \
+             added wasn't"
+        );
+        assert_eq!(
+            newly(&at_head, checks(&["one", "vm-a"])),
+            Ok(Vec::new()),
+            "a merge that lacks a check the head has was said to add one"
+        );
+        let odd = newly(&at_head, checks(&["one", "a#b"]));
+        assert!(
+            odd.as_ref().is_err_and(|why| why.contains("\"a#b\"")),
+            "a name nix isn't handed was built, or left out in silence: {odd:?}"
+        );
+    }
+
+    #[test]
+    fn nix_is_asked_for_the_names_at_the_head_and_at_what_it_lands_as() {
+        let (repo, main, head) = apart("added", ("m", "main's\n"), ("h", "the head's\n"));
+        let top = repo.display().to_string();
+        // A nix that names one check more away from the commit named:
+        // the flake asked of is its third word.
+        let more_away_from = |rev: &str| {
+            format!(
+                "[ \"$1 $2 $4 $5\" = 'eval --json --apply builtins.attrNames' ] || exit 3; \
+                 case \"$3\" in git+file://{top}?rev={rev}#checks.{SYSTEM}) echo '[\"one\"]';; \
+                 *) echo '[\"one\",\"two\"]';; esac"
+            )
+        };
+        let asked = |script: &str, commit: &str| {
+            added_by(&|| stand_in(script), (&repo, &top), (commit, &main))
+        };
+        assert_eq!(
+            asked(&more_away_from(&head), &head),
+            Ok(checks(&["two"])),
+            "a check the merge has that the head lacks wasn't said, so nix wasn't asked of \
+             the head and of what it lands as, or not for their checks' names"
+        );
+        assert_eq!(
+            asked("exit 3", &main),
+            Ok(Vec::new()),
+            "nix was asked what main added of a head that holds main"
+        );
+    }
+
+    #[test]
+    fn a_nix_that_says_no_names_is_told_apart_from_one_that_names_none_added() {
+        let (repo, main, head) = apart("added-unsaid", ("m", "main's\n"), ("h", "the head's\n"));
+        let top = repo.display().to_string();
+        let asked = |script: &str| added_by(&|| stand_in(script), (&repo, &top), (&head, &main));
+        // Whether the ask is made again, and what the refusal holds.
+        let unsaid = [
+            ("exit 124", true, "stopped, not done within 300 seconds"),
+            ("kill -9 $$", true, "ended by a signal"),
+            ("exit 127", true, "didn't run here"),
+            (
+                "echo 'error: no flake' >&2; exit 1",
+                false,
+                "error: no flake",
+            ),
+            ("echo nonsense", false, "its answer doesn't read"),
+            ("echo '[]'", false, "its answer names none"),
+        ];
+        for (script, again, why) in unsaid {
+            let said = asked(script);
+            assert!(
+                said.as_ref().is_err_and(|said| said.again == again
+                    && said.why.starts_with("nix didn't say which checks ")
+                    && said.why.contains(why)),
+                "a nix that ran {script:?} was read as naming the checks, or wasn't said \
+                 so: {said:?}"
+            );
+        }
+        let unstarted = added_by(
+            &|| Command::new("/nonexistent/timeout"),
+            (&repo, &top),
+            (&head, &main),
+        );
+        assert!(
+            unstarted
+                .as_ref()
+                .is_err_and(|said| said.again && said.why.contains("didn't run here (")),
+            "a nix that couldn't be started was read as naming the checks: {unstarted:?}"
+        );
+    }
+}
