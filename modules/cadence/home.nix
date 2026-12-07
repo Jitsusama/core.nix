@@ -985,10 +985,10 @@ in
     systemd.user.timers.cadence-fan-out = lib.mkIf (cfg.fanOut.lead != null) {
       Unit.Description = "Reads what slows the fanned-out sessions every ten minutes";
       Timer = {
-        # At seven past each ten minutes: off the tick's two past each
-        # fifth, the path's four and the site's eight, so its three asks
-        # of the node rarely meet theirs.
-        OnCalendar = "*:07/10";
+        # At five past each ten minutes: the tick starts at two and seven
+        # past, the path's samples at four and the site's at eight, so
+        # its three asks of the node share a minute with none of them.
+        OnCalendar = "*:05/10";
         AccuracySec = "30s";
       };
       Install.WantedBy = [ "timers.target" ];
