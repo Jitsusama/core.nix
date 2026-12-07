@@ -176,13 +176,11 @@ impl Joined {
 
     /// Moves the window's own cursor `times` over, as Vim's key for
     /// the motion moves one, the view following it; it stops at an end
-    /// of what the screen holds, however many were asked. Nothing moves
-    /// while the keys are the cell's.
+    /// of what the screen holds, however many were asked. Nothing that
+    /// shows moves while the keys are the cell's, since the screen has
+    /// this cursor only while they're the window's.
     pub fn go(&self, motion: Motion, times: u32) {
         let mut screen = self.screen.lock();
-        if !screen.mode().contains(TermMode::VI) {
-            return;
-        }
         let (motion, times) = match motion {
             Motion::Left => (ViMotion::Left, times),
             Motion::Down => (ViMotion::Down, times),
@@ -199,6 +197,9 @@ impl Joined {
             // square once there, which Vim's never does.
             Motion::LineEnd => {
                 screen.vi_mode_cursor.point = line_end(&screen);
+                // The screen's own motions bring the view to where
+                // they end, and this one isn't the screen's: a line's
+                // end may be on a row below what's shown.
                 let stands = screen.vi_mode_cursor.point;
                 screen.scroll_to_point(stands);
                 return;
@@ -211,9 +212,6 @@ impl Joined {
                 break;
             }
         }
-        // The screen moves its cursor and leaves the view where it was.
-        let stands = screen.vi_mode_cursor.point;
-        screen.scroll_to_point(stands);
     }
 
     /// Moves what's shown through the lines scrolled off the top. By
@@ -673,6 +671,26 @@ mod tests {
     }
 
     #[test]
+    fn the_window_s_own_cursor_is_a_steady_block_whatever_the_cell_asked_of_its_own() {
+        // The cell asks a beam that blinks, as a prompt being typed at.
+        let script = "printf '\\033[5 qhere'; sleep 30";
+        let (joined, _, _) = shown(script, "here");
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        let mut caret = Caret {
+            column: 4,
+            row: 0,
+            shape: Shape::Bar,
+            blinks: true,
+        };
+        awaits(&joined, "the cell's beam", |joined| {
+            joined.draw(&mut Frame::new(SIZE.columns, SIZE.rows)) == Some(caret)
+        });
+        joined.stand(true);
+        (caret.shape, caret.blinks) = (Shape::Block, false);
+        assert_eq!(joined.draw(&mut frame), Some(caret));
+    }
+
+    #[test]
     fn the_window_s_own_cursor_starts_at_the_cell_s_and_goes_as_vim_s_keys_go() {
         let script = "printf 'one two three\\nfour five\\n\\nseven'; sleep 30";
         let (joined, _, rests) = shown(script, "seven");
@@ -746,6 +764,42 @@ mod tests {
         );
         joined.go(Motion::LineStart, 1);
         assert_eq!(stood(&joined).0, (0, 1), "the row's start isn't the line's");
+        // Where the row it wrapped onto holds nothing, the line ends
+        // at the last letter of the row before.
+        let full = "a".repeat(usize::from(SIZE.columns));
+        let script = format!("printf 'top\\n{full}   '; sleep 30");
+        let (joined, _, _) = shown(&script, &full);
+        awaits(&joined, "the spaces after the letters", |joined| {
+            stood(joined).0 == (3, 2)
+        });
+        joined.stand(true);
+        joined.go(Motion::LineEnd, 1);
+        assert_eq!(
+            stood(&joined).0,
+            (39, 1),
+            "a row of nothing was taken for the line"
+        );
+    }
+
+    #[test]
+    fn a_line_s_end_on_a_row_below_what_s_shown_brings_the_view_to_it() {
+        let long = "a".repeat(usize::from(SIZE.columns) + 4);
+        let script = format!(
+            "i=1; while [ $i -le 9 ]; do echo line $i; i=$((i+1)); done; \
+             printf '{long} end'; sleep 30"
+        );
+        let (joined, _, _) = shown(&script, " end");
+        joined.stand(true);
+        joined.go(Motion::Up, 1);
+        // A line back, the line's first row is the last one shown.
+        joined.scroll(Move::Lines(1));
+        assert_eq!((stood(&joined).0, joined.back()), ((8, 5), 1));
+        joined.go(Motion::LineEnd, 1);
+        assert_eq!(
+            (stood(&joined).0, joined.back()),
+            ((7, 5), 0),
+            "the line's end was left out of sight"
+        );
     }
 
     #[test]
