@@ -5428,13 +5428,14 @@ onLinux {
               && reading (countScan label counted "of_text" 0)
               # None names the function that makes a handed lender.
               && reading (countScan label counted "handed_keeping" 0)
-              # None says a lender's source but in the lines read here.
+              # None says a lender's source but in the lines read here,
+              # found among the lines counted, so each counted is one.
               && (
                 let
                   said = besideSources.${file} or [ ];
                 in
                 reading (countScan label counted "source" (lib.length said))
-                && lib.all (line: runsIn file held [ line ]) said
+                && lib.all (line: runsIn label counted [ line ]) said
               )
               && unmounted file held
               && (!above || runsIn file held unkeeps)
