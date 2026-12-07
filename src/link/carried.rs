@@ -3031,8 +3031,12 @@ mod tests {
             machine: "kestrel".to_owned(),
         }
         .hello();
-        let older = json!({"machine": "kestrel", "realm": "work", "version": VERSION,
-            "updates": true, "takes": true});
+        // Every word this build says but the brake's, so no other
+        // word of a hello stands in for it.
+        let mut older = serde_json::to_value(&newer).expect("a hello writes");
+        assert_eq!(older["version"], json!(VERSION));
+        let said = older.as_object_mut().expect("a hello's words");
+        assert_eq!(said.remove("stays"), Some(json!(true)), "this build says it");
         let older = serde_json::from_value(older).expect("an older hello reads");
         for said in [json!({"Stays": {}}), json!({"Stays": {"lift": true}})] {
             assert_eq!(

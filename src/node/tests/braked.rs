@@ -317,3 +317,32 @@ async fn a_lift_asked_at_the_rooms_own_socket_is_told_the_command_that_lifts() {
         "it says the command that lifts: {why}"
     );
 }
+
+// Council 000156: the test named for a maker an end said first laid
+// no such mark. Where a person works a maker's start is believed
+// marked or not, and a brake isn't: the node reads for itself that
+// its record of the maker is one its own make laid.
+#[tokio::test]
+async fn a_room_whose_maker_an_end_said_first_lays_no_mark_until_that_is_unsaid() {
+    for attended in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut room, _) = a_room(dir.path(), Keeps::AsAWorker, attended);
+        let links = dir.path().join("links");
+        room.builds.links.clone_from(&links);
+        let said_first = dir.path().join("state").join("said-made-by");
+        fs::write(&said_first, MAKER).expect("the mark that an end said it first");
+        let lay = json!({"machine": "skiff", "from": MAKER});
+        assert_eq!(
+            asked_to_stay(&room, lay.clone()).await,
+            Err(NO_MAKERS.to_owned()),
+            "a maker an end said first lays none, with a person here ({attended}) or none"
+        );
+        assert!(fs::symlink_metadata(&links).is_err(), "and no mark is laid");
+        fs::remove_file(&said_first).expect("the mark goes");
+        assert_eq!(
+            asked_to_stay(&room, lay).await,
+            Ok(stands(&links)),
+            "the mark alone refused it, with a person here ({attended}) or none"
+        );
+    }
+}
