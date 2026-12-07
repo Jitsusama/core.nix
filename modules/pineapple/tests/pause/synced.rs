@@ -19,13 +19,16 @@ const NEVER: &str = "never";
 /// first ask that begins `from` until one that begins `until`: written
 /// into and searched all the same, so a record takes its place, but not
 /// opened, as its sync needs. A look lists the folder before its first
-/// ask, so it still finds its stops.
+/// ask, so it still finds its stops. Where a case sets `ends`, the
+/// folder is given that mode at `until` and not opened again.
 struct Unsynced {
     machine: Machine,
     folder: PathBuf,
     from: &'static str,
     until: &'static str,
     over: bool,
+    /// The mode the folder is given as the shutting ends.
+    ends: u32,
 }
 
 impl Runs for Unsynced {
@@ -33,7 +36,7 @@ impl Runs for Unsynced {
         let asked = args.join(" ");
         if asked.starts_with(self.until) {
             self.over = true;
-            open(&self.folder, 0o700);
+            open(&self.folder, self.ends);
         } else if !self.over && asked.starts_with(self.from) {
             open(&self.folder, 0o300);
         }
@@ -83,6 +86,7 @@ impl Unsynced {
             from: NEVER,
             until: NEVER,
             over: false,
+            ends: 0o700,
         };
         pause::stop(realms, state, "stop-all-1", "here", 1, &mut here.machine).expect("stops");
         here.machine.late_takes = true;
@@ -152,16 +156,17 @@ fn a_record_whose_folder_cant_be_synced_at_a_look_is_told_once_and_is_the_record
     assert_eq!(
         (whats(&look), look.asked_starts, look.refused.as_slice()),
         (vec!["record's sync"], true, ["late".to_owned()].as_slice()),
-        "the three writes of an ask whose folder couldn't be synced are told as one \
+        "an ask none of whose three writes could sync the folder tells it as one \
          thing, and the look goes on to refuse the starts it found open: {look:?}"
     );
     let why = &look.unheld[0].why;
     assert!(
         why.starts_with("couldn't sync the folder a stop's record is kept in: ")
             && why.ends_with(
-                "; the record is in place, but a power loss may leave the one before it, \
-                 and a realm whose starts the stop refused since would then stay refused \
-                 past its resume; it is synced again each time the record is written"
+                "; the record is in place, but a power loss may leave an earlier one, and \
+                 a realm that one doesn't name, whose starts the stop refused since, would \
+                 then stay refused past its resume; it is synced again each time the record \
+                 is written"
             ),
         "it says what a failed sync leaves, and when it is synced again: {why}"
     );
@@ -174,32 +179,64 @@ fn a_record_whose_folder_cant_be_synced_at_a_look_is_told_once_and_is_the_record
 }
 
 #[test]
-fn each_write_of_an_ask_tells_a_sync_of_its_own_that_failed() {
+fn only_an_ask_whose_last_record_in_place_was_left_unsynced_tells_it() {
     let state = scratch("sync-each-write");
     let realms = joining(&["late"]);
     let Some(mut here) = Unsynced::stopped(&realms, &state) else {
         return;
     };
-    for (which, at, shut) in [
-        ("that starts are asked", 60_001, ("", "starts list")),
+    let told = vec!["record's sync"];
+    for (which, at, shut, tells) in [
+        (
+            "that starts are asked",
+            60_001,
+            ("", "starts list"),
+            Vec::new(),
+        ),
         (
             "the realm found open",
             120_002,
             ("starts list", "starts stop"),
+            Vec::new(),
         ),
-        ("the realm refused", 180_003, ("starts stop", NEVER)),
+        ("the realm refused", 180_003, ("starts stop", NEVER), told),
     ] {
         // Let go in between, so each ask finds the realm open again.
         here.machine.held.clear();
         let look = here.tended(&realms, &state, at, shut);
         assert_eq!(
             (whats(&look), look.refused.as_slice()),
-            (vec!["record's sync"], ["late".to_owned()].as_slice()),
-            "the write noting {which} alone couldn't be synced, and that is told: {look:?} \
-             {:?}",
+            (tells, ["late".to_owned()].as_slice()),
+            "the write noting {which} alone couldn't be synced, and that is told only \
+             where no write after it synced the folder, which keeps each record before \
+             it too: {look:?} {:?}",
             here.machine.asked
         );
     }
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_record_left_unsynced_is_told_though_the_write_after_it_failed() {
+    let state = scratch("sync-then-unwritten");
+    let realms = joining(&["late"]);
+    let Some(mut here) = Unsynced::stopped(&realms, &state) else {
+        return;
+    };
+    // Shut to reading as the realm found open is noted, and to writing
+    // as the realm refused is.
+    here.ends = 0o500;
+    let look = here.tended(&realms, &state, 60_001, ("starts list", "starts stop"));
+    let record = json(&state.join("paused/stop-all-1.json"));
+    assert_eq!(
+        (whats(&look), &record["starts"]),
+        (
+            vec!["record", "record's sync"],
+            &serde_json::json!(["late"])
+        ),
+        "the record in place is the one whose folder couldn't be synced, so a write \
+         after it that failed leaves that told beside its own failure: {look:?}"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 

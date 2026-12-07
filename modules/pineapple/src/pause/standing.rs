@@ -223,8 +223,8 @@ pub(super) struct Asked {
 /// it couldn't keep. Answers none while the ask waits its minute, or
 /// else the realms mycelium says are refused now and each thing that
 /// couldn't be done, a record that couldn't be written among them and
-/// one written whose folder couldn't be synced, with what it leaves
-/// open and when it is tried again: nothing here fails the look.
+/// one whose folder the ask left unsynced, with what it leaves open and
+/// when it is tried again: nothing here fails the look.
 pub(super) fn hold_starts(
     plan: &Plan,
     state: &Path,
@@ -238,13 +238,39 @@ pub(super) fn hold_starts(
     if plan.mycelium.is_none() || waits {
         return None;
     }
+    let mut unsynced = None;
+    let mut asked = ask_starts(plan, state, paused, at, runs, &mut unsynced);
+    if let Some(error) = unsynced {
+        asked.failed.push(Unheld {
+            what: SYNC.to_owned(),
+            why: format!(
+                "couldn't sync the folder a stop's record is kept in: {error}; the record is \
+                 in place, but a power loss may leave an earlier one, and a realm that one \
+                 doesn't name, whose starts the stop refused since, would then stay refused \
+                 past its resume; it is synced again each time the record is written"
+            ),
+        });
+    }
+    Some(asked)
+}
+
+/// Asks as [`hold_starts`] says, and leaves in `unsynced` why the last
+/// record it put in place was left with its folder unsynced, or none.
+fn ask_starts(
+    plan: &Plan,
+    state: &Path,
+    paused: &mut Value,
+    at: u64,
+    runs: &mut dyn Runs,
+    unsynced: &mut Option<io::Error>,
+) -> Asked {
     let id = paused["id"].as_str().unwrap_or_default().to_owned();
     let mut asked = Asked::default();
     paused["starts_asked"] = json!(at);
-    if let Err(error) = note(state, &id, paused, &mut asked.failed) {
+    if let Err(error) = note(state, &id, paused, unsynced) {
         let again = "the note is tried again at each look";
         asked.failed.push(unasked(&error, again));
-        return Some(asked);
+        return asked;
     }
     asked.listed = true;
     let kept = names(paused, "starts");
@@ -266,7 +292,7 @@ pub(super) fn hold_starts(
         }
     }
     if open.is_empty() {
-        return Some(asked);
+        return asked;
     }
     let with = |kept: &[String], more: &mut dyn Iterator<Item = &String>| {
         let mut all = kept.to_vec();
@@ -278,11 +304,11 @@ pub(super) fn hold_starts(
         json!(all)
     };
     paused["starts"] = with(&kept, &mut open.iter().map(|(realm, _)| realm));
-    if let Err(error) = note(state, &id, paused, &mut asked.failed) {
+    if let Err(error) = note(state, &id, paused, unsynced) {
         let again = "they are listed again in a minute";
         asked.failed.push(unasked(&error, again));
         asked.open = open.into_iter().map(|(realm, _)| realm).collect();
-        return Some(asked);
+        return asked;
     }
     let mut unrefused = Vec::new();
     let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
@@ -305,7 +331,7 @@ pub(super) fn hold_starts(
         .filter(|realm| held(realm) || !open.iter().any(|(one, _)| one == realm))
         .collect();
     paused["starts"] = with(&still, &mut refused.iter().map(|(realm, _)| realm));
-    if let Err(error) = note(state, &id, paused, &mut asked.failed) {
+    if let Err(error) = note(state, &id, paused, unsynced) {
         asked.failed.push(Unheld {
             what: RECORD.to_owned(),
             why: format!(
@@ -318,7 +344,7 @@ pub(super) fn hold_starts(
         .into_iter()
         .filter_map(|(realm, stands)| stands.then_some(realm))
         .collect();
-    Some(asked)
+    asked
 }
 
 /// What a look's asks of agents' starts came to so far, where more
@@ -386,33 +412,28 @@ impl Gathered {
 
 /// What a failure to write the stop's record is told as being of.
 const RECORD: &str = "record";
-/// What a record an ask of agents' starts wrote, whose folder couldn't
-/// be synced, is told as being of. It is told only at such an ask, and
-/// its end is said as a record's is, at one that fails neither.
+/// What a record an ask of agents' starts left in place, with its
+/// folder unsynced, is told as being of. It is told only at such an
+/// ask, and its end is said as a record's is, at one that fails neither.
 const SYNC: &str = "record's sync";
 
 /// Writes `paused` as the record of the stop `id`, as an ask of agents'
-/// starts does, and where it is in place but its folder couldn't be
-/// synced adds that to `unheld`, once however many of the ask's writes
-/// fail so. The record is in place, so the ask goes on as with one
-/// written; only a power loss could bring back the one before it,
-/// which names no realm refused since, so its resume would leave that
-/// realm's starts refused.
-fn note(state: &Path, id: &str, paused: &Value, unheld: &mut Vec<Unheld>) -> io::Result<()> {
-    let Some(error) = place_paused(state, id, paused, File::sync_all)? else {
-        return Ok(());
-    };
-    if !unheld.iter().any(|one| one.what == SYNC) {
-        unheld.push(Unheld {
-            what: SYNC.to_owned(),
-            why: format!(
-                "couldn't sync the folder a stop's record is kept in: {error}; the record is \
-                 in place, but a power loss may leave the one before it, and a realm whose \
-                 starts the stop refused since would then stay refused past its resume; it \
-                 is synced again each time the record is written"
-            ),
-        });
-    }
+/// starts does, and where it is in place leaves in `unsynced` why its
+/// folder couldn't be synced, or none where it was: every write syncs
+/// the one folder, so a sync that succeeds keeps each record before it
+/// too, and only what the ask's last record in place left is told. The
+/// record is in place, so the ask goes on as with one written; only a
+/// power loss could bring back an earlier one, the last whose folder
+/// was synced, whose resume would leave refused the starts of a realm
+/// it doesn't name. A write that fails leaves `unsynced` as it was, as
+/// it leaves the record.
+fn note(
+    state: &Path,
+    id: &str,
+    paused: &Value,
+    unsynced: &mut Option<io::Error>,
+) -> io::Result<()> {
+    *unsynced = place_paused(state, id, paused, File::sync_all)?;
     Ok(())
 }
 
