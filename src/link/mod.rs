@@ -16401,6 +16401,41 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_that_links_a_room_reads_its_kept_home_session_whole_at_once() {
+        // Pins that a lasting machine linking a room it didn't make,
+        // which says what it is only after the room's first pass,
+        // holds a session on a quest kept home whole before anything
+        // else of presence goes, with nothing of the session moving
+        // and no pace waited out.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let _places = places_keeping_home(dir.path());
+        let row = row_on("kept", KEPT_HOME, "A Title Kept Home");
+        store.start_here("kept", row.clone(), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(false))));
+        says(&mut far, &said).await;
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "kept")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+        store.start_here("zed", json!({"session": "zed"}), true);
+        heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "zed")).await);
+        let last = heard.iter().rev().find_map(|frame| match frame {
+            Frame::Presence { session, body, .. } if session == "kept" => Some(body),
+            _ => None,
+        });
+        assert_eq!(
+            last,
+            Some(&row),
+            "a lasting machine, of a room's session on a quest kept home: {heard:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_worker_hears_a_presence_that_only_ticks_each_ten_minutes() {
         // Proves a worker's link holds a presence whose fields only ticked
         // for ten minutes, sends a move it reads within the pace while
