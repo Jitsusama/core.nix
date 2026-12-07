@@ -35,10 +35,11 @@ Programs run beside the repository rather than built into the command:
   merges on the pass kept at `PASSED`, with no second run, where both
   tips are lines of merges each holding the tree git itself makes,
   laying the same heads in the same order, `PASSED` onto a main of
-  main's own line, and that pass was kept no more than fifteen minutes
-  ago, as the keeper's record is dated. Nothing built the join of
-  those heads with what main gained, so it names every check to build
-  at main, and `--after` refuses that main until each passed there.
+  main's own line, and `PASSED` was made, and its pass kept, no more
+  than fifteen minutes ago, as the tip and the keeper's record are
+  dated. Nothing built the join of those heads with what main gained,
+  so it names every check to build at main, and `--after` refuses
+  that main until each passed there.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
@@ -46,10 +47,12 @@ Programs run beside the repository rather than built into the command:
   heads again onto main as it is and asks the gate whether the pass
   kept at the tip carries, as `--remade` says: it lands with no second
   run of the checks, or says which tip to build them at where a head
-  no longer merges cleanly or the pass grew old. Run main's
-  copy, as the gate is run. No train waits to fill and nobody's go is
-  asked; heads ready in the same minute may be named together and ride
-  one tip, on one run of the checks.
+  no longer merges cleanly or the pass grew old. Where main moves once
+  more while that tip is judged or pushed, it lays the heads again,
+  three times more at most; landed again, it says main holds them. Run
+  main's copy, as the gate is run. No train waits to fill and nobody's
+  go is asked; heads ready in the same minute may be named together
+  and ride one tip, on one run of the checks.
 - `red-first.sh`: whether each test a change adds fails on main's code
   alone, run as `red-first.sh BASE HEAD` in the dev shell. It reverts
   every commit in the range but the `test` ones in a clone of its own,

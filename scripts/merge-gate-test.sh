@@ -509,6 +509,7 @@ adds() {
 remade() {
   local meant=$1 old=$2 new=$3 words=$4 why=$5 said code=0
   said=$(bash "${gate}" --remade "${old}" "${new}" 2>&1) || code=$?
+  said_last=${said}
   local did=merges
   ((code == 0)) || did=refuses
   if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
@@ -516,6 +517,8 @@ remade() {
     failed=1
   fi
 }
+# What the gate said when last asked so.
+said_last=""
 was=$(git rev-parse HEAD)
 carried=$(adds "${was}" carried)
 beside=$(adds "${was}" beside)
@@ -529,6 +532,9 @@ new=$(laid "${onward}" "${carried}")
 new=$(laid "${new}" "${beside}")
 expect refuses "${old}" "doesn't hold main as it is now" \
   "a passed tip main moved under still doesn't merge as it is"
+expect refuses "${old}" \
+  "lands by merge-train.sh land, which lays its heads onto main again" \
+  "and is sent to the landing that makes it again"
 expect refuses "${new}" "nothing kept in" \
   "nor does the tip made again, asked of as any head is"
 remade merges "${old}" "${new}" \
@@ -589,15 +595,17 @@ remade refuses "${old}" "${longer}" "doesn't lay the heads ${old:0:12} laid, in 
 extra=$(git rev-parse "${stray}^{tree}")
 below=$(git rev-parse "${new}^1")
 forged=$(git commit-tree "${extra}" -p "${below}" -p "${beside}" -m forged)
-remade refuses "${old}" "${forged}" "isn't a line of merges, each the tree git itself makes" \
+onto_main="isn't a line of merges, each the tree git itself makes of the one"
+onto_main+=" before and a head, onto main as it is now"
+remade refuses "${old}" "${forged}" "${forged:0:12} ${onto_main}" \
   "a tip made again holding another tree than git's merge is refused"
 inner=$(git commit-tree "${extra}" -p "${onward}" -p "${carried}" -m forged)
 forged=$(laid "${inner}" "${beside}")
-remade refuses "${old}" "${forged}" "isn't a line of merges, each the tree git itself makes" \
+remade refuses "${old}" "${forged}" "${forged:0:12} ${onto_main}" \
   "as is one whose first merge holds another tree"
 whole=$(git rev-parse "${new}^{tree}")
 one=$(git commit-tree "${whole}" -p "${onward}" -m one)
-remade refuses "${old}" "${one}" "isn't a line of merges, each the tree git itself makes" \
+remade refuses "${old}" "${one}" "${one:0:12} ${onto_main}" \
   "a tip made again that is no merge is refused"
 # The tip it was is held to the same, since a merge that held more than
 # git's passed its checks with it.
@@ -624,7 +632,7 @@ later=$(adds "${onward}" later)
 through=$(laid "${was}" "${later}")
 pass "${through}"
 remade refuses "${through}" "${through}" \
-  "${through:0:12} isn't a line of merges, each the tree git itself makes of the one before and a head, onto main as it is now" \
+  "${through:0:12} ${onto_main}" \
   "a tip holding main only through a head isn't laid onto main"
 # A merge of three brings a parent no head named.
 whole=$(git rev-parse "${lone}^{tree}")
@@ -633,7 +641,7 @@ single=$(laid "${was}" "${carried}")
 pass "${single}"
 remade merges "${single}" "${lone}" "the same 1 head in" \
   "a tip of one head made again merges"
-remade refuses "${single}" "${three}" "isn't a line of merges, each the tree git itself makes" \
+remade refuses "${single}" "${three}" "${three:0:12} ${onto_main}" \
   "a tip made again with a third parent is refused"
 # A record is written again by any later build at its tip, so the tip's
 # own date, which no pass comes before, is held to the fifteen minutes.
@@ -659,8 +667,18 @@ clashing=$(commit clashing)
 clashed=$(laid "${was}" "${clashing}")
 pass "${clashed}"
 taken=$(git commit-tree "${clashing}^{tree}" -p "${onward}" -p "${clashing}" -m taken)
-remade refuses "${clashed}" "${taken}" "isn't a line of merges, each the tree git itself makes" \
+remade refuses "${clashed}" "${taken}" "${taken:0:12} ${onto_main}" \
   "a head that clashes with the newest main has no merge git makes, whatever tree is offered"
+# Git writes a tree of a clash too, its marks in the file: that one is
+# no merge either, though it is the tree git itself made.
+if marked=$(git merge-tree --write-tree --no-messages "${onward}" "${clashing}"); then
+  echo "FAIL the head meant to clash with main merges cleanly, so the case" \
+    "after it shows nothing" >&2
+  failed=1
+fi
+marked=$(git commit-tree "${marked%%$'\n'*}" -p "${onward}" -p "${clashing}" -m marked)
+remade refuses "${clashed}" "${marked}" "${marked:0:12} ${onto_main}" \
+  "nor is the tree git leaves its marks of the clash in"
 # A count a head raises by a reader of its own is judged by building
 # from the head's flake, which passed only at the tip it was.
 git checkout -q -B rising "${was}"
@@ -672,8 +690,28 @@ rising=$(git rev-parse HEAD)
 rose=$(laid "${was}" "${rising}")
 pass "${rose}"
 risen=$(laid "${onward}" "${rising}")
-remade refuses "${rose}" "${risen}" "raises a count by a reader it brings" \
+remade refuses "${rose}" "${risen}" "raises a count above main's as it is now" \
   "a tip made again that raises a count is sent to build its checks"
+# Main's counts judge the tree of the tip made again, the one reading of
+# the join with what main gained that is kept: a count raised there
+# under main's own reader is refused too, and isn't said to be a
+# reader's doing.
+git checkout -q -B listing "${was}"
+echo '#[allow(unused)]' >> src/old.rs
+printf '%s\n' "# Waiting." "src/old.rs 2" > nix/suppressions-waiting.txt
+git add nix src
+git commit -q -m listing
+listing=$(git rev-parse HEAD)
+listed_at=$(laid "${was}" "${listing}")
+pass "${listed_at}"
+listed_again=$(laid "${onward}" "${listing}")
+remade refuses "${listed_at}" "${listed_again}" "raises a count above main's as it is now" \
+  "a tip made again raising a count under main's own reader is refused"
+if [[ ${said_last} == *"by a reader it brings"* ]]; then
+  echo "FAIL a count raised under main's own reader isn't laid to a reader" \
+    "the head brings: ${said_last}" >&2
+  failed=1
+fi
 
 # Main is the remote's branch, whatever else in the checkout shares its
 # name: a tag named origin/main outranks the branch when asked for so.

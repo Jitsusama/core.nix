@@ -110,9 +110,11 @@ How this repository keeps Joel's repository standard:
   change reading merged. Where main moved under a tip whose checks
   passed, `land TIP` lays its heads again onto main as it is and lands
   that on the pass kept at the tip, with no second run: each head must
-  still merge cleanly, and the pass be no older than fifteen minutes.
-  A head that clashes with what main gained, or an older pass, leaves
-  the tip made again to build the checks at. Nothing built a main
+  still merge cleanly, and the tip be made, and its pass kept, no more
+  than fifteen minutes before. A head that clashes with what main
+  gained, or an older tip or pass, leaves the tip made again to build
+  the checks at. Where main moves once more as it lands, `land` lays
+  the heads again, three times more at most. Nothing built a main
   landed so, so every check is built there, and `--after` refuses it
   until each passed. Heads ready in the same minute may ride one tip,
   each named by its full sha.
