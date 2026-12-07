@@ -313,6 +313,13 @@ impl Pacing {
         self.held.remove(session);
     }
 
+    /// Forgets when each session's presence last went, so what moved
+    /// of any goes at the next pass and waits out no pace.
+    pub fn unsent(&mut self) {
+        self.sent.clear();
+        self.held.clear();
+    }
+
     /// Lets go of `session` held back, since it has nothing new to send.
     pub fn settled(&mut self, session: &str) {
         self.held.remove(session);
