@@ -4666,6 +4666,10 @@ thread_local! {
     /// How many times this thread folded the day's messages into the
     /// ties, for the test that holds every ask to one fold of them.
     static FOLDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many session records this thread made, for the test that
+    /// holds a session's record to one making while nothing it says
+    /// moves.
+    static SESSIONS_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// What the node's loop and every client share.
@@ -8663,6 +8667,8 @@ impl<S: Store> Shared<S> {
         session: &Session,
         parked: &HashSet<String>,
     ) -> (String, serde_json::Value) {
+        #[cfg(test)]
+        SESSIONS_MADE.set(SESSIONS_MADE.get() + 1);
         let heard = millis_at(&session.at);
         let mut fields = json_of(session);
         if let Some(fields) = fields.as_object_mut() {
@@ -61334,6 +61340,43 @@ esac
             !shared.tie_records().contains_key(TIE),
             "yet the ties, asked, have let go of what the cell it came with before brought"
         );
+    }
+
+    // K205V7's split of that read, 7 December: what made the records
+    // spent most of itself writing each as JSON, and every build of the
+    // sessions' wrote every session's twice over, once for its digest
+    // and once as its bytes, though one presence alone had moved.
+    #[tokio::test]
+    async fn a_sessions_record_is_made_once_until_what_it_says_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let before = SESSIONS_MADE.get();
+        let made = || SESSIONS_MADE.get() - before;
+        let sessions = || daemon::Holds::records(&shared, "session").expect("the sessions");
+        let first = sessions();
+        assert_eq!(made(), 2, "each session's record is made");
+        assert_eq!(sessions(), first, "asked again they say what they said");
+        assert_eq!(made(), 2, "and none is made again while none moved");
+        let stepped = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+               "busy": true, "state": "working", "step": "bash",
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_here("s-kelp", stepped, true);
+        shared.read_sessions();
+        let moved = sessions();
+        assert_eq!(
+            moved["session:s-kelp"].value()["step"],
+            json!("bash"),
+            "one whose presence moved says what it says now"
+        );
+        assert_eq!(
+            moved["session:s-tern"], first["session:s-tern"],
+            "the other says what it said"
+        );
+        assert_eq!(made(), 3, "and the one that moved is the one made again");
     }
 
     // K205V7's read of home's node, 7 December: a fifth of it made
