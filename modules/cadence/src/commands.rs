@@ -166,7 +166,15 @@ fn hour() -> Help {
             "--owner PREFIX=ADDRESS",
             "who is asked of a one-owner measure whose key, after hour:, starts so",
         )
-        .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
+        .option(
+            "--open-work PATH|none",
+            "the file of open work and asks no live session carries, asked of when unread",
+        )
+        .exit(
+            Exit::Usage,
+            "a flag it doesn't take, one with no value, or a word after --open-work that \
+             is neither a path from the root nor `none`",
+        )
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
 }
 
@@ -291,6 +299,8 @@ mod tests {
             "work",
             "--owner",
             "hour:apps:=A",
+            "--open-work",
+            "/kept/open-work-counts.json",
         ],
         &["axes", "--served", "/run/words.json"],
         &[
@@ -357,6 +367,51 @@ mod tests {
             Some("A"),
             "--owner"
         );
+    }
+
+    #[test]
+    fn an_hours_unit_words_are_read_as_they_mean() {
+        use crate::hour::measures::uncarried::Source;
+        let words = |unit: &[&str]| -> std::vec::IntoIter<String> {
+            let owned: Vec<String> = unit[1..].iter().map(|word| (*word).to_owned()).collect();
+            owned.into_iter()
+        };
+        let Ok(asked) = crate::hour::asking(words(UNITS[3])) else {
+            panic!("the hour's unit words were refused");
+        };
+        assert_eq!(
+            asked,
+            crate::hour::Asked {
+                to: Some("O".to_owned()),
+                checkouts: vec!["mycelium=/src/mycelium".to_owned()],
+                realms: vec!["work".to_owned()],
+                owning: vec![("hour:apps:".to_owned(), "A".to_owned())],
+                open_work: Source::File("/kept/open-work-counts.json".to_owned()),
+            },
+            "a word the hour's unit passes was read as another, or dropped"
+        );
+        // The timer's hour on a machine that names no file is handed
+        // `none`, and one typed by hand with no such flag is told nothing.
+        let told = |unit: &[&str]| crate::hour::asking(words(unit)).map(|asked| asked.open_work);
+        assert!(
+            matches!(told(&["hour", "--open-work", "none"]), Ok(Source::Unkept))
+                && matches!(told(&["hour", "--to", "O"]), Ok(Source::Untold)),
+            "`none` wasn't read as no file kept, or no flag as nothing told"
+        );
+        // A flag with no value, one it doesn't take, or a word after
+        // `--open-work` that is no path from the root ends the hour
+        // before any card, so each is refused by the parse alone.
+        for wrong in [
+            &["hour", "--open-work"][..],
+            &["hour", "--sideways", "x"],
+            &["hour", "--open-work", "kept/counts.json"],
+            &["hour", "--open-work", ""],
+        ] {
+            assert!(
+                crate::hour::asking(words(wrong)).is_err(),
+                "{wrong:?} was taken"
+            );
+        }
     }
 
     #[test]

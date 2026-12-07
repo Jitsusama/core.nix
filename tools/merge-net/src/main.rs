@@ -8,11 +8,13 @@
 //! once or the count `MERGE_NET_AT_ONCE` says in its environment, as bulk
 //! where nix-offload takes it, so sessions' runs go first. A
 //! test that fails twice at a commit fails for real: the net finds which
-//! merge broke it, holds switching on it (`hold.json`), reverts it through
-//! a PR merged on its own checks, and writes a finding for its owner. A
-//! held test runs first at each new head, and its pass lifts the hold. One
-//! that fails and then passes goes on the quarantine list (a file for
-//! each test, `quarantine.rs`) instead, and nothing is reverted for it. It starts
+//! merge broke it, holds switching on it (`hold.json`) and writes a
+//! finding for its owner, naming every pull request merged since the last
+//! green head: whoever merged it fixes it forward or reverts it, and the
+//! net reverts nothing. A held test runs first at each new head, and its
+//! pass lifts the hold and writes that it is mended. One that fails and
+//! then passes goes on the quarantine list (a file for each test,
+//! `quarantine.rs`) instead, and no merge is held for it. It starts
 //! nothing while the machine is held or paused (`holds.rs`, `state.rs`).
 //! `watch.rs` says what a round does and what the quick look beside it runs
 //! every five minutes, `watch/settling.rs` how what they found settles
@@ -30,19 +32,22 @@
 //! `merge-net ready COMMIT`, asked before a branch's head merges, exits 0
 //! only when the head sits on origin's main as it is now and changed-checks
 //! built what it named there (`ready/`), and otherwise says what to run.
-//! It waits, too, for a gate that started before the head's own and shares
-//! its files, so changes merge in the order their gates started (`turn.rs`),
-//! a change run again after a merge left its pass stale keeping the place
-//! its tree's first gate had (`places.rs`). A change that passed, and that
-//! main then moved beside, boards the merge train, `merge-net ride`, which
-//! merges every change aboard to main together on one run (`train.rs`).
-//! Where it can't, or one fell off, `ready` starts its run again itself,
-//! in the asking tree, where nothing else goes there (`rerun.rs`).
+//! It is a command its writer runs alone: nothing queues a head, nothing
+//! holds it for another's gate, and nothing merges it but its writer.
+//! Until 7 December it held a head while a gate that started before its
+//! own, and shared one of its files, still ran, so changes merged in the
+//! order their gates started: a queue of heads, which went with the
+//! train. A change that passed, and that main then moved beside, takes
+//! main in, and `ready` starts its run again itself, in the asking tree,
+//! where nothing else goes there (`rerun.rs`). Until 7 December such a
+//! change boarded a merge train, which merged every change aboard on one
+//! run: a queue that held each change behind every other's, where two
+//! that break each other on main are mended by whoever landed second.
 //!
 //! `merge-net status` says where the net is.
 //!
-//! `watch --branch` follows another branch than main, and lands its reverts
-//! there, to prove the net on a throwaway branch; `MERGE_NET_STATE` then
+//! `watch --branch` follows another branch than main, and lands what it
+//! lists as quarantined there, to prove the net on a throwaway branch; `MERGE_NET_STATE` then
 //! names a state folder of its own, so its hold stops no switch.
 //!
 //! `watch --follow PATH` names the installed merge-net: once that is
@@ -53,35 +58,30 @@
 //!
 //! `merge-net --help` says how each is asked (`command.rs`).
 
-mod aboard;
 mod answers;
 mod apart;
-mod boarding;
 mod candidates;
 mod command;
 mod comments;
 mod earlier;
 mod gated;
+mod going;
 mod holds;
-mod kit;
 mod lists;
 mod macs;
+mod manager;
 mod movers;
 mod needs;
 mod owners;
-mod places;
+mod pulls;
 mod quarantine;
 mod ready;
 mod rerun;
 mod rules;
 mod running;
-mod sharing;
 mod stall;
 mod state;
 mod subtests;
-mod train;
-mod turn;
-mod waited;
 mod watch;
 mod whole;
 mod world;
@@ -125,22 +125,9 @@ fn main() -> ExitCode {
             follow,
         } => watching(from, branch, once, follow),
         Asked::Needs { base } => needs::needs(&base),
-        Asked::Ready {
-            commit,
-            wait: false,
-        } => ready(&commit),
-        // A change held for its turn waits it out here, asking again until
-        // the turn ends (`turn.rs`), so it goes the moment it may.
-        Asked::Ready { commit, wait: true } => turn::ready_in_turn(
-            || ready(&commit),
-            &mut |seconds| std::thread::sleep(std::time::Duration::from_secs(seconds)),
-            turn::PATIENCE + turn::GRACE,
-        ),
+        Asked::Ready { commit } => ready(&commit),
         Asked::Status => Ok(status()),
         Asked::RunAgain { commit } => rerun::again(&commit),
-        Asked::Ride => {
-            train::ride(&env::var("MERGE_NET_REPOSITORY").unwrap_or_else(|_| REPOSITORY.to_owned()))
-        }
     };
     done.unwrap_or_else(|why| {
         // Written: printed to a full log it panicked, ending 101, not failed.
@@ -161,14 +148,6 @@ fn watching(
     // Taken before anything runs, and said in the net's own log.
     watch::take_count(&mut state);
     let state = state;
-    // The train starts as, and follows, the build the watch follows, not
-    // whichever build asked for it. A watch that can't say so still
-    // watches: the train then starts as the asker's build, as before.
-    if let Some(installed) = &follow
-        && let Err(error) = train::install(&state.root, installed)
-    {
-        eprintln!("merge-net: couldn't say where merge-net is installed: {error}");
-    }
     let world = Real {
         state: state.root.clone(),
         checkout: state.root.join("core"),
@@ -309,13 +288,6 @@ fn candidates_at(
 /// changed-checks named there built.
 fn ready(commit: &str) -> Result<ExitCode, String> {
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
-    if let Some(said) = train::riding(&commit) {
-        eprintln!(
-            "merge-net: {} rides the merge train: {said}",
-            short(&commit)
-        );
-        return Ok(ExitCode::FAILURE);
-    }
     git(&["fetch", "--quiet", "origin", "main"])?;
     let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
     if let Some(said) = ready::built::older_than(&main) {
@@ -378,39 +350,42 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
     Ok(())
 }
 
-/// Say `ready` of `commit`, whose checks passed at `passes`, once `needs`
-/// was asked of it, and refuse it until then.
+/// Say `ready` of `commit`, whose checks passed at `passes`, once each
+/// step of its own is done (`own_steps`) and no round holds it.
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
+    if !own_steps(commit, main, passes, files) {
+        return ExitCode::FAILURE;
+    }
+    if let Err(said) = round_beside(commit, main, files) {
+        eprintln!("merge-net: {said}");
+        return ExitCode::FAILURE;
+    }
+    ready::passes::merges(commit, files, said)
+}
+
+/// Whether each step of `commit`'s own before a merge is done, saying
+/// what stands of each: its pull request no draft, `needs` asked of the
+/// change, and each VM test it named passed at the head. No run of
+/// changed-checks ends any of them, so a head whose run starts again is
+/// told them beside it (`ready/stale.rs`).
+fn own_steps(commit: &str, main: &str, passes: &[&str], files: &[String]) -> bool {
+    // A draft is its owner's word that it isn't to land yet, and GitHub
+    // merges none, so it isn't told it may merge. It is said whatever
+    // else stands: said only once the VM tests had passed, it was found
+    // after them.
+    let branch = git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
+    let drafted = (!branch.is_empty())
+        .then(|| pulls::drafted(&branch))
+        .flatten();
+    if let Some(said) = &drafted {
+        eprintln!("merge-net: {said}");
+    }
     if let Some(heard) = needs_heard(commit, main, passes, files) {
-        if !ready::passes::each_passed(commit, main, &heard) {
-            return ExitCode::FAILURE;
+        let tested = ready::passes::each_passed(commit, main, &heard);
+        if tested {
+            mark_skipped_macs(commit, passes);
         }
-        mark_skipped_macs(commit, passes);
-        // A change held for an earlier gate sharing its files stays held,
-        // rather than board the train and land ahead of it.
-        if turn::waiting(commit, passes, files) {
-            return ExitCode::FAILURE;
-        }
-        // A draft is its owner's word that it isn't to land yet, and
-        // GitHub merges none, so it neither boards the train nor is told
-        // it may merge.
-        let branch = git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-        if let Some(said) = (!branch.is_empty())
-            .then(|| train::drafted(&branch))
-            .flatten()
-        {
-            eprintln!("merge-net: {said}");
-            return ExitCode::FAILURE;
-        }
-        if let Err(said) = round_beside(commit, main, files) {
-            eprintln!("merge-net: {said}");
-            return ExitCode::FAILURE;
-        }
-        if let Some(said) = train::gives_way(commit) {
-            eprintln!("merge-net: {said}");
-            return ExitCode::FAILURE;
-        }
-        return turn::passed(commit, passes, files, said);
+        return tested && drafted.is_none();
     }
     eprintln!(
         "merge-net: merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
@@ -422,7 +397,7 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
          asking again answers the same, so take main in first, push, and gate it again",
         short(commit)
     );
-    ExitCode::FAILURE
+    false
 }
 
 /// Mark `commit` for the net to compare a Mac's checks at its merge, when
@@ -468,25 +443,75 @@ fn needs_heard(
 
 /// What to do about `commit`, which must run again: wait for the run
 /// `ready` started for it in this tree, or run it, where it was left to
-/// its author (`rerun.rs`), once no reader of the kit owed its turn goes
-/// first (`kit.rs`).
-fn run_again(commit: &str) -> String {
-    if let Some(said) = turn::waits_to_run(commit) {
-        return said.trim_start_matches("merge-net: ").to_owned();
-    }
-    let gates = turn::folder()
-        .map(|folder| turn::gates(&folder))
+/// its author (`rerun.rs`). With it, whether this ask sent the change
+/// to run again, as one left to its author is.
+fn run_again(commit: &str) -> (bool, String) {
+    let gates = going::folder()
+        .map(|folder| going::gates(&folder))
         .unwrap_or_default();
-    env::current_dir()
+    let offered = env::current_dir()
         .ok()
-        .and_then(|here| rerun::offer(&here, commit, &gates))
-        .unwrap_or_else(|| {
-            format!(
-                "run changed-checks at {}, committed so it's sent, which builds only what \
+        .map(|here| rerun::offer(&here, commit, &gates));
+    let sent = offered.as_ref().is_none_or(|offered| offered.sent);
+    let said = offered.and_then(|offered| offered.said).unwrap_or_else(|| {
+        format!(
+            "run changed-checks at {}, committed so it's sent, which builds only what \
                  the rebase moved, and merge again",
-                short(commit)
-            )
-        })
+            short(commit)
+        )
+    });
+    (sent, said)
+}
+
+/// A head whose pass at `checked` main's moves in `shared` left stale,
+/// as `ready/stale.rs` settles it.
+struct Stale<'a> {
+    commit: &'a str,
+    main: &'a str,
+    checked: &'a str,
+    shared: &'a [String],
+    files: &'a [String],
+}
+
+impl ready::stale::Asks for Stale<'_> {
+    fn round(&self) -> Result<(), String> {
+        round_beside(self.commit, self.main, self.files)
+    }
+
+    fn take_main_in(&self) -> String {
+        ready::passes::behind(self.commit, self.main, self.checked, self.shared)
+    }
+
+    fn own_steps(&self) -> bool {
+        own_steps(
+            self.commit,
+            self.main,
+            &[self.commit, self.checked],
+            self.files,
+        )
+    }
+
+    fn run_again(&self) -> (bool, String) {
+        let (sent, said) = run_again(self.commit);
+        let said = format!(
+            "the same change passed at {}, but main has since moved {}; {said}",
+            short(self.checked),
+            self.shared.join(", ")
+        );
+        (sent, said)
+    }
+
+    fn keep(&self) {
+        answers::keep(
+            self.commit,
+            answers::Verdict::Regate(answers::Rerun::Files),
+            self.shared,
+        );
+    }
+
+    fn tell(&self, said: &str) {
+        eprintln!("merge-net: {said}");
+    }
 }
 
 /// Where `commit` stands against origin's main at `main`, as `ready` says
@@ -527,30 +552,15 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }
-            if let Err(said) = round_beside(commit, main, &files) {
-                eprintln!("merge-net: {said}");
-                return Ok(ExitCode::FAILURE);
-            }
-            // A head behind main boards the train as one on it does
-            // (`boarding.rs`), and one that can't is told why.
-            if behind {
-                let boarded = aboard::boards(commit, main, &checked, &files);
-                if boarded.is_ok() {
-                    aboard::keep_regated(commit, &boarded, &shared);
-                }
-                let said = boarding::behind_said(commit, main, &checked, &shared, &boarded);
-                eprintln!("merge-net: {said}");
-                return Ok(ExitCode::FAILURE);
-            }
-            // Its run again keeps the place this pass's gate had.
-            turn::keep_place(&[commit, &checked]);
-            let boarded = aboard::boards(commit, main, &checked, &files);
-            aboard::keep_regated(commit, &boarded, &shared);
-            eprintln!(
-                "merge-net: the same change passed at {}, but main has since moved {}; {}",
-                short(&checked),
-                shared.join(", "),
-                aboard::ride_or_run_again(commit, &boarded)
+            ready::stale::settle(
+                behind,
+                &Stale {
+                    commit,
+                    main,
+                    checked: &checked,
+                    shared: &shared,
+                    files: &files,
+                },
             );
         }
         ready::Before::Unchecked => eprintln!(

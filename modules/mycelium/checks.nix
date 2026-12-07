@@ -1294,6 +1294,90 @@ onLinux {
         && refused (mac (both // named))
       );
 
+  # Only a machine told to acts on the pack verdict its balance keeps: a
+  # loop in the agents' slice, under a name no node's is taken for, keeps
+  # new work off the one machine the watch holds one fewer of, in a file
+  # of its own folder that the home realm's node alone is told to read.
+  # A machine told nothing runs no loop and its node reads no file, and
+  # one told to where no loop can run is refused. The loop's folder is in
+  # the node's state folder, so the loop waits for that folder's move as
+  # the node does, and a further realm named pack, whose node would keep
+  # its state in the loop's folder, is refused beside the loop.
+  mycelium-packs-only-where-told =
+    holds "mycelium-packs-only-where-told"
+      "A machine told to pack doesn't run the loop that keeps new work off the one machine its balance holds one fewer of, runs it outside the agents' slice or with no folder of its own, its home realm's node isn't told to read the loop's file or a further realm's is, a machine not told to runs the loop or reads a file, one told to off Linux or in no realm isn't refused, the loop may start before the node's state folder has moved into its own tree, or a further realm named pack isn't refused beside the loop."
+      (
+        let
+          told = {
+            packs = true;
+          };
+          packing = linux (both // told);
+          units = packing.systemd.user.services;
+          loop = units.packs-paid-machines;
+          folder = "${packing.xdg.stateHome}/mycelium/pack";
+          file = "${folder}/cordon.json";
+          reads = unit: lib.hasInfix " --cordon ${file}" (toString unit.Service.ExecStart);
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.packs " one.message
+            ) home.assertions;
+          # The units the move of the node's state folder into a tree of
+          # its own comes before, the loop's folder being in it.
+          movedBefore = home: home.jitsusama.subvolumes.folders.".local/state/mycelium".before;
+          # A further realm named as the loop's folder, whose node would
+          # keep its state in it.
+          sharing =
+            home:
+            lib.any (one: !one.assertion && lib.hasInfix "names a realm pack" one.message) home.assertions;
+          packingBeside = linux (
+            both
+            // told
+            // {
+              alsoJoins = both.alsoJoins // {
+                pack.links = [ "three" ];
+              };
+            }
+          );
+        in
+        lib.hasSuffix "/bin/mycelium --realm home pack --cordon ${file} --follow" (
+          toString loop.Service.ExecStart
+        )
+        && lib.hasSuffix "/bin/mkdir -p -m 0700 ${folder}" (toString loop.Service.ExecStartPre)
+        && loop.Service.Slice == "agents.slice"
+        && loop.Service.Restart == "always"
+        && loop.Install.WantedBy == [ "default.target" ]
+        && reads units.mycelium
+        && !(lib.hasInfix "--cordon" (toString units.mycelium-other.Service.ExecStart))
+        && !refused packing
+        && lib.elem "packs-paid-machines.service" (movedBefore packing)
+        && !(lib.elem "packs-paid-machines.service" (movedBefore bothOn))
+        && sharing packingBeside
+        && !sharing packing
+        && !sharing (
+          linux (
+            both
+            // {
+              alsoJoins = both.alsoJoins // {
+                pack.links = [ "three" ];
+              };
+            }
+          )
+        )
+        # No unit of the agents' slice named as a realm's node is.
+        && !(units ? mycelium-pack)
+        && !(units ? mycelium-packs)
+        && !(bothLinux ? packs-paid-machines)
+        && !(lib.hasInfix "--cordon" (toString bothLinux.mycelium.Service.ExecStart))
+        && !refused bothOn
+        && !((linux told).systemd.user.services ? packs-paid-machines)
+        && refused (linux told)
+        && refused (mac (both // told))
+        && !(lib.any (lib.hasInfix "cordon")
+          (mac (both // told)).launchd.agents.mycelium.config.ProgramArguments
+        )
+      );
+
   # The home realm's node on Linux shows the Nix builders nix-offload's
   # lists name beside the machines, the lent one among them, by the folder
   # its lender keeps its health in; a further realm's node shows none, as
@@ -2076,6 +2160,8 @@ onLinux {
           (toString
             (linux (links // { declares = declaring; })).systemd.user.services.mycelium.Service.ExecStart
           )
+          # The node of a machine told to pack, which reads its loop's file.
+          (toString (linux (both // { packs = true; })).systemd.user.services.mycelium.Service.ExecStart)
         ]
       );
       # Each flag of a line, with whether a value follows it there.
@@ -3851,9 +3937,11 @@ onLinux {
   # none, since the node refuses the whole table over a desk saying them
   # empty. A machine naming no desk is given the table as it was, which
   # the check above holds. A desk naming no author, an author that is no
-  # person's login, a quest or a repository out of shape, or GitHub left
-  # unsaid, is refused as the machine is built, since the node would fall
-  # silent over it with nothing failing.
+  # person's login and no address as another host gives one, a quest or
+  # a repository out of shape, or the source that says its authors left
+  # unsaid (GitHub for a login, reviews for an address), is refused as
+  # the machine is built, since the node would fall silent over it with
+  # nothing failing.
   mycelium-node-reads-its-desks-from-the-store =
     holds "mycelium-node-reads-its-desks-from-the-store"
       "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked and with no empty list of repositories, or a desk the node would refuse is built."
@@ -3874,6 +3962,19 @@ onLinux {
               "kestrel-co/tool.kit"
             ];
           };
+          # A desk naming an author of another host beside GitHub's.
+          addressed = desk // {
+            by = [
+              "Heron.Dev+tern@Harbour.example"
+              "osprey-dev"
+            ];
+          };
+          elsewhere = desk // {
+            by = [ "heron@harbour.example" ];
+          };
+          longest = "${lib.concatStrings (lib.genList (_: "a") 64)}@${
+            lib.concatStrings (lib.genList (_: "b") 181)
+          }.example";
           desked =
             desks:
             both
@@ -3923,6 +4024,16 @@ onLinux {
                 stimuli = [ "slack" ];
               }
             )).assertions;
+          # Whether a machine saying `stimuli` and naming `desks` is
+          # refused by an assert of the desks' own.
+          unsaid =
+            stimuli: desks:
+            lib.any (one: !one.assertion && lib.hasPrefix "jitsusama.mycelium.desks " one.message)
+              (linux (desked desks // { inherit stimuli; })).assertions;
+          eachHost = [
+            "github"
+            "reviews"
+          ];
         in
         tableOf services.mycelium == holding
         && tableOf services.mycelium-other == holding
@@ -3938,6 +4049,24 @@ onLinux {
         && !built [ (desk // { "in" = [ "tern" ]; }) ]
         && !built [ (desk // { "in" = [ "jsama/.." ]; }) ]
         && lib.any (one: !one.assertion) ungithubbed
+        && built [ addressed ]
+        && built [ (desk // { by = [ "a@b" ]; }) ]
+        && built [ (desk // { by = [ longest ]; }) ]
+        && !built [ (desk // { by = [ "a${longest}" ]; }) ]
+        && !built [ (desk // { by = [ "heron@" ]; }) ]
+        && !built [ (desk // { by = [ "@harbour.example" ]; }) ]
+        && !built [ (desk // { by = [ "heron@harbour@example" ]; }) ]
+        && !built [ (desk // { by = [ "-heron@harbour.example" ]; }) ]
+        && !built [ (desk // { by = [ "heron.@harbour.example" ]; }) ]
+        && !built [ (desk // { by = [ "heron@harbour.example." ]; }) ]
+        && !built [ (desk // { by = [ "heron dev@harbour.example" ]; }) ]
+        && !built [ (desk // { by = [ "heron/dev@harbour.example" ]; }) ]
+        && !unsaid eachHost [ addressed ]
+        && !unsaid [ "github" ] [ desk ]
+        && !unsaid [ "reviews" ] [ elsewhere ]
+        && unsaid [ "github" ] [ addressed ]
+        && unsaid [ "reviews" ] [ addressed ]
+        && unsaid [ "github" ] [ elsewhere ]
       );
 
   # The person's table of which units of outside sources this machine's
@@ -6174,10 +6303,13 @@ onLinux {
   # one named that mycelium no longer lists fails too, so the list stays
   # true. Order is not reach, so it isn't held. The list must pass at each
   # lock main's could come to hold: its own, each lock lock-follows could
-  # open, and each lock an open round of the merge net could revert it
-  # to, since the net's revert of a lock must pass this check and lands
-  # only where nothing newly fails (tools/merge-net/lock-after.txt says
-  # the same of omni's routes). So an act read and named ahead of the
+  # open, and each lock a revert could take it back to while a round of
+  # the merge net is open over a later one. That revert is a hand's, of
+  # whoever merged the lock the round laid a red to: since 7 December
+  # 2026 the net reverts nothing. It is worth landing only where it fails
+  # nothing new, this check among the rest (tools/merge-net/lock-after.txt
+  # says the like of omni's routes, in the words of the days the net
+  # reverted by itself). So an act read and named ahead of the
   # lock that first brings it is coming, let be at each of those locks
   # that doesn't reach it: its letBeAt. There alone its absence isn't
   # straying, so its name lands on main before the lock-follows lock that
@@ -6189,13 +6321,25 @@ onLinux {
   # each coming act the lock reaches, owed its move up into named, its
   # comment read again at main's lock then, since it may have changed on
   # its way. That move, or a lock taken from a letBeAt, waits until each
-  # lock main's could come to hold reaches the act. Which locks an open
-  # round could revert to is held by reading alone, as the build can't
-  # see the net. Each way of straying is shown to fail first, beside the
-  # list against itself, which must pass, the coming acts' selection over
-  # a stand-in, as the real list may be empty. That the real call reads
-  # the coming acts at the locked rev is held by reading, as a second lock
-  # can't be replayed.
+  # lock main's could come to hold reaches the act. One road needs no
+  # coming: an act named in the one change that cuts the lock by hand to a
+  # main that brings it, so name and lock land as one merge. It holds
+  # where lock-follows only moves the lock forward from there, as it does
+  # following a ref of passed mains and doesn't following the newest with
+  # none, and it is taken only once any round of the net still open over
+  # the lock before it has passed, so no revert of that lock is still to
+  # come. A revert of the hand-cut merge, a hand's as any revert is,
+  # takes name and lock back together while nothing since has rewritten
+  # the lock's lines; once a later lock has, the hand that edits the lock
+  # back takes the name out in the same change. One that doesn't fails
+  # here, named and no longer reached, so the road never lets an act be
+  # reached unnamed. A lock-follows lock can't take it, as it changes the
+  # lock alone. Which locks a revert could take main's back to is held by
+  # reading alone, as the build can't see the net. Each way of straying is
+  # shown to fail first, beside the list against itself, which must pass,
+  # the coming acts' selection over a stand-in, as the real list may be
+  # empty. That the real call reads the coming acts at the locked rev is
+  # held by reading, as a second lock can't be replayed.
   # The acts are listed with the realm and action every key line a
   # machine's system writes runs mycelium with, its --from and the machine
   # named dropped for --acts. Every such line, one for each machine linked,
@@ -6227,6 +6371,24 @@ onLinux {
         "ask link"
         "ask attach"
         "ask attach-hosted"
+        # Another machine asking to join, through this one, the session
+        # held by an id on a third, by the words this machine's node says
+        # join it. The third's name and the hold's id are the asker's only
+        # words, each refused unless shaped as what it names, and they
+        # only pick: the words that run are the node's own, built from the
+        # way its own link reaches the third, so a third no link of this
+        # node's reaches now, or a hold its node doesn't read there, is
+        # joined by no one. It is served only to the machine that made this
+        # one. The asker is the machine its key's line names with --from,
+        # and it is served where that name is the one this machine's node
+        # keeps as its maker, a record laid as the machine was made; one
+        # kept on the first word of an end that said it made this machine
+        # names no maker until a hand has checked it. A machine nothing
+        # made refuses every such ask before its node is asked of any
+        # session, and a refusal is kept beside the node's record. Read at
+        # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
+        # lock it is named with.
+        "ask attach-on"
         "frame Hello"
         "frame Have"
         "frame Message"
@@ -6465,14 +6627,18 @@ onLinux {
         echo "a link key reaches other acts than core names; read each, then:"
         echo "  an act reached, never named: name it in coming on main, let be at each lock"
         echo "  main's could come to hold that doesn't reach it (its own, each lock-follows"
-        echo "  could open and each an open net round could revert it to), and the lock"
-        echo "  that brings it follows; or in named, once each of those reaches it"
+        echo "  could open and each a revert could take it back to while a net round is"
+        echo "  open over a later one), and the lock that brings it follows; or in named:"
+        echo "  once each of those reaches it, or, where both conditions this check's"
+        echo "  header gives hold, in the one change that cuts the lock by hand to a main"
+        echo "  that brings it (never pushed onto a lock-follows pull: close that one by"
+        echo "  hand once the hand-cut change has merged)"
         echo "  an act named, no longer reached: take it out of named in the same change as the"
         echo "  lock, or out of coming where mycelium no longer brings it; a coming act at a"
-        echo "  lock an open net round reverted main's to: add that lock to its letBeAt"
-        echo "  on the net's revert of a lock, an act moved into named or a lock taken from"
-        echo "  its letBeAt while the round was open: put coming back as it was at the lock"
-        echo "  reverted to"
+        echo "  lock a revert took main's back to: add that lock to its letBeAt"
+        echo "  on a revert of a lock (a hand's: the net reverts nothing), an act moved"
+        echo "  into named or a lock taken from its letBeAt since the lock reverted: put"
+        echo "  coming back as it was at the lock reverted to"
         echo "$said"
         exit 1
       }

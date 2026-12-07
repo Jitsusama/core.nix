@@ -1,3 +1,4 @@
+use crate::odd;
 use disk_guard::band::Band;
 use disk_guard::journal::{Journal, Journaled, Line};
 use disk_guard::pass::{Outcome, Reclaimer};
@@ -205,13 +206,6 @@ fn what_was_begun_and_never_ended_is_found_across_both_files() {
     assert_eq!(begun["root"], "/u");
 }
 
-/// A path that isn't UTF-8, as a folder unpacked from an old archive is
-/// named in another encoding.
-fn odd(bytes: &[u8]) -> PathBuf {
-    use std::os::unix::ffi::OsStrExt;
-    PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
-}
-
 // Serde refuses a path that isn't UTF-8, and each line panicked on its
 // refusal, so a folder so named stopped the guard at every pass that came
 // to it, before it was moved.
@@ -264,13 +258,136 @@ fn a_path_that_isnt_utf8_is_journalled_and_read_again_as_it_was() {
     );
     let read = lines(&path);
     assert_eq!(
-        (&read[0]["path"], &read[0]["root"], &read[2]["path"]),
+        (
+            &read[0]["path"],
+            &read[0]["root"],
+            &read[1]["path"],
+            &read[2]["path"]
+        ),
         (
             &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
             &serde_json::json!("/t\u{fffd}"),
             &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
+            &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
         ),
         "a path that isn't UTF-8 isn't told as the text every reader shows: {read:?}"
+    );
+}
+
+// A line a power cut tore can end inside a character, and a guard from
+// before paths were told as text wrote their bytes as they were: read as
+// UTF-8 or not at all, one such byte anywhere in the journal ended the
+// read, and the guard starting emptied nothing of what the last left
+// moved aside.
+#[test]
+fn a_journal_holding_bytes_that_arent_utf8_still_says_what_was_begun() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let starts = |folder: &str| {
+        format!(r#"{{"event":"begin","at":1.0,"path":"{folder}","root":"/u"}}"#).into_bytes()
+    };
+    let mut written = starts("/u/first");
+    written.extend(b"\n{\"event\":\"action\",\"path\":\"/u/caf\xe9\"}\n");
+    written.extend(starts("/u/second"));
+    // Torn inside the two bytes of an e with an acute accent.
+    written.extend(b"\n{\"event\":\"begin\",\"at\":2.0,\"path\":\"/u/caf\xc3");
+    fs::write(&path, written).unwrap();
+    let begun = Journal::new(&path, 1 << 20)
+        .unfinished()
+        .unwrap_or_else(|error| panic!("the journal wasn't read for what was begun: {error}"));
+    assert_eq!(
+        begun,
+        [
+            (PathBuf::from("/u/first"), PathBuf::from("/u")),
+            (PathBuf::from("/u/second"), PathBuf::from("/u")),
+        ],
+        "the lines around a torn one, and one holding a byte that isn't UTF-8, \
+         weren't read"
+    );
+}
+
+// A line a power cut or a full disk tore has no newline after it, and
+// the next line written joined it. The two read as one line that says
+// nothing, and that next line may be a guard's `begin`, on the disk
+// before its move: what it moved aside was then never found again.
+#[test]
+fn a_line_written_after_a_torn_one_stands_on_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut written = br#"{"event":"begin","at":1.0,"path":"/u/first","root":"/u"}"#.to_vec();
+    written.extend(b"\n{\"event\":\"action\",\"at\":2.0,\"pa");
+    fs::write(&path, written).unwrap();
+    let mut journal = Journal::new(&path, 1 << 20);
+    journal.write(&begin("/u/second", "/u")).unwrap();
+    journal.write(&begin("/u/third", "/u")).unwrap();
+    assert_eq!(
+        journal.unfinished().unwrap(),
+        [
+            (PathBuf::from("/u/first"), PathBuf::from("/u")),
+            (PathBuf::from("/u/second"), PathBuf::from("/u")),
+            (PathBuf::from("/u/third"), PathBuf::from("/u")),
+        ],
+        "a line written after a torn one wasn't read"
+    );
+    let text = fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        (text.lines().count(), text.contains("\n\n")),
+        (4, false),
+        "a line that ended whole was given a newline too: {text:?}"
+    );
+}
+
+// A whole line holding a byte that isn't UTF-8 is none the guard wrote:
+// it writes such a path as text with its bytes beside it. Read with a
+// replacement character where the byte was, its path is another
+// folder's name, and what a guard starting finds begun it empties.
+#[test]
+fn a_line_whose_own_bytes_arent_utf8_begins_and_ends_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut written =
+        b"{\"event\":\"begin\",\"at\":1.0,\"path\":\"/u/caf\xe9\",\"root\":\"/u\"}\n".to_vec();
+    written.extend(
+        "{\"event\":\"begin\",\"at\":1.0,\"path\":\"/u/caf\u{fffd}\",\"root\":\"/u\"}\n".as_bytes(),
+    );
+    written.extend(b"{\"event\":\"action\",\"at\":2.0,\"path\":\"/u/caf\xe9\"}\n");
+    fs::write(&path, written).unwrap();
+    assert_eq!(
+        Journal::new(&path, 1 << 20).unfinished().unwrap(),
+        [(PathBuf::from("/u/caf\u{fffd}"), PathBuf::from("/u"))],
+        "a line holding a byte that isn't UTF-8 was read as another folder's"
+    );
+}
+
+// A line's bytes are read only as an array of bytes. One holding anything
+// else names no path, so it neither begins nor ends anything, rather than
+// naming the folder its text reads as, which may be a sibling's; where
+// the key holds no array at all, the text is the path, as in every line
+// from before bytes were kept.
+#[test]
+fn bytes_a_line_holds_out_of_shape_name_no_path_and_none_at_all_leaves_its_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    fs::write(
+        &path,
+        [
+            r#"{"event":"begin","at":1.0,"path":"/u/kept","root":"/u"}"#,
+            r#"{"event":"begin","at":1.0,"path":"/u/odd","path_raw":[47,117,300],"root":"/u"}"#,
+            r#"{"event":"action","at":2.0,"path":"/u/kept","path_raw":[47,"u"]}"#,
+            r#"{"event":"begin","at":3.0,"path":"/u/text","path_raw":"L3U=","root":"/u"}"#,
+        ]
+        .join("\n")
+            + "\n",
+    )
+    .unwrap();
+    assert_eq!(
+        Journal::new(&path, 1 << 20).unfinished().unwrap(),
+        [
+            (PathBuf::from("/u/kept"), PathBuf::from("/u")),
+            (PathBuf::from("/u/text"), PathBuf::from("/u")),
+        ],
+        "a begin whose bytes were out of shape was taken up, an action's ended what \
+         its text named, or a line with no array of them lost its text"
     );
 }
 

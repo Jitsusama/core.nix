@@ -153,13 +153,11 @@ fn github_reader(home: &Path, origin: &str, more: &[&str]) -> Running {
         .expect("the reader starts")
 }
 
-/// A keyring program printing a stand-in token, as gh's would print his.
+/// A keyring program printing a stand-in token, as gh's would print
+/// his.
 fn keyring(home: &Path) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let path = home.join("github-sign-in");
-    std::fs::write(&path, "#!/bin/sh\necho stand-in-token\n").expect("the program written");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-        .expect("the program runs");
+    crate::shell_written::program(&path, "#!/bin/sh\necho stand-in-token\n");
     path
 }
 

@@ -5,12 +5,12 @@
 // `the-talk-line-says-what-became-of-its-words` check copies
 // modules/quickshell/TalkLine.js, SessionTalks.js, the Told.js they import and
 // tests/lib/Expect.js beside this file and runs
-// `qml -platform offscreen talk-line.qml`.
+// `qml -platform offscreen talk-line.qml`. A line opened as its thread has its cases in
+// talk-thread.qml, run by the same check.
 import QtQuick
 import "Expect.js" as Expect
 import "TalkLine.js" as Said
 import "SessionTalks.js" as Session
-import "TalkThread.js" as Thread
 
 QtObject {
     Component.onCompleted: {
@@ -282,8 +282,19 @@ QtObject {
             // The line whose thread is open stays past them, so it never leaves under him
             // (our council, 2026-11-21, round 3).
             Expect.same("and the one whose thread is open, past them",
-                shown(Said.gathered([], lines, events, { seen, keep: lines[0].since })),
+                shown(Said.gathered([], lines, events, { seen, keep: [lines[0]] })),
                 ["line 17:49", "line 17:48", "line 17:46", "line 16:32"]);
+            // The line picked stays as the open one does, as it was or as the void keeps it
+            // since it was said here a moment before: one that left under a Return on its
+            // way sent what was typed instead (council 000005 over #8517).
+            const saidBefore = { since: lines[0].since - 1000, sent: lines[0].sent };
+            Expect.same("and the line picked, as it was or as the void keeps it since",
+                [shown(Said.gathered([], lines, events, { seen, keep: [null, lines[1]] })),
+                    shown(Said.gathered([], lines, events, { seen, keep: [saidBefore] })),
+                    shown(Said.gathered([], lines, events, { seen, keep: [null, null] }))],
+                [["line 17:49", "line 17:48", "line 17:46", "line 17:45"],
+                    ["line 17:49", "line 17:48", "line 17:46", "line 16:32"],
+                    ["line 17:49", "line 17:48", "line 17:46"]]);
             const waiting = events.filter(event => event.msg !== "a1632");
             Expect.same("one still waiting shows first, seen or not",
                 shown(Said.gathered([], lines, waiting, { seen })),
@@ -400,176 +411,6 @@ QtObject {
                     [talkAt(20, 0, "six", "delivered")]).map(one => one.stage), ["delivered"]);
             Expect.same("a reply not yet heard is to be told heard",
                 [Session.unheard(heardTalks[4]), Session.unheard(heardTalks[0])], [true, false]);
-
-            // A line opened as its thread: his words whole, then every event of its key in
-            // the order written, superseded ones too, each with who and when, and the nerdy
-            // bits for the fold (8GYNJ6 [851e94b2]).
-            const threadWords = { has: "{who} has it", tookUp: "{who} took it up",
-                letGo: "{who} let it go", taken: "taken back", sent: "sent",
-                waiting: "waiting on {who}", void: "the void", picks: "picks a line",
-                opens: "opens it", back: "back to the lines" };
-            const threaded = Object.assign(Said.begun("VOID", "is the fix in?", "is the fix in?",
-                when(20, 30)), { key: "2026-11-13 20:30" });
-            const threadEvents = [
-                { line: "2026-11-13 20:30", msg: "m1", owner: "WCJQSG",
-                    who: "Your orchestrator", event: "routed", at: "20:30" },
-                { line: "2026-11-13 20:29", msg: "x", who: "Elsewhere", event: "routed" },
-                { line: "2026-11-13 20:30", msg: "m2", re: "m1", who: "Your orchestrator",
-                    event: "taken", at: "20:31", text: "On it." },
-                { line: "2026-11-13 20:30", msg: "m3", re: "m1", who: "Delta", event: "answered",
-                    at: "20:40", text: "Not yet." },
-                { line: "2026-11-13 20:30", msg: "m4", re: "m1", supersedes: "m3", who: "Delta",
-                    event: "landed", at: "20:52", text: "Merged." },
-                { line: "2026-11-13 20:30", msg: "m5", who: "Delta", event: "let-go",
-                    at: "20:53" }
-            ];
-            const thread = Thread.threadOf(threaded, threadEvents, threadWords);
-            Expect.same("a thread holds his words, when he said them, and every event of its key",
-                [thread.line, thread.side, thread.steps.map(step => [step.text, step.by,
-                    step.side, step.answer])],
-                ["is the fix in?", "20:30", [
-                    ["Your orchestrator has it", "", "20:30", false],
-                    ["On it.", "Your orchestrator", "20:31", true],
-                    ["Not yet.", "Delta", "20:40", true],
-                    ["Merged.", "Delta", "20:52", true],
-                    ["Delta let it go", "", "20:53", false]]]);
-            Expect.same("its fold names the line's key, and each event's kind and messages",
-                [thread.nerd, thread.steps[0].nerd, thread.steps[3].nerd],
-                ["line 2026-11-13 20:30", "routed \u00b7 msg m1 \u00b7 to WCJQSG",
-                    "landed \u00b7 msg m4 \u00b7 re m1 \u00b7 replaces m3"]);
-            Expect.same("taken up with no words, it says who took it up",
-                Thread.threadOf(threaded, [{ line: "2026-11-13 20:30", event: "taken",
-                    who: "Delta", at: "20:31" }], threadWords).steps[0].text,
-                "Delta took it up");
-            Expect.same("a line the void hasn't written of holds only his words",
-                [Thread.threadOf(Said.begun("VOID", "hi", "hi", when(21, 0)), threadEvents,
-                    threadWords).steps, Thread.threadOf(Said.begun("VOID", "hi", "hi",
-                    when(21, 0)), threadEvents, threadWords).nerd], [[], ""]);
-            Expect.same("an earlier day's thread says which beside its time",
-                Thread.threadOf(threaded, [], threadWords, { dayOf: () => "yesterday" }).side,
-                "yesterday 20:30");
-            // A reply typed in an open thread goes to the void as a line whose first line
-            // names the thread by its key; the void writes it as `replied` on that key, which
-            // the thread shows as his own words, as it does one said here until then (QCXZEB
-            // [5eaea432], 8GYNJ6 [0543317b]).
-            const replyKey = "2026-11-13 20:30";
-            Expect.same("a reply goes as a line naming its thread first, and is known by it",
-                [Thread.replying(replyKey, "and now?"),
-                    Thread.threadKeyOf("reply 2026-11-13 20:30\nand now?"),
-                    Thread.threadKeyOf("is the fix in?"),
-                    Thread.threadKeyOf("reply to Delta\nplease")],
-                ["reply 2026-11-13 20:30\nand now?", replyKey, "", ""]);
-            const replyWritten = { line: replyKey, msg: "r1", re: "m4", owner: "WCJQSG",
-                who: "Delta", event: "replied", at: "21:00", text: "and now?" };
-            const repliedStep = Thread.threadOf(threaded, threadEvents.concat([replyWritten]),
-                threadWords).steps[5];
-            Expect.same("a reply the void wrote shows as his own words, its fold its messages",
-                [repliedStep.text, repliedStep.mine, repliedStep.answer, repliedStep.by,
-                    repliedStep.side, repliedStep.nerd],
-                ["and now?", true, false, "", "21:00",
-                    "replied \u00b7 msg r1 \u00b7 re m4 \u00b7 to WCJQSG"]);
-            const replyHere = Said.begun("VOID", "and now?",
-                Thread.replying(replyKey, "and now?"), when(21, 0));
-            const replyServed = Said.begun("VOID", Thread.replying(replyKey, "and then?"),
-                Thread.replying(replyKey, "and then?"), when(21, 5));
-            const elsewhere = Said.begun("VOID", "hm",
-                Thread.replying("2026-11-13 20:29", "hm"), when(21, 6));
-            const pending = Thread.threadOf(threaded, threadEvents, threadWords,
-                { replies: [replyHere, replyServed, elsewhere] }).steps.slice(5);
-            Expect.same("replies to it not yet written show at once as his, without their key",
-                pending.slice(0, 2).map(step => [step.text, step.mine, step.side]),
-                [["and now?", true, "21:00"], ["and then?", true, "21:05"]]);
-            // His last reply says how it stands while nothing has come of it: sent until
-            // the void writes it, then whom it waits on, by name (Joel, 2026-11-21 10:27: "it
-            // didn't indicate whether it was working on it").
-            Expect.same("a reply not yet written stands as sent, in the voice, under it",
-                pending.slice(2).map(step => [step.text, step.mine, step.answer, step.side]),
-                [["sent", false, false, ""]]);
-            // The void writes his reply under whom it sent it on to, the line's owner, or its
-            // own route where nobody has answered, let go or not (8GYNJ6 [0543317b]), so that
-            // name is whom it waits on, over whoever held the line before.
-            const held = threadEvents.filter(event => event.event !== "let-go");
-            const routedFirst = [{ line: replyKey, msg: "m1", owner: "WCJQSG",
-                who: "Your orchestrator", event: "routed" }];
-            Expect.same("a reply written waits on whom the void sent it to, by name, not address",
-                [held, threadEvents, routedFirst].map(events => Thread.threadOf(threaded,
-                    events.concat([replyWritten]), threadWords).steps.slice(-1)
-                    .map(step => [step.text, step.mine])[0]),
-                [["waiting on Delta", false], ["waiting on Delta", false],
-                    ["waiting on Delta", false]]);
-            // In the list his reply neither holds open nor leaves waiting a line whose
-            // answers he has seen, or a thanks nobody answers would read as work left for
-            // good (Joel, 2026-11-13 23:39: "tons of things still waiting"); the thread
-            // says whom it waits on.
-            const lineKey = Said.keyOf(threaded);
-            const repliedTo = held.concat([replyWritten]);
-            const seenAll = { [lineKey]: Said.past(repliedTo, lineKey).answers.length };
-            Expect.same("his reply leaves an answered line as it was, waiting on nobody",
-                [Said.open(threaded, held, seenAll), Said.open(threaded, repliedTo, seenAll),
-                    Said.past(repliedTo, lineKey).waiting], [false, false, ""]);
-            Expect.same("his reply to a line nobody has answered waits on whom it went to",
-                Said.past(routedFirst.concat([replyWritten]), replyKey).waiting, "Delta");
-            // The void may keep what was attached under his words (TalkLine.js's said).
-            const withAttached = Object.assign({}, replyWritten,
-                { text: Said.said("and now?", [{ kind: "clip", sent: "a note" }]) });
-            Expect.same("a reply written with what was attached still counts as written",
-                Thread.threadOf(threaded, threadEvents.concat([withAttached]), threadWords,
-                    { replies: [replyHere] }).steps.slice(-1)[0].text, "waiting on Delta");
-            Expect.same("a holder's name goes in as written, $ and all",
-                Said.worded(threadWords, "waiting", "$& $'"), "waiting on $& $'");
-            Expect.same("a reply written in a thread nobody has waits on the void",
-                Thread.threadOf(threaded, [Object.assign({}, replyWritten, { who: "" })],
-                    threadWords).steps.map(step => step.text),
-                ["and now?", "waiting on the void"]);
-            Expect.same("anything after his reply ends its standing",
-                Thread.threadOf(threaded, threadEvents.concat([replyWritten, { line: replyKey,
-                    msg: "r2", who: "Delta", event: "answered", at: "21:02",
-                    text: "Now." }]), threadWords).steps.slice(-1).map(step => step.text),
-                ["Now."]);
-            Expect.same("a reply said here shows once when the void has written it",
-                Thread.threadOf(threaded, threadEvents.concat([replyWritten]), threadWords,
-                    { replies: [replyHere] }).steps.filter(step => step.text === "and now?")
-                    .length, 1);
-            // j and k pick a line in the list: the first j the newest, then on, never past
-            // either end; k with none picked picks the newest too.
-            Expect.same("j and k pick lines, never past either end",
-                [Thread.picking(-1, 1, 4), Thread.picking(0, 1, 4), Thread.picking(2, 5, 4),
-                    Thread.picking(1, -3, 4), Thread.picking(-1, -1, 4), Thread.picking(-1, 1, 0)],
-                [0, 1, 3, 0, 0, -1]);
-            // Return opens the line picked, and sends what's typed where none is picked or a
-            // thread is open (Joel, 2026-11-21 10:27); the niri case holds it in insert.
-            // Typing lets the pick go, but in the thread it opened, where typing is its reply,
-            // so - comes back to it picked.
-            Expect.same("typing lets a pick go, but not in its open thread",
-                [Thread.afterTyping(2, false), Thread.afterTyping(2, true),
-                    Thread.afterTyping(-1, true)], [-1, 2, -1]);
-            const listed = [{ since: 30 }, { since: 20 }, { since: 10 }];
-            Expect.same("Return opens the line picked, and only where no thread is open",
-                [Thread.opening(1, listed, null), Thread.opening(-1, listed, null),
-                    Thread.opening(0, listed, listed[2]), Thread.opening(5, listed, null)],
-                [20, 0, 0, 0]);
-            // Back from a thread, the line left is picked again by its key, wherever the list
-            // moved it while it was open (our council, 2026-11-21, round 2).
-            Expect.same("- comes back to the line left, by its key, and leaves a pick alone",
-                [Thread.comingBack(1, listed, 10), Thread.comingBack(1, listed, 0),
-                    Thread.comingBack(1, listed, 99)], [2, 1, -1]);
-            // The foot says how to pick a line, that Return opens it, and how to come back,
-            // by the keys of the mode he's in (Joel, 2026-11-21 10:23: "I have no clue how to
-            // step into a thread").
-            const footed = (asked) => Thread.footKeys(Object.assign({ listed: true, opens: false,
-                threadOpen: false, typing: true, takes: "" }, asked), threadWords);
-            Expect.same("the foot says how to pick a line, typing and in normal",
-                [footed({}), footed({ typing: false }), footed({ listed: false })],
-                [[["Tab", "picks a line"]], [["j", "picks a line"]], []]);
-            Expect.same("with a line picked, the foot says Return opens it",
-                footed({ opens: true }), [["\u21b5", "opens it"]]);
-            Expect.same("in a thread, the foot says how to come back, typing and in normal",
-                [footed({ threadOpen: true, opens: true }),
-                    footed({ threadOpen: true, typing: false })],
-                [[["Esc -", "back to the lines"]], [["-", "back to the lines"]]]);
-            Expect.same("while the void can undo it, :take follows",
-                footed({ takes: "Take It Back" }),
-                [["Tab", "picks a line"], [":take", "take it back"]]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);

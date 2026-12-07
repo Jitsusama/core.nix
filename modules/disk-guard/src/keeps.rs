@@ -39,7 +39,22 @@ pub type Keeps = BTreeMap<PathBuf, Keep>;
 
 /// The keeps in the state folder `state`: none when there's no file.
 pub fn load(state: &Path) -> io::Result<Keeps> {
-    Ok(state::load(&state.join(FILE))?.unwrap_or_default())
+    let kept: BTreeMap<String, Keep> = state::load(&state.join(FILE))?.unwrap_or_default();
+    Ok(kept
+        .into_iter()
+        .map(|(folder, keep)| (state::paths::path(&folder), keep))
+        .collect())
+}
+
+/// Writes `keeps` into the file in `state`, each folder kept exactly
+/// (`state::paths`): a folder named in another encoding was refused, by
+/// `keeps FOLDER add` and by a start declaring one.
+fn save(state: &Path, keeps: &Keeps) -> io::Result<()> {
+    let kept: BTreeMap<String, &Keep> = keeps
+        .iter()
+        .map(|(folder, keep)| (state::paths::text(folder), keep))
+        .collect();
+    state::save(&state.join(FILE), &kept)
 }
 
 /// Writes the configuration's keeps, `declared`, into the file in `state`,
@@ -51,7 +66,7 @@ pub fn declare(state: &Path, declared: &BTreeMap<PathBuf, String>, now: f64) -> 
         return Ok(());
     }
     std::fs::create_dir_all(state)?;
-    state::save(&state.join(FILE), &keeps)
+    save(state, &keeps)
 }
 
 /// `keeps` with the configuration's keeps, `declared`, among them, and
@@ -100,7 +115,7 @@ pub fn keep(state: &Path, path: &Path, reason: &str, now: f64) -> io::Result<()>
             declared: false,
         },
     );
-    state::save(&state.join(FILE), &keeps)
+    save(state, &keeps)
 }
 
 /// Stops keeping `path`, saying whether it was kept. A keep the
@@ -116,7 +131,7 @@ pub fn unkeep(state: &Path, path: &Path) -> io::Result<bool> {
     }
     let was = keeps.remove(path).is_some();
     if was {
-        state::save(&state.join(FILE), &keeps)?;
+        save(state, &keeps)?;
     }
     Ok(was)
 }
@@ -136,10 +151,13 @@ pub fn kept_over<'a>(keeps: &'a Keeps, path: &Path) -> Option<(&'a Path, &'a Kee
         .map(|(kept, keep)| (kept.as_path(), keep))
 }
 
-/// Whether clearing `path` would take anything kept: it lies in a kept
-/// folder, or holds one.
-pub fn touches(keeps: &Keeps, path: &Path) -> bool {
+/// The folders kept that clearing `path` would take from, in the order
+/// of their names: each it lies in, and each it holds. What holds a
+/// clear off can so be named, and a command that leaves some of its
+/// folder alone asked of the rest.
+pub fn touching<'a>(keeps: &'a Keeps, path: &'a Path) -> impl Iterator<Item = &'a Path> {
     keeps
         .keys()
-        .any(|kept| path.starts_with(kept) || kept.starts_with(path))
+        .map(PathBuf::as_path)
+        .filter(move |kept| path.starts_with(kept) || kept.starts_with(path))
 }

@@ -39,9 +39,25 @@ pub struct Frozen {
     pub pid: u32,
     pub start: u64,
     pub name: String,
+    #[serde(with = "crate::state::paths::one")]
     pub path: std::path::PathBuf,
     /// When, in wall seconds.
     pub at: f64,
+}
+
+/// The frozen writers as the status tells them: each as the memory
+/// keeps it, but for its disk, which the memory keeps to the byte and
+/// the status, read by people and the desktop, tells as text alone.
+pub fn told<S: serde::Serializer>(frozen: &[Frozen], serializer: S) -> Result<S::Ok, S::Error> {
+    let told: Result<Vec<serde_json::Value>, S::Error> = frozen
+        .iter()
+        .map(|writer| {
+            let mut told = serde_json::to_value(writer).map_err(serde::ser::Error::custom)?;
+            told["path"] = writer.path.to_string_lossy().into();
+            Ok(told)
+        })
+        .collect();
+    serializer.collect_seq(told?)
 }
 
 /// The longest window anything asks about; older samples are dropped.

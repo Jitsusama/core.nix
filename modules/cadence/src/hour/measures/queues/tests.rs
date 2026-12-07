@@ -130,8 +130,6 @@ fn of_sends(sends: &str) -> Vec<Measure> {
     let records = Records {
         outcomes: None,
         sends: Some((sends, NOW)),
-        landed: None,
-        aboard: None,
     };
     queues(&records, NOW, &mut Sent::default())
 }
@@ -172,57 +170,6 @@ fn the_sends_say_how_long_ago_their_last_vm_run_ended() {
 }
 
 #[test]
-fn a_riders_wait_counts_from_boarding_and_one_still_aboard_counts_so_far() {
-    let landed = [
-        // Three riders landed in one run: one boarded 35 minutes before,
-        // and one whose file had gone, so merge-net kept no time for it.
-        serde_json::json!({
-            "at": NOW - 3600,
-            "heads": ["a", "b", "h"],
-            "boarded": [NOW - 3600 - 2100, NOW - 3600 - 600, null],
-            "landed": "c",
-            "seconds": 420,
-        })
-        .to_string(),
-        // Before landings said when their riders boarded: flow, no wait.
-        format!(
-            r#"{{"at":{},"heads":["d"],"landed":"e","seconds":127}}"#,
-            NOW - 7200
-        ),
-        format!(
-            r#"{{"at":{},"heads":["f"],"boarded":[{}],"landed":"g","seconds":9}}"#,
-            NOW - DAY - 1,
-            NOW - DAY - 100
-        ),
-        // A rider the train refused, 15 minutes after it boarded, as
-        // merge-net's keep_left writes one.
-        format!(
-            r#"{{"at":{},"fell":["x"],"boarded":[{}]}}"#,
-            NOW - 1800,
-            NOW - 2700
-        ),
-        // A rider that stepped off, its pull request a draft, 100 s on.
-        format!(
-            r#"{{"at":{},"off":["y"],"boarded":[{}]}}"#,
-            NOW - 1900,
-            NOW - 2000
-        ),
-    ]
-    .join("\n");
-    let read = trains(&landed, &[NOW - 3000], NOW);
-    assert_eq!(
-        read.waits,
-        vec![100.0, 600.0, 900.0, 2100.0, 3000.0],
-        "a run's length was read as its riders' wait, or one aboard or left didn't count"
-    );
-    assert_eq!(
-        read.flow, "4 landed in a day, 2 left unlanded, 1 aboard",
-        "riders, not trains"
-    );
-    assert_eq!(read.through, 7, "every rider went through");
-}
-
-#[test]
 fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
     let outcomes = [
         ("2026-11-21T11:00:00Z", "2026-11-21T11:00:01Z", 1),
@@ -242,11 +189,13 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
     let records = Records {
         outcomes: Some(&outcomes),
         sends: None,
-        landed: Some(""),
-        aboard: Some(&[]),
     };
     let measures = queues(&records, NOW, &mut Sent::default());
-    assert_eq!(measures.len(), 4, "every queue has its line: {measures:?}");
+    assert_eq!(measures.len(), 3, "every queue has its line: {measures:?}");
+    assert!(
+        !measures.iter().any(|m| m.key == "queue:trains"),
+        "the merge train, which the net runs no more, still has a row: {measures:?}"
+    );
     let walks = found(&measures, "world-walks");
     assert_eq!(
         walks.now, 180.0,
@@ -274,28 +223,11 @@ fn each_queue_says_its_wait_or_that_nothing_passed_or_that_it_went_unread() {
         sent.target.is_none() && sent.says.ends_with(UNREAD),
         "an unread record wasn't said as unread: {sent:?}"
     );
-    assert!(
-        found(&measures, "trains").says.ends_with(QUIET),
-        "a train with none landed and none aboard is quiet"
-    );
     assert_eq!(
-        ["builds", "sends", "trains"].map(|key| found(&measures, key).owner.as_str()),
-        ["85PKB2", "80ECO2", "80ECO2"],
+        ["builds", "sends"].map(|key| found(&measures, key).owner.as_str()),
+        ["85PKB2", "80ECO2"],
         "a queue, quiet or unread, wasn't its record's keeper's: builds the harness \
-         workflow's, sends nix-offload's, the train the net's"
-    );
-    assert!(
-        queues(
-            &Records {
-                aboard: None,
-                ..records
-            },
-            NOW,
-            &mut Sent::default()
-        )
-        .iter()
-        .any(|m| m.key == "queue:trains" && m.says.ends_with(UNREAD)),
-        "riders that couldn't be listed weren't said as unread"
+         workflow's, sends nix-offload's"
     );
 }
 
@@ -304,8 +236,6 @@ fn from_seventeen_waits_the_p90_stands_apart_and_waits_unsaid_keep_the_ask() {
     let records = Records {
         outcomes: None,
         sends: None,
-        landed: None,
-        aboard: None,
     };
     // Builds with two of ten minutes and the rest quick: seventeen's p90 is
     // the third worst, and said to be of enough waits, where sixteen's is
@@ -359,7 +289,7 @@ fn from_seventeen_waits_the_p90_stands_apart_and_waits_unsaid_keep_the_ask() {
 }
 
 #[test]
-fn a_queues_ask_is_answered_back_in_and_held_while_quiet_or_unread_the_trains_too() {
+fn a_queues_ask_is_answered_back_in_and_held_while_quiet_or_unread() {
     let queue = |says: &str, now: f64, target: Option<f64>| Measure {
         key: "queue:sends".to_owned(),
         class: Class::Queues,
@@ -388,21 +318,21 @@ fn a_queues_ask_is_answered_back_in_and_held_while_quiet_or_unread_the_trains_to
         answered(key, &[queue(&format!("x{UNSENT}, y"), 0.0, None)]),
         "sends nothing sends any more kept their ask"
     );
-    let idle = Measure {
-        key: "queue:trains".to_owned(),
-        ..queue(&format!("x{QUIET}"), 0.0, None)
-    };
-    assert!(
-        !answered("queue:trains", std::slice::from_ref(&idle)),
-        "a quiet train answered its ask, though one that can't start reads quiet too"
-    );
     let worded = Measure {
-        key: "queue:trains".to_owned(),
+        key: "queue:builds".to_owned(),
         ..queue(&format!("x{UNSENT}"), 0.0, None)
     };
     assert!(
-        !answered("queue:trains", std::slice::from_ref(&worded)),
+        !answered("queue:builds", std::slice::from_ref(&worded)),
         "the sends' words answered another queue's ask"
+    );
+    // The merge train's row is made no more, so an ask left open for it
+    // is answered as any queue gone from the hour is, though others stand.
+    let others = [worded, queue("x", 300.0, Some(120.0))];
+    assert!(
+        answered("queue:trains", &others) && !answered(key, &others),
+        "an ask for the merge train, which no hour reads now, stayed open, or a queue \
+         still past its target was answered beside it"
     );
 }
 
@@ -419,7 +349,7 @@ fn the_worst_queue_is_the_one_furthest_past_its_target() {
     };
     let mut measures = vec![
         // Twice its target, against three times.
-        queue("trains", 2400.0, 1200.0),
+        queue("builds", 240.0, 120.0),
         queue("world-walks", 180.0, 60.0),
         queue("sends", 30.0, 120.0),
     ];
@@ -450,8 +380,6 @@ fn every_queue_the_card_reads_is_one_the_definition_of_good_is_checked_against()
     let read = Records {
         outcomes: Some(""),
         sends: None,
-        landed: Some(""),
-        aboard: Some(&[]),
     };
     let read: Vec<String> = queues(&read, NOW, &mut Sent::default())
         .into_iter()

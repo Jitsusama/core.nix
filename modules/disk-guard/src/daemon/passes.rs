@@ -433,6 +433,7 @@ impl Guard {
         let ended = tick.wall + self.stepped.elapsed().as_secs_f64();
         self.memory.surveyed = Some((ended, walked.seconds));
         self.say_ledgers();
+        self.say_unoffered();
         // Kept for a plan to read; one that can't be kept only means the
         // next plan surveys for itself.
         let kept = crate::surveyed::Surveyed::new(tick.wall, &offers);

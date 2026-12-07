@@ -18,6 +18,8 @@ mod look;
 mod reach;
 mod realms;
 mod script;
+#[path = "../shell_written/mod.rs"]
+mod shell_written;
 mod since;
 mod standing;
 

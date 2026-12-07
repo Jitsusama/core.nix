@@ -13,5 +13,9 @@
   and each thing a receptor keeps is a record worded from its file alone, one thirty days old
   or ahead of the clock left out, a file unsound, a link or too large keeping what was last
   read and said as failing, and a watch is told a change as its file lands and gone once
-  unnamed, the receptors' folder heard though made later or made again
+  unnamed, the receptors' folder heard though made later or made again; and a change the
+  reviews receptor keeps is told apart from GitHub's of its name, never with an author, with
+  where it opens only where the daemon was told a place, which it takes only as https and a
+  host's name, in a word of its own, read as mycelium writes its file and never with a place
+  of the file's own; and a repository's owner and name are held as the node holds each
 ''

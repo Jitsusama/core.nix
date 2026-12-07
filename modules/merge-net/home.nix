@@ -1,6 +1,6 @@
 # The net under core's main: a daemon that runs the checks each merge
-# changed once it lands, VM tests and the rest, and reverts a merge that
-# breaks one (tools/merge-net). A merge lands on its own checks, VM tests
+# changed once it lands, VM tests and the rest, and holds switches on a
+# merge that breaks one, telling whoever merged it (tools/merge-net). A merge lands on its own checks, VM tests
 # aside, and the net catches what they would have, and what a branch built
 # before its rebase missed. It keeps its state, its logs and
 # its own checkout in ~/.local/state/net, so it carries on across restarts
@@ -46,7 +46,7 @@ let
     "/run/current-system/sw/bin"
     (lib.makeBinPath [
       changed-checks
-      # The train gives each call to gh a time limit through timeout.
+      # Each call to gh is given a time limit through timeout.
       pkgs.coreutils
       pkgs.gh
       pkgs.git
@@ -63,7 +63,7 @@ in
   # Restart to start the new one.
   systemd.user.services.merge-net = {
     Unit = {
-      Description = "Runs the VM tests each merge to core's main changed, and reverts a merge that breaks one";
+      Description = "Runs the VM tests each merge to core's main changed, and says a merge that breaks one";
       X-SwitchMethod = "keep-old";
     };
     Service = {

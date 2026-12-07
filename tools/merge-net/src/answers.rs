@@ -1,23 +1,27 @@
 //! What `ready` answered, kept a line each in `answers.jsonl` under the
-//! net's state folder, so a day's holds and runs again can be counted by
-//! the files that caused them. Only the session asking saw an answer
-//! before: on 12 November they were counted from every session's log,
-//! 44 holds and 35 runs again by 07:00, 8 of the holds on flake.nix.
+//! net's state folder, so a day's runs again can be counted by the files
+//! that caused them. Only the session asking saw an answer before: on 12
+//! November they were counted from every session's log, 44 holds and 35
+//! runs again by 07:00, 8 of the holds on flake.nix.
 //!
 //! A line is `{at, head, verdict, files}`: when, in seconds since the
-//! epoch; the head asked about; `ok`, `hold` or `regate`; and the files
-//! the answer turned on. For a hold, those an earlier gate shares; for a
-//! run again, those main moved under the change; for `ok`, the change's
-//! own. A run again says `why` besides, what main moved: `lists`, only
+//! epoch; the head asked about; `ok` or `regate`; and the files the
+//! answer turned on. For a run again, those main moved under the change;
+//! for `ok`, the change's own. Lines kept before 7 December may say
+//! `hold`, with the files an earlier gate shared: `ready` held a head
+//! for another's gate until then. A run again says `why` besides, what main moved: `lists`, only
 //! lists each change adds to, whose own checks run again; or `files`,
-//! files its checks read, so changed-checks runs again over it, alone or
-//! on the merge train, as the train's own record says. Lines kept
-//! before 18 November have no `why`. An answer that turns on no
+//! files its checks read, so changed-checks runs again over it. Lines
+//! kept before 18 November have no `why`. An answer that turns on no
 //! file, a head off main or one never run, isn't kept, so a change
 //! edited after its pass is never counted here. A run again is kept only
-//! once something runs: a head that boards the merge train, or one on
-//! main that runs alone; a head behind main that can't board keeps none,
-//! nor does one off for a reason with its own step, such as a draft.
+//! by the ask that sends a head on main to run: the one that starts its
+//! run, or leaves it to its author. An ask that finds that run going or
+//! failed, or hears nothing of it, keeps none (`rerun::Offered`), where
+//! until 7 December every ask kept one. A head
+//! behind main keeps none, since the head that takes main in keeps the
+//! one line its change counts. Until 7 December a head that boarded the
+//! merge train kept one too.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -28,8 +32,6 @@ use std::path::Path;
 pub enum Verdict {
     /// It may merge.
     Ok,
-    /// It waits for an earlier gate sharing its files.
-    Hold,
     /// It runs changed-checks again, or a list's own check, as `Rerun`
     /// says.
     Regate(Rerun),
@@ -45,7 +47,7 @@ pub enum Rerun {
     /// Main moved only lists each change adds to, so their own checks run.
     Lists,
     /// Main moved a file its checks read, so changed-checks runs again
-    /// over it, alone or on the merge train.
+    /// over it.
     Files,
 }
 
@@ -53,7 +55,6 @@ impl Verdict {
     fn said(self) -> &'static str {
         match self {
             Self::Ok => "ok",
-            Self::Hold => "hold",
             Self::Regate(_) => "regate",
         }
     }
@@ -85,23 +86,14 @@ pub fn line(at: u64, head: &str, verdict: Verdict, files: &[String]) -> String {
 /// Keep an answer of `verdict` on `head`, saying so when it can't be,
 /// since the answer stands either way: the session asking was told it.
 pub fn keep(head: &str, verdict: Verdict, files: &[String]) {
-    let _ = kept(head, verdict, files);
-}
-
-/// Keeps an answer as [`keep`] does, and says whether its line was
-/// written, so a hold kept once a wait is tried again when it wasn't.
-#[must_use]
-pub fn kept(head: &str, verdict: Verdict, files: &[String]) -> bool {
     let root = crate::state::State::from_env().root;
     let kept = line(crate::state::now(), head, verdict, files);
-    let Err(error) = keep_in(&root, &kept) else {
-        return true;
-    };
-    eprintln!(
-        "merge-net: this answer wasn't kept in {}: {error}",
-        root.display()
-    );
-    false
+    if let Err(error) = keep_in(&root, &kept) {
+        eprintln!(
+            "merge-net: this answer wasn't kept in {}: {error}",
+            root.display()
+        );
+    }
 }
 
 /// Append `line` to `answers.jsonl` in `root`, in one write, so answers
@@ -123,19 +115,19 @@ mod tests {
     fn each_answer_is_kept_a_line_after_the_last() {
         let root = std::env::temp_dir().join(format!("merge-net-answers-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let held = line(5, "abc", Verdict::Hold, &["flake.nix".to_owned()]);
+        let passed = line(5, "abc", Verdict::Ok, &["flake.nix".to_owned()]);
         let ran = line(6, "def", Verdict::Regate(Rerun::Files), &[]);
-        keep_in(&root, &held).unwrap();
+        keep_in(&root, &passed).unwrap();
         keep_in(&root, &ran).unwrap();
         let kept = fs::read_to_string(root.join("answers.jsonl")).unwrap_or_default();
         let _ = fs::remove_dir_all(&root);
         assert_eq!(
             kept,
-            held.clone() + &ran,
+            passed.clone() + &ran,
             "the answers weren't kept in turn"
         );
         assert_eq!(
-            held, "{\"at\":5,\"files\":[\"flake.nix\"],\"head\":\"abc\",\"verdict\":\"hold\"}\n",
+            passed, "{\"at\":5,\"files\":[\"flake.nix\"],\"head\":\"abc\",\"verdict\":\"ok\"}\n",
             "an answer was kept in another shape"
         );
     }

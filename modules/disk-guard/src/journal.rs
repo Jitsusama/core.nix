@@ -12,7 +12,7 @@ use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 /// Where a journal starts again, and keeps one earlier file.
@@ -421,12 +421,22 @@ impl Journal {
     pub fn unfinished(&self) -> io::Result<Vec<(PathBuf, PathBuf)>> {
         let mut begun: Vec<(PathBuf, PathBuf)> = Vec::new();
         for path in [self.earlier(), self.path.clone()] {
-            let text = match fs::read_to_string(&path) {
-                Ok(text) => text,
+            // A byte that isn't UTF-8 costs its own line at most: a line a
+            // power cut tore can end inside a character, and read as UTF-8
+            // or not at all, one such byte left everything moved aside
+            // where it stood.
+            let bytes = match fs::read(&path) {
+                Ok(bytes) => bytes,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(error),
             };
-            for line in text.lines() {
+            for line in bytes.split(|byte| *byte == b'\n') {
+                // A line holding such a byte says nothing, whole or not:
+                // the guard writes none, and read with a replacement
+                // character there it began or ended another folder's.
+                let Ok(line) = std::str::from_utf8(line) else {
+                    continue;
+                };
                 // A line cut short by the crash says nothing.
                 let Ok(line) = serde_json::from_str::<Value>(line) else {
                     continue;
@@ -468,9 +478,19 @@ impl Journal {
         // machine's guard's beside its own.
         let mut file = OpenOptions::new()
             .create(true)
+            .read(true)
             .append(true)
             .mode(0o644)
             .open(&self.path)?;
+        // A line a power cut or a full disk tore has no newline after
+        // it. Written straight after, this line joined it, the two read
+        // as one that says nothing, and a `begin` so lost left what it
+        // moved aside for no guard to find.
+        let end = file.metadata()?.len();
+        let mut last = *b"\n";
+        if end > 0 && file.read_exact_at(&mut last, end - 1).is_ok() && last != *b"\n" {
+            text.insert(0, '\n');
+        }
         file.write_all(text.as_bytes())?;
         if let Some(cleared) = cleared(&line.json()) {
             self.remember(cleared);

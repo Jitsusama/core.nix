@@ -154,11 +154,14 @@
       touch $out
     '';
 
-  # For You's rows of what the receptors caught (../../to-do/Caught.qml), over
+  # The rows of what the receptors caught (../../to-do/Caught.qml), over
   # a stand-in for the to-do daemon's caught records with the launcher shut:
-  # a review is one row, drawn from what it names, its Return opening its page,
+  # a review is one row typing finds, For You given none, drawn from what it
+  # names, its Return opening its page,
   # and a line that changes nothing makes no row, while one change caught or
-  # changed makes its row alone (modules/quickshell/tests/caught-rows-kept.qml).
+  # changed makes its row alone, and a review asked on another host is a row
+  # of its own beside GitHub's of its name, opening at its own place
+  # (modules/quickshell/tests/caught-rows-kept.qml).
   what-the-receptors-caught-keeps-each-row-it-can =
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs them with.
@@ -563,13 +566,14 @@
   # modules/quickshell/tests/talk-line.qml holds TalkLine.js to in Qt's own
   # engine, with a session's talk under the launcher's field, which
   # SessionTalks.js says, and a line opened as its thread, which TalkThread.js
-  # makes.
+  # makes and tests/talk-thread.qml holds it to.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "the-talk-line-says-what-became-of-its-words" { } ''
       cp ${../tests/talk-line.qml} talk-line.qml
+      cp ${../tests/talk-thread.qml} talk-thread.qml
       ${copied [
         "SessionTalks.js"
         "TalkLine.js"
@@ -580,6 +584,7 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-line.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-thread.qml
       touch $out
     '';
 

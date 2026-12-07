@@ -133,6 +133,7 @@ impl Class {
 /// used, or since it was kept for what it was kept for; `size` is logical.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Candidate {
+    #[serde(with = "crate::state::paths::one")]
     pub path: PathBuf,
     pub class: Class,
     #[serde(deserialize_with = "forever_when_null")]
@@ -146,6 +147,7 @@ pub struct Candidate {
     /// its source's budget, counting the most recently used first.
     pub spent: bool,
     /// The checkout it was built for, when known.
+    #[serde(default, with = "crate::state::paths::maybe")]
     pub checkout: Option<PathBuf>,
 }
 
@@ -376,12 +378,7 @@ pub fn windows(candidate: &Candidate) -> (Group, Windows) {
             (Group::Garbage, [AT_ONCE; 4])
         }
         Class::Producer { every, from } => {
-            // From its band on as often as an hour allows, so a band that
-            // keeps returning doesn't run a long collection every pass.
-            let window = |band: Band| match from {
-                Some(from) if band >= from => Some(every.map_or(HOUR, |every| every.min(HOUR))),
-                _ => every,
-            };
+            let window = |band: Band| producer_window(every, from, band);
             (
                 Group::Producers,
                 [
@@ -404,6 +401,17 @@ pub fn windows(candidate: &Candidate) -> (Group, Windows) {
         }
     };
     (group, windows)
+}
+
+/// How long a producer waits between runs in `band`, or none where no
+/// pass in that band takes it: its schedule's `every`, and from its band
+/// `from` on as often as an hour allows, so a band that keeps returning
+/// doesn't run a long collection every pass.
+pub fn producer_window(every: Option<f64>, from: Option<Band>, band: Band) -> Option<f64> {
+    match from {
+        Some(from) if band >= from => Some(every.map_or(HOUR, |every| every.min(HOUR))),
+        _ => every,
+    }
 }
 
 /// What a band takes, cheapest loss first: by group, caches by how cheaply

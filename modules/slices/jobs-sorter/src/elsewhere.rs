@@ -20,6 +20,7 @@
 
 use calls::elsewhere::seconds_of;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -50,6 +51,18 @@ const HOSTNAME: &str = "/proc/sys/kernel/hostname";
 /// from a peer's, as each line saying why ends.
 const BRAKED_PAST_ITS_OWN: &str =
     "so this machine's own call record brakes builds as a call elsewhere would";
+
+/// What mends a host name that gives no name, once it does: the sorter
+/// reads it only at its start.
+const A_RESTART: &str = "restarting the sorter with systemctl --user restart jobs-sorter";
+
+/// How many rounds running a node held to list this machine twice may go
+/// without listing it before it is let go, on the round after: a call a
+/// record it listed as this machine said is no longer held by then, past
+/// [`HELD`]. Whether the main loop has let the brake go is its own to say,
+/// as it says when it can't. A socket gone, or a sockets folder that can't
+/// be read, is such a round too, so neither is said as a mend.
+const UNHEARD_AT_MOST: u32 = 4;
 
 /// Whether a call was heard elsewhere lately, as the thread last heard.
 pub struct Elsewhere {
@@ -111,24 +124,35 @@ impl Heard {
 
 /// The name this machine's node goes by, from what reading the kernel's
 /// `hostname` gave, and when that is none, the line saying why: the read's
-/// own error, or the name as read, which cuts to nothing at its first dot.
+/// own error, a name that is empty, or the name as read, which cuts to
+/// nothing at its first dot. The name is read once, at the sorter's start,
+/// so each mend says it needs the sorter restarted.
 fn named_here(hostname: io::Result<Vec<u8>>) -> (String, Option<String>) {
     match hostname {
         Err(error) => (
             String::new(),
             Some(format!(
                 "this machine's host name can't be read from {HOSTNAME} ({error}), \
-                 {BRAKED_PAST_ITS_OWN}"
+                 {BRAKED_PAST_ITS_OWN}; once it reads, {A_RESTART} mends it"
             )),
         ),
         Ok(hostname) => {
             let here = own_name(&hostname);
+            let read = String::from_utf8_lossy(&hostname);
+            let read = read.trim();
             let why = here.is_empty().then(|| {
-                format!(
-                    "this machine's host name, {:?}, holds nothing before its first dot, \
-                     {BRAKED_PAST_ITS_OWN}; a host name that opens with no dot mends it",
-                    String::from_utf8_lossy(&hostname).trim()
-                )
+                if read.is_empty() {
+                    format!(
+                        "this machine's host name is empty, {BRAKED_PAST_ITS_OWN}; setting \
+                         one, then {A_RESTART}, mends it"
+                    )
+                } else {
+                    format!(
+                        "this machine's host name, {read:?}, holds nothing before its first \
+                         dot, {BRAKED_PAST_ITS_OWN}; one that opens with no dot, then \
+                         {A_RESTART}, mends it"
+                    )
+                }
             });
             (here, why)
         }
@@ -149,21 +173,25 @@ fn own_name(hostname: &[u8]) -> String {
 }
 
 /// What one node's answer says to the sorter.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Answered {
     /// A call is on on a machine but this one.
     call: bool,
     /// A list held more than one record written as this machine, so none
     /// was passed over as its own.
     here_twice: bool,
+    /// A list held this machine at all, so what it says of how often
+    /// stands: a node lists its own machine first, so a refusal, an empty
+    /// answer, one that isn't JSON or a list without it says nothing.
+    here_listed: bool,
 }
 
 /// What a node's answer to `mycelium machines` says: whether a call is on
 /// on any machine but `here` whose record was measured within [`FRESH`] of
-/// `now`, in seconds since the epoch, and whether its list holds `here`
-/// twice. Only a literal `true` under `reached.call` counts. The answer is
-/// a JSON document a line, its machines' and then its builders', read up
-/// to the first that isn't JSON.
+/// `now`, in seconds since the epoch, whether its list holds `here` twice,
+/// and whether it listed `here` at all. Only a literal `true` under
+/// `reached.call` counts. The answer is a JSON document a line, its
+/// machines' and then its builders', read up to the first that isn't JSON.
 ///
 /// This machine's record is passed over as calls' `judge` passes it: when
 /// it is the one record in its list written as `here`, of any age. A node
@@ -179,6 +207,7 @@ fn answered(answer: &str, now: i64, here: &str) -> Answered {
         .filter_map(|document| document["Ok"]["Machines"].as_array().cloned())
     {
         let written_here = machines.iter().filter(|machine| as_here(machine)).count();
+        said.here_listed |= written_here > 0;
         said.here_twice |= written_here > 1;
         said.call |= machines.iter().any(|machine| {
             let measured = machine["measured_at"].as_str().and_then(seconds_of);
@@ -190,35 +219,161 @@ fn answered(answer: &str, now: i64, here: &str) -> Answered {
     said
 }
 
-/// Asks each realm's node in `sockets`, every [`EVERY`], into `heard`.
-/// The first time a list holds two records written as `here`, it says so
-/// once: from then this machine's own call brakes builds past its end, and
-/// the brake's own line names a call on another machine.
+/// The realms whose node last listed this machine twice, so what follows
+/// is said as it begins and as it ends, not every round: the brake's own
+/// line names a call on another machine while this one's own record is
+/// what brakes.
+#[derive(Debug, Default)]
+struct Twice {
+    /// Each realm held to list it twice, by how many rounds running its
+    /// node has since gone unheard.
+    realms: BTreeMap<String, u32>,
+}
+
+/// How a realm's node came to stand, for [`Twice`].
+enum Change {
+    /// It lists this machine twice, where it didn't.
+    Begun,
+    /// It lists this machine once again.
+    Ended,
+    /// It went unheard past [`UNHEARD_AT_MOST`] rounds running.
+    Silent,
+}
+
+impl Twice {
+    /// What to say of one round's `answers`, each by its realm, written as
+    /// `here`: a line for each realm whose node came to list it twice,
+    /// lists it once again, or is let go, unheard past [`UNHEARD_AT_MOST`]
+    /// rounds running; nothing for a realm as it was. A realm missing from
+    /// `answers`, or whose answer doesn't list this machine, is unheard
+    /// that round, so one missed ask says nothing. Onsets are said first,
+    /// so a let-go line naming the realms that last listed it twice names
+    /// none not yet said.
+    fn said(&mut self, answers: &[(String, Answered)], here: &str) -> Vec<String> {
+        let mut realms: Vec<String> = answers
+            .iter()
+            .map(|(realm, _)| realm)
+            .chain(self.realms.keys())
+            .cloned()
+            .collect();
+        realms.sort();
+        realms.dedup();
+        let mut changed = Vec::new();
+        for realm in realms {
+            let twice = answers
+                .iter()
+                .find(|(each, answered)| *each == realm && answered.here_listed)
+                .map(|(_, answered)| answered.here_twice);
+            let change = match (twice, self.realms.get(&realm).copied()) {
+                (Some(true), held) => {
+                    self.realms.insert(realm.clone(), 0);
+                    held.is_none().then_some(Change::Begun)
+                }
+                (Some(false) | None, None) => None,
+                (Some(false), Some(_)) => Some(Change::Ended),
+                (None, Some(unheard)) if unheard >= UNHEARD_AT_MOST => Some(Change::Silent),
+                (None, Some(unheard)) => {
+                    self.realms.insert(realm.clone(), unheard + 1);
+                    None
+                }
+            };
+            if let Some(change) = change {
+                if !matches!(change, Change::Begun) {
+                    self.realms.remove(&realm);
+                }
+                changed.push((realm, change));
+            }
+        }
+        changed.sort_by_key(|(_, change)| !matches!(change, Change::Begun));
+        let still = self.still(", so this machine's own call record is passed over again");
+        let unseen = self.still(", and no record it listed as this machine is held as a call now");
+        let rounds = UNHEARD_AT_MOST + 1;
+        let seconds = EVERY.as_secs() * u64::from(rounds);
+        changed
+            .into_iter()
+            .map(|(realm, change)| match change {
+                Change::Begun => format!(
+                    "the {realm:?} realm's node lists more than one machine as {here:?}, \
+                     {BRAKED_PAST_ITS_OWN}, until it lists one"
+                ),
+                Change::Ended => {
+                    format!("the {realm:?} realm's node lists one machine as {here:?} again{still}")
+                }
+                Change::Silent => format!(
+                    "the sorter hasn't heard the {realm:?} realm's node list {here:?} in \
+                     {rounds} rounds running, {seconds} s at the least, so it is no longer \
+                     said to list it twice{unseen}; mycelium --realm REALM machines, with \
+                     REALM the realm let go, says what it answers"
+                ),
+            })
+            .collect()
+    }
+
+    /// What follows, said after a realm let go: `none` when no realm is
+    /// held, or which realms last listed it twice, some perhaps unheard
+    /// since. A realm let go unheard says nothing was passed over, since
+    /// nothing of it was read.
+    fn still(&self, none: &str) -> String {
+        let held: Vec<String> = self
+            .realms
+            .keys()
+            .map(|realm| format!("{realm:?}"))
+            .collect();
+        match held.as_slice() {
+            [] => none.to_owned(),
+            [realm] => format!(", while the {realm} realm's node last listed it more than once"),
+            many => format!(
+                ", while the nodes of the {} realms last listed it more than once",
+                many.join(", ")
+            ),
+        }
+    }
+}
+
+/// Asks each realm's node in `sockets`, every [`EVERY`], into `heard`,
+/// saying when one comes to list `here` twice and when it is let go.
+/// Every realm is asked each round, though one yes is enough to brake, so
+/// a node listing this machine twice is heard whichever realm it serves.
 fn follow(sockets: &Path, mycelium: &Path, here: &str, heard: &Mutex<Heard>) {
-    let mut told_twice = false;
+    let mut twice = Twice::default();
     loop {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0));
-        let answers: Vec<Answered> = realms(sockets)
-            .iter()
-            .filter_map(|(realm, socket)| ask(mycelium, realm, socket))
-            .map(|answer| answered(&answer, now, here))
-            .collect();
-        if !told_twice && answers.iter().any(|answer| answer.here_twice) {
-            told_twice = true;
-            eprintln!(
-                "jobs-sorter: a node lists more than one machine as {here:?}, \
-                 {BRAKED_PAST_ITS_OWN}, for as long as it does"
-            );
+        let (lines, yes) = round(sockets, now, here, &mut twice, |realm, socket| {
+            ask(mycelium, realm, socket)
+        });
+        for line in lines {
+            eprintln!("jobs-sorter: {line}");
         }
-        let yes = answers.iter().any(|answer| answer.call);
         heard
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .hear(yes, Instant::now());
         thread::sleep(EVERY);
     }
+}
+
+/// One round of [`follow`] at `now`: each realm in `sockets` asked with
+/// `asked`, what `twice` says of their answers, and whether any heard a
+/// call elsewhere. A round with no answer, its folder unread or every
+/// node silent, is still said over, so a held realm is let go in time.
+fn round(
+    sockets: &Path,
+    now: i64,
+    here: &str,
+    twice: &mut Twice,
+    asked: impl Fn(&str, &Path) -> Option<String>,
+) -> (Vec<String>, bool) {
+    let answers: Vec<(String, Answered)> = realms(sockets)
+        .into_iter()
+        .filter_map(|(realm, socket)| {
+            let answer = asked(&realm, &socket)?;
+            Some((realm, answered(&answer, now, here)))
+        })
+        .collect();
+    let yes = answers.iter().any(|(_, answered)| answered.call);
+    (twice.said(&answers, here), yes)
 }
 
 /// Each realm whose node's socket, `<realm>.sock`, is in `sockets`.
@@ -278,260 +433,4 @@ fn ask(mycelium: &Path, realm: &str, socket: &Path) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// This machine's name, as the tests give it.
-    const HERE: &str = "cistern";
-
-    /// A node's answer as `mycelium machines` writes it, a document a line:
-    /// its machines, this one quiet and the laptop beside it measured at
-    /// `measured_at` with its probes saying `reached`, then its builders.
-    fn answer(measured_at: &str, reached: &str) -> String {
-        let here = format!(r#"{{"name":"{HERE}","measured_at":"{measured_at}","reached":{{}}}}"#);
-        let machine =
-            format!(r#"{{"name":"skiff","measured_at":"{measured_at}","reached":{reached}}}"#);
-        let builders = r#"{"Ok":{"Builders":[]}}"#;
-        format!("{{\"Ok\":{{\"Machines\":[{here},{machine}]}}}}\n{builders}\n")
-    }
-
-    /// One machine's record, `name`'s, measured at `measured_at` and saying
-    /// whether a `call` is on.
-    fn record(name: &str, measured_at: &str, call: bool) -> String {
-        format!(r#"{{"name":"{name}","measured_at":"{measured_at}","reached":{{"call":{call}}}}}"#)
-    }
-
-    /// A node's answer listing `records`.
-    fn listed(records: &[String]) -> String {
-        format!("{{\"Ok\":{{\"Machines\":[{}]}}}}", records.join(","))
-    }
-
-    /// A node's answer listing one machine, `name`, saying at 14:16 that a
-    /// call is on.
-    fn on_a_call(name: &str) -> String {
-        listed(&[record(name, "2026-11-17T14:16:00Z", true)])
-    }
-
-    /// Whether `answer` says a call is on elsewhere.
-    fn a_call_in(answer: &str, now: i64, here: &str) -> bool {
-        answered(answer, now, here).call
-    }
-
-    /// 2026-11-17T14:16:00Z, in seconds since the epoch.
-    const AT_0916: i64 = 1_794_924_960;
-
-    #[test]
-    fn this_machine_goes_by_its_host_name_up_to_the_first_dot() {
-        for (hostname, named) in [
-            (&b"cistern\n"[..], "cistern"),
-            (&b"cistern"[..], "cistern"),
-            (&b"cistern.lan\n"[..], "cistern"),
-            (&b"cistern.lan.example\n"[..], "cistern"),
-            (&b"cist\xffern.lan\n"[..], "cist\u{fffd}ern"),
-            (&b".lan\n"[..], ""),
-            (&b"...\n"[..], ""),
-            (&b""[..], ""),
-        ] {
-            assert_eq!(
-                own_name(hostname),
-                named,
-                "the host name {} wasn't known by its node's name",
-                hostname.escape_ascii()
-            );
-        }
-        // Its own record, written by its node's name, is no call elsewhere
-        // on a dotted host, read as the sorter reads it at its start.
-        let (here, unnamed) = named_here(Ok(b"cistern.lan\n".to_vec()));
-        assert_eq!(unnamed, None, "a dotted host was said to have no name");
-        assert!(
-            !a_call_in(&on_a_call(HERE), AT_0916 + 30, &here),
-            "a dotted host's own record was heard as a call elsewhere"
-        );
-    }
-
-    #[test]
-    fn a_host_name_that_gives_no_name_is_said_with_its_cause() {
-        let (here, said) = named_here(Err(io::Error::other("Permission denied")));
-        let said = said.unwrap_or_default();
-        assert_eq!(here, "", "a host name that can't be read was taken for one");
-        assert!(
-            said.contains("can't be read") && said.contains("Permission denied"),
-            "an unreadable host name wasn't said with the read's error: {said:?}"
-        );
-        let (here, said) = named_here(Ok(b".lan\n".to_vec()));
-        let said = said.unwrap_or_default();
-        assert_eq!(
-            here, "",
-            "a host name opening with a dot was taken for a name"
-        );
-        assert!(
-            said.contains(r#"".lan""#) && !said.contains("can't be read"),
-            "a host name that read but cut to nothing wasn't said as read: {said:?}"
-        );
-        assert!(
-            said.ends_with("mends it"),
-            "the line for a host name cut to nothing doesn't say what mends it: {said:?}"
-        );
-    }
-
-    #[test]
-    fn a_peer_written_as_this_machine_beside_its_own_record_is_heard() {
-        let now = AT_0916 + 30;
-        let at = |call| record(HERE, "2026-11-17T14:16:00Z", call);
-        let stale = record(HERE, "2026-11-17T14:00:00Z", false);
-        let stale_call = record(HERE, "2026-11-17T14:00:00Z", true);
-        for (records, why) in [
-            ([at(true), at(true)], "its own call beside a peer's"),
-            ([at(false), at(true)], "its own no beside a peer's call"),
-            ([at(true), at(false)], "a call beside a no"),
-            ([stale, at(true)], "a call beside a stale record"),
-        ] {
-            let said = answered(&listed(&records), now, HERE);
-            assert!(
-                said.call,
-                "{why}, both written as this machine, wasn't heard"
-            );
-            assert!(said.here_twice, "{why} wasn't told as this machine twice");
-        }
-        for (records, why) in [
-            ([stale_call.clone(), at(false)], "a stale call beside a no"),
-            ([at(false), at(false)], "two noes"),
-            ([stale_call.clone(), stale_call], "two stale calls"),
-        ] {
-            assert!(
-                !a_call_in(&listed(&records), now, HERE),
-                "{why}, both written as this machine and neither a fresh call, was heard as one"
-            );
-        }
-        // Each realm's node lists it once, so two answers hold no peer.
-        let twice = format!("{}\n{}", on_a_call(HERE), on_a_call(HERE));
-        assert_eq!(
-            answered(&twice, now, HERE),
-            Answered::default(),
-            "this machine, listed once by each of two nodes, was heard as a peer"
-        );
-    }
-
-    #[test]
-    fn its_own_record_beside_a_named_peer_is_passed_over_and_the_peer_is_heard() {
-        let now = AT_0916 + 30;
-        let own = record(HERE, "2026-11-17T14:16:00Z", true);
-        let skiff = |call| record("skiff", "2026-11-17T14:16:00Z", call);
-        assert!(
-            !a_call_in(&listed(&[own.clone(), skiff(false)]), now, HERE),
-            "its own call beside a peer's no was heard as a call elsewhere"
-        );
-        assert!(
-            a_call_in(&listed(&[own, skiff(true)]), now, HERE),
-            "a peer's call beside this machine's own wasn't heard"
-        );
-    }
-
-    #[test]
-    fn a_call_under_no_name_is_heard_when_this_machine_has_none() {
-        assert!(
-            a_call_in(&on_a_call(""), AT_0916 + 30, ""),
-            "a call under no name was taken for this machine's, whose name can't be read"
-        );
-    }
-
-    #[test]
-    fn only_a_literal_yes_in_a_fresh_record_is_a_call() {
-        let now = AT_0916 + 30;
-        assert!(
-            a_call_in(
-                &answer("2026-11-17T14:16:00Z", r#"{"call":true}"#),
-                now,
-                HERE
-            ),
-            "a fresh record saying a call is on wasn't heard as one"
-        );
-        assert!(
-            !a_call_in(&on_a_call(HERE), now, HERE),
-            "this machine's own call, which the sound server already says, was heard as one elsewhere"
-        );
-        for (said, why) in [
-            (answer("2026-11-17T14:16:00Z", r#"{"call":false}"#), "a no"),
-            (
-                answer("2026-11-17T14:16:00Z", r#"{"call":"true"}"#),
-                "a string",
-            ),
-            (answer("2026-11-17T14:16:00Z", r#"{"call":1}"#), "a number"),
-            (
-                answer("2026-11-17T14:16:00Z", r#"{"home":true}"#),
-                "no call probe",
-            ),
-            (answer("2026-11-17T14:16:00Z", "{}"), "no probes"),
-            (
-                answer("2026-11-17T14:12:00Z", r#"{"call":true}"#),
-                "a record four minutes old",
-            ),
-            (
-                answer("2026-11-17T14:18:00Z", r#"{"call":true}"#),
-                "a record from the future",
-            ),
-            (
-                answer("not a time", r#"{"call":true}"#),
-                "a record with no time",
-            ),
-            (
-                answer("9223372036854775807-01-01T00:00:00Z", r#"{"call":true}"#),
-                "a record from a year past 9999",
-            ),
-            (r#"{"Err":"no such realm"}"#.to_owned(), "a refusal"),
-            ("not json".to_owned(), "an answer that isn't JSON"),
-        ] {
-            assert!(
-                !a_call_in(&said, now, HERE),
-                "{why} was heard as a call: {said}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_call_heard_elsewhere_holds_this_mornings_two_calls_and_lets_go_after_each() {
-        // On 17 November a meeting moved from this machine to the laptop
-        // beside it at 09:16 and ran to 10:05, and another ran there from
-        // 10:22 to 11:12, while this machine's own microphone was off from
-        // 09:16:54: each minute, the node's answer as it would have read,
-        // the laptop's record measured that minute and read 30 s on, one
-        // round of asking a minute missing its yes, as a probe past its
-        // time would.
-        let start = Instant::now();
-        let minute = |of_day: u64| start + Duration::from_secs((of_day - 9 * 60) * 60);
-        let on_call = |of_day: u64| (556..605).contains(&of_day) || (622..672).contains(&of_day);
-        let mut heard = Heard::default();
-        for of_day in 9 * 60..11 * 60 + 40 {
-            let missed = of_day == 580 || of_day == 640;
-            let (hour, of_hour) = (of_day / 60 + 5, of_day % 60);
-            let measured = format!("2026-11-17T{hour:02}:{of_hour:02}:00Z");
-            let said = if on_call(of_day) && !missed {
-                r#"{"call":true}"#
-            } else {
-                r#"{"call":false}"#
-            };
-            let read_at = AT_0916 + (i64::try_from(of_day).unwrap_or(0) - 556) * 60 + 30;
-            let yes = a_call_in(&answer(&measured, said), read_at, HERE);
-            heard.hear(yes, minute(of_day));
-            let braked = heard.on(minute(of_day));
-            if on_call(of_day) {
-                assert!(
-                    braked,
-                    "the laptop's call wasn't braked for at {}:{:02}",
-                    of_day / 60,
-                    of_day % 60
-                );
-            }
-            let after =
-                |end: u64| (end + 2..622).contains(&of_day) || of_day >= end + 2 && end == 672;
-            if after(605) || after(672) || of_day < 556 {
-                assert!(
-                    !braked,
-                    "builds stayed braked at {}:{:02}, with no call on",
-                    of_day / 60,
-                    of_day % 60
-                );
-            }
-        }
-    }
-}
+mod tests;

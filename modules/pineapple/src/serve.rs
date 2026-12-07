@@ -684,6 +684,13 @@ fn dm(row: &Value) -> String {
     })
 }
 
+// The file every test binary names, so one hand writes each stand-in.
+// It is named out here since a path inside `mod tests` would start in
+// a folder of that module's own, which this crate has none of.
+#[cfg(test)]
+#[path = "../tests/shell_written/mod.rs"]
+mod shell_written;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -837,7 +844,6 @@ mod tests {
 
     #[test]
     fn a_look_writes_every_new_row_down_before_it_knocks_any() {
-        use std::os::unix::fs::PermissionsExt;
         let state =
             std::env::temp_dir().join(format!("pineapple-written-first-{}", std::process::id()));
         let _ = fs::remove_dir_all(&state);
@@ -850,8 +856,7 @@ mod tests {
             "#!/bin/sh\ncase $(cat {}) in *slack:C5:1.0*slack:C6:1.0*) exit 0 ;; esac\nexit 1\n",
             would.display()
         );
-        fs::write(&notify, script).expect("a stand-in is written");
-        fs::set_permissions(&notify, fs::Permissions::from_mode(0o755)).expect("it runs");
+        shell_written::program(&notify, &script);
         let knocking = Knocking {
             notify: Some(&notify),
             busctl: None,

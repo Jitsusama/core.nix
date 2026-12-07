@@ -29,10 +29,6 @@ fn notes_changed_in_different_paragraphs_are_apart() {
         prose_apart(NOTE, &ours, &added, &head),
         "a paragraph added two away from the other side's"
     );
-    assert!(
-        would_prose_be_apart(NOTE, &ours, &theirs),
-        "the same two sides, judged before the rebase"
-    );
 }
 
 #[test]
@@ -112,7 +108,10 @@ fn a_heading_or_a_reference_either_side_touches_is_not_apart() {
             !prose_apart(NOTE, &ours, &theirs, &head),
             "another part of the note may read it:\n{ours}"
         );
-        assert!(!would_prose_be_apart(NOTE, &theirs, &ours), "{ours}");
+        assert!(
+            !prose_apart(NOTE, &theirs, &ours, &head),
+            "another part of the note may read what main's side touched:\n{ours}"
+        );
     }
 }
 

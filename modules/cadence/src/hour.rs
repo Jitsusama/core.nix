@@ -62,7 +62,7 @@ use owing::{ask_claims, file_asking};
 pub use owing::{
     closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, withdrawn,
 };
-use records::{RECORD_READ, aboard, tail};
+use records::{RECORD_READ, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's
 /// rules and its quarantine are cadence's keeper's, the net that finds a
@@ -89,8 +89,51 @@ const CORE_HELD: &str = "integration/core-held.json";
 /// its measures and the notes on their targets come from the one file.
 const CODE_HEALTH: &str = "code-health/hour.json";
 
+/// What `cadence hour` was asked, by its words.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    pub to: Option<String>,
+    pub checkouts: Vec<String>,
+    pub realms: Vec<String>,
+    pub owning: Vec<(String, String)>,
+    pub open_work: measures::uncarried::Source,
+}
+
+/// Reads what `cadence hour` was asked, apart from running it, so the
+/// words its unit passes are held to what each means: with the parse
+/// inside the run, a flag the unit passed and the hour didn't take ended
+/// the hour before any card, and no test read the words.
+pub fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, Failure> {
+    let mut asked = Asked::default();
+    while let Some(flag) = args.next() {
+        match (flag.as_str(), args.next()) {
+            ("--to", Some(address)) => asked.to = Some(address),
+            ("--checkout", Some(named)) if named.contains('=') => asked.checkouts.push(named),
+            ("--realm", Some(realm)) => asked.realms.push(realm),
+            ("--owner", Some(line)) if line.contains('=') => {
+                asked.owning.extend(measures::owner_line(&line));
+            }
+            ("--open-work", Some(word)) => {
+                asked.open_work = measures::uncarried::Source::told(&word).ok_or_else(|| {
+                    wrongly(
+                        "hour",
+                        format!("--open-work takes a path from the root, or `none`, not {word:?}"),
+                    )
+                })?;
+            }
+            _ => {
+                return Err(wrongly(
+                    "hour",
+                    format!("{flag} isn't a flag it takes, or has no value"),
+                ));
+            }
+        }
+    }
+    Ok(asked)
+}
+
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...
-/// [--owner PREFIX=ADDRESS]...`:
+/// [--owner PREFIX=ADDRESS]... [--open-work PATH|none]`:
 /// prints the hour's card and, given the orchestrator's address, keeps it
 /// in [`CARD`] and asks each owner its lines; one without `--to` is a look,
 /// keeping nothing. Each
@@ -103,29 +146,25 @@ const CODE_HEALTH: &str = "code-health/hour.json";
 /// lines the machine's settings keep; a run that sends lays by those it
 /// is handed alone, as the timer's is handed each, and says when it was
 /// handed none while the settings keep some. The line `nones=ADDRESS`
-/// names who reads a `None` here, which a finding's ask then says.
-pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
-    let mut to = None;
-    let mut checkouts = Vec::new();
-    let mut realms = Vec::new();
-    let mut owning = Vec::new();
-    while let Some(flag) = args.next() {
-        match (flag.as_str(), args.next()) {
-            ("--to", Some(address)) => to = Some(address),
-            ("--checkout", Some(named)) if named.contains('=') => checkouts.push(named),
-            ("--realm", Some(realm)) => realms.push(realm),
-            ("--owner", Some(line)) if line.contains('=') => {
-                owning.extend(measures::owner_line(&line));
-            }
-            _ => {
-                return Err(wrongly(
-                    "hour",
-                    format!("{flag} isn't a flag it takes, or has no value"),
-                ));
-            }
-        }
-    }
-    hour(to.as_deref(), &checkouts, &realms, &owning).map_err(failed)
+/// names who reads a `None` here, which a finding's ask then says. The
+/// file `--open-work` names holds its keeper's counts of open work and
+/// of Joel's asks that no live session carries, shown and never judged,
+/// with a third line, judged, saying whether the hour read them, whose
+/// owner is asked when it didn't; an hour handed `none`, as the timer's
+/// is where the machine's settings name no file, shows none of the
+/// three, and nor does a look handed nothing. An hour that sends and is
+/// handed nothing says so in the third line, unjudged, so the ask a
+/// stopped sweep left open isn't closed as a file no longer named.
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
+    let asked = asking(args)?;
+    hour(
+        asked.to.as_deref(),
+        &asked.checkouts,
+        &asked.realms,
+        &asked.owning,
+        &asked.open_work,
+    )
+    .map_err(failed)
 }
 
 /// What the hour kept, in its folder; the axes read it there too.
@@ -241,6 +280,7 @@ fn hour(
     checkouts: &[String],
     realms: &[String],
     owning: &[(String, String)],
+    counts: &measures::uncarried::Source,
 ) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let owning = &owning_here(owning, &home, to.is_none());
@@ -284,7 +324,7 @@ fn hour(
     // counted though no realm is named to lay each to a cell.
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
     let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
-    landings_to_see(&mut measures, &state_home, now);
+    read_apart(&mut measures, &state_home, counts, to, now, now_ms() / 1000);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
@@ -526,6 +566,45 @@ impl Outcomes {
             at,
         }
     }
+}
+
+/// Counts into `measures` what no realm's node says, so each is counted
+/// though no realm is named: the landings that gave Joel nothing to see,
+/// and the counts of what was left open with nobody on it, another
+/// session's read kept in the file `counts` names, shown and judged by
+/// its keeper, with whether they were read, which is judged here. An
+/// hour that sends, as one with someone `to` send to does, keeps the
+/// ledger an ask of the counts is closed in: whether it sends is read
+/// here from `to` itself, since told apart from it the two could
+/// differ. A look handed nothing of the file shows none of them, and
+/// says so to whoever typed it.
+/// The landings are counted to `now`, the hour's start,
+/// and the counts' date is held to `read_at`, the clock at this read:
+/// an hour slowed past a minute read a sweep written since it began as
+/// dated ahead.
+fn read_apart(
+    measures: &mut Vec<Measure>,
+    state_home: &Path,
+    open_work: &measures::uncarried::Source,
+    to: Option<&str>,
+    now: i64,
+    read_at: i64,
+) {
+    let sends = to.is_some();
+    landings_to_see(measures, state_home, now);
+    if !sends && *open_work == measures::uncarried::Source::Untold {
+        eprintln!(
+            "cadence: this look was handed no --open-work, so it shows none of the open \
+             work's counts: the timer's hour is handed their file, or `none` where the \
+             machine's settings name no file"
+        );
+    }
+    measures.extend(measures::uncarried::read(
+        open_work,
+        sends,
+        read_at,
+        measures::ORCHESTRATOR,
+    ));
 }
 
 /// Counts the landings that gave Joel nothing to see into `measures`, from
@@ -1109,15 +1188,10 @@ fn gather(
     // text holds ended by then, though the hour began minutes ago.
     let sends_at = now_ms() / 1000;
     let sends = tail(&state_home.join("nix-offload/there.jsonl"), RECORD_READ);
-    let train = state_home.join("net/train");
-    let landed = tail(&train.join("landed.jsonl"), RECORD_READ);
-    let aboard = aboard(&train.join("riders"));
     all.extend(measures::queues::queues(
         &measures::queues::Records {
             outcomes: outcomes.text.as_deref(),
             sends: sends.as_deref().map(|text| (text, sends_at)),
-            landed: landed.as_deref(),
-            aboard: aboard.as_deref(),
         },
         now,
         &mut kept.sends,
@@ -2643,6 +2717,62 @@ mod tests {
             ),
             [owed("merge-to-on", 40.0, NET_RULES), unjudged()],
             "a switch hours after a hold's lift was charged to the hold, or the hold forgotten"
+        );
+    }
+
+    /// A slow hour reads the counts minutes after it began, so a sweep
+    /// written meanwhile is dated ahead of the hour's start, not of the
+    /// read.
+    #[test]
+    fn the_open_work_counts_are_dated_against_their_read_not_the_hours_start() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let counts = scratch.path().join("open-work-counts.json");
+        // The hour began on 7 December 2026 at 01:00 UTC; the sweep wrote
+        // at 01:05, and the hour read it at 01:10.
+        let began = 1_796_605_200;
+        fs::write(
+            &counts,
+            r#"{"at": "2026-12-07T01:05:00Z", "open_work_no_live_owner": {"count": 3}}"#,
+        )
+        .expect("the counts");
+        let unread = |read_at: i64| {
+            let mut measures = Vec::new();
+            let kept = measures::uncarried::Source::File(counts.display().to_string());
+            read_apart(&mut measures, scratch.path(), &kept, None, began, read_at);
+            measures
+                .iter()
+                .find(|m| m.key == measures::uncarried::UNREAD)
+                .map(|m| m.past().is_some())
+        };
+        assert_eq!(
+            [unread(began + 600), unread(began)],
+            [Some(false), Some(true)],
+            "a sweep written while the hour ran read as dated ahead, or the path named \
+             made no line saying whether its counts were read"
+        );
+    }
+
+    /// Whether the hour sends reaches the counts' read: an hour that
+    /// sends, handed nothing of their file, makes the one line that keeps
+    /// an ask of a stopped sweep open, and a look handed nothing makes
+    /// none. With the two the wrong way round, the timer's hour typed by
+    /// hand closed the ask, and no test read what the hour was told.
+    #[test]
+    fn an_hour_handed_nothing_of_the_counts_makes_their_line_only_where_it_sends() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let untold = measures::uncarried::Source::Untold;
+        let made = |sends: bool| {
+            let mut measures = Vec::new();
+            let to = sends.then_some("O");
+            read_apart(&mut measures, scratch.path(), &untold, to, 1, 1);
+            let unread = |m: &&Measure| m.key == measures::uncarried::UNREAD;
+            measures.iter().find(unread).map(|m| m.target)
+        };
+        assert_eq!(
+            [made(true), made(false)],
+            [Some(None), None],
+            "an hour that sends, handed nothing, made no unjudged line of the counts, or \
+             a look handed nothing made one"
         );
     }
 }

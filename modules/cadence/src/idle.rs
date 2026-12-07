@@ -16,21 +16,24 @@
 //! held none, and its orchestrator was told at 01:22, the old ask cited,
 //! that it had sat idle two hours. One no orchestrator leads is asked
 //! itself a day past its last turn, and no one is told of it (see
-//! `UNLED_AFTER`); an orchestrator is neither. On 18 November OX4WFV sat idle from
+//! `UNLED_AFTER`), and again only a week on (`UNLED_AGAIN`); an
+//! orchestrator no one leads is neither, though a helper on its lead's
+//! quest, which reads as one, is its lead's (`Quiet::helping`). On 18
+//! November OX4WFV sat idle from
 //! 07:52 to 10:11 past a 09:00 due: only its orchestrator was ever to hear, after
 //! two hours, and each host restart began its spell again. That evening
 //! SEYNT2 sat idle from 20:25 to 23:11 unwoken, naming no step and with
 //! two alarm loops running for hours. Everything here is a decision over
-//! what was read; tell.rs reads and sends.
+//! what was read; tell.rs reads and sends, and words.rs says a wake.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::ANSWERS_GO;
 use crate::mesh::Presence;
 
 pub mod dated;
 mod tell;
 mod told;
+mod words;
 
 pub use tell::wake;
 pub use told::{Blind, Told, Woken, Wrote};
@@ -121,17 +124,15 @@ pub const IDLE_FOR: i64 = 2 * 3600;
 /// follow, so its wake says that no one else hears of it.
 pub const UNLED_AFTER: i64 = crate::DAY;
 
-/// What a wake asks of a session no orchestrator leads, in place of
-/// telling it to take its work up: its person may drive it by hand, and
-/// no one else would hear what it then did.
-const UNLED_ASKS: &str = "No orchestrator is named for this session, so cadence asks it \
-                          itself, a day idle: what does its work wait on? If on nothing, \
-                          take it up; if on the person who drives this session, say so and \
-                          leave it to them.";
-
-/// What that wake says in place of who hears at two hours.
-const UNLED_HEARS: &str = "No one else hears of this session idle: what it does with this \
-                           is all that moves it.";
+/// How long a session no orchestrator leads is left once it was asked,
+/// whatever it answered, before it is asked of the same step, or of
+/// none, again: a week. No lead's line follows its answer and nothing
+/// reads the answer's words. Asked of a step once for good, one whose
+/// work sat on was never asked again; asked again a day after each
+/// answer, one waiting a week on the person who drives it spent a turn
+/// a day saying so over a context long cold, which V48DDA did every two
+/// hours on 1 December.
+pub const UNLED_AGAIN: i64 = 7 * crate::DAY;
 
 /// How long after a wake to its quest a spell may begin and be the
 /// wake's answer, in seconds: ten minutes, the two ticks after the
@@ -177,37 +178,6 @@ pub const WAKE_AT_MOST: usize = 4;
 /// 20:25 with nobody asking.
 pub const WORKS_AT_MOST: i64 = 3600;
 
-/// How much of a next step a wake quotes back to its session.
-const QUOTED: usize = 160;
-
-/// What a wake says of how its answer is read: a session rests by its
-/// quest's priority or its own park marker, which the harness's park
-/// workflow writes once it is idle (see `rests` and `Quiet::from`); a
-/// question it asked, while unanswered, holds its wake (`Quiet::from`'s
-/// `unasked`), and one its listing marks detached, or whose quest a live
-/// session on another machine carries on a sidequest beneath it, is
-/// spared its wake (`detached`, `tell::set_aside`), each still told of at
-/// two hours; so a park said only in words rests nothing. On 3 December
-/// VJYPRD, its seat moved to another session, answered "parked" in
-/// words, its quest still driving with it attached, and was woken again.
-const RESTS_BY: &str = "Cadence rests a session by its quest's priority or by the session's \
-                        own park, which the harness makes once it is idle. A question it asked \
-                        holds its wake while unanswered, and one its session listing marks \
-                        detached, or whose quest a live session on another machine carries \
-                        on a sidequest beneath it, is spared a wake";
-
-/// The same, whole: to one an orchestrator leads (`led`) it adds that the
-/// orchestrator still hears of a spared one, which no one does of one
-/// no orchestrator leads.
-fn read_by(led: bool) -> String {
-    let hears = led.then_some(", though its orchestrator still hears of each at two hours");
-    let hears = hears.unwrap_or_default();
-    format!(
-        "{RESTS_BY}{hears}. An answer's words change none of these, so a park said only in \
-         words rests nothing."
-    )
-}
-
 /// Who carries a spared seat's quest, by address and by the session the
 /// sidequest beneath it lists as attached, and that sidequest, from which
 /// the session is detached if it carries nothing.
@@ -235,8 +205,10 @@ pub struct Quiet {
     /// hearing its orchestrator's group and naming none, never asked.
     pub orchestrated_by: Option<String>,
     /// Whether it is an orchestrator, hearing an orchestration of its
-    /// own (see `Presence::orchestrates`): it names no orchestrator, as
-    /// one nobody leads, and is no one's to ask.
+    /// own (see `Presence::orchestrates`): where it names no orchestrator,
+    /// as one nobody leads names none, it is no one's to ask. One that
+    /// another leads as well is still that one's, woken and told of as
+    /// any it leads.
     pub orchestrates: bool,
     /// Waiting for something to do: listening, not working and not parked.
     pub listening: bool,
@@ -361,6 +333,19 @@ impl Quiet {
     /// quest; none while it waits on an answer or on Joel.
     fn named(&self) -> Option<&str> {
         self.next.as_deref().or(self.stepless.then_some(""))
+    }
+
+    /// This session as `lead`'s helper, where `lead` is the cell of its
+    /// quest it reads as an orchestrator by (see `Presence::helps`) and a
+    /// session of that name still runs: led by it, and no orchestrator.
+    /// With none, it stands as its presence alone says.
+    #[must_use]
+    pub fn helping(mut self, lead: Option<String>) -> Self {
+        if let Some(lead) = lead.filter(|_| self.orchestrates && self.orchestrated_by.is_none()) {
+            self.orchestrates = false;
+            self.orchestrated_by = Some(lead);
+        }
+        self
     }
 
     /// Whether a line reaches it and may: it listens, its pi runs, and
@@ -657,15 +642,16 @@ fn wakes(
             };
             let since = spell(s, told)?;
             let next = s.step(since, now)?;
-            let asked = told.woken.get(&s.session).is_some_and(|w| {
-                if next.is_empty() {
-                    let left =
-                        answered(w, since) && by.is_some_and(|by| unheard(s, since, by, told, now));
+            let asked = told.woken.get(&s.session).is_some_and(|w| match by {
+                // No line of a lead's follows, so it is left by the
+                // clock alone, whether it names a step or none.
+                None => w.asked_of(next, s.starts) && now - w.at < UNLED_AGAIN,
+                Some(by) if next.is_empty() => {
+                    let left = answered(w, since) && unheard(s, since, by, told, now);
                     (w.next.is_empty() && (w.since == since || left))
                         || w.to_quest.is_some_and(|at| now - at < IDLE_FOR)
-                } else {
-                    w.asked_of(next, s.starts)
                 }
+                Some(_) => w.asked_of(next, s.starts),
             });
             (!asked && now - since >= after).then_some((s, by, since, next))
         })
@@ -702,57 +688,12 @@ fn wakes(
         tells.push(Tell {
             session: s.session.clone(),
             to: s.address.clone(),
-            text: wake_words(s, next, (now - since) / 60, &how, hears.as_deref()),
+            text: words::wake_words(s, next, (now - since) / 60, &how, hears.as_deref()),
             wakes: true,
             wrote: Wrote::Nothing,
         });
     }
     tells
-}
-
-/// What a wake says to `s`, idle so many `minutes` in the way `how`
-/// says, of its step `next`, or of its quest where it names none, ending
-/// with who `hears` of it next. One no orchestrator leads, with none to
-/// hear, is asked what its work waits on (`UNLED_ASKS`).
-fn wake_words(s: &Quiet, next: &str, minutes: i64, how: &str, hears: Option<&str>) -> String {
-    let (h, m) = (minutes / 60, minutes % 60);
-    let led = hears.is_some();
-    let read_by = read_by(led);
-    let hears = hears.unwrap_or(UNLED_HEARS);
-    if next.is_empty() {
-        let open = if led {
-            "Take up its next piece now, and focus".to_owned()
-        } else {
-            format!("{UNLED_ASKS} Where it has a next piece, focus")
-        };
-        format!(
-            "{address}: this session has sat idle {h} h {m:02} min on {quest}, naming no \
-             next step: {how}. {open} a plan whose next \
-             item says it, so it can be woken to it. If it waits on someone, ask them \
-             with a question, or run `quest park` with a note saying on whom or on what, \
-             which rests the quest for every session on it; if its work is done, `quest \
-             conclude` it, or `quest park` with a note if closing it is another's; if \
-             its work moved to another session, `quest session-detach` this one. {read_by} \
-             Answer this with re, saying which. \
-             {ANSWERS_GO} {hears}",
-            address = s.address,
-            quest = quoted(s.quest.as_deref().unwrap_or("its quest")),
-        )
-    } else {
-        let open = if led { "Take it up now." } else { UNLED_ASKS };
-        format!(
-            "{address}: this session has sat idle {h} h {m:02} min with a next step of \
-             its own, \"{next}\": {how}. {open} If it waits on someone, ask \
-             them with a question, or run `quest park` with a note saying on whom, which \
-             rests the quest for every session on it; if it waits on work it runs in \
-             the background, say when it ends and leave the quest moving; if it is \
-             another's, hand it to them by name. \
-             {read_by} Answer this with re, saying which. \
-             {ANSWERS_GO} {hears}",
-            address = s.address,
-            next = quoted(next),
-        )
-    }
 }
 
 /// Whether the spell begun at `since` is one an answer to `w`, a wake to
@@ -778,16 +719,6 @@ fn answered(w: &Woken, since: i64) -> bool {
 /// would be neither asked nor told of.
 fn unheard(s: &Quiet, since: i64, by: &str, told: &Told, now: i64) -> bool {
     !told.has_heard(s, Some(""), by, now) || told.spells.get(&s.session) == Some(&since)
-}
-
-/// A next step as a wake quotes it: its first `QUOTED` characters, since
-/// it is the session's own words, sent back to it under cadence's name.
-fn quoted(next: &str) -> String {
-    let mut quoted: String = next.chars().take(QUOTED).collect();
-    if quoted.len() < next.len() {
-        quoted.push_str("...");
-    }
-    quoted
 }
 
 #[cfg(test)]

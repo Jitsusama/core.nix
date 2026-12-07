@@ -83,8 +83,8 @@
 # whether last hour's moved, and keeps the card in hour.txt, sent to no
 # session: each owner is asked only its own lines. Its
 # Queues section reads each queue's wait over the day from the queue's own
-# record (the priority workflow's outcomes, nix-offload's sends, the merge
-# train's landings) against a target for its p90, with its flow beside it,
+# record (the priority workflow's outcomes, nix-offload's sends) against
+# a target for its p90, with its flow beside it,
 # and asks the owner of the worst one for its next change once a day.
 # It also reads what the sessions met on their way out: the model calls
 # pi made and how they ended, from the tail of each session's log; the
@@ -371,6 +371,30 @@ in
         Only the hourly card fetches, and only mycelium's
         `origin/main`, with `--no-write-fetch-head` so the checkout's
         `FETCH_HEAD` stays its own; every other main is read as it stands.
+      '';
+    };
+    openWork = lib.mkOption {
+      type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
+      default = null;
+      example = "/home/me/.local/share/open-work-counts.json";
+      description = ''
+        The file its keeper writes the counts of open work into: the plan
+        items, and the person's asks, left open on quests no live session
+        carries. The hourly card shows each as a line it never judges,
+        and a third saying whether the counts were read. When the file
+        is missing, torn, more than two hours old or names no count of
+        open work, the third is past its target and asks its owner, the
+        orchestrator unless an owner line for `hour:open-work-unread`
+        names another. That ask names the file, closes the hour the
+        counts are read again, and is asked anew at the next stop, up
+        to three stops a day; a stop past those stays owed on the card
+        and is asked once one of the day's asks is a day old. Left unset, the hour is handed `none`,
+        the card shows none of them, and an ask left open closes at
+        the next hour; unset after
+        it was set, the card's count of red lines falling goes unjudged
+        for a week, one measure fewer being made than a week back. Only
+        letters, digits and `._/+-` are taken, since the unit's line is
+        read by systemd, which gives other marks a meaning.
       '';
     };
     origins = lib.mkOption {
@@ -724,6 +748,12 @@ in
           )
           ++ reading
           ++ owning
+          # Always said, a file or `none`: an hour handed nothing is one
+          # typed by hand, which closes no ask as a file no longer named.
+          ++ [
+            "--open-work"
+            (if cfg.openWork == null then "none" else cfg.openWork)
+          ]
         );
         # git for the three mains, and journalctl for update-to-main's
         # looks at them, as the axes read them. A machine's own git comes

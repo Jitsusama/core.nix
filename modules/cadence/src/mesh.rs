@@ -216,6 +216,38 @@ impl Presence {
         })
     }
 
+    /// The session it may be a helper of: its quest's own cell, by the
+    /// quest's short id, in capitals, where that cell's orchestration is
+    /// the one it reads as its own, it keeps no address of that name,
+    /// hears no orchestration named by an address it does keep, and is
+    /// no other orchestrator's (`orchestrator`). From its presence alone
+    /// such a session reads as an orchestrator (`orchestrates`), which it
+    /// is where the cell is gone and it carries the quest on, as a
+    /// successor does. Where a session of that name still runs, it is
+    /// that one's helper on its quest: read as an orchestrator there, it
+    /// was asked nothing and no one was told of it, however long it sat.
+    /// Whether one runs is the caller's to say, which has every presence.
+    #[must_use]
+    pub fn helps(&self) -> Option<String> {
+        let quest = self.quest.as_deref().and_then(|q| q.rsplit('-').next())?;
+        let plain = (1..=LONGEST_ADDRESS).contains(&quest.len())
+            && quest.bytes().all(|b| b.is_ascii_alphanumeric());
+        let kept = |name: &str| self.addresses.iter().any(|a| a.eq_ignore_ascii_case(name));
+        let hears_its_own = self.groups.iter().any(|group| {
+            group
+                .split_at_checked(ORCHESTRATION.len())
+                .is_some_and(|(kind, name)| kind.eq_ignore_ascii_case(ORCHESTRATION) && kept(name))
+        });
+        // An orchestrator that hears none of its addresses' groups hears
+        // its quest's, the one other name `orchestrates` takes as its own.
+        let by_quest = plain
+            && !kept(quest)
+            && !hears_its_own
+            && self.orchestrates()
+            && self.orchestrator().is_none();
+        by_quest.then(|| quest.to_ascii_uppercase())
+    }
+
     /// Every name it goes by: each address it keeps and its quest's
     /// short id.
     fn own(&self) -> Vec<&str> {

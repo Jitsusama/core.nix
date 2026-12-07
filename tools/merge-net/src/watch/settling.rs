@@ -29,8 +29,9 @@ use serde_json::{Value, json};
 
 use super::{
     Bad, Confirming, Outcome, SPLITS, World, ask_before_settling, attempt, attempt_confirming,
-    clear_hold_of, fixed_forward, list_flaky_unless_mended, listed_on_main, lock, pr_of,
-    revert_and_tell, same_drv, search, searches_in, settle,
+    clear_hold_of, failed_again, fixed_forward, holds_the_break, last_failed,
+    list_flaky_unless_mended, listed_on_main, lock, pr_of, same_drv, search, searches_in, settle,
+    tell,
 };
 use crate::state::{Ran, State, now, short};
 
@@ -38,7 +39,7 @@ use crate::state::{Ran, State, now, short};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
     /// Find the merge since `base` that broke `test`, which failed twice at
-    /// `head`, and hold and revert it.
+    /// `head`, hold switching on it and tell its owner.
     Search {
         base: String,
         head: String,
@@ -50,7 +51,7 @@ pub enum Job {
         test: String,
         owner: Option<u64>,
     },
-    /// Run `test`, held with no revert, at main's newest head `newest`,
+    /// Run `test`, which is held, at main's newest head `newest`,
     /// and clear the hold if it passes there. `head` is the round's, at
     /// which a held test that changed has run already.
     Forward {
@@ -59,8 +60,9 @@ pub enum Job {
         test: String,
     },
     /// Compare a Mac's checks at `merge`, whose gate skipped it, as the
-    /// `check` naming the merge's first parent (`macs.rs`), and revert it
-    /// if it fails twice; handed at `since`, in seconds since the epoch.
+    /// `check` naming the merge's first parent (`macs.rs`), and tell its
+    /// owner if it fails twice; handed at `since`, in seconds since the
+    /// epoch.
     Mac {
         merge: String,
         check: String,
@@ -158,7 +160,7 @@ const LOOK_AGAIN: Duration = Duration::from_millis(200);
 /// reads a leave looking at a write that never ends as it read one blocked
 /// on it, the quick look having ended. A leave that only slept would hide
 /// that write, and one that blocked after a while would wait out a
-/// revert's Mac comparison whole, the stall it exists to end.
+/// Mac's comparison whole, the stall it exists to end.
 fn look_again() {
     std::thread::park_timeout(LOOK_AGAIN);
 }
@@ -201,7 +203,7 @@ impl Queue {
     /// The first job waiting that may start: up to `searches` searches,
     /// `ASKS` asks for searches left without room, one list at a time,
     /// since two lists' PRs change one file, and one held test's run at a
-    /// time, since only one test is held.
+    /// time, however many are held.
     fn next(&mut self, searches: usize) -> Option<(Job, Lane)> {
         let (index, lane) = self.waiting.iter().enumerate().find_map(|(index, job)| {
             let lane = match job {
@@ -293,9 +295,9 @@ impl<'a> Settler<'a> {
     ///
     /// A write that only builds, before anything it decided lands, isn't
     /// waited on: its job is kept on disk, and the next build takes it up.
-    /// A revert's hold says it's under way until its outcome is kept, so a
-    /// job kept mid-revert settles again in full, telling the owner, rather
-    /// than being dropped as held, as it does after a net is stopped. The
+    /// A break's finding is written before its hold, so a job a net was
+    /// stopped in between the two settles again in full rather than being
+    /// dropped as held with nobody told. The
     /// guard on the write is held while `end` runs, so an `end` that
     /// returns, as a test's does, leaves the write stopped at its build only
     /// until the guard goes; the watch's own `end` exits.
@@ -371,22 +373,12 @@ impl<'a> Settler<'a> {
     }
 
     /// Whether a Mac's comparison `check` at `merge` was told to its owner
-    /// and let go, reverted, or let go as fixed forward, so handing it
-    /// again would start another day of tries, or decide its revert again.
-    /// One that failed twice had its revert decided, though a revert
-    /// dropped as the check is flaky at main's newest head leaves no
-    /// finding at the merge.
+    /// and let go, as unrun, failed or fixed forward, so handing it again
+    /// would start another day of tries, or tell it again.
     pub fn told(&self, check: &str, merge: &str) -> bool {
         ["mac-unrun", "failed", "fixed-forward"]
             .into_iter()
             .any(|kind| self.state.found(kind, check, merge))
-            || self
-                .state
-                .runs(merge, check)
-                .iter()
-                .filter(|ran| **ran == Ran::Failed)
-                .count()
-                >= super::FAILURES
     }
 
     /// Run `write` while nothing else writes the hold.
@@ -399,8 +391,8 @@ impl<'a> Settler<'a> {
     }
 
     /// Run `write` unless a settle is writing the hold, for what a round
-    /// only tidies and asks again at its next test or round. A settle
-    /// writes the hold through its revert's runs and its landing, for half
+    /// only tidies and asks again at its next test or round. A settle can
+    /// hold the write through its runs and a quarantine's landing, for half
     /// an hour or more: on 13 November #3972's revert was settled from
     /// 07:52 to 08:22, and earlier ones from 04:53 to 06:57, and every
     /// test of the round that ended meanwhile waited on it before the next
@@ -492,7 +484,7 @@ impl<'a> Settler<'a> {
                 drop(queue);
                 let fixed = lane == Lane::Ask && self.ask(&job);
                 let done = if lane == Lane::Ask && fixed {
-                    self.end(job.test(), || Ok(()))
+                    self.let_go(job.test(), || Ok(()))
                 } else if lane == Lane::Ask {
                     Ok(())
                 } else {
@@ -544,7 +536,7 @@ impl<'a> Settler<'a> {
             return self.mac(merge, check, *since);
         }
         if listed_on_main(world, job.head(), job.test()) || self.held_for(job.test()) {
-            return self.end(job.test(), || Ok(()));
+            return self.let_go(job.test(), || Ok(()));
         }
         match job {
             Job::Search { base, head, test } => {
@@ -552,7 +544,7 @@ impl<'a> Settler<'a> {
                 if let Some(found) = &found {
                     ask_before_settling(world, state, head, found);
                 }
-                self.end(test, || match found {
+                self.let_go(test, || match found {
                     Some(found) => settle(world, state, base, head, found),
                     None => Ok(()),
                 })
@@ -566,7 +558,7 @@ impl<'a> Settler<'a> {
                 } else {
                     list_flaky_unless_mended(world, state, head, test, *owner)
                 };
-                self.end(test, || listed)
+                self.let_go(test, || listed)
             }
         }
     }
@@ -576,19 +568,6 @@ impl<'a> Settler<'a> {
     /// a net left the moment its settle listed shows-then-rests, before
     /// letting the search go, and the next build searched the test again,
     /// ten VM runs. A job whose write fails is kept, to be taken up again.
-    /// A hold on `test` its revert left under way goes with the job, which
-    /// was the one to settle it, as one kept mid-revert and then let go for
-    /// a test main fixed or listed since is.
-    fn end(&self, test: &str, write: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
-        self.let_go(test, || {
-            write()?;
-            clear_an_unsettled_revert(self.state, test)
-        })
-    }
-
-    /// Write what `test`'s job settled and let the job go, as `end` does,
-    /// leaving the hold to what the write decided: a fixed-forward run
-    /// that fails leaves a revert's hold to its own job.
     fn let_go(&self, test: &str, write: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
         self.write(|| {
             write()?;
@@ -597,25 +576,39 @@ impl<'a> Settler<'a> {
     }
 
     /// Run `test` at `newest` and clear the hold if it passes there, unless
-    /// the hold no longer names it with no revert, or `newest` builds the
-    /// very derivation the round's `head` did, which ran it already.
+    /// the hold no longer names it, or `newest` builds the very derivation
+    /// the test last failed as: at the head its hold names (`last_failed`),
+    /// which for a hold the quick look made isn't the round's `head`, or
+    /// at the round's for a hold that names none. One that fails there
+    /// again has that written to its hold, so the next head that builds
+    /// it the same isn't run.
     fn forward(&self, head: &str, newest: &str, test: &str) -> Result<(), String> {
         let (world, state) = (self.world, self.state);
-        let unreverted = state
-            .hold()
-            .is_some_and(|hold| hold["test"] == test && !hold["revert_commit"].is_string());
-        if !unreverted
-            || same_drv(world, newest, head, test)
-            || attempt(world, state, newest, test) != Outcome::Passed
+        let Some(hold) = state.hold_of(test) else {
+            return self.let_go(test, || Ok(()));
+        };
+        let failed_at = last_failed(&hold).unwrap_or(head);
+        // A run handed before a later round wrote where the test failed
+        // since is taken up at a head from before that one, where a pass
+        // clears nothing and a failure is written nowhere.
+        if same_drv(world, newest, failed_at, test) || !holds_the_break(world, state, &hold, newest)
         {
             return self.let_go(test, || Ok(()));
         }
-        let passes = format!("passes at main's newest head {}", short(newest));
-        self.let_go(test, || clear_hold_of(state, test, &passes))
+        match attempt(world, state, newest, test) {
+            Outcome::Passed => {
+                let passes = format!("passes at main's newest head {}", short(newest));
+                self.let_go(test, || clear_hold_of(world, state, test, newest, &passes))
+            }
+            Outcome::Failed => self.let_go(test, || failed_again(world, state, test, newest)),
+            _ => self.let_go(test, || Ok(())),
+        }
     }
 
-    /// Compare a Mac's checks at `merge` as `check`, and revert the merge
-    /// if they fail twice there. One no Mac took, or that compared nothing
+    /// Compare a Mac's checks at `merge` as `check`, and tell the merge's
+    /// owner if they fail twice there, holding no switch: no run at a later
+    /// head can say a comparison at `merge` passes, so nothing would clear
+    /// a hold on it. One no Mac took, or that compared nothing
     /// (`UNCOMPARED`), is kept, and a round after its rest takes it up
     /// again, until it was handed `UNRUN` ago: then it's told as a finding
     /// naming its PR, and let go. One a builder took that stalled twice is
@@ -641,8 +634,8 @@ impl<'a> Settler<'a> {
         let outcome = attempt_confirming(world, state, merge, check, Confirming::AfterARest);
         // A first failure or stall this attempt saw rests for the run that
         // confirms it even past the day, which a run of two hours begun
-        // late in it can end in: told then, the merge would go unreverted
-        // and a stall be told as no Mac comparing it.
+        // late in it can end in: told then, a failure would go untold as
+        // one and a stall be told as no Mac comparing it.
         let confirms = state.runs(merge, check).len() > before;
         // A failure a Mac saw before the runs that compared nothing is the
         // owner's to read, so the finding names its log.
@@ -674,7 +667,7 @@ impl<'a> Settler<'a> {
                     "stalled_once": stalled.is_some(),
                     "log": stalled,
                 });
-                self.end(check, || state.find(&unrun).map(|_| ()))
+                self.let_go(check, || state.find(&unrun).map(|_| ()))
             }
             Outcome::Unsent => {
                 let after = now().saturating_sub(since).clamp(RESTS.0, RESTS.1);
@@ -692,15 +685,19 @@ impl<'a> Settler<'a> {
                 rest(state, merge, check, since, after)
             }
             Outcome::Failed => {
-                let subject = world.subject(merge);
                 let found = Bad {
                     commit: merge.to_owned(),
-                    pr: pr_of(&subject),
-                    subject,
+                    pr: pr_of(&world.subject(merge)),
                     test: check.to_owned(),
                     log: state.log(merge, check, 2).display().to_string(),
                 };
-                self.end(check, || revert_and_tell(world, state, &found, merge))
+                let before = world.parent(merge)?;
+                state.say(&format!(
+                    "{check} failed twice on a Mac at {}: whoever merged it fixes it forward \
+                     or reverts it, and the net reverts and holds nothing",
+                    short(merge)
+                ));
+                self.let_go(check, || tell(world, state, &found, &before, merge))
             }
             // One a builder took that stalled twice compared nothing, so
             // it's told to its owner as one no Mac compared, which cadence
@@ -720,9 +717,9 @@ impl<'a> Settler<'a> {
                     "owner_pr": pr_of(&world.subject(merge)), "since": since, "at": now(),
                     "failed_log": failed, "log": stalled.display().to_string(),
                 });
-                self.end(check, || state.find(&unrun).map(|_| ()))
+                self.let_go(check, || state.find(&unrun).map(|_| ()))
             }
-            Outcome::Passed | Outcome::Flaky => self.end(check, || Ok(())),
+            Outcome::Passed | Outcome::Flaky => self.let_go(check, || Ok(())),
         }
     }
 
@@ -735,35 +732,20 @@ impl<'a> Settler<'a> {
         fixed_forward(self.world, self.state, head, test, None) == Ok(true)
     }
 
-    /// Whether the hold is on `test` already, so its job has nothing left
-    /// to settle; one whose revert is still under way, as a net stopped
-    /// mid-revert leaves it, isn't.
+    /// Whether a hold is on `test` already, so its job has nothing left to
+    /// settle. A hold a build from before 7 December left mid-revert
+    /// settles again: that build told the break only once its revert
+    /// landed, so nothing was said of it yet.
     fn held_for(&self, test: &str) -> bool {
         self.state
-            .hold()
-            .is_some_and(|hold| hold["test"] == test && hold["reverting"] != true)
+            .hold_of(test)
+            .is_some_and(|hold| hold["reverting"] != true)
     }
 
     fn failed(&self, why: String) {
         self.state.say(&why);
         lock(&self.first_error).get_or_insert(why);
     }
-}
-
-/// Clear the hold on `test` when its revert was begun and its outcome never
-/// kept: nothing else clears it, and it holds switches with no revert.
-fn clear_an_unsettled_revert(state: &State, test: &str) -> Result<(), String> {
-    let unsettled = state
-        .hold()
-        .is_some_and(|hold| hold["test"] == test && hold["reverting"] == true);
-    if unsettled {
-        state.clear_hold()?;
-        state.say(&format!(
-            "{test}'s hold was left mid-revert, and its job ends with nothing to revert, \
-             so the hold is cleared"
-        ));
-    }
-    Ok(())
 }
 
 /// Keep a Mac's comparison of `merge` as `check`, handed `since`, to be

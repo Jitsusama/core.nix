@@ -12,12 +12,15 @@
 //! Long because where each thing is drawn is tested here beside it, a
 //! size of window at a time.
 
+use std::cmp::Reverse;
+
 use crossterm::style::Color;
+use daemon_serve::watch::Held;
 use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width};
 use terminal_kit::{Exit, Failure};
 
-use crate::cells::{Cell, Standing};
+use crate::cells::{self, Cell, Standing, Turns};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
 use crate::theme::Theme;
@@ -70,8 +73,10 @@ fn rank(standing: Standing) -> u8 {
 }
 
 /// The cells that answer what's typed: each whose name or address holds
-/// every word of it, whatever the case, in the order the list shows.
-pub fn matching(all: &[Cell], typed: &str) -> Vec<Cell> {
+/// every word of it, whatever the case, in the order the list shows:
+/// by how each stands, and among those that stand alike by `place`,
+/// with `turns` saying when each last took a turn.
+pub fn matching(all: &[Cell], typed: &str, turns: &Turns) -> Vec<Cell> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
     let mut found: Vec<Cell> = all
         .iter()
@@ -84,15 +89,51 @@ pub fn matching(all: &[Cell], typed: &str) -> Vec<Cell> {
     found.sort_by(|one, other| {
         rank(one.standing)
             .cmp(&rank(other.standing))
-            .then_with(|| place(one).cmp(&place(other)))
+            .then_with(|| place(one, turns).cmp(&place(other, turns)))
     });
     found
 }
 
-/// A cell's place among those that stand as it does: by its name,
-/// whatever its case, and then its address.
-pub fn place(cell: &Cell) -> (String, &str) {
+/// A cell's place among those that stand as it does: the one that took
+/// a turn last is first, since the work Joel was at last is the work
+/// he most often comes back for (Joel's steward, 2026-12-07: "newest
+/// turn first"), and one that has said no turn comes after all that
+/// have. Two that say the same are placed by name.
+pub fn place<'a>(cell: &'a Cell, turns: &'a Turns) -> (Reverse<&'a str>, (String, &'a str)) {
+    let turned = turns.get(&cell.address).map_or("", String::as_str);
+    (Reverse(turned), by_name(cell))
+}
+
+/// A cell's place by its name, whatever its case, and then its
+/// address: an order no turn taken changes.
+pub fn by_name(cell: &Cell) -> (String, &str) {
     (cell.name.to_lowercase(), &cell.address)
+}
+
+/// The cells that need Joel, by name. Next goes through them in this
+/// order and the line counts the cell shown's place and their number
+/// from it, so neither can say another order or another set than the
+/// other. It isn't the order the list shows them in: a cell he answers
+/// takes a turn, and by turns that one would then be first, so Next
+/// would start over at each answer and two cells that kept asking
+/// could keep him from a third. By name it is a ring that holds still.
+pub fn needing(held: &Held) -> Vec<Cell> {
+    let mut needing = cells::needing(held);
+    needing.sort_by(|one, other| by_name(one).cmp(&by_name(other)));
+    needing
+}
+
+/// What a window opens on where no cell was asked for.
+#[derive(Debug)]
+pub struct Opening<Joins> {
+    pub cell: Cell,
+    /// What `joins` gave to join it.
+    pub joins: Joins,
+    /// Whether the finder floats over it, for him to choose from.
+    pub chooses: bool,
+    /// The addresses of the cells passed over for it, which couldn't
+    /// be joined: the window's line names no key to those.
+    pub shut: Vec<String>,
 }
 
 /// The cell a window opens on where none was asked for, with what
@@ -115,17 +156,26 @@ pub fn place(cell: &Cell) -> (String, &str) {
 /// was refused with, saying what was said of it.
 pub fn opening<Joins>(
     all: &[Cell],
+    turns: &Turns,
     joins: impl Fn(&Cell) -> Result<Result<Joins, Failure>, Failure>,
-) -> Result<(Cell, Joins, bool), Failure> {
-    let listed = matching(all, "");
+) -> Result<Opening<Joins>, Failure> {
+    let listed = matching(all, "", turns);
     let mut refused = None;
+    let mut shut = Vec::new();
     for cell in &listed {
         match joins(cell)? {
-            Ok(joined) => {
-                let chooses = cell.standing != Standing::NeedsYou;
-                return Ok((cell.clone(), joined, chooses));
+            Ok(joins) => {
+                return Ok(Opening {
+                    cell: cell.clone(),
+                    joins,
+                    chooses: cell.standing != Standing::NeedsYou,
+                    shut,
+                });
             }
-            Err(why) => refused = refused.or(Some(why)),
+            Err(why) => {
+                refused = refused.or(Some(why));
+                shut.push(cell.address.clone());
+            }
         }
     }
     let Some(first) = refused else {
@@ -548,15 +598,20 @@ mod tests {
         ]
     }
 
+    /// The cells of `some` that answer what's typed, none of them
+    /// having said a turn.
+    fn answering(typed: &str) -> Vec<Cell> {
+        matching(&some(), typed, &Turns::new())
+    }
+
     fn addresses(found: &[Cell]) -> Vec<&str> {
         found.iter().map(|cell| cell.address.as_str()).collect()
     }
 
-    /// What a window with no cell asked for opens on, as its address
-    /// and whether the finder floats, where `joins` says which cells
-    /// can be joined.
-    fn opens(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<(String, bool), String> {
-        opening(all, |cell| {
+    /// What a window with no cell asked for opens on, where `joins`
+    /// says which cells can be joined.
+    fn opening_on(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<Opening<()>, Failure> {
+        opening(all, &Turns::new(), |cell| {
             Ok(if joins(&cell.address) {
                 Ok(())
             } else {
@@ -564,8 +619,13 @@ mod tests {
                 Err(Failure::new(Exit::NotFound, what).because("it ended"))
             })
         })
-        .map(|(cell, (), chooses)| (cell.address, chooses))
-        .map_err(|why| why.json(false).to_string())
+    }
+
+    /// That, as its address and whether the finder floats.
+    fn opens(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<(String, bool), String> {
+        opening_on(all, joins)
+            .map(|opening| (opening.cell.address, opening.chooses))
+            .map_err(|why| why.json(false).to_string())
     }
 
     #[test]
@@ -582,6 +642,18 @@ mod tests {
         // chooses from, the stuck before the moving.
         let opened = opens(&some(), |address| !matches!(address, "ROOMS2" | "MIRROR"));
         assert_eq!(opened, Ok(("ROOMS1".to_owned(), true)));
+        // The cells passed over are said, so the window names no key
+        // to them; none is where the first listed joined.
+        let shut = |joins: fn(&str) -> bool| {
+            opening_on(&some(), joins)
+                .map(|opening| opening.shut)
+                .map_err(|why| why.what)
+        };
+        assert_eq!(
+            shut(|address| !matches!(address, "ROOMS2" | "MIRROR")),
+            Ok(vec!["ROOMS2".to_owned(), "MIRROR".to_owned()])
+        );
+        assert_eq!(shut(|_| true), Ok(vec![]));
     }
 
     #[test]
@@ -615,7 +687,7 @@ mod tests {
 
     #[test]
     fn none_that_joins_ends_with_the_code_the_first_was_refused_with() {
-        let out_of_reach = opening(&some(), |_| {
+        let out_of_reach = opening(&some(), &Turns::new(), |_| {
             Ok(Err::<(), _>(Failure::new(
                 Exit::Unavailable,
                 "out of reach",
@@ -630,7 +702,7 @@ mod tests {
     #[test]
     fn a_node_that_stops_answering_ends_the_search_at_the_cell_it_was_asked_of() {
         let asked = std::cell::Cell::new(0);
-        let opened = opening(&some(), |_| {
+        let opened = opening(&some(), &Turns::new(), |_| {
             asked.set(asked.get() + 1);
             Err::<Result<(), _>, _>(Failure::new(Exit::Unavailable, "the node isn't answering"))
         });
@@ -641,7 +713,7 @@ mod tests {
 
     #[test]
     fn a_choice_rests_on_the_cell_of_an_address_and_on_the_first_where_it_isn_t_found() {
-        let found = matching(&some(), "");
+        let found = answering("");
         let mut choice = Choice::default();
         choice.rest_on("ROOMS1", &found);
         assert_eq!(
@@ -700,7 +772,7 @@ mod tests {
 
     /// Whether a finder in a window of this size shows its preview.
     fn previews(columns: u16, rows: u16) -> bool {
-        let found = matching(&some(), "");
+        let found = answering("");
         let shows = resting(&found, None);
         let (rows, _) = drawn(columns, rows, &shows);
         rows.iter()
@@ -722,7 +794,7 @@ mod tests {
 
     #[test]
     fn a_wide_window_too_short_for_the_preview_keeps_its_lines_off_the_cell() {
-        let found = matching(&some(), "");
+        let found = answering("");
         let seen = said();
         let shows = resting(&found, Some(&seen));
         for cell_rows in [8, 9] {
@@ -751,7 +823,7 @@ mod tests {
 
     #[test]
     fn the_float_covers_what_the_cell_shows_under_it_and_nothing_beside_it() {
-        let found = matching(&some(), "");
+        let found = answering("");
         let shows = resting(&found, None);
         let mut frame = Frame::new(80, 25);
         for row in 0..24 {
@@ -779,7 +851,7 @@ mod tests {
 
     #[test]
     fn the_chosen_row_alone_is_drawn_as_chosen_in_the_selection_s_colour() {
-        let found = matching(&some(), "");
+        let found = answering("");
         let shows = resting(&found, None);
         let selection = Color::AnsiValue(8);
         let themed = Theme::of(&[("selection", selection)], &[("waitsOnJoel", "W")]);
@@ -804,28 +876,57 @@ mod tests {
     }
 
     #[test]
-    fn what_needs_joel_is_listed_first_then_what_s_stuck_each_by_its_name() {
+    fn what_needs_joel_is_first_then_the_stuck_and_by_name_where_none_said_a_turn() {
         assert_eq!(
-            addresses(&matching(&some(), "")),
+            addresses(&answering("")),
             ["ROOMS2", "MIRROR", "ROOMS1", "GATE01", "OLDONE"]
         );
     }
 
     #[test]
+    fn cells_that_stand_alike_are_listed_newest_turn_first_and_one_that_said_none_last() {
+        let mut all = some();
+        all.push(cell("LAUNCH", "A Launcher Finds a Cell", Standing::Moving));
+        all.push(cell("MAPSIT", "The Map Draws", Standing::Moving));
+        let turned = |address: &str, at: &str| (address.to_owned(), at.to_owned());
+        let turns = Turns::from([
+            turned("MIRROR", "2026-12-07T03:53:45.575Z"),
+            turned("ROOMS2", "2026-12-07T03:53:45.574Z"),
+            turned("MAPSIT", "2026-12-07T04:10:00.000Z"),
+            turned("GATE01", "2026-12-06T23:59:59.999Z"),
+            // How a cell stands still goes before when it took a turn.
+            turned("OLDONE", "2026-12-07T04:30:00.000Z"),
+        ]);
+        assert_eq!(
+            addresses(&matching(&all, "", &turns)),
+            [
+                "MIRROR", "ROOMS2", "ROOMS1", "MAPSIT", "GATE01", "LAUNCH", "OLDONE"
+            ]
+        );
+        // Where none needs him, the window opens on the first of them.
+        let moving = matching(&all, "a", &turns);
+        assert_eq!(addresses(&moving), ["MAPSIT", "GATE01", "LAUNCH", "OLDONE"]);
+        let opened = opening(&moving, &turns, |_| Ok(Ok(())))
+            .map(|opening| (opening.cell.address, opening.chooses))
+            .map_err(|why| why.what);
+        assert_eq!(opened, Ok(("MAPSIT".to_owned(), true)));
+    }
+
+    #[test]
     fn a_cell_answers_when_its_name_or_address_holds_every_word_typed() {
         assert_eq!(
-            addresses(&matching(&some(), "room")),
+            addresses(&answering("room")),
             ["ROOMS2", "ROOMS1", "GATE01", "OLDONE"]
         );
-        assert_eq!(addresses(&matching(&some(), "ROOMS link")), ["ROOMS1"]);
-        assert_eq!(addresses(&matching(&some(), "mirror  ")), ["MIRROR"]);
-        assert_eq!(addresses(&matching(&some(), "rooms2")), ["ROOMS2"]);
-        assert_eq!(addresses(&matching(&some(), "nothing so named")), [""; 0]);
+        assert_eq!(addresses(&answering("ROOMS link")), ["ROOMS1"]);
+        assert_eq!(addresses(&answering("mirror  ")), ["MIRROR"]);
+        assert_eq!(addresses(&answering("rooms2")), ["ROOMS2"]);
+        assert_eq!(addresses(&answering("nothing so named")), [""; 0]);
     }
 
     #[test]
     fn the_choice_stops_at_the_list_s_ends_and_follows_its_cell_as_the_list_moves() {
-        let found = matching(&some(), "");
+        let found = answering("");
         let mut choice = Choice::default();
         choice.first(&found);
         choice.by(-1, &found);
@@ -841,7 +942,7 @@ mod tests {
         // The cell above it stops needing Joel, and so is listed after.
         let mut moved = some();
         moved[1].standing = Standing::Quiet;
-        let found = matching(&moved, "");
+        let found = matching(&moved, "", &Turns::new());
         choice.settle(&found);
         assert_eq!(
             (
@@ -852,7 +953,7 @@ mod tests {
             "the choice stayed on its row and not on its cell"
         );
         // Its own cell goes, and the choice stays on the row it had.
-        let found = matching(&moved[..2], "");
+        let found = matching(&moved[..2], "", &Turns::new());
         choice.settle(&found);
         assert_eq!(choice.at(), 1);
         choice.by(40, &found);
@@ -863,7 +964,7 @@ mod tests {
 
     #[test]
     fn a_wide_window_holds_the_preview_beside_the_list_with_the_cell_on_every_side() {
-        let found = matching(&some(), "");
+        let found = answering("");
         let seen = json!({"presence": {"strip": {
             "landed": {"text": "The keys check is merged"},
             "now": {"text": "Cutting the rooms' keys"},
@@ -935,7 +1036,7 @@ mod tests {
 
     #[test]
     fn a_narrow_window_holds_the_preview_under_the_list_and_a_short_one_gives_it_up() {
-        let found = matching(&some(), "");
+        let found = answering("");
         let seen = said();
         let shows = resting(&found, Some(&seen));
         let (rows, _) = drawn(80, 24, &shows);

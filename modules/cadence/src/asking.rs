@@ -159,7 +159,8 @@ fn restart(s: &Snapshot) -> String {
 /// its key once it has gone, with [`State::asked_as`], so its answer can
 /// be waited on. An answer from the one asked settles it, and a held
 /// net's question is settled too once its hold is seen to end or pass to
-/// another.
+/// another, as is one about a break on main once the net holds main on
+/// it no more.
 pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
     let mut out = Vec::new();
     let mut escalate = |state: &mut State, key: String, text: String| {
@@ -192,6 +193,8 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
     }
 
     forget_ended_holds(s, state);
+    keep_holds_said_before(s, state);
+    let_mended_go(s, state);
     state.asked.retain(|_, q| {
         let answers = match &q.by {
             Some(by) => s.answered_by.get(by).map_or(&[][..], Vec::as_slice),
@@ -330,6 +333,40 @@ fn forget_ended_holds(s: &Snapshot, state: &mut State) {
         state.seen.remove(key);
         state.asked.remove(key);
     }
+}
+
+/// Moves what a build before kept of a hold that still stands, keyed by
+/// when it began alone, under the key the hold is said under now. Left
+/// where it was, its question read as mended, since no hold stands under
+/// that key, and the same hold was asked of a second time under the new
+/// one. Where two holds began in one second the first takes it.
+fn keep_holds_said_before(s: &Snapshot, state: &mut State) {
+    fn moved<T>(kept: &mut BTreeMap<String, T>, from: &str, to: &str) {
+        if let Some(said) = kept.remove(from) {
+            kept.entry(to.to_owned()).or_insert(said);
+        }
+    }
+    for hold in &s.net_holds {
+        let from = format!("alarm:{}", crate::watch::broken::key_before(hold));
+        let to = format!("alarm:{}", crate::watch::broken::key(hold));
+        moved(&mut state.asked, &from, &to);
+        moved(&mut state.seen, &from, &to);
+        moved(&mut state.stood, &from, &to);
+        let (from, to) = (format!("silent:{from}"), format!("silent:{to}"));
+        moved(&mut state.escalated, &from, &to);
+    }
+}
+
+/// Ends each question about a break on main whose hold stands no more:
+/// mending it is the answer in deed, and asked of one that someone else
+/// mended, the watcher was named silent to the orchestrator twenty
+/// minutes on. Its key stays seen, as a break that comes again is said
+/// under another.
+fn let_mended_go(s: &Snapshot, state: &mut State) {
+    state.asked.retain(|key, _| {
+        key.strip_prefix("alarm:")
+            .is_none_or(|alarm| !crate::watch::broken::mended(s, alarm))
+    });
 }
 
 /// Whether an alarm's key says a machine isn't running what merged: a

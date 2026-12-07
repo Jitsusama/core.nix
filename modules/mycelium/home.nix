@@ -206,6 +206,16 @@ let
   # whole table over it. With no desk the file is as it was, which a
   # node from before desks still takes.
   repoPart = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*";
+  # An author a desk may name, as the node takes each: a person's login
+  # as GitHub gives one, letters and digits with single dashes between,
+  # at most 39 characters; or an address as another host gives one, one
+  # `@` with letters, digits, `.`, `-`, `_` and `+` either side, a
+  # letter or digit at each end of both, at most 254. A login holds no
+  # `@`, so which an author is reads from that alone.
+  loginShape = "[A-Za-z0-9]+(-[A-Za-z0-9]+)*";
+  addressSide = "[A-Za-z0-9]([A-Za-z0-9._+-]*[A-Za-z0-9])?";
+  isAddress = lib.hasInfix "@";
+  namesBy = kind: lib.any (desk: lib.any kind desk.by) cfg.desks;
   stimuliTable = {
     say = cfg.stimuli;
   }
@@ -377,6 +387,15 @@ let
       package
       ;
   };
+  # What acts on the pack verdict the balance keeps (packs.nix).
+  packs = import ./packs.nix {
+    inherit
+      config
+      lib
+      pkgs
+      package
+      ;
+  };
   agentsSocket = import ./agents-socket.nix { inherit config lib isLinux; };
   gates = import ./gates.nix { inherit config lib isLinux; };
   pace = import ./pace.nix {
@@ -390,11 +409,13 @@ let
       ;
   };
   # The home realm's node alone eases the machine, since a further realm's
-  # sessions aren't its to move, and alone lends, since the machines it
-  # lends to are the ones it made.
+  # sessions aren't its to move, alone lends, since the machines it
+  # lends to are the ones it made, and alone reads the file its pack
+  # loop keeps, since that loop reads the home realm's balance.
   node =
     nodeIn cfg.realm cfg.links cfg.vias cfg.providers [ ]
     ++ eases.args
+    ++ packs.args
     ++ lendArgs
     ++ agentsSocket.args
     ++ gates.args
@@ -564,18 +585,21 @@ in
               description = "The quest whose live cells on this machine are fed.";
             };
             by = lib.mkOption {
-              # A person's login as GitHub gives one, which is all the
-              # node takes: letters and digits, single dashes between, at
-              # most 39 characters.
+              # A login or an address, which is all the node takes.
               type = lib.types.nonEmptyListOf (
-                lib.types.addCheck (lib.types.strMatching "[A-Za-z0-9]+(-[A-Za-z0-9]+)*") (
-                  login: builtins.stringLength login <= 39
+                lib.types.addCheck (lib.types.strMatching "${loginShape}|${addressSide}@${addressSide}") (
+                  author: builtins.stringLength author <= (if isAddress author then 254 else 39)
                 )
               );
-              example = [ "osprey-dev" ];
+              example = [
+                "osprey-dev"
+                "heron@harbour.example"
+              ];
               description = ''
-                The GitHub logins whose changes go to this desk, each
-                matched whole, ASCII case aside.
+                The authors whose changes go to this desk, each matched
+                whole, ASCII case aside: a GitHub login for a change
+                GitHub's receptor reads, or the address another host
+                gives its author for one the reviews receptor reads.
               '';
             };
             "in" = lib.mkOption {
@@ -602,11 +626,13 @@ in
         The person's desks: quests fed the reviews asked of the person on
         changes no quest here claims, each for the authors it names and
         nobody else's. It is his word alone, in the same store file as
-        `stimuli`, so a desk is fed only while GitHub is among those
-        sources. A node from before desks refuses a table naming one and
-        says nothing at all, so name a desk only once every node of this
-        machine runs a mycelium that takes them. mycelium's PROTOCOL.md
-        says how a desk is fed.
+        `stimuli`, so a desk is fed only while the source that says its
+        authors is among those: GitHub for a login, reviews for an
+        address. A node from before desks refuses a table naming one and
+        says nothing at all, and so does one from before addresses with
+        a desk naming an address, so name either only once every node of
+        this machine runs a mycelium that takes it. mycelium's
+        PROTOCOL.md says how a desk is fed.
       '';
     };
     declares = lib.mkOption {
@@ -636,11 +662,11 @@ in
         its next start, since no switch restarts it. To go back from a
         take by hand and stay back, set this to null and switch, then
         stop the node, remove links/mycelium and the trial's files beside
-        it in the node's state folder (mycelium.was, mycelium.started and
-        mycelium.pointed-back), start it, which then starts as its own
-        build with no key, and only then remove mycelium.taken and
-        mycelium.before, the roots of the taken build and the one before
-        it, as the script's help says. A Mac's node
+        it in the node's state folder (mycelium.was, mycelium.started,
+        mycelium.onward and mycelium.pointed-back), start it, which then
+        starts as its own build with no key, and only then remove
+        mycelium.taken and mycelium.before, the roots of the taken build
+        and the one before it, as the script's help says. A Mac's node
         reads none of this yet, so it is left unset there.
       '';
     };
@@ -747,7 +773,8 @@ in
   // agentsSocket.options
   // gates.options
   // pace.options
-  // tells.options;
+  // tells.options
+  // packs.options;
 
   config = lib.mkMerge [
     { inherit (eases) warnings; }
@@ -798,9 +825,14 @@ in
         }
         {
           # The node reads desks from the table the sources are said in,
-          # and feeds one only what GitHub's receptor keeps.
-          assertion = cfg.desks != [ ] -> lib.elem "github" cfg.stimuli;
-          message = "jitsusama.mycelium.desks names a desk, which is fed only reviews GitHub's receptor reads: name github in jitsusama.mycelium.stimuli too.";
+          # and feeds one only what the receptor that says its authors
+          # keeps: GitHub's a login, the reviews receptor's an address.
+          assertion = namesBy (author: !isAddress author) -> lib.elem "github" cfg.stimuli;
+          message = "jitsusama.mycelium.desks names a desk by a login, which is fed only reviews GitHub's receptor reads: name github in jitsusama.mycelium.stimuli too.";
+        }
+        {
+          assertion = namesBy isAddress -> lib.elem "reviews" cfg.stimuli;
+          message = "jitsusama.mycelium.desks names a desk by an address, which is fed only what the reviews receptor reads: name reviews in jitsusama.mycelium.stimuli too.";
         }
         {
           assertion = linking -> cfg.realm != null;
@@ -884,6 +916,14 @@ in
         {
           assertion = !tells.untold;
           message = "jitsusama.mycelium.tellsPaid names groups on a machine that tells nothing: it is told on Linux, in a realm.";
+        }
+        {
+          assertion = !packs.unheeded;
+          message = "jitsusama.mycelium.packs is set on a machine that runs no pack loop: it runs on Linux, in a realm.";
+        }
+        {
+          assertion = !packs.shared;
+          message = "jitsusama.mycelium.alsoJoins names a realm pack beside the pack loop, whose node would keep its state in the folder the loop keeps its file in.";
         }
         {
           assertion = !(cfg.alsoJoins ? balance);
@@ -1005,6 +1045,24 @@ in
         Unit.Description = "Tells what the ${cfg.realm} realm's paid machines carried, each hour";
         Timer.OnCalendar = "hourly";
         Install.WantedBy = [ "timers.target" ];
+      };
+    })
+    # Each minute the loop decides again which machine, if any, new work
+    # is kept off (packs.nix), and prints what it decided and why, which
+    # the journal keeps. It ends where its folder isn't its account's
+    # alone to write, or no node answers yet, and is started again as
+    # the balance is.
+    (lib.mkIf (isLinux && packs.start != null) {
+      systemd.user.services.${packs.unit} = {
+        Unit.Description = "Keeps new work off the machine the ${cfg.realm} realm would empty first";
+        Service = {
+          ExecStartPre = lib.escapeShellArgs packs.folderMade;
+          ExecStart = lib.escapeShellArgs packs.start;
+          Restart = "always";
+          RestartSec = "30s";
+          Slice = "agents.slice";
+        };
+        Install.WantedBy = [ "default.target" ];
       };
     })
     (lib.mkIf (isDarwin && serving) {

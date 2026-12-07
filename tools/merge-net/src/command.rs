@@ -26,22 +26,19 @@ pub enum Asked {
     },
     /// Say whether the change runs VM tests before it merges.
     Needs { base: String },
-    /// Say whether a commit may merge, with `wait` waiting out a hold for
-    /// an earlier gate's turn, or a kit reader's, rather than ending on it.
-    Ready { commit: String, wait: bool },
+    /// Say whether a commit may merge.
+    Ready { commit: String },
     /// Say where the net is.
     Status,
     /// Run changed-checks again at a commit, as `ready` starts it.
     RunAgain { commit: String },
-    /// Merge the changes waiting on the train, as `ready` starts it.
-    Ride,
 }
 
 /// merge-net's help, with each subcommand's under it.
 pub fn help() -> Help {
     Help::new(
         "merge-net",
-        "the net under main: runs the checks each merge moved, and reverts one that breaks",
+        "the net under main: runs the checks each merge moved, and says one that breaks",
     )
     .example(
         "merge-net needs",
@@ -61,7 +58,6 @@ pub fn help() -> Help {
     .subcommand(ready())
     .subcommand(status())
     .subcommand(run_again())
-    .subcommand(ride())
 }
 
 fn watch() -> Help {
@@ -80,7 +76,7 @@ fn watch() -> Help {
     )
     .option(
         "--branch NAME",
-        "follows NAME rather than main, landing reverts there",
+        "follows NAME rather than main, listing tests there",
     )
     .option("--once", "runs one round and ends")
     .option(
@@ -116,15 +112,7 @@ fn ready() -> Help {
         "merge-net ready $(git rev-parse HEAD)",
         "asked before the head merges",
     )
-    .example(
-        "merge-net ready --wait $(git rev-parse HEAD)",
-        "waits out its turn behind an earlier change, then says",
-    )
     .argument("COMMIT", "the head about to merge")
-    .option(
-        "--wait",
-        "waits out a hold for its turn, asking again every 30 s",
-    )
     .exit(
         Exit::Failed,
         "it may not merge yet; stderr says what to run",
@@ -149,18 +137,6 @@ fn run_again() -> Help {
     .exit(Exit::Failed, "changed-checks failed at COMMIT")
 }
 
-fn ride() -> Help {
-    Help::new(
-        "ride",
-        "merges the changes waiting on the train to main on one run, as ready starts it",
-    )
-    .example(
-        "merge-net ride",
-        "what ready starts when main moved beside a pass",
-    )
-    .exit(Exit::Failed, "its checkout couldn't be made or moved")
-}
-
 /// What the words, past the kit's own flags, ask it to do.
 ///
 /// # Errors
@@ -170,7 +146,7 @@ fn ride() -> Help {
 pub fn asked(words: &[String]) -> Result<Asked, Failure> {
     let Some((first, rest)) = words.split_first() else {
         return Err(Failure::new(Exit::Usage, "merge-net needs a subcommand")
-            .because("watch, needs, ready, status, run-again or ride")
+            .because("watch, needs, ready, status or run-again")
             .try_this("merge-net --help"));
     };
     let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
@@ -186,24 +162,13 @@ pub fn asked(words: &[String]) -> Result<Asked, Failure> {
             ["--base"] => Err(short_of("--base needs a ref", "needs")),
             [word, ..] => Err(unknown(word, &["--base"], "needs")),
         },
-        // The merge gate asks without --wait, since its own clock and its
-        // read of main's tip, which a merge it waited on moves, would
-        // refuse a gate that waited.
-        "ready" => {
-            let wait = rest.contains(&"--wait");
-            let rest: Vec<&str> = rest.into_iter().filter(|word| *word != "--wait").collect();
-            commit(&rest, "ready").map(|commit| Asked::Ready { commit, wait })
-        }
+        "ready" => commit(&rest, "ready").map(|commit| Asked::Ready { commit }),
         "run-again" => commit(&rest, "run-again").map(|commit| Asked::RunAgain { commit }),
         // The kit refuses a word a subcommand with no arguments doesn't
         // take, so only a flag reaches here.
         "status" => match rest.as_slice() {
             [] => Ok(Asked::Status),
             [word, ..] => Err(unknown(word, &SHARED, "status")),
-        },
-        "ride" => match rest.as_slice() {
-            [] => Ok(Asked::Ride),
-            [word, ..] => Err(unknown(word, &SHARED, "ride")),
         },
         // The kit refuses a word no subcommand answers to before this.
         other => {
@@ -301,13 +266,8 @@ mod tests {
         );
         assert!(
             matches!(asking(&["ready", "abc123"]),
-                Asked::Ready { commit, wait: false } if commit == "abc123"),
-            "ready COMMIT didn't judge COMMIT, ending on a hold"
-        );
-        assert!(
-            matches!(asking(&["ready", "--wait", "abc123"]),
-                Asked::Ready { commit, wait: true } if commit == "abc123"),
-            "ready --wait COMMIT didn't judge COMMIT, waiting out a hold"
+                Asked::Ready { commit } if commit == "abc123"),
+            "ready COMMIT didn't judge COMMIT"
         );
         assert!(
             matches!(asking(&["run-again", "c1"]), Asked::RunAgain { commit } if commit == "c1"),
@@ -316,10 +276,6 @@ mod tests {
         assert!(
             matches!(asking(&["status"]), Asked::Status),
             "status wasn't taken"
-        );
-        assert!(
-            matches!(asking(&["ride"]), Asked::Ride),
-            "ride, as ready starts the train, wasn't taken"
         );
     }
 }

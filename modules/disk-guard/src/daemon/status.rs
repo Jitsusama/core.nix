@@ -8,6 +8,7 @@ use crate::journal::Line;
 use crate::pass::{Disk, Goal, Learned, Outcome, Reclaimer, pass};
 use crate::plan::Candidate;
 use crate::state;
+use crate::state::paths::shown;
 use crate::units::{Size, float, whole};
 use serde::Serialize;
 use std::cell::Cell;
@@ -59,6 +60,7 @@ pub struct Status {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failed: Option<LastPass>,
     /// The writers frozen now, for the desktop to offer to thaw.
+    #[serde(serialize_with = "crate::writers::told")]
     pub frozen: Vec<crate::writers::Frozen>,
     /// Who wrote most of the last minute's writes, while a disk is below
     /// healthy and one process did.
@@ -91,21 +93,18 @@ pub struct ClearedStatus {
     /// When, in wall seconds.
     pub at: f64,
     pub kind: String,
-    #[serde(serialize_with = "lossy")]
+    // Serde's own refuses a path that isn't UTF-8, so a trashed folder
+    // named in another encoding would keep the status file unwritten
+    // until twenty more things were cleared.
+    #[serde(serialize_with = "shown")]
     pub path: PathBuf,
     pub bytes: u64,
     pub says: String,
 }
 
-/// A path as text, with U+FFFD where it isn't UTF-8. Serde's own refuses
-/// such a path, so a trashed folder named in another encoding would keep
-/// the status file unwritten until twenty more things were cleared.
-fn lossy<S: serde::Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&path.to_string_lossy())
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct FilesystemStatus {
+    #[serde(serialize_with = "shown")]
     pub path: PathBuf,
     pub band: Band,
     pub free: u64,
@@ -238,6 +237,7 @@ pub struct Preview {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Passing {
     pub since: f64,
+    #[serde(serialize_with = "shown")]
     pub path: PathBuf,
     pub band: Band,
     pub why: String,
@@ -246,6 +246,7 @@ pub struct Passing {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct LastPass {
     pub at: f64,
+    #[serde(serialize_with = "shown")]
     pub path: PathBuf,
     pub band: Band,
     pub end: String,

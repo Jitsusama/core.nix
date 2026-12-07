@@ -9,9 +9,12 @@
 //! whose review is asked of him and Slack's the changes a message
 //! waiting on him links to, each `{"repo", "number", "reason":
 //! "review-asked", "since"}`, GitHub's with a `by` where its receptor
-//! said the author; calls' keeps the calls a summary is written of,
-//! each `{"event", "reason": "summary-written", "since"}`. Never a
-//! title, so a row is worded from these alone.
+//! said the author; the reviews receptor keeps the changes whose review
+//! is asked of him on another host, each as GitHub's, its `by` the
+//! address that host gives its author; calls' keeps the calls a summary
+//! is written of, each
+//! `{"event", "reason": "summary-written", "since"}`. Never a title,
+//! so a row is worded from these alone.
 //!
 //! A file is read as the node reads it: never through a link, a plain
 //! file only, of at most [`LARGEST_FILE`] bytes and [`MOST_ITEMS`]
@@ -23,10 +26,20 @@
 //! node's alone.
 //!
 //! A record is `caught:<source>:<repo>#<number>`, or
-//! `caught:calls:<event>`: `source`; `item`, a `review`, a `slack-link`
-//! or a `call`; `repo` and `number`, or `event`; `reason` and `since`
-//! as the file says them; `order`, its place with the newest first; and
-//! `cell`, the cell the node fed it to, null until the node says.
+//! `caught:calls:<event>`: `source`; `item`, a `review`, a `slack-link`,
+//! a `call`, or a `review-elsewhere` for the reviews receptor's, a word
+//! of its own so a reader from before that receptor takes its record
+//! for nothing and never for GitHub's; `repo` and `number`, or `event`;
+//! `reason` and `since` as the file says them; `order`, its place with
+//! the newest first; and `cell`, the cell the node fed it to, null
+//! until the node says.
+//!
+//! An item never says a host, so where a change of the reviews
+//! receptor's opens is this machine's to say ([`place`]): its record
+//! holds it as `at`, and holds none where the machine said none, so
+//! nothing opens it at a page that isn't its own. The same owner, name
+//! and number in GitHub's file and the reviews receptor's are two
+//! changes, each under its own source's key.
 //!
 //! The folder is heard, never read on a clock: a file renamed into
 //! place wakes a reading, and so does the folder made, gone or made
@@ -75,11 +88,12 @@ pub enum Source {
     Github,
     Slack,
     Calls,
+    Reviews,
 }
 
 impl Source {
     /// Every source that keeps items, in the order their files are read.
-    const ALL: [Self; 3] = [Self::Github, Self::Slack, Self::Calls];
+    const ALL: [Self; 4] = [Self::Github, Self::Slack, Self::Calls, Self::Reviews];
 
     /// Its name, as its file's and its record's say it.
     fn name(self) -> &'static str {
@@ -87,6 +101,17 @@ impl Source {
             Self::Github => "github",
             Self::Slack => "slack",
             Self::Calls => "calls",
+            Self::Reviews => "reviews",
+        }
+    }
+
+    /// Its name as what owns its items, in a failing's words.
+    fn whose(self) -> &'static str {
+        match self {
+            Self::Github => "github's",
+            Self::Slack => "slack's",
+            Self::Calls => "calls'",
+            Self::Reviews => "reviews'",
         }
     }
 
@@ -94,6 +119,7 @@ impl Source {
     fn item(self) -> &'static str {
         match self {
             Self::Github => "review",
+            Self::Reviews => "review-elsewhere",
             Self::Slack => "slack-link",
             Self::Calls => "call",
         }
@@ -102,7 +128,7 @@ impl Source {
     /// The one reason its items are kept for.
     fn reason(self) -> &'static str {
         match self {
-            Self::Github | Self::Slack => "review-asked",
+            Self::Github | Self::Slack | Self::Reviews => "review-asked",
             Self::Calls => "summary-written",
         }
     }
@@ -156,7 +182,8 @@ struct WrittenChange {
     number: u64,
     reason: String,
     since: String,
-    /// Its author's login, which is the node's alone and never kept here.
+    /// Its author, a login of GitHub's or another host's address, which
+    /// is the node's alone and never kept here.
     #[serde(default, rename = "by")]
     _by: Option<String>,
 }
@@ -169,11 +196,18 @@ struct WrittenEvent {
     since: String,
 }
 
+/// The longest an owner's or a repository's name may be.
+const LONGEST_NAME: usize = 100;
+
 /// Whether `repo` is `owner/name`, each of letters, digits, `-`, `_`
-/// and `.`, as the node holds a change's repository.
+/// and `.`, at most [`LONGEST_NAME`] of them and not dots alone, as the
+/// node holds a change's repository: so neither half climbs out of a
+/// change's own page, wherever that page is.
 fn is_repo(repo: &str) -> bool {
     let part = |part: &str| {
         !part.is_empty()
+            && part.len() <= LONGEST_NAME
+            && part.chars().any(|c| c != '.')
             && part
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
@@ -186,7 +220,7 @@ fn is_repo(repo: &str) -> bool {
 /// isn't, in words that say nothing it wrote.
 fn item_of(source: Source, written: WrittenItem) -> Result<Item, &'static str> {
     let (named, reason, since) = match (source, written) {
-        (Source::Github | Source::Slack, WrittenItem::Change(change)) => {
+        (Source::Github | Source::Slack | Source::Reviews, WrittenItem::Change(change)) => {
             if !is_repo(&change.repo) || change.number == 0 {
                 return Err("it names a change that isn't owner/name and a number");
             }
@@ -262,11 +296,34 @@ fn fresh(item: &Item, now: Timestamp) -> bool {
     (0..KEPT_FOR_DAYS * 86_400).contains(&age)
 }
 
+/// The longest a host's name may be.
+const LONGEST_HOST: usize = 253;
+
+/// `said` as a place changes open at, where it is one: `https://` and
+/// a host's name of lowercase letters, digits, dots and dashes, opening
+/// and closing with a letter or a digit, and nothing after it. So it
+/// holds no login, port, path or query, and a change's owner, name and
+/// number are all that follow it.
+pub fn place(said: &str) -> Option<String> {
+    let host = said.strip_prefix("https://")?;
+    let edge = |c: Option<char>| c.is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    let named = host.len() <= LONGEST_HOST
+        && edge(host.chars().next())
+        && edge(host.chars().last())
+        && host
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-'));
+    named.then(|| said.to_owned())
+}
+
 /// What the receptors keep, as last read, and how reading it stands.
 #[derive(Debug)]
 pub struct Caught {
     kept: BTreeMap<Source, Vec<Item>>,
     standing: Value,
+    /// Where a change of the reviews receptor's opens, as this machine
+    /// says, or none where it says none.
+    reviews_at: Option<String>,
     /// Whether the folder can't be watched now, as [`follow`] says, so
     /// nothing landing in it is heard while it lasts.
     deaf: Arc<AtomicBool>,
@@ -277,12 +334,21 @@ impl Default for Caught {
         Self {
             kept: BTreeMap::new(),
             standing: json!({"state": "absent"}),
+            reviews_at: None,
             deaf: Arc::new(AtomicBool::new(false)),
         }
     }
 }
 
 impl Caught {
+    /// The same, each change of the reviews receptor's told as opening
+    /// at `place`, one [`place`] gave.
+    #[must_use]
+    pub fn opening_reviews_at(mut self, place: Option<String>) -> Self {
+        self.reviews_at = place;
+        self
+    }
+
     /// Reads each source's file in the receptors' `folder` again. A
     /// folder not there keeps nothing; one that is no folder, a link
     /// among them, and a file unsound, keep what was last read and say
@@ -306,7 +372,7 @@ impl Caught {
                 Ok(items) => {
                     self.kept.insert(source, items);
                 }
-                Err(why) => unsound.push(format!("{}'s items aren't read: {why}", source.name())),
+                Err(why) => unsound.push(format!("{} items aren't read: {why}", source.whose())),
             }
         }
         if self.deaf.load(Ordering::Relaxed) {
@@ -356,6 +422,9 @@ impl Caught {
                     "reason": source.reason(), "since": item.since, "order": order,
                     "cell": null,
                 });
+                if let (Source::Reviews, Some(place)) = (source, &self.reviews_at) {
+                    record["at"] = json!(place);
+                }
                 let named = match &item.named {
                     Named::Change(repo, number) => {
                         record["repo"] = json!(repo);
@@ -492,256 +561,4 @@ pub fn follow(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn at(time: &str) -> Timestamp {
-        time.parse().expect("a time")
-    }
-
-    /// The receptors' folder holding `text` as `source`'s file.
-    fn holding(source: Source, text: &str) -> tempfile::TempDir {
-        let folder = tempfile::tempdir().expect("a folder");
-        fs::write(source.file(folder.path()), text).expect("written");
-        folder
-    }
-
-    const NOW: &str = "2026-12-06T21:00:00Z";
-
-    fn github(items: &str) -> String {
-        format!(r#"{{"source": "github", "realm": "home", "items": [{items}]}}"#)
-    }
-
-    const TERN: &str = r#"{"repo": "jsama/tern", "number": 12, "reason": "review-asked",
-        "since": "2026-12-06T20:00:00Z"}"#;
-
-    #[test]
-    fn a_change_kept_is_a_record_worded_from_what_its_file_says_and_no_author() {
-        let folder = holding(
-            Source::Github,
-            &github(
-                r#"{"repo": "jsama/tern", "number": 12, "reason": "review-asked",
-                    "since": "2026-12-06T20:00:00Z", "by": "osprey-dev"}"#,
-            ),
-        );
-        let mut caught = Caught::default();
-        caught.read(folder.path());
-        assert_eq!(
-            caught.records(at(NOW)),
-            [json!({
-                "key": "caught:github:jsama/tern#12", "kind": "caught", "source": "github",
-                "item": "review", "repo": "jsama/tern", "number": 12,
-                "reason": "review-asked", "since": "2026-12-06T20:00:00Z", "order": 0,
-                "cell": null,
-            })],
-            "a change is told by its repository and number, and never by its author"
-        );
-        assert_eq!(caught.standing(), json!({"state": "answering"}));
-    }
-
-    #[test]
-    fn each_source_is_told_in_its_own_word_the_newest_first() {
-        let folder = holding(Source::Github, &github(TERN));
-        fs::write(
-            Source::Slack.file(folder.path()),
-            r#"{"source": "slack", "realm": "home", "items": [{"repo": "jsama/skiff",
-                "number": 3, "reason": "review-asked", "since": "2026-12-06T20:30:00Z"}]}"#,
-        )
-        .expect("written");
-        fs::write(
-            Source::Calls.file(folder.path()),
-            r#"{"source": "calls", "realm": "home", "items": [{"event": "evt-7f3a",
-                "reason": "summary-written", "since": "2026-12-06T19:30:00Z"}]}"#,
-        )
-        .expect("written");
-        let mut caught = Caught::default();
-        caught.read(folder.path());
-        let records = caught.records(at(NOW));
-        let told: Vec<_> = records
-            .iter()
-            .map(|record| {
-                (
-                    record["key"].as_str().expect("a key"),
-                    record["item"].as_str().expect("an item"),
-                    record["order"].as_u64().expect("an order"),
-                )
-            })
-            .collect();
-        assert_eq!(
-            told,
-            [
-                ("caught:slack:jsama/skiff#3", "slack-link", 0),
-                ("caught:github:jsama/tern#12", "review", 1),
-                ("caught:calls:evt-7f3a", "call", 2),
-            ]
-        );
-        assert_eq!(
-            (&records[2]["event"], &records[2]["reason"]),
-            (&json!("evt-7f3a"), &json!("summary-written")),
-            "a call is told by its event: {}",
-            records[2]
-        );
-    }
-
-    #[test]
-    fn an_item_thirty_days_old_or_ahead_of_the_clock_is_left_out() {
-        let folder = holding(
-            Source::Github,
-            &github(&format!(
-                r#"{TERN},
-                {{"repo": "jsama/tern", "number": 13, "reason": "review-asked",
-                    "since": "2026-11-06T21:00:00Z"}},
-                {{"repo": "jsama/tern", "number": 14, "reason": "review-asked",
-                    "since": "2026-11-06T21:00:01Z"}},
-                {{"repo": "jsama/tern", "number": 15, "reason": "review-asked",
-                    "since": "2026-12-06T21:00:01Z"}}"#
-            )),
-        );
-        let mut caught = Caught::default();
-        caught.read(folder.path());
-        let numbers: Vec<_> = caught
-            .records(at(NOW))
-            .iter()
-            .map(|record| record["number"].as_u64().expect("a number"))
-            .collect();
-        assert_eq!(
-            numbers,
-            [12, 14],
-            "one first read thirty whole days ago, or after now, isn't kept"
-        );
-    }
-
-    #[test]
-    fn a_file_out_of_shape_keeps_what_was_last_read_and_says_it_is_failing() {
-        let many = vec![TERN; MOST_ITEMS + 1].join(",");
-        let large = format!("{}{}", github(TERN), " ".repeat(64 * 1024));
-        for (text, why) in [
-            ("{", "it isn't shaped as an items file is"),
-            (
-                &github(&format!(r#"{TERN}, {{"loud": 1}}"#)),
-                "it isn't shaped as an items file is",
-            ),
-            (
-                r#"{"source": "github", "realm": "home", "items": [], "loud": 1}"#,
-                "it isn't shaped as an items file is",
-            ),
-            (
-                r#"{"source": "slack", "realm": "home", "items": []}"#,
-                "it says it is another source's",
-            ),
-            (&github(&many), "it keeps more items than a file may"),
-            (&large, "it is larger than an items file may be"),
-            (
-                &github(
-                    r#"{"event": "evt-7f3a", "reason": "summary-written",
-                        "since": "2026-12-06T19:30:00Z"}"#,
-                ),
-                "it holds an item its source doesn't keep",
-            ),
-            (
-                &github(
-                    r#"{"repo": "jsama/tern", "number": 12, "reason": "summary-written",
-                        "since": "2026-12-06T20:00:00Z"}"#,
-                ),
-                "it holds an item kept for a reason its source doesn't keep one for",
-            ),
-            (
-                &github(
-                    r#"{"repo": "jsama/tern", "number": 12, "reason": "review-asked",
-                        "since": "yesterday"}"#,
-                ),
-                "it holds an item first read at what is no time",
-            ),
-            (
-                &github(
-                    r#"{"repo": "tern", "number": 12, "reason": "review-asked",
-                        "since": "2026-12-06T20:00:00Z"}"#,
-                ),
-                "it names a change that isn't owner/name and a number",
-            ),
-            (
-                &github(
-                    r#"{"repo": "jsama/tern?x", "number": 12, "reason": "review-asked",
-                        "since": "2026-12-06T20:00:00Z"}"#,
-                ),
-                "it names a change that isn't owner/name and a number",
-            ),
-            (
-                &github(
-                    r#"{"repo": "jsama/tern", "number": 0, "reason": "review-asked",
-                        "since": "2026-12-06T20:00:00Z"}"#,
-                ),
-                "it names a change that isn't owner/name and a number",
-            ),
-        ] {
-            let folder = holding(Source::Github, &github(TERN));
-            let mut caught = Caught::default();
-            caught.read(folder.path());
-            fs::write(Source::Github.file(folder.path()), text).expect("written");
-            caught.read(folder.path());
-            assert_eq!(
-                caught.records(at(NOW)).len(),
-                1,
-                "what was last read is kept past a file unsound, since {why}"
-            );
-            assert_eq!(
-                caught.standing(),
-                json!({"state": "failing",
-                    "reason": format!("github's items aren't read: {why}")}),
-                "an unsound file is said, in words that say nothing it holds"
-            );
-        }
-    }
-
-    #[test]
-    fn a_file_that_is_a_link_or_no_plain_file_is_never_read() {
-        let folder = holding(Source::Slack, &github(TERN));
-        std::os::unix::fs::symlink(
-            Source::Slack.file(folder.path()),
-            Source::Github.file(folder.path()),
-        )
-        .expect("a link");
-        fs::create_dir(Source::Calls.file(folder.path())).expect("a folder");
-        let mut caught = Caught::default();
-        caught.read(folder.path());
-        assert_eq!(caught.records(at(NOW)), [] as [Value; 0]);
-        assert_eq!(caught.standing()["state"], "failing", "{caught:?}");
-    }
-
-    #[test]
-    fn a_folder_not_there_keeps_nothing_and_one_that_is_a_link_keeps_what_was_read() {
-        let folder = holding(Source::Github, &github(TERN));
-        let mut caught = Caught::default();
-        caught.read(&folder.path().join("receptors"));
-        assert_eq!(caught.standing(), json!({"state": "absent"}));
-        caught.read(folder.path());
-        assert_eq!(caught.records(at(NOW)).len(), 1, "read");
-        let link = folder.path().join("link");
-        std::os::unix::fs::symlink(folder.path(), &link).expect("a link");
-        caught.read(&link);
-        assert_eq!(caught.records(at(NOW)).len(), 1, "kept past a link");
-        assert_eq!(caught.standing()["state"], "failing");
-        caught.read(&folder.path().join("receptors"));
-        assert_eq!(
-            caught.records(at(NOW)),
-            [] as [Value; 0],
-            "a folder gone keeps nothing"
-        );
-    }
-
-    #[test]
-    fn a_say_naming_none_and_a_file_gone_each_keep_nothing() {
-        let folder = holding(Source::Github, &github(TERN));
-        let mut caught = Caught::default();
-        caught.read(folder.path());
-        fs::write(Source::Github.file(folder.path()), github("")).expect("written");
-        caught.read(folder.path());
-        assert_eq!(caught.records(at(NOW)), [] as [Value; 0], "named none");
-        fs::write(Source::Github.file(folder.path()), github(TERN)).expect("written");
-        caught.read(folder.path());
-        fs::remove_file(Source::Github.file(folder.path())).expect("removed");
-        caught.read(folder.path());
-        assert_eq!(caught.records(at(NOW)), [] as [Value; 0], "its file gone");
-        assert_eq!(caught.standing(), json!({"state": "answering"}));
-    }
-}
+mod tests;

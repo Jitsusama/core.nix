@@ -35,6 +35,24 @@ fn with(text: &str, from: &str, to: &str) -> String {
     text.replacen(from, to, 1)
 }
 
+/// A producer says whether its command leaves its folder's files alone,
+/// which no keep then holds off; one that doesn't say takes what it
+/// likes there, and podman's prunes always do.
+#[test]
+fn a_producer_says_whether_its_command_leaves_its_folders_files() {
+    let said = with(USER, r#""from": "healthy""#, r#""leaves_files": true"#);
+    let (said, unsaid) = (Config::parse(&said).unwrap(), Config::parse(USER).unwrap());
+    assert_eq!(
+        (
+            said.leaves_files("gc"),
+            unsaid.leaves_files("gc"),
+            said.leaves_files("podman")
+        ),
+        (true, false, false),
+        "a producer's leaves_files wasn't read as said, or as unsaid when left out"
+    );
+}
+
 #[test]
 fn a_user_config_is_read() {
     let config = Config::parse(USER).unwrap();

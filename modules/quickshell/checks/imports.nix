@@ -108,10 +108,15 @@
   "SpendWatch.qml" = [ "SpendWatch.js" ];
   "StatusLine.qml" = [ "Bands.js" ];
   "TalkLine.js" = [
+    "TalkHeld.js"
     "TalkNotes.js"
     "Told.js"
   ];
-  "TalkThread.js" = [ "TalkLine.js" ];
+  "TalkThread.js" = [
+    "TalkHeld.js"
+    "TalkLine.js"
+  ];
+  "TalkThread.qml" = [ "TalkThread.js" ];
   "Taken.qml" = [ "Fuzzy.js" ];
   "Trials.qml" = [
     "launcher/DrawerSaid.js"

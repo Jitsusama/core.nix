@@ -29,7 +29,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use crate::train::manager::{Door, Failed, Manager};
+use crate::manager::{Door, Failed, Manager};
 
 /// What `ready` does for a change that must run again.
 #[derive(Debug, PartialEq, Eq)]
@@ -131,8 +131,8 @@ pub fn failed(words: &str) -> bool {
         .is_some_and(|line| line.starts_with(FAILED))
 }
 
-/// The gate a change runs by hand, which the run again and the train's
-/// candidate are, asking to wait for its turn on a machine that builds
+/// The gate a change runs by hand, which the run again is, asking to
+/// wait for its turn on a machine that builds
 /// for itself: no session reads this gate's words to take it elsewhere,
 /// so nix-offload holds it in line, where a gate run by hand is turned
 /// away at once.
@@ -224,7 +224,9 @@ pub fn log(root: &Path, commit: &str) -> PathBuf {
 }
 
 /// What `ready` tells the asker, having done `done` for the change at
-/// `commit`, with its run's words in `log`.
+/// `commit`, with its run's words in `log`. A run started ends only what
+/// main's moves left stale, so its line promises nothing of what else
+/// may stand before the merge, which `ready` says beside it.
 #[must_use]
 pub fn said(done: &Rerun, commit: &str, log: &Path) -> Option<String> {
     let short = crate::state::short(commit);
@@ -233,8 +235,7 @@ pub fn said(done: &Rerun, commit: &str, log: &Path) -> Option<String> {
         Rerun::Start | Rerun::Restart => Some(format!(
             "merge-net started changed-checks at {short} in this tree itself, its words \
              going to {log}, so start no other run here and change nothing in this tree \
-             until it ends; it still runs, about 13 minutes, and merging again once it \
-             has passed needs nothing more"
+             until it ends; it still runs, about 13 minutes: merge again once it has passed"
         )),
         Rerun::Runs => Some(format!(
             "merge-net's own run of changed-checks at {short} still runs, its words going \
@@ -248,14 +249,35 @@ pub fn said(done: &Rerun, commit: &str, log: &Path) -> Option<String> {
     }
 }
 
+/// What `offer` did for a change.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Offered {
+    /// What the asker is told; nothing when the run is left to its
+    /// author.
+    pub said: Option<String>,
+    /// Whether this ask sent the change to run again: a run was started
+    /// for it, a start was sent that got no answer and may be taken
+    /// yet, or it was left to its author to run. A run found going, or
+    /// one that failed, was counted by the ask that started it, and a
+    /// manager silent at the first ask was sent no start.
+    pub sent: bool,
+}
+
 /// Start, or find, the run again for the change at `commit`, asked in the
-/// tree at `folder`, and say what was done; nothing when it's left to the
-/// author.
+/// tree at `folder`, and say what was done.
 #[must_use]
-pub fn offer(folder: &Path, commit: &str, gates: &[crate::turn::Gate]) -> Option<String> {
+pub fn offer(folder: &Path, commit: &str, gates: &[crate::going::Gate]) -> Offered {
     let root = crate::state::State::from_env().root;
-    let head = git_in(folder, &["rev-parse", "HEAD"])?;
-    let dirty = git_in(folder, &["status", "--porcelain", "--untracked-files=no"])?;
+    let read = git_in(folder, &["rev-parse", "HEAD"]).zip(git_in(
+        folder,
+        &["status", "--porcelain", "--untracked-files=no"],
+    ));
+    let Some((head, dirty)) = read else {
+        return Offered {
+            said: None,
+            sent: true,
+        };
+    };
     let asked = Asked {
         root: &root,
         folder,
@@ -275,13 +297,13 @@ struct Asked<'a> {
     root: &'a Path,
     folder: &'a Path,
     commit: &'a str,
-    gates: &'a [crate::turn::Gate],
+    gates: &'a [crate::going::Gate],
     head: &'a str,
     clean: bool,
 }
 
 /// As `offer`, of the manager `manager` reaches.
-fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
+fn offer_with(asked: &Asked, manager: &Manager) -> Offered {
     let Asked {
         root,
         folder,
@@ -301,7 +323,10 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
     // beside one that may well go. A door that refused is another
     // matter, as an asker no door reaches has always run its own.
     if let Err(Failed::Silent(said)) = &reached {
-        return Some(unheard(&unit, said));
+        return Offered {
+            said: Some(unheard(&unit, said)),
+            sent: false,
+        };
     }
     let (door, shown) = reached
         .as_ref()
@@ -319,7 +344,7 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
         .unwrap_or(0);
     let theirs = gates
         .iter()
-        .any(|gate| gate.folder == folder && gate.pid != main_pid && crate::turn::alive(gate));
+        .any(|gate| gate.folder == folder && gate.pid != main_pid && crate::going::alive(gate));
     let tree = Tree {
         asked: commit,
         head,
@@ -346,17 +371,25 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Option<String> {
         _ => Ok(()),
     };
     match begun {
-        Ok(()) => said(&done, commit, &log),
+        Ok(()) => Offered {
+            said: said(&done, commit, &log),
+            sent: matches!(done, Rerun::Start | Rerun::Restart | Rerun::Leave),
+        },
         Err(Failed::Refused(why)) => {
             // The asker is told only to run the change itself, so why
             // no run was started for it is said beside that.
             eprintln!("merge-net: {why}");
-            None
+            Offered {
+                said: None,
+                sent: true,
+            }
         }
-        // `begun` says a unit of its own still stopping as the
-        // refusal it gets. Were it ever given as itself, the asker
-        // starts no run beside it, as under a silence.
-        Err(Failed::Silent(said) | Failed::Stopping(said)) => Some(unheard(&unit, &said)),
+        // A start stopped at its bound may be taken yet, and the ask
+        // that then finds its run going keeps no line.
+        Err(Failed::Silent(said)) => Offered {
+            said: Some(unheard(&unit, &said)),
+            sent: true,
+        },
     }
 }
 
@@ -369,7 +402,7 @@ fn unheard(unit: &str, said: &str) -> String {
         "{}, so whether merge-net's own run of changed-checks goes in this tree, as {unit}, \
          isn't known ({said}): start no run here and change nothing in this tree; ask \
          merge-net ready again",
-        crate::train::manager::UNHEARD
+        crate::manager::UNHEARD
     )
 }
 
@@ -453,7 +486,7 @@ fn begun(manager: &Manager, door: &Door, done: &Rerun, run: &Run) -> Result<(), 
             Failed::Refused(format!(
                 "the user's manager took no start of {unit}, which reads {} after it, so no \
                  run again is started here",
-                crate::train::manager::said_on(state)
+                crate::manager::said_on(state)
             ))
         },
         |silent| Failed::Silent(format!("its start may yet be taken, as {silent}")),
@@ -663,8 +696,8 @@ mod tests {
         );
         // #8091's second round, F38 and F57: nix-offload read who waits
         // for a turn from `--lent-only`, which a fenced session's gate
-        // carries too. The train's gate and this one ask by a mark of
-        // their own, since no session reads their words to move them.
+        // carries too. This gate asks by a mark of its own, since no
+        // session reads its words to move it.
         let asks: Vec<(String, Option<String>)> = gate
             .get_envs()
             .map(|(name, value)| {
@@ -706,7 +739,7 @@ mod tests {
         );
     }
 
-    use crate::train::manager::stand_ins::{StandIns, nothing};
+    use crate::manager::stand_ins::{StandIns, nothing};
 
     /// A state folder of `name`'s own, empty.
     fn state(name: &str) -> PathBuf {
@@ -806,9 +839,129 @@ mod tests {
         };
         let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
         set(&stand_ins);
-        let said = stand_ins.with(nothing, |manager| offer_with(&asked, manager));
+        let said = stand_ins.with(nothing, |manager| offer_with(&asked, manager).said);
         let _ = std::fs::remove_dir_all(&root);
         (said, stand_ins)
+    }
+
+    /// Whether `offer_with` counts the change at c1 as sent to run
+    /// again, asked in a tree at c1 that is `clean` or not, by a fenced
+    /// asker whose manager and state folder `set` prepares.
+    fn sent(name: &str, clean: bool, set: impl FnOnce(&StandIns, &Path)) -> bool {
+        let root = state(name);
+        let asked = Asked {
+            root: &root,
+            folder: Path::new("/trees/a-tree"),
+            commit: "c1",
+            gates: &[],
+            head: "c1",
+            clean,
+        };
+        let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
+        set(&stand_ins, &root);
+        let offered = stand_ins.with(nothing, |manager| offer_with(&asked, manager));
+        let _ = std::fs::remove_dir_all(&root);
+        offered.sent
+    }
+
+    // `ready` keeps a line for a change sent to run again, which a day's
+    // count reads. It kept one at every ask, whatever was done: while
+    // the run it started went on, after that run failed, and where the
+    // manager said nothing, so nothing was known to run. A start that
+    // got no answer is counted, since it may be taken yet and the ask
+    // that finds it going keeps no line; the case of a manager that
+    // gave no answer holds that, and that a silent first ask isn't.
+    #[test]
+    fn a_change_is_sent_again_only_where_its_run_starts_or_is_left_to_its_author() {
+        assert!(
+            sent("sent-started", true, |_, _| {}),
+            "a change whose run was started wasn't counted as sent again"
+        );
+        assert!(
+            sent("sent-left", false, |_, _| {}),
+            "a change left to its author to run wasn't counted as sent again"
+        );
+        assert!(
+            sent("sent-refused", true, |stand_ins, _| stand_ins
+                .refuses_starts()),
+            "a change no start was taken for, left to its author, wasn't counted as sent again"
+        );
+        let another = format!("Description={AT}c0\nActiveState=active\nMainPID=7\n");
+        assert!(
+            sent("sent-restarted", true, |stand_ins, _| stand_ins
+                .shows(&another)),
+            "a change whose run was started over another commit's wasn't counted as sent again"
+        );
+        let going = format!("Description={AT}c1\nActiveState=active\nMainPID=7\n");
+        assert!(
+            !sent("sent-going", true, |stand_ins, _| stand_ins.shows(&going)),
+            "a change whose run was found going was counted as sent a second time"
+        );
+        assert!(
+            !sent("sent-failed", true, |_, root| {
+                let log = log(root, "c1");
+                std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+                std::fs::write(&log, ending("c1", Some(1))).unwrap();
+            }),
+            "a change whose own run failed, which nothing runs again, was counted as sent"
+        );
+    }
+
+    // A run started ends only what main's moves made stale. Needs not
+    // yet asked, a VM test it named or a draft still stand before the
+    // merge, and are said beside it, so the run's own line promises
+    // nothing of them: it said merging again "needs nothing more".
+    #[test]
+    fn a_run_started_promises_nothing_of_what_else_stands_before_the_merge() {
+        for done in [Rerun::Start, Rerun::Restart] {
+            let said = said(&done, "c1", Path::new("/logs/c1.log")).unwrap_or_default();
+            assert!(
+                said.ends_with("merge again once it has passed") && !said.contains("nothing more"),
+                "a run started was said to be all that stands before the merge: {said}"
+            );
+        }
+    }
+
+    // The one thing `ready` still reads of the gates going on the
+    // machine: a gate of its author's going in the asking tree leaves
+    // the run to its author, and one that ended, or goes in another
+    // tree, doesn't. Only Linux says a process's start in /proc, and
+    // the Mac's development shell builds merge-net too.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_gate_going_in_the_asking_tree_leaves_the_run_to_its_author() {
+        let here = std::process::id();
+        let began = crate::going::ticks(here).expect("this process has no stat");
+        let going = |folder: &str, ticks: u64| crate::going::Gate {
+            pid: here,
+            ticks,
+            folder: folder.into(),
+        };
+        for (name, gate, starts) in [
+            ("gate-here", going("/trees/a-tree", began), 0),
+            ("gate-ended", going("/trees/a-tree", began + 1), 1),
+            ("gate-elsewhere", going("/trees/another", began), 1),
+        ] {
+            let root = state(name);
+            let gates = [gate];
+            let asked = Asked {
+                root: &root,
+                folder: Path::new("/trees/a-tree"),
+                commit: "c1",
+                gates: &gates,
+                head: "c1",
+                clean: true,
+            };
+            let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
+            let offered = stand_ins.with(nothing, |manager| offer_with(&asked, manager));
+            let _ = std::fs::remove_dir_all(&root);
+            assert_eq!(
+                (offered.said.is_some(), stand_ins.heard().len()),
+                (starts == 1, starts),
+                "{name}: a run was started beside its author's gate, or left to an author \
+                 with none going in the tree"
+            );
+        }
     }
 
     // What `ready` does with the door, from the ask to the start: a
@@ -904,10 +1057,7 @@ mod tests {
     /// manager is stopped after three seconds: long enough for one
     /// that answers to answer on a loaded builder, and shorter than
     /// the five a slow one takes.
-    fn offered_within_a_bound(
-        name: &str,
-        set: impl FnOnce(&StandIns),
-    ) -> (Option<String>, StandIns) {
+    fn offered_within_a_bound(name: &str, set: impl FnOnce(&StandIns)) -> (Offered, StandIns) {
         let root = state(name);
         let asked = Asked {
             root: &root,
@@ -920,9 +1070,9 @@ mod tests {
         let stand_ins = StandIns::new(&format!("rerun-{name}"), "plain");
         set(&stand_ins);
         let bound = ["timeout", "-k", "1", "3"];
-        let said = stand_ins.within(&bound, nothing, |manager| offer_with(&asked, manager));
+        let offered = stand_ins.within(&bound, nothing, |manager| offer_with(&asked, manager));
         let _ = std::fs::remove_dir_all(&root);
-        (said, stand_ins)
+        (offered, stand_ins)
     }
 
     /// Whether `said` tells the asker to start no run and ask again.
@@ -943,7 +1093,12 @@ mod tests {
     // at its bound may be taken yet.
     #[test]
     fn an_asker_whose_manager_gave_no_answer_is_told_to_start_no_run_and_ask_again() {
-        let (said, stand_ins) = offered_within_a_bound("silent", StandIns::answers_slowly);
+        let (offered, stand_ins) = offered_within_a_bound("silent", StandIns::answers_slowly);
+        assert!(
+            !offered.sent,
+            "a change whose manager said nothing, and was sent no start, was counted as sent"
+        );
+        let said = offered.said;
         assert!(
             told_to_ask_again(said.as_deref()),
             "an asker whose manager gave no answer wasn't told to ask again: {said:?}"
@@ -953,7 +1108,12 @@ mod tests {
             (1, 0),
             "a manager that gave no answer was asked again, or a run started through it"
         );
-        let (said, stand_ins) = offered_within_a_bound("start-silent", StandIns::starts_slowly);
+        let (offered, stand_ins) = offered_within_a_bound("start-silent", StandIns::starts_slowly);
+        assert!(
+            offered.sent,
+            "a change whose start got no answer, and may be taken yet, wasn't counted as sent"
+        );
+        let said = offered.said;
         assert!(
             told_to_ask_again(said.as_deref()),
             "an asker whose start got no answer was told to run the change itself: {said:?}"
@@ -963,7 +1123,7 @@ mod tests {
             2,
             "the start wasn't tried once more"
         );
-        let (said, _) = offered_within_a_bound("ask-silent", |stand_ins| {
+        let (Offered { said, .. }, _) = offered_within_a_bound("ask-silent", |stand_ins| {
             stand_ins.refuses_starts();
             stand_ins.answers_slowly_once_tried();
         });
@@ -988,7 +1148,7 @@ mod tests {
             clean: true,
         };
         let stand_ins = StandIns::new("rerun-refused-by-all", "neither");
-        let said = stand_ins.with(nothing, |manager| offer_with(&asked, manager));
+        let said = stand_ins.with(nothing, |manager| offer_with(&asked, manager).said);
         assert_eq!(
             (said, stand_ins.heard().len()),
             (None, 0),
@@ -1024,7 +1184,7 @@ mod tests {
             user: Some("1001".to_owned()),
             named: nothing,
         };
-        let said = offer_with(&asked, &may_not);
+        let said = offer_with(&asked, &may_not).said;
         std::fs::remove_file(&found).unwrap();
         assert_eq!(
             said, None,
@@ -1033,7 +1193,7 @@ mod tests {
         let stand_ins = StandIns::new("rerun-no-memory", "plain");
         let script = "echo 'timeout: Cannot allocate memory' >&2; exit 126";
         let bound = ["/bin/sh", "-c", script, "timeout"];
-        let said = stand_ins.within(&bound, nothing, |manager| offer_with(&asked, manager));
+        let said = stand_ins.within(&bound, nothing, |manager| offer_with(&asked, manager).said);
         let its_words = "ended 126, its program never run: timeout: Cannot allocate memory)";
         assert!(
             told_to_ask_again(said.as_deref())

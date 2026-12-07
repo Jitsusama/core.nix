@@ -60,8 +60,7 @@ pub fn judged(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Resul
 }
 
 /// [`judged`], reading the earlier runs from the `recent` commits that
-/// have a record and from what `record` says of each, as the train adds
-/// the reds it excused to nix-offload's passes.
+/// have a record and from what `record` says of each.
 pub fn judged_among(
     commit: &str,
     main: &str,
@@ -230,7 +229,7 @@ mod tests {
         assert!(
             judged_too(
                 Vec::new(),
-                &owned(&["tools/merge-net/src/kit.rs"]),
+                &owned(&["tools/merge-net/src/rerun.rs"]),
                 &owned(&[list])
             )
             .is_empty(),

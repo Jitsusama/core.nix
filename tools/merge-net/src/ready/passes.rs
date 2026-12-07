@@ -306,9 +306,100 @@ pub fn ungated(root: &Path, commit: &str) -> String {
     )
 }
 
+/// What `ready` says of `commit`, behind origin's main at `main`, which
+/// since moved `shared` of its files unseen by its run at `checked`. A
+/// run again at a head behind main would check it against the same old
+/// base, so its writer takes main in first: on the head that makes,
+/// `ready` starts the run again itself, which builds only what main
+/// moved, and a pass of a VM test kept at this head speaks for none at
+/// that one. Nothing else takes it there: until 7 December such a head
+/// boarded a merge train as it stood, and each waited on every other
+/// aboard. No answer is kept here, since the head that takes main in
+/// keeps the one line its change counts (`answers.rs`).
+pub fn behind(commit: &str, main: &str, checked: &str, shared: &[String]) -> String {
+    format!(
+        "the same change passed at {}, but origin's main, {}, has since moved {}, which its \
+         run didn't see; take origin/main in at {}, by a merge or a rebase, push, and ask \
+         merge-net ready of that head, which runs changed-checks again there for what main \
+         moved; a VM test merge-net needs names passes only at the head merged, so each \
+         runs at that head too",
+        short(checked),
+        short(main),
+        shared.join(", "),
+        short(commit)
+    )
+}
+
+/// Says the change at `head` is ready, as `ready` words it, with what is
+/// left to its writer, and keeps the answer by its `files`.
+pub fn merges(head: &str, files: &[String], ready: &str) -> std::process::ExitCode {
+    println!("{ready}");
+    eprintln!("merge-net: {}", left_to_merge(head));
+    crate::answers::keep(head, crate::answers::Verdict::Ok, files);
+    std::process::ExitCode::SUCCESS
+}
+
+/// What a head `ready` passes still needs, said beside its pass: nothing
+/// queues a head, and one that may merge is left to its writer's merge.
+/// On 3 December #7999 and #8001 were each told they
+/// were ready and sat about three hours, since their owners read it as
+/// queued, until asked again.
+pub fn left_to_merge(head: &str) -> String {
+    format!(
+        "nothing has queued {}, so it lands only once merged: merge it now, as \
+         review_offer merge does, which asks this again first",
+        short(head)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ready_head_is_told_nothing_queued_it() {
+        // On 3 December #7999 and #8001 sat about three hours after a pass,
+        // read as queued when nothing had queued them.
+        let said = left_to_merge("5906b3a2f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5");
+        assert!(
+            said.starts_with("nothing has queued 5906b3a2f0c1,"),
+            "the head it names, by its short form: {said}"
+        );
+        assert!(
+            said.contains("merge it now"),
+            "what its owner does next: {said}"
+        );
+    }
+
+    // A head behind main that shares files with what main moved is its
+    // writer's to bring up: it is told which pass went stale, what main
+    // moved, and the one step that ends it, and of no train.
+    #[test]
+    fn a_head_behind_main_that_shares_its_moves_is_told_to_take_main_in() {
+        let (head, main, passed) = ("a".repeat(40), "b".repeat(40), "c".repeat(40));
+        let said = behind(
+            &head,
+            &main,
+            &passed,
+            &names(&["docs/testing.md", "flake.nix"]),
+        );
+        for holds in [
+            "the same change passed at cccccccccccc,",
+            "origin's main, bbbbbbbbbbbb, has since moved docs/testing.md, flake.nix,",
+            "take origin/main in at aaaaaaaaaaaa, by a merge or a rebase, push, and ask \
+             merge-net ready of that head",
+            "a VM test merge-net needs names passes only at the head merged",
+        ] {
+            assert!(
+                said.contains(holds),
+                "a head behind main wasn't told {holds:?}: {said}"
+            );
+        }
+        assert!(
+            !said.contains("train") && !said.contains("board"),
+            "a head behind main was told of a train: {said}"
+        );
+    }
 
     fn names(tests: &[&str]) -> Vec<String> {
         tests.iter().map(|test| (*test).to_owned()).collect()

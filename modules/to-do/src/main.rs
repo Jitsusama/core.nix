@@ -31,8 +31,10 @@
 //! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
 //! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
 //! SYSTEMCTL] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
-//! [--words WORDS] [--caught CAUGHT]]`. CAUGHT is the folder the
-//! mycelium's receptors keep their items in, read and never written.
+//! [--words WORDS] [--caught CAUGHT [--reviews-at PLACE]]]`. CAUGHT is
+//! the folder the mycelium's receptors keep their items in, read and
+//! never written; PLACE is where a change of the reviews receptor's
+//! opens, `https://` and a host's name, none told as opening without it.
 //! OWN is a folder it alone writes, its verdicts kept
 //! there as `verdicts.json` beside VERDICTS, none kept without it.
 //! SOCKET is where it answers, none served without it; LOOKS
@@ -158,6 +160,8 @@ struct Paths {
     words: Option<PathBuf>,
     /// The folder the receptors keep their items in, for the shell.
     caught: Option<PathBuf>,
+    /// Where a change of the reviews receptor's opens, for the shell.
+    reviews_at: Option<String>,
 }
 
 struct Daemon {
@@ -996,7 +1000,7 @@ fn run(
     if let Some(unit) = follower {
         follow_journal(tools.journalctl, unit, tell.clone());
     }
-    let heard = caught::Caught::default();
+    let heard = caught::Caught::default().opening_reviews_at(paths.reviews_at.clone());
     if let Some(folder) = &paths.caught {
         let tell = tell.clone();
         let deaf = heard.deafness();
@@ -1200,6 +1204,10 @@ fn help() -> Help {
             "--caught CAUGHT",
             "the folder the receptors keep their items in, with --socket",
         )
+        .option(
+            "--reviews-at PLACE",
+            "where the reviews receptor's changes open, with --caught",
+        )
         .exit(Exit::Usage, "it wasn't given its four folders and files")
         .exit(Exit::Failed, "it couldn't hear its folders or serve")
 }
@@ -1225,6 +1233,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let mut settled = None;
     let mut words = None;
     let mut caught = None;
+    let mut reviews_at = None;
     let mut follower = Some("update-to-main-follows".to_owned());
     let mut tools = Tools {
         git: PathBuf::from("git"),
@@ -1251,6 +1260,20 @@ fn serve(args: &[String]) -> Result<(), Failure> {
             "--settled" => settled = rest.next().map(PathBuf::from),
             "--words" => words = rest.next().map(PathBuf::from),
             "--caught" => caught = rest.next().map(PathBuf::from),
+            "--reviews-at" => {
+                // Held here, so a row never opens at what is no page.
+                reviews_at = Some(
+                    rest.next()
+                        .and_then(|said| caught::place(said))
+                        .ok_or_else(|| {
+                            Failure::new(
+                                Exit::Usage,
+                                "to-do's --reviews-at wants https:// and a host's name",
+                            )
+                            .try_this("to-do --reviews-at https://changes.example")
+                        })?,
+                );
+            }
             _ => positional.push(PathBuf::from(arg)),
         }
     }
@@ -1272,6 +1295,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         settled: settled.filter(|_| socket.is_some()),
         words: words.filter(|_| socket.is_some()),
         caught: caught.filter(|_| socket.is_some()),
+        reviews_at: reviews_at.filter(|_| socket.is_some()),
     };
     run(paths, core.clone(), follower, tools, socket)
         .map_err(|error| Failure::new(Exit::Failed, "to-do stopped").because(error.to_string()))

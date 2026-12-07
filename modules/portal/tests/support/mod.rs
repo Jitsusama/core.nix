@@ -78,9 +78,13 @@ fn answer(
                     .filter(|session| session.get("key").is_none_or(|key| asked.contains(key)))
                     .collect();
                 // A session it was told to refuse is answered with
-                // why, as a node answers what it won't say.
-                match held.iter().find_map(|session| session.get("refused")) {
-                    Some(why) => json!({"id": id, "error": why}),
+                // why, as a node answers what it won't say: an error
+                // of a code and a message (docs/daemons.md).
+                let refused = held
+                    .iter()
+                    .find_map(|session| session.get("refused").and_then(Value::as_str));
+                match refused {
+                    Some(why) => daemon_serve::asks::error(&id, "refused", why),
                     None => json!({"id": id, "records": held}),
                 }
             }

@@ -113,6 +113,41 @@ fn a_guard_started_again_has_its_last_measure_of_the_places_still_named() {
     );
 }
 
+// A holder named in another encoding refused the ledger's save, so
+// nothing said how much any place grew, and a guard started again named
+// no holder until its own measure ended.
+#[test]
+fn a_place_whose_name_isnt_utf8_is_kept_and_found_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let odd = Place {
+        path: crate::odd(b"/cache/caf\xe9"),
+        owner: Owner {
+            kind: Kind::Other,
+            name: "caf\u{fffd}".to_owned(),
+        },
+    };
+    let measured = |bytes: u64| {
+        let mut measured = sized(&[("/a", GIB)]);
+        measured.push((odd.clone(), bytes));
+        measured
+    };
+    record(dir.path(), DAY, &measured(GIB))
+        .unwrap_or_else(|error| panic!("the ledger was refused: {error}"));
+    record(dir.path(), 2.0 * DAY, &measured(4 * GIB)).unwrap();
+    let (_, sized, grew) =
+        last(dir.path(), vec![odd.clone()]).expect("the ledger kept no measurement");
+    assert_eq!(
+        sized,
+        [(odd.clone(), 4 * GIB)],
+        "its size wasn't found again by its name"
+    );
+    assert_eq!(
+        grew.get(&odd.path).map(|growth| growth.bytes),
+        Some(3 * GIB),
+        "its growth wasn't read from the measurement before"
+    );
+}
+
 #[test]
 fn a_guard_with_no_ledger_has_no_last_measure() {
     let dir = tempfile::tempdir().unwrap();

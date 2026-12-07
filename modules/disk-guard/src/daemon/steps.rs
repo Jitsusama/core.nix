@@ -43,7 +43,6 @@ impl Guard {
         let state = &places.state;
         let memory_path = state.join("memory.json");
         let (memory, damaged, unfinished) = memory_kept(&memory_path)?;
-        let predicates = predicates(&config);
         let status_path = places.status.clone().filter(|_| config.status_file);
         let listing_path = state.join("garbage.json");
         // One that can't be read is listed afresh.
@@ -63,6 +62,7 @@ impl Guard {
         Ok(Guard {
             // Read before the config moves in.
             home: user_home(&config),
+            predicates: predicates(&config),
             config,
             processes: places.processes.clone(),
             system: places.system.clone(),
@@ -70,7 +70,6 @@ impl Guard {
             memory,
             journal: Journal::new(&state.join("journal.jsonl"), journal::LIMIT),
             status_path,
-            predicates,
             answers,
             answers_path,
             watched: BTreeMap::new(),
@@ -138,6 +137,7 @@ impl Guard {
             kept: Vec::new(),
             ledgers_noted: crate::survey::LedgerNotes::default(),
             ledgers_said: BTreeMap::new(),
+            unoffered: BTreeMap::new(),
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
             remeasure: false,
