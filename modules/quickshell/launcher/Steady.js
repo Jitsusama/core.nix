@@ -66,20 +66,28 @@ function kept(shown, now, id) {
 // answering seconds late while he reads.
 const MAKING_WITHIN = 500;
 
-// A place just opened at `at`, for making: `keys` how many keys the
-// prompt had taken as it was asked for, the launcher's opening or a step
-// into it, and `place` the one source a step opened, or null for the
-// launcher's opening, which opens them all. `drawn` is when its frame
-// was, null until it is.
+// A place just opened, for making: `keys` how many keys the prompt had
+// taken as it was asked for, the launcher's opening or a step into it,
+// and `place` the one source a step opened, or null for the launcher's
+// opening, which opens them all. `at` is when it opened where no frame
+// is awaited, and null where one is; `drawn` is when its frame was, null
+// until it is.
 function opened(keys, at, place, drawn) {
-    return { keys, at, place: place ?? null, drawn: drawn ?? null };
+    return { keys, at: at ?? null, place: place ?? null, drawn: drawn ?? null };
 }
 
-// The opening once its frame is drawn at `at`; one drawn already keeps
-// its own.
-function drawnAt(opening, at) {
+// The time an opening or a step has to go by as it's made: none while
+// the launcher awaits the frame of an opening asked for at `asked`, which
+// is below zero where none was, and `now` otherwise.
+function unawaited(asked, now) {
+    return asked >= 0 ? null : now;
+}
+
+// The opening once its frame is drawn at `frame`; one drawn already
+// keeps its own.
+function drawnAt(opening, frame) {
     return opening === null || opening.drawn !== null ? opening
-        : Object.assign({}, opening, { drawn: at });
+        : Object.assign({}, opening, { drawn: frame });
 }
 
 // Whether a source's change is its catching up with the opening, the
@@ -103,10 +111,14 @@ function drawnAt(opening, at) {
 // source's own, or another watch of its answering, can come before
 // either. Taken once, whichever came first spent it, and the ended
 // stood dimmed among the live as before.
-// Until its frame is drawn the bound runs from when the place opened.
 // An opening nobody asked for awaits no frame (one a walk from outside
 // leaves open at home), and with each change now taken, one with no
-// time to go by would be made afresh under him until he pressed a key.
+// time to go by would be made afresh under him until he pressed a key:
+// its bound runs from when the place opened. One whose frame is awaited
+// makes until it's drawn, however long that is, and the bound runs from
+// the frame: his chord's frame has been half a second off and more, and
+// held to when it opened, a catch-up in that wait stood still for the
+// whole opening.
 function making(opening, name, heard) {
     const within = makingBound(heard.within);
     if (opening === null || heard.catches !== true || heard.keys !== opening.keys) {
@@ -115,7 +127,8 @@ function making(opening, name, heard) {
     if (opening.place !== null && opening.place !== name) {
         return false;
     }
-    return within > 0 && heard.now - (opening.drawn ?? opening.at) <= within;
+    const from = opening.drawn ?? opening.at;
+    return within > 0 && (from === null || heard.now - from <= within);
 }
 
 // The bound making goes by: `within` where a check set one, else its own.

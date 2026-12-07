@@ -8,6 +8,6 @@
   shorter than the card sized for the room; and a source catching up with an opening makes
   its place, in its own order, only as Steady's making has it: a source that holds back
   while shut, each change since its own place opened with no key taken since and soon
-  after its frame, or after it opened where no frame has come, the selection going to the
-  first row where its own went
+  after its frame, each before it where a frame is awaited, or soon after it opened where
+  none is, the selection going to the first row where its own went
 ''

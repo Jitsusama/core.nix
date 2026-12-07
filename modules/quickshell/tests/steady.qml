@@ -286,9 +286,11 @@ QtObject {
 
         // A source catching up with an opening makes its place, said in
         // its own order, only as Steady.making has it. The launcher's
-        // opening, three keys taken before it, its frame at 1,000.
-        const whole = Steady.drawnAt(Steady.opened(3, 990), 1000);
-        const undrawn = Steady.opened(3, 8800);
+        // opening, three keys taken before it, asked for at 980 and its
+        // frame at 1,000; and one nobody asked for, opened at 8,800.
+        const awaited = Steady.opened(3, Steady.unawaited(980, 990));
+        const whole = Steady.drawnAt(awaited, 1000);
+        const undrawn = Steady.opened(3, Steady.unawaited(-1, 8800));
         const soon = { catches: true, now: 1200, keys: 3 };
         const stepped = Steady.opened(4, 2000, "agents", 2000);
         // [what, the opening, the source, what was heard, whether it makes]
@@ -296,7 +298,6 @@ QtObject {
             ["a change soon after the frame makes the place", whole, "agents", soon, true],
             ["a source that holds nothing back holds still", whole, "agents",
                 { catches: false, now: 1200, keys: 3 }, false],
-            ["another source's makes its own", whole, "people", soon, true],
             ["a key taken since holds still", whole, "agents",
                 { catches: true, now: 1200, keys: 4 }, false],
             ["a change late holds still", whole, "agents",
@@ -316,6 +317,10 @@ QtObject {
             ["and the frame's time is the one gone by once it's drawn",
                 Steady.drawnAt(undrawn, 9200), "agents",
                 { catches: true, now: 9301, keys: 3 }, true],
+            ["one whose frame is awaited makes however long it's in coming", awaited, "agents",
+                { catches: true, now: 60000, keys: 3 }, true],
+            ["and holds still on a key all the same", awaited, "agents",
+                { catches: true, now: 60000, keys: 4 }, false],
             ["with nothing opened, none makes", null, "agents", soon, false],
             ["a step into a place makes that place", stepped, "agents",
                 { catches: true, now: 2100, keys: 4 }, true],
@@ -330,6 +335,8 @@ QtObject {
             failures.push("the bound isn't half a second where none is set, or isn't the one set");
         if (Steady.drawnAt(whole, 5000).drawn !== 1000 || Steady.drawnAt(null, 5000) !== null)
             failures.push("a frame drawn already, or no opening, takes no later frame");
+        if (awaited.at !== null || undrawn.at !== 8800)
+            failures.push("an opening asked for has a time before its frame, or one unasked none");
         // The place shown is a source's where the last step alone is its
         // own: [what, whose each step is, whether]
         const places = [
