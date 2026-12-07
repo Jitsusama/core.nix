@@ -289,6 +289,16 @@ impl Modes {
         if typed && began {
             self.leaving = Leaving::No;
         }
+        // The key that asked, let go, is held no more, whatever its
+        // release is taken for: pressed again as the cell opened, it
+        // may be let go only after the answer, among what was typed
+        // ahead, and its next press is then a press anew.
+        if let Some(key) = key.filter(|key| key.kind == KeyEventKind::Release)
+            && self.asker(key)
+            && let Some((_, _, pressed)) = self.asked.as_mut()
+        {
+            *pressed = Pressed::LetGo;
+        }
         if let Some(last) = self.ahead {
             if since(last) <= HELD {
                 // A key the terminal held from before is stamped with
@@ -1269,6 +1279,35 @@ mod tests {
             "Alt+N pressed anew was taken for nothing"
         );
         assert_eq!(modes.take(&chord, pi(), anew), [Does::Next]);
+    }
+
+    #[test]
+    fn alt_n_tapped_as_a_cell_opens_and_let_go_after_the_answer_goes_on_when_tapped_again() {
+        let chord = key(KeyCode::Char('n'), KeyModifiers::ALT);
+        let let_go = released(KeyCode::Char('n'), KeyModifiers::ALT);
+        let now = Instant::now();
+        let mut modes = Modes::default();
+        assert_eq!(modes.take(&chord, pi(), now), [Does::Next]);
+        assert!(modes.still_held(&let_go, now), "its release was said");
+        // Pressed again while the cell opens, and let go only once the
+        // node has answered: a tap that straddles the answer.
+        modes.waited(&chord, now + Duration::from_millis(100));
+        let answered = now + Duration::from_millis(200);
+        modes.answered(answered);
+        assert!(modes.took_ahead(), "Alt+N as a cell opened took no keys");
+        modes.keep();
+        let let_go_at = answered + Duration::from_millis(50);
+        assert!(
+            modes.still_held(&let_go, let_go_at),
+            "its release after the answer was said"
+        );
+        // The next tap, however soon, is a press anew and goes on.
+        let soon = answered + Duration::from_millis(150);
+        assert!(
+            !modes.still_held(&chord, soon),
+            "Alt+N tapped anew after a tap that straddled the answer was dropped"
+        );
+        assert_eq!(modes.take(&chord, pi(), soon), [Does::Next]);
     }
 
     #[test]

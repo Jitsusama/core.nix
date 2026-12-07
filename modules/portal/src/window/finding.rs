@@ -38,6 +38,11 @@ pub(super) struct Finding {
 /// part fits a narrow line.
 const NAMED: usize = 24;
 
+/// The most squares of the awaited cell's name the wait's note says,
+/// so the whole note, the key that ends the wait too, fits the eighty
+/// squares a terminal opens at.
+const AWAITED: usize = 21;
+
 /// The most squares of a failure's own first words that stand as a
 /// note's first part: what a line keeps when it sheds the rest.
 const SHORT: usize = 40;
@@ -220,10 +225,11 @@ impl<Out: Write> Window<Out> {
     /// that what he types is dropped, since nothing typed then is kept
     /// for the cell, and the cell awaited, since an empty screen names
     /// none; then the key that ends the wait for a join that draws
-    /// only once typed at. The name is cut so the first part, all a
-    /// narrow line keeps, fits a window sixty squares wide.
+    /// only once typed at. The name is cut so both fit a window eighty
+    /// squares wide, whatever the cell is called, and the first part,
+    /// all a narrow line keeps, one of sixty.
     pub(super) fn joining(&self) -> [String; 2] {
-        let awaited = cut(&self.cell.name, NAMED);
+        let awaited = cut(&self.cell.name, AWAITED);
         [
             format!("typing is dropped until {awaited} shows"),
             "Shift+Esc takes the keys".to_owned(),

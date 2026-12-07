@@ -2596,18 +2596,32 @@ mod tests {
             );
         }
         // A long name is cut, so the words about typing are never
-        // the part that's shed.
-        let mut opened = came_in("sleep 30", (60, 8), Came::Needing);
-        let long = "A Name Far Too Long to Be Said Whole on a Narrow Line";
-        let renamed = json!([says("GATE01", long, "moving")]);
-        let heard = Told::Node(Heard::Answer(json!({"changed": renamed})));
-        opened.window.hear(heard).expect("it hears");
-        let line = opened.rows()[7].trim_start().to_owned();
-        assert!(
-            line.starts_with("typing is dropped until A Name Far")
-                && line.ends_with("\u{2026} shows"),
-            "a long name left the line saying {line:?}"
-        );
+        // the part that's shed, nor at eighty squares the key: it's
+        // the only way out of a join that never draws. A name with no
+        // word to cut at is said to the last square it may have.
+        let worded = "A Name Far Too Long to Be Said Whole on a Narrow Line";
+        let unbroken = "a-name-far-too-long-to-be-said-whole-on-any-line";
+        for (columns, long, begins, ends) in [
+            (
+                80,
+                unbroken,
+                "a-name-far\u{2026}",
+                "n-any-line shows \u{b7} Shift+Esc takes the keys",
+            ),
+            (60, unbroken, "a-name-far\u{2026}", "n-any-line shows"),
+            (60, worded, "A Name Far", "\u{2026} shows"),
+        ] {
+            let mut opened = came_in("sleep 30", (columns, 8), Came::Needing);
+            let renamed = json!([says("GATE01", long, "moving")]);
+            let heard = Told::Node(Heard::Answer(json!({"changed": renamed})));
+            opened.window.hear(heard).expect("it hears");
+            let line = opened.rows()[7].trim_start().to_owned();
+            assert!(
+                line.starts_with(&format!("typing is dropped until {begins}"))
+                    && line.ends_with(ends),
+                "a long name left the line of {columns} squares saying {line:?}"
+            );
+        }
     }
 
     #[test]
