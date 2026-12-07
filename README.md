@@ -39,3 +39,10 @@ table.
 The portal's branch `jitsusama/portal-commands` at 99f6007f87b6 (pull
 request 8618): `:ls`, `:b`, `:b#`, `:bn` and `:bp` on the command
 line. Thirteen screens; its own README has the key-by-key table.
+
+## completes-1
+
+The portal's branch `jitsusama/portal-completes` at 90920fba8266 (pull
+request 8624): Tab, Shift+Tab, Ctrl+N, Ctrl+P and Ctrl+E on the
+command line, and `]b` and `[b` in normal. Eighteen screens; its own
+README has the key-by-key table.
