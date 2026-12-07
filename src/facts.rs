@@ -1089,34 +1089,30 @@ mod here {
     //! Linux says what it is in /etc, /proc and /sys.
 
     use std::fs;
+    use std::io;
+    use std::sync::OnceLock;
 
     use super::{Accelerator, AcceleratorKind, Cpu, Power, Read, linux};
 
     const SUPPLIES: &str = "/sys/class/power_supply";
 
+    /// Each reading of the files that say what a boot fixes, for the
+    /// test that holds them to one.
+    #[cfg(test)]
+    static FIXED_READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
     pub(super) fn read() -> Read {
-        let cpuinfo = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+        let (cpu_model, cores) = cpu();
+        let (model, model_name) = names();
         Read {
             os: fs::read_to_string("/etc/os-release")
                 .ok()
                 .and_then(|text| linux::os(&text)),
-            model: linux::model(
-                fs::read_to_string("/sys/class/dmi/id/sys_vendor")
-                    .ok()
-                    .as_deref(),
-                fs::read_to_string("/sys/class/dmi/id/product_name")
-                    .ok()
-                    .as_deref(),
-            ),
-            model_name: linux::model(
-                None,
-                fs::read_to_string("/sys/class/dmi/id/product_name")
-                    .ok()
-                    .as_deref(),
-            ),
+            model,
+            model_name,
             cpu: Cpu {
-                model: linux::cpu_model(&cpuinfo),
-                cores: linux::cores(&cpuinfo),
+                model: cpu_model,
+                cores,
                 busy: None,
             },
             memory: fs::read_to_string("/proc/meminfo")
@@ -1128,6 +1124,65 @@ mod here {
                     .collect(),
             ),
             power: power(),
+        }
+    }
+
+    /// The cpu's model and how many cores it runs at once, as
+    /// /proc/cpuinfo says them. A boot fixes both, and the file has the
+    /// kernel say each core afresh, which is dear where there are many
+    /// and a node measures at every ask. So they are kept from the first
+    /// time the file is read, as the Mac's side keeps what its programs
+    /// say, and it is read again only while it hasn't been. A core taken
+    /// off or put on while this runs isn't seen until it starts again.
+    fn cpu() -> (Option<String>, Option<u32>) {
+        static SAID: OnceLock<(Option<String>, Option<u32>)> = OnceLock::new();
+        if let Some(said) = SAID.get() {
+            return said.clone();
+        }
+        #[cfg(test)]
+        FIXED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let Ok(cpuinfo) = fs::read_to_string("/proc/cpuinfo") else {
+            return (None, None);
+        };
+        let said = SAID.get_or_init(|| (linux::cpu_model(&cpuinfo), linux::cores(&cpuinfo)));
+        said.clone()
+    }
+
+    /// What this machine's maker calls it, with the maker's name and
+    /// without, as its firmware's table says. A boot fixes them too, so
+    /// they are kept as [`cpu`] keeps: from the first time both files
+    /// answer, or are found not to be there.
+    fn names() -> (Option<String>, Option<String>) {
+        static SAID: OnceLock<(Option<String>, Option<String>)> = OnceLock::new();
+        if let Some(said) = SAID.get() {
+            return said.clone();
+        }
+        #[cfg(test)]
+        FIXED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let vendor = held("/sys/class/dmi/id/sys_vendor");
+        let product = held("/sys/class/dmi/id/product_name");
+        let named = |vendor: Option<&str>, product: Option<&str>| {
+            (linux::model(vendor, product), linux::model(None, product))
+        };
+        match (vendor, product) {
+            (Ok(vendor), Ok(product)) => {
+                let said = SAID.get_or_init(|| named(vendor.as_deref(), product.as_deref()));
+                said.clone()
+            }
+            (vendor, product) => named(
+                vendor.ok().flatten().as_deref(),
+                product.ok().flatten().as_deref(),
+            ),
+        }
+    }
+
+    /// What the file at `path` holds: none where no such file is, and
+    /// an error where it is there and can't be read now.
+    fn held(path: &str) -> io::Result<Option<String>> {
+        match fs::read_to_string(path) {
+            Ok(text) => Ok(Some(text)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
         }
     }
 
@@ -1195,6 +1250,31 @@ mod here {
             .collect();
         found.sort_by(|a, b| a.driver.cmp(&b.driver));
         found.into_iter()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::sync::atomic::Ordering;
+
+        use super::{FIXED_READS, read};
+
+        // The files that say them are dear to read where a machine has
+        // many cores, and a node measures at every ask.
+        #[test]
+        fn what_a_boot_fixes_is_read_once_and_said_the_same_after() {
+            let first = read();
+            assert!(first.cpu.cores.is_some(), "this system says its cores");
+            let reads = FIXED_READS.load(Ordering::Relaxed);
+            for _ in 0..3 {
+                let again = read();
+                assert_eq!(again.cpu.model, first.cpu.model);
+                assert_eq!(again.cpu.cores, first.cpu.cores);
+                assert_eq!(again.model, first.model);
+                assert_eq!(again.model_name, first.model_name);
+            }
+            let after = FIXED_READS.load(Ordering::Relaxed);
+            assert_eq!(after, reads, "none of them read again");
+        }
     }
 }
 
