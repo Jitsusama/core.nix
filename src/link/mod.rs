@@ -1981,8 +1981,23 @@ impl Doing {
 
 /// When a link keeps what it said, a minute on since the start has just
 /// said all of it, and when it looks at what it carries.
+///
+/// A keep the link came to late is one keep, and the next a minute
+/// after it. An interval left as tokio makes it fires at once for each
+/// tick missed: a link kept from its keeps ten minutes, as one
+/// behind an act of a share that took minutes or a frame the far end
+/// took minutes to hear, kept ten times running, each saying its
+/// machine and judging again all it holds, with one look among them
+/// at most. One keep says and judges what the ten would, since each
+/// reads what stands now. The minutes an act of a share takes are
+/// counted by an interval of its own ([`End::share`]), left as it
+/// was: it still says one for each it missed. The minute after a late
+/// keep runs from when that keep began, so one that itself took a
+/// minute or more is followed by the next at once.
 fn paces() -> (tokio::time::Interval, Looking) {
-    let keeping = tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
+    let mut keeping =
+        tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
+    keeping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let looking = Looking {
         due: Some(tokio::time::Instant::now()),
     };

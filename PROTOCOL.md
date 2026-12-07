@@ -1774,7 +1774,10 @@ The lines are:
    sharing.
 7. `{"Machine": machine}`: what the sending end's machine is, measured
    as it is sent, as a node answers `"Machine"`: after the Have, before
-   its sessions, and again each minute. The other end keeps it only if
+   its sessions, and again each minute; an end that comes to a minute's
+   saying late says it once, and next a minute after it began that
+   one, not once for each minute it missed, though held in an act of a
+   share it still does. The other end keeps it only if
    it names the sending machine, as ready while the link stands and as
    unreachable, with what it last said, once the link drops. Nothing
    an end says is heard ahead of the first `Machine` it says, though
