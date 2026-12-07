@@ -1045,9 +1045,11 @@ fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<
     let Some(changed) = changed(path, since) else {
         return Ok(None);
     };
-    Ok(refusal_since(path, session, (changed, since))?
-        .filter(|one| one.at >= since)
-        .map(|one| one.why))
+    match weighed(path, session, (changed, since)) {
+        Weighed::Own(one) => Ok((one.at >= since).then_some(one.why)),
+        Weighed::Anothers(error) => Err(error),
+        Weighed::Unread | Weighed::Earlier => Ok(None),
+    }
 }
 
 /// How the change time of a file there stands to a carry's start.
@@ -1084,22 +1086,38 @@ fn changed(path: &Path, since: jiff::Timestamp) -> Option<Changed> {
     }
 }
 
+/// What a carry makes of the refusal at its session's name, as both
+/// its readers weigh it ([`weighed`]).
+enum Weighed {
+    /// Not there, or not whole yet.
+    Unread,
+    /// Its session's own, whatever time it says.
+    Own(Refusal),
+    /// Another session's by the name it says, and an earlier carry's
+    /// by its time: it stops this carry no more than one changed long
+    /// before, and is no less another's for that.
+    Earlier,
+    /// Another session's, so whose it is can't be told, with why.
+    Anothers(String),
+}
+
 /// The refusal at `path`, named for `session`, as a carry begun at
-/// `since` weighs one `changed` so: as its own ([`own_refusal`]), but
-/// nothing where it was stamped behind the start and says a time
-/// before it, whoever it names. Its change time doesn't place such a
-/// file in this carry, so only the time it says can, and until 7
+/// `since` weighs one `changed` so: its own, another's, or, where it
+/// was stamped behind the start and says a time before it, an earlier
+/// carry's though it names another. Its change time doesn't place such
+/// a file in this carry, so only the time it says can, and until 7
 /// December 2026 what an earlier carry left naming another session
 /// stopped a carry ordered within two seconds of it.
-fn refusal_since(
-    path: &Path,
-    session: &str,
-    (changed, since): (Changed, jiff::Timestamp),
-) -> Result<Option<Refusal>, String> {
-    said(path)
-        .filter(|one| changed == Changed::Since || one.at >= since)
-        .map(|one| own(one, path, session))
-        .transpose()
+fn weighed(path: &Path, session: &str, (changed, since): (Changed, jiff::Timestamp)) -> Weighed {
+    let Some(one) = said(path) else {
+        return Weighed::Unread;
+    };
+    let earlier = changed == Changed::Behind && one.at < since;
+    match own(one, path, session) {
+        Ok(one) => Weighed::Own(one),
+        Err(_) if earlier => Weighed::Earlier,
+        Err(error) => Weighed::Anothers(error),
+    }
 }
 
 /// The refusal at `path`, named for `session`: nothing while it can't be
@@ -1164,20 +1182,23 @@ pub fn refused(
         }
         return None;
     };
-    match refusal_since(&path, session, (changed, since)) {
-        Ok(None) => {
-            // Not another's now, or an earlier carry's, so a later
-            // outage is said again.
+    match weighed(&path, session, (changed, since)) {
+        Weighed::Unread => {
+            // Not another's now, so a later outage is said again.
             unreadable.read_again(&about);
             None
         }
-        Ok(Some(one)) => {
+        Weighed::Own(one) => {
             // Read, so a later outage of it is said again, though its
             // error be the same.
             unreadable.read_again(&about);
             (one.at >= since).then_some(one.why)
         }
-        Err(error) => {
+        // Another's still, which a carry kept beside this one may be
+        // stopped by: what was said of it is held, or that carry would
+        // say it again at every judgement (7 December 2026).
+        Weighed::Earlier => None,
+        Weighed::Anothers(error) => {
             if unreadable.first(&error) {
                 say(&error);
             }
@@ -4068,6 +4089,56 @@ mod tests {
         );
     }
 
+    // The round on weighing a stale refusal's time first (7 December),
+    // and two hand mutants that lived: every refusal naming another
+    // session that changed since a carry began said a time since, so
+    // nothing held that one saying a time before stops it all the
+    // same, nor the edge where its change time is the start itself.
+    #[test]
+    fn a_refusal_naming_another_session_changed_at_the_start_stops_it_whatever_time_it_says() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let said_before = ("s-other", "2026-11-15T15:59:59Z");
+        refusal_stamped(handover, "s-odd", said_before, Duration::ZERO);
+        let stopped = refusals(handover, began).expect_err("whose it is can't be told");
+        assert!(stopped.contains("names s-other"), "it says why: {stopped}");
+        let mut heard = None;
+        assert_eq!(
+            refused(handover, "s-odd", began, &Unreadable::default(), |error| {
+                heard = Some(error.to_owned());
+            })
+            .as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "and the carry stands refused: its change time makes it this carry's"
+        );
+        assert_eq!(heard, Some(stopped), "the reader's error handed on");
+    }
+
+    // The same round: the two seconds were held from above at three
+    // alone, so any slack up to three passed.
+    #[test]
+    fn a_refusal_stamped_a_millisecond_past_two_seconds_behind_is_not_read() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        // A folder keeping whole seconds stamps it three behind.
+        let said_since = ("s-over", "2026-11-15T16:00:00.5Z");
+        refusal_stamped(handover, "s-over", said_since, Duration::from_millis(2001));
+        assert_eq!(
+            refusals(handover, began),
+            Ok(Vec::new()),
+            "it changed further behind than a stamp may be"
+        );
+        assert_eq!(
+            refused(handover, "s-over", began, &Unreadable::default(), |error| {
+                panic!("it was read: {error}")
+            }),
+            None,
+            "as whoever asks how the carry stands finds it"
+        );
+    }
+
     #[test]
     fn a_session_is_seen_refusing_or_leaving_only_since_the_carry() {
         let handover = tempfile::tempdir().expect("a handover");
@@ -4193,6 +4264,44 @@ mod tests {
         for _ in 0..2 {
             read(before);
             assert_eq!(read(after), None, "changed before it was asked");
+        }
+        assert_eq!(heard.borrow().len(), 1, "said once: {heard:?}");
+    }
+
+    // The round on weighing a stale refusal's time first (7 December):
+    // a carry that passed another's refusal over as an earlier carry's
+    // forgot the error a carry kept beside it still held, so a session
+    // carried twice within two seconds had it said again at every
+    // judgement, as #712's round (A) found of one passed over unread.
+    #[test]
+    fn a_refusal_passed_over_as_an_earlier_carrys_is_not_said_again() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let first: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let second = first + jiff::SignedDuration::from_secs(1);
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = |since| {
+            refused(handover, "s-odd", since, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        // Written as the first carry began and saying a time between
+        // the two: the first's by its time, an earlier one's to the
+        // second.
+        let said_between = ("s-other", "2026-11-15T16:00:00.5Z");
+        refusal_stamped(handover, "s-odd", said_between, Duration::ZERO);
+        for _ in 0..2 {
+            assert_eq!(
+                read(first).as_deref(),
+                Some(UNREADABLE_REFUSAL),
+                "it stops the first"
+            );
+            assert_eq!(
+                read(second),
+                None,
+                "and is an earlier carry's to the second"
+            );
         }
         assert_eq!(heard.borrow().len(), 1, "said once: {heard:?}");
     }
