@@ -7468,12 +7468,16 @@ onLinux {
         # from a room beside it as readily as from its maker: so an end
         # asks its node wherever its link proved the other end's name, by
         # the key it came in by or by this node's own dial of a line of a
-        # file its `--ssh-file` names, a flag no module of core passes,
-        # whatever that machine is to this one. A dial that pins no name,
-        # as a program's does, proves none, and an end not proved is
-        # refused. An asker sends the frame only to an end
-        # whose hello says `stood`, since one older would skip a frame it
-        # can't read: that word is the link end's own and no condition on
+        # file its `--ssh-file` names, whatever that machine is to this
+        # one. A dial that pins no name proves none: a program's pins
+        # none, nor does the dial of an `--ssh` word, the one core makes
+        # for each machine `links` names, and no module of core passes
+        # `--ssh-file`. So on a machine core builds an end is proved by
+        # the key its link came in by alone, and the end that dialled
+        # refuses the machine it dialled. An end not proved is refused.
+        # An asker sends the frame only to an end whose hello says
+        # `stood`, since one older would skip a frame it can't read: that
+        # word is the link end's own and no condition on
         # who is answered, and an end whose node is older than the word
         # hands the asker that node's refusal of an ask it can't read. The
         # answer holds this machine's name and clock; the build its node
