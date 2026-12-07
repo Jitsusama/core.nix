@@ -372,6 +372,9 @@ pub(super) fn to_node(
 mod tests {
     use super::*;
 
+    /// What two links to one machine leave of each other's reasons.
+    mod looks;
+
     #[test]
     fn a_lend_that_cant_be_read_leaves_the_hand_and_one_that_refuses_takes_it_back() {
         let every = Duration::from_secs(3600);
@@ -543,7 +546,9 @@ mod tests {
     // Past the most a lender notes it noted no other machine and forgot
     // none: a machine handed no budget held its place for the node's
     // whole run, linked or not, and each machine past them was said at
-    // every link-up.
+    // every link-up. The one forgotten is the one asked of longest ago,
+    // whenever it was first noted: wren-1, asked of again, outlasts
+    // wren-2.
     #[test]
     fn past_the_most_a_lender_forgets_the_reason_it_noted_longest_ago() {
         use crate::lend::lender::NOTED_MOST;
