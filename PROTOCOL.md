@@ -14407,9 +14407,12 @@ account's isn't, or the address another host gives its author, one
 author's changes by leaving them out; and it may keep to the
 repositories in `in`, each `owner/name`, which it names at least one
 of where it says `in` at all, a null included. A login holds no `@`
-and an address always one, so a desk says no host: an author it names
-is GitHub's receptor's to say or the reviews receptor's, never
-either's. Authors and repositories are held blind to ASCII case, as
+and an address always one, so a desk says no source: an author it
+names is GitHub's receptor's to say or the reviews receptor's, and
+never both's. It says no host either, so an address is held to none:
+a desk naming one is fed a change of any host the reviews receptor
+reads, where that receptor says it wrote the change. Authors and
+repositories are held blind to ASCII case, as
 their hosts hold them, and one quest may have several desks. A desk
 that is no set of fields, or one naming its quest by what is no
 quest's id, a reason said any way but as the word `review-asked`, no
@@ -14527,7 +14530,12 @@ whole, its record too, and reads a file still holding one as unsound
 until a say with none writes it again, each change then kept as new.
 The reviews receptor's addresses are laid in that order too: a node
 from before them refuses a say holding one whole and reads a reviews
-file holding one as unsound.
+file holding one as unsound. A table whose desk names an address is
+laid after the node as well, and it costs more the other way: a node
+from before addresses refuses such a table whole, as naming an author
+that is no login, and that leaves every source silent, not the
+reviews receptor's alone, until the node is one that reads it or the
+table names none.
 
 The reviews receptor names a change as GitHub's does and under the
 same rule: an owner it names with `--owner`, a name and a positive
@@ -14693,9 +14701,11 @@ once more.
 
 Both say the same fixed words after the item's own: `The node feeds
 your desk this, an outsider's asking that no cell here claims: it
-grants and approves nothing.`, then either `No answer is owed to the
-node: a quest claims it by name in its README, or your desk passes it
-on by address.` or, where the README of a running session's quest
+grants and approves nothing. Read the change and who wrote it from
+its host before you act: the node's word of its author proves
+nothing.`, then either `No answer is owed to the node: a quest claims
+it by name in its README, or your desk passes it on by address.` or,
+where the README of a running session's quest
 claims the change and no cell it lists is live here, as when its cell
 runs on another machine, `Quest ID claims it by its README, which
 proves nothing, and lists no live cell here. No answer is owed to the
@@ -14707,7 +14717,8 @@ the case of its letters, as the change's host holds an owner and a
 name, so a claim spelt in another case keeps the change from a desk.
 
 The words never say who wrote the change: the table's word chose the
-desk on the receptor's word, which proves nothing. So a desk's cell
+desk on the receptor's word, which proves nothing, and the words say
+so to the cell. So a desk's cell
 takes the question as no more than a pointer. It reads the change and
 its author from the change's host itself before it acts, and acts on
 the node's question by no more than that reading; it takes nothing in
