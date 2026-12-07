@@ -36,7 +36,8 @@ failed=0
 # folder it was given there; a file `broken` stops it compiling, a test listed in
 # `ignored` is said ignored, one in `unbuilt` goes unnamed, and one in
 # `panicking` is said as a `#[should_panic]` test, and one in `twin` has a
-# passing namesake in another module. It runs under the shell
+# passing namesake in another module. A test that fails is said to
+# have panicked, under its name, as libtest says it, in fifteen lines. It runs under the shell
 # running this, as a build's sandbox has no /usr/bin/env.
 printf '#!%s\n' "${BASH}" > "${work}/cargo"
 cat >> "${work}/cargo" << 'EOF'
@@ -72,6 +73,11 @@ for name in "$@"; do
     echo "test ${said} ... ok"
   else
     echo "test ${said} ... FAILED"
+    echo "---- ${said%% *} stdout ----"
+    echo "thread '${said%% *}' panicked: it held nothing here"
+    for step in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+      echo "  at step ${step}"
+    done
     code=101
   fi
 done
@@ -926,7 +932,7 @@ expect 0 main script-pin-alone "says it pins and adds no test this can name, so 
 expect 1 main pin-red "set TMPDIR to a folder of your own and run this again" \
   "a pin that fails on main's code is told where it ran"
 
-# Two more that main's check already had, each found by changing a
+# More that main's check already had, each found by changing a
 # line of the check after this one and seeing no case fail. Code
 # between two blank lines above a file's first tests module is no
 # part of the module:
@@ -963,7 +969,7 @@ commit 'test(unit): pin that the unit is plain'
 expect 0 main escaped-alone "0 red first, 1 pin that passed before." \
   "as is one after an escaped quote as a character alone"
 
-# Four more of the fix, each written after it for a change to a line
+# More of the fix, each written after it for a change to a line
 # of the check that no case failed on, and each failing on the check
 # as main had it. A quote escaped as a character opens no string, and
 # one escaped in a string closes none:
@@ -1013,5 +1019,343 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 long-parent long-parent-stand-in "0 red first, 1 pin that passed before." \
   "a file built for tests alone is read so where a long file declares it"
+
+# Pins of 7 December 2026, for shapes a council found no case held.
+# A stand-in is one where a file of its folder's name declares it,
+# where it is declared `pub(crate)`, and where it is a folder's
+# `mod.rs`, as the tree's own are:
+git checkout -q -b carry-base main
+printf '%s\n' '#[cfg(test)]' 'mod stand_in;' > src/carry.rs
+mkdir src/carry
+echo 'pub fn fake() {}' > src/carry/stand_in.rs
+commit 'feat(carry): a folder under a file of its name'
+git checkout -q -b carry-stand-in carry-base
+echo 'pub fn fake() { let _ = 1; }' > src/carry/stand_in.rs
+commit 'test(carry): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 carry-base carry-stand-in "0 red first, 1 pin that passed before." \
+  "a stand-in a file of its folder's name declares is a test's whole"
+git checkout -q -b open-base main
+printf '%s\n' '#[cfg(test)]' 'pub(crate) mod stand_in;' 'mod real;' > src/link/mod.rs
+commit 'refactor(link): the stand-in is the crate'"'"'s'
+git checkout -q -b open-stand-in open-base
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 open-base open-stand-in "0 red first, 1 pin that passed before." \
+  "as is one declared for the crate"
+git checkout -q -b folder-base main
+mkdir src/link/stand_in
+git mv src/link/stand_in.rs src/link/stand_in/mod.rs
+commit 'refactor(link): the stand-in is a folder'
+git checkout -q -b folder-stand-in folder-base
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in/mod.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 folder-base folder-stand-in "0 red first, 1 pin that passed before." \
+  "and one that is its folder's own file"
+# A file Rust names for the compiler to read stands where the string
+# is on the line under the name, and where a module is pointed at it:
+git checkout -q -b next-line main
+echo 'words' > NEXT.md
+printf '%s\n' 'const NEXT: &str = include_str!(' '    "../NEXT.md"' ');' >> src/tests.rs
+commit 'test(src): read the next words'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main next-line "touches NEXT.md, which isn't a test's alone" \
+  "a file Rust names on the line under the name sets every pin aside"
+git checkout -q -b pointed-at main
+echo 'fn kit() {}' > kit.inc
+printf '%s\n' '#[path = "../kit.inc"]' 'mod kit;' >> src/tests.rs
+commit 'test(src): a kit from beside the crate'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main pointed-at "touches kit.inc, which isn't a test's alone" \
+  "as does one a module is pointed at"
+
+# A pin is judged in the tree it runs in. On 7 December 2026 a
+# council showed what a `test` commit touched being read at that
+# commit, though main's code is built with every other commit
+# reverted: a commit reverted there could lend a file the
+# `#[cfg(test)]` it was read under, or take it away.
+git checkout -q -b lent main
+printf '%s\n' '#[cfg(test)]' 'mod stand_in;' '#[cfg(test)]' 'mod real;' > src/link/mod.rs
+commit 'refactor(link): the real one is for tests now'
+echo 'pub fn real() { let _ = 1; }' > src/link/real.rs
+commit 'test(link): the real one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main lent "touches src/link/real.rs, which isn't a test's alone, so every pin is judged" \
+  "a file a reverted commit put under a stand-in's line is code where the pin runs"
+git checkout -q -b bared main
+printf '%s\n' 'mod stand_in;' 'mod real;' > src/link/mod.rs
+commit 'refactor(link): the stand-in is built always'
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main bared "0 red first, 1 pin that passed before." \
+  "a stand-in a reverted commit declared bare is a test's whole where the pin runs"
+# And could move a tests module's opening over code a `test` commit
+# then changed:
+git checkout -q -b wide-base main
+printf '%s\n' 'fn code() {}' '// one' '// two' '// three' '// four' 'fn helper() -> u8 { 1 }' \
+  '// five' '// six' '// seven' '// eight' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
+  > src/wide.rs
+commit 'feat(wide): a helper'
+git checkout -q -b engulfed wide-base
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '// one' '// two' '// three' '// four' \
+  'fn helper() -> u8 { 1 }' '// five' '// six' '// seven' '// eight' '    use super::*;' '}' \
+  > src/wide.rs
+commit 'refactor(wide): the helper is for tests now'
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '// one' '// two' '// three' '// four' \
+  'fn helper() -> u8 { 2 }' '// five' '// six' '// seven' '// eight' '    use super::*;' '}' \
+  > src/wide.rs
+commit 'test(wide): the helper says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 wide-base engulfed "touches src/wide.rs, which isn't a test's alone, so every pin is judged" \
+  "code a reverted commit moved a tests module over is code where the pin runs"
+# An attribute with a comment after it that ends as code does is the
+# pin's words still:
+git checkout -q -b pin-panics-after main
+printf '%s\n' '#[cfg(all())] // kept so;' '#[test]' 'fn plain() {}' >> src/tests.rs
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[should_panic] // kept so;' '#[test]' 'fn plain() {}' > src/tests.rs
+commit 'test(src): it should panic'
+expect 1 main pin-panics-after "isn't as that commit left it" \
+  "a pin a later commit changed an attribute with a comment after it is seen rewritten"
+# A file of another kind stands only where a build could read it: one
+# a string merely links to doesn't, nor does a folder's README under
+# `src`, which the tree's rules make it carry.
+git checkout -q -b linked main
+echo 'words' > GUIDE.md
+echo 'const LINK: &str = "../GUIDE.md";' >> src/tests.rs
+commit 'test(src): name the guide'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main linked "0 red first, 1 pin that passed before." \
+  "a file a string names and no build reads, in a test commit, leaves a pin a pin"
+git checkout -q -b folder-note main
+echo 'words' > src/link/README.md
+commit 'test(link): say what the folder holds'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main folder-note "0 red first, 1 pin that passed before." \
+  "as does a folder's README under src"
+# One Rust names from the crate's folder stands, and so does one
+# named only in code a commit reverted here took away:
+git checkout -q -b named-from-top main
+echo 'words' > WORDS.md
+echo 'const WORDS: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/WORDS.md"));' \
+  >> src/tests.rs
+commit 'test(src): read the words'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main named-from-top "touches WORDS.md, which isn't a test's alone" \
+  "a file Rust names from the crate's folder sets every pin aside"
+git checkout -q -b named-base main
+echo 'words' > WIRE.md
+echo 'pub const WIRE: &str = include_str!("../WIRE.md");' > src/wire.rs
+commit 'feat(wire): read the wire words'
+git checkout -q -b dropped named-base
+echo 'more words' > WIRE.md
+commit 'test(wire): the wire words say more'
+git rm -q src/wire.rs
+commit 'refactor(wire): read them no longer'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 named-base dropped "touches WIRE.md, which isn't a test's alone" \
+  "as does one named in code that main's code here still holds"
+# The line that sets every pin aside says how they can be pins yet:
+expect 1 main real-touched "or land that, or the pins, in a change of its own" \
+  "a test commit that stands in every pin's way is told the way out"
+# Who declares a file is asked of the files a build reads: not of a
+# `src/mod.rs`, not of a line inside the declaring file's own tests
+# module, and of both crates where `src` holds two.
+git checkout -q -b unread-parent main
+printf '%s\n' '#[cfg(test)]' 'mod tests {' '#[cfg(test)]' 'mod bare;' '}' > src/mod.rs
+commit 'test(src): a module of tests'
+echo 'fn bare() { let _ = 1; }' > src/bare.rs
+commit 'test(bare): the bare one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main unread-parent "touches src/bare.rs, which isn't a test's alone" \
+  "a file no build reads declares nothing for tests alone"
+git checkout -q -b declared-in-tests main
+printf '%s\n' '#[cfg(test)]' 'mod tests {' '#[cfg(test)]' 'mod real;' '}' '#[cfg(test)]' \
+  'mod stand_in;' 'mod real;' > src/link/mod.rs
+commit 'test(link): a module of tests'
+echo 'pub fn real() { let _ = 1; }' > src/link/real.rs
+commit 'test(link): the real one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main declared-in-tests "touches src/link/real.rs, which isn't a test's alone" \
+  "a line in the declaring file's tests module declares nothing for tests alone"
+git checkout -q -b two-crates-base main
+printf '%s\n' '#[cfg(test)]' 'mod shared;' >> src/lib.rs
+printf '%s\n' 'mod shared;' 'fn main() {}' > src/main.rs
+echo 'pub fn shared() {}' > src/shared.rs
+commit 'feat(src): a binary beside the library'
+git checkout -q -b two-crates two-crates-base
+echo 'pub fn shared() { let _ = 1; }' > src/shared.rs
+commit 'test(src): the shared one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 two-crates-base two-crates "touches src/shared.rs, which isn't a test's alone" \
+  "a file one crate declares bare is code though the other declares it for tests"
+# A lifetime named `r` before a quote opens no raw string:
+git checkout -q -b lifetime-r main
+unit '    use super::*;' "    m!('r\"\\\"\");" '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main lifetime-r "0 red first, 1 pin that passed before." \
+  "a pin after a lifetime named r before a string is a pin"
+git checkout -q -b lifetime-r-and-after main
+unit '    use super::*;' "    m!('r\"\\\"\");" '    #[test]' '    fn plain() {}'
+printf '%s\n' 'fn sneaked() {}' '// "' 'struct After;' 'impl After {' '}' >> src/unit.rs
+commit 'test(unit): pin that the unit is plain'
+expect 1 main lifetime-r-and-after "says it pins, but touches src/unit.rs" \
+  "a pin commit that adds code after a module holding such a lifetime is judged"
+# A pin that fails on main's code is told what the run said of it:
+expect 1 main pin-red "  thread 'tests::holds' panicked: it held nothing here" \
+  "a pin that fails on main's code is told the run's own words for it"
+
+# More pins of 7 December 2026, each found by changing a line of the
+# change after and seeing no case fail. A stand-in the crate's own
+# file declares is a test's whole, and so is one a comment above
+# declares bare:
+git checkout -q -b lib-base main
+printf '%s\n' '#[cfg(test)]' 'mod helper;' >> src/lib.rs
+echo 'pub fn fake() {}' > src/helper.rs
+commit 'feat(src): a stand-in the crate declares'
+git checkout -q -b lib-stand-in lib-base
+echo 'pub fn fake() { let _ = 1; }' > src/helper.rs
+commit 'test(src): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 lib-base lib-stand-in "0 red first, 1 pin that passed before." \
+  "a stand-in the crate's own file declares is a test's whole"
+git checkout -q -b noted-base main
+printf '%s\n' '/* once:' 'mod stand_in;' '*/' '#[cfg(test)]' 'mod stand_in;' 'mod real;' \
+  > src/link/mod.rs
+commit 'docs(link): say how it was'
+git checkout -q -b noted-stand-in noted-base
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 noted-base noted-stand-in "0 red first, 1 pin that passed before." \
+  "a stand-in a comment declares bare is a test's whole still"
+# A fix that changes a file's code beside the test its change adds
+# to the file's tests module leaves a pin a pin:
+git checkout -q -b fix-beside main
+unit '    use super::*;' '    #[test]' '    fn holds() {}'
+commit 'test(unit): hold it'
+printf '%s\n' 'fn code() { let _ = 1; }' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    #[test]' '    fn holds() {}' '}' > src/unit.rs
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(unit): make it hold'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main fix-beside "1 red first, 1 pin that passed before." \
+  "a fix to a file's code beside a test in its tests module leaves a pin a pin"
+# As does a first tests module laid between two lines of code, under
+# a blank line:
+git checkout -q -b two-base main
+printf '%s\n' 'fn one() {}' 'fn two() {}' > src/two.rs
+commit 'feat(two): two of them'
+git checkout -q -b module-between two-base
+printf '%s\n' 'fn one() {}' '' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' \
+  'fn two() {}' > src/two.rs
+commit 'test(two): pin that the two are plain'
+expect 0 two-base module-between "0 red first, 1 pin that passed before." \
+  "a pin commit that lays a first tests module between lines of code pins"
+# A test commit that changes a file's code stands in every pin's
+# way, and a pin's commit that then touches the file's tests module
+# alone is laid nothing of its own:
+git checkout -q -b code-then-pin main
+printf '%s\n' 'fn code() { let _ = 1; }' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
+  > src/unit.rs
+commit 'test(unit): the code says more'
+printf '%s\n' 'fn code() { let _ = 1; }' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    #[test]' '    fn plain() {}' '}' > src/unit.rs
+commit 'test(unit): pin that the unit is plain'
+expect 1 main code-then-pin \
+  "touches src/unit.rs, which isn't a test's alone, so every pin is judged" \
+  "a test commit that changes a file's code sets a later pin in that file aside"
+silent main code-then-pin "says it pins, but touches src/unit.rs" \
+  "and the pin's own commit is laid nothing"
+# A test red beside a pin that failed is said as red, and no more:
+git checkout -q -b pin-red-beside pin-red
+add_test waits '#[test]'
+commit 'test(src): it waits'
+silent main pin-red-beside "thread 'tests::waits' panicked" \
+  "a test red beside a failed pin isn't said as the pin's"
+
+# More of the change after, each written after it for a change to a
+# line of the check that no case failed on. A line in the declaring
+# file's tests module declares nothing where the file's own line
+# reads as none this knows, and a file declared for tests and for
+# all else is code:
+git checkout -q -b in-base main
+printf '%s\n' '// what the link holds' '#[cfg(test)]' 'mod stand_in;' \
+  'pub(in crate::link) mod real;' > src/link/mod.rs
+commit 'refactor(link): the real one is the folder'"'"'s'
+git checkout -q -b in-tests in-base
+printf '%s\n' '#[cfg(test)]' 'mod tests {' '#[cfg(test)]' 'mod real;' '}' \
+  '// what the link holds' '#[cfg(test)]' 'mod stand_in;' 'pub(in crate::link) mod real;' \
+  > src/link/mod.rs
+commit 'test(link): a module of tests'
+echo 'pub fn real() { let _ = 1; }' > src/link/real.rs
+commit 'test(link): the real one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 in-base in-tests "touches src/link/real.rs, which isn't a test's alone" \
+  "a line in a tests module declares nothing though no other line is read to"
+git checkout -q -b both-base main
+printf '%s\n' '#[cfg(test)]' 'mod stand_in;' '#[cfg(test)]' 'mod real;' '#[cfg(not(test))]' \
+  'mod real;' > src/link/mod.rs
+commit 'refactor(link): the real one is declared twice'
+git checkout -q -b both-ways both-base
+echo 'pub fn real() { let _ = 1; }' > src/link/real.rs
+commit 'test(link): the real one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 both-base both-ways "touches src/link/real.rs, which isn't a test's alone" \
+  "a file declared for tests and again for all else is code"
+# A file Rust names is found from the folder of the file that names
+# it:
+git checkout -q -b example-base main
+mkdir examples
+echo 'const ROWS: &str = include_str!("rows.txt");' > examples/show.rs
+echo 'rows' > examples/rows.txt
+commit 'feat(examples): show the rows'
+git checkout -q -b example-rows example-base
+echo 'more rows' > examples/rows.txt
+commit 'test(examples): more rows'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 example-base example-rows "touches examples/rows.txt, which isn't a test's alone" \
+  "a file Rust names beside itself, out of src, sets every pin aside"
+# A git that can't search main's code is no search that found
+# nothing:
+real_git=$(command -v git)
+mkdir "${work}/bin"
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << EOF
+if [[ " \$* " == *" grep -l "* ]]; then
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin/git"
+PATH="${work}/bin:${PATH}" expect 2 main red "git couldn't search main's code" \
+  "a search of main's code that fails can't be judged"
+# What the run said of a failed pin is said in its first lines:
+expect 1 main pin-red "    at step 11" "a failed pin is told the run's first lines for it"
+silent main pin-red "    at step 12" "and no more than those"
 
 exit "${failed}"

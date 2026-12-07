@@ -41,9 +41,9 @@ let
   # merges, or of main once it has landed, each in a list of its own
   # (scripts/merge-gate.sh). The merge train
   # lands only as the gate lets its tip. The red-first check's cases run
-  # here too, beside the gate it serves. The rise cases run again under the
-  # one true awk, a Mac's own, since the gate weighs a rise with whatever
-  # awk its host has.
+  # here too, beside the gate it serves. The rise cases and the red-first
+  # check's run again under the one true awk, a Mac's own, since the gate
+  # weighs a rise, and the check reads Rust, with whatever awk its host has.
   gateHolds =
     named:
     inTree "merge-gate-holds" [ pkgs.git pkgs.shellcheck ] ''
@@ -62,6 +62,7 @@ let
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh
+      PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
       ${pkgs.lib.optionalString (static != null) ''
         waits=$(bash scripts/merge-gate.sh --asks)
         leaves=$(bash scripts/merge-gate.sh --asks --after)
