@@ -776,6 +776,21 @@ impl Config {
         )
     }
 
+    /// The folder the command that goes by `name` runs on, and whether
+    /// it is one of podman's prunes, which leave its volumes alone;
+    /// none for a name no command goes by.
+    pub fn runs_on(&self, name: &str) -> Option<(&Path, bool)> {
+        match self.sources.get(name) {
+            Some(Source::Producer { path, .. }) => Some((path, false)),
+            Some(Source::Podman { path, .. }) => Some((path, true)),
+            Some(_) => None,
+            None => match self.sources.get(name.strip_suffix(":unused")?) {
+                Some(Source::Podman { path, .. }) => Some((path, true)),
+                _ => None,
+            },
+        }
+    }
+
     /// Whether a command of this configuration's goes by `name`: a
     /// producer's, or one of podman's two prunes.
     pub fn names_command(&self, name: &str) -> bool {

@@ -759,8 +759,8 @@ fn status_says_which_commands_wont_run_and_why() {
         &machine.env.status,
         &format!(
             r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
-                 "unrun": {{ "gc": "held by the keep on /home/u/src and 1 more",
-                            "podman:unused": "its folder gone" }} }}"#
+                 "wont_run": {{ "gc": "held by the keep on /home/u/src and 1 more",
+                               "podman:unused": "its folder gone" }} }}"#
         ),
     );
     let (code, out, _) = machine.run("status");

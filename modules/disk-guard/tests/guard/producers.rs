@@ -593,17 +593,39 @@ fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
     let mut guard = home.guard(config);
     guard.step(&after(start, 0.0), &CALM).unwrap();
     let memory = home.memory();
+    let both = format!("held by the keep on {}/a\\nb and 1 more", cache.display());
     assert_eq!(
         memory["unrun_why"]["gc"].as_str(),
-        Some(format!("held by the keep on {}/a\\nb and 1 more", cache.display()).as_str()),
+        Some(both.as_str()),
         "a command two keeps hold didn't say so on one line: {memory}"
+    );
+    // With the first let go the other holds it still, and the status
+    // names that one before any survey judges the command again.
+    assert!(
+        unkeep(&state, &cache.join("a\nb")).unwrap(),
+        "the keep wasn't there"
+    );
+    guard.step(&after(start, 10.0), &CALM).unwrap();
+    assert_eq!(
+        (
+            home.status()["wont_run"]["gc"].as_str(),
+            home.memory()["unrun_why"]["gc"].as_str()
+        ),
+        (
+            Some(held_by(&cache.join("inner")).as_str()),
+            Some(both.as_str())
+        ),
+        "the status didn't name the keep still holding, or a survey judged the command"
     );
 }
 
 /// What holds a command off is told in the status for as long as it
-/// holds, and goes once the command is offered again: the log said it
-/// once, at the minute it was first held, and the status nothing, so a
-/// person asking days on why a command never ran had no word to read.
+/// holds: the log said it once, at the minute it was first held, and
+/// the status nothing, so a person asking days on why a command never
+/// ran had no word to read. A keep let go is read at the status's next
+/// writing, the next step's, and not hours on at the survey that
+/// offers the command again: the status went on naming a keep its own
+/// holders said was gone, as if letting it go had done nothing.
 #[test]
 fn the_status_says_why_a_command_wont_run_for_as_long_as_it_wont() {
     let home = Home::new();
@@ -618,16 +640,30 @@ fn the_status_says_why_a_command_wont_run_for_as_long_as_it_wont() {
     let mut guard = home.guard(config);
     guard.step(&after(start, 0.0), &CALM).unwrap();
     let why = held_by(&kept);
+    let held = serde_json::json!({ "podman": why, "podman:unused": why });
     assert_eq!(
-        home.status()["unrun"],
-        serde_json::json!({ "podman": why, "podman:unused": why }),
+        home.status()["wont_run"],
+        held,
         "the status didn't say which keep holds podman's prunes"
     );
     guard.step(&after(start, 70.0), &CALM).unwrap();
+    assert_eq!(
+        home.status()["wont_run"],
+        held,
+        "the status stopped saying what holds podman's prunes while it held them"
+    );
     assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    // Ten seconds on: sooner than a status with no news is written
+    // again, and hours before a survey.
+    guard.step(&after(start, 80.0), &CALM).unwrap();
+    assert_eq!(
+        (&home.status()["wont_run"], &home.memory()["unrun_why"]),
+        (&Value::Null, &held),
+        "the status still named a keep let go, or a survey judged the prunes"
+    );
     guard.step(&after(start, 70.0 + 21_610.0), &CALM).unwrap();
     assert_eq!(
-        (runs(&marker), &home.status()["unrun"]),
+        (runs(&marker), &home.status()["wont_run"]),
         (2, &Value::Null),
         "the prunes didn't run with the keep let go, or the status still says they won't"
     );

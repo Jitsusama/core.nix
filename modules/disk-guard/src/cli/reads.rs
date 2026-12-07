@@ -154,7 +154,7 @@ pub(super) fn said_status(
     if !cleared.is_empty() {
         blocks.push(set(&cleared));
     }
-    let unrun: Vec<(String, String)> = status["unrun"]
+    let unrun: Vec<(String, String)> = status["wont_run"]
         .as_object()
         .into_iter()
         .flatten()
