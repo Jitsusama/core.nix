@@ -1963,7 +1963,7 @@ fn clear_what_mended(
             "is listed as quarantined at"
         } else if moved.contains(&test) {
             match attempt(world, state, head, &test) {
-                Outcome::Passed => "passes again at",
+                Outcome::Passed => PASSES,
                 Outcome::Failed => {
                     // The round waits on no settle's write for this, half
                     // an hour or more at most heads a hold stands at. It
@@ -1998,11 +1998,24 @@ fn clear_what_mended(
                 }
             }
         };
+        // Only a pass is weighed against a failure owed to the hold:
+        // no head would ever pass a test main lists or no longer has,
+        // and a failure of it says nothing that doesn't.
+        let passed = how == PASSES;
         let how = format!("{how} {}", short(head));
-        settler.write(|| settler.clear(&test, head, &how))?;
+        settler.write(|| {
+            if passed {
+                settler.clear(&test, head, &how)
+            } else {
+                clear_hold_of(world, state, &test, head, &how)
+            }
+        })?;
     }
     Ok(state.holds())
 }
+
+/// How a held test that passes at a round's head is said to clear.
+const PASSES: &str = "passes again at";
 
 /// Whether main's newest head, other than the round's `head`, lists `test`
 /// as quarantined. A round reads the list at its own head, but runs for
@@ -2819,7 +2832,7 @@ mod tests {
                 .unwrap_or_else(|| self.head.clone()))
         }
         fn fetched(&self) -> Option<String> {
-            Some(self.head.clone())
+            (!self.head.is_empty()).then(|| self.head.clone())
         }
         /// Those of `merges` after `base` up to `head`, where each is the
         /// start `s` or one of them, and its whole list otherwise.
@@ -7595,7 +7608,10 @@ mod tests {
             said(&state)
         );
         assert!(
-            said(&state).contains("the hold on vm-a stands at k, as a failure at n is owed"),
+            said(&state).contains(
+                "the hold on vm-a stands at k, as a failure at n is owed to its hold, and git \
+                 doesn't say whether that comes before it: bad revision"
+            ),
             "a hold left for a failure owed to it said nothing: {}",
             said(&state)
         );
@@ -7801,10 +7817,15 @@ mod tests {
         drop(shut);
         assert!(
             said(&state).contains(
-                "that vm-a failed again at n is given up as owed to its hold, since no \
-                 write of it took in a day"
+                "that vm-a failed again at n is given up as owed to its hold, since its \
+                 write still fails a day after it was first owed"
             ),
             "a failure no write took in a day stayed owed, or left unsaid: {}",
+            said(&state)
+        );
+        assert!(
+            said(&state).contains("vm-a runs at main's newest head, n,"),
+            "a hold whose owed failure no write took wasn't asked of again: {}",
             said(&state)
         );
         settler.write(|| ());
@@ -7875,6 +7896,259 @@ mod tests {
             owed(&state),
             vec![("vm-a".to_owned(), "n".to_owned())],
             "a failure written stayed on the list beside one git can't place, or took it off: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_hold_a_failure_owed_stood_before_is_asked_of_again_once_it_leaves() {
+        // A clear held back for a failure owed was answered as done, and
+        // nothing asked again once the failure left the list: the hold
+        // stood, on a test passing at main's head, until its derivation
+        // next moved.
+        let (state, world) = owed_unplaced("owed-leaves-asks");
+        // First owed long ago, so this build gives it up.
+        let kept = json!([{ "test": "vm-a", "head": "n", "at": 5 }]);
+        fs::write(state.root.join("unwritten.json"), kept.to_string()).unwrap();
+        let settler = Settler::new(&world, &state);
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.write(|| ());
+            settler.close();
+        });
+        assert!(
+            state.hold().is_none(),
+            "a hold whose owed failure left the list wasn't asked of again at main's head, \
+             where its test passes: {}",
+            said(&state)
+        );
+        assert!(
+            said(&state).contains(
+                "vm-a runs at main's newest head, k, as what was owed to its hold and held \
+                 back its clear is given up"
+            ),
+            "the run that asked again of the hold went unsaid: {}",
+            said(&state)
+        );
+    }
+
+    /// What the net says as it asks again of a hold.
+    const ASKED_AGAIN: &str = "runs at main's newest head";
+
+    #[test]
+    fn a_failure_written_to_its_hold_asks_for_no_run() {
+        // Written, it says where the test fails since, and a pass at
+        // main's head would be a pass from before it.
+        let (state, world) = left_unwritten("owed-written-asks-none");
+        let settler = Settler::new(&world, &state);
+        settler.write(|| ());
+        assert_eq!(owed(&state), [], "the failure owed wasn't written");
+        assert!(
+            !said(&state).contains(ASKED_AGAIN),
+            "a failure written to its hold asked for a run as one given up does: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_hold_another_failure_owed_still_guards_is_asked_of_by_no_run() {
+        // The run would be let go by the one that stays owed.
+        let (state, world) = owed_unplaced("owed-leaves-another-stays");
+        let kept = json!([
+            { "test": "vm-a", "head": "n", "at": 5 },
+            { "test": "vm-a", "head": "p", "at": now() },
+        ]);
+        fs::write(state.root.join("unwritten.json"), kept.to_string()).unwrap();
+        let settler = Settler::new(&world, &state);
+        settler.write(|| ());
+        assert_eq!(
+            owed(&state),
+            [("vm-a".to_owned(), "p".to_owned())],
+            "the older failure stayed owed, or the newer left"
+        );
+        assert!(
+            !said(&state).contains(ASKED_AGAIN),
+            "a hold a failure owed still guards was asked of by a run: {}",
+            said(&state)
+        );
+    }
+
+    /// What the net says of `state`'s hold on vm-a once the failure at
+    /// `n` owed to it, first owed long ago, is given up by a write.
+    fn said_once_given_up(world: &Stand, state: &State, before: impl FnOnce(&Settler)) -> String {
+        let kept = json!([{ "test": "vm-a", "head": "n", "at": 5 }]);
+        fs::write(state.root.join("unwritten.json"), kept.to_string()).unwrap();
+        let settler = Settler::new(world, state);
+        before(&settler);
+        settler.write(|| ());
+        let said = said(state);
+        assert!(
+            said.contains("that vm-a failed again at n is given up as owed to its hold"),
+            "the failure owed wasn't given up: {said}"
+        );
+        said
+    }
+
+    /// What the net says where it gives a failure up and hands no run.
+    const UNASKED: &str = "the hold on vm-a isn't asked of again now, though what was owed \
+                           to it is given up, as ";
+
+    #[test]
+    fn a_hold_is_asked_of_again_at_mains_head_as_last_fetched_and_asks_no_remote() {
+        // The ask runs inside the hold's write: a fetch that hung there
+        // held that write and every write waiting behind it.
+        let (state, world) = owed_unplaced("owed-leaves-no-fetch");
+        let world = Stand {
+            fetch_fails: Some("no route to the host".into()),
+            ..world
+        };
+        let said = said_once_given_up(&world, &state, |_| ());
+        assert!(
+            said.contains("vm-a runs at main's newest head, k,"),
+            "a hold wasn't asked of again though main's head was known: {said}"
+        );
+    }
+
+    #[test]
+    fn a_hold_isnt_asked_of_again_where_no_run_can_be_handed_and_each_says_why() {
+        let (state, world) = owed_unplaced("owed-leaves-no-head");
+        let world = Stand {
+            head: String::new(),
+            ..world
+        };
+        let said = said_once_given_up(&world, &state, |_| ());
+        assert!(
+            said.contains(&format!("{UNASKED}main's head isn't known here yet;"))
+                && !said.contains(ASKED_AGAIN),
+            "a hold left unasked for want of main's head was left so in silence: {said}"
+        );
+
+        // A run in hand for the test: handed another, it was dropped
+        // with no word after a line that said the test runs.
+        let (state, world) = owed_unplaced("owed-leaves-in-hand");
+        let said = said_once_given_up(&world, &state, |settler| {
+            settler.hand(Job::Forward {
+                head: "m".into(),
+                newest: "k".into(),
+                test: "vm-a".into(),
+            });
+        });
+        assert!(
+            said.contains(&format!("{UNASKED}a job for the test is in hand already;"))
+                && !said.contains(ASKED_AGAIN),
+            "a run was said to be handed where one for the test was in hand: {said}"
+        );
+
+        // A hold naming no head its test failed at: its run would be
+        // held against main's head itself, and let go unrun.
+        let (state, world) = owed_unplaced("owed-leaves-no-mark");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s" });
+        state.set_hold(&hold).unwrap();
+        let said = said_once_given_up(&world, &state, |_| ());
+        assert!(
+            said.contains(&format!(
+                "{UNASKED}its hold names no head its test failed at;"
+            )) && !said.contains(ASKED_AGAIN),
+            "a run that can only be let go was said to be handed: {said}"
+        );
+    }
+
+    #[test]
+    fn a_time_filled_in_beside_one_that_reads_is_written_back_and_the_other_kept() {
+        let state = state("owed-refilled-beside");
+        let file = state.root.join("unwritten.json");
+        let kept = json!([
+            { "test": "vm-a", "head": "n", "at": 5 },
+            { "test": "vm-b", "head": "p" },
+        ]);
+        fs::write(&file, kept.to_string()).unwrap();
+        let read: Vec<u64> = state.unwritten().iter().map(|owed| owed.at).collect();
+        let kept: Vec<Value> = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(
+            kept.iter()
+                .map(|entry| entry["at"].as_u64())
+                .collect::<Vec<_>>(),
+            [Some(5), Some(read[1])],
+            "one time that reads kept the other from being written back, or was moved"
+        );
+    }
+
+    #[test]
+    fn a_test_main_no_longer_has_clears_its_hold_whatever_is_owed_to_it() {
+        let (state, world) = owed_unplaced("owed-gone-clears");
+        let world = Stand {
+            missing: vec![("k".to_owned(), "vm-a".to_owned())],
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        let holds = clear_what_mended(&world, &state, &settler, &changed(""), "k");
+        assert_eq!(
+            holds.map(|holds| holds.len()),
+            Ok(0),
+            "a failure owed to its hold kept a test main no longer has held: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_time_filled_in_at_a_read_is_kept_in_the_file() {
+        // Filled in or brought back to now in memory alone, the time
+        // was read anew by each build, which counted its day again: a
+        // net replaced within the day never gave the failure up.
+        let entries = [
+            (
+                "owed-refilled-to-come",
+                json!({ "test": "vm-a", "head": "n", "at": u64::MAX }),
+            ),
+            ("owed-refilled-none", json!({ "test": "vm-b", "head": "p" })),
+        ];
+        for (name, entry) in entries {
+            let state = state(name);
+            let file = state.root.join("unwritten.json");
+            fs::write(&file, json!([entry]).to_string()).unwrap();
+            let read: Vec<Option<u64>> =
+                state.unwritten().iter().map(|owed| Some(owed.at)).collect();
+            let kept: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+            let kept: Vec<Option<u64>> = kept
+                .as_array()
+                .map(|kept| kept.iter().map(|entry| entry["at"].as_u64()).collect())
+                .unwrap_or_default();
+            assert_eq!(
+                kept, read,
+                "{name}: the time wasn't kept as the time it was read as"
+            );
+        }
+    }
+
+    #[test]
+    fn a_list_whose_times_read_is_left_as_it_was_written() {
+        let state = state("owed-read-as-kept");
+        let file = state.root.join("unwritten.json");
+        let kept = "[ { \"test\": \"vm-a\", \"head\": \"n\", \"at\": 5 } ]";
+        fs::write(&file, kept).unwrap();
+        assert_eq!(state.unwritten().len(), 1, "the entry didn't read");
+        assert_eq!(
+            fs::read_to_string(&file).ok().as_deref(),
+            Some(kept),
+            "a list read as it was kept was written again"
+        );
+    }
+
+    #[test]
+    fn a_test_main_lists_clears_its_hold_whatever_is_owed_to_it() {
+        // No head would ever pass a test main lists as quarantined, and
+        // a failure of it says nothing its listing doesn't.
+        let (state, world) = owed_unplaced("owed-listed-clears");
+        let world = Stand {
+            quarantined: names("vm-a"),
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        let holds = clear_what_mended(&world, &state, &settler, &changed("vm-a"), "k");
+        assert_eq!(
+            holds.map(|holds| holds.len()),
+            Ok(0),
+            "a failure owed to its hold kept a test main lists held: {}",
             said(&state)
         );
     }
