@@ -44,6 +44,22 @@ fn state(case: &str) -> PathBuf {
     dir
 }
 
+/// `pineapple serve` on `socket` over the state under `dir`, looking
+/// every 50 ms, with what a stop pauses read from `plan`: never the
+/// machine's own plan, which pauses its real agents.
+fn serving(dir: &Path, socket: &Path, plan: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
+    command
+        .args(["serve", "--socket"])
+        .arg(socket)
+        .arg("--vocabulary")
+        .arg(dir.join("words.json"))
+        .args(["--every", "50"])
+        .env("XDG_STATE_HOME", dir)
+        .env("PINEAPPLE_PAUSE", plan);
+    command
+}
+
 fn keys(answer: &Value) -> Vec<&str> {
     answer["records"]
         .as_array()
@@ -57,16 +73,7 @@ fn keys(answer: &Value) -> Vec<&str> {
 fn live_rows_are_served_shadow_ones_written_down_and_a_stranger_refused() {
     let dir = state("rows");
     let socket = dir.join("pineapple.sock");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
-    command
-        .args(["serve", "--socket"])
-        .arg(&socket)
-        .arg("--vocabulary")
-        .arg(dir.join("words.json"))
-        .args(["--every", "50"])
-        .env("XDG_STATE_HOME", &dir)
-        // Never the machine's own plan, which pauses its real agents.
-        .env("PINEAPPLE_PAUSE", dir.join("no-plan.json"));
+    let mut command = serving(&dir, &socket, &dir.join("no-plan.json"));
     let daemon = Daemon::start(&mut command, socket, dir.clone());
     let mut client = daemon.client();
     let would_tell = dir.join("pineapple/would-tell.jsonl");
@@ -115,15 +122,7 @@ fn a_stop_names_a_machine_that_couldnt_take_it_as_soon_as_its_known() {
         "unreached": ", not yet on {machines}", "reach:pr": "pull request {repo}#{number}"}}]});
     fs::write(dir.join("words.json"), vocabulary.to_string()).expect("words are written");
     let socket = dir.join("pineapple.sock");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
-    command
-        .args(["serve", "--socket"])
-        .arg(&socket)
-        .arg("--vocabulary")
-        .arg(dir.join("words.json"))
-        .args(["--every", "50"])
-        .env("XDG_STATE_HOME", &dir)
-        .env("PINEAPPLE_PAUSE", dir.join("no-plan.json"));
+    let mut command = serving(&dir, &socket, &dir.join("no-plan.json"));
     let daemon = Daemon::start(&mut command, socket, dir.clone());
     // Each look asks afresh, since `until` looks without changing anything.
     let title = |client: &mut daemon_client::Client| {
@@ -365,17 +364,9 @@ fn a_tend_that_fails_at_each_look_is_journalled_once() {
     fs::write(&plan, json!({"systemctl": systemctl}).to_string()).expect("a plan");
     let journal = dir.join("journal");
     let socket = dir.join("pineapple.sock");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
-    command
-        .args(["serve", "--socket"])
-        .arg(&socket)
-        .arg("--vocabulary")
-        .arg(dir.join("words.json"))
-        .args(["--every", "50"])
-        .env("XDG_STATE_HOME", &dir)
-        // A plan of its own, naming a stand-in: never the machine's.
-        .env("PINEAPPLE_PAUSE", &plan)
-        .stderr(fs::File::create(&journal).expect("a file for what it journals"));
+    // A plan of its own, naming a stand-in.
+    let mut command = serving(&dir, &socket, &plan);
+    command.stderr(fs::File::create(&journal).expect("a file for what it journals"));
     let daemon = Daemon::start(&mut command, socket, dir.clone());
     let told = || {
         fs::read_to_string(&journal)
@@ -388,9 +379,9 @@ fn a_tend_that_fails_at_each_look_is_journalled_once() {
     until("a tend that failed whole was never journalled", || {
         !told().is_empty()
     });
-    // Each stop is written down at a look after the one that found it
-    // written, so the second is written down two looks on at the least,
-    // each of which tended first and failed the same way.
+    // The second stop is written only once the first is written down,
+    // so it is written down by a look after the first line's, which
+    // tended first and failed the same way.
     for id in ["slack:C8:1.0", "slack:C9:1.0"] {
         let record = json!({"id": id, "shadow": true, "reaches": ["pr:example/shop#12"],
             "fell_back": false, "heard_at": 10, "by_joel": false, "said_by": "U0OTHER001",
@@ -406,6 +397,13 @@ fn a_tend_that_fails_at_each_look_is_journalled_once() {
             },
         );
     }
+    // Only a tend after those, by the tending that told the failure,
+    // says it is over.
+    fs::remove_file(dir.join("pineapple/paused")).expect("the file in the way goes");
+    until("a tend that looked again was never journalled", || {
+        fs::read_to_string(&journal)
+            .is_ok_and(|text| text.contains("what a stop paused is tended again"))
+    });
     let told = told();
     assert!(
         told.len() == 1 && told[0].ends_with("line 1 of at most 4 in the last hour"),

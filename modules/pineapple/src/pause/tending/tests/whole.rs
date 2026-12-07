@@ -116,6 +116,28 @@ fn a_tend_failing_and_looking_by_turns_says_when_its_lines_are_spent() {
 }
 
 #[test]
+fn an_end_says_the_hours_lines_are_spent_only_while_they_are() {
+    let mut tending = Tending::default();
+    let told: usize = (0..4)
+        .map(|way| {
+            let why = io::Error::other(format!("try {way}"));
+            tending.told(&Err(why), way * 10 * MINUTE).len()
+        })
+        .sum();
+    assert_eq!(told, 4, "four ways of failing are each told");
+    assert_eq!(
+        tending.lines(&Tended::default(), 61 * MINUTE),
+        vec![TENDED.to_owned()],
+        "an end after the first of them is an hour old says nothing of lines spent"
+    );
+    assert_eq!(
+        tending.told(&failed(), 61 * MINUTE + 2000),
+        vec![rationed(WHY, 4)],
+        "as a failure coming back is told at once"
+    );
+}
+
+#[test]
 fn looks_passed_over_for_minutes_on_end_are_told_hourly_and_their_end_once() {
     let mut tending = Tending::default();
     assert!(
@@ -220,6 +242,19 @@ fn looks_passed_over_are_counted_through_a_clock_that_steps() {
         vec![rationed(UNLOOKED, 1)],
         "so they are told five minutes after it at most"
     );
+    let mut nudged = Tending::default();
+    assert!(
+        passed_each(&mut nudged, 0, 4 * MINUTE).is_empty()
+            && nudged.lines(&passed(), 4 * MINUTE - 1000).is_empty()
+            && passed_each(&mut nudged, 4 * MINUTE, 5 * MINUTE - 30_000).is_empty()
+            && nudged.lines(&passed(), 5 * MINUTE - 1).is_empty(),
+        "a clock stepped back by less than was counted keeps the count"
+    );
+    assert_eq!(
+        nudged.lines(&passed(), 5 * MINUTE),
+        vec![rationed(UNLOOKED, 1)],
+        "so they are told five minutes from the first, not from each nudge"
+    );
     let mut forward = Tending::default();
     assert!(
         forward.lines(&passed(), 0).is_empty()
@@ -297,7 +332,7 @@ fn a_tend_that_fails_whole_ends_the_looks_passed_over() {
     assert_eq!(
         tending.told(&failed(), 6 * MINUTE + 2000),
         vec![format!(
-            "<4>{LOOKED}, but tending it still fails, which is told hourly: the pause \
+            "<4>{LOOKED}, but tending it still fails, as told within the hour: the pause \
              folder can't be opened"
         )],
         "a tend that fails after looks told as passed over says those are over and, its \
@@ -307,6 +342,31 @@ fn a_tend_that_fails_whole_ends_the_looks_passed_over() {
     assert!(
         tending.told(&failed(), 6 * MINUTE + 4000).is_empty(),
         "once, the looks after held back as before"
+    );
+    assert_eq!(
+        tending.lines(&Tended::default(), 6 * MINUTE + 6000),
+        vec![TENDED.to_owned()],
+        "and the tend that looks after says the failing is over"
+    );
+    let mut ended = Tending::default();
+    let turns: usize = (0..4)
+        .map(|turn| {
+            let told = ended.told(&failed(), turn * 4000).len();
+            told + ended.lines(&Tended::default(), turn * 4000 + 2000).len()
+        })
+        .sum();
+    assert_eq!(turns, 8, "four turns of failing and looking are each told");
+    assert!(
+        passed_each(&mut ended, MINUTE, 6 * MINUTE).len() == 1
+            && ended.told(&failed(), 6 * MINUTE + 2000).len() == 1,
+        "looks then passed over are told, and their end by a tend that fails, whose \
+         own line the hour's four hold back"
+    );
+    assert_eq!(
+        ended.lines(&Tended::default(), 6 * MINUTE + 4000),
+        vec![spent(TENDED, "its failing")],
+        "that one line told the failing though its last end was said, so its end is \
+         said again: the journal's last word would otherwise be that it still fails"
     );
     let mut fresh = Tending::default();
     assert!(

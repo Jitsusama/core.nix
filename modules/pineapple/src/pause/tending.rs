@@ -73,8 +73,8 @@ const PASSED_GAP_MS: u64 = 60_000;
 const UNLOOKED: &str = "<4>what a stop paused has gone unlooked at for five minutes or more: \
                         its lock is held, paused/.lock in pineapple's state folder, as by a \
                         stop or a resume that hangs, so while a stop stands nothing agents \
-                        start is paused, no resume is finished, and a new stop or resume \
-                        waits on the same lock";
+                        start is paused, no resume is finished, and a new resume waits \
+                        on the same lock";
 
 /// What is said once looks are no longer passed over.
 const LOOKED: &str = "what a stop paused is no longer passed over";
@@ -109,7 +109,8 @@ impl Tending {
     /// same way. One that failed wasn't passed over, whoever holds the
     /// folder, so it ends the looks passed over as one that looked does;
     /// where that is said and its own line is held back, the one line
-    /// says both, so the journal's last word isn't that all is well.
+    /// says both, so the journal's last word isn't that all is well,
+    /// and counts as the failure told, so its end is said.
     fn told(&mut self, tended: &io::Result<Tended>, at: u64) -> Vec<String> {
         match tended {
             Ok(tended) => self.lines(tended, at),
@@ -118,9 +119,13 @@ impl Tending {
                 let over = self.looked(at);
                 let line = format!("<4>couldn't tend what a stop paused: {why}");
                 match (over, self.failing.tells(line, at)) {
-                    (Some(over), None) => vec![format!(
-                        "<4>{over}, but tending it still fails, which is told hourly: {why}"
-                    )],
+                    (Some(over), None) => {
+                        self.failing.told = true;
+                        vec![format!(
+                            "<4>{over}, but tending it still fails, as told within the \
+                             hour: {why}"
+                        )]
+                    }
                     (over, told) => over.into_iter().chain(told).collect(),
                 }
             }
@@ -155,7 +160,8 @@ impl Tending {
     /// they are refused. A look passed over says nothing of what stands,
     /// so it changes nothing of those; looks passed over for
     /// [`PASSED_OVER_MS`] on end are told, hourly while they are, counted
-    /// from the step where the clock steps back, and leaving out the
+    /// from the step where the clock steps back past the first of
+    /// them, and leaving out the
     /// time between two more than [`PASSED_GAP_MS`] apart. A tend that
     /// failed whole and was told is said over at the first look after
     /// that looked, and looks passed over that were told at the first
