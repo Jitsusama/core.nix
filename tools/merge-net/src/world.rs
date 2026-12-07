@@ -2448,6 +2448,55 @@ mod tests {
     }
 
     #[test]
+    fn what_a_macs_checks_read_is_listed_from_what_two_commits_differ_in() {
+        let (net, root) = a_net("mac-reads", &json!([]));
+        let main = root.join("main");
+        let put = |path: &str, text: &str| {
+            let file = main.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        };
+        put("modules/a/darwin.nix", "{ }\n");
+        put("modules/a/home.nix", "{ }\n");
+        git_in(&main, &["add", "-A"]);
+        git_in(&main, &["commit", "-qm", "older"]);
+        let older = git_in(&main, &["rev-parse", "HEAD"]);
+        // A read file made, one edited, one moved to a name that isn't
+        // read, one unread, and one under a folder git would quote.
+        put("flake.lock", "{ }\n");
+        put("modules/a/home.nix", "{ a = 1; }\n");
+        put("README.md", "read by no Mac's check\n");
+        put("modules/caf\u{e9}/home.nix", "{ }\n");
+        git_in(
+            &main,
+            &["mv", "modules/a/darwin.nix", "modules/a/darwin.txt"],
+        );
+        git_in(&main, &["add", "-A"]);
+        git_in(&main, &["commit", "-qm", "newer"]);
+        let newer = git_in(&main, &["rev-parse", "HEAD"]);
+        git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
+        assert_eq!(net.head().as_deref(), Ok(newer.as_str()));
+        let mut read = net.mac_reads(&older, &newer).unwrap();
+        read.sort();
+        let lost = net.mac_reads(&"0".repeat(40), &newer);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            read,
+            [
+                "flake.lock",
+                "modules/a/darwin.nix",
+                "modules/a/home.nix",
+                "modules/caf\u{e9}/home.nix",
+            ],
+            "the files a Mac's checks read weren't listed from what two commits differ in"
+        );
+        assert!(
+            lost.is_err(),
+            "a base the checkout lacks listed files: {lost:?}"
+        );
+    }
+
+    #[test]
     fn a_mac_comparison_that_cannot_start_compared_nothing() {
         // Read as a stall, it would be told to the merge's owner, though
         // the cause, here a commit the checkout lacks, is the net's.

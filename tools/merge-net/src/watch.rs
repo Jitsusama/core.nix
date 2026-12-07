@@ -2887,8 +2887,10 @@ mod tests {
         unbuilt: Vec<String>,
         /// Merges of heads whose gate skipped a Mac's comparison.
         mac_skipped: Vec<String>,
-        /// The files a round's merges moved that a Mac's checks read.
+        /// The files each of a round's merges moved that a Mac's checks
+        /// read, or that `mac_moved_by` alone did where it names one.
         mac_reads: Vec<String>,
+        mac_moved_by: Option<String>,
         /// Why git doesn't say which files those are, where it doesn't.
         mac_unread: Option<String>,
     }
@@ -3017,9 +3019,10 @@ mod tests {
         fn mac_skipped(&self, merge: &str) -> bool {
             self.mac_skipped.iter().any(|skipped| skipped == merge)
         }
-        fn mac_reads(&self, _: &str, _: &str) -> Result<Vec<String>, String> {
+        fn mac_reads(&self, _: &str, head: &str) -> Result<Vec<String>, String> {
             match &self.mac_unread {
                 Some(why) => Err(why.clone()),
+                None if self.mac_moved_by.as_ref().is_some_and(|by| by != head) => Ok(Vec::new()),
                 None => Ok(self.mac_reads.clone()),
             }
         }
@@ -3421,6 +3424,31 @@ mod tests {
             said(&state).matches("stand unweighed since s").count(),
             1,
             "a round taken up again said twice that a Mac's checks stand unweighed"
+        );
+    }
+
+    #[test]
+    fn a_marked_merge_speaks_for_no_other_merge_of_its_round() {
+        // The comparison handed for a marked merge is against that
+        // merge's own first parent. One mark quieted the whole round,
+        // so what the merge after it moved was compared by no Mac and
+        // said by no line.
+        let state = state("mac-unweighed-beside-marked");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("m1 h"),
+            changed: changed("vm-a"),
+            mac_skipped: names("m1"),
+            mac_reads: names("flake.lock"),
+            mac_moved_by: Some("h".into()),
+            ..Stand::default()
+        };
+        round(&world, &state, "s").unwrap();
+        assert_eq!(
+            macs_unweighed(&state),
+            Some((json!("s"), json!("h"), json!(1))),
+            "what an unmarked merge moved beside a marked one went unsaid: {}",
+            said(&state)
         );
     }
 
