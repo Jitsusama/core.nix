@@ -7,8 +7,9 @@ carries its work (`mycelium balance -o json`) and where each session is
 (`mycelium cells --all --json`), and speaks only when a machine holding
 working sessions under one lead reads over, or with no room, for two
 reads running. Each such spell is said once: to the session that leads
-each working session there, and to the lead of them all only where the
-machine costs three of its working sessions or more. It reads records and
+each working session there, to the lead of them all only where the
+machine costs three of its working sessions or more, and once to the
+rooms' owner, in fields its own program can read. It reads records and
 asks no session anything. A read that fails three runs running is said
 to the signal's keeper, once, so its silence isn't read as all being
 well.
@@ -149,15 +150,17 @@ def lines(balance: dict, cells: list, state: dict, now: float, show: bool) -> li
         spell["said"] = True
         minutes = round((now - spell["since"]) / 60)
         past = ", ".join(m.get("past") or []) or "nothing named"
+        short = f"…{name[-6:]}" if len(name) > 6 else name
+        reads_as = "over" if m.get("over") else "no room"
         what = (
-            f"{name} has read {'over' if m.get('over') else 'no room'} for {spell['reads']} reads running"
+            f"{name} ({short}) has read {reads_as} for {spell['reads']} reads running"
             f" ({minutes} min): load {percent(m.get('load'))} (memory {percent(m.get('memory'))},"
             f" processors {percent(m.get('processor'))}, stall {percent(m.get('stall'))}; past: {past}),"
             f" with {m.get('busy', '?')} busy and {m.get('idle', '?')} idle sessions"
         )
         cure = (
-            f"Cheapest cure: ask {ROOMS_KEEPER} to spread what runs there or raise a room,"
-            " and seat nothing more there until it reads room again."
+            f"Cheapest cure: seat nothing more on {short} until it reads room again;"
+            " the rooms' owner is told by this same signal."
         )
         by_hub = {}
         for c in working:
@@ -172,8 +175,21 @@ def lines(balance: dict, cells: list, state: dict, now: float, show: bool) -> li
                     f" ({', '.join(sorted(names))}). {cure} Said once for this spell.",
                 )
             )
+        hubs = ", ".join(f"{hub} {len(names)}" for hub, names in sorted(by_hub.items()))
+        # One line a spell for the room, whoever leads the sessions there.
+        due.append(
+            (
+                ROOMS_KEEPER,
+                f"Cadence signal for the rooms' owner: room={name} reads={reads_as.replace(' ', '-')}"
+                f" running={spell['reads']} minutes={minutes} load={percent(m.get('load'))}"
+                f" memory={percent(m.get('memory'))} processors={percent(m.get('processor'))}"
+                f" stall={percent(m.get('stall'))} past={past.replace(', ', '+').replace(' ', '-')}"
+                f" busy={m.get('busy', '?')} idle={m.get('idle', '?')} working-under-{LEAD}={len(working)}"
+                f" seated-under-{LEAD}={len(there)} by-lead={hubs.replace(', ', '+').replace(' ', ':')}."
+                f" Its leads are told to seat nothing more there until it reads room again. Said once for this spell.",
+            )
+        )
         if len(working) >= COSTS_THE_LEAD_AT:
-            hubs = ", ".join(f"{hub} {len(names)}" for hub, names in sorted(by_hub.items()))
             due.append(
                 (
                     LEAD,
