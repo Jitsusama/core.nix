@@ -2344,6 +2344,92 @@ GIT_CONFIG_PARAMETERS="'core.hooksPath=${work}/hooks'" \
   expect 0 main red "red: holds" \
   "nor one that hands git a setting as git hands its own on"
 
+# Nor does a hook reach the check's clone by a name git doesn't
+# list: a folder of templates the shell names or a writer's own
+# settings name, which lays its hooks in every repository made,
+# or a folder of hooks those settings name. The clone is made
+# with no template and names no folder of hooks.
+mkdir -p "${work}/template/hooks"
+cp "${work}/hooks/post-checkout" "${work}/template/hooks/post-checkout"
+GIT_TEMPLATE_DIR="${work}/template" expect 0 main red "red: holds" \
+  "nor does a folder of templates the shell names lay a hook in the check's clone"
+printf '[init]\n\ttemplateDir = %s\n' "${work}/template" > "${work}/settings-template"
+GIT_CONFIG_GLOBAL="${work}/settings-template" expect 0 main red "red: holds" \
+  "nor one a writer's own settings name"
+printf '[core]\n\thooksPath = %s\n' "${work}/hooks" > "${work}/settings-hooks"
+GIT_CONFIG_GLOBAL="${work}/settings-hooks" expect 0 main red "red: holds" \
+  "nor a folder of hooks those settings name"
+# Nor do the settings a folder of templates holds run anything
+# there: with its `config` and its `info/attributes` laid in the
+# clone, a filter of its naming ran at every file checked out.
+mkdir -p "${work}/template-runs/info"
+printf '[filter "mark"]\n\tsmudge = "touch %s; cat"\n' "${work}/a-filter-ran" \
+  > "${work}/template-runs/config"
+echo '* filter=mark' > "${work}/template-runs/info/attributes"
+GIT_TEMPLATE_DIR="${work}/template-runs" expect 0 main red "red: holds" \
+  "nor do the settings such a folder holds change a verdict"
+if [[ -e "${work}/a-filter-ran" ]]; then
+  echo "FAIL nor does a filter such a folder names run in the check's clone" >&2
+  failed=1
+fi
+
+# Nor are objects the repository itself has replaced read in their
+# stead: the check's clone holds no such word, so the head would be
+# read one way where it is asked and another where it is run. The
+# commits asked of are read, whatever the shell says of replacing.
+git update-ref "refs/replace/${red_at}" main
+expect 0 main red "red: holds" \
+  "a commit the repository has replaced is read as itself"
+GIT_NO_REPLACE_OBJECTS=1 expect 0 main red "red: holds" \
+  "and is where the shell has git replace none"
+git update-ref -d "refs/replace/${red_at}"
+
+# A shell that names the very repository this is asked in, as git
+# does for a hook of it, is told nothing: none was set aside for
+# another.
+told=$(GIT_DIR="${asked_in}/.git" bash "${check}" main red 2>&1) || true
+if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
+  echo "FAIL a shell that names the repository it asks in is told nothing of one" >&2
+  failed=1
+fi
+told=$(GIT_DIR=.git bash "${check}" main red 2>&1) || true
+if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
+  echo "FAIL nor one that names it from where it stands" >&2
+  failed=1
+fi
+# One that names a repository and asks in none is told so before
+# git says it finds none: until this change the word came after
+# the first things read, so never where they failed.
+mkdir "${work}/nowhere"
+told=$(cd "${work}/nowhere" && GIT_CEILING_DIRECTORIES="${work}" \
+  GIT_DIR="${work}/elsewhere/.git" bash "${check}" main red 2>&1) || true
+words="the shell names a repository, ${work}/elsewhere/.git, which is set aside,"
+words+=" and this is asked in none."
+if [[ ${told} != *"${words}"* ]]; then
+  echo "FAIL a shell that names a repository and asks in none is told so" >&2
+  failed=1
+fi
+# And one that hands git settings is told they were set aside,
+# however it hands them; one that hands none is told nothing.
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.abbrev GIT_CONFIG_VALUE_0=9 \
+  expect 0 main red \
+  "the shell hands git settings by GIT_CONFIG_COUNT, which are set aside:" \
+  "a shell that hands git a setting by count is told it was set aside"
+GIT_CONFIG_PARAMETERS="'core.abbrev=9'" expect 0 main red \
+  "the shell hands git settings by GIT_CONFIG_PARAMETERS, which are set aside:" \
+  "and one that hands it as git hands its own on"
+told=$(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.abbrev GIT_CONFIG_VALUE_0=9 \
+  bash "${check}" main red 2>&1 > /dev/null) || true
+if [[ ${told} != *"which are set aside"* ]]; then
+  echo "FAIL and is told apart from the verdict" >&2
+  failed=1
+fi
+told=$(bash "${check}" main red 2>&1) || true
+if [[ ${told} == *"hands git settings"* ]]; then
+  echo "FAIL a shell that hands git no setting is told nothing of one" >&2
+  failed=1
+fi
+
 # A git that fails saying whether a commit holds a file has said
 # neither, of the head or of main's code, and nothing is judged.
 mkdir "${work}/bin-held"
