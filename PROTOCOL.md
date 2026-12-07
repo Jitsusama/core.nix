@@ -1666,7 +1666,8 @@ The lines are:
    want alone moves nothing kept home. An end that is no worker
    by its way in may be a room all the same, as a room that links
    a sibling is, and one that dials a lasting machine. It is told
-   its sessions whole, or past 64 as who each is, and of a session
+   its sessions whole, or past 64 as who each is, but for a room
+   beside this one, below, and of a session
    on such a quest only the stub above, whatever the person gave
    a machine of its name, since only a worker's way in holds an
    end to its name, wherever this machine would not share every
@@ -1700,6 +1701,37 @@ The lines are:
    shares no quests has no mark to read and keeps none home. The
    leases a session holds go beside its stub as beside any, each
    naming a repository and a path in it.
+   A room tells a room beside it as a worker is told, once each
+   has said it declares itself a worker, where the other did not
+   make this one (a room this one made is a worker by its way
+   in): whole only a session that one of the other's own works
+   with, as above, or that names one of them, by its id or an
+   address, as its `orchestratedBy` or `stewardedBy`, or that this
+   node's book says one of them started; and every other as a
+   stub, with no `fence` of either. Of each session it is told
+   of, whole or as a stub, it is told what a room's node acts on,
+   which no worker by its way in is sent: `paused`, of `usage`
+   only `turns.last.at`, when the session's last turn ended, and
+   with a stub its `waits`. A room's node counts a team's stuck
+   by the first, dates an idle lane by the second and tells none
+   idle that waits, each of a lane its own book says one of its
+   cells started or owns, which is more than the teller can know
+   works with that room; and a hub on one room starts lanes on
+   those beside it, where no home stands between them. A session
+   on a quest kept home goes as the stub above, with none of the
+   three. No gift opens a session on a quest kept home to
+   it, as above. An end that has yet to say it is a worker is
+   told whole until it does, since it may be a lasting one, and
+   so is any end while this machine has yet to learn what it
+   declares itself: so each link's opening pass tells up to 64
+   sessions whole, the `fence` of each among them. Once both are
+   known for workers each session goes again at once as a room
+   beside reads it, which is as a stub until that room's own
+   sessions are heard, a frame or so on, when those it works with
+   go whole on the pace. Like the cuts above, this one
+   saves what is said and keeps nothing from an end that says
+   falsely what it is: one that never says it is a worker is told
+   whole.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by"}}`: `set` holds each field at the top of its body that

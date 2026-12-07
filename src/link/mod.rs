@@ -1295,7 +1295,9 @@ impl Homed {
     /// Whether the two ends are sibling rooms, as far as each has said:
     /// this machine declares itself a worker, the other end said its
     /// machine declares itself one too, and it didn't make this one.
-    /// An end yet to say either is none yet.
+    /// An end yet to say either is none yet: it may be a lasting
+    /// machine, which is told each session whole, where a sibling is
+    /// told as far as its own work with them ([`End::as_read`]).
     const fn siblings(&self) -> bool {
         !self.made && matches!((self.here, self.there), (Here::Worker, There::Worker))
     }
@@ -11340,9 +11342,16 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
         self.relink(&reading, writing).await?;
-        let interest = self
-            .worker
-            .then(|| interest::Interest::of(&reading, &self.other));
+        // A room beside this one is told as a worker is: whole only
+        // what works with a session of its own, or that one of its
+        // own leads.
+        let interest = if self.worker {
+            Some(interest::Interest::of(&reading, &self.other))
+        } else if self.homed.siblings() {
+            Some(interest::Interest::beside(&reading, &self.other))
+        } else {
+            None
+        };
         self.handover.ran |= !living.is_empty();
         // One that ended here has no place left to keep.
         self.told_first
@@ -11389,11 +11398,12 @@ impl<S: Store> End<S> {
             let stub = stubbed.contains(&session);
             let light = self.light.contains(&session);
             let whole = Arc::clone(&body);
-            let body = self.as_read(&session, &body, interest.as_ref(), (stub, light));
             let started_by = held
                 .as_deref()
                 .and_then(|held| self.starters.of(held))
                 .map(str::to_owned);
+            let tied = (interest.as_ref(), started_by.as_deref());
+            let body = self.as_read(&session, &body, tied, (stub, light));
             // An end told as a worker is, or a session told as who it
             // is alone, reads no step, and ticks as to a worker, which
             // acts on no far `at`.
@@ -11659,7 +11669,19 @@ impl<S: Store> End<S> {
         // What a quest kept home keeps from an end moves with what
         // the end is known to be.
         let read_moved = self.reads_moved();
+        // The opening pass told an end yet to say its machine whole.
+        // One heard since to be a room beside this one, or to be one
+        // no longer, is told each session again now and on no pace:
+        // what it was told whole isn't its to hold as a room. A
+        // worker by its way in never turns: it is told by what its
+        // sessions work in from the first pass, before which this
+        // end's own machine goes.
+        let turned = !self.worker && self.judging.interest.is_some() != self.homed.siblings();
+        if turned {
+            self.pacing.unsent();
+        }
         if read_moved
+            || turned
             || ((moved || more) && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM))
         {
             self.send_presence(writing).await?;
@@ -11747,9 +11769,11 @@ impl<S: Store> End<S> {
         stubbed
     }
 
-    /// `session`'s `body` as the other end reads it: a worker, whose
-    /// `interest` says what its own sessions work in, as far as it
-    /// reads the session ([`Self::reads`]), but a `stub` of a session
+    /// `session`'s `body` as the other end reads it: a worker, or a
+    /// room beside this one, whose `interest` says what its own
+    /// sessions work in, as far as it reads the session
+    /// ([`Self::reads`]; a room beside as [`interest::Reads::beside`]
+    /// says, and whole one its own `started_by` too), but a `stub` of a session
     /// living elsewhere as it was made, cut already; and an end that
     /// is no worker by its way in whole or, of one told `light`, as
     /// who it is alone, but for what a quest kept home keeps from
@@ -11759,7 +11783,7 @@ impl<S: Store> End<S> {
         &mut self,
         session: &str,
         body: &Arc<Value>,
-        interest: Option<&interest::Interest>,
+        (interest, started_by): (Option<&interest::Interest>, Option<&str>),
         (stub, light): (bool, bool),
     ) -> Arc<Value> {
         let home = interest::Reads::Home;
@@ -11768,7 +11792,12 @@ impl<S: Store> End<S> {
         match interest {
             Some(_) if stub && !light => Arc::clone(body),
             Some(interest) => {
-                let reads = self.reads(body, !light && interest.wants(body));
+                // A room beside this one works with what one of its
+                // own started, by this node's book, as with what
+                // names one as leading it.
+                let wanted = interest.works_with(body, started_by);
+                let reads = self.reads(body, !light && wanted);
+                let reads = if self.worker { reads } else { reads.beside() };
                 self.cuts.of(session, body, reads)
             }
             None if light => {
@@ -11863,7 +11892,11 @@ impl<S: Store> End<S> {
             .filter(|(.., mark)| *mark != Mark::Open);
         match kept {
             Some((places, quest, mark)) => {
+                // A gift is to a machine by its name, which only a
+                // worker's way in holds an end to: no gift opens a
+                // session to a room beside this one.
                 let given = wanted
+                    && self.worker
                     && places.given_by_a_person(&self.other, quest)
                     && (mark == Mark::Home || !places.began(&self.other, quest));
                 interest::Reads::of(given, true)
@@ -11910,7 +11943,9 @@ impl<S: Store> End<S> {
             }
             let light = self.light.contains(&presence.session);
             let (session, body) = (&presence.session, &presence.body);
-            let body = self.as_read(session, body, interest, (false, light));
+            let started_by = (self.sent.get(session)).and_then(|said| said.started_by.clone());
+            let tied = (interest, started_by.as_deref());
+            let body = self.as_read(session, body, tied, (false, light));
             let Some(said) = self.sent.get(&presence.session) else {
                 continue;
             };
@@ -18728,14 +18763,7 @@ mod tests {
         store.start_here("lane01", at_work("lane01", &[], first, true), true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
-        let mut said = opening("tern").to_vec();
-        said.push(tern_declaring(Some(declares(true))));
-        says(&mut far, &said).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
-        until(&store, |store| {
-            store.machines().iter().any(|one| one.name == "tern")
-        })
-        .await;
+        settled_beside(&store, &mut lines, &mut far).await;
 
         let stepped = heard_as_it_steps(&store, &mut lines, ("lane01", &[])).await;
         assert!(
@@ -18775,14 +18803,7 @@ mod tests {
         store.start_here("lane01", at_work("lane01", &[], first, true), true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
-        let mut said = opening("tern").to_vec();
-        said.push(tern_declaring(Some(declares(true))));
-        says(&mut far, &said).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
-        until(&store, |store| {
-            store.machines().iter().any(|one| one.name == "tern")
-        })
-        .await;
+        settled_beside(&store, &mut lines, &mut far).await;
         let waiting = |jobs: &[&str], at: &str| {
             let mut body = at_work("lane01", &[], ("bash", at, 2), true);
             body["waits"] = (jobs.iter())
@@ -18881,14 +18902,7 @@ mod tests {
         store.start_here("lane01", idle("2026-12-07T09:00:00Z"), true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
-        let mut said = opening("tern").to_vec();
-        said.push(tern_declaring(Some(declares(true))));
-        says(&mut far, &said).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
-        until(&store, |store| {
-            store.machines().iter().any(|one| one.name == "tern")
-        })
-        .await;
+        settled_beside(&store, &mut lines, &mut far).await;
 
         time_passes(paced::PACE).await;
         let mut touched = idle("2026-12-07T09:00:00Z");
@@ -18934,15 +18948,36 @@ mod tests {
         store.start_here("lane01", first, true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(store, dir, &declares(true), (None, false));
-        let mut said = opening("tern").to_vec();
-        said.push(tern_declaring(Some(declares(true))));
-        says(&mut far, &said).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        settled_beside(store, &mut lines, &mut far).await;
+        (lines, far)
+    }
+
+    /// Tern's words as its link with skiff, a room beside it, opens:
+    /// its machine, and a session of its own that names `lane01` as
+    /// what orchestrates it, so skiff tells it that session whole.
+    /// Then waits until skiff keeps both and two paces have passed,
+    /// so what `lines` hears from there on is of what moves.
+    async fn settled_beside(
+        store: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far: &mut WriteHalf<DuplexStream>,
+    ) {
+        let terns = json!({"session": "tern01", "addresses": [], "groups": [],
+                           "orchestratedBy": "lane01"});
+        says(far, &sibling_opening(terns)).await;
         until(store, |store| {
-            store.machines().iter().any(|one| one.name == "tern")
+            lives_on(store, "tern01", "tern")
+                && store.machines().iter().any(|one| one.name == "tern")
         })
         .await;
-        (lines, far)
+        time_passes(paced::PACE * 2).await;
+        store.start_here("mark00", json!({"session": "mark00"}), true);
+        let heard = heard_until(lines, |frame| presence_of(frame, "mark00")).await;
+        let told = last_said_of(&heard, "lane01");
+        assert!(
+            told.get("waits").is_some() && told.get("strip").is_none(),
+            "tern works with lane01, so reads it whole less what a launcher reads: {told}"
+        );
     }
 
     // A node takes a session as at work where its presence says so by
@@ -18977,10 +19012,10 @@ mod tests {
         );
     }
 
-    // Of what only a launcher reads, a session's usage and the lines
-    // it pins tick as it works. The rest moves seldom, and a room's
-    // team records read whether a far session is paused: a pause said
-    // alone waited ten minutes to reach a sibling.
+    // A room's team records read whether a far session is paused, so
+    // of what only a launcher reads that one field goes to a sibling
+    // that works with the session, and on the pace: a pause said
+    // alone once waited ten minutes to reach it.
     #[tokio::test(start_paused = true)]
     async fn a_room_tells_a_sibling_on_the_pace_that_a_session_is_paused() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -19001,26 +19036,379 @@ mod tests {
             matches!(frame, Frame::Presence { session, body, .. }
                 if session == "lane01" && body["paused"] == true)
         };
-        heard_until(&mut lines, paused).await;
+        let heard = heard_until(&mut lines, paused).await;
         assert!(
             tokio::time::Instant::now() < paused_at + paced::PACE,
             "a pause waited on more than its pace"
         );
 
-        time_passes(paced::PACE).await;
-        let mut moved = said(true);
-        moved["trees"] = json!(["one", "two"]);
-        store.start_here("lane01", moved, true);
-        let treed = |frame: &Frame| {
-            matches!(frame, Frame::Presence { session, body, .. }
-                if session == "lane01" && body["trees"][1] == "two")
-        };
-        let moved_at = tokio::time::Instant::now();
-        heard_until(&mut lines, treed).await;
+        let told = last_said_of(&heard, "lane01");
         assert!(
-            tokio::time::Instant::now() < moved_at + paced::PACE,
-            "a tree taken waited on more than its pace"
+            told.get("trees").is_none(),
+            "the trees a session holds are a launcher's to read, and no room runs one: {told}"
         );
+    }
+
+    /// What tern, a sibling room, says as its link with skiff opens:
+    /// its machine, and a session of its own, `tern01`, as `terns`
+    /// says it.
+    fn sibling_opening(terns: Value) -> Vec<Frame> {
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        said.push(Frame::Presence {
+            session: "tern01".to_owned(),
+            body: terns,
+            leases: None,
+            held: None,
+            started_by: None,
+        });
+        said
+    }
+
+    /// What `lines` hears of skiff's sessions once `tern01` lives
+    /// there and two paces have passed, up to a marker said then,
+    /// whose id sorts after each session watched, so a pass that
+    /// said one said it first.
+    async fn heard_once_terns_lives(
+        store: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+    ) -> Vec<Frame> {
+        until(store, |store| lives_on(store, "tern01", "tern")).await;
+        time_passes(paced::PACE * 2).await;
+        store.start_here("zmark0", json!({"session": "zmark0"}), true);
+        heard_until(lines, |frame| presence_of(frame, "zmark0")).await
+    }
+
+    /// The body `heard` last says of `session`.
+    fn last_said_of(heard: &[Frame], session: &str) -> Value {
+        let last = heard.iter().rev().find_map(|frame| match frame {
+            Frame::Presence {
+                session: said,
+                body,
+                ..
+            } if said == session => Some(body.clone()),
+            _ => None,
+        });
+        last.unwrap_or_else(|| panic!("{session} was never said: {heard:?}"))
+    }
+
+    // A room told each sibling it links up to 64 of its sessions
+    // whole, with what each has used, the lines it pins and its
+    // fence, whatever the sibling's own sessions work in. A home
+    // tells a room whole only a session that works with one of the
+    // room's, and rooms with no home between them should say no more
+    // of each other.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_whole_only_a_session_that_works_with_one_of_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let shared: &[&str] = &["#quest/shared"];
+        let lane = |session: &str, groups: &[&str]| {
+            let first = ("look", "2026-12-07T12:46:00Z", 1);
+            let mut body = at_work(session, groups, first, true);
+            body["doing"] = json!("building");
+            body["fence"] = json!("none");
+            body["paused"] = json!(false);
+            body["trees"] = json!(["one"]);
+            body
+        };
+        store.start_here("with01", lane("with01", shared), true);
+        store.start_here("lane01", lane("lane01", &[]), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let terns = json!({"session": "tern01", "addresses": [], "groups": shared});
+        says(&mut far, &sibling_opening(terns)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let with = last_said_of(&heard, "with01");
+        assert!(
+            with["doing"] == "building" && with["step"] == "look",
+            "a session that works with one of a sibling's goes whole: {with}"
+        );
+        assert_eq!(
+            with["paused"], false,
+            "whether one that works with a sibling's is paused: {with}"
+        );
+        for field in ["strip", "fence", "trees"] {
+            assert!(
+                with.get(field).is_none(),
+                "a sibling was told {field} of a session that works with one of its own: {with}"
+            );
+        }
+        assert_eq!(
+            with["usage"],
+            json!({"turns": {"last": {"at": "2026-12-07T12:46:00Z"}}}),
+            "of what one that works with a sibling's has used, when its last turn ended alone"
+        );
+        let apart = last_said_of(&heard, "lane01");
+        assert_eq!(
+            apart["state"], "busy",
+            "who it is and whether it works: {apart}"
+        );
+        for field in ["doing", "step", "stepDetail", "strip", "fence", "trees"] {
+            assert!(
+                apart.get(field).is_none(),
+                "a sibling was told {field} of a session that works with none of its own: {apart}"
+            );
+        }
+        // What a room's node acts on of a far session goes with each
+        // it is told of, whoever works with it.
+        assert_eq!(apart["paused"], false, "whether it is paused: {apart}");
+        assert_eq!(apart["waits"], json!([]), "what it waits on: {apart}");
+        assert_eq!(
+            apart["usage"],
+            json!({"turns": {"last": {"at": "2026-12-07T12:46:00Z"}}}),
+            "when its last turn ended, and no count: {apart}"
+        );
+    }
+
+    // A room's opening pass goes before the other end has said its
+    // machine, which may be a lasting one, so it tells up to 64 of its
+    // sessions whole. Once the other says it is a worker each goes
+    // again as a room beside this one reads it, though nothing else
+    // has moved: a room that said its machine and no session held
+    // every fence it was told as the link opened.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_again_as_it_reads_once_it_says_it_is_a_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let first = ("look", "2026-12-07T12:46:00Z", 1);
+        let mut body = at_work("lane01", &[], first, true);
+        body["fence"] = json!("none");
+        store.start_here("lane01", body, true);
+        // One that says no fence: a fence taken away goes at once on
+        // any link, so only this one shows the turn waits out no pace.
+        store.start_here("lane02", at_work("lane02", &[], first, true), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        says(&mut far, &opening("tern")).await;
+        let whole = heard_until(&mut lines, |frame| presence_of(frame, "lane02")).await;
+        assert_eq!(
+            last_said_of(&whole, "lane01")["fence"],
+            "none",
+            "an end yet to say its machine may be a lasting one, and is told whole"
+        );
+
+        says(&mut far, &[tern_declaring(Some(declares(true)))]).await;
+        let turned_at = tokio::time::Instant::now();
+        let again = heard_until(&mut lines, |frame| presence_of(frame, "lane02")).await;
+        assert!(
+            tokio::time::Instant::now() < turned_at + paced::PACE,
+            "what the opening told whole stood at a sibling for a pace"
+        );
+        for lane in ["lane01", "lane02"] {
+            let told = last_said_of(&again, lane);
+            for field in ["fence", "step", "strip"] {
+                assert!(
+                    told.get(field).is_none(),
+                    "a sibling that works with none of them kept {field} of a session: {told}"
+                );
+            }
+            assert!(
+                told["usage"]["turns"].get("today").is_none(),
+                "a sibling that works with none of them kept what a session used: {told}"
+            );
+        }
+    }
+
+    // A hub on one room starts lanes on the rooms beside it, and its
+    // node dates each lane's idleness by when its last turn ended,
+    // holds its idle notice while it waits on something of its own,
+    // and counts it stuck where it is paused. So the hub's room reads
+    // whole a lane that names the hub as what orchestrates it, though
+    // they share no quest.
+    #[tokio::test(start_paused = true)]
+    async fn a_hubs_room_reads_whole_the_lane_that_names_it_on_a_room_beside() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
+        lane["orchestratedBy"] = json!("hub001");
+        lane["waits"] = json!(["a build"]);
+        lane["paused"] = json!(true);
+        store.start_here("lane01", lane, true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let hub = json!({"session": "tern01", "addresses": ["HUB001"], "groups": []});
+        says(&mut far, &sibling_opening(hub)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let told = last_said_of(&heard, "lane01");
+        assert_eq!(
+            told["waits"],
+            json!(["a build"]),
+            "what it waits on: {told}"
+        );
+        assert_eq!(told["paused"], true, "whether it is paused: {told}");
+        assert_eq!(
+            told["usage"]["turns"]["last"]["at"], "2026-12-07T12:46:00Z",
+            "when its last turn ended: {told}"
+        );
+    }
+
+    // A gift is to a machine by its name, which only a worker's way
+    // in holds an end to. So no gift opens a session on a quest kept
+    // home to a sibling, though a session of the sibling's own says
+    // it works on that quest.
+    #[tokio::test(start_paused = true)]
+    async fn a_gift_opens_no_session_on_a_quest_kept_home_to_a_sibling_that_works_on_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let places = places_keeping_home(dir.path());
+        places.give("tern", KEPT_HOME).expect("given to tern");
+        store.start_here("kept", row_on("kept", KEPT_HOME, "A Title Kept Home"), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let terns = json!({"session": "tern01", "addresses": [], "groups": [],
+                           "quest": KEPT_HOME});
+        says(&mut far, &sibling_opening(terns)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let kept = last_said_of(&heard, "kept");
+        assert_eq!(kept["quest"], KEPT_HOME, "the id is told: {kept}");
+        let crossed = crossed(&heard);
+        assert!(
+            !crossed.contains("Title Kept Home"),
+            "a gift opened a session on a quest kept home to a sibling: {crossed}"
+        );
+    }
+
+    // An end says its machine after its Have and before its sessions:
+    // what the machine declares decides how the other end weighs all
+    // it says after, so a session said ahead of it is weighed as a
+    // worker's by a room that never made the teller.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_by_its_way_in_hears_this_ends_machine_ahead_of_its_sessions() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let lane = json!({"session": "lane01", "addresses": [], "groups": []});
+        store.start_here("lane01", lane, true);
+        let (skiff, starting) = (
+            store.clone(),
+            starting_declaring(dir.path(), &declares(false)),
+        );
+        let (near, far) = tokio::io::duplex(1 << 20);
+        let (reading, writing) = tokio::io::split(near);
+        let _skiff_end = tokio::spawn(async move {
+            let to_a_worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(skiff, &realm("skiff"), to_a_worker, None, Some(starting)).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        says(&mut far_writing, &opening("tern")).await;
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        let machine = heard
+            .iter()
+            .position(|frame| matches!(frame, Frame::Machine(_)));
+        let session = heard
+            .iter()
+            .position(|frame| matches!(frame, Frame::Presence { .. }));
+        assert!(
+            machine.is_some() && machine < session,
+            "a session was said ahead of the machine that tells it: {heard:?}"
+        );
+    }
+
+    // A room's node tells a lane's starter and its owner that it is
+    // idle, by its own book of the starts it relayed, whatever the
+    // lane says of itself and whether or not the room beside can
+    // tell who started it. So what that node acts on goes with every
+    // session a room beside is told of: whether it waits on
+    // something of its own, whether it is paused and when its last
+    // turn ended.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_beside_reads_of_any_session_what_its_node_acts_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
+        lane["waits"] = json!(["a build"]);
+        lane["paused"] = json!(true);
+        store.start_here("lane01", lane, true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let other = json!({"session": "tern01", "addresses": [], "groups": ["#quest/other"]});
+        says(&mut far, &sibling_opening(other)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let told = last_said_of(&heard, "lane01");
+        assert_eq!(
+            told["waits"],
+            json!(["a build"]),
+            "what it waits on: {told}"
+        );
+        assert_eq!(told["paused"], true, "whether it is paused: {told}");
+        assert_eq!(
+            told["usage"]["turns"]["last"]["at"], "2026-12-07T12:46:00Z",
+            "when its last turn ended: {told}"
+        );
+    }
+
+    // A hub reads what the lanes it leads on a room beside are doing,
+    // as its list of peers shows each: more than its node acts on.
+    #[tokio::test(start_paused = true)]
+    async fn a_hubs_room_reads_what_the_lane_that_names_it_is_doing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), true);
+        lane["stewardedBy"] = json!("tern01");
+        lane["doing"] = json!("building");
+        store.start_here("lane01", lane, true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let hub = json!({"session": "tern01", "addresses": ["HUB001"], "groups": []});
+        says(&mut far, &sibling_opening(hub)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let told = last_said_of(&heard, "lane01");
+        assert!(
+            told["doing"] == "building" && told["step"] == "look",
+            "what a lane its session stewards is doing: {told}"
+        );
+    }
+
+    // A room made by the machine that tells it runs no launcher and
+    // its node watches no lane of that machine's, so of a session it
+    // works with it is told neither whether it is paused nor when
+    // its last turn ended, which a room beside the teller is.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_by_its_way_in_is_told_no_pause_and_no_last_turn_of_one_it_works_with() {
+        let skiff = Memory::default();
+        let shared: &[&str] = &["#quest/shared"];
+        let mut lane = at_work("lane01", shared, ("look", "2026-12-07T12:46:00Z", 1), false);
+        lane["paused"] = json!(true);
+        skiff.start_here("lane01", lane, true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let terns = Frame::Presence {
+            session: "tern01".to_owned(),
+            body: json!({"session": "tern01", "addresses": [], "groups": shared}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &opens_saying("tern", vec![terns])).await;
+        until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let whole = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01" && body["step"] == "look")
+        };
+        let heard = heard_until(&mut lines, whole).await;
+        let told = last_said_of(&heard, "lane01");
+        for field in ["paused", "usage", "strip"] {
+            assert!(
+                told.get(field).is_none(),
+                "a worker by its way in was told {field} of a session: {told}"
+            );
+        }
     }
 
     // A home tells a room whole each of its own sessions that shares a

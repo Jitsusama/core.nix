@@ -21,6 +21,22 @@
 //!   sessions still find it and stop it, and the stub changes only
 //!   when one of those does.
 //!
+//! A room beside this one, each a worker by what it declares and
+//! neither made by the other, is told so too: a room once told each
+//! sibling it links up to 64 of its sessions whole each ten seconds,
+//! the only road a session's usage took to a room. It is told two
+//! things more of a session it works with ([`Reads::Beside`]): whether
+//! it is paused and when its last turn ended, which a room's node reads
+//! of the lanes its hub started on the rooms beside it. And it works
+//! with one more kind of session: one that names a session of its own
+//! as what orchestrates or stewards it, or that this machine's node
+//! says one of its own started ([`Interest::works_with`]). What its
+//! node acts on goes with every session it is told of, a stub too
+//! ([`Reads::StubBeside`]): that node watches each lane its own book
+//! says one of its cells started or owns. The opening
+//! pass of a link still goes whole, since the other end has yet to say
+//! its machine and may be a lasting one.
+//!
 //! Both cut bandwidth, not what a worker may know: a worker says its own
 //! sessions' groups, so it can make any session wanted. Two things are
 //! kept from it, wanted or not: the fence, and what a session on a
@@ -52,6 +68,21 @@ pub const LAUNCHER: [&str; 9] = [
     "paused",
     "strip",
 ];
+
+/// Whether a session is paused, which a room's node counts a team's
+/// stuck by: of the launcher's fields the one a room beside this one
+/// is told ([`Reads::Beside`]).
+const PAUSED: &str = "paused";
+
+/// What a session waits on of its own, which a room's node reads to
+/// tell no lane idle that waits: told a room beside this one with a
+/// stub as with a whole body ([`Reads::StubBeside`]).
+const WAITS: &str = "waits";
+
+/// Where a presence's usage says when its session's last model call
+/// ended, which a room's node dates a far lane's idleness by: all a
+/// room beside this one is told of a session's usage.
+pub const LAST_TURN: &str = "/turns/last/at";
 
 /// The field no worker is told of this machine's sessions, whole or as
 /// a stub: a worker is lent, nothing on one decides by another
@@ -111,6 +142,11 @@ pub struct Interest {
     /// Each cell a worker's session names as what orchestrates or
     /// stewards it, by its address uppercased.
     named: BTreeSet<String>,
+    /// Each session of a room beside this one, by its id and by each
+    /// of its addresses, uppercased: who a session here may name as
+    /// leading it ([`Self::leads`]). None of a worker by its way in
+    /// ([`Self::of`]), which is told as it ever was.
+    own: BTreeSet<String>,
 }
 
 impl Interest {
@@ -136,10 +172,50 @@ impl Interest {
         interest
     }
 
+    /// What the sessions of `room`, a room beside this one, work
+    /// in, and who they are. A hub on one room starts lanes on those
+    /// beside it and its node watches each, so its room reads whole a
+    /// session that names one of the room's own as leading it too.
+    #[must_use]
+    pub fn beside(reading: &Reading, room: &str) -> Self {
+        let mut interest = Self::of(reading, room);
+        for presence in &reading.presences {
+            if presence.elsewhere.as_deref() == Some(room) {
+                interest.own.extend(
+                    strings(&presence.body["addresses"])
+                        .chain([presence.session.as_str()])
+                        .map(str::to_ascii_uppercase),
+                );
+            }
+        }
+        interest
+    }
+
+    /// Whether `named`, an address or a session's id, is a session
+    /// of the room beside this one: whether that room leads what
+    /// names it so, as its starter, its orchestrator or its steward.
+    fn leads(&self, named: &str) -> bool {
+        self.own.contains(&named.to_ascii_uppercase())
+    }
+
+    /// Whether the other machine's sessions work with the session
+    /// saying `body`, which this machine's node says `started_by`
+    /// started: one they want ([`Self::wants`]), or one a session of
+    /// a room beside this one started. A session doesn't say its
+    /// starter itself; its node's book does.
+    #[must_use]
+    pub fn works_with(&self, body: &Value, started_by: Option<&str>) -> bool {
+        self.wants(body) || started_by.is_some_and(|by| self.leads(by))
+    }
+
     /// Whether a worker reads the session saying `body` whole.
     #[must_use]
     pub fn wants(&self, body: &Value) -> bool {
-        body["quest"]
+        let led = NAMING
+            .iter()
+            .filter_map(|field| body[*field].as_str())
+            .any(|named| self.leads(named));
+        led || body["quest"]
             .as_str()
             .is_some_and(|quest| self.quests.contains(quest))
             || strings(&body["addresses"])
@@ -226,8 +302,23 @@ pub enum Reads {
     /// sessions works in that session's quest, or for it
     /// ([`Interest::wants`]).
     Whole,
+    /// Whole as a room beside the one that tells it reads, a sibling
+    /// and no worker of that machine's: as [`Self::Whole`], with
+    /// whether the session is paused and when its last turn ended
+    /// ([`cut`]), which a room's node counts a team's stuck by and
+    /// dates an idle lane by. A room's hub runs beside the lanes it
+    /// started on its siblings, where no home stands between them.
+    Beside,
     /// As who the session is: its [`STUB`] fields.
     Stub,
+    /// As who the session is, to a room beside the one that tells
+    /// it: its [`STUB`] fields and what a room's node acts on of a
+    /// far session, whoever works with it: whether it waits on
+    /// something of its own, whether it is paused and when its last
+    /// turn ended. That node tells a lane's starter and its owner it
+    /// is idle by its own book of the starts it relayed, which is
+    /// more than this machine can know works with that room.
+    StubBeside,
     /// As a stub of a session whose quest keeps its documents home on
     /// the machine that tells of it, where the quest's title may be
     /// the matter itself (the person's steward, 7 December 2026):
@@ -248,11 +339,25 @@ impl Reads {
         }
     }
 
+    /// This, as a room beside the one that tells it reads it: whole
+    /// as [`Self::Beside`] says, a stub as [`Self::StubBeside`]
+    /// says, and one of a quest kept home as any worker reads it.
+    #[must_use]
+    pub const fn beside(self) -> Self {
+        match self {
+            Self::Whole | Self::Beside => Self::Beside,
+            Self::Stub | Self::StubBeside => Self::StubBeside,
+            Self::Home => Self::Home,
+        }
+    }
+
     /// Whether a body's field `name` is read.
     fn takes(self, name: &str) -> bool {
         match self {
             Self::Whole => !LAUNCHER.contains(&name) && name != UNTOLD,
+            Self::Beside => Self::Whole.takes(name) || name == PAUSED,
             Self::Stub => STUB.contains(&name),
+            Self::StubBeside => Self::Stub.takes(name) || name == PAUSED || name == WAITS,
             Self::Home => HOME.contains(&name),
         }
     }
@@ -261,19 +366,28 @@ impl Reads {
 /// `body` as a worker reads it, as far as `reads` says: but for the
 /// [`LAUNCHER`]'s fields, or cut to its [`STUB`] fields, or to those
 /// of them a quest kept home leaves ([`HOME`]), without its fence
-/// ([`UNTOLD`]) each way.
+/// ([`UNTOLD`]) each way. A room beside this one reads of its usage
+/// when its last turn ended ([`LAST_TURN`]) and nothing else.
 #[must_use]
 pub fn cut(body: &Value, reads: Reads) -> Value {
     let Some(fields) = body.as_object() else {
         return body.clone();
     };
-    Value::Object(
-        fields
-            .iter()
-            .filter(|(name, _)| reads.takes(name))
-            .map(|(name, value)| (name.clone(), value.clone()))
-            .collect(),
-    )
+    let mut cut: serde_json::Map<String, Value> = fields
+        .iter()
+        .filter(|(name, _)| reads.takes(name))
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    let ended = fields
+        .get("usage")
+        .and_then(|usage| usage.pointer(LAST_TURN));
+    if let (Reads::Beside | Reads::StubBeside, Some(ended)) = (reads, ended) {
+        cut.insert(
+            "usage".to_owned(),
+            serde_json::json!({"turns": {"last": {"at": ended}}}),
+        );
+    }
+    Value::Object(cut)
 }
 
 /// What was last cut of each session's body for a worker, so a body
@@ -376,6 +490,28 @@ mod tests {
             !interest.wants(&elsewhere),
             "another worker's quest, and groups no quest's, aren't the worker's"
         );
+
+        // A room beside this one reads whole what one of its own
+        // leads as well; a worker by its way in is told as ever.
+        let led = json!({"orchestratedBy": "lane", "groups": []});
+        let stewarded = json!({"stewardedBy": "LaNe", "groups": []});
+        let beside = Interest::beside(&reading(), "tern");
+        assert!(beside.wants(&led), "a session tern's lane orchestrates");
+        assert!(beside.wants(&stewarded), "one it stewards, however spelled");
+        assert!(
+            beside.works_with(&elsewhere, Some("Lane")),
+            "one it started, by the node's book"
+        );
+        assert!(
+            !beside.works_with(&elsewhere, Some("other")) && !beside.works_with(&elsewhere, None),
+            "one osprey's session started, or nobody, is as it was"
+        );
+        assert!(
+            !interest.works_with(&elsewhere, Some("lane")),
+            "a worker by its way in reads no more for what it started"
+        );
+        assert!(beside.wants(&hub) && !beside.wants(&elsewhere));
+        assert!(!interest.wants(&led) && !interest.leads("lane"));
     }
 
     // Our round on #850 (F33): a link matched a listed group as the
@@ -425,6 +561,32 @@ mod tests {
                 "doing": "reading", "events": [],
             })
         );
+
+        // A room beside this one is told two things more of it:
+        // whether it is paused and when its last turn ended.
+        let mut said = body();
+        said["paused"] = json!(true);
+        said["usage"] = json!({"context": 3, "turns": {"today": 9, "last": {"at": "then"}}});
+        let mut beside = cut(&body(), Reads::Whole);
+        beside["paused"] = json!(true);
+        beside["usage"] = json!({"turns": {"last": {"at": "then"}}});
+        assert_eq!(cut(&said, Reads::Beside), beside);
+        assert_eq!(
+            cut(&body(), Reads::Beside),
+            cut(&body(), Reads::Whole),
+            "usage that says no last turn says nothing to a room beside"
+        );
+        assert_eq!(Reads::Whole.beside(), Reads::Beside);
+        // What a room's node acts on goes with a stub as well.
+        let mut waiting = said.clone();
+        waiting["waits"] = json!(["a build"]);
+        let mut stub = cut(&body(), Reads::Stub);
+        stub["paused"] = json!(true);
+        stub["waits"] = json!(["a build"]);
+        stub["usage"] = json!({"turns": {"last": {"at": "then"}}});
+        assert_eq!(cut(&waiting, Reads::StubBeside), stub);
+        assert_eq!(Reads::Stub.beside(), Reads::StubBeside);
+        assert_eq!(Reads::Home.beside(), Reads::Home, "and names nothing");
     }
 
     #[test]
@@ -472,7 +634,8 @@ mod tests {
         // nothing a worker reads, whole or as a stub.
         let loose = Arc::new(json!({"session": "f", "fence": "none", "doing": "x"}));
         let strict = Arc::new(json!({"session": "f", "fence": "strict", "doing": "x"}));
-        for reads in [Reads::Whole, Reads::Stub, Reads::Home] {
+        let each = [Reads::Whole, Reads::Beside, Reads::Stub, Reads::StubBeside];
+        for reads in each.into_iter().chain([Reads::Home]) {
             let before = cuts.of("f", &loose, reads);
             let after = cuts.of("f", &strict, reads);
             assert!(
