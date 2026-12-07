@@ -189,16 +189,19 @@ const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/u;
 /**
  * A word as a shell reads it back whole and runs nothing of, as the
  * terminal kit's `shell_word` writes it: as it is where it's plain and
- * doesn't open with `=`, which zsh turns into a command's path, and
- * otherwise in single quotes, each quote of its own closed, escaped and
- * opened again. A device's name is anyone's to set, so a hint naming it
- * as a command would otherwise run what the name holds when pasted.
+ * doesn't open with `=`, which zsh turns into a command's path, or with
+ * `%`, which fish turns into a process's number, and otherwise in single
+ * quotes, each quote and each backslash of its own closed, escaped and
+ * opened again: fish reads a backslash inside single quotes as an
+ * escape, so one before a quote ran what followed it when pasted there.
+ * A device's name is anyone's to set, so a hint naming it as a command
+ * would otherwise run what the name holds when pasted.
  */
 function shellWord(word: string): string {
-  if (PLAIN.test(word) && !word.startsWith("=")) {
+  if (PLAIN.test(word) && !/^[=%]/u.test(word)) {
     return word;
   }
-  return `'${word.replaceAll("'", "'\\''")}'`;
+  return `'${word.replaceAll(/['\\]/gu, (mark) => `'\\${mark}'`)}'`;
 }
 
 /**

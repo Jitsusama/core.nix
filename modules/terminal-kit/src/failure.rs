@@ -288,18 +288,32 @@ impl std::error::Error for Failure {}
 
 /// A word as a shell reads it back whole and runs nothing of: as it is
 /// where it holds only letters, digits and `_@%+=:,./-` and doesn't open
-/// with `=`, which zsh turns into a command's path, and otherwise
-/// in single quotes, inside which a shell expands nothing, each quote of
-/// its own closed, escaped and opened again. A name from outside, a
+/// with `=`, which zsh turns into a command's path, or with `%`, which
+/// fish turns into a process's number, and otherwise
+/// in single quotes, inside which a shell expands nothing, each quote
+/// and each backslash of its own closed, escaped and opened again. A
+/// backslash is itself inside single quotes to bash, zsh and dash, but
+/// fish reads one there as an escape, so a word holding `\'` ran what
+/// followed it when pasted into fish; outside the quotes every one of
+/// the four reads `\\` as one backslash. A name from outside, a
 /// device's `lamp;reboot` among them, would otherwise make a try line
 /// that runs more than it says when pasted.
 pub fn shell_word(word: &str) -> std::borrow::Cow<'_, str> {
     let plain = |c: char| c.is_ascii_alphanumeric() || "_@%+=:,./-".contains(c);
-    if !word.is_empty() && !word.starts_with('=') && word.chars().all(plain) {
-        word.into()
-    } else {
-        format!("'{}'", word.replace('\'', r"'\''")).into()
+    if !word.is_empty() && !word.starts_with(['=', '%']) && word.chars().all(plain) {
+        return word.into();
     }
+    let mut quoted = String::with_capacity(word.len() + 2);
+    quoted.push('\'');
+    for character in word.chars() {
+        match character {
+            '\'' => quoted.push_str(r"'\''"),
+            '\\' => quoted.push_str(r"'\\'"),
+            _ => quoted.push(character),
+        }
+    }
+    quoted.push('\'');
+    quoted.into()
 }
 
 #[cfg(test)]
@@ -319,6 +333,8 @@ mod tests {
             ("*", "'*'"),
             ("~", "'~'"),
             ("=ls", "'=ls'"),
+            ("%self", "'%self'"),
+            (r"a\'b", r"'a'\\''\''b'"),
             ("a=b", "a=b"),
             ("", "''"),
         ] {
@@ -327,6 +343,69 @@ mod tests {
                 typed,
                 "{word:?} wasn't one word that runs nothing"
             );
+        }
+    }
+
+    /// What a shell made of `word` as the kit quotes it, typed after a
+    /// `printf` that writes its one word back.
+    fn read_back(shell: &str, flags: &[&str], word: &str) -> (Vec<u8>, bool) {
+        let line = format!("printf %s {}", shell_word(word));
+        let ran = std::process::Command::new(shell)
+            .args(flags)
+            .args(["-c", &line])
+            .env("HOME", std::env::temp_dir())
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap_or_else(|error| {
+                panic!("no {shell} on PATH, which the package gives its tests: {error}")
+            });
+        (ran.stdout, ran.status.success())
+    }
+
+    // A try line is pasted into whichever shell its reader keeps, and
+    // fish reads a backslash inside single quotes as an escape where
+    // the others read it as itself: a word holding a backslash before
+    // a quote ran what followed the quote when pasted there, and one
+    // holding two backslashes read back as one.
+    #[test]
+    fn a_quoted_word_reads_back_whole_in_every_shell() {
+        let words = [
+            r"a\';printf RAN;#",
+            r"a\\b",
+            r"a\b",
+            r"\",
+            r"a\",
+            r"\'",
+            r"'\",
+            "Joel's | sh",
+            "$(printf RAN)",
+            "`printf RAN`",
+            "lamp;printf RAN",
+            "Main  Floor",
+            "=ls",
+            "%self",
+            "~",
+            "*",
+            "{a,b}",
+            "a=b",
+            "!!",
+            "",
+        ];
+        for (shell, flags) in [
+            ("bash", &[][..]),
+            ("dash", &[][..]),
+            ("zsh", &["-f"][..]),
+            ("fish", &["--no-config"][..]),
+        ] {
+            for word in words {
+                let (back, ended_well) = read_back(shell, flags, word);
+                assert_eq!(
+                    (String::from_utf8_lossy(&back).as_ref(), ended_well),
+                    (word, true),
+                    "{shell} didn't read {:?} back as the one word {word:?}",
+                    shell_word(word)
+                );
+            }
         }
     }
 
