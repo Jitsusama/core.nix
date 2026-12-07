@@ -4271,6 +4271,116 @@ mod tests {
         );
     }
 
+    // The same round, and a hand mutant that lived: no refusal said a
+    // time equal to its carry's start, so nothing held which side of
+    // it the start itself falls on.
+    #[test]
+    fn a_refusal_saying_the_very_start_is_this_carrys() {
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let (at_the_start, behind) = ("2026-11-15T16:00:00Z", Duration::from_millis(1));
+        let anothers = tempfile::tempdir().expect("a handover");
+        let anothers = anothers.path();
+        refusal_stamped(anothers, "s-odd", ("s-other", at_the_start), behind);
+        let stopped = refusals(anothers, began).expect_err("whose it is can't be told");
+        assert!(stopped.contains("names s-other"), "it says why: {stopped}");
+        assert_eq!(
+            refused(anothers, "s-odd", began, &Unreadable::default(), |_| {}).as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "one naming another session stops the carry, stamped behind though it is"
+        );
+        let own = tempfile::tempdir().expect("a handover");
+        let own = own.path();
+        refusal_stamped(own, "s-own", ("s-own", at_the_start), behind);
+        assert_eq!(
+            refusals(own, began),
+            Ok(vec![Refused {
+                session: "s-own".to_owned(),
+                why: "a lease".to_owned()
+            }]),
+            "and its session's own gives its reason"
+        );
+        assert_eq!(
+            refused(own, "s-own", began, &Unreadable::default(), |error| {
+                panic!("it was read as another's: {error}")
+            })
+            .as_deref(),
+            Some("a lease"),
+            "to whoever asks how the carry stands too"
+        );
+    }
+
+    // The same round: nothing held that a refusal caught unfinished, or
+    // read as its session's own though an earlier carry's, lets go of
+    // what was said of it, so an outage after it is said again.
+    #[test]
+    fn a_refusal_read_unfinished_or_as_its_own_is_let_go_so_a_later_outage_is_said() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let path = handover.join("s-odd.refused.json");
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || {
+            refused(handover, "s-odd", began, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        let anothers = || {
+            let said_since = ("s-other", "2026-11-15T16:00:01Z");
+            refusal_stamped(handover, "s-odd", said_since, Duration::ZERO);
+            assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL), "it stops it");
+        };
+        anothers();
+        fs::write(&path, "{").expect("caught half written");
+        stamped_at_the_start(&path);
+        assert_eq!(read(), None, "unfinished, it stops nothing");
+        anothers();
+        assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
+        // Its own, stamped behind and saying a time before the start.
+        let said_before = ("s-odd", "2026-11-15T15:59:59Z");
+        refusal_stamped(handover, "s-odd", said_before, Duration::from_secs(1));
+        assert_eq!(read(), None, "its own of an earlier carry stops nothing");
+        anothers();
+        assert_eq!(heard.borrow().len(), 3, "and again: {heard:?}");
+    }
+
+    // The same round: what is held of a refusal is its error's words,
+    // so one written again naming the same other session is the outage
+    // already said, though a later carry is the one it now stops.
+    #[test]
+    fn a_refusal_written_again_naming_the_same_session_is_said_no_more_while_held() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let first: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let second = first + jiff::SignedDuration::from_secs(1);
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = |since| {
+            refused(handover, "s-odd", since, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        let said_between = ("s-other", "2026-11-15T16:00:00.5Z");
+        refusal_stamped(handover, "s-odd", said_between, Duration::ZERO);
+        assert_eq!(read(first).as_deref(), Some(UNREADABLE_REFUSAL));
+        assert_eq!(read(second), None, "an earlier carry's to the second");
+        // Written again as the second carry began, saying a time since.
+        let path = handover.join("s-odd.refused.json");
+        let again = r#"{"session": "s-other", "why": "a lease", "at": "2026-11-15T16:00:01.5Z"}"#;
+        fs::write(&path, again).expect("written again");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::from(second)))
+            .expect("stamped as the second began");
+        assert_eq!(
+            read(second).as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "it stops the second"
+        );
+        assert_eq!(heard.borrow().len(), 1, "in words said already: {heard:?}");
+    }
+
     #[test]
     fn a_session_is_seen_refusing_or_leaving_only_since_the_carry() {
         let handover = tempfile::tempdir().expect("a handover");
