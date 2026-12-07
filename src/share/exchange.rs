@@ -23255,8 +23255,9 @@ mod tests {
         assert_eq!(
             taken_back(),
             None,
-            "a quest only given keeps no time as it is taken back"
+            "a machine no other made starts no room's arrival, so it keeps no time"
         );
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
         let before = jiff::Timestamp::now();
         places.take_for_a_carry("tern", QUEST).expect("marked");
         places.take_back("tern", QUEST).expect("taken back");
@@ -23283,6 +23284,102 @@ mod tests {
         assert!(
             places.taken_back("tern", QUEST).is_err(),
             "a time that doesn't read is no word that it never was"
+        );
+    }
+
+    // HBZALA's 2873ae4c and the council on the first mend (000043),
+    // 7 December 2026: the time was kept only where a carry's mark
+    // stood, so a quest taken back before the room's first ask kept
+    // none; a time once written moved only with a mark; and one cut
+    // short refused for good, with no word that wrote it anew.
+    #[test]
+    fn a_quest_taken_back_on_a_made_machine_keeps_when_it_was_whenever_that_is_said() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        let taken_back = || places.taken_back("tern", QUEST);
+        let before = jiff::Timestamp::now();
+        places.take_back("tern", QUEST).expect("taken back");
+        let first = taken_back().expect("it reads");
+        assert!(
+            first.is_some_and(|kept| before <= kept),
+            "one never taken for a carry keeps when it was taken back all the same: {first:?}"
+        );
+        let pair = places.state.join("siblings/tern").join(QUEST);
+        for left in ["2026-12-05T11:50:00Z", ""] {
+            fs::write(pair.join("taken-back"), left).expect("an older time, or one cut short");
+            places.take_back("tern", QUEST).expect("taken back again");
+            let again = taken_back().expect("it reads once written anew");
+            assert!(
+                again.is_some_and(|kept| before <= kept),
+                "said again, the time is written anew over {left:?}: {again:?}"
+            );
+        }
+        let beside: Vec<_> = fs::read_dir(&pair)
+            .expect("the pair's folder")
+            .flatten()
+            .map(|entry| entry.file_name())
+            .filter(|name| name != "taken-back")
+            .collect();
+        assert!(
+            beside.is_empty(),
+            "the time is put in place whole, leaving nothing beside it: {beside:?}"
+        );
+    }
+
+    // The same council: a carry's own taking back of the seat it gave
+    // kept the time too, and was then read as a person's word.
+    #[test]
+    fn a_carrys_own_taking_back_of_its_seat_keeps_no_time() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        places.seat_for_a_carry("wren", QUEST).expect("seated");
+        places.take_for_a_carry("wren", QUEST).expect("marked");
+        assert!(
+            places.take_back_a_carrys("wren", QUEST).expect("looked at"),
+            "the carry takes its own seat back"
+        );
+        assert_eq!(
+            places.taken_back("wren", QUEST).expect("it reads"),
+            None,
+            "which is no person's word that the quest was taken back"
+        );
+        assert!(
+            !places.takes_carry("wren", QUEST).expect("looked for"),
+            "though the mark goes with the seat as before"
+        );
+    }
+
+    // The same council: the arrival's judge read the time and then made
+    // the mark with nothing held between, so a person's taking back
+    // that came between left the mark standing behind its answer.
+    #[test]
+    fn a_carrys_mark_is_made_only_where_no_taking_back_came_since_it_was_judged() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        let marked = || places.takes_carry("tern", QUEST).expect("looked for");
+        places
+            .take_for_a_carry_as_judged("tern", QUEST, None)
+            .expect("never taken back, as it was judged");
+        assert!(marked(), "judged with none taken back, and none since");
+        places.take_back("tern", QUEST).expect("taken back");
+        let kept = places.taken_back("tern", QUEST).expect("it reads");
+        let refused = places
+            .take_for_a_carry_as_judged("tern", QUEST, None)
+            .expect_err("taken back since it was judged");
+        assert!(
+            refused.to_string().contains("was taken back from tern"),
+            "it says why: {refused}"
+        );
+        assert!(!marked(), "so the mark taken away stays away");
+        places
+            .take_for_a_carry_as_judged("tern", QUEST, kept)
+            .expect("judged against the taking back that stands");
+        assert!(
+            marked(),
+            "and one judged against that taking back is marked"
         );
     }
 
