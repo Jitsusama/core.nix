@@ -69,3 +69,11 @@ newest screen stay where they are while the cell adds twelve lines and
 then eight, the line saying how far back that leaves them; `G` goes to
 the newest, which is followed from its last line. Five screens; its
 own README has the key-by-key table.
+
+## search-held-1
+
+Core's branch `jitsusama/portal-search-holds` at e9f13971cc2c (pull
+request 8659): a search typed in Normal while a working cell adds
+twelve lines and then eight begins on the line he was on, shows its
+match on the rows he was reading, and gives him back that line at
+Escape. Five screens; its own README has the key-by-key table.
