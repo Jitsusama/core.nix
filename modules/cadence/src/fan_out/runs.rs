@@ -6,16 +6,18 @@
 //! `memory`, `asked` (when it was taken), `state` (`waiting`, `placed`,
 //! `running`, `ended` or `refused`), `since` (when it came to that
 //! state) and `why` (what the rooms' doors said, or why it was
-//! refused). A time is read as the mesh writes one or as a count of
-//! seconds, since the road's own words on which it writes aren't here.
+//! refused). A time is read as the road writes its own, to the second
+//! with a `Z`: `2026-12-07T10:05:38Z`.
 //!
 //! Two states cost an asker: an ask still `waiting` ten minutes after
 //! it was taken, which the road has found no room for, and one
 //! `refused`, which will never run as asked, while it was refused
 //! within a day: an older one its asker has mended or left, and a
 //! table first read would else say every refusal it ever held. A row
-//! whose time doesn't read is said of to no one, and counted on the
-//! run's own line ([`untimed`]). Each is said once, with
+//! whose time doesn't read is said of to no one: what was said of it
+//! before stays said, and it is counted on the run's own line
+//! ([`untimed`]). One refused at a time yet to come is said to no one
+//! either. Each is said once, with
 //! its `why`, to the session that leads its asker, since the road
 //! tells the asker itself; an ask by a session that is none under the
 //! lead goes to the keeper of `runs` where one was given, else to no
@@ -71,10 +73,7 @@ fn said<'a>(row: &'a Row, name: &str) -> Option<&'a str> {
 /// when it was refused where it was: the time since it stood as it
 /// does, else when it was asked.
 fn timed(row: &Row) -> Option<i64> {
-    let read = |name: &str| {
-        let text = said(row, name)?;
-        stamped(text).or_else(|| text.parse().ok())
-    };
+    let read = |name: &str| said(row, name).and_then(stamped);
     if cell(row, "state") == "refused" {
         read("since").or_else(|| read("asked"))
     } else {
@@ -92,10 +91,24 @@ pub fn untimed(rows: &[Row]) -> usize {
         .count()
 }
 
+/// The key what was said of `row` is kept by, where it waits or was
+/// refused and gives no time that reads this time: neither said again
+/// nor let go.
+fn unjudged(row: &Row) -> Option<String> {
+    let set = said(row, "set")?;
+    let key = match cell(row, "state") {
+        "waiting" => set.to_owned(),
+        "refused" => format!("{set}:refused"),
+        _ => return None,
+    };
+    timed(row).is_none().then_some(key)
+}
+
 /// What a row costs its asker at `now`, or nothing where it costs
 /// nothing a line would cure: one placed, running or ended, one that
-/// has waited under ten minutes, one refused a day ago or more, or one
-/// that names no ask, no asker or no time that reads.
+/// has waited under ten minutes, one refused a day ago or more or at a
+/// time yet to come, or one that names no ask, no asker or no time
+/// that reads.
 fn costs(row: &Row, now: i64) -> Option<Costs> {
     let part = |name: &str| said(row, name);
     let (set, asker) = (part("set")?, part("asker")?);
@@ -118,7 +131,7 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
             let named = format!("{sized} has waited {} min for a room ({why})", age / 60);
             (set.to_owned(), named, true)
         }
-        "refused" if age < LONG_REFUSED => {
+        "refused" if (0..LONG_REFUSED).contains(&age) => {
             let named = format!("{sized} was refused ({why})");
             (format!("{set}:refused"), named, false)
         }
@@ -139,9 +152,10 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
 /// the lead at once are said once a spell to the lead of them all.
 pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
     let asks: Vec<Costs> = rows.iter().filter_map(|row| costs(row, look.now)).collect();
+    let held: Vec<String> = rows.iter().filter_map(unjudged).collect();
     state
         .runs
-        .retain(|kept, _| asks.iter().any(|ask| ask.key == *kept));
+        .retain(|kept, _| held.contains(kept) || asks.iter().any(|ask| ask.key == *kept));
     let lead = look.who.lead.as_str();
     let hub = |asker: &str| {
         let above = look.leads.get(asker).map(String::as_str);
@@ -175,15 +189,24 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .filter(|ask| ask.waits && hub(&ask.asker).is_some())
         .map(|ask| ask.named.as_str())
         .collect();
-    due.extend(many(look, &waiting, state));
+    let may_wait = rows
+        .iter()
+        .filter(|row| cell(row, "state") == "waiting" && timed(row).is_none())
+        .filter(|row| said(row, "asker").is_some_and(|asker| hub(asker).is_some()))
+        .count();
+    due.extend(many(look, &waiting, may_wait, state));
     due
 }
 
 /// The lead's line while three or more asks under it wait for a room
-/// at once, said once for the spell.
-fn many(look: &Look, waiting: &[&str], state: &mut State) -> Option<Line> {
+/// at once, said once for the spell. `may_wait` more wait with no time
+/// that reads: the spell ends only once fewer than three could have
+/// waited long with them.
+fn many(look: &Look, waiting: &[&str], may_wait: usize, state: &mut State) -> Option<Line> {
     if waiting.len() < COSTS_THE_LEAD_AT {
-        state.runs_waited = None;
+        if waiting.len() + may_wait < COSTS_THE_LEAD_AT {
+            state.runs_waited = None;
+        }
         return None;
     }
     let said_before = state.runs_waited.is_some();
