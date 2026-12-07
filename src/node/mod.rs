@@ -60917,9 +60917,18 @@ esac
         dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
         lacks: &[&str],
     ) -> String {
+        start_left_unfed(skiff, dials, lacks, start_of_osprey(true)).await
+    }
+
+    /// As [`left_unfed`], for `start`, a start of osprey.
+    async fn start_left_unfed(
+        skiff: &Shared<Memory>,
+        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
+        lacks: &[&str],
+        start: Start,
+    ) -> String {
         let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        let mut placed = std::pin::pin!(skiff.placed((start, at), None, Screen::Ground, false));
         until_dialled(&mut placed, dials).await;
         osprey_links_lacking(skiff, lacks);
         tokio::time::timeout(PATIENCE, &mut placed)
@@ -61811,6 +61820,119 @@ esac
             refused,
             "osprey was made, but was stopped as its room waited to be handed what it \
              lacks, so it is let go"
+        );
+    }
+
+    /// A start of osprey that needs none of Delta's token, so of a
+    /// room that lacks that and GitHub's sign-in it minds the second
+    /// alone.
+    fn start_minding_no_delta() -> Start {
+        let mut start = start_of_osprey(true);
+        start.work.tolerates.push("lacks-delta".to_owned());
+        start
+    }
+
+    /// How many tasks the test's runtime holds: what watches a room
+    /// left unfed is one, and nothing else these tests begin outlives
+    /// the start that began it.
+    fn tasks() -> usize {
+        tokio::runtime::Handle::current()
+            .metrics()
+            .num_alive_tasks()
+    }
+
+    // Our council on the wait to be fed (2026-12-07): no test kept a
+    // room as unfed anew while what watches it stood, which a start
+    // that minds another thing than was kept does, so nothing asked
+    // that the one task takes up what is kept in its place: its names,
+    // and its hour, not the first's; nor that the task ends as it
+    // takes the room out, nor once the node stopped. All held; these
+    // pin them.
+    #[tokio::test]
+    async fn a_room_kept_as_unfed_anew_is_watched_by_the_task_that_watched_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let before = tasks();
+        left_unfed(&skiff, &mut dials, &["delta"]).await;
+        watched().await;
+        assert_eq!(tasks(), before + 1, "one task watches the room");
+        osprey_is_stopped_again(&skiff);
+        let both = ["delta", "github"];
+        let refused = start_left_unfed(&skiff, &mut dials, &both, start_minding_no_delta()).await;
+        assert!(
+            refused.contains("its room was given 1s to be handed what it lacks"),
+            "a start that minds what the room lacks beside waited its own time: {refused}"
+        );
+        watched().await;
+        let kept = (skiff.lock().unfed.get("osprey")).map(|unfed| unfed.lacks.clone());
+        assert_eq!(
+            (kept.as_deref(), tasks()),
+            (Some(&both.map(str::to_owned)[..]), before + 1),
+            "what it lacked then is kept in place of what was, and no second task watches it"
+        );
+        // Handed GitHub's sign-in: a name of those kept anew is gone.
+        osprey_links_lacking(&skiff, &["delta"]);
+        until_told(
+            "osprey's room says a session there would lack delta, where it lacked delta \
+             and github as the time it was given",
+        )
+        .await;
+        watched().await;
+        assert!(
+            skiff.lock().unfed.is_empty() && tasks() == before,
+            "judged by the names kept anew, the room is taken out, and the task ends \
+             with that: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_room_kept_as_unfed_anew_is_kept_so_past_the_hour_of_the_first() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let before = tasks();
+        left_unfed(&skiff, &mut dials, &["delta"]).await;
+        // Kept anew a minute short of the first's hour, so a runner
+        // that stalls for less while the clock runs fails nothing.
+        let short = Duration::from_secs(60);
+        tokio::time::pause();
+        tokio::time::advance(UNFED_STANDS.saturating_sub(short)).await;
+        tokio::time::resume();
+        osprey_is_stopped_again(&skiff);
+        let both = ["delta", "github"];
+        start_left_unfed(&skiff, &mut dials, &both, start_minding_no_delta()).await;
+        tokio::time::pause();
+        tokio::time::advance(short * 2).await;
+        tokio::time::resume();
+        watched().await;
+        let refused = refused_as_unfed_still(&skiff, &mut dials, &both).await;
+        assert!(
+            refused.is_some() && tasks() == before + 1,
+            "past the first's hour and short of its own, it is kept as unfed and \
+             watched still: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn what_watches_a_room_left_unfed_ends_once_the_node_stopped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let before = tasks();
+        left_unfed(&skiff, &mut dials, &["delta"]).await;
+        watched().await;
+        assert_eq!(tasks(), before + 1, "one task watches the room");
+        skiff
+            .stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        skiff.said.machines.send_modify(|moved| *moved += 1);
+        watched().await;
+        assert!(
+            skiff.lock().unfed.is_empty() && tasks() == before,
+            "on its first turn once the node stopped it keeps nothing and ends"
         );
     }
 
