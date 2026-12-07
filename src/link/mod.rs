@@ -53908,6 +53908,45 @@ mod tests {
         );
     }
 
+    // HBZALA 413ef2a9, on council 000177 (F21), 7 December 2026: an
+    // end from before the hold of a take that names its machine
+    // hands one heard ahead of its asker's facts to its node as a
+    // plain take, which no mark holds, and a link's process outlives
+    // its node's restart, so which rooms' ends hold was a hand's
+    // count of rooms. An end says in its hello that it holds such a
+    // take, and a room asks a build by name only of one that does.
+    #[tokio::test]
+    async fn a_room_asks_a_build_by_name_only_of_an_end_that_says_it_holds_one() {
+        let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        let said = older.as_object_mut().expect("a hello's words");
+        assert_eq!(
+            said.remove("brakes"),
+            Some(json!(true)),
+            "this build says it"
+        );
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far, asks) =
+            skiff_asking_tern_that_says(&dir.path().join("room"), older, Some(tern_a_worker()))
+                .await;
+        let asking = tokio::spawn(asked_by_name(asks, &["tern", "wren"]));
+        let heard = tokio::time::timeout(PATIENCE, asking)
+            .await
+            .expect("its node is answered")
+            .expect("the ask ends");
+        let too_old = "tern's end of its link with skiff is too old to be asked a build by a \
+                       room beside it: it doesn't say it holds every take that names it as one \
+                       passed on, so one it heard before it heard what skiff is would pass its \
+                       mark. Ask at tern itself, or again once that end runs a newer build";
+        assert!(
+            matches!(&heard, Ok(Err(why)) if why == too_old),
+            "an end that doesn't say it holds a take by name is asked none: {heard:?}"
+        );
+        assert!(
+            !asked_a_take_before_it_answered(&mut lines, &mut far).await,
+            "and nothing crossed for it"
+        );
+    }
+
     /// Whether skiff sent a `Take` before it answered the `Stood` the
     /// far end asks now as 1: `lines` are what skiff says and `far`
     /// is the far end's writing.

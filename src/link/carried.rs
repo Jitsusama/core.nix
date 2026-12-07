@@ -1488,6 +1488,138 @@ mod tests {
         carrying.abort();
     }
 
+    // Council 000186 (F1), 7 December 2026: the hold of a take by
+    // name to an end that says it holds one is the asking link's
+    // own, and a link runs apart from its node, so one from before
+    // that hold was still handed such a take by its newer node and
+    // sent it to any room beside. A link says its end holds so, and
+    // a node hands a take by name to no link that doesn't.
+    #[tokio::test]
+    async fn a_node_hands_a_build_asked_by_name_only_to_a_link_that_asks_an_end_that_holds_it() {
+        let asks = Asks::default();
+        let (node_end, link_end) = tokio::io::duplex(4096);
+        let (reading, writing) = tokio::io::split(node_end);
+        // Every word a link said before this one.
+        let before = Carries::of(
+            [
+                Newer::Reopening,
+                Newer::Hypha,
+                Newer::Senses,
+                Newer::Run,
+                Newer::Take,
+                Newer::Stood,
+                Newer::Stays,
+                Newer::Held,
+                Newer::Beside,
+            ]
+            .map(|kind| (kind, true)),
+        );
+        let carrying = tokio::spawn({
+            let asks = asks.clone();
+            async move {
+                to_link(
+                    &asks,
+                    ("kestrel", before),
+                    BufReader::new(reading).lines(),
+                    writing,
+                    |_| Err("this node takes nothing handed".to_owned()),
+                )
+                .await;
+            }
+        });
+        let mut link = BufReader::new(link_end).lines();
+        assert!(
+            tokio::time::timeout(PATIENCE, link.next_line())
+                .await
+                .expect("in time")
+                .is_ok_and(|said| said.is_some()),
+            "the link is told it carries"
+        );
+        let rooms = ["kestrel", "wren"].map(str::to_owned);
+        let by_name = crate::take::Take {
+            onward: crate::take::Onward::To(rooms.into()),
+            named: true,
+            ..take_handed().0
+        };
+        let answered = tokio::time::timeout(PATIENCE, async {
+            tokio::select! {
+                biased;
+                handed = link.next_line() => panic!("the link was handed it: {handed:?}"),
+                answered = asks.take("kestrel", by_name) => {
+                    answered.map_err(|unsent| unsent.why)
+                }
+            }
+        })
+        .await;
+        let too_old = "kestrel's link here is too old to be handed a build asked of it by name: \
+                       its end would ask one of a room that doesn't say it holds it. It \
+                       runs the build this machine's way in starts, and is renewed once \
+                       that is a newer build and kestrel dials again";
+        assert_eq!(
+            answered,
+            Ok(Ok(Err(too_old.to_owned()))),
+            "its asker is told why, and the link is written nothing"
+        );
+        // Any other take is handed to it as before.
+        let taking = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.take("kestrel", take_handed().0).await }
+        });
+        let handed = tokio::time::timeout(PATIENCE, link.next_line())
+            .await
+            .expect("the link is handed the take in time")
+            .expect("the link reads on")
+            .expect("a take is handed on");
+        // The next line it reads is that take: the one by name, which
+        // names its rooms, was written it at no time.
+        let handed: Value = serde_json::from_str(&handed).expect("a line of JSON");
+        let take = handed.pointer("/asked/Take").expect("a take");
+        assert!(
+            take.get("to").is_none() && take.get("named").is_none(),
+            "a plain take, and no line before it: {handed}"
+        );
+        taking.abort();
+        carrying.abort();
+    }
+
+    // The same council: and this build's link says its end holds so.
+    #[tokio::test]
+    async fn a_link_says_braked_as_it_connects_to_its_node() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (asks, _asked) = mpsc::unbounded_channel();
+        let linking = tokio::spawn(async move {
+            let (taken, _first_taken) = oneshot::channel();
+            carry(
+                &path,
+                "tern",
+                &asks,
+                &mut Some(taken),
+                &mut watch::channel(None).1,
+            )
+            .await
+        });
+        let (stream, _) = tokio::time::timeout(PATIENCE, listener.accept())
+            .await
+            .expect("the link connects in time")
+            .expect("the link asks its node");
+        let (reading, _writing) = stream.into_split();
+        let mut node = BufReader::new(reading).lines();
+        let first = tokio::time::timeout(PATIENCE, node.next_line())
+            .await
+            .expect("the link says what it carries in time")
+            .expect("it asks")
+            .expect("a line");
+        let said: Value = serde_json::from_str(&first).expect("a line of JSON");
+        assert_eq!(
+            said["Carry"]["braked"],
+            json!(true),
+            "the link says its end asks a build by name only of an end that holds one: {first}"
+        );
+        linking.abort();
+    }
+
     /// A node's writing to a link, noting at its first write whether the
     /// node then reached tern through the link.
     struct Watched {
