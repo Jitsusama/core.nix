@@ -2045,6 +2045,132 @@ mod tests {
         );
     }
 
+    // A named folder taken away whole took nothing from the ledger:
+    // each file of it stayed entered as held, and was found gone, and
+    // so said deleted to every machine, once the folder was there
+    // again.
+    #[test]
+    fn a_scan_holds_no_file_of_a_named_folder_taken_away_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let folders = BTreeSet::from(["notes".to_owned(), "logs".to_owned()]);
+        let quest = quest(dir.path()).sharing(scratch.clone(), folders);
+        write(&quest, "README.md", "one");
+        for path in [
+            "notes/plan.md",
+            "notes/old.md",
+            "notes/kept.md",
+            "logs/run.txt",
+        ] {
+            let path = scratch.join(path);
+            fs::create_dir_all(path.parent().expect("a file has a folder")).expect("made");
+            fs::write(path, "one").expect("written");
+        }
+        let mut ledger = Ledger::default();
+        ledger.scan(&quest, "skiff").expect("scanned");
+        // One goes while its folder is there, and is held deleted.
+        fs::remove_file(scratch.join("notes/old.md")).expect("removed");
+        ledger.scan(&quest, "skiff").expect("scanned");
+        let state = |ledger: &Ledger, key: &str| ledger.files.get(key).map(Entry::state);
+        let hash = |ledger: &Ledger, key: &str| state(ledger, key).map(|state| state.hash);
+        assert_eq!(
+            hash(&ledger, "scratch/notes/old.md"),
+            Some(None),
+            "held deleted"
+        );
+        let plan = state(&ledger, "scratch/notes/plan.md").expect("held");
+
+        fs::remove_dir_all(scratch.join("notes")).expect("taken away");
+        let scan = ledger.scan_past(&quest, "skiff").expect("scanned");
+        assert_eq!(
+            hash(&ledger, "scratch/notes/plan.md"),
+            None,
+            "a file of the folder taken away is held here no longer"
+        );
+        assert_eq!(scan.changed, [""; 0], "and none is said changed or gone");
+        assert!(scan.is_new, "which the ledger is kept for");
+        assert_eq!(
+            hash(&ledger, "scratch/notes/old.md"),
+            Some(None),
+            "a deletion entered while the folder was there stays"
+        );
+        assert!(
+            hash(&ledger, "scratch/logs/run.txt").flatten().is_some(),
+            "and a folder that is there keeps its files"
+        );
+
+        // The folder is there again, holding one of its files as it
+        // was, one written anew, and another it never held.
+        fs::create_dir_all(scratch.join("notes")).expect("made");
+        fs::write(scratch.join("notes/plan.md"), "one").expect("written");
+        fs::write(scratch.join("notes/kept.md"), "two").expect("written");
+        fs::write(scratch.join("notes/new.md"), "one").expect("written");
+        let mut scan = ledger.scan_past(&quest, "skiff").expect("scanned");
+        scan.changed.sort();
+        assert_eq!(
+            scan.changed,
+            ["scratch/notes/kept.md", "scratch/notes/new.md"],
+            "what was written is said, and none of what the folder held is found gone"
+        );
+        assert_eq!(
+            state(&ledger, "scratch/notes/plan.md"),
+            Some(plan),
+            "the file there as it was is held as it was"
+        );
+        let kept = state(&ledger, "scratch/notes/kept.md").expect("held");
+        assert_eq!(
+            kept.version,
+            Version::default().changed_on("skiff").changed_on("skiff"),
+            "and the one written anew is newer than what it was held at"
+        );
+    }
+
+    // A file there again as it was, alone, is held again in the
+    // ledger as it is kept: left unkept, its deletion after would be
+    // missed, and the file come back from a machine that holds it.
+    #[test]
+    fn a_file_there_again_as_it_was_is_held_again_and_its_deletion_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let folders = BTreeSet::from(["notes".to_owned()]);
+        let quest = quest(dir.path()).sharing(scratch.clone(), folders);
+        // Each written an hour on by its own clock, so its size and
+        // time never stand, whenever a scan comes: only its being
+        // taken up again makes the scan that finds it new.
+        let tick = SystemTime::now() + Duration::from_secs(3600);
+        let aged = |path: &Path| {
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .and_then(|file| file.set_modified(tick))
+                .expect("its time set");
+        };
+        write(&quest, "README.md", "one");
+        aged(&quest.record.join("README.md"));
+        let plan = scratch.join("notes/plan.md");
+        fs::create_dir_all(scratch.join("notes")).expect("made");
+        fs::write(&plan, "one").expect("written");
+        aged(&plan);
+        let mut ledger = Ledger::default();
+        ledger.scan(&quest, "skiff").expect("scanned");
+        fs::remove_dir_all(scratch.join("notes")).expect("taken away");
+        ledger.scan_past(&quest, "skiff").expect("scanned");
+
+        fs::create_dir_all(scratch.join("notes")).expect("made");
+        fs::write(&plan, "one").expect("written");
+        aged(&plan);
+        let scan = ledger.scan_past(&quest, "skiff").expect("scanned");
+        assert_eq!(scan.changed, [""; 0], "as it was, it is no change to say");
+        assert!(scan.is_new, "and the ledger that holds it again is kept");
+        fs::remove_file(scratch.join("notes/plan.md")).expect("removed");
+        let scan = ledger.scan_past(&quest, "skiff").expect("scanned");
+        assert_eq!(
+            scan.changed,
+            ["scratch/notes/plan.md"],
+            "so its deletion, the folder there, is said"
+        );
+    }
+
     // What a scan tells of as passed over keeps a leaving machine from
     // saying it has handed over, so a folder is told of only where a
     // file this machine carries could lie under it, and one in the

@@ -17398,7 +17398,13 @@ mod tests {
             "a scratch file deleted at skiff's word is said, with its folder"
         );
 
-        // By hand: counted by what the ledger holds, this leg fails.
+        // What skiff would send of one it deleted, made of what kestrel
+        // holds of the file while its folder stands.
+        let gone = sent_deleted(&kestrel, "scratch/notes/oldest.md");
+        // Its folder taken away whole, kestrel holds no file of it
+        // once it looks or hears of one: neither deletion below is
+        // of a file it holds, none goes from its disk at skiff's
+        // word, and none is said.
         fs::remove_dir_all(scratch_of(&kestrel, "notes")).expect("taken away");
         let before = crate::lines::said().len();
         fs::remove_file(scratch_of(&skiff, "notes/older.md")).expect("removed");
@@ -17416,9 +17422,6 @@ mod tests {
              word and none is said: {:?}",
             deletions_said(before)
         );
-        // By hand: with a file sent as deleted counted by what the
-        // ledger holds, this leg fails.
-        let gone = sent_deleted(&kestrel, "scratch/notes/oldest.md");
         far.hear(gone).expect("kestrel hears");
         far.look().expect("kestrel looks");
         let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
@@ -17454,11 +17457,16 @@ mod tests {
         // Skiff says each under its hash, is asked for each in its
         // turn, more than are asked at once, and sends each with no
         // body: none is taken, and they are said together, once none
-        // came between two looks.
+        // came between two looks. A look of skiff's that finds the
+        // folder gone says them no longer, so its saying is stood in
+        // for by hand, as an end's whose look has yet to; what it
+        // answers each ask with is its own.
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         far.living_there(the_quest());
         let before = crate::lines::said().len();
         talk(&mut near, &mut far);
+        let asks = far.hear(holds_of_it(held.clone())).expect("heard");
+        asked_and_answered(&mut near, &mut far, asks);
         far.look().expect("kestrel looks");
         let said = said_since(before);
         assert_eq!(
@@ -17551,7 +17559,10 @@ mod tests {
         assert_eq!(taken_away_asked(&one), 1, "and asked all the same: {one:?}");
         asked_and_answered(&mut near, &mut far, one);
         let before = crate::lines::said().len();
-        talk(&mut near, &mut far);
+        // Skiff's look says them no longer, so its saying is stood in
+        // for by hand here too, and its answers are its own.
+        let rest = far.hear(holds_of_it(held.clone()));
+        asked_and_answered(&mut near, &mut far, rest.expect("kestrel hears the rest"));
         let said = said_since(before);
         assert_eq!(
             times(&said, "with no body"),
@@ -25132,6 +25143,191 @@ mod tests {
         assert!(
             !scratch_of(&skiff, "notes/kept.md").exists(),
             "the older copy is not taken"
+        );
+    }
+
+    /// Skiff and kestrel sharing the quest, its notes named, written
+    /// on skiff and held on both, each end having said the quest once,
+    /// and their two ends of a link.
+    fn notes_held_on_both() -> (Machine, Machine, Exchange, Exchange) {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/plan.md", "a plan\n");
+        put_in_scratch(&skiff, "notes/kept.md", "kept\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "the notes cross"
+        );
+        (skiff, kestrel, near, far)
+    }
+
+    /// What `machine` holds on its disk of the quest's note `name`.
+    fn note_of(machine: &Machine, name: &str) -> Option<String> {
+        fs::read_to_string(scratch_of(machine, &format!("notes/{name}"))).ok()
+    }
+
+    // 7 December 2026: a named folder taken away whole is no word on
+    // another machine's copy, and must stay none once the folder is
+    // there again. The ledger kept each file of it as held, so the
+    // first file to come back made the folder one whose files may be
+    // found gone, and every other file of it was said deleted and went
+    // from the machines that still held it.
+    #[test]
+    fn a_folder_taken_away_whole_and_come_back_says_no_file_of_it_gone() {
+        let (skiff, kestrel, mut near, mut far) = notes_held_on_both();
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "a folder taken away whole is no word on kestrel's copy"
+        );
+        let said = said_holding("taken away whole");
+        assert_eq!(
+            said.len(),
+            1,
+            "what is held here no longer is said once: {said:?}"
+        );
+        assert!(
+            said[0].contains("2 files of") && said[0].contains("under scratch/notes are held"),
+            "by how many they are and their folder: {said:?}"
+        );
+        assert_eq!(
+            note_of(&skiff, "kept.md"),
+            None,
+            "and nothing brings one back on a link that stands"
+        );
+
+        // Kestrel writes one of its files again, which crosses, so the
+        // folder is there on skiff again.
+        put_in_scratch(&kestrel, "notes/plan.md", "a plan, gone on with\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&skiff, "plan.md").as_deref(),
+            Some("a plan, gone on with\n"),
+            "the file written since comes to skiff"
+        );
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "and no file of the folder is said gone for its coming back"
+        );
+
+        // A link made again says the quest anew, and what kestrel
+        // holds of it comes back to skiff.
+        drop((near, far));
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&skiff, "kept.md").as_deref(),
+            Some("kept\n"),
+            "held no longer, it comes back as kestrel next says it holds it"
+        );
+    }
+
+    // The look that would find the folder gone may come second: a
+    // file of it said meanwhile is asked for, sent and written, and
+    // makes the folder again holding that file alone.
+    #[test]
+    fn a_file_landing_in_a_folder_taken_away_says_no_other_file_of_it_gone() {
+        let (skiff, kestrel, mut near, mut far) = notes_held_on_both();
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        put_in_scratch(&kestrel, "notes/plan.md", "a plan, gone on with\n");
+        // Kestrel's look says it, and skiff asks for it and takes it,
+        // before any look of skiff's.
+        far.watch.hear_anything();
+        let mut to_near = far.look().expect("kestrel looks");
+        for _ in 0..10 {
+            let mut to_far = Vec::new();
+            for say in to_near.drain(..) {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+            for say in to_far {
+                to_near.extend(far.hear(say).expect("kestrel hears"));
+            }
+        }
+        assert_eq!(
+            note_of(&skiff, "plan.md").as_deref(),
+            Some("a plan, gone on with\n"),
+            "the file lands, and the folder is there again"
+        );
+        let said = said_holding("taken away whole");
+        assert_eq!(
+            said.len(),
+            1,
+            "what is held no longer is said once: {said:?}"
+        );
+        assert!(
+            said[0].contains("2 files of") && said[0].contains("under scratch/notes are held"),
+            "as skiff hears of the one, by both and their folder: {said:?}"
+        );
+
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "and skiff's look, come after, says no file of the folder gone"
+        );
+    }
+
+    // An ask may come before the look that would find the folder
+    // gone: it is answered with no body, and by then the ledger, as
+    // kept, holds no file of the folder.
+    #[test]
+    fn a_file_asked_of_a_folder_taken_away_is_held_no_longer_as_it_is_answered() {
+        let (skiff, _kestrel, mut near, _far) = notes_held_on_both();
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        let answer = sent(&mut near, "scratch/notes/plan.md");
+        assert!(
+            matches!(
+                answer.as_slice(),
+                [Say::File { body: None, state, .. }] if state.hash.is_some()
+            ),
+            "it is answered under its hash with no body: {answer:?}"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let held = |key: &str| {
+            let entry = ledger.files.get(key);
+            entry.is_some_and(|entry| entry.hash.is_some())
+        };
+        assert!(
+            !held("scratch/notes/plan.md") && !held("scratch/notes/kept.md"),
+            "and the ledger kept holds no file of the folder"
+        );
+        let said = said_holding("taken away whole");
+        assert_eq!(said.len(), 1, "which is said once: {said:?}");
+    }
+
+    // A file sent may come before that look too, unasked: it is
+    // written, and makes the folder again holding that file alone.
+    #[test]
+    fn a_file_sent_into_a_folder_taken_away_says_no_other_file_of_it_gone() {
+        let (skiff, kestrel, mut near, mut far) = notes_held_on_both();
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        put_in_scratch(&kestrel, "notes/plan.md", "a plan, gone on with\n");
+        for say in sent(&mut far, "scratch/notes/plan.md") {
+            near.hear(say).expect("skiff hears");
+        }
+        assert_eq!(
+            note_of(&skiff, "plan.md").as_deref(),
+            Some("a plan, gone on with\n"),
+            "the file lands, and the folder is there again"
+        );
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "and skiff's look, come after, says no file of the folder gone"
         );
     }
 
