@@ -345,6 +345,19 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         };
         spans_width(left) + gap + spans_width(right) <= room
     };
+    // A command line's menu gives up the commands it lists last, one
+    // at a time, as his editor's menu lists as many as it has room
+    // for: half a menu still says what the first of them do.
+    if let (Mode::Command(_), Some([fewer @ .., _])) = (says.mode, says.note)
+        && !fewer.is_empty()
+        && !fits(&sides(Given::default()))
+    {
+        let shorter = Says {
+            note: Some(fewer),
+            ..*says
+        };
+        return fitted(&shorter, theme, room);
+    }
     let mut given = Given::default();
     loop {
         let drawn = sides(given);
@@ -733,6 +746,31 @@ mod tests {
         assert_eq!(at(80, &shown(Standing::Quiet)).find("NOR"), None);
         assert_eq!(at(80, &resting(Standing::Quiet)).find("NOR"), None);
         assert_eq!(&at(80, &standing_on(Standing::Quiet))[..5], " NOR ");
+    }
+
+    #[test]
+    fn a_command_line_s_menu_lists_as_many_of_its_commands_as_it_has_room_for() {
+        let menu = ["q closes", "noh unlights", "ls lists", "b opens"].map(str::to_owned);
+        let says = Says {
+            mode: Mode::Command(""),
+            note: Some(&menu),
+            ..shown(Standing::Quiet)
+        };
+        let narrowing = [60, 40, 30, 20, 12].map(|columns| at(columns, &says));
+        assert_eq!(
+            narrowing.each_ref().map(|line| parted(line)),
+            [
+                (
+                    "CMD :",
+                    "q closes \u{b7} noh unlights \u{b7} ls lists \u{b7} b opens"
+                ),
+                ("CMD :", "q closes \u{b7} noh unlights"),
+                ("CMD :", "q closes"),
+                ("CMD :", "q closes"),
+                // With no room for one the line is the command's alone.
+                ("CMD :", ""),
+            ]
+        );
     }
 
     #[test]

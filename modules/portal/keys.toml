@@ -508,7 +508,7 @@ group = "finder/leaving"
 
 [[key]]
 chord = ":"
-does = "Name a command over the list: q closes the finder"
+does = "Name a command over the list: q closes the finder, b, bn and bp leave it for a cell"
 when = "in the finder's list"
 act = "command-line"
 group = "finder/leaving"
@@ -529,7 +529,7 @@ group = "finder/list"
 
 [[key]]
 chord = ":"
-does = "Name a command: q closes the window, noh puts out what a search lit"
+does = "Name a command: q closes, ls lists the cells, b, bn and bp open one, noh unlights"
 act = "command-line"
 group = "commands"
 

@@ -210,11 +210,15 @@ enum By {
     /// The finder's Return, which gives the cell the keys once it's
     /// shown, as Return does in Normal.
     Return,
-    /// The leader's b, which keeps the keys with the window.
+    /// The leader's b and the command line's, which keep the keys
+    /// with the window.
     Back,
     /// The leader's n, which keeps them too, and goes on past a cell
     /// that couldn't be opened.
     Next,
+    /// The command line's `:bn` and `:bp`, which keep them too, and
+    /// go on past such a cell as the leader's n does.
+    Along,
 }
 
 /// The room the cell has in a window: all of it but the portal's line.
@@ -344,7 +348,13 @@ impl<Out: Write> Window<Out> {
                 // key of his, one the window does nothing with
                 // included, and the leader he presses before its n
                 // left out.
-                if his && !does.contains(&Does::Next) && !self.modes.leads() {
+                // Nor is a command being typed anything else: `:bn`
+                // run again goes on as the leader's n pressed again.
+                let goes_on = does
+                    .iter()
+                    .any(|does| matches!(does, Does::Next | Does::Along { .. }));
+                let naming = matches!(self.modes.mode, Mode::Command(_));
+                if his && !goes_on && !naming && !self.modes.leads() {
                     self.passed.clear();
                 }
                 for does in does {
@@ -360,6 +370,8 @@ impl<Out: Write> Window<Out> {
                         Does::Open => self.open_chosen(),
                         Does::Back => self.back(),
                         Does::Next => self.next(),
+                        Does::Along { back } => self.along(back),
+                        Does::Named(said) => self.named(&said),
                     }
                 }
                 self.settled();
@@ -1871,7 +1883,10 @@ mod tests {
         opened.type_in(":");
         hears(&mut opened, "LISTS1", "needs-you");
         let line = &opened.rows()[13];
-        assert!(line.ends_with("q closes \u{b7} noh unlights"), "{line:?}");
+        assert!(
+            line.contains("  q closes \u{b7} noh unlights \u{b7} "),
+            "{line:?}"
+        );
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in(" b");
         hears(&mut opened, "LISTS1", "quiet");
@@ -1942,6 +1957,148 @@ mod tests {
         drop(tell);
         assert!(heard_next(&told, Some(later)).is_none(), "it waited on");
         assert!(heard_next(&told, None).is_none(), "it waited on nobody");
+    }
+
+    /// Hears the node say cells changed, each mended into what's held.
+    fn node_says(opened: &mut Opened, cells: &[Value]) {
+        let heard = Told::Node(Heard::Answer(json!({"changed": cells})));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    /// Types a line on the command line and runs it, the keys the
+    /// window's already.
+    fn runs(opened: &mut Opened, line: &str) {
+        opened.type_in(&format!(":{line}"));
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    }
+
+    /// Hears the node join the cell a command asked for, and holds the
+    /// window to it with the keys still the window's.
+    fn asked_for_and_shown(opened: &mut Opened, address: &str) {
+        assert_eq!(opened.asked(), [format!("join {address}")]);
+        let script = format!("echo at {address}; sleep 30");
+        opened.hears_joined(address, &script);
+        opened.until(&format!("at {address}"));
+        shows_in_normal(opened, address);
+    }
+
+    #[test]
+    fn bn_and_bp_go_round_every_cell_by_name_and_keep_the_keys() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        // By name the four go Busy Elsewhere, Gate on a Room, lanes Are
+        // Woven, The Mirror Builds, whichever needs him and whatever
+        // the node holds them as. The gate is the one shown.
+        let more = [
+            says("NEARBY", "lanes Are Woven", "quiet"),
+            says("MOVING", "Busy Elsewhere", "moving"),
+        ];
+        node_says(&mut opened, &more);
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "bn");
+        said_in_normal(&opened, "opening lanes Are Woven");
+        asked_for_and_shown(&mut opened, "NEARBY");
+        runs(&mut opened, "bnext");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        // Round the last to the first, and back round it.
+        runs(&mut opened, "bn");
+        asked_for_and_shown(&mut opened, "MOVING");
+        runs(&mut opened, "bp");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        runs(&mut opened, "bN");
+        asked_for_and_shown(&mut opened, "NEARBY");
+    }
+
+    #[test]
+    fn bn_run_again_goes_on_past_a_cell_that_can_t_be_opened() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "bn");
+        assert_eq!(opened.asked(), ["join NEARBY"]);
+        opened.hears_refused("NEARBY");
+        // Run again with nothing else of his between, it goes on from
+        // the lanes to the mirror, and from the mirror to none: the
+        // gate is the cell shown, and the other two can't be opened.
+        runs(&mut opened, "bn");
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        opened.hears_refused("MIRROR");
+        runs(&mut opened, "bn");
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "a cell refused was asked for again"
+        );
+        said_in_normal(&opened, "no other cell can be opened");
+        // Once he does anything else, a scroll here, it's counted from
+        // the cell shown again.
+        let later = Instant::now() + Duration::from_secs(2);
+        opened.struck_at(KeyCode::Char('e'), KeyModifiers::CONTROL, later);
+        runs(&mut opened, "bn");
+        assert_eq!(opened.asked(), ["join NEARBY"]);
+    }
+
+    #[test]
+    fn b_opens_the_cell_at_an_address_or_the_one_cell_a_name_fits() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        let more = [
+            says("NEARBY", "lanes Are Woven", "quiet"),
+            says("LANES2", "Lanes", "quiet"),
+        ];
+        node_says(&mut opened, &more);
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // An address, whatever its case.
+        runs(&mut opened, "b nearby");
+        asked_for_and_shown(&mut opened, "NEARBY");
+        // A part of a name that no other cell's name holds.
+        runs(&mut opened, "b builds");
+        asked_for_and_shown(&mut opened, "MIRROR");
+        // A whole name, though another cell's name holds it too.
+        runs(&mut opened, "b lanes");
+        asked_for_and_shown(&mut opened, "LANES2");
+        // The cell shown already is asked for no more.
+        runs(&mut opened, "buffer Lanes");
+        assert_eq!(opened.asked(), [""; 0], "the cell shown was asked for");
+        shows_in_normal(&opened, "LANES2");
+        // A part that more than one name holds, and one that none does.
+        runs(&mut opened, "b o");
+        said_in_normal(&opened, "more than one cell matches o");
+        runs(&mut opened, "b zebra");
+        said_in_normal(&opened, "no cell matches zebra");
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "a name that fits no one cell asked"
+        );
+        // And Vim's name for the buffer he was in before this one.
+        runs(&mut opened, "b#");
+        asked_for_and_shown(&mut opened, "MIRROR");
+    }
+
+    #[test]
+    fn ls_floats_the_list_of_cells_with_the_keys_its_own_and_the_choice_on_the_cell_shown() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "ls");
+        assert_eq!(opened.window.modes.mode, Mode::Listed(String::new()));
+        let rows = opened.rows();
+        assert!(
+            rows.iter().any(|row| {
+                let row = row.trim();
+                row.starts_with("Cells ") && row.ends_with("2 of 2")
+            }),
+            "no finder lists the cells: {rows:?}"
+        );
+        // The mirror needs him and so is listed first; the choice is
+        // on the gate, the cell shown, a row below it. The list has
+        // the keys: k goes up to the mirror and Return opens it.
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        opened.type_in("k");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(opened.asked(), ["look MIRROR", "join MIRROR"]);
     }
 
     #[test]

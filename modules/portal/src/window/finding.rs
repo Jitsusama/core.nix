@@ -325,6 +325,95 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Opens the cell after this one by name, or the one before, round
+    /// to the other end, as `:bn` and `:bp` go round his buffers: by
+    /// name, an order no turn taken changes, so the same command over
+    /// and over visits every cell the node holds. Run again with
+    /// nothing else of his done between, it goes on from a cell that
+    /// couldn't be opened, so that one keeps him from none past it.
+    /// The keys stay the window's, as his editor's mode is kept from
+    /// one buffer to the next.
+    pub(super) fn along(&mut self, back: bool) {
+        let mut all = cells::sessions(&self.held);
+        all.sort_by(|one, other| finder::by_name(one).cmp(&finder::by_name(other)));
+        let others: Vec<&Cell> = all
+            .iter()
+            .filter(|cell| cell.address != self.cell.address)
+            .filter(|cell| !self.passed.contains(&cell.address))
+            .collect();
+        let from = self
+            .passed
+            .last()
+            .and_then(|address| cells::at(&self.held, address))
+            .unwrap_or_else(|| self.cell.clone());
+        let place = finder::by_name(&from);
+        let next = if back {
+            let before = others
+                .iter()
+                .rev()
+                .find(|cell| finder::by_name(cell) < place);
+            before.or(others.last())
+        } else {
+            let after = others.iter().find(|cell| finder::by_name(cell) > place);
+            after.or(others.first())
+        };
+        match next.copied().cloned() {
+            Some(cell) => self.ask_to_open(cell, By::Along),
+            // What a silent node last said is no word on what cells
+            // there are now.
+            None if !self.answering => {
+                self.modes
+                    .stand(&["no word of the cells", "the node isn't answering"]);
+            }
+            None if self.passed.is_empty() => self.modes.stand(&["no other cell"]),
+            None => self.modes.stand(&["no other cell can be opened"]),
+        }
+    }
+
+    /// Opens the cell a command named: the one at the address said,
+    /// whatever its case, or else the one called what was said, or
+    /// else the one cell whose name holds it, as `:b` takes a buffer's
+    /// number, its name, or a part of its name no other has. What
+    /// names no cell, or more than one, is said so and opens nothing.
+    /// The keys stay the window's.
+    pub(super) fn named(&mut self, said: &str) {
+        let all = cells::sessions(&self.held);
+        let sought = said.to_lowercase();
+        let rank = |cell: &Cell| {
+            let name = cell.name.to_lowercase();
+            if cell.address.eq_ignore_ascii_case(said) {
+                Some(0)
+            } else if name == sought {
+                Some(1)
+            } else if name.contains(&sought) {
+                Some(2)
+            } else {
+                None
+            }
+        };
+        let ranked: Vec<(u8, &Cell)> = all
+            .iter()
+            .filter_map(|cell| Some((rank(cell)?, cell)))
+            .collect();
+        let best = ranked.iter().map(|(rank, _)| *rank).min();
+        let matching: Vec<&Cell> = ranked
+            .iter()
+            .filter(|(rank, _)| Some(*rank) == best)
+            .map(|(_, cell)| *cell)
+            .collect();
+        let said = cut(said, NAMED);
+        match matching.as_slice() {
+            [] => self.modes.stand(&[&format!("no cell matches {said}")]),
+            // The cell he's in already, as `:b` of the buffer he's in.
+            [cell] if cell.address == self.cell.address => {}
+            [cell] => self.ask_to_open((*cell).clone(), By::Back),
+            _ => {
+                let many = format!("more than one cell matches {said}");
+                self.modes.stand(&[&many, ":ls lists them"]);
+            }
+        }
+    }
+
     /// Notes a cell that couldn't be opened: the line names the key to
     /// the next for it no more, and where next asked for it, next
     /// pressed again goes on from it.
@@ -332,7 +421,7 @@ impl<Out: Write> Window<Out> {
         if !self.shut.iter().any(|shut| shut == address) {
             self.shut.push(address.to_owned());
         }
-        if self.by == By::Next {
+        if matches!(self.by, By::Next | By::Along) {
             self.passed.push(address.to_owned());
         }
     }
