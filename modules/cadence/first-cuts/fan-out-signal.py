@@ -33,6 +33,7 @@ import os
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 REALM = "work"
@@ -216,16 +217,35 @@ def lines(balance: dict, cells: list, state: dict, now: float, show: bool) -> li
     return due
 
 
+def seconds(at) -> float | None:
+    """A record's time in seconds since the epoch, written as a number
+    or as an ISO time; None where it is neither."""
+    if isinstance(at, (int, float)) and not isinstance(at, bool):
+        return float(at)
+    if isinstance(at, str):
+        try:
+            return datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    return None
+
+
 def seats(record: dict, cells: list, state: dict, now: float) -> list:
     """The seats asked for and not seated `WAITED` on, each said once to
     the lead that asked, the lot once to the rooms' owner, and to the
     lead of them all while three or more wait at once."""
     live = {c["name"] for c in cells}
     said = state.setdefault("asks", {})
+    # Each ask with when it was asked, in seconds; one whose time can't
+    # be read is passed over, as its age can't be said.
+    asks = [{**a, "asked_at": seconds(a.get("asked_at"))} for a in record.get("asks", [])]
     waiting = [
         a
-        for a in record.get("asks", [])
-        if a.get("state") not in ("seated",) and not a.get("seated_at") and now - a.get("asked_at", now) >= WAITED
+        for a in asks
+        if a["asked_at"] is not None
+        and a.get("state") != "seated"
+        and not a.get("seated_at")
+        and now - a["asked_at"] >= WAITED
     ]
     for key in [k for k in said if k not in {f"{a['id']}:{a.get('state')}" for a in waiting}]:
         del said[key]
@@ -407,8 +427,9 @@ def main() -> int:
     more = []
     try:
         record = json.loads(a.seats_file.read_text())
-        if now - record.get("at", 0) > TOO_OLD:
-            more.append(f"the seats' record is {round((now - record.get('at', 0)) / 60)} min old, so unread")
+        written = seconds(record.get("at")) or 0
+        if now - written > TOO_OLD:
+            more.append(f"the seats' record is {round((now - written) / 60)} min old, so unread")
         else:
             due += seats(record, cells, state, now)
             more.append(f"{len(record.get('asks', []))} seat asks read")
