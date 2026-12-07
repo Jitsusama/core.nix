@@ -17,7 +17,9 @@
 # and a second finds it and points the link back at what `mycelium.was`
 # names, or takes the link away where that names no build, leaving
 # `links/mycelium.pointed-back` naming the build it pointed back from for
-# the node it starts to say. Where it can't move the link, the trial
+# the node it starts to say, and taking away `links/mycelium.onward`,
+# the word that the build on trial was to go onward, which a node from
+# before the word would leave. Where it can't move the link, the trial
 # stands, so the next start points back again, and this one runs what it
 # would have gone back to, with no count. It leaves no pointed-back where
 # the link still names the build on trial, and keeps one where a
@@ -180,6 +182,11 @@ if [ -L "$links/mycelium.was" ]; then
 			run_back=
 			rm -f -- "$links/mycelium.was" "$links/mycelium.started" ||
 				couldnt "end the trial's files"
+			# The word that the build on trial was to go onward ends with
+			# its trial, whatever it names: no build is on trial now, and
+			# the node gone back to may be from before the word.
+			rm -f -- "$links/mycelium.onward" ||
+				couldnt "take away the word that the build was to go onward"
 			if [ -n "$from" ] && [ "$from" != "$was" ]; then
 				echo "starts-its-link: a build on trial started twice, so the link points back from $from" >&2
 			elif [ -n "$from" ]; then
