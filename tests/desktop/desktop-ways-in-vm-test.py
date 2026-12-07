@@ -114,6 +114,10 @@ def reviews(desktop: Desktop) -> None:
     shot(desktop, "4-reviews-typed-in-the-launcher")
     said(f"the launcher shows: {json.dumps(desktop.showing())[:1500]}")
     desktop.close_launcher()
+    # A word the rows' names don't say, which is still shown after them.
+    desktop.answer("pull")
+    shot(desktop, "4-pull-typed-in-the-launcher")
+    desktop.close_launcher()
 
 
 def says(desktop: Desktop, session: str, more: dict[str, Any]) -> None:
