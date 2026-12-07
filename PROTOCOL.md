@@ -11083,12 +11083,16 @@ whenever it was made and however it was kept before, and by the
 folder it opened, never by its path. The mode is read back once set:
 one the kernel didn't keep whole, as it keeps one set by an account it
 doesn't count of the group, dropping the bit that hands the group down
-with no word, is put back, the put-back read back too, and refused,
-saying how it was set, how it was kept and how it is left, which is
-the mode read and never how it should stand. A room beside's run,
-which begins nowhere else, is refused with those words; an agent's
-own run keeps the node's `TMPDIR`, as for any scratch it can't be
-given, and the node logs why once. A node run as root that isn't of
+with no word, and one that can't be read back at all, is put back, the
+put-back read back too, and refused, naming the folder refused, the
+quest's own or its `tmp`, and saying how it was set, how it was kept
+and how it is left, which is the mode read and never how it should
+stand; where it can't be read again, it says whether the put-back was
+taken. A room beside's run, which begins nowhere else, is refused with
+those words; an agent's own run keeps the node's `TMPDIR`, as for any
+scratch it can't be given, and the node logs why once; a person's run
+is told no scratch of a quest, so no folder is made or opened for it.
+A node run as root that isn't of
 the group leaves a folder as it is, though the kernel would keep the
 bit for it. The node reads no access list: a folder made below one
 that keeps a default list, whichever account of the group laid it,
