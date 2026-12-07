@@ -26162,6 +26162,88 @@ mod tests {
         );
     }
 
+    /// Holds that a file `lost` held no longer, with `other`'s copy
+    /// written apart beside it ([`with_a_copy_beside`]), and then
+    /// written on `lost` otherwise than that copy, settles as two
+    /// written apart do: kestrel, which settles them, keeps its own
+    /// as the file on both machines and holds skiff's beside it.
+    /// Over the link that put the copy beside, or one made `anew`.
+    fn written_otherwise_settles(lost: &'static str, other: &'static str, anew: bool) {
+        const OTHERWISE: &str = "written here otherwise\n";
+        let ((lost, other), (mut near, mut far), _) = with_a_copy_beside(lost, other);
+        if anew {
+            (near, far) = (lost.exchange(&other), other.exchange(&lost));
+            talk(&mut near, &mut far);
+        }
+        put_in_scratch(&lost, "notes/kept.md", OTHERWISE);
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let (settles, stands, beside) = if lost.name == "kestrel" {
+            (&lost, OTHERWISE, WRITTEN_APART)
+        } else {
+            (&other, WRITTEN_APART, OTHERWISE)
+        };
+        for machine in [&lost, &other] {
+            assert_eq!(
+                note_of(machine, "kept.md").as_deref(),
+                Some(stands),
+                "the file on {}, {} having held it no longer",
+                machine.name,
+                lost.name
+            );
+        }
+        let notes = notes_of(settles);
+        let copies: Vec<_> = notes
+            .iter()
+            .filter(|(name, _)| name.starts_with("kept.md.from-"))
+            .map(|(_, text)| text.as_str())
+            .collect();
+        assert_eq!(
+            copies,
+            [beside],
+            "and skiff's alone stands beside it on kestrel"
+        );
+        // What the machine that held the file no longer keeps of the
+        // other's is what that one holds: a wait for the quest to
+        // reach it reads by this.
+        let key = "scratch/notes/kept.md";
+        let kept = lost.places.ledgers().read(QUEST).expect("its ledger");
+        let there = other.places.ledgers().read(QUEST).expect("the other's");
+        assert_eq!(
+            kept.theirs
+                .get(other.name)
+                .and_then(|theirs| theirs.get(key)),
+            there.files.get(key).map(Entry::state).as_ref(),
+            "{} keeps what {} holds of it",
+            lost.name,
+            other.name
+        );
+    }
+
+    // 7 December 2026: written again otherwise than the copy beside,
+    // on the end that settles copies written apart, the file stood
+    // apart from the other machine's through eight more rounds of a
+    // link's talk, with nothing left to settle the two on it. No
+    // entry is made of a copy put beside a file held no longer, so
+    // that end kept nothing of what the other holds; the other, told
+    // of the file written again, leaves it to the end that settles
+    // and says its own no more.
+    #[test]
+    fn a_file_held_no_longer_written_otherwise_settles_as_two_written_apart_do() {
+        written_otherwise_settles("skiff", "kestrel", false);
+        written_otherwise_settles("kestrel", "skiff", false);
+    }
+
+    // What a link kept of the other end's copy goes with the link.
+    // One made again hears the other end say the file anew, with a
+    // copy beside holding it already, and keeps that.
+    #[test]
+    fn a_file_held_no_longer_written_otherwise_settles_over_a_link_made_again() {
+        written_otherwise_settles("skiff", "kestrel", true);
+        written_otherwise_settles("kestrel", "skiff", true);
+    }
+
     #[test]
     fn a_copy_written_apart_is_put_beside_by_the_end_that_settles_too() {
         a_copy_written_apart_goes_beside("kestrel", "skiff");
