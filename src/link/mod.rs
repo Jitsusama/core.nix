@@ -1774,6 +1774,8 @@ async fn run_paced(
         unnamed: Unnamed::default(),
         said_again: said_again::SaidAgain::default(),
         late: late::Late::default(),
+        aside: set_aside::Gathered::default(),
+        unkept_said: None,
         moving: BTreeMap::new(),
         longest_return: None,
         ended: VecDeque::new(),
@@ -1888,7 +1890,7 @@ async fn run_paced(
     if let Some(line) = end.late.owed(&end.other) {
         said!("{line}");
     }
-    end.keep_held_back();
+    end.keep_held_back(true);
     // What this process held back of the ledgers is written as the
     // link ends: no look of this link's comes after, and a link that
     // is a process of its own takes what it held back with it. Each
@@ -4395,6 +4397,12 @@ struct End<S: Store> {
     /// The messages this link kept long after they were sent, since
     /// its log last said so ([`late`]).
     late: late::Late,
+    /// What this link's keeps set aside of the messages held back,
+    /// since its log last said so ([`set_aside`]).
+    aside: set_aside::Gathered,
+    /// How many presences this link held unkept as its log last said
+    /// so, and when that was; none while it holds none.
+    unkept_said: Option<(usize, tokio::time::Instant)>,
     /// The sessions a worker spoke for while each stood through
     /// another worker ([`Moving`]): its word waits among the unkept
     /// for that one's end, no longer than [`MOVES_WITHIN`], and one
@@ -4742,13 +4750,12 @@ impl HeldBack {
 
     /// Sets aside each held back that wasn't sent since `held_since`,
     /// to be judged no more, and forgets each let go that wasn't sent
-    /// since `since`. Answers with what it set aside, for the log.
-    fn age(&mut self, held_since: i64, since: i64) -> set_aside::SetAside {
+    /// since `since`. Counts each it set aside in `aside`, for the log.
+    fn age(&mut self, held_since: i64, since: i64, aside: &mut set_aside::Gathered) {
         let aged: Vec<String> = (self.held.keys())
             .filter(|id| !store::folders::sent_since(id, held_since))
             .cloned()
             .collect();
-        let mut aside = set_aside::SetAside::default();
         for id in aged {
             let by = self.dropped(&id);
             let aim = match &by {
@@ -4764,7 +4771,6 @@ impl HeldBack {
         if self.held.capacity() > 4 * self.held.len().max(64) {
             self.held.shrink_to_fit();
         }
-        aside
     }
 
     /// Holds back again, to be judged, what was set aside past the
@@ -10433,7 +10439,8 @@ impl<S: Store> End<S> {
         self.send_its_own_held(true, writing).await?;
         self.catch_up(writing).await?;
         self.keep_carried()?;
-        self.keep_held_back();
+        self.keep_held_back(false);
+        self.say_unkept();
         self.say_paths();
         // Those said back and counted are said by the clock too, so a
         // burst that stops is dated within its time and a keep.
@@ -11991,6 +11998,33 @@ impl<S: Store> End<S> {
             .mark_linked(&self.other, self.hearing.linked_until())
     }
 
+    /// Says how many of the presences the other end said this link
+    /// holds unkept, to be put again ([`Self::put_unkept`]), where it
+    /// holds any and the count moved since the log last said so or
+    /// [`set_aside::SAID_EVERY`] has passed. Nothing said how many a
+    /// link held, so what it put again at each look was a guess.
+    fn say_unkept(&mut self) {
+        let held = self.unkept.len();
+        if held == 0 {
+            self.unkept_said = None;
+            return;
+        }
+        let at = tokio::time::Instant::now();
+        let stands = |(said, when): &(usize, tokio::time::Instant)| {
+            *said == held && at.saturating_duration_since(*when) < set_aside::SAID_EVERY
+        };
+        if self.unkept_said.as_ref().is_some_and(stands) {
+            return;
+        }
+        self.unkept_said = Some((held, at));
+        said!(
+            "the link with {} holds {held} of the presences {} said unkept here, each to be put \
+             again once the store here takes it",
+            self.other,
+            self.other
+        );
+    }
+
     /// Keeps the messages held back from the other end for the next link
     /// to it, so one whose peer comes there later is still judged again
     /// once a link stands, while the mark stays the last word heard. One
@@ -12001,13 +12035,16 @@ impl<S: Store> End<S> {
     /// hour it went; the next link takes each off once its Have says the
     /// far end holds it. The record is written only when what is held or
     /// let go moved, each minute and as the link ends, so a node killed
-    /// outright loses at most a minute's holds. What a keep sets aside
-    /// is said in one line ([`set_aside`]): a link that stands for
-    /// hours judges none of it again, and nothing else says so.
-    fn keep_held_back(&mut self) {
+    /// outright loses at most a minute's holds. What keeps set aside
+    /// is said in one line of all since the last ([`set_aside`]), by
+    /// the first keep to set any aside, then once in ten minutes, and
+    /// where the link is `ending`: a link that stands for hours
+    /// judges little of it again, and nothing else says so.
+    fn keep_held_back(&mut self, ending: bool) {
         let since = now() - millis(REACH);
-        let aside = self.held_back.age(now() - millis(HELD_FOR), since);
-        if let Some(line) = aside.said(&self.other, HELD_FOR, now()) {
+        (self.held_back).age(now() - millis(HELD_FOR), since, &mut self.aside);
+        let at = tokio::time::Instant::now();
+        if let Some(line) = (self.aside).owed(&self.other, HELD_FOR, now(), at, ending) {
             said!("{line}");
         }
         let Some(ids) = self.held_back.to_keep() else {

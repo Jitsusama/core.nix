@@ -1359,10 +1359,15 @@ The lines are:
    sent within the hour. One
    sent over an hour ago is held, judged
    and kept no more, since a worker's link holds back nearly every
-   message. What a keep sets aside so is said in the node's log, in
-   one line a keep and never one a message: how many, when they were
-   sent, the three peers the most of them name, and the newest by its
-   id. One let
+   message. What keeps set aside so is said in the node's log, in
+   one line of all set aside since the last and never one a message:
+   by the first keep of a link to set any aside, then once ten
+   minutes have passed, and as the link ends. It says how many, when
+   they were sent, the three peers the most of them name, and the
+   newest by its id. A keep of a link that holds presences the other
+   end said unkept, each refused by the store here or not yet
+   judged, says how many, where that moved since it last said so or
+   ten minutes have passed. One let
    go stays kept, within the week, until a later
    link's Have lists it, since a link dropping as it was sent may not
    have delivered it. An older end sent every message.
