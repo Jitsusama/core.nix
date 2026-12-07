@@ -53868,6 +53868,46 @@ mod tests {
         }
     }
 
+    // Councils 000186 (F6) and 000188 (F2, F10), 7 December 2026: a
+    // room comes to ask a build by name only of an end that says it
+    // holds one (`brakes`). Rooms on older builds take the builds
+    // rooms pass on today, which is how a fleet moves itself, so a
+    // build a node proved is passed on to an end that doesn't say
+    // the word, and nothing held that against the hold a take by
+    // name gains.
+    #[tokio::test]
+    async fn a_build_a_node_proved_is_passed_on_to_an_end_that_doesnt_say_it_brakes() {
+        let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        // Unsaid by a build from before the word, and by this one
+        // until it says it.
+        older
+            .as_object_mut()
+            .expect("a hello's words")
+            .remove("brakes");
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far, asks) =
+            skiff_asking_tern_that_says(&dir.path().join("room"), older, Some(tern_a_worker()))
+                .await;
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: a_build().into(),
+            onward: crate::take::Onward::No,
+            named: false,
+        };
+        let mut asking = std::pin::pin!(asks.pass("tern", take));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Take { .. })) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        let written = serde_json::to_value(heard.last().expect("a frame")).expect("it writes");
+        assert_eq!(
+            written["Take"]["passed"],
+            json!(true),
+            "the build crosses, said as passed on: {written}"
+        );
+    }
+
     /// Whether skiff sent a `Take` before it answered the `Stood` the
     /// far end asks now as 1: `lines` are what skiff says and `far`
     /// is the far end's writing.

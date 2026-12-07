@@ -1430,6 +1430,64 @@ mod tests {
         carrying.abort();
     }
 
+    // The same councils: and a node hands a build it passes on to a
+    // link that says no newer word than that it carries takes, as a
+    // link process from before a take by name does.
+    #[tokio::test]
+    async fn a_node_hands_a_build_it_passes_on_to_a_link_from_before_a_take_by_name() {
+        let asks = Asks::default();
+        let (node_end, link_end) = tokio::io::duplex(4096);
+        let (reading, writing) = tokio::io::split(node_end);
+        let before = Carries::of(
+            [
+                Newer::Reopening,
+                Newer::Hypha,
+                Newer::Senses,
+                Newer::Run,
+                Newer::Take,
+            ]
+            .map(|kind| (kind, true)),
+        );
+        let carrying = tokio::spawn({
+            let asks = asks.clone();
+            async move {
+                to_link(
+                    &asks,
+                    ("kestrel", before),
+                    BufReader::new(reading).lines(),
+                    writing,
+                    |_| Err("this node takes nothing handed".to_owned()),
+                )
+                .await;
+            }
+        });
+        let mut link = BufReader::new(link_end).lines();
+        assert!(
+            tokio::time::timeout(PATIENCE, link.next_line())
+                .await
+                .expect("in time")
+                .is_ok_and(|said| said.is_some()),
+            "the link is told it carries"
+        );
+        let passing = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.pass("kestrel", take_handed().0).await }
+        });
+        let handed = tokio::time::timeout(PATIENCE, link.next_line())
+            .await
+            .expect("the link is handed the build in time")
+            .expect("the link reads on")
+            .expect("a take is handed on");
+        let handed: Value = serde_json::from_str(&handed).expect("a line of JSON");
+        assert_eq!(
+            handed.pointer("/asked/Take/passed"),
+            Some(&json!(true)),
+            "the build is handed it, said as passed on: {handed}"
+        );
+        passing.abort();
+        carrying.abort();
+    }
+
     /// A node's writing to a link, noting at its first write whether the
     /// node then reached tern through the link.
     struct Watched {
