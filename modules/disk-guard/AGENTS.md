@@ -283,7 +283,13 @@ or launchd, and [`home.nix`][2] the account's.
   left spent end that rest too, once a survey's spacing allows. The first
   rests a minute, as expiring generations or a build
   ending leaves garbage only the next pass can take, and one that couldn't
-  ask the system daemon never counts, having lacked only its word. Its status
+  ask the system daemon never counts, having lacked only its word. Nor does
+  one that ran out while Nix's garbage is listed again or is to be, by this
+  guard or by the system daemon it asked, whose collect answers `relisting`
+  rather than `exhausted` then: that listing may name garbage the pass
+  couldn't take, so the pass goes on to the account's own files and rests as
+  any that fell short. On 7 December two passes a minute apart, made before
+  the next listing was kept, rested a disk six hours. Its status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the
@@ -800,7 +806,8 @@ or launchd, and [`home.nix`][2] the account's.
   listing and young ones in the step that begins the next. Generations
   that expire while the second runs wait out its rest, the guard saying
   so, since any account may ask for a pass that expires and each listing
-  could otherwise bring the next without end. A listing
+  could otherwise bring the next without end. Nearly full no listing owes
+  a rest, so none is held to one and nothing is said. A listing
   that failed rests the same however full the store, since it freed
   nothing, and Nix's locked one held the lock all along. A failed
   listing is saved nowhere, so a restart forgets its rest. It lists without

@@ -52,6 +52,9 @@ pub struct Scan {
     /// scan's life, so what it judged then may have been kept for want of
     /// an answer.
     went_unheard: bool,
+    /// Whether the system daemon said, since this was last asked, that
+    /// the garbage a pass asked it for is listed again.
+    relisting: bool,
 }
 
 /// The system daemon, asked about the processes this account can't read.
@@ -88,7 +91,14 @@ impl Scan {
             judged: Vec::new(),
             voucher: None,
             went_unheard: false,
+            relisting: false,
         }
+    }
+
+    /// Whether the system daemon said the garbage asked of it is listed
+    /// again, since this was last asked: a pass's own answer, then.
+    pub fn take_relisting(&mut self) -> bool {
+        std::mem::take(&mut self.relisting)
     }
 
     /// Whether the system daemon couldn't be asked at some point since the
@@ -574,7 +584,9 @@ impl<'a> Reclaim<'a> {
     /// Asks the system daemon at `socket` to collect the garbage of the
     /// store at `root`. Its deletes waiting, for its rest or a writer, keep
     /// the garbage and have this pass wait with it, rather than take what
-    /// costs more to lose while the store's garbage stays.
+    /// costs more to lose while the store's garbage stays. Garbage it
+    /// lists again is kept too, but waits on nothing, so the pass goes on
+    /// and its scan is told.
     fn ask(&mut self, root: PathBuf, socket: PathBuf) -> Outcome {
         let collect = socket::Request::Collect {
             path: root,
@@ -584,6 +596,10 @@ impl<'a> Reclaim<'a> {
             Ok(Ok(socket::Reply::Collected(end))) if end == crate::pass::WAITING => {
                 self.system_waits = true;
                 Outcome::Kept("the system daemon's deletes wait".to_owned())
+            }
+            Ok(Ok(socket::Reply::Collected(end))) if end == crate::pass::RELISTING => {
+                self.scan.relisting = true;
+                Outcome::Kept("the system daemon lists its garbage again".to_owned())
             }
             Ok(Ok(socket::Reply::Collected(_))) => Outcome::Reclaimed,
             Ok(Ok(other)) => Outcome::Failed(format!("the system daemon answered {other:?}")),

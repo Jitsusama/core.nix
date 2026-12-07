@@ -270,23 +270,6 @@ impl Guard {
         self.left_by_collect = left;
     }
 
-    /// Has the store listed again once generations expired, and says
-    /// when the listing under way, the last that may go unrested, holds
-    /// the next to its rest: a pass may reach with it meanwhile.
-    pub(super) fn relist_for_expired(&mut self) {
-        if self.relist.expired(self.listing_out.is_some()) {
-            say!(
-                "disk-guard: generations expired while a second unrested listing of Nix's \
-                 garbage ran, so the next waits out its rest"
-            );
-        }
-    }
-
-    /// Has the store listed again once a batch found its listing stale.
-    pub(super) fn relist_for_stale(&mut self) {
-        self.relist.stale(self.listing_out.is_some());
-    }
-
     /// Begins listing Nix's garbage on its own thread when it's due, once
     /// the last listing, kept or failed, has rested its own length nine
     /// times over short of nearly full, unless it was kept and generations
@@ -303,13 +286,9 @@ impl Guard {
         if self.listing_out.is_some() {
             return;
         }
-        let Some((_, device)) = self.store() else {
+        let Some(band) = self.store_band() else {
             return;
         };
-        let band = self
-            .watched
-            .get(&device)
-            .map_or(Band::Healthy, |watched| watched.band);
         let pressed = band > Band::Healthy;
         if overloaded && !pressed || held_off(self.writers_held, band) {
             return;
@@ -487,6 +466,14 @@ impl Guard {
         }
         let garbage = &self.config.system.as_ref()?.garbage;
         Some((garbage, pool(&self.config.nix.store).ok()?))
+    }
+
+    /// The band the store's filesystem was last measured in, healthy while
+    /// it isn't watched, or none for a guard that collects no garbage.
+    pub(super) fn store_band(&self) -> Option<Band> {
+        let (_, device) = self.store()?;
+        let watched = self.watched.get(&device);
+        Some(watched.map_or(Band::Healthy, |watched| watched.band))
     }
 
     /// The listing's garbage that is still there, in the batches and the

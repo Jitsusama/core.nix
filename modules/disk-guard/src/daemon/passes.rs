@@ -516,6 +516,8 @@ impl Guard {
             };
             let aimed = aim(decision, surveyed);
             let end = self.pass_on(tick, device, &here, aimed, thresholds, &mut scan);
+            // Taken after every pass, so one disk's answer isn't another's.
+            let relisting = scan.take_relisting() || self.relisting_on(device);
             if decision == Decision::Collect {
                 self.rest_collect(tick.wall + self.stepped.elapsed().as_secs_f64(), &offered);
             }
@@ -537,8 +539,11 @@ impl Guard {
                 let fell_short = !matches!(end, End::Reached | End::Stopped | End::Unfinished);
                 // One that couldn't ask the system daemon found nothing
                 // left only for want of its word, which comes back in a
-                // minute or two.
-                let exhausted = matches!(end, End::Exhausted) && !unheard;
+                // minute or two. Nor has one that ran out while Nix's
+                // garbage is listed again, here or by the system daemon it
+                // asked, which that listing may yet name: on 7 December
+                // two such passes rested a disk six hours.
+                let exhausted = matches!(end, End::Exhausted) && !unheard && !relisting;
                 // Filling or nearly full only: a healthy disk's rest goes at
                 // its next measure, so a long rest promised there would never
                 // hold, and a critically full one can't wait. Nor a

@@ -1528,6 +1528,46 @@ fn a_nearly_full_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_si
     rests_six_hours_once_left_with_nothing_twice(&home, config, "nearly-full");
 }
 
+#[test]
+fn a_disk_left_with_nothing_while_the_store_is_listed_again_rests_no_six_hours() {
+    // On 7 December the system daemon's collect expired generations its
+    // listing still called alive, and the account's next pass came before
+    // another listing was kept: twice left with nothing, the disk rested
+    // six hours with that garbage unlisted. Told the store is listed
+    // again, a pass that ran out doesn't count as leaving nothing, and
+    // the disk looks again as after any pass that fell short.
+    let home = Home::new();
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let sockets = socket_dir();
+    let system = Some(sockets.path().join("system.socket"));
+    let _heard = fake_system_ending(
+        system.as_deref().unwrap(),
+        true,
+        disk_guard::pass::RELISTING,
+    );
+    let places = Places {
+        system,
+        ..home.places()
+    };
+    let mut guard = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
+    let mut seen = Vec::new();
+    for at in [3600.0, 3670.0, 3800.0] {
+        guard.step(&tick_at(at), &CALM).unwrap();
+        let journal = home.journal();
+        seen.push(
+            journal
+                .iter()
+                .filter(|line| line["event"] == "pass")
+                .count(),
+        );
+    }
+    assert_eq!(
+        (seen, rests(&home)),
+        (vec![1, 2, 3], Vec::new()),
+        "a disk whose store was listed again rested as one left with nothing twice"
+    );
+}
+
 /// Steps a guard on `home` with `config`, whose disk reads in `band` with
 /// nothing to clear, and asserts it rests a minute after the first pass
 /// and six hours after the second, saying so in its journal.

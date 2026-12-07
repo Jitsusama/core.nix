@@ -506,15 +506,15 @@ fn a_folder_offered_as_a_cache_entry_is_refused_untouched() {
     assert!(folder.join("kept").exists(), "the folder's file went");
 }
 
-#[test]
-fn a_reaching_pass_waits_with_a_system_daemon_whose_deletes_wait() {
-    // A user daemon asks for the store's garbage, and the system daemon
-    // kept it for its rest or a writer, so what costs the account more to
-    // lose waits with it rather than going in its place.
+/// What a reaching pass makes of the store's garbage, asked of a system
+/// daemon whose collect ends as `ended`: the ask's outcome, whether the
+/// pass waits with it, and whether its scan was told the garbage is
+/// listed again.
+fn garbage_asked_of_a_system_ending(ended: &'static str) -> (Outcome, bool, bool) {
     let proc = tempfile::tempdir().unwrap();
     let sockets = crate::daemon::socket_dir();
     let socket = sockets.path().join("system.socket");
-    let _heard = crate::daemon::fake_system_ending(&socket, false, "waiting");
+    let _heard = crate::daemon::fake_system_ending(&socket, false, ended);
     let store = tempfile::tempdir().unwrap();
     let offers = [offer(
         store.path(),
@@ -530,11 +530,36 @@ fn a_reaching_pass_waits_with_a_system_daemon_whose_deletes_wait() {
     let mut scan = empty_scan(proc.path());
     let mut reclaim = Reclaim::new(&offers, &mut scan).during(Band::Filling);
     let outcome = reclaim.reclaim(&offers[0].candidate);
+    let waits = reclaim.waiting();
+    drop(reclaim);
+    (outcome, waits, scan.take_relisting())
+}
+
+#[test]
+fn a_reaching_pass_waits_with_a_system_daemon_whose_deletes_wait() {
+    // A user daemon asks for the store's garbage, and the system daemon
+    // kept it for its rest or a writer, so what costs the account more to
+    // lose waits with it rather than going in its place.
+    let (outcome, waits, _) = garbage_asked_of_a_system_ending(disk_guard::pass::WAITING);
     assert!(
         matches!(outcome, Outcome::Kept(_)),
         "a wait was counted reclaimed: {outcome:?}"
     );
-    assert!(reclaim.waiting(), "the pass went on past the wait");
+    assert!(waits, "the pass went on past the wait");
+}
+
+#[test]
+fn a_reaching_pass_goes_on_past_a_system_daemon_listing_its_garbage_again() {
+    // The system daemon's collect ran out while its store was listed
+    // again, so the garbage isn't taken and nothing holds it: the pass
+    // goes on to the account's own files, and its scan says what it was
+    // told, so the guard doesn't take the disk for emptied.
+    let (outcome, waits, relisting) = garbage_asked_of_a_system_ending(disk_guard::pass::RELISTING);
+    assert_eq!(
+        (matches!(outcome, Outcome::Kept(_)), waits, relisting),
+        (true, false, true),
+        "garbage listed again was counted taken, ended the pass or went unsaid: {outcome:?}"
+    );
 }
 
 #[test]

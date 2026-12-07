@@ -1636,6 +1636,70 @@ fn generations_expired_while_a_second_unrested_listing_runs_wait_out_its_rest() 
 }
 
 #[test]
+fn a_collect_that_runs_out_while_the_store_is_to_be_listed_again_says_so() {
+    // On 7 December a user daemon's pass asked for the store's garbage.
+    // The collect expired generations its listing still called alive,
+    // took nothing and answered that it had run out, as the next did,
+    // made before another listing was kept: twice left with nothing,
+    // the asker rested its disk six hours with that garbage unlisted.
+    let store = Store::new();
+    generations(&store);
+    let mut guard = store.guard(store.config("100%", "0%"));
+    let asking = store.spoken_for(&mut guard, Duration::ZERO);
+    store.step_until(&mut guard, |store| kept(store).is_some());
+    let asked = |guard: &mut Guard| {
+        let (mut ours, theirs) = UnixStream::pair().unwrap();
+        let ask = (
+            store.root.join("store"),
+            Band::Filling,
+            Responder::new(theirs),
+        );
+        asking.send(ask).unwrap();
+        guard.step(&tick(), &CALM).unwrap();
+        let mut reply = String::new();
+        ours.read_to_string(&mut reply).unwrap();
+        reply
+    };
+    let expiring = asked(&mut guard);
+    // Once that listing is kept nothing is left to expire, and a collect
+    // that runs out has left nothing a listing would name.
+    store.step_until(&mut guard, |store| lists(store) == 2);
+    heard_later(&mut guard, 0.0, &CALM);
+    let listed = asked(&mut guard);
+    assert!(
+        expiring.contains(disk_guard::pass::RELISTING) && listed.contains("exhausted"),
+        "a collect that expired generations didn't say the store is listed again, or one \
+         after that listing still did: {expiring} then {listed}: {:?}",
+        store.log()
+    );
+}
+
+#[test]
+fn a_store_left_with_nothing_while_it_is_listed_again_rests_no_six_hours() {
+    // The system's own reach meets the same: a pass that runs out while
+    // the listing that would name its garbage is still under way has
+    // not emptied the store's disk, whatever the pass after it finds.
+    let store = Store::new();
+    generations(&store);
+    fs::write(store.root.join("listed"), "").unwrap();
+    fs::write(store.root.join("listing-slow"), "").unwrap();
+    let mut guard = store.guard(store.config("100%", "0%"));
+    let mut seen = Vec::new();
+    for at in [3600.0, 3670.0, 3800.0] {
+        guard.step(&crate::daemon::tick_at(at), &CALM).unwrap();
+        seen.push(store.passes().len());
+    }
+    fs::remove_file(store.root.join("listing-slow")).unwrap();
+    heard_later(&mut guard, 0.0, &CALM);
+    assert_eq!(
+        seen,
+        [1, 2, 3],
+        "a store whose listing was still under way rested as one left with nothing twice: {:?}",
+        store.log()
+    );
+}
+
+#[test]
 fn a_listing_that_failed_while_generations_expired_still_rests() {
     // A failed listing held Nix's lock for nothing, as on 24 November,
     // so it rests whatever asks for the next: generations that expired
