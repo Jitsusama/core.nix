@@ -3,7 +3,8 @@
   means the full width of the window over its one line, and with no name the first cell that
   needs Joel or, where none does, the first listed under the finder with the finder's choice
   on it, passing over a cell with nothing to join or one the node won't say and typing into
-  neither what was typed as the window started or before the cell drew, holds an end he
+  neither what was typed as the window started or before the cell's screen held anything
+  to read, which its line says while it waits, holds an end he
   didn't ask for on the screen until Return where asked to, a session's own end among them,
   lets go at once a window he closed or a signal stopped, and on a signal sent while it
   holds gives the terminal back, sends what's typed to the cell in the keyboard

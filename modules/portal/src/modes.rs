@@ -286,7 +286,10 @@ impl Modes {
         }
         if let Some(last) = self.ahead {
             if since(last) <= HELD {
-                self.ahead = typed.then_some(now).or(self.ahead);
+                // A key the terminal held from before is stamped with
+                // when the window began: the count goes on from the
+                // later of the two, never back to it.
+                self.ahead = typed.then_some(last.max(now)).or(self.ahead);
                 // Ctrl+\ is heard as the first of the two that leave
                 // a cell, and kept for the second; anything else typed
                 // after it drops it, sent to no cell.
@@ -1144,6 +1147,29 @@ mod tests {
         assert!(
             !modes.still_held(&letter('i'), at),
             "i after Escape was held"
+        );
+    }
+
+    #[test]
+    fn a_key_held_from_before_a_cell_drew_doesn_t_wind_the_half_second_back() {
+        let drew = Instant::now();
+        let began = drew.checked_sub(Duration::from_secs(60));
+        let began = began.expect("a clock a minute old");
+        let mut modes = Modes::default();
+        modes.opened_unnamed(drew);
+        // Read by the terminal as the window began, heard after the
+        // cell's first draw: it is nobody's, and so is what's typed
+        // within half a second of the draw, however long ago it began.
+        assert!(modes.still_held(&letter('y'), began), "a key held was sent");
+        let soon = drew + Duration::from_millis(400);
+        assert!(
+            modes.still_held(&letter('n'), soon),
+            "the half second was counted from before the cell drew"
+        );
+        let later = soon + Duration::from_secs(1);
+        assert!(
+            !modes.still_held(&letter('n'), later),
+            "the keys never came"
         );
     }
 
