@@ -211,6 +211,30 @@ pub fn stays(links: &Path) -> Option<String> {
     marked(links, STAYS, keeps)
 }
 
+/// Why `take` isn't taken here where a room beside this one `passed`
+/// it on and the mark stands ([`stays`]), in the words that room and
+/// this one's log are given. A take asked by name is held by nothing
+/// here.
+#[must_use]
+pub fn held_here(links: &Path, take: &Take, passed: bool) -> Option<String> {
+    let stays = passed.then(|| stays(links)).flatten()?;
+    let path = take.path.display();
+    Some(format!("{path} is passed on and not taken: {stays}"))
+}
+
+/// Refuses `take` as [`held_here`] does, read again once its build is
+/// fetched and checked. The mark wasn't there before the fetch, and
+/// the refusal says so, which tells this read from that one in a log.
+///
+/// # Errors
+///
+/// When the mark holds the take.
+pub fn held_once_fetched(links: &Path, take: &Take, passed: bool) -> Result<(), String> {
+    held_here(links, take, passed).map_or(Ok(()), |stays| {
+        Err(format!("{stays}; it was laid while the build was fetched"))
+    })
+}
+
 /// What the mark `name` beside the link in `links` says where it
 /// stands, which is that it stands and `holds`, or why it holds
 /// though it can't be read for what it is.

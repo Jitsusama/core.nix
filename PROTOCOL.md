@@ -10463,23 +10463,43 @@ restarts on it. So whoever holds a build back from rooms that pass one
 on marks each room that takes it first, before its take. What comes in
 is held by a mark of its own: while `links/mycelium.stays` stands beside
 a node's link, the room takes no build a room beside it passes on. It is
-refused before anything is fetched, `PATH is passed on and not taken:
-MARK stands, and keeps this room on the build it runs until one is asked
-of it by name`, which the room that passed it reads as any refusal
-before a trial and so asks the next room, and which this room's log says
-as that take's end. A mark that is no file, or that can't be looked at,
-holds as it does for the other. The mark holds nothing asked of the room
-by name: a take of the machine that made it, or one asked at its own
-socket, is taken as ever, onward or not, and a build so taken and proved
-goes out as its take asked, since only the first mark holds that. One
-build passed on is still answered and not refused, the very build the
-room has on trial, which it says is `on trial` so that the room that
-passed it waits for how that ends. The mark is read at each such take,
-so one lifted lets the next build passed on in. Both marks stand in the
-node's own state: on a room, where the node runs as an account of its
-own whose
-state no session's account may write, only that account or root lays one
-or lifts it, so a session on a room can neither lay a mark nor lift it.
+refused, `PATH is passed on and not taken: MARK stands, and keeps this
+room on the build it runs until one is asked of it by name`, which the
+room that passed it reads as any refusal before a trial and so asks the
+next room, and which this room's log says as that take's end. The mark
+is read before anything is fetched, so a room that stays looks at no
+build passed to it, and one lifted lets the next in. For a build of
+mycelium it is read once more, when the build is fetched and checked and
+before anything else is decided of it, since a fetch takes minutes and
+whoever hears that a build is going round may lay the mark in them: that
+refusal ends `; it was laid while the build was fetched`, and leaves
+nothing held for the build and the link as it was. A mark laid after
+that read holds the next take and not this one. A mark that is no file,
+or that can't be looked at, holds as it does for the other. Two builds
+passed on are answered and not refused, whatever the mark: the one the
+room runs by its link already, `took`, since nothing restarts for it,
+and the very build the room has on trial, which it says is `on trial` so
+that the room that passed it waits for how that ends. While any build is
+on trial another passed on is refused by the trial, in the trial's
+words, before the mark is read.
+
+The mark holds what a room beside passes on and nothing else, which is
+less than keeping a room on the build it runs. The node holds a take by
+its word `passed` alone, so nothing asked of the room without it is
+held: a take of the machine that made it, one a session asks at the
+room's own socket, and one its follower asks by its timer (below) are
+taken as ever, onward or not, and a build so taken and proved goes out
+as its take asked, since only the first mark holds that. A link's end
+keeps that word only for a worker beside this one that a key proved, so
+a take from any other end a key proved, one that says it is no worker or
+says nothing of what it is, is by name too and trusted as any keyed end
+is, and so is one heard by an end that runs a build from before the
+word. The hold is the running build's own as well: a node from before
+the mark reads none, so a room marked ahead of its take of a build that
+knows the mark, or pointed back to one that doesn't, still takes what is
+passed to it. Both marks stand in the node's own state: on a room, where
+the node runs as an account of its own whose state no session's account
+may write, only that account or root lays one or lifts it.
 
 A machine follows the builds signed for it with `mycelium follow
 --records DIR`, which a timer runs, so no session's turn and no hand
