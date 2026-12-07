@@ -386,7 +386,8 @@ impl State {
         let Ok(Value::Array(kept)) = serde_json::from_str(&text) else {
             return unread("it is no list");
         };
-        kept.iter()
+        let read: Vec<Owed> = kept
+            .iter()
             .filter_map(|owed| {
                 Some(Owed {
                     test: owed["test"].as_str()?.to_owned(),
@@ -394,7 +395,15 @@ impl State {
                     at: owed["at"].as_u64().unwrap_or_else(now),
                 })
             })
-            .collect()
+            .collect();
+        if read.len() < kept.len() {
+            self.say(&format!(
+                "entries of what was owed the holds don't read: {}, and nothing of them is \
+                 written",
+                kept.len() - read.len()
+            ));
+        }
+        read
     }
 
     /// Keep the failures not yet written to their holds for the build

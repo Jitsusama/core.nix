@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 
 use super::{
     Bad, Confirming, Marked, Outcome, SPLITS, World, ask_before_settling, attempt,
-    attempt_confirming, breaks_at, clear_hold_of, failed_again, fixed_forward, last_failed,
+    attempt_confirming, breaks_at, clear_hold_of, fixed_forward, last_failed,
     list_flaky_unless_mended, listed_on_main, lock, mark_failed_again, mark_of, pr_of, same_drv,
     search, searches_in, settle, tell, unplaced,
 };
@@ -259,6 +259,9 @@ pub struct Settler<'a> {
     first_error: Mutex<Option<String>>,
     /// Each failure of a held test owed to its hold (`owe`).
     unwritten: Mutex<Vec<Owed>>,
+    /// Each failure owed that this build has said git can't place, a
+    /// test and a head, so it is said once and not at every write.
+    unplaced: Mutex<Vec<(String, String)>>,
 }
 
 impl<'a> Settler<'a> {
@@ -272,6 +275,7 @@ impl<'a> Settler<'a> {
             leaving: AtomicBool::new(false),
             first_error: Mutex::new(None),
             unwritten: Mutex::new(state.unwritten()),
+            unplaced: Mutex::default(),
         }
     }
 
@@ -412,6 +416,53 @@ impl<'a> Settler<'a> {
         self.keep_owed(&unwritten);
     }
 
+    /// Write down that `test`, held, failed again at `head`, as the
+    /// hold's writer (`mark_failed_again`). One whose head git can't
+    /// place against the hold's mark is owed, wherever it was heard:
+    /// until 7 December it stayed owed only where a settle held the
+    /// write as a round or look heard it, and was written off where the
+    /// write was free.
+    pub fn failed_again(&self, test: &str, head: &str) -> Result<(), String> {
+        if let Marked::Unplaced(why) = mark_failed_again(self.world, self.state, test, head)? {
+            self.owe(test, head);
+            self.say_unplaced(test, head, &why);
+        }
+        Ok(())
+    }
+
+    /// Say that `test`'s failure at `head` stays owed while git can't
+    /// place it, and `why`, once in this build: said at every write,
+    /// it would fill the log for the day it is kept.
+    fn say_unplaced(&self, test: &str, head: &str, why: &str) {
+        let mut said = lock(&self.unplaced);
+        let owed = (test.to_owned(), head.to_owned());
+        if said.contains(&owed) {
+            return;
+        }
+        said.push(owed);
+        self.state.say(&format!(
+            "that {test} failed again at {} stays owed to its hold, since git doesn't say \
+             whether that comes before where it last failed: {why}; each write of the hold \
+             tries it again, for a day",
+            short(head)
+        ));
+    }
+
+    /// The head of a failure owed to `test`'s hold that `newest` comes
+    /// before, or that git can't place it against: a run there would be
+    /// spent, its pass refused once what is owed is written.
+    fn owed_past(&self, test: &str, newest: &str) -> Option<String> {
+        // The list is let go before git is asked.
+        let heads: Vec<String> = lock(&self.unwritten)
+            .iter()
+            .filter(|owed| owed.test == test)
+            .map(|owed| owed.head.clone())
+            .collect();
+        heads
+            .into_iter()
+            .find(|head| self.world.before(newest, head).unwrap_or(true))
+    }
+
     /// Offer each failure owed to its hold, as the hold's one writer,
     /// and keep those that stay owed (`stays_owed`).
     fn pay(&self) {
@@ -442,7 +493,10 @@ impl<'a> Settler<'a> {
                 ));
                 false
             }
-            Ok(Marked::Unplaced(_)) => true,
+            Ok(Marked::Unplaced(why)) => {
+                self.say_unplaced(test, head, &why);
+                true
+            }
             Err(why) => {
                 self.state.say(&format!(
                     "that {test} failed again at {} stays unwritten to its hold: {why}",
@@ -700,6 +754,16 @@ impl<'a> Settler<'a> {
                 return self.let_go(test, || Ok(()));
             }
         }
+        // What is owed the hold and couldn't be paid above, a settle
+        // writing, is kept in memory all the same.
+        if let Some(owed) = self.owed_past(test, newest) {
+            state.say(&format!(
+                "{test}'s run at {} is let go unrun, as a failure at {} is owed to its hold",
+                short(newest),
+                short(&owed)
+            ));
+            return self.let_go(test, || Ok(()));
+        }
         let failed_at = last_failed(&hold).unwrap_or(head);
         if same_drv(world, newest, failed_at, test) {
             return self.let_go(test, || Ok(()));
@@ -709,7 +773,7 @@ impl<'a> Settler<'a> {
                 let passes = format!("passes at main's newest head {}", short(newest));
                 self.let_go(test, || clear_hold_of(world, state, test, newest, &passes))
             }
-            Outcome::Failed => self.let_go(test, || failed_again(world, state, test, newest)),
+            Outcome::Failed => self.let_go(test, || self.failed_again(test, newest)),
             _ => self.let_go(test, || Ok(())),
         }
     }
