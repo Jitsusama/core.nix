@@ -360,8 +360,22 @@ fn an_answer_waited_on_from_outside_is_said_once_and_no_other_kind_is() {
         "{}",
         due[0].text
     );
-    let again = waits::lines(&scene.look(NOW + 600), &questions, &mut state);
+    // Five minutes on the young one is still young, and the two said
+    // are not said again.
+    let again = waits::lines(&scene.look(NOW + 300), &questions, &mut state);
     assert_eq!(again, Vec::new(), "a question already said was said again");
+    // Ten minutes on the young one has waited its ten, so its own lead
+    // hears of it, and of it alone.
+    let aged = waits::lines(&scene.look(NOW + 600), &questions, &mut state);
+    assert_eq!(told(&aged), ["WORK01"], "{aged:?}");
+    assert!(
+        aged[0]
+            .text
+            .contains("START1 has waited 11 min on OUTSID (\"soon?…\")")
+            && !aged[0].text.contains("WORK04"),
+        "{}",
+        aged[0].text
+    );
     let answered = waits::lines(&scene.look(NOW + 700), &[], &mut state);
     assert!(
         answered.is_empty() && state.questions.is_empty(),

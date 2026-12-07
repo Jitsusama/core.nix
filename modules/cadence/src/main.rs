@@ -46,7 +46,7 @@
 //! `cadence fan-out`, run each ten minutes by a timer, tells a lead
 //! when something outside its sessions slows the sessions fanned out
 //! under it: a room over, a seat not seated, an answer waited on
-//! (fan_out.rs).
+//! (`fan_out.rs`).
 //!
 //! `cadence --help`, and each command's, say what each takes
 //! (commands.rs).
