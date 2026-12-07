@@ -1977,6 +1977,74 @@ mod tests {
         drop(shut);
     }
 
+    // A share stopped and shared again by name takes up what the
+    // ledger held, so a file written anew meanwhile is newer than the
+    // copies other machines kept: and so of a file whose named folder
+    // was taken away whole before the stop.
+    #[test]
+    fn a_file_of_a_folder_taken_away_written_anew_while_unshared_is_newer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let folders = BTreeSet::from(["notes".to_owned()]);
+        let quest = quest(dir.path()).sharing(scratch.clone(), folders);
+        write(&quest, "README.md", "one");
+        let plan = scratch.join("notes/plan.md");
+        let key = "scratch/notes/plan.md";
+        fs::create_dir_all(scratch.join("notes")).expect("made");
+        fs::write(&plan, "one").expect("written");
+        let mut ledger = Ledger::default();
+        ledger.scan(&quest, "skiff").expect("scanned");
+        fs::write(&plan, "two, and longer").expect("written");
+        ledger.scan(&quest, "skiff").expect("scanned");
+        let held = ledger.files.get(key).expect("held").state();
+        fs::remove_dir_all(scratch.join("notes")).expect("taken away");
+        ledger.scan_past(&quest, "skiff").expect("scanned");
+
+        // Stopped, written anew, and shared again by name.
+        fs::create_dir_all(scratch.join("notes")).expect("made");
+        fs::write(&plan, "three, written while unshared").expect("written");
+        let mut again = Ledger::default();
+        again.resume(ledger, |_| true);
+        again.scan(&quest, "skiff").expect("scanned");
+        let now = again.files.get(key).expect("held").state();
+        assert!(
+            now.version.holds(&held.version) && now.version != held.version,
+            "what is written anew is newer than what was held: {now:?} over {held:?}"
+        );
+    }
+
+    // A named folder in a scratch this machine may not search is
+    // passed over, and each file of it stays entered as it was.
+    #[test]
+    fn a_scan_keeps_each_file_of_a_named_folder_it_cant_tell_is_there() {
+        use super::super::tree::shut::Shut;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let folders = BTreeSet::from(["notes".to_owned()]);
+        let quest = quest(dir.path()).sharing(scratch.clone(), folders);
+        write(&quest, "README.md", "one");
+        fs::create_dir_all(scratch.join("notes")).expect("made");
+        fs::write(scratch.join("notes/plan.md"), "one").expect("written");
+        let mut ledger = Ledger::default();
+        ledger.scan(&quest, "skiff").expect("scanned");
+        let states = |ledger: &Ledger| -> Vec<(String, State)> {
+            let held = ledger.files.iter();
+            held.map(|(key, entry)| (key.clone(), entry.state()))
+                .collect()
+        };
+        let held = states(&ledger);
+        let Some(_shut) = Shut::at(&scratch) else {
+            return;
+        };
+        let scan = ledger.scan_past(&quest, "skiff").expect("scanned");
+        assert_eq!(scan.changed, [""; 0], "nothing is said changed or gone");
+        assert_eq!(
+            states(&ledger),
+            held,
+            "and each file stays entered as it was"
+        );
+    }
+
     // What a scan tells of as passed over keeps a leaving machine from
     // saying it has handed over, so a folder is told of only where a
     // file this machine carries could lie under it, and one in the

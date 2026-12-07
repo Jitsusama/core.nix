@@ -539,6 +539,41 @@ pub(crate) mod shut {
 mod tests {
     use super::*;
 
+    // Taken away whole is said only of a named folder the disk says is
+    // not there. One that can't be told to be there or not, as one in
+    // a scratch this machine may not search, is not: read as gone, its
+    // files would be let go on a guess.
+    #[test]
+    fn a_named_folder_is_taken_away_only_where_the_disk_says_it_isnt_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let quest = Quest::new(dir.path().join("record"), dir.path().join("home"))
+            .sharing(scratch.clone(), BTreeSet::from(["notes".to_owned()]));
+        write(&scratch, "notes/plan.md", "a plan");
+        let in_scratch = |path: &str| Shared {
+            place: Place::Scratch,
+            path: path.to_owned(),
+        };
+        let plan = in_scratch("notes/plan.md");
+        assert!(!quest.taken_away(&plan), "a folder that is there is not");
+        fs::remove_file(scratch.join("notes/plan.md")).expect("removed");
+        assert!(!quest.taken_away(&plan), "nor one that is there and empty");
+        fs::remove_dir(scratch.join("notes")).expect("taken away");
+        assert!(quest.taken_away(&plan), "one not on the disk at all is");
+        let readme = Shared {
+            place: Place::Record,
+            path: "README.md".to_owned(),
+        };
+        assert!(!quest.taken_away(&readme), "nothing in the record is");
+        let Some(_shut) = shut::Shut::at(&scratch) else {
+            return;
+        };
+        assert!(
+            !quest.taken_away(&plan),
+            "and one that can't be told to be there or not is not"
+        );
+    }
+
     // 6 Dec, a room's node met one file a seat had made for itself alone
     // and shared nothing of any quest for as long as it stood: a folder
     // the walk may not list failed the whole walk, and the look with it.

@@ -25061,6 +25061,80 @@ mod tests {
         );
     }
 
+    // A named folder taken away whole and made again, as one built
+    // afresh is: a file written in it again is a change made here, and
+    // newer than the copy another machine kept of what it was.
+    #[test]
+    fn a_file_written_again_in_a_folder_made_again_is_newer_than_the_copies_kept() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/plan.md", "a plan\n");
+        put_in_scratch(&skiff, "notes/kept.md", "kept\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        // Written once more, so kestrel's copy has seen two changes.
+        put_in_scratch(&skiff, "notes/kept.md", "kept on\n");
+        talk(&mut near, &mut far);
+        let theirs = || fs::read_to_string(scratch_of(&kestrel, "notes/kept.md")).ok();
+        assert_eq!(theirs().as_deref(), Some("kept on\n"), "the notes cross");
+
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        talk(&mut near, &mut far);
+        put_in_scratch(&skiff, "notes/kept.md", "kept, and written again\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            theirs().as_deref(),
+            Some("kept, and written again\n"),
+            "what skiff wrote again reaches kestrel, over the copy it kept"
+        );
+        let ours = fs::read_to_string(scratch_of(&skiff, "notes/kept.md")).ok();
+        assert_eq!(
+            ours.as_deref(),
+            Some("kept, and written again\n"),
+            "and stands on skiff"
+        );
+    }
+
+    // A copy older than the one a machine holds of a file is never
+    // taken, and so of a file whose named folder was taken away
+    // whole: the machine that lost the folder had seen more of the
+    // file than the copy offered it.
+    #[test]
+    fn a_copy_older_than_one_held_before_its_folder_went_is_not_taken() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/kept.md", "kept\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        // What kestrel sends of the file as it first held it.
+        let stale = sent(&mut far, "scratch/notes/kept.md");
+        assert!(
+            matches!(stale.as_slice(), [Say::File { body: Some(_), .. }]),
+            "kestrel sends the copy it holds: {stale:?}"
+        );
+        // Skiff writes it again, which kestrel isn't told, and then
+        // its folder goes whole.
+        put_in_scratch(&skiff, "notes/kept.md", "kept on\n");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks again");
+        for say in stale {
+            near.hear(say).expect("skiff hears");
+        }
+        assert!(
+            !scratch_of(&skiff, "notes/kept.md").exists(),
+            "the older copy is not taken"
+        );
+    }
+
     #[test]
     fn a_clone_crosses_as_its_remote_and_is_made_where_it_is_lacking() {
         let skiff = Machine::new("skiff");
