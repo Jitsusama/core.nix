@@ -4998,6 +4998,66 @@ mod tests {
         assert_eq!(ended, Some(3), "the named command ran");
     }
 
+    // A seat following a newly laid harness writes its own wake and
+    // quits as one that parks does, to be started again at once. The
+    // journal said it parked all the same, so a room's log read as a
+    // park nobody had asked for (7 December).
+    #[tokio::test]
+    async fn a_program_started_again_at_once_is_journalled_so_and_one_woken_later_as_parked() {
+        let root = tempfile::tempdir().expect("a temporary folder");
+        let journal =
+            std::os::unix::net::UnixDatagram::bind(root.path().join("journal")).expect("a journal");
+        let (dir, held, holder) = holding_sh(root.path()).await;
+        let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window
+            .types(concat!(
+                r#"printf '%s' '["sh"]' > "$MYCELIUM_AGAIN"; "#,
+                "printf '{}' > \"$MYCELIUM_WAKE\"; exit 75\r",
+            ))
+            .await;
+        window.types("echo again $((6 * 7))\r").await;
+        window.sees("again 42").await;
+        window
+            .types(concat!(
+                r#"printf '%s' '["sh","-c","exit 3"]'"#,
+                " > \"$MYCELIUM_AGAIN\"; exit 75\r",
+            ))
+            .await;
+        listed_parked(&dir, &mut changes, true).await;
+        fs::write(wake(&dir, &held.id), b"{}").expect("the wake is written");
+        assert_eq!(exited(holder).await, Some(3), "the named command ran");
+
+        journal
+            .set_nonblocking(true)
+            .expect("a journal read at once");
+        let mut entry = vec![0; 4096];
+        let mut ends = Vec::new();
+        while let Ok(read) = journal.recv(&mut entry) {
+            ends.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+        }
+        let [again, parked, ended] = &ends[..] else {
+            panic!("each of its three runs' ends is said: {ends:?}");
+        };
+        assert!(
+            again.contains(") quit to start again at once (exit 75)\n")
+                && !again.contains("parked"),
+            "one that wrote its own wake is said to start again at once: {again:?}"
+        );
+        assert!(
+            again.contains("PRIORITY=6\n") && again.contains("EXIT_CODE=exited\nEXIT_STATUS=75\n"),
+            "in the words of the exit it was, which is no failure: {again:?}"
+        );
+        assert!(
+            parked.contains(") parked (exit 75)\n"),
+            "one that waited to be woken is said to have parked: {parked:?}"
+        );
+        assert!(
+            ended.contains(") exited 3\n"),
+            "and the last run's end is its own: {ended:?}"
+        );
+    }
+
     /// The names of what is left in `dir` of the hold `id`, but the word
     /// of how it ended, which is kept past it on purpose ([`outcome`]).
     fn left_of(dir: &Path, id: &str) -> Vec<String> {
