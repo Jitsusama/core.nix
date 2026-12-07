@@ -9,10 +9,15 @@
 // once when words are sent or the field is put away; and, blocking, as the
 // shell stops. Each write but the last is off the shell's thread, and one
 // wanted while another is still going follows once that one is saved, so
-// the last state is always the last written.
+// the last state is always the last written (Kept.js, which says why the
+// one owed is asked for later and never from inside the first's saved:
+// asked from there, as it was, the file forgot the new write as it began,
+// so nothing said when it ended, the next change was written beside it
+// rather than after it, and the older of the two could land last).
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Kept.js" as Kept
 import "launcher/Drafts.js" as Drafts
 
 Scope {
@@ -72,26 +77,22 @@ Scope {
         onTriggered: root.write()
     }
 
-    property bool writing: false
-    property bool wanted: false
+    // Whether a write is going and whether one is owed after it (Kept.js).
+    property var keeping: Kept.idle()
     function write() {
-        if (writing) {
-            wanted = true;
-            return;
-        }
-        wanted = false;
         // What the file already holds is never written again: FileView says no saved for
         // it, which left every write after it waiting (Quickshell 0.3.2, tried 2026-11-12).
         const text = JSON.stringify(state);
-        if (text === file.text())
-            return;
-        writing = true;
-        file.setText(text);
+        const asked = Kept.asked(keeping, text, file.text());
+        keeping = asked.state;
+        if (asked.write)
+            file.setText(text);
     }
     function written() {
-        writing = false;
-        if (wanted)
-            write();
+        const ended = Kept.ended(keeping);
+        keeping = ended.state;
+        if (ended.again)
+            Qt.callLater(() => root.write());
     }
 
     // Said once a shell, since every change would say it again.
@@ -115,9 +116,10 @@ Scope {
 
     Component.onCompleted: state = Drafts.read(file.text(), Date.now())
 
-    // As the shell stops, what's still waiting is written before it goes.
+    // As the shell stops, what's still waiting, going or owed is written
+    // before it goes.
     Component.onDestruction: {
-        if (settling.running || wanted) {
+        if (settling.running || Kept.owedAtStop(keeping)) {
             settling.stop();
             file.blockWrites = true;
             file.setText(JSON.stringify(state));
