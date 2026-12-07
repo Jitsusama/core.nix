@@ -7,9 +7,10 @@
 //!
 //! A change no live cell here claims goes to a desk where the person's
 //! sealed table names one for its author: to the desk's live cells
-//! here, the first in ten minutes as a question from the node itself,
-//! which starts the cell's turn, and the rest as fyis from the
-//! receptor's cell. Nothing is started or woken for a desk, and while
+//! here, at most once in ten minutes, everything held for a cell said
+//! together: each but the last as an fyi from the receptor's cell, and
+//! the last as a question from the node itself, which starts the
+//! cell's turn. Nothing is started or woken for a desk, and while
 //! any running cell's quest is still unread no desk is fed, since what
 //! that quest claims isn't known; the wait ends once the quest was
 //! read for, whatever was found.
@@ -172,7 +173,14 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             self.speak(&draft).map_err(|why| why.to_string())
         };
         told.map_err(|why| {
-            said!("mycelium: {} couldn't be said: {why}", draft.from);
+            // The cell and the change are named, each held to its
+            // shape, so a store that refuses reads as what it held up.
+            said!(
+                "mycelium: {} couldn't feed desk cell {} {}: {why}",
+                draft.from,
+                each.fed.cell,
+                each.fed.item.named().claim()
+            );
         })
         .is_ok()
     }
@@ -184,8 +192,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// running elsewhere is held for what its quest claims, which says
     /// whether a change is a desk's and which quest the desk is told
     /// of, so it is held only where a desk is named. A cell ended or
-    /// out of reach claims nothing, so its quest isn't read for it. A cell whose quest isn't read yet claims nothing
-    /// until it is, which it is once the quests' reader read for it,
+    /// out of reach claims nothing, so its quest isn't read for it. A
+    /// cell whose quest isn't read yet claims nothing until it is,
+    /// which it is once the quests' reader read for it,
     /// a quest with no README here reading as one that claims nothing;
     /// and one saying what names no quest's folder claims nothing and
     /// is never waited on, since nothing reads such a name.

@@ -30,7 +30,8 @@
 //! table names one for its author ([`Feeder::feed_desks`]): a live cell
 //! of the desk's quest, listed by its README, once while the change
 //! stands, told in fixed words which quest claims it where one does
-//! with no live cell here.
+//! and lists no live cell here. Its turn is started at most once in
+//! ten minutes, and what is read between is held for the next start.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -703,7 +704,9 @@ pub struct Claimant {
     pub address: String,
     /// Its session's id.
     pub session: String,
-    /// Whether it is running, not ended or out of reach.
+    /// Whether it runs on this machine, not ended or out of reach:
+    /// only such a cell is fed, and one running elsewhere is held only
+    /// for what its quest claims.
     pub live: bool,
     /// The realm its quest's README says it is of.
     pub realm: Option<String>,
@@ -720,25 +723,32 @@ impl Claimant {
     /// change it claims, and an event only by an event, so no claim of
     /// one kind can draw the other.
     fn claims(&self, item: &Item, realm: &str) -> bool {
-        let claimed = match item.named() {
-            Named::Change(..) => &self.changes,
-            Named::Event(_) => &self.events,
-        };
         self.live
             && self.realm.as_deref() == Some(realm)
             && self.sessions.contains(&self.session)
-            && claimed.contains(&item.claim())
+            && self.names(item)
+    }
+
+    /// Whether its quest's README names `item`: a change blind to the
+    /// case of its letters, as its host holds an owner and a name, so
+    /// a claim spelt in another case is still its cell's and never
+    /// falls to a desk; an event letter for letter.
+    fn names(&self, item: &Item) -> bool {
+        let named = item.claim();
+        match item.named() {
+            Named::Change(..) => self
+                .changes
+                .iter()
+                .any(|claim| claim.eq_ignore_ascii_case(&named)),
+            Named::Event(_) => self.events.contains(&named),
+        }
     }
 
     /// Whether its quest's README claims `item` in `realm`, wherever
     /// its cell runs: one on another machine, or unlisted, is fed
     /// nothing, and its quest's claim stands all the same.
     fn quest_claims(&self, item: &Item, realm: &str) -> bool {
-        let claimed = match item.named() {
-            Named::Change(..) => &self.changes,
-            Named::Event(_) => &self.events,
-        };
-        self.realm.as_deref() == Some(realm) && claimed.contains(&item.claim())
+        self.realm.as_deref() == Some(realm) && self.names(item)
     }
 
     /// Whether it is a desk's cell for `quest` in `realm`: running
@@ -760,8 +770,8 @@ pub struct Desked {
     /// The quest whose README claims the change with no live cell
     /// here, where one does: the least by name of them.
     pub claimed_by: Option<String>,
-    /// Whether it starts the cell's turn, as the first in
-    /// [`QUIET_FOR`] does; one between rides as an fyi.
+    /// Whether it starts the cell's turn, as the last said of a
+    /// start does; each before it rides as an fyi.
     pub starts: bool,
 }
 
@@ -783,9 +793,9 @@ impl Desked {
             },
             |quest| {
                 format!(
-                    "Quest {quest} claims it by its README, which proves nothing, and has no \
-                     live cell here. No answer is owed to the node: your desk passes it on by \
-                     address."
+                    "Quest {quest} claims it by its README, which proves nothing, and lists \
+                     no live cell here. No answer is owed to the node: your desk passes it on \
+                     by address."
                 )
             },
         );
@@ -918,9 +928,16 @@ impl Feeder {
     /// saying no author is no desk's. Its cells are those of its quest
     /// that [`Claimant::sits_at`] it, each fed once while the item
     /// stands, as a claimant is and by the same count, so one fed here
-    /// isn't fed again should its quest claim the item later. The first
-    /// feeding a cell is said in [`QUIET_FOR`] starts its turn and the
-    /// rest ride as fyis, and one `say` couldn't say is tried again.
+    /// isn't fed again should its quest claim the item later.
+    ///
+    /// A cell's turn is started at most once in [`QUIET_FOR`], and
+    /// nothing is said to it between: what is read meanwhile is held,
+    /// neither said nor counted as fed, so none sits unread on a cell
+    /// nothing woke. Where a start is due, everything held for the
+    /// cell is said at once, each but the last as an fyi and the last
+    /// as the one that starts its turn, so the cell wakes to all of
+    /// it. One `say` couldn't say stays held: an fyi for the next
+    /// start, and the start itself for the next pass.
     pub fn feed_desks(
         &mut self,
         items: &[Item],
@@ -931,6 +948,45 @@ impl Feeder {
         mut say: impl FnMut(&Desked) -> bool,
     ) -> Feeding {
         let mut fed = Vec::new();
+        for (cell, mut held) in self.held_for_desks(items, desks, claimants, realm, now) {
+            if !self.start_due(&cell, now) {
+                continue;
+            }
+            if let Some(last) = held.last_mut() {
+                last.starts = true;
+            }
+            for feeding in held {
+                if !say(&feeding) {
+                    continue;
+                }
+                self.said.insert((
+                    cell.clone(),
+                    feeding.fed.item.named(),
+                    feeding.fed.item.reason(),
+                ));
+                if feeding.starts {
+                    self.started.insert(cell.clone(), now);
+                }
+                fed.push(feeding.fed);
+            }
+        }
+        let moved = !fed.is_empty();
+        self.lately.extend(fed.iter().cloned());
+        Feeding { fed, moved }
+    }
+
+    /// What each desk's cell is owed of `items` and hasn't been said,
+    /// by its address, in the items' order, none of them starting a
+    /// turn yet: [`Feeder::feed_desks`] says which does.
+    fn held_for_desks(
+        &self,
+        items: &[Item],
+        desks: &[Desk],
+        claimants: &[Claimant],
+        realm: &str,
+        now: Timestamp,
+    ) -> BTreeMap<String, Vec<Desked>> {
+        let mut held: BTreeMap<String, Vec<Desked>> = BTreeMap::new();
         for item in items {
             let (Some(by), Named::Change(repo, _)) = (item.by(), item.named()) else {
                 continue;
@@ -954,34 +1010,33 @@ impl Feeder {
                 });
             for cell in cells {
                 let said = (cell.address.clone(), item.named(), item.reason());
-                if self.said.contains(&said) {
+                let owed = held.entry(cell.address.clone()).or_default();
+                // Two desks of one quest hold a change for one cell once.
+                if self.said.contains(&said) || owed.iter().any(|each| each.fed.item == *item) {
                     continue;
                 }
-                let starts = self
-                    .started
-                    .get(&cell.address)
-                    .is_none_or(|at| now.as_second() - at.as_second() >= QUIET_FOR);
-                let feeding = Desked {
+                owed.push(Desked {
                     fed: Fed {
                         cell: cell.address.clone(),
                         item: item.clone(),
                         at: now,
                     },
                     claimed_by: claimed_by.cloned(),
-                    starts,
-                };
-                if say(&feeding) {
-                    self.said.insert(said);
-                    if starts {
-                        self.started.insert(cell.address.clone(), now);
-                    }
-                    fed.push(feeding.fed);
-                }
+                    starts: false,
+                });
             }
         }
-        let moved = !fed.is_empty();
-        self.lately.extend(fed.iter().cloned());
-        Feeding { fed, moved }
+        held
+    }
+
+    /// Whether `cell`'s turn may be started at `now`: none was within
+    /// the [`QUIET_FOR`] before it. A start kept as ahead of the clock,
+    /// as one is once the clock is set back, holds nothing off, since
+    /// it would for as long as the clock was moved and then some.
+    fn start_due(&self, cell: &str, now: Timestamp) -> bool {
+        self.started
+            .get(cell)
+            .is_none_or(|at| !(0..QUIET_FOR).contains(&(now.as_second() - at.as_second())))
     }
 
     /// Lets go of what was fed [`SHOWN_FOR`] or more before `now`, saying
@@ -992,7 +1047,7 @@ impl Feeder {
         self.lately
             .retain(|each| now.as_second() - each.at.as_second() < SHOWN_FOR);
         self.started
-            .retain(|_, at| now.as_second() - at.as_second() < QUIET_FOR);
+            .retain(|_, at| (0..QUIET_FOR).contains(&(now.as_second() - at.as_second())));
         self.lately.len() != shown
     }
 
