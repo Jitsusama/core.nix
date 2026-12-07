@@ -635,7 +635,9 @@ fn held_until_return(running: &Running, said: &str) -> Option<i32> {
     assert!(!running.given_back(), "the portal went, its window held");
     // Return closes it once it is read half a second after anything
     // else typed, which a busy host can keep the first from being, so
-    // it is pressed, with as long between, until one is heard.
+    // it is pressed again, with as long between. Three is all a slow
+    // start explains: a hold that loses keys must not pass by the
+    // one in many it happens to hear.
     let mut pressed = 0;
     loop {
         running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -644,7 +646,7 @@ fn held_until_return(running: &Running, said: &str) -> Option<i32> {
         }
         pressed += 1;
         assert!(
-            pressed < 20,
+            pressed < 3,
             "a held end wasn't closed by Return: {:#?}",
             running.rows()
         );
@@ -867,5 +869,11 @@ fn it_refuses_a_line_it_can_t_open_a_window_for() {
         let (code, said) = typed_blind(words);
         assert_eq!(code, Some(64), "{words:?} ended otherwise: {said}");
         assert!(said.contains(why), "{words:?} said: {said}");
+        // It ends before anything is held, wherever this runs: the
+        // words of a hold reach no line that isn't a terminal.
+        assert!(
+            !said.contains("Return closes"),
+            "{words:?} held its end with no terminal: {said}"
+        );
     }
 }
