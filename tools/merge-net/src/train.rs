@@ -686,10 +686,44 @@ const UNTAKEN_PAUSE: Duration = Duration::from_mins(1);
 pub fn ride(url: &str) -> Result<ExitCode, String> {
     let root = crate::state::State::from_env().root;
     begin(&root, handed().is_some());
-    let ridden = ride_from(&root, url);
-    right_of_way::run_ends(&root);
-    way(&root, &Ended::Otherwise);
-    ridden
+    let checkout = checkout_in(&root);
+    let git = |arguments: &[&str]| run_git(&checkout, arguments);
+    ride_out(&root, || ride_from(&root, url), &git)
+}
+
+/// Ride as `ride` does under `root`, and as each ride ends take the
+/// way out of a train that stops, its ref on the remote taken back
+/// through `git`. That asks the remote, for as long as a push's
+/// bound at worst, while the unit still goes and reads no riders: a
+/// change that boards meanwhile hears a train that goes and starts
+/// none. So where one is aboard once the ref is back, and the ride
+/// didn't fail, the train rides again. That covers the time the
+/// take-back takes, not the moment between this reading and the
+/// unit's end, where a boarder still hears a train that goes: its
+/// next `ready` starts one. A ride that failed isn't ridden again,
+/// which would spin on what failed it: who is aboard stays, said.
+fn ride_out(
+    root: &Path,
+    mut ride: impl FnMut() -> Result<ExitCode, String>,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+) -> Result<ExitCode, String> {
+    loop {
+        let ridden = ride();
+        right_of_way::run_ends(root);
+        way_by(root, &Ended::Otherwise, git);
+        let left = riders(root).len();
+        if ridden.is_ok() && left > 0 {
+            say!("merge-net: a change boarded as the ride ended, so the train rides on");
+            continue;
+        }
+        if left > 0 {
+            say!(
+                "merge-net: the ride failed with {left} aboard, who stay aboard: a ready \
+                 asked here starts the train again"
+            );
+        }
+        return ridden;
+    }
 }
 
 /// Begin a ride under `root`. A train that was killed left its right of
@@ -697,9 +731,24 @@ pub fn ride(url: &str) -> Result<ExitCode, String> {
 /// changes merge alone again; one a ride was `handed_over` from holds
 /// what that ride held. A run a killed train marked isn't running either.
 fn begin(root: &Path, handed_over: bool) {
+    let checkout = checkout_in(root);
+    begin_by(root, handed_over, &|arguments| {
+        run_git(&checkout, arguments)
+    });
+}
+
+/// As `begin`, the refs a killed train left on the remote taken back
+/// through `git`. No run comes before a ride's beginning to read
+/// what is up, so it is read here wherever that push fails
+/// (`elsewhere::sweep`).
+fn begin_by(root: &Path, handed_over: bool, git: &dyn Fn(&[&str]) -> Result<String, String>) {
     right_of_way::run_ends(root);
-    if !handed_over {
-        way(root, &Ended::Otherwise);
+    if handed_over {
+        return;
+    }
+    let given_back = right_of_way::follow(root, &Ended::Otherwise, crate::state::now());
+    for said in given_back.into_iter().chain(elsewhere::sweep(root, git)) {
+        say!("merge-net: {said}");
     }
 }
 
@@ -792,8 +841,15 @@ fn net_held(root: &Path) -> Option<crate::holds::Held> {
 
 /// Wait while `held` says the net is held, saying whether it waited. On
 /// 3 December a pause asked for a switch held the watch alone, since only
-/// the watch read it, and the train started a fresh run under it.
-fn waits_while_held(held: impl Fn() -> Option<crate::holds::Held>) -> bool {
+/// the watch read it, and the train started a fresh run under it. A
+/// held train runs nothing, so the ref the train under `root` left up
+/// is taken back through `git` as the hold begins, and asked for again
+/// at each look while a name is still kept (`unsays_a_wait`).
+fn waits_while_held(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    held: impl Fn() -> Option<crate::holds::Held>,
+) -> bool {
     let Some(first) = held() else {
         return false;
     };
@@ -801,10 +857,26 @@ fn waits_while_held(held: impl Fn() -> Option<crate::holds::Held>) -> bool {
         "merge-net: {}, so the train starts no run until it goes",
         first.why
     );
-    while held().is_some() {
+    loop {
+        unsays_a_wait(root, git);
+        if held().is_none() {
+            return true;
+        }
         std::thread::sleep(HOLD_LOOK);
     }
-    true
+}
+
+/// Pause by `pause` as a train does that waits with no run, as while
+/// its riders wait on GitHub or a fall can't be kept, the ref the
+/// train under `root` left up taken back through `git` first
+/// (`unsays_a_wait`).
+fn waits_unsaid(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    pause: &dyn Fn(Duration),
+) {
+    unsays_a_wait(root, git);
+    pause(UNTAKEN_PAUSE);
 }
 
 /// Ride the train whose state is under `root` from the repository at
@@ -829,7 +901,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     loop {
         if falls_again(&root) {
             say!("merge-net: a fall left no trace, so the train starts no run until one is kept");
-            std::thread::sleep(UNTAKEN_PAUSE);
+            waits_unsaid(&root, &git, &std::thread::sleep);
             continue;
         }
         let waiting = riders(&root);
@@ -837,7 +909,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             say!("merge-net: no one waits on the train");
             return Ok(ExitCode::SUCCESS);
         }
-        if waits_while_held(|| net_held(&root)) {
+        if waits_while_held(&root, &git, || net_held(&root)) {
             continue;
         }
         go_on_as_installed(&root);
@@ -854,7 +926,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             // Riders left waiting on GitHub are asked again after a pause,
             // rather than at once and over again while it can't answer.
             if aboard.waited {
-                std::thread::sleep(UNTAKEN_PAUSE);
+                waits_unsaid(&root, &git, &std::thread::sleep);
             }
             continue;
         }
@@ -978,9 +1050,13 @@ fn this_run(
 
 /// Since when the train couldn't say on the remote that it runs, by
 /// the clock `now`, and how it waits before it tries again: both
-/// given, so a case steps the one and counts the other.
+/// given, so a case steps the one and counts the other. And since
+/// when it has `yielded` to the run another train says, time that
+/// isn't counted as failing to say: read only where a failure is
+/// counted, so one left from before a cut means nothing.
 struct Unsaid<'a> {
     since: Option<u64>,
+    yielded: Option<u64>,
     now: &'a dyn Fn() -> u64,
     pause: &'a dyn Fn(Duration),
 }
@@ -988,8 +1064,23 @@ struct Unsaid<'a> {
 impl<'a> Unsaid<'a> {
     /// A train that has said each run so far.
     fn by(now: &'a dyn Fn() -> u64, pause: &'a dyn Fn(Duration)) -> Self {
-        let since = None;
-        Self { since, now, pause }
+        let (since, yielded) = (None, None);
+        Self {
+            since,
+            yielded,
+            now,
+            pause,
+        }
+    }
+
+    /// For how long the train has failed to say that it runs, as it
+    /// fails at `now`: the time since its first failure, less what it
+    /// spent yielding since, which ends here.
+    fn failing_for(&mut self, now: u64) -> u64 {
+        let yielded = self.yielded.take().map_or(0, |at| now.saturating_sub(at));
+        let since = self.since.map_or(now, |since| since + yielded);
+        self.since = Some(since);
+        now.saturating_sub(since)
     }
 }
 
@@ -1007,7 +1098,12 @@ impl<'a> Unsaid<'a> {
 /// its own. The wait is counted afresh after that, and after each
 /// cut. It is the time since the first failure, as the wait for a
 /// builder is (`Splitting::untaken`): a hold between two tries
-/// counts toward it.
+/// counts toward it. A train that yields to the run another says
+/// failed at nothing: it pauses and reads again for as long as that
+/// run is said, its riders aboard. A yield says nothing of whether
+/// the remote takes this train's ref, so it doesn't end the wait
+/// either: the count stops for the time yielded and goes on after,
+/// and only a cut starts it afresh.
 fn cut_for_a_run(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -1025,9 +1121,18 @@ fn cut_for_a_run(
             }
             return Ok(Some((base, done)));
         }
+        // The remote answered a listing, which says nothing of its
+        // taking this train's ref: the count stops, and isn't
+        // forgotten.
+        OnMain::Yields(why) => {
+            unsaid.yielded.get_or_insert(now);
+            say!("merge-net: the train cuts nothing, as {why}; it reads again after a pause");
+            (unsaid.pause)(UNTAKEN_PAUSE);
+            return Ok(None);
+        }
         OnMain::Unsaid(why) => why,
     };
-    if now.saturating_sub(*unsaid.since.get_or_insert(now)) < UNTAKEN_FOR {
+    if unsaid.failing_for(now) < UNTAKEN_FOR {
         say!(
             "merge-net: the train cuts nothing, as it couldn't say on the remote that it \
              runs ({why}); it tries again after a pause"
@@ -1059,27 +1164,37 @@ fn cut_for_a_run(
 /// the right of way, given after a miss to keep main still for its
 /// next run: the ref stays up with it, as it did after the miss.
 fn unsays(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>) {
-    if right_of_way::holds(root, crate::state::now()).is_some() {
-        return;
+    if right_of_way::holds(root, crate::state::now()).is_none() {
+        unsays_a_wait(root, git);
     }
+}
+
+/// Take back through `git` the ref the train under `root` left up
+/// for its next run, as it waits with no run: whatever right of way
+/// it holds, since every other checkout's train reads the ref as a
+/// run and yields to it, and its `ready` holds each lone merge. The
+/// next cut says the run again. What couldn't be taken back is said,
+/// and stays kept for the next ask.
+fn unsays_a_wait(root: &Path, git: &dyn Fn(&[&str]) -> Result<String, String>) {
     if let Some(said) = elsewhere::take_back(root, git) {
         say!("merge-net: {said}");
     }
 }
 
 /// What cutting on main gave: main's head and the cut, or why the
-/// train cut nothing, as it couldn't say on the remote that it runs.
+/// train cut nothing, as another train says a run on the remote or
+/// as it couldn't say there that it runs.
 #[derive(Debug)]
 enum OnMain {
     Cut(String, Cut),
+    Yields(String),
     Unsaid(String),
 }
 
 /// Fetch main and cut a candidate of `mergings` on it, through `git`,
 /// those that conflict falling. The run is said on the remote first,
-/// as one begun `now`,
-/// for every other room (`elsewhere`), and a train that can't say so
-/// cuts nothing.
+/// as one begun `now`, for every other checkout (`elsewhere`), and a
+/// train that can't say so cuts nothing.
 fn cut_on_main(
     root: &Path,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
@@ -1088,8 +1203,10 @@ fn cut_on_main(
 ) -> Result<OnMain, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
-    if let Err(why) = elsewhere::put_up(root, git, &base, now) {
-        return Ok(OnMain::Unsaid(why));
+    match elsewhere::say(root, git, &base, now) {
+        Ok(elsewhere::Said::Up(_)) => {}
+        Ok(elsewhere::Said::Yields(why)) => return Ok(OnMain::Yields(why)),
+        Err(why) => return Ok(OnMain::Unsaid(why)),
     }
     let done = cut(git, &base, mergings)?;
     fall_conflicting(root, git, mergings, &done.conflicted, &base);
@@ -1576,16 +1693,18 @@ fn run_git(folder: &Path, arguments: &[&str]) -> Result<String, String> {
 fn run_git_within(within: &[&str], folder: &Path, arguments: &[&str]) -> Result<String, String> {
     let bound_then_git = within.iter().chain(&["git"]);
     let mut words = bound_then_git.copied();
-    let ran = Command::new(words.next().unwrap_or("git"))
+    let program = words.next().unwrap_or("git");
+    let ran = Command::new(program)
         .args(words)
         .arg("-C")
         .arg(folder)
         .args(arguments)
         .output()
-        .map_err(|error| format!("running git: {error}"))?;
-    // `timeout` ends 124 where it stopped what it ran, and 137 where
-    // that took the kill.
-    let stopped = !within.is_empty() && matches!(ran.status.code(), Some(124 | 137));
+        .map_err(|error| format!("running {program}: {error}"))?;
+    // `timeout` as the manager's asks read it, and 137, which one
+    // that doesn't die of its own kill ends with.
+    let cut_off = manager::cut_off(ran.status) || ran.status.code() == Some(137);
+    let stopped = !within.is_empty() && cut_off;
     if ran.status.success() {
         Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
     } else if stopped {

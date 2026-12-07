@@ -1001,9 +1001,15 @@ fn the_journal_says_a_pass_started_and_on_which_disk() {
         "event": "pass", "at": step, "band": "filling", "end": "reached", "freed": 0,
         "seconds": 60.0, "why": "reach"
     });
+    // As a guard before `began` wrote one, which journals on disk hold,
+    // stamped half an hour inside its unit's hour either way.
+    let older = serde_json::json!({
+        "event": "start", "at": wall() - 5400.0, "band": "filling", "path": "/srv",
+        "why": "reach"
+    });
     fs::write(
         machine.env.state.join("journal.jsonl"),
-        format!("{start}\n{pass}\n"),
+        format!("{start}\n{pass}\n{older}\n"),
     )
     .unwrap();
     let (code, out, _) = machine.run("journal");
@@ -1023,9 +1029,25 @@ fn the_journal_says_a_pass_started_and_on_which_disk() {
         }),
         "a pass's start should say its band, what set it going and its disk: {out}"
     );
+    // Read to its largest unit, so a busy builder's slow start can't tip
+    // a row into the next one's words; step time would say 3 h.
+    let when = |row: &str| row.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
+    assert_eq!(
+        (
+            started.map(|at| when(rows[at])),
+            passed.map(|at| when(rows[at]))
+        ),
+        (Some("2 h".to_owned()), Some("3 h".to_owned())),
+        "a start should say when it began, and its pass its step's time: {out}"
+    );
     assert!(
-        started.is_some_and(|at| rows[at].contains("2 h ago") && Some(at) < passed),
-        "a start should say when it began, and come before its pass: {out}"
+        started < passed,
+        "a start should come before its pass: {out}"
+    );
+    let older = rows.iter().find(|row| row.ends_with("/srv"));
+    assert!(
+        older.is_some_and(|row| when(row) == "1 h"),
+        "a start with no began should say its own time: {out}"
     );
 }
 

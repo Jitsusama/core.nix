@@ -45,13 +45,17 @@ fn a_peer_saying_no_call_and_a_call_gone_stale_are_no_call() {
 
 #[test]
 fn this_machines_own_record_is_no_peers_call() {
-    // mycelium names a machine by its hostname up to the first dot, so on
-    // a dotted host this is the dotted case end to end.
-    let here = fs::read_to_string("/proc/sys/kernel/hostname").expect("a hostname");
+    // mycelium names a machine by its hostname up to the first dot, read
+    // as lossily as a-call-is-on reads it. Only a cargo test on a dotted
+    // host makes this the dotted case end to end, which a build sandbox's
+    // never is: the unit cases hold the cut.
+    let here = fs::read("/proc/sys/kernel/hostname").expect("a hostname");
+    let here = String::from_utf8_lossy(&here);
     let short = here.trim().split('.').next().unwrap_or_default();
     let world = World::new();
     world.account("1000", "[]");
-    let own = peer(10, true, r#"{"call":true}"#).replace("\"skiff\"", &format!("{short:?}"));
+    let written = serde_json::to_string(short).expect("a name as JSON");
+    let own = peer(10, true, r#"{"call":true}"#).replace("\"skiff\"", &written);
     node(&world, "1000", "work", &own);
     let told = world.told(&[world.runtimes()]);
     assert_eq!(

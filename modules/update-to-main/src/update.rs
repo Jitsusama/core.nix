@@ -28,6 +28,7 @@ use crate::power::{self, Power};
 use crate::run::{self, Failure};
 use crate::system;
 use std::fs;
+use std::time::Duration;
 
 /// How a refusal for a held daemon's restart or a held path's change
 /// begins, so an asker that follows main can tell it from being busy and
@@ -310,7 +311,7 @@ fn run(
     }
     // A pause or hold asked while it built or waited, up to an hour, is
     // seen here, before anything switches.
-    if let Some(why) = busy::quiet(config, following, &built)
+    if let Some(why) = busy::quiet(config, following, &built, Duration::ZERO)
         .or_else(|| busy::now(config))
         .or_else(|| paused(config, following))
         .or_else(|| held::stops(config, &head, &followed, &mut copies))
@@ -349,6 +350,16 @@ fn own_commit(at: &follows::Followed) -> (Option<String>, follows::Followed) {
 /// The name an ask gives a system already built elsewhere by, its value a
 /// store path rather than a commit.
 pub const SYSTEM: &str = "system";
+
+/// The name the follower's ask beside a `SYSTEM` gives the whole seconds
+/// the command that brought the system held it before it was asked for,
+/// on a check the follower's switch waits on a while at most
+/// (`follow::HeldAtTheAsk`), so each such check's longest wait counts
+/// them as waited (`busy::quiet`). A person's ask may not name it, and
+/// it counts only while the follower alone asks: a person joining ends
+/// that wait already. Nor is it part of what an ask must name to join
+/// another.
+pub const HELD_FOR: &str = "held";
 
 /// Switches to a system built and signed elsewhere, rather than fetching
 /// main and building it here. On 4 December a switch on a workstation
@@ -403,7 +414,19 @@ fn switch_built(
             "an ask naming a {SYSTEM} names main's own commit it was built at too, as {OWN}"
         ));
     };
-    if let Some(name) = at.keys().find(|name| *name != SYSTEM && *name != OWN) {
+    let held_for = match at.get(HELD_FOR).map(|word| word.parse::<u64>()) {
+        None => Duration::ZERO,
+        Some(Ok(seconds)) => Duration::from_secs(seconds),
+        Some(Err(_)) => {
+            return not_taken(format!(
+                "an ask naming {HELD_FOR} names whole seconds the system was held for"
+            ));
+        }
+    };
+    if let Some(name) = at
+        .keys()
+        .find(|name| *name != SYSTEM && *name != OWN && *name != HELD_FOR)
+    {
         return not_taken(format!(
             "an ask naming a {SYSTEM} names no other input, as {name}: what a system built \
              elsewhere was built with isn't judged, so nothing else is taken from the ask"
@@ -450,7 +473,7 @@ fn switch_built(
         commit: floor.clone(),
     });
     // A hold asked while it waited for quiet, up to an hour, is seen here.
-    if let Some(why) = busy::quiet(config, following, system)
+    if let Some(why) = busy::quiet(config, following, system, held_for)
         .or_else(|| busy::now(config))
         .or_else(|| paused(config, following))
         .or_else(|| a_hold_stands(config))

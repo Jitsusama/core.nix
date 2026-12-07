@@ -620,6 +620,7 @@ mod tests {
             session: session.into(),
             quest: Some(quest.into()),
             orchestrated_by: Some("WCJQSG".into()),
+            orchestrates: false,
             listening: true,
             running: true,
             turned: Some(0),

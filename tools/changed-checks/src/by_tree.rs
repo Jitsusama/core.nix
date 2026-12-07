@@ -42,6 +42,13 @@ pub fn kept(
     kept_in(&crate::cache(), (commit, tree.as_deref()), system, evaluate)
 }
 
+/// Whether `commit`'s derivations are kept already, by it or by its tree,
+/// which then seeds them, so getting them evaluates nothing.
+pub fn has(root: &str, commit: &str, system: &str) -> bool {
+    seed(root, commit, system);
+    checks::keeping(&crate::cache(), commit, system).exists()
+}
+
 /// Keep `commit`'s derivations by its tree in place of whatever its tree
 /// kept, once a keep evaluated them whole. What a tree keeps first is
 /// often a gate's or a bounded keep's, carried from an earlier commit
@@ -61,6 +68,15 @@ pub fn seed(root: &str, commit: &str, system: &str) {
     if let Ok(tree) = tree_of(root, commit) {
         seeded(&crate::cache(), commit, &tree, system);
     }
+}
+
+/// Whether `commit` and `other` hold one tree: they are one commit, or
+/// git says the same tree of both. Where git can't say, they don't.
+pub fn one_tree(root: &str, commit: &str, other: &str) -> bool {
+    let same = |one: Result<String, String>, other: Result<String, String>| {
+        one.is_ok_and(|one| other.is_ok_and(|other| one == other))
+    };
+    commit == other || same(tree_of(root, commit), tree_of(root, other))
 }
 
 /// The tree `commit` holds, as git gives it when asked to verify it: one
@@ -237,6 +253,22 @@ mod tests {
         assert_eq!(
             checks::read_kept(&checks::keeping(&cache, "c", "x")),
             Ok(Some(own))
+        );
+    }
+
+    #[test]
+    fn two_commits_hold_one_tree_only_where_git_says_the_same_tree_of_both() {
+        let folder = Scratch::new("by-tree-unsaid");
+        fs::create_dir_all(&folder).expect("made");
+        let root = folder.to_str().expect("a path as text");
+        assert!(
+            one_tree(root, "no-such-commit", "no-such-commit"),
+            "a commit wasn't taken to hold its own tree"
+        );
+        assert!(
+            !one_tree(root, "no-such-commit", "nor-this-one"),
+            "two commits git can say no tree of were taken to hold one, which sends a \
+             base before its tree where the two share nothing"
         );
     }
 

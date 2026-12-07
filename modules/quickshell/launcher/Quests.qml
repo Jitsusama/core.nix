@@ -219,19 +219,31 @@ Provider {
     // those landed, for What Moved's drawer, left off where the daemon
     // gave either count as no number, so Now can tell unknown from
     // nought. One whose quest isn't served is left out, as nothing could
-    // go to it.
+    // go to it. Each is kept while its quest's row, what it says and its
+    // counts are the same, and the day its quest was touched reads the
+    // same: Now asks at every opening and every step back to it, and sixty
+    // quests' rows were made again each time, the longest slice of an
+    // opening's waking on Joel's laptop (2026-12-06).
+    readonly property var movedKept: keeper()
     function moved() {
-        return (ready.held["moved:quests"]?.moved ?? []).map(one => {
+        keepingBegun(movedKept);
+        const rows = (ready.held["moved:quests"]?.moved ?? []).map(one => {
             const served = ready.served(`row:quests:${one.held?.id}`);
-            if (!served)
-                return null;
-            const row = provider.made(Object.assign({}, served,
-                { key: one.key, note: one.note, side: one.side }), one.key);
             const { landed, moved } = one.held ?? {};
-            if (Number.isFinite(landed) && Number.isFinite(moved))
-                row.movedAsks = { landed, moved };
-            return row;
+            const day = ready.timeSaid({ at: served?.held?.touched, as: "day" });
+            return !served ? null : keptAlike(movedKept, one.key,
+                [served, one.note, one.side, landed, moved, day], () => movedMade(one, served));
         }).filter(row => row !== null);
+        keptOnly(movedKept);
+        return rows;
+    }
+    function movedMade(one, served) {
+        const row = provider.made(Object.assign({}, served,
+            { key: one.key, note: one.note, side: one.side }), one.key);
+        const { landed, moved } = one.held ?? {};
+        if (Number.isFinite(landed) && Number.isFinite(moved))
+            row.movedAsks = { landed, moved };
+        return row;
     }
 
     // What showing what moved shows of each ask, as the daemon serves it,

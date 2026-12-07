@@ -13,6 +13,21 @@ const SPACES = /\s+/;
 // A template's {fields}, filled.
 const FIELD = /\{(\w+)\}/g;
 
+// Whether a row of this key is listed where it can be seen: among the
+// launcher's matches while `open` says it's open, or among the rows a
+// terminal's show walked or listed (Launcher.qml's terminalSees). Shut,
+// the matches aren't read, so a binding asking hears none of their moves
+// until its launcher opens; and with no launcher there's no row to see.
+function listed(key, launcher, open) {
+    if (launcher === null) {
+        return false;
+    }
+    const keyed = (row) => row?.key === key;
+    const terminal = launcher.terminalSees ?? { walked: [], listed: [] };
+    const matched = open && launcher.matches.some(keyed);
+    return matched || terminal.walked.some(keyed) || terminal.listed.some(keyed);
+}
+
 function filled(template, fields) {
     return template.replace(FIELD, (_whole, name) => String(fields[name] ?? ""));
 }

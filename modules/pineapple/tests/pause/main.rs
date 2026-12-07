@@ -16,9 +16,10 @@ mod look;
 mod reach;
 mod script;
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use pineapple::pause::{self, Plan, Runs, Tended, Took};
 use serde_json::Value;
@@ -171,6 +172,17 @@ impl Runs for Machine {
                 }
                 String::new()
             }
+            // mycelium's client prints the node's refusal and still ends 0.
+            ["sessions", "--realm", "refuses"] => {
+                r#"{"Err":"who asks couldn't be told: gone"}"#.to_owned()
+            }
+            ["sessions", "--realm", "bare"] => r#"{"Ok":"Done"}"#.to_owned(),
+            ["starts", "stop" | "resume", "--realm", "refuses"]
+            | ["starts", "resume", "--realm", "stuck"] => {
+                r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#.to_owned()
+            }
+            ["starts", "stop", "--realm", "odd"] => r#"{"Err":{"why":"odd"}}"#.to_owned(),
+            ["starts", "stop", "--realm", "mute"] => String::new(),
             ["sessions", "--realm", "personal"] => r#"{"Ok":{"Sessions":[
                 {"id":"p1","machine":"builder","state":"idle"},
                 {"id":"p2","machine":"here","state":"ended"}]}}"#
@@ -181,9 +193,14 @@ impl Runs for Machine {
                 {"id":"c","machine":"here","state":"ended"},
                 {"id":"d","machine":"mac","state":"idle"}]}}"#
                 .to_owned(),
-            ["starts", "list", ..] => format!(
+            // The node answers each act with how the starts now stand.
+            ["starts", act @ ("list" | "stop" | "resume"), ..] => format!(
                 r#"{{"Ok":{{"Starts":{{"stopped":{},"newest":[]}}}}}}"#,
-                self.starts_stopped
+                if *act == "list" {
+                    self.starts_stopped
+                } else {
+                    *act == "stop"
+                }
             ),
             _ => String::new(),
         })
@@ -240,11 +257,31 @@ fn machine() -> Machine {
 /// checks or the demo's.
 const FROZEN: &str = "ox4wfv-gate.service jobs.service timed.service work-1-2.scope run-7-8.scope";
 
+/// Each name [`scratch`] has handed out in this run.
+static SCRATCHED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+/// A fresh state folder for one case, named `name`. The cases share a
+/// process and run on threads, so two given one name would clear and
+/// fill each other's folder and fail by turns; a name handed out twice
+/// fails at once instead.
 fn scratch(name: &str) -> PathBuf {
+    let fresh = SCRATCHED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(name.to_owned());
+    assert!(fresh, "another case already has the scratch folder {name}");
     let dir = std::env::temp_dir().join(format!("pineapple-pause-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("a scratch state folder");
     dir
+}
+
+#[test]
+#[should_panic(expected = "another case already has the scratch folder scratch-twice")]
+fn a_scratch_name_handed_out_twice_fails_at_once() {
+    let first = scratch("scratch-twice");
+    let _ = fs::remove_dir_all(&first);
+    scratch("scratch-twice");
 }
 
 fn json(path: &Path) -> Value {

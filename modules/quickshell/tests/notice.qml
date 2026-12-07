@@ -125,14 +125,22 @@ QtObject {
         // is the same, so a place listed again holds the rows it held, and
         // a row made again, as one read is, is copied again.
         const kept = Object.create(null);
-        const copied = Notice.linedOnce(kept, rows.slice(0, 2), holds);
-        const again = Notice.linedOnce(kept, rows.slice(0, 2), holds);
+        const copied = Notice.linedOnce(kept, rows.slice(0, 2), holds, true);
+        const again = Notice.linedOnce(kept, rows.slice(0, 2), holds, true);
         expect("a row listed again is the copy it was",
             [again[0] === copied[0], again[1] === copied[1]], [true, true]);
         expect("its note its body's first line", copied[0].count, "line 1 of the deploy went by");
-        const after = Notice.linedOnce(kept, [Object.assign({}, rows[0]), rows[1]], holds);
+        const after = Notice.linedOnce(kept, [Object.assign({}, rows[0]), rows[1]], holds, true);
         expect("a row made again is copied again, the rest kept",
             [after[0] === copied[0], after[1] === copied[1], after[0].key], [false, true, "7"]);
+        // Listed while the launcher is shut, nothing new is kept, so no
+        // row is held for a listing nobody saw; what's held is handed back.
+        const loose = Object.create(null);
+        const unkept = Notice.linedOnce(loose, rows.slice(0, 2), holds, false);
+        expect("a row listed while none is kept is copied and not held",
+            [unkept[0].key, Object.keys(loose).length], ["7", 0]);
+        expect("and one held is still the copy it was",
+            Notice.linedOnce(kept, rows.slice(1, 2), holds, false)[0] === copied[1], true);
 
         // Two notices alike in their acts and in what their rows say
         // besides share a word, whatever each said, so the foot weighs one
@@ -160,6 +168,13 @@ QtObject {
             ["an act stepping in", given(0, { step: "drawer" })],
             ["where an act steps", given(0, { step: "rows" })],
             ["a field an act holds", given(2, { go: "program" })],
+            ["an act with nowhere to go", given(2, { go: "" })],
+            ["an act that closes the launcher", given(1, { closes: true })],
+            ["an act that says it doesn't", given(1, { closes: false })],
+            ["an act opening in a program", given(2, { open: "a", in: "slack" })],
+            ["an act opening in another", given(2, { open: "a", in: "mail" })],
+            ["an act with nothing to open", given(2, { open: "", in: "slack" })],
+            ["an act asking for what it copies", given(2, { copy: { ask: { ask: "copy" } } })],
             ["whether an act costs", given(1, { costly: true })],
             ["whether an act takes a token", given(0, { token: false })],
             ["one read", served(1), noticed({ read: true })],
@@ -182,6 +197,23 @@ QtObject {
         // a bare number could be another source's word for other keys.
         expect("each word is the notices' own, so no other source's row shares it",
             unlike.concat([["", word]]).filter(([, its]) => !/^notice:\d+$/u.test(its)), []);
+        expect("alike but for where an act goes and what it opens, they share a word",
+            Notice.alike(given(2, { open: "a", go: "here" }), noticed(), false)
+                === Notice.alike(given(2, { open: "b", go: "there" }), noticed(), false), true);
+
+        // A sender words its own acts, and a shape met is kept while the
+        // shell runs, so a shape too long to keep, or one met once as many
+        // are kept as may be, says no word and is weighed itself. These
+        // fill the shapes kept, so they come last.
+        expect("a notice whose acts run too long says no word",
+            Notice.alike(given(1, { name: "x".repeat(3000) }), noticed(), false), "");
+        const many = Array.from({ length: 300 }, (_, at) =>
+            Notice.alike(given(1, { name: `Offer ${at}` }), noticed(), false));
+        expect("past as many shapes as are kept, a new one says no word, and one met keeps its own",
+            [Math.max(...many.filter(its => its !== "").map(its => Number(its.slice(7)))),
+                many[299], Notice.alike(served(1), noticed(), false) === word,
+                Notice.alike(given(1, { name: "Offer 0" }), noticed(), false) === many[0]],
+            [256, "", true, true]);
 
         for (const failure of failures)
             console.warn(failure);

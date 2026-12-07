@@ -9790,10 +9790,14 @@ Scope {
         // source nobody sees makes none, the list refreshes no sooner than
         // its pace lets, and an arrow takes no change as its own, composes
         // nothing and draws no row afresh. The last rows each source made
-        // (lately) say which a count past its bar was.
+        // (lately) say which a count past its bar was, only where reports
+        // are read: a row is said by its key or its name, which may be what
+        // Joel searched for or opened, long after the launcher shut, and a
+        // shell that doesn't report tells no process of his that.
         function made(): string {
             return JSON.stringify({ rows: root.tallies(), looked: root.tallies("looked"),
-                sought: root.tallies("sought"), lately: root.tallies("lately"),
+                sought: root.tallies("sought"),
+                lately: Options.reports ? root.tallies("lately") : {},
                 refreshes: root.refreshesDone, paced: root.refreshesPaced,
                 keyed: root.refreshesKeyed, walked: root.livesMade, composed: root.rowsMade,
                 drawn: root.rowsDrawn, built: root.rowsBuilt });
@@ -9801,8 +9805,15 @@ Scope {
 
         // How the search of the source by this name stands with its daemon
         // (Provider's searchState), or null, for a check waiting on its rows
-        // to say why they never came.
+        // to say why they never came. Only where a test reads reports:
+        // Programs, Code, Taken and Tabs never end their search as the
+        // launcher shuts, so in Joel's own session this said the words he
+        // last searched each by, long after, to any process of his.
         function searching(name: string): string {
+            if (!Options.reports) {
+                console.info("launcher: searching refused, as this shell doesn't report");
+                return "refused";
+            }
             return JSON.stringify(root.sourcesNamed[name]?.searchState?.() ?? null);
         }
 
@@ -9831,16 +9842,19 @@ Scope {
 
         // The spans of the last openings (Traces.qml), oldest first, as
         // JSON: each opening, and each step, back, act and search in it
-        // with where its list laid its first row.
+        // with where its list laid its first row. Each step and act names
+        // its row's key and they're kept long past the shut, so both calls
+        // say none but where reports are read, as made's lately does; the
+        // collector is still sent each opening whole (Traces.qml).
         function traced(): string {
-            return traces.traced();
+            return Options.reports ? traces.traced() : "[]";
         }
 
         // One opening's spans alone, as JSON: the one under way, or with
         // none, the last to close. Every span kept runs past 350 KB, which
         // came back cut short.
         function tracedLatest(): string {
-            return traces.tracedLatest();
+            return Options.reports ? traces.tracedLatest() : "[]";
         }
     }
 
@@ -11191,14 +11205,17 @@ Scope {
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
             // How the held place's own search of its daemon stands, by its
-            // turns alone, or null at home (SearchStands.placeTurns), so a
-            // check whose rows never came inside a place says why. Its
-            // link's counters move with every line, so only the searching
-            // call says those. It can hold words typed earlier, asked again
-            // or lost with the daemon, and for a source that never ends its
-            // search as the launcher shuts, those of the opening before:
-            // the searching call already gives the same by a source's name.
-            placeSearch: SearchStands.placeTurns(root.held),
+            // place and its turns alone, or null at home
+            // (SearchStands.placeTurns), so a check whose rows never came
+            // inside a place says why. Its link's counters move with every
+            // line, so only the searching call says those. It can hold
+            // words typed earlier, asked again or lost with the daemon, and
+            // for a source that never ends its search as the launcher
+            // shuts, those of the opening before, which a place stepped
+            // into with nothing typed still holds. So it's said only where
+            // a test reads reports, as the searching call is: the showing
+            // call answers any process of Joel's.
+            placeSearch: Options.reports ? SearchStands.placeTurns(root.held) : null,
             // Whether, closed, it holds home kept for the next opening.
             kept: root.homeHeld,
             // Whether the screen may be shared, as it may until niri has

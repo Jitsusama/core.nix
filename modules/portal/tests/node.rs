@@ -1,6 +1,7 @@
 //! The node's socket, asked as the portal asks it: a watch of its cells
 //! heard whole and then mended by each change, a node that hangs up said
-//! once and heard again, and one session got by its id.
+//! once and heard again, one session got by its id, and one of several
+//! cells asked in a row told apart from a node that isn't answering.
 
 mod support;
 
@@ -12,6 +13,7 @@ use std::time::Duration;
 
 use portal::cells;
 use portal::node::{self, Heard, Named, Node};
+use portal::reach::Reach;
 use serde_json::{Value, json};
 use support::{Folder, cell, start};
 use terminal_kit::Exit;
@@ -144,6 +146,79 @@ fn a_session_is_got_by_its_id() {
     assert_eq!(session["held"], "h1");
     let other = node::session(&node_of(&stand_in), "s2").expect_err("no session is s2");
     assert_eq!(other.code(), Exit::NotFound.code());
+}
+
+#[test]
+fn a_session_the_node_refuses_to_say_is_said_refused_with_its_own_words() {
+    let unsaid = json!({"key": "session:s1", "refused": "not yours to read"});
+    let stand_in = start(json!([]), unsaid);
+    let refused = node::session(&node_of(&stand_in), "s1").expect_err("the node refused it");
+    assert_eq!(
+        refused.code(),
+        Exit::Refused.code(),
+        "a node that answered no was taken for one not answering"
+    );
+    let said = refused.json(false).to_string();
+    assert!(
+        said.contains("refused to say session s1") && said.contains("not yours to read"),
+        "the refusal doesn't carry the node's own words: {said}"
+    );
+}
+
+#[test]
+fn a_cell_asked_among_several_is_told_apart_from_a_node_that_isn_t_answering() {
+    let held = json!([
+        gate("needs-you"),
+        cell("MIRROR", "π - The Mirror Builds - world", "needs-you"),
+        cell("FAR001", "π - A Room Far Off - world", "needs-you"),
+        cell("GONE01", "π - A Room Long Gone - world", "needs-you"),
+    ]);
+    let sessions = json!([
+        {"key": "session:id-GATE01", "held": "h1", "here": true,
+            "attach": ["sh", "-c", "true"]},
+        {"key": "session:id-MIRROR", "refused": "not yours to read"},
+        {"key": "session:id-FAR001", "held": "h3", "here": false, "state": "unreachable"},
+    ]);
+    let stand_in = start(held, sessions);
+    let node = node_of(&stand_in);
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    let at = |address: &str| cells::at(&held, address).expect("the node holds it");
+    let reach = Reach { node, socket: None };
+    let joined = reach
+        .joins(&at("GATE01"))
+        .expect("the node answered")
+        .expect("a session held here is joined");
+    assert_eq!(joined, ["sh", "-c", "true"]);
+    // Each of these is said of its own cell, by a node that answered:
+    // one it won't say, one on a machine out of reach, one it doesn't
+    // hold. None says anything of the cell asked next.
+    for (address, exit) in [
+        ("MIRROR", Exit::Refused),
+        ("FAR001", Exit::Unavailable),
+        ("GONE01", Exit::NotFound),
+    ] {
+        let refused = reach
+            .joins(&at(address))
+            .unwrap_or_else(|silent| {
+                panic!("{address} was taken for the node's silence: {silent:?}")
+            })
+            .expect_err("nothing joins it");
+        assert_eq!(refused.code(), exit.code(), "{address}");
+    }
+    // A socket nothing listens on is the node's own silence, which
+    // every cell asked after would only say again.
+    let folder = Folder::new();
+    let nowhere = Reach {
+        node: Node {
+            socket: folder.0.join("node.sock"),
+            realm: None,
+        },
+        socket: None,
+    };
+    let silent = nowhere
+        .joins(&at("GATE01"))
+        .expect_err("a node that isn't there was taken as answering");
+    assert_eq!(silent.code(), Exit::Unavailable.code());
 }
 
 #[test]

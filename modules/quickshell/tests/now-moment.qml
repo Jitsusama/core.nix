@@ -681,7 +681,7 @@ ShellRoot {
     property var looksBefore: ({})
     property int weighedBefore: 0
     // Every notice's made row, by notice, as search holds them (Desktop's
-    // are copied as they're listed, so can't be told apart this way).
+    // are its copies of its own place's rows, held by its own case).
     // Taken before a count and after its read, so making none adds to it.
     function heldMade() {
         const held = { every: {} };
@@ -813,10 +813,14 @@ ShellRoot {
             expect("and the rows past the page go as the launcher closes",
                 pastNotices.pastWhole.kept === null,
                 JSON.stringify(pastNotices.pastWhole.kept?.keys));
-            // Desktop's own rows are let go as it shuts, so its copies of
-            // them go too, rather than holding each for the shell's life.
+            // Desktop's copies go as it shuts, so none is held for the
+            // shell's life, and a listing made while it's shut, which
+            // nothing shows, keeps none either.
             expect("and Desktop's copies of its rows with them",
                 copied > 0 && copies() === 0, `${copied} held, ${copies()} left`);
+            expect("and listed while the launcher is shut, Desktop keeps no copy",
+                pastNotices.desktopRows([1, 3]).length > 0 && copies() === 0,
+                `${copies()} held`);
             root.rowsAskedShut = noticesDaemon.rowsAsked;
             expect("and nothing's on its way as it closes",
                 root.asksNone(root.rowsAskedShut), root.asksSaid(root.rowsAskedShut));
@@ -1259,12 +1263,18 @@ ShellRoot {
             row.name === "What Moved" && row.side === "1 moved"
                 && row.note === "Bootstrap the laptop",
             JSON.stringify([row.name, row.side, row.note]));
+        // Told again with the same quests moved, as each opening finds
+        // them, it's the row it was rather than one made anew.
+        quests.movedRevision += 1;
+        expect("told again with the same quests moved, it's the row it was", moved() === row,
+            JSON.stringify(keys()));
         // Its drawer gives what the note can't: how many that moved
         // landed, and where most moved, which moved at least two.
         const facts = () => moved().drawer()?.facts ?? null;
         quests.movedRows = [quest, { key: "moved:quests:QEST-B", name: "Tune the dock",
             note: "a date moved: the dock", movedAsks: { landed: 0, moved: 1 } }];
         quests.movedRevision += 1;
+        expect("another quest moved makes it anew", moved() !== row, JSON.stringify(keys()));
         same("its drawer says how many that moved landed, and the busiest", facts(), [
             { label: "Asks Landed", value: "1", qualifier: "of 4 that moved" },
             { label: "Busiest", value: "Bootstrap the laptop", qualifier: "3 asks" }]);

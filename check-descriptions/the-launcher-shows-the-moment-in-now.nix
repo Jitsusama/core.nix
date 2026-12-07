@@ -12,7 +12,8 @@
   waits and History once it's done with, and nowhere for a look For You doesn't hold; and a
   piece of what's on that moved is the only one whose row and acts are made again, a kept one
   running its piece's act as it is now; and Now's Desktop holds the notices unread as the
-  notices' own rows, handed back as it held them when stepped into again, each saying the word
+  notices' own rows, handed back as it held them when stepped into again, none kept by a
+  listing made while the launcher is shut, each saying the word
   its keys are alike by, and its History those read, stepping in again after one is read making
   only that one's row again; and Now, stepped into For You since it last said what it shows,
   says it changed only where For You's rows differ from those the launcher shows; and the
@@ -32,5 +33,6 @@
   made, their Desktop row stepped into and its drawer drawn, read of a held notice only its id,
   when it came and who sent it; and the
   margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
-  its rows, and has none once none wait
+  its rows, and has none once none wait; and What Moved, told again with the same quests moved,
+  is the row it was, made anew once another moves
 ''

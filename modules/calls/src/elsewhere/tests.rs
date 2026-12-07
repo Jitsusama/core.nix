@@ -52,6 +52,10 @@ fn mycelium_times_are_read_as_seconds_since_the_epoch() {
         "2026-11-17T14:16:00+01:00",
         "2026-13-17T14:16:00Z",
         "2026-11-17T24:16:00Z",
+        "2026-11-17 14:16:00Z",
+        "1969-12-31T23:59:59Z",
+        "10000-01-01T00:00:00Z",
+        "9223372036854775807-01-01T00:00:00Z",
         "",
     ] {
         assert_eq!(seconds_of(unread), None, "{unread:?} was read as a time");
@@ -157,6 +161,17 @@ fn this_machines_own_record_is_known_by_its_host_name_up_to_the_first_dot() {
         },
         "a peer held to this machine's short name was named as it"
     );
+    for written in ["cistern.lan", "cistern.lan!"] {
+        let heard = judge(&[answer(&[yes(HERE), yes(written)])], "cistern.lan", AT);
+        assert_eq!(
+            heard,
+            Heard {
+                nameless_call: true,
+                ..Heard::default()
+            },
+            "a peer written {written:?}, held to this machine's whole host name, was named"
+        );
+    }
     let heard = judge(&[answer(&[yes("cistern.lan")])], HERE, AT);
     assert_eq!(
         heard.calls,
@@ -166,28 +181,60 @@ fn this_machines_own_record_is_known_by_its_host_name_up_to_the_first_dot() {
 }
 
 #[test]
-fn a_second_record_in_one_answer_written_as_this_machine_is_under_no_name() {
-    // A node lists its own machine first and once, so the second can only
-    // be a peer's from a node that doesn't, two machines left at one name.
+fn two_records_in_one_answer_written_as_this_machine_are_under_no_name() {
+    // A node lists its own machine first and once, so two can only be from
+    // a node that doesn't, two machines left at one name, either of them
+    // this one: neither is passed over, in either order.
     let unseen = record(HERE, NOW, false, &json!({}));
-    let heard = judge(&[answer(&[yes(HERE), unseen.clone()])], HERE, AT);
-    assert_eq!(
-        heard,
-        Heard {
-            nameless: 1,
-            ..Heard::default()
-        },
-        "a second record written as this machine was passed over as its own"
-    );
-    let heard = judge(&[answer(&[unseen, yes(HERE)])], HERE, AT);
-    assert_eq!(
-        heard,
-        Heard {
-            nameless_call: true,
-            ..Heard::default()
-        },
-        "a call in a second record written as this machine was passed over as its own"
-    );
+    let no = record(HERE, NOW, true, &json!({"call": false}));
+    for (records, why) in [
+        ([yes(HERE), unseen.clone()], "a call then an unseen"),
+        ([unseen, yes(HERE)], "an unseen then a call"),
+    ] {
+        let heard = judge(&[answer(&records)], HERE, AT);
+        assert_eq!(
+            heard,
+            Heard {
+                nameless_call: true,
+                nameless: 1,
+                ..Heard::default()
+            },
+            "{why}, both written as this machine, weren't both under no name"
+        );
+    }
+    for (records, why) in [
+        ([yes(HERE), no.clone()], "a call then a no"),
+        ([no, yes(HERE)], "a no then a call"),
+    ] {
+        let heard = judge(&[answer(&records)], HERE, AT);
+        assert_eq!(
+            heard,
+            Heard {
+                nameless_call: true,
+                ..Heard::default()
+            },
+            "{why}, both written as this machine, lost the call"
+        );
+    }
+    // A stale one says nothing, but it is a second all the same, since
+    // either may be this machine's, its own measure wedged; and so is one
+    // whose time can't be read, counted as undated.
+    let stale = record(HERE, "2026-11-17T14:00:00Z", true, &json!({"call": true}));
+    let undated = record(HERE, "2099-01-01T00:00:00Z", true, &json!({}));
+    for (second, nameless, what) in [(stale, 0, "a stale record"), (undated, 1, "an undated one")] {
+        for records in [[second.clone(), yes(HERE)], [yes(HERE), second.clone()]] {
+            let heard = judge(&[answer(&records)], HERE, AT);
+            assert_eq!(
+                heard,
+                Heard {
+                    nameless_call: true,
+                    nameless,
+                    ..Heard::default()
+                },
+                "a call beside {what}, both written as this machine, wasn't under no name"
+            );
+        }
+    }
     // Each realm's node lists it once, so two answers hold no peer.
     let heard = judge(&[answer(&[yes(HERE)]), answer(&[yes(HERE)])], HERE, AT);
     assert_eq!(
