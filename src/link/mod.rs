@@ -19043,12 +19043,17 @@ mod tests {
             with["doing"] == "building" && with["step"] == "look",
             "a session that works with one of a sibling's goes whole: {with}"
         );
-        for field in ["usage", "strip", "fence"] {
+        for field in ["strip", "fence"] {
             assert!(
                 with.get(field).is_none(),
                 "a sibling was told {field} of a session that works with one of its own: {with}"
             );
         }
+        assert_eq!(
+            with["usage"],
+            json!({"turns": {"last": {"at": "2026-12-07T12:46:00Z"}}}),
+            "of what one that works with a sibling's has used, when its last turn ended alone"
+        );
         let lone = last_said_of(&heard, "lane01");
         assert_eq!(
             lone["state"], "busy",
