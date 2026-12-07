@@ -153,7 +153,21 @@ Programs run beside the repository rather than built into the command:
   pins and adds no test the script can name is said, and nothing of
   it is counted. A pin that fails is told what the run said of it.
   The last line of a run that ends 0 says how many were red first and
-  how many pins passed before.
+  how many pins passed before. A change of tests alone is built no
+  second time: where no commit of the range is other than a `test`
+  commit, every test added is a pin, and the range touches no file of
+  any kind other than as a test's alone, main's code is HEAD's own
+  tree, which the suite at HEAD builds and runs, so no cargo is run
+  and the last line says nothing was judged and why. A change that
+  touches any line a node runs is never one of these, and one that
+  adds a Rust file, an `#[ignore` or a `#[cfg` other than
+  `#[cfg(test)]` is built as before, the check saying why. Not said
+  of a change passed so: that a pin never ran, in a file the build
+  already left out or under an attribute that stood before, and that
+  tests of its name elsewhere disagree.
+  A writer may run it beside the suite rather than after it where a
+  third build slot is free, asking the cores through the door
+  (`pick-room --cores N`): its own gate's order, and no rule.
   Where `CARGO_TARGET_DIR` is set it builds into a folder under that
   one of the tree's own, so a build folder trees share never holds
   main's code as a tree's build.
