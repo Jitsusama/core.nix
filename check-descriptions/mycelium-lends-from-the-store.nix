@@ -46,7 +46,9 @@
   look's lines and the line that takes it from the main file, and the one
   that reads its text only where it stands, in a comment read as it stands over the function it tells of, and in that function; the function's own file names it once and says the
   lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
-  in a run or a struct read, and the first says that word in one line, the field that holds
+  in a run or a struct read, and holds one type more that serde reads, a struct that holds
+  nothing, read whole with both its impls, as which the file's text is read only where its
+  JSON was no lend, for where a key said twice stands, and the first says that word in one line, the field that holds
   them, and the second in one, writing what it hands, and takes a part of the file's JSON
   from the name it holds it under in one line, for a budget; the
   lender's folder holds nothing, file, folder or link, but those three, seven counted, and

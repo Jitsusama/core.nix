@@ -5287,16 +5287,66 @@ onLinux {
             "    }"
           ];
           # The one other thing of the function's file serde reads: a
-          # struct that holds nothing, read whole with its impl, which
-          # the text is read as only where its JSON was no lend, for
-          # where a key said twice stands. What is lent is read of the
-          # JSON alone, in the run above.
+          # struct that holds nothing, read whole with both its impls,
+          # the one serde's reader calls and the one that visits what is
+          # read, which fails at a key an object says twice and keeps
+          # nothing of the rest. The text is read as it only where its
+          # JSON was no lend, for where that key stands. What is lent is
+          # read of the JSON alone, in the run above.
           onces = [
             "struct SaidOnce;"
             ""
             "impl<'de> Deserialize<'de> for SaidOnce {"
             "    fn deserialize<D: Deserializer<'de>>(reading: D) -> Result<Self, D::Error> {"
             "        reading.deserialize_any(Self)"
+            "    }"
+            "}"
+            ""
+            "impl<'de> Visitor<'de> for SaidOnce {"
+            "    type Value = Self;"
+            ""
+            "    fn expecting(&self, saying: &mut fmt::Formatter<'_>) -> fmt::Result {"
+            "        saying.write_str(\"JSON\")"
+            "    }"
+            ""
+            "    fn visit_bool<E>(self, _: bool) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_i64<E>(self, _: i64) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_u64<E>(self, _: u64) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_f64<E>(self, _: f64) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_str<E>(self, _: &str) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_unit<E>(self) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_seq<A: SeqAccess<'de>>(self, mut each: A) -> Result<Self, A::Error> {"
+            "        while each.next_element::<Self>()?.is_some() {}"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_map<A: MapAccess<'de>>(self, mut each: A) -> Result<Self, A::Error> {"
+            "        let mut keys = HashSet::new();"
+            "        while let Some(key) = each.next_key::<String>()? {"
+            "            if !keys.insert(key) {"
+            "                return Err(serde::de::Error::custom(\"a key said twice\"));"
+            "            }"
+            "            each.next_value::<Self>()?;"
+            "        }"
+            "        Ok(self)"
             "    }"
             "}"
           ];
@@ -5670,11 +5720,11 @@ onLinux {
           # function's own file names it once, where it stands, reads the
           # lends in five lines, each in a run read here, and holds one
           # impl of each and one other thing serde reads, which holds
-          # nothing. The lender's
-          # other files are counted, not read: none names the function
-          # and health.rs reads the lends in one line. The rule lend.nix's
-          # words and home.nix's assertion say is the one these lines
-          # hold. Each clause says what it missed.
+          # nothing and is read whole, each line that names it in a run
+          # read here. The lender's other files are counted, not read:
+          # none names the function and health.rs reads the lends in one
+          # line. The rule lend.nix's words and home.nix's assertion say
+          # is the one these lines hold. Each clause says what it missed.
           says =
             runsIn "mod.rs" lines [ "use named::{Named, Vm, Whom};" ]
             && runsIn "mod.rs" lines [
@@ -5711,6 +5761,7 @@ onLinux {
             && reading (countScan "named.rs" saying "vms" 9)
             && reading (countScan "named.rs" saying "Deserialize" 7)
             && reading (countScan "named.rs" saying "SaidOnce" 5)
+            && reading (countScan "named.rs" saying "Visitor" 2)
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
             && reading (countScan "named.rs" saying "impl Vm {" 1)
@@ -7403,14 +7454,27 @@ onLinux {
         "frame Steer"
         "frame Update"
         # Another machine asking how the take of the build this machine
-        # runs went, answered as this machine's node says it. The node is
-        # asked only where the link proved the other end, by the key it
+        # runs went, answered as this machine's node says it. Whoever
+        # judges a build good for every room reads each room's own word,
+        # from a room beside it as readily as from its maker: so the node
+        # is asked wherever the link proved the other end, by the key it
         # came in by or by this node's own dial of that machine, whatever
-        # that machine is to this one, and any other end is refused. The
-        # answer holds no session's id and nothing the asker chose, and
-        # the ask changes nothing here. An end hands on two such asks at
-        # once and refuses one past them. Read at mycelium e8658844, where
-        # it came in, and again at 9069eb1c, the lock it is named with.
+        # that machine is to this one, and an end it didn't prove is
+        # refused. It is asked only of an end that says `stood` in its
+        # hello, one older than that skipping a frame it can't read. The
+        # answer holds this machine's name and clock; the build its node
+        # runs, by store path, commit and the commit's time; when the
+        # node began; when the take pointed its link and whether a room
+        # beside passed it on; when its health passed; the starts since;
+        # the build it last went back from, with when and why, a health
+        # check's own words cut to 600 characters with none that controls
+        # a terminal; how many sessions it held then and holds now, and
+        # whether all were kept; and the machine it borrows model calls
+        # from. It holds no session's id and nothing the asker chose, and
+        # the ask changes nothing here. Each end of a link has two such
+        # asks with its node at once and refuses one past them. Read at
+        # mycelium e8658844, where it came in, and again at 9069eb1c, the
+        # lock it is named with.
         "frame Stood"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
