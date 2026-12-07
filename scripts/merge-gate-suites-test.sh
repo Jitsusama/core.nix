@@ -448,9 +448,11 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${share_tip}" \
   "fatal: the objects can't be written" \
   "and what git said as it failed is there to be read"
 # Wherever in the reading it fails: listing the merges, naming one's
-# parents, or naming the tree one holds.
+# parents, naming the tree one holds, or saying what main and a head
+# share.
 for asked in "rev-list --first-parent --reverse ${main}..${share_tip}" \
-  "rev-list --parents -n 1 ${share_tip}" "rev-parse ${share_tip}^{tree}"; do
+  "rev-list --parents -n 1 ${share_tip}" "rev-parse ${share_tip}^{tree}" \
+  "merge-base ${main} ${share}"; do
   FAIL_AT=${asked} PATH="${work}/failing-git:${PATH}" expect "ends 4" "${share_tip}" \
     "git couldn't read the line of merges ${share_tip:0:12} is" \
     "a git that fails asked ${asked%% "${main:0:1}"*} of a tip's line is no refusal"
