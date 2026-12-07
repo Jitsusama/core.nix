@@ -5089,4 +5089,96 @@ mod tests {
             "one that is no text holds no done file"
         );
     }
+
+    /// Writes `session`'s done file in `handover`, saying it is `names`'
+    /// and, where `at` is given, written then, its file changed at
+    /// `changed`.
+    fn done_stamped(
+        handover: &Path,
+        session: &str,
+        (names, at): (&str, Option<Value>),
+        changed: jiff::Timestamp,
+    ) {
+        let mut done = json!({"session": names, "trees": []});
+        if let Some(at) = at {
+            done["at"] = at;
+        }
+        let path = handover.join(format!("{session}.done.json"));
+        fs::write(&path, done.to_string()).expect("a done file");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::from(changed)))
+            .expect("stamped");
+    }
+
+    /// A carry's start a minute ago, and five seconds before and one
+    /// second after it, as a file's change time says either.
+    fn a_start_and_around_it() -> (jiff::Timestamp, jiff::Timestamp, jiff::Timestamp) {
+        let since = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(60);
+        let before = since - jiff::SignedDuration::from_secs(5);
+        let after = since + jiff::SignedDuration::from_secs(1);
+        (since, before, after)
+    }
+
+    // A harness says when it wrote a done file (7 December 2026), since
+    // a file's change time may be stamped behind the clock, as a
+    // refusal's was found to be that day: a session that left within
+    // that of its carry's start read as never having left.
+    #[test]
+    fn a_done_file_saying_a_time_since_the_carry_began_is_left_though_stamped_before() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let (since, before, _) = a_start_and_around_it();
+        let said = ("s-left", Some(json!(since.to_string())));
+        done_stamped(dir.path(), "s-left", said, before);
+        assert!(
+            left(dir.path(), "s-left", since),
+            "the very start it says is since the carry began, whatever its file is stamped"
+        );
+        let at = since - jiff::SignedDuration::from_millis(1);
+        let said = ("s-left", Some(json!(at.to_string())));
+        done_stamped(dir.path(), "s-left", said, before);
+        assert!(
+            !left(dir.path(), "s-left", since),
+            "and a moment before it is not"
+        );
+    }
+
+    // The same day: a done file an earlier carry left, laid again or
+    // touched since, read as this carry's session leaving.
+    #[test]
+    fn a_done_file_saying_a_time_before_the_carry_began_is_an_earlier_carrys() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let (since, _, after) = a_start_and_around_it();
+        let at = since - jiff::SignedDuration::from_hours(1);
+        let said = ("s-earlier", Some(json!(at.to_string())));
+        done_stamped(dir.path(), "s-earlier", said, after);
+        assert!(
+            !left(dir.path(), "s-earlier", since),
+            "the time it says is before the carry began, whenever its file changed"
+        );
+    }
+
+    // The same day: a done file is read never through a link nor from
+    // a pipe, yet either at its name read as its session leaving.
+    #[test]
+    fn what_is_no_file_at_a_done_files_name_is_no_session_leaving() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let (since, _, after) = a_start_and_around_it();
+        let said = ("s-link", Some(json!(after.to_string())));
+        done_stamped(dir.path(), "elsewhere", said, after);
+        let elsewhere = dir.path().join("elsewhere.done.json");
+        std::os::unix::fs::symlink(&elsewhere, dir.path().join("s-link.done.json"))
+            .expect("linked");
+        assert!(
+            !left(dir.path(), "s-link", since),
+            "a link is followed nowhere"
+        );
+        let made = std::process::Command::new("mkfifo")
+            .arg(dir.path().join("s-pipe.done.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        assert!(!left(dir.path(), "s-pipe", since), "a pipe is no done file");
+    }
 }
