@@ -14258,30 +14258,35 @@ silent. The node reads it once, as it starts, so a changed table takes
 its restart.
 
 The table may also name the person's desks, `"desks": [{"quest": ID,
-"reason": "review-asked", "by": [LOGIN, ...], "in": ["OWNER/NAME",
+"reason": "review-asked", "by": [AUTHOR, ...], "in": ["OWNER/NAME",
 ...]}]`: a desk is a quest to be fed what is asked of the person and no
 cell claims, so which strangers' asks reach a cell that would act on
 them is the person's word and no agent's. A desk is for `review-asked`
 alone, the one reason a desk is fed for. It names at least one author
-in `by`, each a login of the shape an item may keep, letters and
+in `by`, each of a shape an item may keep: a GitHub login, letters and
 digits with single dashes between, which a bot's or a managed
-account's isn't, so none takes every author's changes by leaving them
-out; and it may keep to the repositories in `in`, each `owner/name`,
-which it names at least one of where it says `in` at all, a null
-included. Logins and repositories are held blind to ASCII case, as
-GitHub holds them, and one quest may have several desks. A desk
+account's isn't, or the address another host gives its author, one
+`@` with plain sides, as Receptors says it. So none takes every
+author's changes by leaving them out; and it may keep to the
+repositories in `in`, each `owner/name`, which it names at least one
+of where it says `in` at all, a null included. A login holds no `@`
+and an address always one, so a desk says no host: an author it names
+is GitHub's receptor's to say or the reviews receptor's, never
+either's. Authors and repositories are held blind to ASCII case, as
+their hosts hold them, and one quest may have several desks. A desk
 that is no set of fields, or one naming its quest by what is no
 quest's id, a reason said any way but as the word `review-asked`, no
-author, what is no login or no repository, a `by` or an `in` that is
+author, one that is no login and no address, what is no repository, a
+`by` or an `in` that is
 no list of names, a field no desk has, or any field twice, leaves
 every source silent as any table refused does, and so does a `desks`
 that is no list. The node's line is in its own words: it says which
 desk by its place in the list, counted from one, and nothing else the
 desk wrote but its quest, which it says of a desk refused for anything
 but these three: being no set of fields, saying a field twice, or
-naming its quest by what has no quest id's shape. So it never says a
-login written as an author; one written where the quest goes is said,
-since a login has a quest id's shape. A
+naming its quest by what has no quest id's shape. So it never says
+what was written as an author; a login written where the quest goes is
+said, since a login has a quest id's shape. A
 node from before desks takes no table that names them, so it leaves
 every source silent and says at its start that the table holds a
 field it doesn't know: a machine's node takes this before its table
@@ -14351,13 +14356,25 @@ login is refused, in words naming the change and how long it was and
 never saying it back, and so is the whole say, its record too: a receptor
 leaves a login of any other shape unsaid, as a bot's `name[bot]` or a
 managed account's `name_org`, and names the change alone. So refused
-is a login said by Slack's receptor, which reads no change's author,
-or by the reviews receptor, whose hosts name an author in shapes of
-their own, and one say naming a change twice and not by one author,
-with a login and with none counted, whose refusal names the change and
-no login. An item of Slack's or reviews' file holding `by`, or any
-holding a `by` that is no login, `null` counted, is unsound. A change
-said in a later say with no login keeps none.
+is an author said by Slack's receptor, which reads no change's author,
+and one say naming a change twice and not by one author, with an
+author and with none counted, whose refusal names the change and no
+author. An item of Slack's file holding `by`, or any holding a `by`
+its receptor may not say, `null` counted, is unsound. A change said in
+a later say with no author keeps none.
+
+The reviews receptor may say who wrote a change the same way, as
+`--item OWNER/NAME#N@ADDRESS`: the address its host's own answer gave
+as the change's author, as a mailbox's is written, kept as the item's
+`by` and proving as little as a login does. It is one `@` with
+letters, digits, `.`, `-`, `_` and `+` either side, a letter or digit
+at each end of both sides, 254 characters at most. What follows the
+change's first `@` and is no such address is refused as GitHub's
+receptor's author of another shape is, the whole say with it, so the
+receptor leaves unsaid an author its host names otherwise. A login
+holds no `@` and an address always one, so GitHub's receptor can say
+no address and this one no login: an author is one receptor's alone
+to say, and nothing that keeps an author need keep which said it.
 
 A node from before `by` reads a file holding one as unsound, so its
 feeding of GitHub's changes stands as it was until it is restarted as
@@ -14371,11 +14388,14 @@ the other order, the receptor ceasing to say logins before the node
 goes back: a `mycelium` from before `by` refuses a say holding a login
 whole, its record too, and reads a file still holding one as unsound
 until a say with none writes it again, each change then kept as new.
+The reviews receptor's addresses are laid in that order too: a node
+from before them refuses a say holding one whole and reads a reviews
+file holding one as unsound.
 
 The reviews receptor names a change as GitHub's does and under the
 same rule: an owner it names with `--owner`, a name and a positive
 number, and nothing else. An item of its has no field for a host or
-an address, and its owner and its name are letters, digits, `-`, `_`
+a place, and its owner and its name are letters, digits, `-`, `_`
 and `.` alone, so neither holds a scheme, a `/`, a `:` or an `@`. An
 owner may still be spelt as a host's name is, and it is an owner all
 the same. Where such a change opens is never the item's to say: it is
@@ -14496,9 +14516,11 @@ the cell to weigh, never an order. A feeding fades at ten minutes even
 when its receptor went off or its items can't be read.
 
 A change no live cell of this machine claims is a desk's where the
-sealed table names a desk for it: for its `reason`, with the login
-its receptor said wrote it among the desk's `by`, and its repository
-among the desk's `in` where the desk says `in`. A change whose
+sealed table names a desk for it: for its `reason`, with the author
+its receptor said wrote it among the desk's `by`, a login where
+GitHub's said it and an address where the reviews receptor did, and
+its repository among the desk's `in` where the desk says `in`. A
+change whose
 receptor said no author is no desk's, so Slack's are none, and a
 change no desk holds is fed to nobody. The desk's cells are fed as a
 claimant is: each session of this machine, running and not ended or
