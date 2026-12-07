@@ -698,6 +698,36 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
     }
 }
 
+// A pin of which lend is said where more than one can't be held: the
+// first, by its own place among them, whatever stands before it.
+#[tokio::test]
+async fn of_lends_that_cant_be_held_the_first_is_said_by_its_own_place() {
+    let neither = json!({"budget": "models", "requests_a_day": 3});
+    let good = json!({"prefix": "agents-", "budget": "models", "requests_a_day": 3});
+    let other = json!({"prefix": "wren-", "budget": "models", "requests_a_day": 3});
+    let both = json!({"prefix": "agents-", "name": "agents-b1", "budget": "models",
+                      "requests_a_day": 3});
+    let unread = |vms: serde_json::Value| lending_to(&vms).lender.looks_at("agents-b1").hand();
+    assert_eq!(
+        unread(json!([neither, good, both])),
+        Err(Unhanded::Unread(
+            "it isn't a lend: of its vms, entry 1 counting from 1 says neither a prefix nor a \
+             name, so it is for no machine"
+                .to_owned()
+        )),
+        "the first of two is said, not the last"
+    );
+    assert_eq!(
+        unread(json!([good, other, both, neither])),
+        Err(Unhanded::Unread(
+            "it isn't a lend: of its vms, entry 3 counting from 1 says a prefix and a name, \
+             where a lend says one of them"
+                .to_owned()
+        )),
+        "by its place among them all, the lends held before it counted"
+    );
+}
+
 // However many lends say one thing of a machine, each is counted.
 #[tokio::test]
 async fn three_lends_that_say_one_thing_of_a_machine_are_said_as_three() {
@@ -1149,8 +1179,8 @@ async fn a_lend_file_that_cant_be_read_lends_nothing() {
     let said = said_of("isn't taken: ");
     assert!(
         said.iter()
-            .any(|line| line.contains("isn't taken: it isn't a lend at line 1, column 2")),
-        "{said:?}"
+            .any(|line| line.ends_with("isn't taken: it isn't a lend at line 1, column 23")),
+        "the place is where the string that is no list ends: {said:?}"
     );
     assert!(
         said.iter().all(|line| !line.contains("sk-pasted")),

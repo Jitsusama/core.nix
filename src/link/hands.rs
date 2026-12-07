@@ -407,6 +407,11 @@ mod tests {
         }
         let (no_budget, most) = ("its lend here names no budget to hand it", NOTED_MOST);
         assert!(
+            lender.notes_anew("wren-5", no_budget)
+                && !lender.notes_anew("wren-0", "a lend isn't JSON"),
+            "a machine among the most, noted again, takes no other's place"
+        );
+        assert!(
             lender.notes_anew("wren-0", no_budget),
             "a machine noted has each new reason noted, which is then the latest"
         );
