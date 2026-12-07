@@ -32,6 +32,7 @@ use crate::sizes::Sizes;
 use crate::snapshots::Boot;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -626,15 +627,30 @@ fn command_device(path: &Path, names: &[&str], world: &World) -> Option<u64> {
 
 /// Why a command is held off by the keep on `kept`, a folder its own
 /// lies in or holds, and by `more` keeps besides: the keep to let go
-/// first for it to run. A person names a kept folder, so what would
-/// break a line of the log is said escaped.
+/// first for it to run. A person names a kept folder, and the log and
+/// the status say this to a terminal, so the name is said on one line
+/// that names that folder alone: a backslash doubled, and escaped each
+/// control, each mark that turns text about or breaks its line, and
+/// each byte that isn't UTF-8.
 pub fn held_by(kept: &Path, more: usize) -> String {
+    let turns = |character| {
+        matches!(
+            character,
+            '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+        )
+    };
     let mut name = String::new();
-    for character in kept.to_string_lossy().chars() {
-        if character.is_control() {
-            name.extend(character.escape_default());
-        } else {
-            name.push(character);
+    for chunk in kept.as_os_str().as_encoded_bytes().utf8_chunks() {
+        for character in chunk.valid().chars() {
+            if character == '\\' || character.is_control() || turns(character) {
+                name.extend(character.escape_default());
+            } else {
+                name.push(character);
+            }
+        }
+        for byte in chunk.invalid() {
+            // Writing to a String can't fail.
+            _ = write!(name, "\\x{byte:02x}");
         }
     }
     if more == 0 {

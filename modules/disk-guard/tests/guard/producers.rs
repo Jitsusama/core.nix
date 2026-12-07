@@ -599,3 +599,36 @@ fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
         "a command two keeps hold didn't say so on one line: {memory}"
     );
 }
+
+/// What holds a command off is told in the status for as long as it
+/// holds, and goes once the command is offered again: the log said it
+/// once, at the minute it was first held, and the status nothing, so a
+/// person asking days on why a command never ran had no word to read.
+#[test]
+fn the_status_says_why_a_command_wont_run_for_as_long_as_it_wont() {
+    let home = Home::new();
+    let storage = home.root.join("storage");
+    fs::create_dir_all(storage.join("overlay/layer")).unwrap();
+    let storage = storage.canonicalize().unwrap();
+    let (marker, config) = podman_noting(&home, &storage);
+    let state = home.root.join("state");
+    let kept = storage.join("overlay/layer");
+    let start = wall().floor();
+    keep(&state, &kept, "an image's layer", start).unwrap();
+    let mut guard = home.guard(config);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let why = held_by(&kept);
+    assert_eq!(
+        home.status()["unrun"],
+        serde_json::json!({ "podman": why, "podman:unused": why }),
+        "the status didn't say which keep holds podman's prunes"
+    );
+    guard.step(&after(start, 70.0), &CALM).unwrap();
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    guard.step(&after(start, 70.0 + 21_610.0), &CALM).unwrap();
+    assert_eq!(
+        (runs(&marker), &home.status()["unrun"]),
+        (2, &Value::Null),
+        "the prunes didn't run with the keep let go, or the status still says they won't"
+    );
+}
