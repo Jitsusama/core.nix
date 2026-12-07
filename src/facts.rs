@@ -1862,7 +1862,7 @@ mod tests {
     }
 
     #[test]
-    fn each_state_reads_back_as_it_was_said_and_one_that_is_no_word_is_refused() {
+    fn each_state_reads_back_as_it_was_said() {
         let said = |state: serde_json::Value| {
             let mut machine =
                 serde_json::to_value(measure("kestrel", &Sources::nowhere())).expect("it writes");
@@ -1880,12 +1880,6 @@ mod tests {
                 "as it is said"
             );
             assert_eq!(said(word.into()).ok(), Some(state), "as `{word}` reads");
-        }
-        for no_word in [serde_json::json!(1), serde_json::Value::Null] {
-            assert!(
-                said(no_word.clone()).is_err(),
-                "{no_word} is no state a machine says"
-            );
         }
     }
 
@@ -1924,8 +1918,8 @@ mod tests {
         assert_eq!(
             told,
             [
-                "a machine's state reads `resting`, which this build doesn't know, so it is \
-                 taken as out of reach"
+                "a machine's state was said as `resting`, which this build doesn't know and \
+                 reads as out of reach"
             ],
             "and said, once a word however many machines read so"
         );
@@ -1987,6 +1981,46 @@ mod tests {
         let told = lines_with(&shown);
         assert_eq!(told.len(), 1, "said once: {told:?}");
         assert!(!told[0].contains("xy"), "32 characters are shown: {told:?}");
+    }
+
+    // A later build may say a state that carries more than a word, and
+    // read strictly that costs a reader every machine in the answer,
+    // as an unknown word did.
+    #[test]
+    fn a_state_that_is_no_word_reads_as_out_of_reach_as_well() {
+        for (state, shown) in [
+            (serde_json::json!(1), "a number"),
+            (serde_json::Value::Null, "nothing"),
+            (serde_json::json!(true), "a yes or no"),
+            (serde_json::json!(["resting"]), "a list"),
+            (serde_json::json!({"resting": {"until": 5}}), "a map"),
+        ] {
+            let read = serde_json::from_value::<Machine>(in_state("kestrel", state))
+                .map(|machine| machine.state)
+                .map_err(|refused| refused.to_string());
+            assert_eq!(read, Ok(Readiness::Unreachable), "said as {shown}");
+            let told = lines_with(&format!("state was said as {shown},"));
+            assert_eq!(told.len(), 1, "and said in the log as {shown}: {told:?}");
+        }
+    }
+
+    // What is shown is another machine's word between this node's own:
+    // a backtick in it would close the quote, and a line end begin a
+    // line that reads as the node's.
+    #[test]
+    fn a_state_unknown_here_is_shown_with_only_plain_characters() {
+        let read =
+            serde_json::from_value::<Machine>(in_state("kestrel", "re_st-1`ing now\n".into()));
+        assert_eq!(
+            read.map(|machine| machine.state).ok(),
+            Some(Readiness::Unreachable)
+        );
+        let told = lines_with("re_st-1");
+        assert_eq!(told.len(), 1, "said once: {told:?}");
+        assert!(
+            told[0].contains("as `re_st-1?ing?now?`, "),
+            "a letter, digit, dash or underscore is shown, any other as `?`: {told:?}"
+        );
     }
 
     #[test]
