@@ -46,6 +46,12 @@ ends 0 "checks.x86_64-linux.merge-gate-holds" "naming its checks ends 0" --asks
 # A refusal it chose ends 1.
 ends 1 "Name the commit by its whole sha" "a commit not named whole ends 1" "${head:0:12}"
 ends 1 "isn't on main" "a head asked of as a landing ends 1" --after "${head}"
+ends 1 "both whole" "a passed tip not named whole ends 1" --remade "${head:0:12}" "${head}"
+ends 1 "and no commit" "the checks asked for with a commit ends 1" --asks "${head}"
+# A list left empty names nothing, and that ends 1 too.
+sed '/^after=(/,/^)/{/^  /d;}' "${gate}" > "${work}/emptied.sh"
+gate="${work}/emptied.sh" ends 1 "the gate names no check there" \
+  "a list with nothing in it ends 1" --asks --after
 unbuilt=$(commit unbuilt)
 ends 1 "nothing kept in" "a head no check passed at ends 1" "${unbuilt}"
 git checkout -q -b aside "${first}^{commit}"
