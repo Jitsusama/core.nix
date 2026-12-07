@@ -384,7 +384,7 @@ fn a_run_that_waits_for_anothers_evaluation_says_so_while_it_waits() {
             // two seconds allow for a loaded machine, and the case
             // fails rather than waits on where it never says so.
             waited_on = (0..400).any(|_| {
-                let awaited = crate::gating::awaited();
+                let awaited = crate::gating::awaited() && crate::gating::is_awaited(&path);
                 if !awaited {
                     thread::sleep(std::time::Duration::from_millis(5));
                 }
@@ -399,9 +399,19 @@ fn a_run_that_waits_for_anothers_evaluation_says_so_while_it_waits() {
         waited_on,
         "a run waited two seconds for a record this one evaluated and was never seen to"
     );
+    // A program another test starts meanwhile holds a copy of the
+    // marker's file until it runs, and the lock with it, so it's let go
+    // once that copy is, within a second.
+    let let_go = (0..200).any(|_| {
+        let awaited = crate::gating::is_awaited(&path);
+        if awaited {
+            thread::sleep(std::time::Duration::from_millis(5));
+        }
+        !awaited
+    });
     assert!(
-        !crate::gating::is_awaited(&path),
-        "the record was still seen awaited once the run that waited had it"
+        let_go,
+        "the record was still seen awaited a second after the run that waited had it"
     );
 }
 
