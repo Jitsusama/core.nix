@@ -179,6 +179,53 @@ fn a_share_after_an_unshare_keeps_that_the_quest_was_given_by_hand_since() {
     assert!(!since.exists(), "and taken back again, that goes too");
 }
 
+// The same council: a share that lifted a taking back said nothing
+// of it, one that narrows a gift as much as any; and a time that
+// couldn't be read refused every share for that machine, told to say
+// it again, which reads the same time again.
+#[test]
+fn a_share_says_where_it_lifts_a_taking_back_and_stands_where_its_time_cant_be_read() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let pair = home.join("s/mycelium/siblings/skiff").join(QUEST);
+    let to_skiff = || {
+        let (ran, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        String::from_utf8_lossy(&ran.stderr).into_owned()
+    };
+    let lifts = "that taking back holds against skiff's own seats no longer";
+    let unshare = format!("`mycelium unshare {QUEST} --from skiff`");
+
+    let said = to_skiff();
+    assert!(!said.contains(lifts), "never taken back: {said}");
+    let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
+    assert!(out.status.success(), "{line}");
+    let at = fs::read_to_string(pair.join("taken-back")).expect("when is kept");
+    let said = to_skiff();
+    assert!(
+        said.contains(lifts) && said.contains(&at) && said.contains(&unshare),
+        "it says the taking back it lifts, and what takes it back again: {said}"
+    );
+    assert_eq!(
+        fs::read_to_string(pair.join("given-since")).ok(),
+        Some(at),
+        "and keeps the time it answers"
+    );
+    let said = to_skiff();
+    assert!(
+        !said.contains(lifts),
+        "said where it lifts, not after: {said}"
+    );
+
+    fs::write(pair.join("taken-back"), "soon").expect("words that are no time");
+    let said = to_skiff();
+    assert!(
+        said.contains("can't be read") && said.contains(&format!("{unshare} writes that time")),
+        "the gift stands, and it says what writes the time anew: {said}"
+    );
+}
+
 // KP0L6A fa0993b6, 5 December: a share that says nothing of writing
 // leaves a quest given to write as it stands, so taking the writing back
 // is asked by name, and said in the answer and on stderr when it took

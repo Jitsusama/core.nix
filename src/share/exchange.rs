@@ -23943,6 +23943,104 @@ mod tests {
         );
     }
 
+    // Council 000088, 7 December 2026, on that change: what kept a
+    // person's gift by hand was an empty file, so one that outlived
+    // its gift stood under the next carry's gift as the person's
+    // word: a command stopped between the two going, a build before
+    // it taking the quest back, a quest's end that couldn't take it
+    // away. It holds the time it answers, and answers no other.
+    #[test]
+    fn what_was_kept_of_an_older_taking_back_lifts_none_under_a_carrys_gift() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        let pair = places.state.join("siblings/tern").join(QUEST);
+        let (time, since) = (pair.join(TAKEN_BACK), pair.join("given-since"));
+        let lifted = || places.given_by_hand_since("tern", QUEST);
+        places.take_back("tern", QUEST).expect("taken back");
+        let first = fs::read_to_string(&time).expect("a time kept");
+        places.give("tern", QUEST).expect("given again");
+        fs::write(&since, &first).expect("kept as given by hand");
+        assert!(lifted(), "a gift by hand kept against the time that stands");
+        // As a build before this one takes the quest back: the gift
+        // goes and a newer time is kept, and what it knew nothing of
+        // stays. A carry out then gives the quest to write.
+        fs::remove_file(places.state.join("given/tern").join(QUEST)).expect("the gift gone");
+        let later = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(1);
+        fs::write(&time, later.to_string()).expect("a newer time kept");
+        (places.give_to_write("tern", QUEST)).expect("given to write for a carry");
+        assert!(
+            !lifted(),
+            "what answers an older taking back lifts none: {first}"
+        );
+        let refused = places.take_for_a_seats_own_as_judged("tern", QUEST, Some(later));
+        assert!(
+            refused.is_err() && !places.takes_carry("tern", QUEST).expect("looked for"),
+            "so a seat's own makes no mark under it: {refused:?}"
+        );
+        // The empty file a build before this one kept answers none.
+        fs::write(&since, "").expect("as that build kept it");
+        assert!(!lifted(), "nor does one that holds no time");
+    }
+
+    // The same council: a seat's own refused as its mark was made was
+    // told its quest is judged anew when carried again, which mends
+    // nothing for it, and neither when the quest was taken back nor
+    // what gives it again.
+    #[test]
+    fn a_seats_own_refused_as_its_mark_is_made_is_told_when_and_what_gives_it_again() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        places.take_back("tern", QUEST).expect("taken back");
+        let kept = places.taken_back("tern", QUEST).expect("it reads");
+        let at = format!(
+            "taken back from tern here at {}",
+            kept.expect("a time kept")
+        );
+        let gives = format!("(mycelium share {QUEST} --to tern)");
+        // Judged against the time that stands, and judged before it.
+        for judged in [kept, None] {
+            let refused = places
+                .take_for_a_seats_own_as_judged("tern", QUEST, judged)
+                .expect_err("held against a seat's own");
+            let said = refused.to_string();
+            assert!(
+                said.contains(&at) && said.contains(&gives) && !said.contains("carried again"),
+                "it says when, and the command of a person's that gives it again: {said}"
+            );
+        }
+        let refused = places
+            .take_for_a_carry_as_judged("tern", QUEST, None)
+            .expect_err("a told carry judged before it");
+        assert!(
+            (refused.to_string()).ends_with("it is judged anew when it is carried again"),
+            "which a newer carry does mend: {refused}"
+        );
+    }
+
+    // The same council: a quest's end took the gift away first and
+    // dropped the error of what it took away after, so what lifts a
+    // taking back could stand with no gift and nothing said.
+    #[test]
+    fn a_quests_end_that_cant_take_away_what_lifts_a_taking_back_leaves_its_gift() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        let since = places.state.join("siblings/tern").join(QUEST);
+        let since = since.join("given-since");
+        places.take_back("tern", QUEST).expect("taken back");
+        places.give("tern", QUEST).expect("given again");
+        fs::create_dir_all(since.join("held")).expect("a folder no file's removal takes");
+        let (taken, left) = places.take_back_from_all(QUEST);
+        let why = "tern (that it was given by hand since it was taken back can't be taken away, ";
+        assert!(
+            taken.is_empty() && matches!(left.as_slice(), [one] if one.starts_with(why)),
+            "it is said as left, with why: {taken:?} {left:?}"
+        );
+        assert!(places.given("tern", QUEST), "and its gift stands, as said");
+    }
+
     // The same council: a time that couldn't be kept failed the taking
     // back with the system's bare word, though the quest was taken
     // back and an older carry could then bring it back unseen.

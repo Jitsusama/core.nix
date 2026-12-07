@@ -2596,6 +2596,70 @@ mod tests {
         );
     }
 
+    // Council 000086 and the desk's row on it, 7 December 2026: a
+    // carry out gives its quest to write whoever ordered it, so one to
+    // a room a person took the quest back from gave it again with no
+    // word that it had been taken back.
+    #[test]
+    fn a_carry_to_a_room_its_quest_was_taken_back_from_says_so() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("a record");
+        fs::write(places.record(quest).join("README.md"), "# Harbor\n").expect("a README");
+        fs::create_dir_all(places.scratch.join(quest).join("handover")).expect("a handover");
+        let tern = facts::Machine {
+            worker: true,
+            declared: Some(Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), tern];
+        let socket = dir.path().join("work.sock");
+        let mut hands = Through::new(socket, places.clone(), quest, Duration::from_secs(1)).asking(
+            Box::new(move |request| match request {
+                Request::Machines => Ok(Response::Machines(machines.clone())),
+                other => Err(format!("asked {other:?}")),
+            }),
+        );
+        let says = |before: usize| {
+            crate::lines::said()[before..]
+                .iter()
+                .any(|line| line.contains("was taken back from tern here at "))
+        };
+
+        let before = crate::lines::said().len();
+        hands.share(quest, "tern").expect("given");
+        assert!(
+            !says(before),
+            "never taken back, a carry says nothing of it"
+        );
+        places.take_back("tern", quest).expect("taken back by hand");
+        let at = places.taken_back("tern", quest).expect("it reads");
+        let before = crate::lines::said().len();
+        hands.share(quest, "tern").expect("given again, by a carry");
+        let said = format!(
+            "mycelium: {quest} was taken back from tern here at {}, and this carry gives \
+             tern it to write again; tern's own seats still start none of it here until a \
+             person shares it with tern by hand",
+            at.expect("a time kept")
+        );
+        assert!(
+            crate::lines::said()[before..].contains(&said),
+            "it says the quest was taken back, and that it lifts nothing: {said}"
+        );
+    }
+
     // #842's council: a carry whose quest couldn't be given to write said
     // the worker isn't served it, which it may be, and not where the
     // sessions, ended here by then, wait.
