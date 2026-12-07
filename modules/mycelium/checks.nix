@@ -6232,13 +6232,18 @@ onLinux {
   # each coming act the lock reaches, owed its move up into named, its
   # comment read again at main's lock then, since it may have changed on
   # its way. That move, or a lock taken from a letBeAt, waits until each
-  # lock main's could come to hold reaches the act. Which locks an open
-  # round could revert to is held by reading alone, as the build can't
-  # see the net. Each way of straying is shown to fail first, beside the
-  # list against itself, which must pass, the coming acts' selection over
-  # a stand-in, as the real list may be empty. That the real call reads
-  # the coming acts at the locked rev is held by reading, as a second lock
-  # can't be replayed.
+  # lock main's could come to hold reaches the act. One road needs no
+  # coming: an act named in the very change that moves the lock to the
+  # one that first brings it, as a lock cut by hand is. Its name and its
+  # lock land as one merge and a revert of that merge takes both back, so
+  # no lock main's could come to hold meets the name without the act; a
+  # lock-follows lock can't take that road, as it changes the lock alone.
+  # Which locks an open round could revert to is held by reading alone,
+  # as the build can't see the net. Each way of straying is shown to fail
+  # first, beside the list against itself, which must pass, the coming
+  # acts' selection over a stand-in, as the real list may be empty. That
+  # the real call reads the coming acts at the locked rev is held by
+  # reading, as a second lock can't be replayed.
   # The acts are listed with the realm and action every key line a
   # machine's system writes runs mycelium with, its --from and the machine
   # named dropped for --acts. Every such line, one for each machine linked,
@@ -6273,12 +6278,20 @@ onLinux {
         # Another machine asking to join, through this one, the session
         # held by an id on a third, by the words this machine's node says
         # join it. The third's name and the hold's id are the asker's only
-        # words that pick what runs, each refused unless shaped as what it
-        # names. It is served only to the machine that made this one: a
-        # machine nothing made refuses every such ask before its node is
-        # asked of any session, and a refusal is kept beside the node's
-        # record. Read at mycelium 2ecf2e1c, where it came in, and again
-        # at 067520f6, the lock it is named with.
+        # words, each refused unless shaped as what it names, and they
+        # only pick: the words that run are the node's own, built from the
+        # way its own link reaches the third, so a third no link of this
+        # node's reaches now, or a hold its node doesn't read there, is
+        # joined by no one. It is served only to the machine that made this
+        # one. The asker is the machine its key's line names with --from,
+        # and it is served where that name is the one this machine's node
+        # keeps as its maker, a record laid as the machine was made; one
+        # kept on the first word of an end that said it made this machine
+        # names no maker until a hand has checked it. A machine nothing
+        # made refuses every such ask before its node is asked of any
+        # session, and a refusal is kept beside the node's record. Read at
+        # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
+        # lock it is named with.
         "ask attach-on"
         "frame Hello"
         "frame Have"
@@ -6519,7 +6532,8 @@ onLinux {
         echo "  an act reached, never named: name it in coming on main, let be at each lock"
         echo "  main's could come to hold that doesn't reach it (its own, each lock-follows"
         echo "  could open and each an open net round could revert it to), and the lock"
-        echo "  that brings it follows; or in named, once each of those reaches it"
+        echo "  that brings it follows; or in named, once each of those reaches it,"
+        echo "  or in the same change as a lock cut by hand that first brings it"
         echo "  an act named, no longer reached: take it out of named in the same change as the"
         echo "  lock, or out of coming where mycelium no longer brings it; a coming act at a"
         echo "  lock an open net round reverted main's to: add that lock to its letBeAt"

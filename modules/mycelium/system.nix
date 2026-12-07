@@ -1,9 +1,12 @@
 # The other end of mycelium's links, on a machine's system: the link keys of
 # the machines that link to it, each pinned in its account's authorized keys
 # to `mycelium ssh --from NAME`, so a key runs only its machine's end of a
-# link or an attach of a session held here, as that machine, and never a
-# shell or any other command. A machine names each by realm and by the
-# linking machine's name, as its links know it:
+# link or an attach, as that machine, and never a shell or any other
+# command. An attach joins a session held here; for the machine that made
+# this one, and for no other, it may also join, through this machine, a
+# session held on another that this machine's node links to. A machine
+# names each by realm and by the linking machine's name, as its links know
+# it:
 #
 #   jitsusama.mycelium = {
 #     account = "someone";
@@ -25,7 +28,8 @@ let
   package = mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # Never opening with a hyphen, which mycelium would read as a flag.
   name = lib.types.strMatching "[a-z0-9][a-z0-9-]*";
-  # An attach joins a session held here, so the key may have a terminal.
+  # An attach joins a session, held here or reached through here, so the
+  # key may have a terminal.
   pinned =
     realm: machine: key:
     ''restrict,pty,command="${lib.getExe package} --realm ${realm} ssh --from ${machine}" ${key}'';
@@ -54,7 +58,10 @@ in
       description = ''
         The link key of each machine that links to this one, by realm and
         by that machine's name, each pinned to its end of a link or an
-        attach in that realm, as that machine.
+        attach in that realm, as that machine. An attach joins a session
+        held here; the key of the machine that made this one may also join,
+        through this machine, a session held on another that this machine's
+        node links to.
       '';
     };
   };
