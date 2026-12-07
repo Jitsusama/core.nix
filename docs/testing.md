@@ -473,7 +473,8 @@ written to its hold as it is heard is owed to the hold: one heard while
 another write of the hold is under way or as the net leaves, one whose own
 write fails, and one git can't yet place against where the test last
 failed, whether it is heard in the test's run before a round's others,
-among them, or by the quick look. It is kept in
+by the quick look, or among a round's other tests, where it is written or
+owed once they have all ended and not before. It is kept in
 `~/.local/state/net/unwritten.json`, so a net replaced meanwhile still owes
 it, and is written at the hold's next write. While git can't say whether a
 failure owed comes before where the test last failed, it stays owed and holds
