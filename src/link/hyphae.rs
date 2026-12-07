@@ -57,7 +57,7 @@ use crate::client::Client;
 use crate::forage;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
-use crate::share::ledger::{Ledger, is_quest};
+use crate::share::ledger::{Ledger, Ledgers, is_quest};
 use crate::wire::{AskedBy, Document, Kept, Reply, Request, Response};
 
 /// How many quests a link answers at once. A turn is held from the ask
@@ -564,17 +564,29 @@ pub(super) fn reaches_beside(places: &Places, other: &str, quest: &str) -> Resul
     {
         return Err(Unreached::ByMarks);
     }
-    let ledgers = places.ledgers();
-    if ledgers.unshared(quest) || !ledgers.shares(quest) {
-        return Err(Unreached::ByMarks);
-    }
-    match ledgers.look(quest) {
-        Ok(ledger) if !ledger.above => Ok(()),
-        Ok(_) => Err(Unreached::ByMarks),
+    match shared_in_its_own_right(&places.ledgers(), quest) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(Unreached::ByMarks),
         Err(error) => Err(Unreached::Unread(format!(
             "{quest}'s ledger can't be read: {error}"
         ))),
     }
+}
+
+/// Whether this machine shares `quest` still in its own right: it
+/// keeps a ledger of it that no person's stop stands beside, and not
+/// one kept only as the quest above another, for its README. What a
+/// room answers a room beside for goes by it ([`reaches_beside`]),
+/// and so does a seat of the quest it starts for one.
+///
+/// # Errors
+///
+/// When the quest's ledger can't be read.
+pub(super) fn shared_in_its_own_right(ledgers: &Ledgers, quest: &str) -> std::io::Result<bool> {
+    if ledgers.unshared(quest) || !ledgers.shares(quest) {
+        return Ok(false);
+    }
+    Ok(!ledgers.look(quest)?.above)
 }
 
 /// Why an end is answered nothing of a quest before any node is asked.

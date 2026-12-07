@@ -4434,6 +4434,36 @@ impl Handover {
     }
 }
 
+/// Why an arrival a room beside asked starts nothing here.
+#[derive(Debug)]
+struct Unlet {
+    /// What the asking room is told.
+    told: String,
+    /// What this machine's log keeps besides: what this machine holds
+    /// of the quest, or couldn't read. The asking room isn't told it,
+    /// so its answer reads the same whatever is held here, as what
+    /// a room beside is answered of a quest does
+    /// ([`hyphae::reaches_beside`]).
+    kept: Option<String>,
+}
+
+impl From<String> for Unlet {
+    fn from(told: String) -> Self {
+        Self { told, kept: None }
+    }
+}
+
+/// Why a seat's own arrival isn't let.
+#[derive(Debug)]
+enum Unseated {
+    /// By what the arrival says of itself, which its asker said and
+    /// so may be told.
+    Said(String),
+    /// By what this machine keeps or couldn't read, which goes to its
+    /// log alone.
+    Kept(String),
+}
+
 /// Keeps what still waits where the link's run is dropped before it
 /// could leave: a node ends a link itself so, as when its machine's
 /// line leaves the links file, and the link, dropped where it stood,
@@ -8519,7 +8549,8 @@ impl<S: Store> End<S> {
     fn answer_arrival(&self, ask: u64, start: Start) {
         let (room, here) = (&self.other, &self.here);
         let let_by = if self.hears_a_proven_sibling() {
-            crate::carry::sibling_arrival(&start, room, here).and_then(|asked| {
+            let asked = crate::carry::sibling_arrival(&start, room, here).map_err(Unlet::from);
+            asked.and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
                 let shares = self.exchange.as_ref().map(Exchange::places);
@@ -8542,11 +8573,18 @@ impl<S: Store> End<S> {
                          made this machine"
                     ),
                     Err(untold) if self.said.seats => {
-                        let seats = self.let_as_a_seats_own(places, &start, &asked);
-                        let word = seats.map_err(|why| format!("{untold}, and {why}"))?;
-                        format!("{word}; {untold}")
+                        match self.let_as_a_seats_own(places, &start, &asked) {
+                            Ok(word) => format!("{word}; {untold}"),
+                            Err(Unseated::Said(why)) => {
+                                return Err(format!("{untold}, and {why}").into());
+                            }
+                            Err(Unseated::Kept(why)) => {
+                                let kept = Some(why);
+                                return Err(Unlet { told: untold, kept });
+                            }
+                        }
                     }
-                    Err(untold) => return Err(untold),
+                    Err(untold) => return Err(untold.into()),
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
                 let marked = places.take_for_a_carry(room, quest);
@@ -8559,18 +8597,19 @@ impl<S: Store> End<S> {
                 Ok(format!("the arrival of {session} in {quest}, {word}"))
             })
         } else {
-            Err(format!(
+            Err(Unlet::from(format!(
                 "nothing proved it is {room}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
-            ))
+            )))
         };
         match let_by {
             Ok(arrival) => {
                 said!("carry: let {room}, a sibling room, ask {arrival}");
                 self.hand_on(ask, start);
             }
-            Err(why) => {
-                said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
+            Err(Unlet { told: why, kept }) => {
+                let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
+                said!("carry: refused an arrival {room}, a sibling room, asked: {why}{besides}");
                 // Only to an end that reads the words: nothing was
                 // handed to this machine's node, so nothing started.
                 let opens = if self.said.seats {
@@ -8630,39 +8669,44 @@ impl<S: Store> End<S> {
     /// the quest itself, as a sibling's read of one holds it to
     /// ([`hyphae::reaches_beside`]): that word is kept for a quest
     /// this machine only reaches too, holding none of it, and one a
-    /// person stopped here starts no seat either. Why the record
-    /// couldn't be read goes to the log alone.
+    /// person stopped here, one kept only as the quest above another
+    /// or one whose ledger can't be read starts no seat either.
+    ///
+    /// What the arrival says too little of is told its asker
+    /// ([`Unseated::Said`]). What this machine keeps, or couldn't
+    /// read, goes to its log alone ([`Unseated::Kept`]): told, it
+    /// would say to a room beside which quests this machine holds
+    /// and which its maker gave that room.
     fn let_as_a_seats_own(
         &self,
         places: &Places,
         start: &Start,
         asked: &crate::carry::SiblingArrival<'_>,
-    ) -> Result<String, String> {
+    ) -> Result<String, Unseated> {
         let (room, here) = (&self.other, &self.here);
-        let cell = crate::carry::seats_own_arrival(start, asked)?;
+        let cell = crate::carry::seats_own_arrival(start, asked).map_err(Unseated::Said)?;
         let quest = asked.arrives.quest;
-        let ledgers = places.ledgers();
-        match places.sibling_given(room, quest) {
-            Ok(true) if ledgers.unshared(quest) || !ledgers.shares(quest) => Err(format!(
-                "{here} shares none of {quest} itself, so it starts no seat of it"
-            )),
-            Ok(true) => Ok(format!(
-                "its seat's own, which it says {cell} ordered, on the word of the machine \
-                 that made this one that {room} was given that quest"
-            )),
-            Ok(false) => Err(format!(
+        let given = places.sibling_given(room, quest).map_err(|error| {
+            Unseated::Kept(format!(
+                "what the machine that made {here} said {room} was given can't be read: {error}"
+            ))
+        })?;
+        if !given {
+            return Err(Unseated::Kept(format!(
                 "{here} keeps no word of the machine that made it that {room} was given {quest}"
-            )),
-            Err(error) => {
-                said!(
-                    "carry: what the machine that made {here} said {room} was given can't \
-                     be read: {error}"
-                );
-                Err(format!(
-                    "{here} can't read what the machine that made it said {room} was given"
-                ))
-            }
+            )));
         }
+        let shared = hyphae::shared_in_its_own_right(&places.ledgers(), quest)
+            .map_err(|error| Unseated::Kept(format!("{quest}'s ledger can't be read: {error}")))?;
+        if !shared {
+            return Err(Unseated::Kept(format!(
+                "{here} shares none of {quest} itself, so it starts no seat of it"
+            )));
+        }
+        Ok(format!(
+            "its seat's own, which it says {cell} ordered, on the word of the machine that \
+             made this one that {room} was given that quest"
+        ))
     }
 
     /// Answers the one start a worker may ask, a gate or a lend this
