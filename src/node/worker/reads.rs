@@ -75,14 +75,18 @@ pub(super) enum Wire {
 }
 
 impl Wire {
-    /// What it reads, for the node's log.
-    const fn reads(&self) -> &'static str {
+    /// What it reads, for the line the node's log says of a
+    /// connection that opens with it; none for how a take went,
+    /// which is said by a line of its own that names the room
+    /// ([`stood_in_turn`]), so such a connection says no line that
+    /// names none beside it.
+    const fn reads(&self) -> Option<&'static str> {
         match self {
-            Self::Sessions => "the realm's sessions",
-            Self::Machines => "the realm's machines",
-            Self::Builders => "the realm's builders",
-            Self::Place(_) => "where work would go",
-            Self::Stood { .. } => "how a room's take went",
+            Self::Sessions => Some("the realm's sessions"),
+            Self::Machines => Some("the realm's machines"),
+            Self::Builders => Some("the realm's builders"),
+            Self::Place(_) => Some("where work would go"),
+            Self::Stood { .. } => None,
         }
     }
 }
@@ -411,14 +415,20 @@ async fn in_turn<S: Store>(
 /// own machine is read from what it kept, in a turn of [`TURNS`] as
 /// the sessions are, so it waits on no other room. One no link
 /// reaches now is refused at once, in the words the node's own
-/// socket has for it, and waits on nothing: its name is the seat's
-/// own choosing, so it is kept nowhere and said in no log. Another
-/// is asked over its link in that room's own turn ([`place`]), and
+/// socket has for it, plain and cut as they are there
+/// ([`crate::node::stood::plain`]), and waits on nothing: its name
+/// is the seat's own choosing, so it is kept nowhere, and the log
+/// says that its hold asked of such a machine and never which.
+/// Another is asked over its link in that room's own turn
+/// ([`place`]), or refused where four are in hand, which the log
+/// says by its hold and that room; and
 /// only for a reader still there in the hold `reads` names, still
 /// reading the realm once the turn is had: one that sent a line more
 /// and hung up, or whose session said strict as it waited, has no
 /// link asked for it. The log says which hold reads how which room's
-/// take went, a name a link here holds, and nothing it is answered.
+/// take went, a name a link here holds, and nothing it is answered;
+/// each of its lines is said once a minute while [`told`] remembers
+/// it.
 /// It changes nothing here or there, and the node passes on another
 /// machine's answer whole or not at all, so a session reads no word
 /// of it the node's own socket wouldn't say.
@@ -436,13 +446,22 @@ async fn stood_in_turn<S: Store>(
         let _turn = turn(&TURNS, lines, writing, next).await?;
         return Some(as_line(&Answer::from(node.stood(machine).await)));
     }
-    if !node.asks.reached().iter().any(|reached| reached == machine) {
-        let unreached = Reply::Err(format!("no link reaches {machine} now"));
-        return Some(as_line(&unreached));
+    if node.asks.there(machine).is_none() {
+        told(format!(
+            "the worker's session in {held} asks how a take went of a machine no link reaches"
+        ));
+        let unreached = crate::node::stood::plain(&format!("no link reaches {machine} now"));
+        return Some(as_line(&Reply::Err(unreached)));
     }
     let place = match place(machine) {
         Ok(place) => place,
-        Err(why) => return Some(as_line(&Reply::Err(why))),
+        Err(why) => {
+            told(format!(
+                "the worker's session in {held} is refused how {machine}'s take went, \
+                 {STOOD_IN_HAND} asks of it being in hand"
+            ));
+            return Some(as_line(&Reply::Err(why)));
+        }
     };
     told(named);
     let _turn = turn(&place, lines, writing, next).await?;
@@ -515,11 +534,10 @@ pub(super) async fn keep<S: Store>(
     // placements' log tells its monitor of.
     node.placements = None;
     // Which hold reads and what it first read, once for the connection,
-    // never a line for each ask.
-    told(format!(
-        "the worker's session in {held} reads {}",
-        read.reads()
-    ));
+    // never a line for each ask; an ask of a take has its own line.
+    if let Some(reads) = read.reads() {
+        told(format!("the worker's session in {held} reads {reads}"));
+    }
     node.vouched = Some(Arc::new(Vouched {
         by: By::Agent(kind),
         charged: None,

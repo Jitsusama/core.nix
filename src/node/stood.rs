@@ -15,8 +15,10 @@ const REFUSAL_MOST: usize = 600;
 /// reader's terminal, ends its line or turns the way the line reads,
 /// and what is past [`REFUSAL_MOST`] characters is left off, saying
 /// so. What a room answers is held to a shape, and why it answered
-/// nothing is that room's choosing as much.
-fn plain(why: &str) -> String {
+/// nothing is that room's choosing as much. The worker socket says
+/// its refusal of a machine no link reaches through this too, whose
+/// name is the choosing of the seat that asked.
+pub(super) fn plain(why: &str) -> String {
     let spaced = |said: char| {
         if crate::declared::escaped(said) {
             ' '

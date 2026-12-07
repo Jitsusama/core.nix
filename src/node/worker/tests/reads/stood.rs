@@ -745,8 +745,11 @@ async fn the_log_says_which_hold_read_how_which_rooms_take_went_and_nothing_it_h
     assert_eq!(unreached, json!({"Err": "no link reaches bittern now"}));
     assert_eq!(reached, went("phalarope"), "what phalarope said");
     let said = crate::lines::said();
+    // Of a room's take: that this hold asked of a machine no link
+    // reaches is a line every test here that asks of one may say,
+    // and is held where another hold says it (`refused.rs`).
     let of_takes: Vec<&String> = (said.iter())
-        .filter(|line| line.contains("take went"))
+        .filter(|line| line.contains("'s take went"))
         .collect();
     assert_eq!(
         of_takes,
