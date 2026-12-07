@@ -367,9 +367,10 @@ impl State {
     }
 
     /// Each failure of a held test not yet written to its hold
-    /// (`Settler::owe`). One an earlier build kept with no time is owed
-    /// from now. A list that doesn't read is said, since nothing of it
-    /// is then written.
+    /// (`Settler::owe`). A list that doesn't read is said, since nothing
+    /// of it is then written. So is each entry that doesn't, by what it
+    /// holds, and the file is written again without them: left there,
+    /// they were said by every build that owed nothing else.
     pub fn unwritten(&self) -> Vec<Owed> {
         let unread = |why: &str| {
             self.say(&format!(
@@ -386,22 +387,24 @@ impl State {
         let Ok(Value::Array(kept)) = serde_json::from_str(&text) else {
             return unread("it is no list");
         };
-        let read: Vec<Owed> = kept
+        let read: Vec<Owed> = kept.iter().filter_map(owed_in).collect();
+        let unread: Vec<String> = kept
             .iter()
-            .filter_map(|owed| {
-                Some(Owed {
-                    test: owed["test"].as_str()?.to_owned(),
-                    head: owed["head"].as_str()?.to_owned(),
-                    at: owed["at"].as_u64().unwrap_or_else(now),
-                })
-            })
+            .filter(|entry| owed_in(entry).is_none())
+            .map(|entry| entry.to_string().chars().take(200).collect())
             .collect();
-        if read.len() < kept.len() {
+        if !unread.is_empty() {
             self.say(&format!(
                 "entries of what was owed the holds don't read: {}, and nothing of them is \
-                 written",
-                kept.len() - read.len()
+                 written: {}",
+                unread.len(),
+                unread.join("; ")
             ));
+            if let Err(why) = self.set_unwritten(&read) {
+                self.say(&format!(
+                    "the entries that don't read stay in what was owed the holds: {why}"
+                ));
+            }
         }
         read
     }
@@ -794,6 +797,18 @@ pub struct Aged {
 /// A commit's first twelve characters, as names and logs give it.
 pub fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
+}
+
+/// The failure owed that `entry` of the kept list says, where it reads
+/// as one. One kept with no time, as an earlier build's, or with a time
+/// still to come, is owed from now: the day it may stay owed is counted
+/// from it, and one in the future never came of age.
+fn owed_in(entry: &Value) -> Option<Owed> {
+    Some(Owed {
+        test: entry["test"].as_str()?.to_owned(),
+        head: entry["head"].as_str()?.to_owned(),
+        at: entry["at"].as_u64().map_or_else(now, |at| at.min(now())),
+    })
 }
 
 /// A failure of a held test owed to its hold: the `test`, the `head` it
