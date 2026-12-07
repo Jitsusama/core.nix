@@ -8113,6 +8113,57 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_run_owed_at_mains_newest_head_isnt_run_again_at_the_next_as_a_settle_writes() {
+        // Let go as soon as its failure was owed, the run's job no
+        // longer stood in the way of the next head's: while a settle
+        // wrote, each head of main that built the test otherwise ran it
+        // again, two VM runs a head, to hear what the one before said.
+        let (state, world) = held_since_m("forward-owed-next-head");
+        let world = Stand {
+            merges: names("m k n"),
+            ..world
+        }
+        .exits("k", "vm-a", &[1, 1])
+        .exits("n", "vm-a", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        let run_at = |newest: &str| Job::Forward {
+            head: "m".into(),
+            newest: newest.into(),
+            test: "vm-a".into(),
+        };
+        let (handed, heard) = std::sync::mpsc::channel();
+        // Once the failure at k is owed the run at n is handed, and only
+        // then does the settle let the write go.
+        let next = || {
+            if owed(&state).is_empty() {
+                return false;
+            }
+            settler.hand(run_at("n"));
+            handed.send(()).unwrap();
+            true
+        };
+        while_a_settle_writes_until(&settler, &next, || {
+            settler.hand(run_at("k"));
+            std::thread::scope(|scope| {
+                settler.start(scope);
+                heard.recv_timeout(Duration::from_secs(10)).unwrap();
+                settler.close();
+            });
+        });
+        let at_n = world
+            .built()
+            .iter()
+            .filter(|(commit, _)| commit == "n")
+            .count();
+        assert_eq!(
+            (at_n, state.hold().map(|hold| hold["fails_at"].clone())),
+            (0, Some(json!("k"))),
+            "a held test owed at k ran again at n while the settle wrote: {}",
+            said(&state)
+        );
+    }
+
     /// A hold on vm-a whose test first failed at `m`, a main of `m k n`
     /// where it fails at `n` and passes at `k`, and a round at `n` that
     /// found the hold's write taken, so left that failure unwritten.
