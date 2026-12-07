@@ -57,6 +57,7 @@ use crate::store::Store;
 use crate::wire::{AskedBy, Document, Hypha, Kept, Open, Reply, Response, View};
 use crate::{daemon, forage};
 
+pub(super) mod cells;
 mod open;
 
 #[cfg(test)]
@@ -145,6 +146,21 @@ impl Documents {
             patience: TURN_WAIT,
             said: Mutex::default(),
             named: Mutex::default(),
+        }
+    }
+
+    /// A turn among the reads this node makes at once
+    /// ([`READING_AT_ONCE`]), for a look that reads no document but
+    /// costs as a read does, held until it is dropped.
+    ///
+    /// # Errors
+    ///
+    /// When no turn came within the wait.
+    async fn turn(&self) -> Result<tokio::sync::OwnedSemaphorePermit, String> {
+        let turn = Arc::clone(&self.reading).acquire_owned();
+        match tokio::time::timeout(self.patience, turn).await {
+            Ok(Ok(turn)) => Ok(turn),
+            _ => Err(BUSY.to_owned()),
         }
     }
 
@@ -925,6 +941,12 @@ impl<S: Store> Shared<S> {
                 machine: cut(&machine),
                 by: cut(&by),
             });
+        // A cell's view is of no quest, and the store isn't read for
+        // it.
+        if let Some(view @ (View::Cell | View::Cells)) = name.as_deref().and_then(View::named) {
+            let who = (asker.as_str(), named.as_ref());
+            return self.cells_asked(who, view, &quest).await;
+        }
         let holding = quest.clone();
         Arc::clone(&self.documents)
             .asked_for_one((asker, named), quest, name)

@@ -147,6 +147,18 @@ pub(super) struct One {
     from: Option<String>,
 }
 
+impl One {
+    /// A view that is of no quest, so beside no record: `document` as
+    /// `from` answered it, or as this node did where that is none.
+    const fn viewed(document: Option<Document>, from: Option<String>) -> Self {
+        Self {
+            record: Value::Null,
+            document,
+            from,
+        }
+    }
+}
+
 /// What a read of the quests names: nothing, for the index from its
 /// first; `after`, for the index from after that id; `quest`, for that
 /// quest's record; `quest` and `document`, for that document of it.
@@ -261,7 +273,10 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
     if let Some((view, of)) = asking.viewed() {
         return match view {
             View::Open => viewed(shared, &session_in(&held), of).await,
-            View::Cell | View::Cells => Err("this node says no view of a cell".to_owned()),
+            View::Cell | View::Cells => {
+                let read = shared.cells_read(&session_in(&held), view, of).await;
+                read.map(|(document, from)| Said::Hypha(One::viewed(document, from)))
+            }
         };
     }
     let Asking {

@@ -85,7 +85,7 @@ pub(super) fn holders(sessions: &[&Session], more: bool) -> (Vec<Holder>, bool) 
 /// something shaped like a token, as it was written or as it reads on
 /// one line: a mark that turns the line, which one line leaves out,
 /// could stand inside a token and hide its shape until it is said.
-fn plain(text: &str) -> Option<String> {
+pub(super) fn plain(text: &str) -> Option<String> {
     let line = forage::one_line(text);
     let shaped = shape_of(text).is_some() || shape_of(&line).is_some();
     (!shaped).then(|| line.trim().to_owned())
@@ -93,7 +93,7 @@ fn plain(text: &str) -> Option<String> {
 
 /// `line`, which is [`plain`], cut to `most` letters, and whether it
 /// was cut.
-fn cut(line: &str, most: usize) -> (String, bool) {
+pub(super) fn cut(line: &str, most: usize) -> (String, bool) {
     let said: String = line.chars().take(most).collect();
     let cut = said.len() < line.len();
     (said, cut)

@@ -26,7 +26,7 @@ use crate::placement::Need;
 use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
-use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started};
+use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started, View};
 
 /// How long a run, a lend or a steer asked of another machine has to be
 /// answered.
@@ -587,12 +587,22 @@ impl Asks {
         Ok(match self.send(machine, asked, Some(within)).await? {
             Ok(Response::Hypha(answer)) => {
                 let named = answer.record.get("id").and_then(|id| id.as_str());
-                if named != Some(quest) || document.is_some() != answer.document.is_some() {
-                    Err(format!(
+                // A cell's view is of no quest, so it is its own
+                // answer only beside no record.
+                let of_cells = match document.and_then(View::named) {
+                    Some(view @ (View::Cell | View::Cells)) => Some(view.answers(&answer)),
+                    Some(View::Open) | None => None,
+                };
+                let asked = named == Some(quest) && document.is_some() == answer.document.is_some();
+                match of_cells {
+                    Some(true) => Ok(Response::Hypha(answer)),
+                    Some(false) => Err(format!(
+                        "{machine} answered no view of a cell that this machine's link reads"
+                    )),
+                    None if asked => Ok(Response::Hypha(answer)),
+                    None => Err(format!(
                         "{machine} answered another quest or document than was asked"
-                    ))
-                } else {
-                    Ok(Response::Hypha(answer))
+                    )),
                 }
             }
             Ok(_) => Err(format!(

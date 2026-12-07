@@ -1,7 +1,7 @@
 # A Quest Asked Over a Link: What Crosses, and Its Tests
 
 `crosses.rs` holds what a link lets cross of its node's answer: only
-a view for a view's word, nothing of a kind this build doesn't know,
+a view's own answer for that view's word, nothing of a kind this build doesn't know,
 and no line longer than a link writes.
 
 `tests.rs` holds the tests of `../hyphae.rs`, its `tests` module, kept
