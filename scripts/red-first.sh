@@ -28,14 +28,27 @@
 # A test that pins what already held passes on main's code by its
 # nature, and is wanted: it goes in a `test` commit of its own whose
 # subject says it pins (`test(scope): pin that ...`). The tests such a
-# commit adds are left out, named and counted, where the commit touches
-# tests alone: files under a `tests` folder or named `tests.rs`, and in
-# any other Rust file only lines under its `#[cfg(test)]` `mod tests`.
-# One that touches more could carry the change that makes its pin pass,
-# so its tests are judged as any are, the check saying which file kept
-# them in; and a name another commit adds too is judged, since results
-# are read by a test's last part. Until 7 December 2026 a pin failed the
-# check beside the red test it came with.
+# commit adds are pins where the commit touches tests alone: files under
+# a `tests` folder or named `tests.rs`, and in any other Rust file only
+# lines under its `#[cfg(test)]` `mod tests`, from the line after the
+# one it opens on to the one before the `}` it closes on, or the whole
+# of a tests module the commit gives a file that had none. One that
+# touches more could carry the change that makes its pin pass, so its
+# tests are judged as any are, the check saying which file kept them
+# in. So is a name another commit adds too, since results are read by a
+# test's last part, and a pin whose words at HEAD aren't as its commit
+# left them, since a later commit could rewrite one to pass.
+#
+# A pin is run on main's code with the rest and must pass there: it is
+# said as `pin:` and counted apart. One that fails there held nothing
+# and fails the check (exit 1); one ignored or never named can't be
+# judged (exit 2). Until 7 December 2026 a pin failed the check beside
+# the red test it came with, and until the change after that one a pin
+# was left out on its commit's word and never run. The last line of a
+# run that ends 0 says both counts.
+#
+# It reads the repository from its top, wherever it is asked from: git
+# reads a path given it as from the folder it is run in.
 #
 # RED_FIRST_CARGO names the cargo to run, for this script's own tests.
 set -euo pipefail
@@ -44,6 +57,8 @@ usage="red-first.sh BASE HEAD"
 base=$(git rev-parse --verify "${1:?Name the base: ${usage}}^{commit}")
 head=$(git rev-parse --verify "${2:?Name the head: ${usage}}^{commit}")
 cargo=${RED_FIRST_CARGO:-cargo}
+top=$(git rev-parse --show-toplevel)
+cd "${top}"
 
 if ! git merge-base --is-ancestor "${base}" "${head}"; then
   echo "Can't judge: BASE isn't an ancestor of HEAD, so the diff and the commits to revert disagree; rebase HEAD onto BASE."
@@ -85,24 +100,59 @@ if [[ -z ${names} ]]; then
   exit 0
 fi
 
-# The line a file's own tests module opens on, as commit `$1` holds file
-# `$2`: its `#[cfg(test)]` over `mod tests {`, or nothing.
-tests_from() {
+# The lines a file's own tests module opens and closes on, as commit
+# `$1` holds file `$2`: its `#[cfg(test)]` over `mod tests {`, and the
+# first `}` at the margin after it. Nothing where it has no such module
+# or the file can't be read.
+tests_of() {
   git show "$1:$2" 2> /dev/null | awk '
+    opens && /^\}$/ { print opens, NR; opens = 0; said = 1 }
+    said || opens { next }
     /^#\[cfg\(test\)\]$/ { at = NR; next }
-    at && /^(pub(\([a-z]+\))? )?mod tests \{/ { print at; exit }
+    at && /^(pub(\([a-z]+\))? )?mod tests \{/ { opens = at; next }
     { at = 0 }
+  ' || true
+}
+
+# The test `$3` as commit `$1` holds it in file `$2`: its test attribute
+# through the line its function closes on, or nothing.
+words_of() {
+  git show "$1:$2" 2> /dev/null | awk -v name="$3" '
+    said { next }
+    taking {
+      print
+      if (substr($0, 1, length(margin) + 1) == margin "}") said = 1
+      next
+    }
+    /^[[:space:]]*#\[(tokio::)?test([](]|$)/ { held = $0; holding = 1; next }
+    holding && /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+      holding = 0
+      line = $0
+      sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
+      sub(/[^A-Za-z0-9_].*$/, "", line)
+      if (line != name) next
+      print held
+      print
+      if ($0 ~ /\}[[:space:]]*$/) { said = 1; next }
+      margin = $0
+      sub(/[^[:space:]].*$/, "", margin)
+      taking = 1
+      next
+    }
+    holding { held = held "\n" $0 }
   ' || true
 }
 
 # The first file commit `$1` touches other than as a test's alone, or
 # nothing: any file under a `tests` folder or a Rust file named
-# `tests.rs` is a test's, and so is a Rust file's change wholly under
-# its tests module, before the commit and after it.
+# `tests.rs` is a test's, and so is a Rust file's change wholly inside
+# its tests module, before the commit and after it, or wholly the tests
+# module the commit gives a file that had none. A file changed in no
+# line it can read, as in its mode alone, is no test's alone.
 not_tests_alone() {
   local sha=$1 file before after hunks outside
   local touched
-  touched=$(git diff --no-renames --name-only "${sha}^" "${sha}")
+  touched=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}")
   while read -r file; do
     [[ -n ${file} ]] || continue
     case ${file} in
@@ -114,24 +164,46 @@ not_tests_alone() {
         return
         ;;
     esac
-    before=$(tests_from "${sha}^" "${file}")
-    after=$(tests_from "${sha}" "${file}")
-    if [[ -z ${before} || -z ${after} ]]; then
+    before=$(tests_of "${sha}^" "${file}")
+    after=$(tests_of "${sha}" "${file}")
+    hunks=$(git diff --no-color --no-renames --unified=0 "${sha}^" "${sha}" \
+      -- ":(top,literal)${file}")
+    if [[ -z ${after} ]] || ! grep -q '^@@ ' <<< "${hunks}"; then
       echo "${file}"
       return
     fi
-    hunks=$(git diff --no-color --no-renames --unified=0 "${sha}^" "${sha}" -- "${file}")
     outside=$(awk -v before="${before}" -v after="${after}" '
-      # A side of no lines names the line it comes after, which may be
-      # the one the module opens on; a side of some names its first.
-      function under(side, opens,    at, none) {
-        none = side ~ /,0$/
+      # A side of no lines names the line it comes after; a side of
+      # some names its first and how many. Inside is after the line the
+      # module opens on, the one under its `#[cfg(test)]`, and before
+      # the one it closes on.
+      function inside(side, bounds,    at, lines, bound) {
+        split(bounds, bound, " ")
         at = side
         sub(/^[-+]/, "", at)
+        lines = at ~ /,/ ? at : at ",1"
         sub(/,.*/, "", at)
-        return none ? at + 0 >= opens + 1 : at + 0 > opens + 1
+        sub(/.*,/, "", lines)
+        if (lines + 0 == 0) return at + 0 >= bound[1] + 1 && at + 0 < bound[2]
+        return at + 0 > bound[1] + 1 && at + lines - 1 < bound[2]
       }
-      /^@@ / && !(under($2, before) && under($3, after)) { print "outside"; exit }
+      # A file that had no tests module: lines added alone, each of
+      # them the new module'"'"'s, its `#[cfg(test)]` to its close.
+      function its_module(old, new, bounds,    at, lines, bound) {
+        split(bounds, bound, " ")
+        if (old !~ /,0$/) return 0
+        at = new
+        sub(/^[-+]/, "", at)
+        lines = at ~ /,/ ? at : at ",1"
+        sub(/,.*/, "", at)
+        sub(/.*,/, "", lines)
+        return lines + 0 > 0 && at + 0 >= bound[1] && at + lines - 1 <= bound[2]
+      }
+      /^@@ / {
+        if (before == "" ? its_module($2, $3, after) : inside($2, before) && inside($3, after)) next
+        print "outside"
+        exit
+      }
     ' <<< "${hunks}")
     if [[ -n ${outside} ]]; then
       echo "${file}"
@@ -140,16 +212,45 @@ not_tests_alone() {
   done <<< "${touched}"
 }
 
-# The tests left out as pins: those a `test` commit that says it pins
-# adds, where it touches tests alone and no other commit adds the name.
+# The tests commit `$1` adds whose words HEAD holds otherwise than the
+# commit left them, a line each: a later commit that rewrote one could
+# have made it pass, so it is no longer the pin its commit says.
+changed_since() {
+  local sha=$1 file name files added was now
+  files=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}" -- '*.rs')
+  while read -r file; do
+    [[ -n ${file} ]] || continue
+    added=$(git diff --no-color --unified=0 "${sha}^" "${sha}" -- ":(top,literal)${file}" | named)
+    while read -r name; do
+      [[ -n ${name} && ${name} != '?' ]] || continue
+      was=$(words_of "${sha}" "${file}" "${name}")
+      now=$(words_of "${head}" "${file}" "${name}")
+      if [[ -z ${was} || ${was} != "${now}" ]]; then
+        echo "${name}"
+      fi
+    done <<< "${added}"
+  done <<< "${files}"
+}
+
+# The pins: tests a `test` commit that says it pins adds, where it
+# touches tests alone, no other commit adds the name, and HEAD holds
+# the test as the commit left it. A commit that says it pins and adds
+# no Rust test, as one pinning a script's cases, has none to say of.
 changes=$(git rev-list --format='%H %s' --no-commit-header "${base}..${head}")
 pinned="" others=""
 while read -r sha subject; do
   [[ -n ${sha} ]] || continue
   adds=$(git diff --no-color --unified=0 "${sha}^" "${sha}" -- '*.rs' | named)
-  if [[ ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
+  if [[ -n ${adds} && ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
     kept_in=$(not_tests_alone "${sha}")
     if [[ -z ${kept_in} ]]; then
+      changed=$(changed_since "${sha}")
+      while read -r name; do
+        [[ -n ${name} ]] || continue
+        echo "${sha:0:12} (${subject}) pins ${name}, but HEAD's ${name} isn't as that" \
+          "commit left it, so it is judged as any test is."
+        others+="${name}"$'\n'
+      done <<< "${changed}"
       pinned+="${adds}"$'\n'
       continue
     fi
@@ -162,22 +263,11 @@ pinned=$(sort -u <<< "${pinned}")
 others=$(sort -u <<< "${others}")
 pins=$(comm -12 <(printf '%s\n' "${names}") <(printf '%s\n' "${pinned}"))
 pins=$(comm -23 <(printf '%s\n' "${pins}") <(printf '%s\n' "${others}") | sed '/^$/d')
-left=0
-if [[ -n ${pins} ]]; then
-  left=$(wc -l <<< "${pins}")
-  left=${left//[[:space:]]/}
-  names=$(comm -23 <(printf '%s\n' "${names}") <(printf '%s\n' "${pins}"))
-fi
-plural=pins
-((left != 1)) || plural=pin
-if ((left > 0)); then
-  echo "Left out ${left} ${plural}, which a \`test\` commit that says it pins" \
-    "added: ${pins//$'\n'/ }"
-fi
-if [[ -z ${names} ]]; then
-  echo "HEAD adds no test over BASE but ${left} ${plural}, so there's nothing to judge."
-  exit 0
-fi
+declare -A pin=()
+while read -r name; do
+  [[ -n ${name} ]] || continue
+  pin[${name}]=1
+done <<< "${pins}"
 
 merges=$(git rev-list --merges "${base}..${head}")
 if [[ -n ${merges} ]]; then
@@ -186,7 +276,6 @@ if [[ -n ${merges} ]]; then
   exit 2
 fi
 
-top=$(git rev-parse --show-toplevel)
 if [[ -n ${CARGO_TARGET_DIR:-} ]]; then
   sum=$(cksum <<< "${top}")
   export CARGO_TARGET_DIR="${CARGO_TARGET_DIR}/red-first-${sum%% *}"
@@ -207,8 +296,9 @@ while read -r sha subject; do
   fi
 done <<< "${changes}"
 
-# Every name as a filter, so one run builds once; a filter matches more
-# than its own test, so only a result whose last part is the name counts.
+# Every name as a filter, pins among them, so one run builds once; a
+# filter matches more than its own test, so only a result whose last
+# part is the name counts.
 mapfile -t asked <<< "${names}"
 ran=$("${cargo}" test --no-fail-fast -- "${asked[@]}" 2>&1) || true
 if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
@@ -224,7 +314,7 @@ fi
 
 # Each result whose last part is the name, as libtest says it: `ok`,
 # `FAILED` or `ignored`, after a `- should panic` where the test has one.
-green=() unnamed=() skipped=() unclear=() reds=0
+green=() unheld=() unnamed=() skipped=() unclear=() reds=0 held=0
 for name in "${asked[@]}"; do
   verdicts=$(awk -v name="${name}" '
     $1 == "test" {
@@ -236,10 +326,21 @@ for name in "${asked[@]}"; do
   ' <<< "${ran}" | sort -u)
   case ${verdicts} in
     '') unnamed+=("${name}") ;;
-    ok) green+=("${name}") ;;
+    ok)
+      if [[ -n ${pin[${name}]:-} ]]; then
+        echo "pin: ${name}"
+        held=$((held + 1))
+      else
+        green+=("${name}")
+      fi
+      ;;
     FAILED)
-      echo "red: ${name}"
-      reds=$((reds + 1))
+      if [[ -n ${pin[${name}]:-} ]]; then
+        unheld+=("${name}")
+      else
+        echo "red: ${name}"
+        reds=$((reds + 1))
+      fi
       ;;
     *ignored*) skipped+=("${name}") ;;
     *) unclear+=("${name}") ;;
@@ -256,9 +357,17 @@ if ((${#unclear[@]})); then
 fi
 if ((${#green[@]})); then
   echo "These pass on main's code alone, so they prove nothing of HEAD's change: ${green[*]}"
+fi
+if ((${#unheld[@]})); then
+  echo "These a \`test\` commit says it pins, but they fail on main's code alone," \
+    "so they pin nothing that held there: ${unheld[*]}"
+fi
+if ((${#green[@]} + ${#unheld[@]})); then
   exit 1
 fi
 if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
   exit 2
 fi
-echo "${reds} red first, ${left} ${plural} left out."
+plural=pins
+((held != 1)) || plural=pin
+echo "${reds} red first, ${held} ${plural} that passed before."

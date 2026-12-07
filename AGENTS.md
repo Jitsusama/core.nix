@@ -131,6 +131,8 @@ How this repository keeps Joel's repository standard:
   says why it can't judge (exit 2). A test that pins what already
   held is wanted, and goes in a `test` commit of its own whose subject
   says it pins (`test(scope): pin that ...`) and which touches tests
-  alone: the script leaves those out and counts them, and a landing
-  line says both counts. Nobody drops a pin to make the script end 0,
-  and nobody words a pin as red first.
+  alone: the script runs those on main's code too, where each must
+  pass, and counts them apart, and a landing line says both counts. A
+  pin that fails there, or that a later commit rewrote, is no pin.
+  Nobody drops a pin to make the script end 0, and nobody words a pin
+  as red first.
