@@ -579,7 +579,7 @@ impl<'a> Settler<'a> {
     /// the round's `head` did, which ran it already.
     fn forward(&self, head: &str, newest: &str, test: &str) -> Result<(), String> {
         let (world, state) = (self.world, self.state);
-        let standing = state.hold().is_some_and(|hold| hold["test"] == test);
+        let standing = state.hold_of(test).is_some();
         if !standing
             || same_drv(world, newest, head, test)
             || attempt(world, state, newest, test) != Outcome::Passed
@@ -717,10 +717,14 @@ impl<'a> Settler<'a> {
         fixed_forward(self.world, self.state, head, test, None) == Ok(true)
     }
 
-    /// Whether the hold is on `test` already, so its job has nothing left
-    /// to settle.
+    /// Whether a hold is on `test` already, so its job has nothing left to
+    /// settle. A hold a build from before 7 December left mid-revert
+    /// settles again: that build told the break only once its revert
+    /// landed, so nothing was said of it yet.
     fn held_for(&self, test: &str) -> bool {
-        self.state.hold().is_some_and(|hold| hold["test"] == test)
+        self.state
+            .hold_of(test)
+            .is_some_and(|hold| hold["reverting"] != true)
     }
 
     fn failed(&self, why: String) {

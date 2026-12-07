@@ -3,8 +3,9 @@
   as bulk where nix-offload there takes it, sends again only what no builder took, never runs
   one again where it passed, holds switching on the merge it finds broke a test that failed
   twice and tells whoever merged since the last green, reverting nothing, runs a held test
-  first at a new head and lifts the hold the moment it passes, saying it is mended, keeps a
-  hold a second break took the place of behind it, quarantines one that failed then passed,
+  first at a new head and lifts the hold the moment it passes, saying it is mended, lifts
+  one whose test main lists or no longer has, keeps a second break's hold behind the first's
+  and one that lets switches through behind one that stops them, quarantines one that failed then passed,
   listing it by the subtests that failed, a listed
   test's new ones in an entry of their own under their own owner, holds
   nothing for one quarantined at the round's head or main's newest, nor for a run failing

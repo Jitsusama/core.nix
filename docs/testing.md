@@ -443,15 +443,18 @@ that the merge changed the test and that the
 test passed just before it, writes `~/.local/state/net/hold.json` so no machine
 switches to it, unless the machine already runs it, when holding would keep
 only fixes off it and the hold is kept apart and says so, and writes a finding
-for its owner in `~/.local/state/net/findings`, naming the merge, the last green
-head, the head it fails at and every pull request merged between them. The net
+for its owner in `~/.local/state/net/findings`, naming the merge, the head the
+round compared from, the head it fails at and every pull request merged between
+them. The net
 mends nothing: whoever merged the break fixes it forward or reverts it, and
 until 7 December 2026 the net reverted it itself through a PR merged on its own
-checks. A held test runs first at each new head, and the hold clears the moment
-it passes there, with a finding that says it is mended since the same green
-head. A second break while one is held keeps the first's hold behind its own,
-to stand again once the second is mended, since nothing else would hold main
-for the first. A Mac's comparison that fails twice at a merge is told the same
+checks. Each held test runs first at a new head that
+moved it, and its hold clears the moment it passes there, with a finding that
+says it is mended since the same head. A hold clears too once main lists its
+test as quarantined or no longer has it, since no head would ever pass it. Two
+breaks can stand at once: each keeps a hold of its own in the one file, the
+later under the earlier's `behind`, and one that lets switches through never
+stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same
 way and holds nothing, as no later head can say it passes. A test that
 failed before that merge too, or
 that didn't exist before it, as when a split moves a failing case under a
@@ -496,9 +499,10 @@ builder couldn't fetch the commit's own source, or one the nix store on the
 net's machine wouldn't take a connection from is tried again two minutes on,
 fifteen times a round in all, then left for the next round, and the net's
 journal says when it was the store. Only what the run itself wrote to its log
-is read for that, and a line saying a build failed outranks it. A quarantine's
-own checks that no builder took, or that the store shut any build of out, are
-tried again next round. A store that drops a connection mid-build says other
+is read for that, and a line saying a build failed outranks it. A quarantine
+whose own checks no builder took, or that the store shut any build of out, says
+so in its finding, and its test is listed the next time it is found flaky. A
+store that drops a connection mid-build says other
 words and fails as before.
 A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
