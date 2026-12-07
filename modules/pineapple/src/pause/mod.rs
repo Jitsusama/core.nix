@@ -128,8 +128,11 @@ pub struct Tended {
     /// Whether agents' starts were looked at this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
     pub asked_starts: bool,
-    /// How each machine took a resume.
-    pub took: Vec<Took>,
+    /// Each stop standing, by its id, so a failure of one that wasn't at
+    /// the last look is told afresh.
+    pub stood: Vec<String>,
+    /// How each machine took each resume, by its stop's id.
+    pub took: Vec<(String, Vec<Took>)>,
 }
 
 /// A stop on everything said by Joel at `host`, at `at` in milliseconds.
@@ -384,20 +387,21 @@ pub fn tend(
             continue;
         }
         if standing.contains(&id) {
+            // Frozen first, so nothing asked of mycelium holds that up.
+            tended
+                .froze
+                .extend(standing::hold(plan, state, &mut paused, runs)?);
             if let Some((refused, unrefused)) =
-                standing::hold_starts(plan, state, &mut paused, at, runs)?
+                standing::hold_starts(plan, state, &mut paused, at, runs)
             {
                 tended.refused.extend(refused);
                 tended.unrefused.extend(unrefused);
                 tended.asked_starts = true;
             }
-            tended
-                .froze
-                .extend(standing::hold(plan, state, &mut paused, runs)?);
+            tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
-            tended
-                .took
-                .extend(undo(plan, state, &mut paused, host, at, runs)?);
+            let took = undo(plan, state, &mut paused, host, at, runs)?;
+            tended.took.push((id, took));
         }
     }
     Ok(tended)

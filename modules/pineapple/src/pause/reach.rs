@@ -146,19 +146,44 @@ pub(super) fn asked(act: &[&str], realm: Option<&str>) -> Vec<String> {
 /// as the empty name, each with how mycelium listed them: every one not
 /// already refused, as Joel may have refused them himself. A realm whose
 /// starts mycelium can't say is among them, listed as none, since
-/// refusing is harmless twice.
+/// refusing is harmless twice at a stop; while one stands, such a realm
+/// isn't asked ([`unlisted`]). The realms are listed together, so a
+/// node that doesn't answer holds up no other's list.
 pub(super) fn open_starts(plan: &Plan, runs: &mut dyn Runs) -> Vec<(String, Option<bool>)> {
     let Some(mycelium) = &plan.mycelium else {
         return Vec::new();
     };
-    realms(plan)
+    let realms = realms(plan);
+    let lists: Vec<Vec<String>> = realms
+        .iter()
+        .map(|realm| asked(&["starts", "list"], realm.as_deref()))
+        .collect();
+    let asks: Vec<(&Path, &[String])> = lists
+        .iter()
+        .map(|args| (mycelium.as_path(), args.as_slice()))
+        .collect();
+    let answers = runs.run_all(&asks);
+    realms
         .into_iter()
-        .map(|realm| {
-            let listed = listed_stopped(runs, mycelium, realm.as_deref());
+        .zip(answers)
+        .map(|(realm, answer)| {
+            let listed = answer.ok().as_deref().and_then(stopped_in);
             (realm.unwrap_or_default(), listed)
         })
         .filter(|(_, listed)| *listed != Some(true))
         .collect()
+}
+
+/// What Joel is told of `realm`, named as [`open_starts`] names it, when
+/// its starts aren't asked refused again while a stop stands because
+/// mycelium didn't say how they stand: asked all the same, a hold Joel
+/// placed before the stop would become the stop's to let go.
+pub(super) fn unlisted(realm: &str) -> String {
+    let realm = Some(realm).filter(|realm| !realm.is_empty());
+    couldnt(
+        &in_realm("list agents' starts", realm),
+        "mycelium didn't say how they stand, so they aren't asked refused",
+    )
 }
 
 /// Refuses agents' starts in each of `open`, as [`open_starts`] named
@@ -259,7 +284,13 @@ fn listed_stopped(runs: &mut dyn Runs, mycelium: &Path, realm: Option<&str>) -> 
     let text = runs
         .run(mycelium, &asked(&["starts", "list"], realm))
         .ok()?;
-    serde_json::from_str::<Value>(&text)
+    stopped_in(&text)
+}
+
+/// Whether mycelium's answer `text` says agents' starts stand refused,
+/// or none where it says nothing of how they stand.
+fn stopped_in(text: &str) -> Option<bool> {
+    serde_json::from_str::<Value>(text)
         .ok()?
         .pointer("/Ok/Starts/stopped")
         .and_then(Value::as_bool)

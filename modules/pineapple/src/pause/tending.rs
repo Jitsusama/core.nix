@@ -6,6 +6,8 @@
 //! to the caller and takes its clock from it, so a case can step the
 //! clock between two tends and see what each says.
 
+use std::collections::BTreeMap;
+
 use super::{Tended, refused_again, said};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -21,21 +23,28 @@ pub(super) const TELL_AGAIN_MS: u64 = 3_600_000;
 pub(super) const TELLS_AN_HOUR: usize = 4;
 
 /// What the journal was told of each tend, as the daemon holds it from
-/// one look to the next.
+/// one look to the next: each stop's failing resume by its id, and each
+/// realm's starts that couldn't be refused by what couldn't be done, the
+/// words of its reason before their first ": ", which name the realm. So
+/// one stop's or one realm's failing words hold back none of another's.
 #[derive(Default)]
 pub struct Tending {
-    resuming: Hourly,
-    unrefused: Hourly,
+    stood: Vec<String>,
+    resuming: BTreeMap<String, Hourly>,
+    unrefused: BTreeMap<String, Hourly>,
 }
 
 impl Tending {
     /// The journal lines for what a tend at `at`, in milliseconds, did:
     /// the work it froze, the starts it refused again, why it couldn't
-    /// refuse others, and how each machine took a resume. A resume that
-    /// finished and starts refused are told each time; a failure of
-    /// either is told as [`Hourly`] rations it, saying so, and starts
-    /// over once a resume finishes or the starts are asked with none
-    /// failing, so the same failure after either is told at once.
+    /// refuse others, and how each machine took each stop's resume. A
+    /// resume that finished and starts refused are told each time; a
+    /// failure of either is told as [`Hourly`] rations it, saying so.
+    /// A stop's resume starts over once it finishes, and a realm's
+    /// starts once they are asked and it isn't among those failing, or
+    /// the stops standing aren't those of the last look, so the same
+    /// failure after any of those, a new stop's among them, is told at
+    /// once.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         let mut lines = Vec::new();
         if !tended.froze.is_empty() {
@@ -47,27 +56,41 @@ impl Tending {
         if !tended.refused.is_empty() {
             lines.push(refused_again(&tended.refused));
         }
-        if !tended.unrefused.is_empty() {
-            let line = format!(
-                "<4>{}; where starts stand open agents may start through the stop, and they \
-                 are asked again each minute",
-                tended.unrefused.join("; ")
-            );
-            lines.extend(self.unrefused.tells(line, at));
-        } else if tended.asked_starts {
-            self.unrefused = Hourly::default();
+        if tended.stood != self.stood {
+            self.unrefused.clear();
+            self.stood.clone_from(&tended.stood);
         }
-        if !tended.took.is_empty() {
-            let line = said("resuming", &tended.took, None);
-            if tended.took.iter().all(|one| one.failed.is_empty()) {
-                self.resuming = Hourly::default();
+        if tended.asked_starts {
+            let failing: Vec<&str> = tended.unrefused.iter().map(|why| what_of(why)).collect();
+            self.unrefused
+                .retain(|what, _| failing.contains(&what.as_str()));
+        }
+        for why in &tended.unrefused {
+            let line = format!(
+                "<4>{why}; where starts stand open agents may start through the stop, and they \
+                 are asked again each minute"
+            );
+            let told = self.unrefused.entry(what_of(why).to_owned()).or_default();
+            lines.extend(told.tells(line, at));
+        }
+        for (stop, took) in &tended.took {
+            let line = said("resuming", took, None);
+            if took.iter().all(|one| one.failed.is_empty()) {
+                self.resuming.remove(stop);
                 lines.push(line);
             } else {
-                lines.extend(self.resuming.tells(line, at));
+                let told = self.resuming.entry(stop.clone()).or_default();
+                lines.extend(told.tells(line, at));
             }
         }
         lines
     }
+}
+
+/// What a reason says couldn't be done: its words before their first
+/// ": ", or all of them where it has none.
+fn what_of(why: &str) -> &str {
+    why.split_once(": ").map_or(why, |(what, _)| what)
 }
 
 /// Each line told within the hour of one thing that keeps failing, with
@@ -113,15 +136,23 @@ mod tests {
 
     const MINUTE: u64 = 60_000;
 
-    /// A tend whose resume the Mac couldn't take, for `why`.
+    /// A tend whose resume of `stop-all-1` the Mac couldn't take, for
+    /// `why`.
     fn stuck(why: &str) -> Tended {
         Tended {
-            took: vec![
-                took("here", None),
-                took("mac", Some(&format!("couldn't resume there: {why}"))),
-            ],
+            took: vec![resuming("stop-all-1", Some(why))],
             ..Tended::default()
         }
+    }
+
+    /// How here and the Mac took the resume of `stop`, the Mac failing
+    /// for `why` where one is given.
+    fn resuming(stop: &str, why: Option<&str>) -> (String, Vec<Took>) {
+        let failed = why.map(|why| format!("couldn't resume there: {why}"));
+        (
+            stop.to_owned(),
+            vec![took("here", None), took("mac", failed.as_deref())],
+        )
     }
 
     fn took(machine: &str, failed: Option<&str>) -> Took {
@@ -189,7 +220,7 @@ mod tests {
         let mut tending = Tending::default();
         tending.lines(&stuck("nowhere"), 0);
         let done = Tended {
-            took: vec![took("here", None), took("mac", None)],
+            took: vec![resuming("stop-all-1", None)],
             ..Tended::default()
         };
         assert_eq!(
@@ -280,6 +311,103 @@ mod tests {
             tending.lines(&own, 7 * MINUTE),
             vec!["refused agents' starts again, open while a stop stands".to_owned()],
             "mycelium's own realm goes unnamed"
+        );
+    }
+
+    /// A tend that couldn't refuse `realm`'s starts, for `why`, while
+    /// `stop` stood.
+    fn open_in(stop: &str, realm: &str, why: &str) -> Tended {
+        Tended {
+            unrefused: vec![format!("couldn't refuse agents' starts in {realm}: {why}")],
+            asked_starts: true,
+            stood: vec![stop.to_owned()],
+            ..Tended::default()
+        }
+    }
+
+    #[test]
+    fn a_realms_failing_words_hold_back_none_of_another_realms() {
+        let mut tending = Tending::default();
+        let told: Vec<String> = (0..6)
+            .flat_map(|minute| {
+                let why = format!("try {minute}");
+                tending.lines(&open_in("stop-all-1", "work", &why), minute * MINUTE)
+            })
+            .collect();
+        assert_eq!(told.len(), 4, "one realm's changing words spend its four");
+        let both = Tended {
+            unrefused: vec![
+                "couldn't refuse agents' starts in work: try 6".to_owned(),
+                "couldn't refuse agents' starts in late: read-only".to_owned(),
+            ],
+            ..open_in("stop-all-1", "work", "")
+        };
+        let told = tending.lines(&both, 6 * MINUTE);
+        assert!(
+            told.len() == 1 && told[0].contains("in late: read-only; where starts stand open"),
+            "and another realm, open through the stop since, is still warned of at once: \
+             {told:?}"
+        );
+        let late = open_in("stop-all-1", "late", "read-only");
+        assert!(
+            tending.lines(&late, 7 * MINUTE).is_empty()
+                && tending.lines(&both, 8 * MINUTE).len() == 1,
+            "a realm asked and no longer among those failing starts over, so its failing \
+             again is told: the other's line stays held back"
+        );
+    }
+
+    #[test]
+    fn a_new_stops_failing_starts_are_told_afresh() {
+        let mut tending = Tending::default();
+        let first = open_in("stop-all-1", "late", "read-only");
+        assert!(
+            tending.lines(&first, 0).len() == 1 && tending.lines(&first, MINUTE).is_empty(),
+            "a stop's failing starts are told once in the hour"
+        );
+        let second = open_in("stop-all-2", "late", "read-only");
+        assert_eq!(
+            tending.lines(&second, 2 * MINUTE).len(),
+            1,
+            "another stop's, failing in the same words, are told at once: the line held \
+             back was the first stop's"
+        );
+        assert!(
+            tending.lines(&second, 3 * MINUTE).is_empty(),
+            "and then rationed as the first's were"
+        );
+        tending.lines(&Tended::default(), 4 * MINUTE);
+        assert_eq!(
+            tending.lines(&second, 5 * MINUTE).len(),
+            1,
+            "as they are after a look that found none standing"
+        );
+    }
+
+    #[test]
+    fn a_resume_that_finished_is_told_beside_another_stops_that_keeps_failing() {
+        let mut tending = Tending::default();
+        tending.lines(&stuck("nowhere"), 0);
+        let both = Tended {
+            took: vec![
+                resuming("stop-all-1", Some("nowhere")),
+                resuming("stop-all-2", None),
+            ],
+            ..Tended::default()
+        };
+        assert_eq!(
+            tending.lines(&both, MINUTE),
+            vec!["resuming every session on here and mac".to_owned()],
+            "the stop that resumed is told, and the other's failure stays held back"
+        );
+        let other = Tended {
+            took: vec![resuming("stop-all-2", Some("nowhere"))],
+            ..Tended::default()
+        };
+        assert_eq!(
+            tending.lines(&other, 2 * MINUTE).len(),
+            1,
+            "a stop failing as another does is told for itself"
         );
     }
 }

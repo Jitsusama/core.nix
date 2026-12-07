@@ -446,12 +446,21 @@ fn a_resume_mycelium_refuses_in_words_is_tried_again_alone() {
     let _held = FORKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    pause::tend(&realms, &state, "here", 2 + 60_000, &mut here).expect("tends");
+    let again = pause::tend(&realms, &state, "here", 2 + 60_000, &mut here).expect("tends");
     assert_eq!(
         asked_with(&here, "mycelium starts"),
         vec!["mycelium starts resume --realm stuck".to_owned()],
         "a minute on, only the refused realm is asked again: {:?}",
         here.asked
+    );
+    assert_eq!(
+        again
+            .took
+            .iter()
+            .map(|(stop, took)| (stop.as_str(), took.len()))
+            .collect::<Vec<_>>(),
+        [("stop-all-1", 1)],
+        "and the tend names the stop whose resume it tried, so each stop's is told apart"
     );
     let _ = fs::remove_dir_all(&state);
 }
