@@ -774,8 +774,8 @@ green_at() {
 # a merge that broke main and was taken back. So it has where a
 # later commit of the line changed the folders to other than them
 # and brought a commit that says it takes back one they were made
-# of, which changed them: a break taken back with another change
-# beside it left standing leaves folders main never held, and until
+# of, where either changed them: a break taken back with another
+# change beside it left standing leaves folders main never held, and until
 # the change after 7 December 2026 that reads those words a head
 # that took such a taking back away was called plain on the other
 # change's tests, and laid the break again. A change laid after
@@ -799,47 +799,75 @@ folder_at() {
     exit 4
   fi
 }
-# Whether a commit `$3` brought onto `$2`, main before it, says it
-# takes back a commit that `$1` holds and that changed the folders,
-# left in `took`: `$1` is the last main that held the folders asked
-# of, so what is taken back is something they were made of. A
-# commit named that this checkout doesn't hold was never main's.
-# Until the second change after 7 December 2026 that reads those
-# words any commit `$2` held counted, so a change laid after main
-# came to the folders, taken back, read as main going back from
-# them, and so did other code taken back beside a change there.
+# Whether commit `$1` changed the folders against its first parent,
+# left in `touches`. `$2` says what the commit is where git can't
+# say.
+touches=0
+touched() {
+  local code=0
+  git diff-tree --quiet --no-commit-id -r --root --diff-merges=first-parent "$1" \
+    -- "${suites_for[@]}" || code=$?
+  if ((code > 1)); then
+    echo "merge-gate: git couldn't say whether ${1:0:12}, $2, changed" \
+      "${suites_for[*]}, ending ${code} as it says above, so the gate judged" \
+      "nothing. Ask once more." >&2
+    exit 4
+  fi
+  touches=${code}
+}
+# Whether a commit `$3` brought onto `$2`, main before it, took back
+# something the folders were made of, left in `took`: one of the
+# commits it brought says it takes back a commit that `$1` holds,
+# the last main that held the folders asked of, and either that
+# commit or the one that says so changed the folders against its
+# first parent. A commit named that
+# this checkout doesn't hold was never main's. Until the second
+# change after 7 December 2026 that reads those words any commit
+# `$2` held counted, so a change laid after main came to the
+# folders, taken back, read as main going back from them, and so
+# did other code taken back beside a change there. Until the third
+# only the commit named was asked what it changed, so a merge taken
+# back to its second parent, or commits taken back as one under the
+# oldest's name, took a break out unseen; and a name git cut short,
+# as a writer's settings can ask, was passed over.
 took=0
 takes_back() {
-  local said taken code
+  local revs rev said taken code undid
   took=0
-  if ! said=$(git log --no-show-signature --format=%B "$2..$3"); then
+  if ! revs=$(git rev-list "$2..$3"); then
     echo "merge-gate: git couldn't read what ${3:0:12} brought onto ${2:0:12}," \
       "failing as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
-  while [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{40}) ]]; do
-    taken=${BASH_REMATCH[1]}
-    said=${said#*"This reverts commit ${taken}"}
-    code=0
-    git rev-parse --verify --quiet "${taken}^{commit}" > /dev/null || code=$?
-    ((code != 0)) || git merge-base --is-ancestor "${taken}" "$1" || code=$?
-    if ((code > 1)); then
-      echo "merge-gate: git couldn't say whether ${1:0:12} holds ${taken:0:12}, which" \
-        "${3:0:12} brought a taking back of, ending ${code} as it says above, so" \
-        "the gate judged nothing. Ask once more." >&2
+  while read -r rev; do
+    [[ -n ${rev} ]] || continue
+    if ! said=$(git log -1 --no-show-signature --format=%B "${rev}"); then
+      echo "merge-gate: git couldn't read what ${3:0:12} brought onto ${2:0:12}," \
+        "failing as it says above, so the gate judged nothing. Ask once more." >&2
       exit 4
     fi
-    ((code == 0)) || continue
-    git diff-tree --quiet --no-commit-id -r --root --diff-merges=first-parent \
-      "${taken}" -- "${suites_for[@]}" || code=$?
-    if ((code > 1)); then
-      echo "merge-gate: git couldn't say whether ${taken:0:12}, which ${3:0:12}" \
-        "brought a taking back of, changed ${suites_for[*]}, ending ${code} as it" \
-        "says above, so the gate judged nothing. Ask once more." >&2
-      exit 4
-    fi
-    ((code == 0)) || took=1
-  done
+    [[ ${said} =~ This\ reverts\ commit\ [0-9a-f]{7} ]] || continue
+    touched "${rev}" "a taking back ${3:0:12} brought"
+    undid=${touches}
+    while [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{7,40}) ]]; do
+      taken=${BASH_REMATCH[1]}
+      said=${said#*"This reverts commit ${taken}"}
+      code=0
+      git rev-parse --verify --quiet "${taken}^{commit}" > /dev/null || code=$?
+      ((code != 0)) || git merge-base --is-ancestor "${taken}" "$1" || code=$?
+      if ((code > 1)); then
+        echo "merge-gate: git couldn't say whether ${1:0:12} holds ${taken:0:12}, which" \
+          "${3:0:12} brought a taking back of, ending ${code} as it says above, so" \
+          "the gate judged nothing. Ask once more." >&2
+        exit 4
+      fi
+      ((code == 0)) || continue
+      if ((!undid)); then
+        touched "${taken}" "which ${3:0:12} brought a taking back of"
+      fi
+      ((!undid && !touches)) || took=1
+    done
+  done <<< "${revs}"
 }
 stood_at() {
   local want line at head i j k to count found left_at=0
