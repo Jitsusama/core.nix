@@ -13,7 +13,7 @@
 # full alone. Long because every case runs on the state the cases before
 # it left, the pull requests, branches and locks one run leaves being
 # what the next is about, so split it would repeat that state in each
-# part. Seventy-eight cases: up to date does
+# part. Eighty-one cases: up to date does
 # nothing; behind opens one, each upstream subject in a code span, so a
 # "Fixes #12" closes nothing; behind with one open does nothing; newer,
 # after main moved on, opens the newer and replaces the older draft,
@@ -53,7 +53,8 @@
 # found, or its gate ending another way that judged nothing, it counts
 # the try and marks the head as failed at the fourth, a signal's try
 # counted over a count that is no number; with a failed build's end it
-# marks the head as failed; with a count written 08 it reads eight;
+# marks the head as failed; with nowhere taking its gate it leaves
+# the tries counted before; with a count written 08 it reads eight;
 # with its lander ended with its gate it counts each run as it began
 # and begins no fifth; with its gate failing it waits,
 # saying so, and runs no gate again at that head, naming the mark to
@@ -1270,6 +1271,24 @@ if [ "$count" != "14 5" ] || [ "$mark" != "failed its gate (ended 100)" ] ||
   fail "merge, its gate ended as a failed build does: it wasn't marked as failed: $count $mark $line"
 fi
 rm -f "$here/state/gated/$landing"
+
+# A run that found nowhere to run is counted no more, and leaves the
+# tries counted before it as they were.
+echo 127 >"$here/gate-ends"
+for try in 1 2; do
+  run "merge, its gate's command not found before nowhere takes it, try $try" 0 open-already
+done
+touch "$here/gate-away"
+
+run "merge, nowhere takes its gate after two tries" 0 open-already
+counted
+waits_on
+tried=$(cat "$here/state/gated/$landing.unjudged" || true)
+if [ "$count" != "14 5" ] || [ "$tried" != 2 ] ||
+  [ "$said" != "$pull its gate found nowhere to run at ${landing:0:8}, so it's tried next run" ]; then
+  fail "merge, nowhere takes its gate after two tries: the tries before it weren't left as counted: $count $tried $line"
+fi
+rm -f "$here/gate-away" "$here/state/gated/$landing".unjudged*
 
 # A count a hand or a crash left reading 08 is eight, past the bound.
 # Read as a number in base eight it broke the sum that counts the try,
