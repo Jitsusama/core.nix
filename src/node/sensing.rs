@@ -1876,6 +1876,75 @@ mod tests {
         );
     }
 
+    // A session loading again is left out of the look for a moment:
+    // its presence names a process the look can't yet prove. A sense
+    // refused at once for that stood refused in its cell's records,
+    // though the same sense was taken seconds on.
+    #[test]
+    fn a_sense_shut_only_by_a_look_that_didnt_tell_waits_to_be_refused() {
+        let said = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
+        let sessions = [cell("AAAAAA", "skiff", "idle", &said)];
+        let unfenced = BTreeMap::from([("aaaaaa".to_owned(), Kind::None)]);
+        let judged = |shown: &BTreeMap<String, Kind>| {
+            gathered(&sessions, "skiff", &open(), shown, &unfenced)
+        };
+        let untold = BTreeMap::new();
+        let waits = "mycelium: the look at this machine's processes didn't tell the fence of \
+                     AAAAAA, with 1 sense waiting on it, refused if it isn't told within half a \
+                     minute";
+
+        let sensing = Sensing::at(None);
+        assert_eq!(
+            sensing.keep(judged(&untold), 1_000),
+            [
+                format!("mycelium: AAAAAA senses {TERN}/12 (sense@0)"),
+                waits.to_owned(),
+            ],
+            "what is open to every cell is taken, and what only the look shuts waits"
+        );
+        assert!(
+            sensing.behind(),
+            "it is judged again though no presence moves"
+        );
+        assert_eq!(
+            sensing.keep(judged(&untold), 30_999),
+            [""; 0],
+            "and stands unrefused while the look may yet tell"
+        );
+        assert_eq!(
+            sensing.keep(judged(&unfenced), 31_000),
+            [format!("mycelium: AAAAAA senses {SKIFF}/3 (sense@1)")],
+            "told within the bound, it is taken and was never said refused"
+        );
+        assert!(!sensing.behind(), "and nothing waits any longer");
+        assert_eq!(
+            sensing.keep(judged(&untold), 32_000),
+            [
+                format!("mycelium: AAAAAA no longer senses {SKIFF}/3 (sense@1)"),
+                waits.to_owned(),
+            ],
+            "a look that stops telling lowers it at once, and it waits anew"
+        );
+
+        let sensing = Sensing::at(None);
+        sensing.keep(judged(&untold), 1_000);
+        assert_eq!(
+            sensing.keep(judged(&untold), 31_000),
+            [format!(
+                "mycelium: a sense of AAAAAA (sense@1) isn't taken: {SKIFF}/3 isn't open on \
+                 this machine to a cell whose fence can't be told: the look at this machine's \
+                 processes didn't tell it"
+            )],
+            "left out for half a minute, it is refused in the words it was before"
+        );
+        assert!(!sensing.behind(), "and no longer waits");
+        assert_eq!(
+            sensing.keep(judged(&unfenced), 40_000),
+            [format!("mycelium: AAAAAA senses {SKIFF}/3 (sense@1)")],
+            "and is taken whenever the look tells"
+        );
+    }
+
     #[test]
     fn a_sense_said_anew_under_its_id_is_said_lowered_and_taken() {
         let sensing = Sensing::at(None);
