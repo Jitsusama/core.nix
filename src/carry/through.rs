@@ -1045,9 +1045,11 @@ fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<
     let Some(changed) = changed(path, since) else {
         return Ok(None);
     };
-    Ok(refusal_since(path, session, (changed, since))?
-        .filter(|one| one.at >= since)
-        .map(|one| one.why))
+    match weighed(path, session, (changed, since)) {
+        Weighed::Own(one) => Ok((one.at >= since).then_some(one.why)),
+        Weighed::Anothers(error) => Err(error),
+        Weighed::Unread | Weighed::Earlier => Ok(None),
+    }
 }
 
 /// How the change time of a file there stands to a carry's start.
@@ -1084,22 +1086,38 @@ fn changed(path: &Path, since: jiff::Timestamp) -> Option<Changed> {
     }
 }
 
+/// What a carry makes of the refusal at its session's name, as both
+/// its readers weigh it ([`weighed`]).
+enum Weighed {
+    /// Not there, or not whole yet.
+    Unread,
+    /// Its session's own, whatever time it says.
+    Own(Refusal),
+    /// Another session's by the name it says, and an earlier carry's
+    /// by its time: it stops this carry no more than one changed long
+    /// before, and is no less another's for that.
+    Earlier,
+    /// Another session's, so whose it is can't be told, with why.
+    Anothers(String),
+}
+
 /// The refusal at `path`, named for `session`, as a carry begun at
-/// `since` weighs one `changed` so: as its own ([`own_refusal`]), but
-/// nothing where it was stamped behind the start and says a time
-/// before it, whoever it names. Its change time doesn't place such a
-/// file in this carry, so only the time it says can, and until 7
+/// `since` weighs one `changed` so: its own, another's, or, where it
+/// was stamped behind the start and says a time before it, an earlier
+/// carry's though it names another. Its change time doesn't place such
+/// a file in this carry, so only the time it says can, and until 7
 /// December 2026 what an earlier carry left naming another session
 /// stopped a carry ordered within two seconds of it.
-fn refusal_since(
-    path: &Path,
-    session: &str,
-    (changed, since): (Changed, jiff::Timestamp),
-) -> Result<Option<Refusal>, String> {
-    said(path)
-        .filter(|one| changed == Changed::Since || one.at >= since)
-        .map(|one| own(one, path, session))
-        .transpose()
+fn weighed(path: &Path, session: &str, (changed, since): (Changed, jiff::Timestamp)) -> Weighed {
+    let Some(one) = said(path) else {
+        return Weighed::Unread;
+    };
+    let earlier = changed == Changed::Behind && one.at < since;
+    match own(one, path, session) {
+        Ok(one) => Weighed::Own(one),
+        Err(_) if earlier => Weighed::Earlier,
+        Err(error) => Weighed::Anothers(error),
+    }
 }
 
 /// The refusal at `path`, named for `session`: nothing while it can't be
@@ -1164,20 +1182,23 @@ pub fn refused(
         }
         return None;
     };
-    match refusal_since(&path, session, (changed, since)) {
-        Ok(None) => {
-            // Not another's now, or an earlier carry's, so a later
-            // outage is said again.
+    match weighed(&path, session, (changed, since)) {
+        Weighed::Unread => {
+            // Not another's now, so a later outage is said again.
             unreadable.read_again(&about);
             None
         }
-        Ok(Some(one)) => {
+        Weighed::Own(one) => {
             // Read, so a later outage of it is said again, though its
             // error be the same.
             unreadable.read_again(&about);
             (one.at >= since).then_some(one.why)
         }
-        Err(error) => {
+        // Another's still, which a carry kept beside this one may be
+        // stopped by: what was said of it is held, or that carry would
+        // say it again at every judgement (7 December 2026).
+        Weighed::Earlier => None,
+        Weighed::Anothers(error) => {
             if unreadable.first(&error) {
                 say(&error);
             }
