@@ -11,11 +11,11 @@ const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\
                       room\tsince\ttold\thop\tdone\twhy";
 
 /// An ask of `asker` for 8 cores and 16 of memory, named by `tag`,
-/// with `asked` and `since` as the table holds them, in `state`, with
-/// the road's `why`.
-fn row(tag: &str, asker: &str, state: &str, asked: &str, since: &str, why: &str) -> String {
+/// with `taken` (its `asked`) and `since` as the table holds them, in
+/// `state`, with the road's `why`.
+fn row(tag: &str, asker: &str, state: &str, taken: &str, since: &str, why: &str) -> String {
     format!(
-        "ask-000001-{tag}\t000001\t{tag}\t{asker}\t8\t16\t0\t0\t1\t{asked}\t{state}\t-\t\
+        "ask-000001-{tag}\t000001\t{tag}\t{asker}\t8\t16\t0\t0\t1\t{taken}\t{state}\t-\t\
          {since}\t0\t0\t0\t{why}"
     )
 }
