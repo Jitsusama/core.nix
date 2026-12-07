@@ -1614,6 +1614,27 @@ commit 'test(src): pin that it is plain'
 expect 1 named-twice-base named-twice \
   "src/bare.rs line 2 of main's code here names a file for the compiler with no string" \
   "a name with another under it before any string sets every pin aside"
+# A string that stands before a second name on its line is the
+# first name's own, and each is read:
+git checkout -q -b named-beside-base main
+printf '%s\n' 'const ONE: &str = include_str!(' \
+  '    "one.txt"); const TWO: &str = include_str!("two.txt");' >> src/bare.rs
+echo 'words' > src/one.txt
+echo 'words' > src/two.txt
+commit 'feat(bare): read two on a line'
+git checkout -q -b named-beside named-beside-base
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 named-beside-base named-beside "0 red first, 1 pin that passed before." \
+  "a string before a second name on its line is the first name's"
+git checkout -q -b named-beside-touched named-beside-base
+echo 'more words' > src/two.txt
+commit 'test(two): more words'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 named-beside-base named-beside-touched \
+  "touches src/two.txt, which isn't a test's alone" \
+  "and the second name on the line is read too"
 # A git that can't show a file that names others stops the run,
 # whichever of them it is:
 git checkout -q -b unshown example-base
