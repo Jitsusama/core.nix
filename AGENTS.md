@@ -231,7 +231,9 @@ How this repository keeps Joel's repository standard:
   pass, and counts them apart, and the landing line says both counts. A
   pin that fails there, or that a later commit rewrote, is no pin, and
   none is where a `test` commit of the change touches more than
-  tests: code, or a file a build reads, as `Cargo.toml` is. A file
+  tests: code, or a file a build reads, as `Cargo.toml` is, or a
+  file whose name git quotes; nor where a commit the script reverts
+  moved a file a `test` commit changed. A file
   its parent declares under `#[cfg(test)]` is a test's whole.
   Nobody drops a pin to make the script end 0, and nobody words a pin
   as red first.
