@@ -965,15 +965,28 @@ any link puts its record back as it comes up.
 A link a node dialled ends, to that node, as the far end's words
 stopping, and its log says of that only that the link ended. So the
 process that carried the link, SSH or a provider's program, says how it
-ended once its output has closed, in the dialling node's log, as
-`link to PLACE: the process carrying it closed its output and ended
-with status N`, or `and was ended by signal N`. SSH ends with the
-status of the command it ran there, or 255 where SSH itself failed; a
-provider's program with whatever it passes on. The process is waited
-on a second for that and stopped then, said as `and still ran 1 s
-later, so it is stopped`. One whose output still stood as its link
-ended, a link the dialling end ended, is stopped at once and says
-nothing, since the node's own line says why that link ended.
+ended once its output has closed, in the dialling node's log, as `the
+process carrying the link to PLACE closed its output and ended with
+status N`, or `and was ended by signal N`; over SSH the link is named
+by its destination. The process is waited on a second for that and
+stopped then, said as `and still ran 1 s later, so it is stopped`; an
+end that can't be read is said as `and how it ended can't be read:`
+with the error, and one with neither a status nor a signal as `and
+ended, with no status to read`. One whose output no read had found
+closed as its link ended, a link the dialling end ended or one that
+learned its way in died by a write that failed, is stopped at once,
+with nothing waited on. It says nothing where it still ran or was still
+ending, since the node's own line says why that link ended, and where
+it had ended by then says `ended with status N before its output was
+read to its end`, or the signal, or that it can't be read, so.
+A dial that never linked says its process's end as a link's is said.
+The line is the node's own word and never starts with the link's name,
+which what the process itself says on its error output is relayed
+behind, the far machine's words among it. Over SSH the status is that
+of the command run there, passed on, and 255 is also what SSH ends with
+for a failure of its own, so 255 alone doesn't say which of them failed.
+What is relayed as `link to DESTINATION:` may hint at it and proves
+nothing, the far machine's words being among it.
 
 A presence is carried only between the two machines it links, so every
 pair of machines that should see each other's sessions links directly;

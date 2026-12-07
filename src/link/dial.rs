@@ -550,10 +550,14 @@ impl Dial for Way {
 /// How long a way in's process is waited on to end once its output
 /// closed, before it is stopped as any is when its link is over. A
 /// process that closed its output is ending, so this is waited out
-/// only by one that closes it and runs on; and it is under the two
-/// seconds a node waits before it dials again after a link ended so,
-/// by which time the process of that link runs no longer.
-const ENDS_WITHIN: Duration = Duration::from_secs(1);
+/// only by one that closes it and runs on. The node that dialled it
+/// holds it under the time it gives a way in to finish saying why
+/// its link ended, which such a process holds open, and under the
+/// least it waits before it dials again. A release, and a dial
+/// after a refusal or a name read afresh, wait on neither: one that
+/// closed its error output too and runs on may still run, this long
+/// at most, beside the next.
+pub(crate) const ENDS_WITHIN: Duration = Duration::from_secs(1);
 
 /// What a way in's process sends, noting when it closes: that is all
 /// a link reads of a far end that leaves, and of one ended from
@@ -582,22 +586,35 @@ impl<R: AsyncRead + Unpin> AsyncRead for Closing<R> {
 /// The process carrying a link, kept until the link is over, when it
 /// is stopped.
 ///
-/// One whose output closed first says how it ended, behind `from`: a
-/// link whose far end's words stop is one that ended and no more, so
-/// on 7 December 2026 a home's links to its rooms ended about twelve
-/// times an hour, by nobody's hand, and its log told none that left
-/// from one ended from outside or an SSH that failed. SSH ends with
-/// the status of the command it ran there, or 255 where SSH itself
-/// failed; a provider's program with whatever it passes on. It is
-/// waited on for [`ENDS_WITHIN`], on the runtime, and stopped then.
+/// One whose output closed first says how it ended: a link whose far
+/// end's words stop is one that ended and no more, so on 7 December
+/// 2026 a home's links to its rooms ended about twelve times an hour,
+/// by nobody's hand, and its log told none that left from one ended
+/// from outside or an SSH that failed. It is waited on for
+/// [`ENDS_WITHIN`], on the runtime, and stopped then.
 ///
 /// One whose output still stood is a link this end ended, which the
-/// node says why of: it is stopped at once and says nothing, as one
-/// dropped off any runtime is unless it has ended already.
+/// node says why of: it is stopped at once, with nothing waited on,
+/// as one dropped off any runtime is. Either says how it ended where
+/// it has by then, since a link learns that its way in died by a
+/// write that fails as often as by a read; one still running says
+/// nothing, nor does one still ending, whose write failed before
+/// it could be waited on: with nothing waited on, the line is said
+/// where it can be and promised nowhere (council 000105). A way in
+/// that ends as fast as its input closes may say it of a link this
+/// end ended.
+///
+/// The line is the node's own word, so it names the link (`from`)
+/// within it and never starts with it: what the process itself says
+/// on its error output is relayed behind `from`
+/// ([`refused::turned_away`]), the far machine's words among it, and
+/// a line that began so could be written from there. Over SSH the
+/// status is the far command's, passed on, and 255 is SSH's own for
+/// a failure of its own too, so 255 alone doesn't say which failed.
 struct Carrier {
     /// The process, until it is dropped.
     child: Option<tokio::process::Child>,
-    /// What its lines are said behind.
+    /// The link it carries, as its lines name it.
     from: String,
     /// Whether its output closed ([`Closing`]).
     closed: Arc<AtomicBool>,
@@ -608,34 +625,46 @@ impl Drop for Carrier {
         let Some(mut child) = self.child.take() else {
             return;
         };
-        if !self.closed.load(Ordering::Relaxed) {
-            return;
-        }
         let from = std::mem::take(&mut self.from);
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            if let Ok(Some(status)) = child.try_wait() {
-                said!("{from}: {}", closed_and(&how_ended(status)));
+        let closed = self.closed.load(Ordering::Relaxed);
+        let runtime = tokio::runtime::Handle::try_current().ok();
+        let Some(runtime) = runtime.filter(|_| closed) else {
+            if let Some(read) = child.try_wait().transpose() {
+                said!("{}", its_end(&from, closed, &how_read(read)));
             }
             return;
         };
         runtime.spawn(async move {
             let how = match tokio::time::timeout(ENDS_WITHIN, child.wait()).await {
-                Ok(Ok(status)) => how_ended(status),
-                Ok(Err(error)) => format!("how it ended can't be read: {error}"),
+                Ok(read) => how_read(read),
                 Err(_) => format!(
                     "still ran {} s later, so it is stopped",
                     ENDS_WITHIN.as_secs()
                 ),
             };
-            said!("{from}: {}", closed_and(&how));
+            said!("{}", its_end(&from, true, &how));
         });
     }
 }
 
-/// What a way in whose output closed says of its process, which `how`
-/// says the end of.
-fn closed_and(how: &str) -> String {
-    format!("the process carrying it closed its output and {how}")
+/// What the log says of the process that carried the link `from`,
+/// which `how` says the end of: after its output `closed`, or before
+/// any read found it so.
+fn its_end(from: &str, closed: bool, how: &str) -> String {
+    if closed {
+        format!("the process carrying the {from} closed its output and {how}")
+    } else {
+        format!("the process carrying the {from} {how} before its output was read to its end")
+    }
+}
+
+/// How a process ended as `read`, for the log, or that it can't be
+/// read.
+fn how_read(read: io::Result<std::process::ExitStatus>) -> String {
+    match read {
+        Ok(status) => how_ended(status),
+        Err(error) => format!("how it ended can't be read: {error}"),
+    }
 }
 
 /// How a process ended, for the log: with its status, or by which
@@ -651,8 +680,8 @@ fn how_ended(status: std::process::ExitStatus) -> String {
 
 /// Runs `command` with the link over its input and output, passing on
 /// what it says on its error output behind `from` and reading that for a
-/// refusal. Its process says how it ended where its output closed
-/// ([`Carrier`]).
+/// refusal. Its process says how it ended where its output closed,
+/// or where it had ended as its link was dropped ([`Carrier`]).
 fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Connection> {
     command
         .stdin(Stdio::piped())
@@ -1106,7 +1135,7 @@ mod tests {
             drop(connection);
 
             until_said(&format!(
-                "link to sandbox-1: the process carrying it closed its output and {how}"
+                "the process carrying the link to sandbox-1 closed its output and {how}"
             ))
             .await;
         }
@@ -1131,7 +1160,7 @@ mod tests {
         drop(connection);
 
         until_said(
-            "link to sandbox-1: the process carrying it closed its output and still ran 1 s \
+            "the process carrying the link to sandbox-1 closed its output and still ran 1 s \
              later, so it is stopped",
         )
         .await;
@@ -1140,11 +1169,135 @@ mod tests {
         assert!(stopped.await.is_ok(), "the program was left running");
     }
 
+    // Council 000104 (F9), 7 December 2026: both ways in above have
+    // ended, or never do, by the time their link is dropped, so
+    // neither showed the second's wait being waited. SSH leaves as
+    // this one does: its output closes, and it ends a moment after,
+    // here only once the link's own drop closes its input. The clock
+    // is paused and never moves while this task yields, so the
+    // second it is given never runs out under a loaded machine, and
+    // only its end being waited on says the line (council 000105).
+    #[tokio::test(start_paused = true)]
+    async fn a_way_in_that_ends_as_its_link_is_dropped_is_waited_on_for_how() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let way = through(dir.path(), "exec >&-\nread gone\nexit 3\n");
+        let mut connection = way.dial("work").await.expect("the program starts");
+        let mut heard = Vec::new();
+        connection
+            .reading
+            .read_to_end(&mut heard)
+            .await
+            .expect("its output closes");
+
+        drop(connection);
+
+        until_said(
+            "the process carrying the link to sandbox-1 closed its output and ended with \
+             status 3",
+        )
+        .await;
+    }
+
+    // The same round (F1, F10, F15 and F18): a link learns that its
+    // way in died by a write that fails as often as by a read, and
+    // then no read had found the output closed, so the process, its
+    // status there to be read, was stopped as a living one is and
+    // nothing said how it ended. That is the SSH that failed under a
+    // busy link, which the line was written for. One that has ended
+    // says so as its link is dropped, with nothing waited on.
+    #[tokio::test]
+    async fn a_way_in_whose_process_ended_unread_says_how_as_its_link_is_dropped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
+        let body = format!("echo $$ > '{}'\nexit 3\n", pid.display());
+        let way = through(dir.path(), &body);
+        let connection = way.dial("work").await.expect("the program starts");
+        until_ended_unreaped(&pid).await;
+
+        drop(connection);
+
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "the process carrying the link to sandbox-1 ended with status 3 before its output \
+              was read to its end"
+            ],
+            "a process that had ended says how as its link is dropped"
+        );
+    }
+
+    // The same round (F5 and F12): a way in dropped off any runtime
+    // has nothing to wait on its process with, and no test dropped
+    // one so. It says how a process that has ended did.
+    #[test]
+    fn a_way_in_dropped_off_any_runtime_says_how_its_process_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
+        let body = format!("echo $$ > '{}'\nexit 3\n", pid.display());
+        let way = through(dir.path(), &body);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let connection = runtime.block_on(async {
+            let mut connection = way.dial("work").await.expect("the program starts");
+            let mut heard = Vec::new();
+            connection
+                .reading
+                .read_to_end(&mut heard)
+                .await
+                .expect("its output closes");
+            until_ended_unreaped(&pid).await;
+            connection
+        });
+
+        drop(connection);
+
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "the process carrying the link to sandbox-1 closed its output and ended with \
+              status 3"
+            ],
+            "a process that has ended says how, with no runtime to wait on it"
+        );
+    }
+
+    /// Yields until the process whose pid the file `pid` holds has
+    /// ended, leaving it to be waited on by whoever started it. It
+    /// asks the kernel, as [`until_stopped`] does, and gives up after
+    /// a real minute.
+    async fn until_ended_unreaped(pid: &std::path::Path) {
+        use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
+        let given_up = std::time::Instant::now() + Duration::from_secs(60);
+        let ended = WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT;
+        loop {
+            assert!(
+                std::time::Instant::now() < given_up,
+                "the program never ended"
+            );
+            let raw = fs::read_to_string(pid).ok();
+            let raw = raw.and_then(|raw| raw.trim().parse().ok());
+            if let Some(pid) = raw.and_then(Pid::from_raw) {
+                match waitid(WaitId::Pid(pid), ended) {
+                    Ok(Some(_)) => return,
+                    Ok(None) => {}
+                    Err(error) => panic!("its state couldn't be read: {error}"),
+                }
+            }
+            tokio::task::yield_now().await;
+        }
+    }
+
     // A link this end ended, its way in's output still open, has its
     // process stopped as the link is dropped, with nothing waited on,
     // and no line says how: the node's own line says why it ended.
-    #[tokio::test]
-    async fn a_way_in_whose_link_ended_here_is_stopped_saying_nothing() {
+    // Council 000104 (F3, F8, F17 and F20): bounded by a minute alone,
+    // a stop that waited a second and said nothing passed. The clock
+    // is paused and never moves while this task yields, so a stop
+    // that waits on a timer never comes.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_in_whose_link_ended_here_is_stopped_at_once_saying_nothing() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let pid = dir.path().join("pid");
         let body = format!(
@@ -1163,13 +1316,50 @@ mod tests {
         drop(connection);
 
         let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
-        let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
-        assert!(stopped.await.is_ok(), "the program was left running");
+        assert!(
+            stopped_with_no_timer(pid.trim()).await,
+            "the program wasn't stopped as its link was dropped"
+        );
         assert_eq!(
             crate::lines::said(),
             [""; 0],
             "a process stopped with its link says nothing of its end"
         );
+    }
+
+    /// Whether this process's child `pid` runs no longer within a
+    /// real minute, this task yielding the while, so a paused clock
+    /// never moves and no timer set before comes due.
+    async fn stopped_with_no_timer(pid: &str) -> bool {
+        let given_up = std::time::Instant::now() + Duration::from_secs(60);
+        let stopped = until_stopped(pid);
+        tokio::pin!(stopped);
+        std::future::poll_fn(|context| {
+            if stopped.as_mut().poll(context).is_ready() {
+                return Poll::Ready(true);
+            }
+            if std::time::Instant::now() >= given_up {
+                return Poll::Ready(false);
+            }
+            Poll::Pending
+        })
+        .await
+    }
+
+    // The same round (F5 and F12): how a process ended is worded
+    // from its status alone, so each wording is held with no process:
+    // a status, a signal, and an end that says neither.
+    #[test]
+    fn how_a_process_ended_is_said_by_its_status_or_its_signal() {
+        use std::os::unix::process::ExitStatusExt;
+        use std::process::ExitStatus;
+        for (raw, how) in [
+            (3 << 8, "ended with status 3"),
+            (15, "was ended by signal 15"),
+            (0x137f, "ended, with no status to read"),
+        ] {
+            assert_eq!(how_ended(ExitStatus::from_raw(raw)), how, "{raw:#x}");
+        }
     }
 
     /// A provider program at `dir`/provider running `body`.
