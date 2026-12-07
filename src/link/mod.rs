@@ -40743,6 +40743,41 @@ mod tests {
         }
     }
 
+    // Council 000201 (F25), 7 December 2026: an end whose word was
+    // read as unsaid as its link opened stayed so weighed for as
+    // long as the link stood, a link SSH started outlives its
+    // node's stop, and nothing ended one for having come to read
+    // right: so the machine that did make a room stayed refused
+    // after a hand mended the record as the refusal says.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_opened_against_the_record_ends_once_a_hand_mends_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let record = (Some("kestrel"), false);
+        let (mut lines, mut far, mut ended) =
+            skiff_kept_by(&Memory::default(), dir.path(), &declares(true), record);
+        let opening = a_room_saying_it_made_skiff();
+        let _ = heard_and_refused(&mut lines, &mut far, opening, Vec::new()).await;
+        let within = KEEP_EVERY + Duration::from_secs(1);
+        assert!(
+            tokio::time::timeout(within, &mut ended).await.is_err(),
+            "the record names kestrel, so tern's link stands, its word unsaid"
+        );
+        let mended = dir.path().join("state").join("made-by");
+        std::fs::write(mended, "tern\n").expect("the record mended");
+        let why = tokio::time::timeout(within, &mut ended)
+            .await
+            .expect("the link ends at its next keep")
+            .expect("skiff's end ran")
+            .expect_err("and says why")
+            .to_string();
+        assert!(
+            why.contains("named another as this link opened")
+                && why.contains("this link ends, for the next to be weighed by it")
+                && !why.contains("kestrel"),
+            "it says the record reads as tern's now, naming no machine it held: {why}"
+        );
+    }
+
     // Council 20261206T054319627-000037, 6 December 2026: the record
     // was weighed once, as a link opened, so an end whose word stood
     // then was this machine's maker to its link for as long as it
@@ -56221,6 +56256,34 @@ mod tests {
             said_times(names_osprey),
             before + 1,
             "and skiff's log says why once, with which machine its record names"
+        );
+    }
+
+    // HBZALA 0b73adf7, 7 December 2026: why an end isn't read as
+    // the maker is said on to that end, in its own log, and it
+    // named the machine the record holds: a refused claimant so
+    // told is told what to say next. It says that the record names
+    // another machine, and never which.
+    #[tokio::test]
+    async fn why_an_end_is_not_read_as_the_maker_names_no_machine_the_record_holds() {
+        let names_another = "that tern made it: skiff's record of which machine made it names \
+                             another machine: where that is wrong";
+        let before = said_times(names_another);
+        let told = told_of_two_takes(Kept::Laid("godwit"), |_| {}).await;
+        assert_eq!(told, [true, true], "each held as any other end's");
+        assert_eq!(
+            said_times(names_another),
+            before + 1,
+            "skiff's end says once that its record names another machine"
+        );
+        // What the node's share says as the link opens is its own
+        // to mend: this holds the line of a take alone.
+        let said = crate::lines::said();
+        let named = |line: &&String| line.starts_with("take:") && line.contains("godwit");
+        assert_eq!(
+            said.iter().find(named),
+            None,
+            "and no line of a take names the machine the record holds"
         );
     }
 
