@@ -138,9 +138,9 @@ async fn to_say(
     let handing_now = |said: &Said| said.handed && said.at.elapsed() < every;
     if looked.hand() == Ok(Hand::Budget) && said_last.as_ref().is_some_and(handing_now) {
         // Its budget was handed within the pace and is its still, so no
-        // key is had and nothing is sent. A reason this handing noted
-        // is over all the same, so one that comes back is said again.
-        noted.none_of_its_own();
+        // key is had and nothing is sent. A reason a look sees is over
+        // all the same, so one that comes back is said again.
+        noted.none_a_look_sees();
         return None;
     }
     match looked.handing().await {
@@ -152,7 +152,7 @@ async fn to_say(
         // A key not had leaves what was handed standing, and is asked
         // again at the next look.
         Ok(Handed::Keyless(why)) => {
-            noted.note_standing(&why, said_last.as_ref());
+            noted.note_standing((&why, true), said_last.as_ref());
             None
         }
         // A lender that reads no lend file says no reason.
@@ -216,7 +216,7 @@ fn unhanded(
 ) -> Option<Hands> {
     match why {
         Unhanded::Unread(why) => {
-            noted.note_standing(&why, said_last.as_ref());
+            noted.note_standing((&why, false), said_last.as_ref());
             None
         }
         Unhanded::Refused(why) => {
@@ -252,7 +252,7 @@ impl Noted {
     /// one it was asked of longest ago, so what this handing said last is
     /// all that keeps the reason of a machine forgotten from every look.
     fn note(&mut self, why: &str) {
-        if self.anew(why) {
+        if self.anew(why, false) {
             said!("mycelium: {} is handed no lend: {why}", self.machine);
         }
     }
@@ -267,9 +267,10 @@ impl Noted {
     /// a take-back, before this link said anything, or once its hand
     /// has lapsed as a fault outlasts it, the machine may hold none or
     /// what another link handed, so the log says only that nothing is
-    /// taken back.
-    fn note_standing(&mut self, why: &str, said_last: Option<&Said>) {
-        if !self.anew(why) {
+    /// taken back. The lender notes a `keyless` reason as one no look
+    /// sees ([`Lender::notes_keyless`]).
+    fn note_standing(&mut self, (why, keyless): (&str, bool), said_last: Option<&Said>) {
+        if !self.anew(why, keyless) {
             return;
         }
         if said_last.is_some_and(Said::may_stand) {
@@ -288,12 +289,21 @@ impl Noted {
 
     /// Whether `why` is to be said: it differs from what this handing
     /// said last, and from what the lender last said of the machine.
-    fn anew(&mut self, why: &str) -> bool {
+    /// One that stands as this handing said it is counted by the lender
+    /// as a look all the same ([`Lender::notes_still`]), so the machine
+    /// keeps its place among those the lender notes while its link
+    /// stands.
+    fn anew(&mut self, why: &str, keyless: bool) -> bool {
         if self.why.as_deref() == Some(why) {
+            self.lender.notes_still(&self.machine);
             return false;
         }
         self.why = Some(why.to_owned());
-        self.lender.notes_anew(&self.machine, why)
+        if keyless {
+            self.lender.notes_keyless(&self.machine, why)
+        } else {
+            self.lender.notes_anew(&self.machine, why)
+        }
     }
 
     /// Forgets the reason, here and at the lender, as a budget is
@@ -303,15 +313,16 @@ impl Noted {
         self.lender.notes_none(&self.machine);
     }
 
-    /// Forgets the reason this handing noted, here and at the lender,
-    /// where it noted one: as a look finds the budget the machine's
-    /// own with no key asked. A reason only another link noted may be
-    /// a key not had, which no look sees and only a key had ends, so
-    /// it is left for that link.
-    fn none_of_its_own(&mut self) {
-        if self.why.is_some() {
-            self.none();
-        }
+    /// Forgets the reason a look sees over, here and at the lender,
+    /// whichever link noted it: as a look finds the budget the
+    /// machine's own with no key asked, its lend is read and one lend
+    /// names it. A key not had, which no look sees and only a key had
+    /// ends, stays noted at the lender for the link that asked it: a
+    /// handing that asked one is past its pace until a key is had, so
+    /// none it noted itself is forgotten here.
+    fn none_a_look_sees(&mut self) {
+        self.why = None;
+        self.lender.notes_none_a_look_sees(&self.machine);
     }
 }
 
