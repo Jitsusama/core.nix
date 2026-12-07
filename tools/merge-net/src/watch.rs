@@ -1380,17 +1380,17 @@ fn sweep_pin_caches(state: &State) {
 /// blame is the merge's alone. Of 13 records a day on 15 November that kept
 /// one skipped, 12 were kept out by `--lent-only` and one ran past 20
 /// minutes, and none was compared before or after its merge. It gives
-/// whether any merge's gate skipped one.
+/// the merges whose gate skipped one, handed now or before.
 fn hand_skipped_macs(
     world: &dyn World,
     settler: &Settler,
     base: &str,
     head: &str,
-) -> Result<bool, String> {
-    let mut skipped = false;
+) -> Result<Vec<String>, String> {
+    let mut skipped = Vec::new();
     for merge in world.merges(base, head)? {
         if world.mac_skipped(&merge) {
-            skipped = true;
+            skipped.push(merge.clone());
             let check = crate::macs::check(&world.parent(&merge)?);
             // A round that ended unfinished hands its merges again, and one
             // resting would lose its rest and its day; one already told and
@@ -1408,17 +1408,44 @@ fn hand_skipped_macs(
     Ok(skipped)
 }
 
-/// Say, and keep for cadence's card (`macs::UNWEIGHED`), that the round
-/// from `base` to `head` moved files a Mac's checks read and no Mac
-/// compares them. A comparison is handed only for a merge whose gate
-/// marked one skipped in the net's own state. Since 7 December each
-/// writer gates on a room of its own, on Linux, where no Mac is asked
-/// and no mark reaches the net: it compared nothing and said nothing,
-/// and a change that broke a Mac's checks was found when the Mac next
-/// switched. No Mac builds for the net, so nothing is handed here; the
-/// line and the file say how long that has stood.
-fn say_macs_unweighed(world: &dyn World, state: &State, base: &str, head: &str) {
-    let read = match world.mac_reads(base, head) {
+/// The files a Mac's checks read by name that the merges from `base` up
+/// to `head` moved, each once, those of the merges `marked` apart: a
+/// comparison handed for a marked merge is against that merge's own
+/// first parent, and speaks for no other merge of its round. Until 7
+/// December one marked merge left a whole round's files unsaid.
+fn moved_unmarked(
+    world: &dyn World,
+    base: &str,
+    head: &str,
+    marked: &[String],
+) -> Result<Vec<String>, String> {
+    let mut read: Vec<String> = Vec::new();
+    for merge in world.merges(base, head)? {
+        if marked.contains(&merge) {
+            continue;
+        }
+        for file in world.mac_reads(&world.parent(&merge)?, &merge)? {
+            if !read.contains(&file) {
+                read.push(file);
+            }
+        }
+    }
+    Ok(read)
+}
+
+/// Say, and keep for a reader (`macs::UNWEIGHED`), that merges from
+/// `base` to `head`, those `marked` apart, moved files a Mac's checks
+/// read and the net asked no Mac to compare them. A comparison is
+/// handed only for a merge whose gate marked one skipped in the net's
+/// own state. Since 7 December each writer gates on a room of its own,
+/// on Linux, where no Mac is asked and no mark reaches the net: it
+/// compared nothing and said nothing, and a change that broke a Mac's
+/// checks was found when the Mac next switched. No Mac builds for the
+/// net, so nothing is handed here; the line and the file say how long
+/// that has stood. The line says what the net knows: a gate that did
+/// reach a Mac, and passed there, leaves no mark either.
+fn say_macs_unweighed(world: &dyn World, state: &State, base: &str, head: &str, marked: &[String]) {
+    let read = match moved_unmarked(world, base, head, marked) {
         Ok(read) => read,
         Err(why) => {
             state.say(&format!(
@@ -1438,8 +1465,9 @@ fn say_macs_unweighed(world: &dyn World, state: &State, base: &str, head: &str) 
     };
     match crate::macs::keep_unweighed(&state.root, base, head, read.len()) {
         Ok(Some(since)) => state.say(&format!(
-            "main moved {first}{more} from {} to {}, which a Mac's checks read, and no gate \
-             asked a Mac to compare them, so none has: a Mac's checks stand unweighed since {}",
+            "main moved {first}{more} from {} to {}, which a Mac's checks read, in merges no \
+             gate left the net to compare on a Mac, so the net asked none: unless a gate's \
+             own Mac compared them, a Mac's checks stand unweighed since {}",
             short(base),
             short(head),
             short(&since)
@@ -1496,9 +1524,8 @@ pub fn round_beside(
     state.begin(&head)?;
     state.say(&format!("comparing {} with {}", short(&base), short(&head)));
     let changed = world.changed(&base, &head)?;
-    if !hand_skipped_macs(world, settler, &base, &head)? {
-        say_macs_unweighed(world, state, &base, &head);
-    }
+    let marked = hand_skipped_macs(world, settler, &base, &head)?;
+    say_macs_unweighed(world, state, &base, &head, &marked);
     let holds = clear_what_mended(world, state, settler, &changed, &head)?;
     find_broken(world, state, &changed, &base, &head)?;
     // A held test runs again with the rest, since a merge since may have
@@ -3309,8 +3336,8 @@ mod tests {
         );
     }
 
-    /// What the net keeps of a Mac's checks standing unweighed, for
-    /// cadence's card: `since`, `head` and `files`.
+    /// What the net keeps of a Mac's checks standing unweighed, for a
+    /// reader: `since`, `head` and `files`.
     fn macs_unweighed(state: &State) -> Option<(Value, Value, Value)> {
         // None where the net kept nothing, which a case tells by.
         let kept = fs::read_to_string(state.root.join("mac-unweighed.json")).ok()?;
@@ -3388,13 +3415,15 @@ mod tests {
 
     #[test]
     fn a_round_says_nothing_of_a_mac_where_none_is_left_uncompared() {
-        // Nothing a Mac's checks read moved; a gate marked a merge's
-        // comparison skipped, so the net compares it; or the round was
-        // cut short and taken up again, having said it at this head.
+        // Nothing a Mac's checks read moved; a gate marked the
+        // comparison skipped at the one merge that moved any, so the
+        // net compares it; or the round was cut short and taken up
+        // again, having said it at this head.
         let unmoved = Stand::default();
         let marked = Stand {
             mac_skipped: names("m1"),
             mac_reads: names("flake.lock"),
+            mac_moved_by: Some("m1".into()),
             ..Stand::default()
         };
         for (name, world) in [("unmoved", unmoved), ("marked", marked)] {
@@ -3415,11 +3444,12 @@ mod tests {
         }
         let state = state("mac-unweighed-again");
         let world = Stand {
+            merges: names("h"),
             mac_reads: names("flake.lock"),
             ..Stand::default()
         };
-        say_macs_unweighed(&world, &state, "s", "h");
-        say_macs_unweighed(&world, &state, "s", "h");
+        say_macs_unweighed(&world, &state, "s", "h", &[]);
+        say_macs_unweighed(&world, &state, "s", "h", &[]);
         assert_eq!(
             said(&state).matches("stand unweighed since s").count(),
             1,
@@ -3449,6 +3479,47 @@ mod tests {
             Some((json!("s"), json!("h"), json!(1))),
             "what an unmarked merge moved beside a marked one went unsaid: {}",
             said(&state)
+        );
+        // A marked merge whose comparison is kept or told already is
+        // marked still, when its round is taken up again.
+        let settler = Settler::new(&world, &state);
+        let first = hand_skipped_macs(&world, &settler, "s", "h");
+        let again = hand_skipped_macs(&world, &settler, "s", "h");
+        assert_eq!(
+            (first, again),
+            (Ok(names("m1")), Ok(names("m1"))),
+            "a marked merge handed before wasn't given as marked again"
+        );
+    }
+
+    #[test]
+    fn each_merge_of_a_round_is_asked_what_it_moved_by_itself() {
+        // Asked of the round's head alone, what a merge before it
+        // moved would go unheard.
+        let state = state("mac-unweighed-each-merge");
+        let world = Stand {
+            merges: names("m0 h"),
+            mac_reads: names("flake.lock"),
+            mac_moved_by: Some("m0".into()),
+            ..Stand::default()
+        };
+        say_macs_unweighed(&world, &state, "s", "h", &[]);
+        assert_eq!(
+            macs_unweighed(&state),
+            Some((json!("s"), json!("h"), json!(1))),
+            "what a merge before the round's head moved went unsaid: {}",
+            said(&state)
+        );
+        // A file two merges moved is one file.
+        let both = Stand {
+            merges: names("m0 h"),
+            mac_reads: names("flake.lock"),
+            ..Stand::default()
+        };
+        assert_eq!(
+            moved_unmarked(&both, "s", "h", &[]),
+            Ok(names("flake.lock")),
+            "a file two merges of a round moved was listed twice"
         );
     }
 

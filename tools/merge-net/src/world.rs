@@ -1375,9 +1375,22 @@ impl World for Real {
     }
 
     fn mac_reads(&self, base: &str, head: &str) -> Result<Vec<String>, String> {
-        let moved = self.git(&["diff", "--name-only", "--no-renames", base, head])?;
+        // Names as git holds them, a NUL after each: printed a line
+        // each, one with a byte past ASCII is quoted, ends in the quote
+        // and reads as no file of a Mac's checks. The `--` keeps a
+        // commit read as one where the checkout holds a file of its
+        // name.
+        let moved = self.git(&[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            base,
+            head,
+            "--",
+        ])?;
         Ok(moved
-            .lines()
+            .split('\0')
             .filter(|path| crate::macs::reads(path))
             .map(str::to_owned)
             .collect())
