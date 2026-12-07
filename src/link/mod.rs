@@ -19266,6 +19266,63 @@ mod tests {
         );
     }
 
+    // A room's node tells a lane's starter and its owner that it is
+    // idle, by its own book of the starts it relayed, whatever the
+    // lane says of itself and whether or not the room beside can
+    // tell who started it. So what that node acts on goes with every
+    // session a room beside is told of: whether it waits on
+    // something of its own, whether it is paused and when its last
+    // turn ended.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_beside_reads_of_any_session_what_its_node_acts_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
+        lane["waits"] = json!(["a build"]);
+        lane["paused"] = json!(true);
+        store.start_here("lane01", lane, true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let other = json!({"session": "tern01", "addresses": [], "groups": ["#quest/other"]});
+        says(&mut far, &sibling_opening(other)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let told = last_said_of(&heard, "lane01");
+        assert_eq!(
+            told["waits"],
+            json!(["a build"]),
+            "what it waits on: {told}"
+        );
+        assert_eq!(told["paused"], true, "whether it is paused: {told}");
+        assert_eq!(
+            told["usage"]["turns"]["last"]["at"], "2026-12-07T12:46:00Z",
+            "when its last turn ended: {told}"
+        );
+    }
+
+    // A hub reads what the lanes it leads on a room beside are doing,
+    // as its list of peers shows each: more than its node acts on.
+    #[tokio::test(start_paused = true)]
+    async fn a_hubs_room_reads_what_the_lane_that_names_it_is_doing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), true);
+        lane["stewardedBy"] = json!("tern01");
+        lane["doing"] = json!("building");
+        store.start_here("lane01", lane, true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let hub = json!({"session": "tern01", "addresses": ["HUB001"], "groups": []});
+        says(&mut far, &sibling_opening(hub)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let told = last_said_of(&heard, "lane01");
+        assert!(
+            told["doing"] == "building" && told["step"] == "look",
+            "what a lane its session stewards is doing: {told}"
+        );
+    }
+
     // A room made by the machine that tells it runs no launcher and
     // its node watches no lane of that machine's, so of a session it
     // works with it is told neither whether it is paused nor when
