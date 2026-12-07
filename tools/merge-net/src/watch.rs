@@ -1610,6 +1610,7 @@ pub fn quick_beside(
     let outcomes = attempt_all(world, state, &head, &checks, &|test, ran| {
         breaking.heard(test, ran);
     });
+    let mut unwritten = false;
     for (check, outcome) in checks.iter().zip(&outcomes) {
         if !holds.iter().any(|hold| hold["test"] == *check) {
             continue;
@@ -1630,7 +1631,9 @@ pub fn quick_beside(
         };
         // A settle can hold the write through its runs, for half an hour
         // or more, and the look would wait on it with main unwatched. A
-        // net that leaves takes no write either.
+        // net that leaves takes no write either. The look goes on to the
+        // held checks after this one: ended here, it left a later one's
+        // failure neither written nor owed.
         let Some(wrote) = wrote else {
             state.say(&format!(
                 "the hold can't be written now, as a settle writes it or the net leaves, so \
@@ -1638,11 +1641,12 @@ pub fn quick_beside(
                 short(&head),
                 short(&base)
             ));
-            return Ok(None);
+            unwritten = true;
+            continue;
         };
         wrote?;
     }
-    if outcomes.contains(&Outcome::Unsent) {
+    if unwritten || outcomes.contains(&Outcome::Unsent) {
         return Ok(None);
     }
     state.set_quick(&head)?;
@@ -1848,22 +1852,48 @@ fn last_failed(hold: &Value) -> Option<&str> {
 /// say, it doesn't, and that is said, so a hold that outstays its mend
 /// has a line to be found by.
 fn holds_the_break(world: &dyn World, state: &State, hold: &Value, head: &str) -> bool {
-    let Some(broke) = last_failed(hold).or_else(|| hold["bad"].as_str()) else {
-        return true;
+    breaks_at(world, hold, head).unwrap_or_else(|why| {
+        unplaced(state, hold, head, &why);
+        false
+    })
+}
+
+/// Say that `hold` stands at `head` since git doesn't place it against
+/// the hold's mark, and `why`, so a hold that outstays its mend has a
+/// line to be found by.
+fn unplaced(state: &State, hold: &Value, head: &str, why: &str) {
+    state.say(&format!(
+        "the hold on {} stands at {}, since git doesn't say whether that comes before its \
+         break {}: {why}",
+        hold["test"].as_str().unwrap_or("a test"),
+        short(head),
+        short(mark_of(hold).unwrap_or_default())
+    ));
+}
+
+/// The commit `hold`'s break is placed by: where its test last failed,
+/// or, for a hold an older build left naming none, the merge blamed.
+fn mark_of(hold: &Value) -> Option<&str> {
+    last_failed(hold).or_else(|| hold["bad"].as_str())
+}
+
+/// Whether `head` holds the break `hold` stands for (`holds_the_break`),
+/// or why git can't say.
+fn breaks_at(world: &dyn World, hold: &Value, head: &str) -> Result<bool, String> {
+    let Some(broke) = mark_of(hold) else {
+        return Ok(true);
     };
-    match world.before(head, broke) {
-        Ok(before) => !before,
-        Err(why) => {
-            state.say(&format!(
-                "the hold on {} stands at {}, since git doesn't say whether that comes before \
-                 its break {}: {why}",
-                hold["test"].as_str().unwrap_or("a test"),
-                short(head),
-                short(broke)
-            ));
-            false
-        }
-    }
+    world.before(head, broke).map(|before| !before)
+}
+
+/// What became of a failure offered to its test's hold.
+enum Marked {
+    /// It was written, or is no part of the hold: there is none, it
+    /// names that head already, or the head comes before its mark.
+    Settled,
+    /// Git couldn't place the head against the hold's mark, and why: it
+    /// may yet be the hold's.
+    Unplaced(String),
 }
 
 /// Write down that `test`, held, failed again at `head`, so its hold
@@ -1877,15 +1907,40 @@ fn holds_the_break(world: &dyn World, state: &State, hold: &Value, head: &str) -
 /// git can't place against it, is written nowhere, since a pass between
 /// the two would then clear the hold.
 fn failed_again(world: &dyn World, state: &State, test: &str, head: &str) -> Result<(), String> {
+    if let Marked::Unplaced(why) = mark_failed_again(world, state, test, head)? {
+        state.say(&format!(
+            "that {test} failed again at {} isn't written to its hold, since git doesn't say \
+             whether that comes before where it last failed: {why}",
+            short(head)
+        ));
+    }
+    Ok(())
+}
+
+/// Write `test`'s failure at `head` to its hold as `failed_again` does,
+/// saying nothing, and answer what became of it: what is owed a hold
+/// stays owed while git can't place it (`Settler::owe`).
+fn mark_failed_again(
+    world: &dyn World,
+    state: &State,
+    test: &str,
+    head: &str,
+) -> Result<Marked, String> {
     let mut holds = state.holds();
     let Some(hold) = holds.iter_mut().find(|hold| hold["test"] == test) else {
-        return Ok(());
+        return Ok(Marked::Settled);
     };
-    if hold["fails_at"] == head || !holds_the_break(world, state, hold, head) {
-        return Ok(());
+    if hold["fails_at"] == head {
+        return Ok(Marked::Settled);
+    }
+    match breaks_at(world, hold, head) {
+        Ok(true) => {}
+        Ok(false) => return Ok(Marked::Settled),
+        Err(why) => return Ok(Marked::Unplaced(why)),
     }
     hold["fails_at"] = json!(head);
-    state.set_holds(holds)
+    state.set_holds(holds)?;
+    Ok(Marked::Settled)
 }
 
 /// Run each held test at the new head before anything else, and clear its
@@ -7217,9 +7272,8 @@ mod tests {
         );
         // What is owed is written before the run reads its hold, so a
         // whole VM run whose pass would be refused isn't spent.
-        assert_eq!(
-            world.built(),
-            Vec::new(),
+        assert!(
+            !world.built().contains(&("k".to_owned(), "vm-a".to_owned())),
             "a run taken up late ran at a head from before a failure owed to its hold"
         );
     }
@@ -7237,6 +7291,19 @@ mod tests {
             (names("vm-a"), Vec::new()),
             "a lifting at a head from before a failure owed to the hold lifted it, or left \
              the failure owed"
+        );
+    }
+
+    #[test]
+    fn a_failure_owed_already_is_owed_once() {
+        // A look asks at the same head again while a settle keeps the
+        // write, and finds the same failure each time.
+        let (state, world) = left_unwritten("owed-twice");
+        Settler::new(&world, &state).owe("vm-a", "n");
+        assert_eq!(
+            owed(&state),
+            [("vm-a".to_owned(), "n".to_owned())],
+            "a failure owed already was owed a second time"
         );
     }
 
