@@ -415,6 +415,36 @@ mod tests {
     }
 
     #[test]
+    fn a_pull_request_whose_draft_state_doesnt_read_is_still_numbered() {
+        // The review's findings are read by the number alone, and a
+        // draft state that didn't read held a head there, where asking
+        // again cleared nothing, while the draft step said it and
+        // passed.
+        let listed = json!([{
+            "number": 7,
+            "headRefOid": "abc",
+            "headRepositoryOwner": {"login": "owner"},
+            "baseRefName": "main",
+        }]);
+        let at = json!([{
+            "number": 7,
+            "state": "open",
+            "draft": "no",
+            "head": {"sha": "abc", "repo": {"owner": {"login": "owner"}}},
+            "base": {"ref": "main"},
+        }]);
+        let number = |asked: Asked| asked.map(|pull| pull.map(|pull| pull.number));
+        assert_eq!(
+            (
+                number(pull_in(&listed.to_string(), "owner")),
+                number(pull_at_in(&at.to_string(), "owner", "abc")),
+            ),
+            (Ok(Some(7)), Ok(Some(7))),
+            "a pull request whose draft state doesn't read gave no number"
+        );
+    }
+
+    #[test]
     fn a_draft_is_refused_and_a_failure_to_ask_is_kept_with_why() {
         let pull = |draft| Pull {
             number: 7,
