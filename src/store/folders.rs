@@ -63,6 +63,12 @@ impl Drop for Held {
     }
 }
 
+/// How many times in a row what proved a claim is asked for before
+/// it is refused as another's ([`Store::prove_claim`]): a look at it
+/// holds it for the moment it takes, and nothing else does while
+/// this link holds the claim.
+const PROOF_TRIES: usize = 64;
+
 /// A claim a store gave out, named among those it and its copies hold
 /// ([`Store::claimed_here`]) from once it is taken until just before
 /// it is let go, so no machine is named whose claim another may hold.
@@ -76,6 +82,33 @@ impl Drop for Claimed {
     fn drop(&mut self) {
         (self.among.lock().unwrap_or_else(PoisonError::into_inner)).remove(&self.machine);
     }
+}
+
+/// The file beside `machine`'s claim in `claims` that a link holds a
+/// lock on while it says a key proved its far end
+/// ([`Store::prove_claim`]), opened, and made first where `made`
+/// says so. Opened without waiting, as a claim's is, and never
+/// anything but a plain file.
+fn proof_at(claims: &Path, machine: &str, made: bool) -> io::Result<fs::File> {
+    use rustix::fs::{Mode, OFlags};
+    let name = format!("{}.proved", safe(machine)?);
+    let made = if made {
+        OFlags::CREATE
+    } else {
+        OFlags::empty()
+    };
+    let proof = fs::File::from(rustix::fs::open(
+        claims.join(&name),
+        OFlags::WRONLY | made | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
+        Mode::from_raw_mode(0o600),
+    )?);
+    if !proof.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{name} is no plain file"),
+        ));
+    }
+    Ok(proof)
 }
 
 /// How what another machine says it is ends, beside its claim.
@@ -1774,6 +1807,43 @@ impl Store for Folders {
 
     fn claimed_here(&self) -> BTreeSet<String> {
         (self.claimed.lock().unwrap_or_else(PoisonError::into_inner)).clone()
+    }
+
+    fn prove_claim(&self, machine: &str) -> io::Result<Claim> {
+        // A lock of its own beside the claim's, held for as long as
+        // the claim is: it goes with whatever holds it, a process that
+        // was killed among them, an end of a build from before it
+        // never holds it, and nothing is left to empty for the next.
+        let proof = proof_at(&self.claims, machine, true)?;
+        for _ in 0..PROOF_TRIES {
+            match rustix::fs::flock(&proof, FlockOperation::NonBlockingLockExclusive) {
+                Ok(()) => return Ok(Box::new(Held(proof))),
+                Err(rustix::io::Errno::WOULDBLOCK) => std::thread::yield_now(),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Err(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            format!("another holds what says a key proved {machine}"),
+        ))
+    }
+
+    fn claim_proved(&self, machine: &str) -> io::Result<bool> {
+        let proof = match proof_at(&self.claims, machine, false) {
+            Ok(proof) => proof,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(error),
+        };
+        // Looked at by asking to share it, which only a link that
+        // holds it alone refuses; let go at once where it was given.
+        match rustix::fs::flock(&proof, FlockOperation::NonBlockingLockShared) {
+            Ok(()) => {
+                drop(Held(proof));
+                Ok(false)
+            }
+            Err(rustix::io::Errno::WOULDBLOCK) => Ok(true),
+            Err(error) => Err(error.into()),
+        }
     }
 
     fn supersede(&self, machine: &str) -> io::Result<()> {

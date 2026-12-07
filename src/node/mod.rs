@@ -3134,16 +3134,31 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 /// own, and this room's next dial took it back: about 80 times in
 /// twelve minutes on each of three rooms, over the seven rooms beside
 /// them, on 7 December. Its dial has the link once it has taken it,
-/// and this room dials again as that link ends. A link that ended any other way is dialled again by the
-/// name that sorts first whoever carries the room, as before.
+/// and this room dials again as that link ends. A link that ended any
+/// other way is dialled again by the name that sorts first whoever
+/// carries the room, as before.
 ///
 /// This node's other ways that keep the machine's name gave way
 /// before ([`carrying_alone`]), and a link of this way's that ended
 /// let its claim go, so one held is the far machine's own dial, which
 /// an end in a process of its own serves here, or a way of this
-/// node's that never keeps its machine's name; whichever, a link here
-/// carries the room, and a dial would only take it over. The claim is
-/// looked at by taking it, and let go at once where it was free.
+/// node's that never keeps its machine's name. The claim is looked at
+/// by taking it, and let go at once where it was free.
+///
+/// Only a link a pinned key proved is rested on, whichever name sorts
+/// first ([`Store::claim_proved`]): an end that came in by no such
+/// key is the room by its hello's word alone, and a room that rested
+/// on it would send it what it sends the room for as long as it
+/// stood, its own pinned dial held off and nothing said (round
+/// council-20261207T044104233-000062, F10, and the security desk's
+/// ruling on it). So a claim held by anything less is dialled over,
+/// said each time, once two looks running find it so: the link that
+/// holds a claim says what proved it just after taking it, and one
+/// look may fall between the two. A look that can't read what proved
+/// it is one that found none, and its error is said with the dial.
+/// Two rooms neither of which lets the other in by a pinned key so
+/// rest on neither dial, and swap their link at each: the line says
+/// what is missing.
 ///
 /// Whether the room is one beside ([`beside`]) is read the once,
 /// before the first look: it measures this machine and reads each
@@ -3168,14 +3183,20 @@ async fn resting_on_its_dial(
     if !beside(&room) {
         return;
     }
-    let mut resting = false;
-    let unread = loop {
-        match store.claim(&room) {
-            Ok(None) => {}
-            Ok(Some(_)) => break None,
-            Err(error) => break Some(error),
+    let (mut resting, mut unproved) = (false, false);
+    let ended = loop {
+        let proved = match store.claim(&room) {
+            Ok(None) => store.claim_proved(&room),
+            Ok(Some(_)) => break Rested::Free,
+            Err(error) => break Rested::Unread(error),
+        };
+        match proved {
+            Ok(true) => unproved = false,
+            Ok(false) if unproved => break Rested::Unproved(None),
+            Err(error) if unproved => break Rested::Unproved(Some(error)),
+            Ok(false) | Err(_) => unproved = true,
         }
-        if !std::mem::replace(&mut resting, true) {
+        if !unproved && !std::mem::replace(&mut resting, true) {
             said!(
                 "{} reaches {room}, a room beside this one that a link here carries \
                  already, so it isn't dialled until that link ends",
@@ -3184,18 +3205,43 @@ async fn resting_on_its_dial(
         }
         tokio::time::sleep(REDIAL_LOOKED_EVERY).await;
     };
-    match unread {
+    match ended {
+        Rested::Unproved(None) => said!(
+            "{} is dialled though a link here carries {room}, a room beside this one, as \
+             nothing beside its claim says a key pinned to {room} proved that link, and \
+             only one so proved is rested on",
+            dial.describe()
+        ),
+        Rested::Unproved(Some(error)) => said!(
+            "{} is dialled though a link here carries {room}, a room beside this one, as \
+             what proved that link can't be looked at ({error}), and only one a key \
+             pinned to {room} proved is rested on",
+            dial.describe()
+        ),
         _ if !resting => {}
-        None => said!(
+        Rested::Free => said!(
             "{} is dialled again, as no link here carries {room} now",
             dial.describe()
         ),
-        Some(error) => said!(
+        Rested::Unread(error) => said!(
             "{} is dialled again, as whether a link here carries {room} can't be looked at: \
              {error}",
             dial.describe()
         ),
     }
+}
+
+/// How a room's wait on the dial of the room beside it ended
+/// ([`resting_on_its_dial`]).
+enum Rested {
+    /// No link here carries the room now.
+    Free,
+    /// One does, and on two looks running nothing said a pinned key
+    /// proved its far end, or what says so couldn't be read, as the
+    /// last look's error says.
+    Unproved(Option<io::Error>),
+    /// Whether one does can't be looked at.
+    Unread(io::Error),
 }
 
 /// Whether `room` is a room beside this machine, as far as this node

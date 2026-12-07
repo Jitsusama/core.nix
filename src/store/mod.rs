@@ -595,18 +595,12 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// so it goes when its holder does, however that ends, and no
     /// link is read by what the one before it said. Refused where
     /// another says so already.
-    fn prove_claim(&self, machine: &str) -> io::Result<Claim> {
-        let _ = machine;
-        Err(io::ErrorKind::Unsupported.into())
-    }
+    fn prove_claim(&self, machine: &str) -> io::Result<Claim>;
 
     /// Whether a link with `machine` says now that a key proved its
     /// far end ([`Self::prove_claim`]): false where none does, as in
     /// the moment after a link took the claim.
-    fn claim_proved(&self, machine: &str) -> io::Result<bool> {
-        let _ = machine;
-        Ok(false)
-    }
+    fn claim_proved(&self, machine: &str) -> io::Result<bool>;
 
     /// Asks the link holding `machine`'s claim to let it go, for a newer
     /// link with it, as of now, or a millisecond past the last ask where

@@ -837,6 +837,14 @@ one that must waits until a watch sends it.
 
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A
+link that came in by a key pinned to its machine says so just after
+taking it, by a second lock beside the first, on that machine's
+`.proved` file there, held for as long as the claim is. It is the
+lock that says so and never what the file holds, so it is unsaid as
+its holder ends, however that is, and no link is read by what the one
+before it said; a look at it asks to share it, which only a link
+holding it refuses. A link whose build is from before this holds
+none, and reads as one no key proved. A
 second link to the same machine asks the first to let it go, by writing
 in that machine's `.newer` file there the time, or a millisecond past
 the last written where that is as late, so no two asks share one, and
@@ -846,7 +854,12 @@ it claimed, not by its clock, so an ask in the claim's own millisecond
 counts too; the second is refused only when it isn't let go within ten
 seconds. Where the first couldn't read the file as it took the claim,
 the first time it reads after stands for it, so a failed read never
-ends a link no newer one asked for. A newer link from a machine means
+ends a link no newer one asked for. A link whose far end goes, heard
+as its close or as a read or a write that meets a closed stream, reads
+the file the once more and ends as one taken over where a newer link
+has asked since: a newer link takes the older over at both its ends,
+and the far end, taken over on its own machine, may close before this
+end's next look. A newer link from a machine means
 the older one's other end is gone, though it may not have heard so, as
 when that machine's node restarted while its end of the link waited on
 a write. Two of one node's own ways in to one machine, as its
@@ -871,10 +884,23 @@ of the other, are a third case: each dials the other, and each dial
 would take the other's link over, about once a minute for as long as
 both stood. So of two such rooms the one whose name sorts first
 dials, and the other, before each dial, looks whether that room's
-claim here is held: by that room's own dial, served here, or by a way
-of this node's that never keeps its machine's name. While it is held
+claim here is held by a link a pinned key proved, as that room's own
+dial is, served here under the key pinned to its name. While it is,
 it doesn't dial; it looks again each second and dials once the claim
 is free, said in its log as it starts to rest and as it dials again.
+A claim held by anything less is rested on by neither room: an end
+that came in by no pinned key is that room by its hello's word
+alone, as a way of this node's that never keeps its machine's name
+is, and a room resting on it would send it what it sends that room
+for as long as it stood. Once two looks running find a claim held so
+the room dials and takes the link over, said in its log each time;
+two, since a look may fall between a link's taking a claim and its
+saying what proved it. A look that can't read what proved a claim
+found nothing proved, and the line says what failed. So two rooms
+neither of which lets the other in by a key pinned to its name rest
+on neither dial, and each takes the other's link over about once a
+minute, as before the rule, each time said: the line names what is
+missing.
 The room whose name sorts first rests the same way once a newer link
 with the other took its own over, until that link ends: a room that
 dials whatever its name, as one whose build holds no such rule or
