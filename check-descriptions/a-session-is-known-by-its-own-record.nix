@@ -9,5 +9,6 @@
   on that ask, though the daemon no longer says so, and a new ask there never is;
   and Super+S's thread's key on one running on another machine with no window here opens the
   Portal on it under an app id of its address, raises that window at a second press rather
-  than open another, and joins it as any Go To does where no Portal is installed
+  than open another, and joins it as any Go To does where no Portal is installed; and a Go
+  To, and an act of his steered to a session, say he was at it
 ''

@@ -1,4 +1,4 @@
-//! windows SOCKET [--words FILE] [--numbers FILE] [--machine SOCKET]
+//! windows SOCKET [--words FILE] [--numbers FILE] [--machine SOCKET] [--portal MARK]
 //!
 //! niri's windows, held ready for the shell and anything else that asks,
 //! over SOCKET in the shell's daemon interface, which daemon-serve answers
@@ -89,6 +89,9 @@ struct Daemon {
     desktop: Desktop,
     entries: Entries,
     names: Names,
+    /// The theme's mark for the portal, which opens the title of a
+    /// terminal it runs in, or none, and then no window is Portal's.
+    portal: Option<String>,
     /// niri's outputs as it last said them, by connector.
     outputs: BTreeMap<String, Value>,
     /// Whether niri darkens one screen by name, which its patch says.
@@ -134,12 +137,20 @@ fn help() -> Help {
             "windows SOCKET --words FILE --machine SOCKET",
             "as its unit runs it, Screens' rows too",
         )
+        .example(
+            "windows SOCKET --portal MARK",
+            "a terminal titled MARK and a cell's name is Portal's",
+        )
         .argument("<socket>", "where the shell asks, unless systemd hands one")
         .option("--words FILE", "the launcher's words, for Screens' rows")
         .option("--numbers FILE", "how the account writes its figures")
         .option(
             "--machine SOCKET",
             "the machine daemon, for a screen's light",
+        )
+        .option(
+            "--portal MARK",
+            "what opens the title of a terminal the portal runs in",
         )
         .exit(Exit::Failed, "its socket couldn't be listened on")
 }
@@ -150,17 +161,20 @@ struct Asked {
     words: Option<String>,
     numbers: Option<String>,
     machine: Option<PathBuf>,
+    portal: Option<String>,
 }
 
 /// Its socket and its files, from what its unit hands it.
 fn asked(args: &[String]) -> Result<Asked, Failure> {
     let mut args = args.iter().cloned();
     let (mut named, mut words, mut numbers, mut machine) = (Vec::new(), None, None, None);
+    let mut portal = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--words" => words = args.next(),
             "--numbers" => numbers = args.next(),
             "--machine" => machine = args.next().map(PathBuf::from),
+            "--portal" => portal = args.next(),
             _ => named.push(arg),
         }
     }
@@ -172,6 +186,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
         words,
         numbers,
         machine,
+        portal,
     })
 }
 
@@ -189,6 +204,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         words,
         numbers,
         machine,
+        portal,
     } = asked;
     let numbers = numbered(numbers.as_deref().map(Path::new));
     let words = words.map(|path| worded(Path::new(&path)).numbered(numbers));
@@ -202,6 +218,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     })?;
     let folders = xdg::folders_here();
     let (entries, looked) = Entries::read(&folders);
+    eprintln!("<6>{}", entries.portal_noted(portal.as_deref()));
     // Screens' drawers say what desk-facts reads of each EDID, so only a
     // daemon making rows reads or hears it.
     let desk = std::env::var_os("XDG_RUNTIME_DIR")
@@ -225,6 +242,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
             desktop: Desktop::default(),
             entries,
             names: Names::default(),
+            portal,
             outputs: BTreeMap::new(),
             each: std::env::var_os("NIRI_POWERS_OFF_EACH_OUTPUT").is_some_and(|set| set == "1"),
             words,
@@ -444,6 +462,7 @@ fn refresh(served: &Served, daemon: &mut Daemon) {
         desktop,
         entries,
         names,
+        portal,
         outputs,
         each,
         words,
@@ -452,7 +471,7 @@ fn refresh(served: &Served, daemon: &mut Daemon) {
         rows,
         ..
     } = &mut *daemon;
-    let mut records = desktop.records(entries, names);
+    let mut records = desktop.records(entries, names, portal.as_deref());
     shows::add(&mut records, shows::folder().as_deref());
     records.push(open::record(&records));
     records.sort_by_key(listed);

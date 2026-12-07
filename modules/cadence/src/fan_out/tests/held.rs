@@ -372,9 +372,10 @@ fn a_request_row_naming_no_change_holds_only_what_was_said_under_a_week_ago() {
 
 // A why said to the lead is held through a read that leaves a row
 // unjudged for a day from the last read that found a run refused for
-// it, and only by a row that may be a refused ask under the lead: one
-// that waits, or one asked from outside, holds none. A kept time yet
-// to come, as a clock set back leaves one, counts from this read.
+// it, and only by a row that may be an ask under the lead refused for
+// it: one that waits, one asked from outside, or one whose own why
+// reads as another holds none. A kept time yet to come, as a clock set
+// back leaves one, counts from this read.
 #[test]
 fn a_why_said_is_held_a_day_by_a_row_that_may_be_a_refused_ask_under_the_lead() {
     let scene = Scene::new();
@@ -417,12 +418,64 @@ fn a_why_said_is_held_a_day_by_a_row_that_may_be_a_refused_ask_under_the_lead() 
     let cannot = asked(&[
         row("a", "WORK01", "waiting", "-", "-", why),
         ask("z", "OUTSID", "-", 120, why),
+        ask("r", "WORK02", "-", 120, "no room takes 64 cores"),
     ]);
     let neither = runs::lines(&scene.look(NOW + 600), &cannot, &mut state);
     assert!(
         neither.is_empty() && state.runs_refused_for.is_empty(),
-        "a row that waits, or one asked from outside, held a why said: {neither:?} {:?}",
+        "a row that waits, is asked from outside or has another why held a why said: \
+         {neither:?} {:?}",
         state.runs_refused_for
+    );
+    // One row that may be refused for it holds it, whatever the rows
+    // beside it read as: here one whose why went unread, with another's.
+    let said_again = Value::from(NOW + 600);
+    state.runs_refused_for.insert(why.to_owned(), said_again);
+    let mixed = asked(&[
+        ask("r", "WORK02", "-", 120, "no room takes 64 cores"),
+        ask("q", "WORK01", "-", 120, "-"),
+    ]);
+    let one_holds = runs::lines(&scene.look(NOW + 900), &mixed, &mut state);
+    assert!(
+        one_holds.is_empty() && state.runs_refused_for.contains_key(why),
+        "a row whose why went unread, beside one with another why, let go of a why said: \
+         {one_holds:?}"
+    );
+}
+
+// A kept time is whatever the state's file holds. One too far off to
+// count from is no fault of the run's: it is the longest ago there
+// is, and holds nothing.
+#[test]
+fn a_kept_time_too_far_off_to_count_from_holds_nothing() {
+    let far = Value::from(i64::MIN);
+    assert!(
+        !holdable(&far, NOW) && elapsed(NOW, i64::MIN) == i64::MAX,
+        "a key said at a time past counting from was one a nameless row may hold"
+    );
+    let (mut spell, mut unproven) = (Some(Value::from(NOW - 60)), Some(far.clone()));
+    assert_eq!(
+        lapse(&mut spell, &mut unproven, (2, 1), NOW),
+        Some(Unproven::Outlasted),
+        "a hold kept since a time past counting from didn't end"
+    );
+    let first_met = Value::from(vec![i64::MIN, NOW]);
+    let mut found = BTreeMap::from([("words".to_owned(), first_met)]);
+    let nameless = std::iter::once("words".to_owned());
+    assert_eq!(
+        holds_all(&mut found, nameless, NOW),
+        (false, 0),
+        "words first found at a time past counting from held what was said"
+    );
+    let scene = Scene::new();
+    let why = "no room takes 96 cores";
+    let mut state = State::default();
+    state.runs_refused_for.insert(why.to_owned(), far);
+    let unjudged = asked(&[ask("q", "WORK01", "-", 120, "-")]);
+    let due = runs::lines(&scene.look(NOW), &unjudged, &mut state);
+    assert!(
+        due.is_empty() && state.runs_refused_for.is_empty(),
+        "a why last found at a time past counting from was held: {due:?}"
     );
 }
 
