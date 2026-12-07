@@ -29,6 +29,7 @@ mod standing;
 mod system;
 mod tending;
 mod units;
+mod words;
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
@@ -40,8 +41,10 @@ pub use cgroup::agents_cgroup;
 pub use reach::{script, session_ids, sessions};
 pub use system::{Runs, System, unstarted};
 pub use tending::Tending;
+pub use words::{LINE_MOST, SAID_MOST, one_line};
 
 use reach::Reached;
+use words::{and, couldnt, cut};
 
 use crate::record;
 use crate::resume;
@@ -571,77 +574,6 @@ pub fn refused_again(realms: &[String]) -> String {
     }
 }
 
-fn and(names: &[&str]) -> String {
-    let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
-    match plain.as_slice() {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
-}
-
-/// The most characters of any one part another machine may shape, its
-/// name or its words, that a journal line keeps: well under journald's
-/// 48K a line, past which it cuts a record of its own.
-pub const SAID_MOST: usize = 400;
-
-/// How many of the last characters of a part cut to [`SAID_MOST`] are
-/// kept, since how a run ended, its exit status, is said last.
-const SAID_LAST: usize = 100;
-
-/// The most characters a line [`said`] keeps, however many machines it
-/// names: each part is cut to [`SAID_MOST`], and thirty-odd of them in
-/// characters four bytes wide would pass journald's 48K a line.
-pub const LINE_MOST: usize = 8_000;
-
-/// `said` on one short line, as the journal is told what another machine
-/// said or calls itself: each run of characters that [`breaks`] becomes
-/// `gap`, so its words can't write journal lines or priorities of their
-/// own or turn the line around as it's read, and past [`SAID_MOST`]
-/// characters only its start and its end are kept.
-#[must_use]
-pub fn one_line(said: &str, gap: &str) -> String {
-    let whole = said
-        .split(breaks)
-        .filter(|piece| !piece.is_empty())
-        .collect::<Vec<_>>()
-        .join(gap);
-    cut(whole, SAID_MOST)
-}
-
-/// Whether a character another machine says breaks its words rather than
-/// being shown: a control character, which can end a journal line or
-/// move a terminal's cursor, or one that is never drawn but changes how
-/// the rest reads, a direction mark, override or isolate, a zero-width
-/// one, a line or paragraph separator, or a tag.
-fn breaks(character: char) -> bool {
-    character.is_control()
-        || matches!(
-            character,
-            '\u{061C}'
-                | '\u{180E}'
-                | '\u{200B}'..='\u{200F}'
-                | '\u{2028}'..='\u{202E}'
-                | '\u{2060}'..='\u{206F}'
-                | '\u{FEFF}'
-                | '\u{FFF9}'..='\u{FFFB}'
-                | '\u{E0000}'..='\u{E007F}'
-        )
-}
-
-/// `whole` as it is when it holds at most `most` characters, and past
-/// that its start and its last [`SAID_LAST`] characters, counted by
-/// character so no cut lands inside one.
-fn cut(whole: String, most: usize) -> String {
-    let count = whole.chars().count();
-    if count <= most {
-        return whole;
-    }
-    let start: String = whole.chars().take(most - SAID_LAST).collect();
-    let end: String = whole.chars().skip(count - SAID_LAST).collect();
-    format!("{start} ... {end}")
-}
-
 /// Whether a stop-all stands under `state`: one whose record isn't resumed
 /// and whose pause isn't undone.
 #[must_use]
@@ -689,11 +621,6 @@ fn names(value: &Value, key: &str) -> Vec<String> {
         .filter_map(Value::as_str)
         .map(str::to_owned)
         .collect()
-}
-
-fn couldnt(what: &str, why: &str) -> String {
-    let why = one_line(why.lines().next().unwrap_or("it failed").trim(), " ");
-    format!("couldn't {what}: {why}")
 }
 
 /// Runs `program`, noting in `failed` that it couldn't `what` when it
