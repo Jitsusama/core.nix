@@ -161,7 +161,10 @@ fn a_room_with_room_again_ends_its_spell_and_a_show_speaks_at_once() {
         shown.is_empty(),
         "a machine gone from the balance kept its spell"
     );
-    assert!(rooms::machines("").is_err() && rooms::machines("{}").is_err());
+    assert!(
+        rooms::machines("").is_err() && rooms::machines("{}").is_err(),
+        "a balance that says nothing, or names no machines, was read"
+    );
 }
 
 fn seats_record(now: i64) -> serde_json::Value {
@@ -713,7 +716,10 @@ fn a_time_is_read_as_seconds_or_as_written_and_the_first_cuts_state_is_kept() {
         Vec::<&str>::new(),
         "a spell the first cut said was said again"
     );
-    assert!(state.many_asks && state.asks.contains_key("HUBAAA-A") && state.heads.is_empty());
+    assert!(
+        state.many_asks && state.asks.contains_key("HUBAAA-A") && state.heads.is_empty(),
+        "what the first cut kept wasn't read whole: {state:?}"
+    );
     let written = serde_json::to_string(&state).expect("the state writes");
     let again: State = serde_json::from_str(&written).expect("its own writing reads");
     assert_eq!(again.asks, state.asks);
