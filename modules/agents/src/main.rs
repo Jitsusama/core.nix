@@ -56,6 +56,7 @@ use agents::feedback::{self, Landings};
 use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
+use agents::makings::Makings;
 use agents::offers;
 use agents::places;
 use agents::reopen::Kept;
@@ -611,6 +612,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut served = Served::default();
     let mut held_landed = Rc::clone(served.landed());
     let mut still = Still::default();
+    let mut makings = Makings::from(Instant::now());
     while let Ok(said) = hear(&heard, &still, &inputs) {
         // The rows are made again only once something they read may have
         // moved, or a time came due, as a want put off needs Joel again:
@@ -618,10 +620,12 @@ fn serve(args: Args) -> Result<(), Failure> {
         // written, and making them at each kept the daemon at 57 to 85%
         // of a core (perf, 2026-12-02).
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
-        if !inputs.heard_all(said, &mut still, &paths, (Instant::now(), ms)) {
+        let began = Instant::now();
+        if !inputs.heard_all(said, &mut still, &paths, (began, ms)) {
             continue;
         }
         let moved = served.take(inputs.made());
+        let any_moved = !moved.is_empty();
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every
         // move, kept the daemon at 49% of a core (perf, 2026-11-16). Made
@@ -635,15 +639,20 @@ fn serve(args: Args) -> Result<(), Failure> {
             }
         }
         if !moved.is_empty() {
-            wants.hold(served.all());
+            wants.hold(served.but_landed());
             shared.mend(moved.changed, &moved.gone, json!({}));
         }
-        // A quest can change whom a line reaches with no row moving.
+        // A quest can change whom a line reaches with no row moving. No
+        // window's record is among Landed's, so those aren't read.
         routes.hold(
             inputs.sessions.records().map(|(_, one)| Session(one)),
             inputs.quests.records().map(|(_, one)| one),
-            served.all(),
+            served.but_landed(),
         );
+        makings.made(began.elapsed(), any_moved);
+        if let Some(line) = makings.said(Instant::now()) {
+            eprintln!("{line}");
+        }
     }
     Ok(())
 }

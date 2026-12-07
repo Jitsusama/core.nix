@@ -226,21 +226,29 @@ impl Inputs {
     /// failed, at the shell's word or here, are tried again soon though
     /// the shell says nothing more, whether or not the windows are still,
     /// as they don't hang on where windows sit.
-    /// Says whether it kept or tried anything, which may move a row.
+    /// Says whether what's kept reads otherwise after it, which may move
+    /// a row: windows come to rest where they were kept, or a write tried
+    /// again that fails as it did, move none, and the rows were made
+    /// whole at each all the same.
     pub fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) -> bool {
-        let due = still.due(now);
-        if due && let Some(let_go) = self.keep_places(&paths.arrangement) {
-            let ms = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
-            still.again(now + arrangement::again_in(let_go, ms));
+        let mut moved = false;
+        if still.due(now) {
+            let was = (self.arrangement.clone(), self.unwritten.clone());
+            if let Some(let_go) = self.keep_places(&paths.arrangement) {
+                let ms = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
+                still.again(now + arrangement::again_in(let_go, ms));
+            }
+            moved = was.0 != self.arrangement || was.1 != self.unwritten;
         }
-        let retried = still.retried(now);
-        if retried {
+        if still.retried(now) {
+            let was = self.kept_places_unwritten.clone();
             self.keep_kept_places(&paths.kept_places);
+            moved |= was != self.kept_places_unwritten;
         }
         if let Some(again) = self.kept_places_again_in() {
             still.retry(now + again);
         }
-        due || retried
+        moved
     }
 
     /// Takes everything said at `at` (now, and the wall's milliseconds)
@@ -296,10 +304,15 @@ impl Inputs {
             Heard::Windows(answer) => return watched(&mut self.windows, &answer),
             Heard::Workspaces(answer) => return watched(&mut self.workspaces, &answer),
             Heard::Screens(answer) => return watched(&mut self.screens, &answer),
+            // A file landing as it was held moves no row: the daemon's own
+            // write of a places file is heard back so, and any writer may
+            // write its file whole whether or not it reads otherwise.
             Heard::Files(landed) => {
+                let mut moved = false;
                 for path in landed {
-                    self.read(&path, paths);
+                    moved |= self.read(&path, paths);
                 }
+                return moved;
             }
             Heard::Sharing(sharing) => self.sharing = sharing,
             Heard::PutOff => {
@@ -333,7 +346,9 @@ impl Inputs {
             }
             Heard::KeepPlaces(kept) => self.write_kept_places(kept, &paths.kept_places),
             Heard::FedBack(line) => self.fed_back.push(line),
-            Heard::Inboxes(waiting) => self.unsent = waiting,
+            // The inboxes are listed whole at each talk landing or taken
+            // in any of them, most of which change nothing still waiting.
+            Heard::Inboxes(waiting) => return took(&mut self.unsent, waiting),
             Heard::Starts(stood) => self.stood = Some(stood),
             Heard::PutOffWant(known, now) => {
                 self.put_off.put(&known, now);
@@ -355,15 +370,17 @@ impl Inputs {
         }
     }
 
-    fn read(&mut self, path: &Path, paths: &Paths) {
+    /// Reads the file at `path` again, saying whether what's held of it,
+    /// or the line that says it was left unread, reads otherwise now.
+    fn read(&mut self, path: &Path, paths: &Paths) -> bool {
         if path == paths.spend {
-            self.spend = file::read(path);
+            took(&mut self.spend, file::read(path))
         } else if path == paths.budgets {
-            self.budgets = file::read(path);
+            took(&mut self.budgets, file::read(path))
         } else if path == paths.orchestrators {
-            self.orchestrators = file::read(path);
+            took(&mut self.orchestrators, file::read(path))
         } else if path == paths.restore {
-            self.restore = file::read(path);
+            took(&mut self.restore, file::read(path))
         } else if path == paths.arrangement {
             // Read again whenever it's written, by the daemon or another
             // hand, as the shell read its own file of them. While a write
@@ -372,13 +389,10 @@ impl Inputs {
             // hand edit made meanwhile is ignored, then written over, as
             // the journal says.
             if self.unwritten.is_some() {
-                self.behind_ignored(path);
-                return;
+                return self.behind_ignored(path);
             }
-            self.left_unread = None;
-            if let Some(kept) = Arrangement::read(path) {
-                self.arrangement = kept;
-            }
+            let unread = self.left_unread.take().is_some();
+            Arrangement::read(path).is_some_and(|kept| took(&mut self.arrangement, kept)) || unread
         } else if path == paths.kept_places {
             // As with the arrangement: while their write has failed,
             // memory holds what the shell said last and the file doesn't,
@@ -386,39 +400,49 @@ impl Inputs {
             // (keep_kept_places), so a hand edit made meanwhile is ignored,
             // as the journal says, then written over.
             if self.kept_places_unwritten.is_some() {
-                self.behind_ignored(path);
-                return;
+                return self.behind_ignored(path);
             }
-            self.left_unread = None;
-            if let Some(kept) = KeptPlaces::read(path) {
-                self.kept_places = kept;
-            }
+            let unread = self.left_unread.take().is_some();
+            KeptPlaces::read(path).is_some_and(|kept| took(&mut self.kept_places, kept)) || unread
         } else if paths.says_carried(path) {
-            self.carried = Carried::read(Said {
+            let carried = Carried::read(Said {
                 switched: paths.switched.as_deref(),
                 kept: &paths.carried,
                 clone: paths.clone.as_deref(),
                 harness: paths.harness.as_deref(),
                 switches: paths.switches.as_deref(),
             });
+            took(&mut self.carried, carried)
+        } else {
+            false
         }
     }
 
     /// Journals a change to a places file at `path` left unread, as memory
     /// is ahead of it while its write fails and is written over it at the
-    /// next try, so a hand edit lost that way is seen, and holds the line.
-    fn behind_ignored(&mut self, path: &Path) {
+    /// next try, so a hand edit lost that way is seen, and holds the line,
+    /// saying whether it wasn't held already.
+    fn behind_ignored(&mut self, path: &Path) -> bool {
         let line = format!(
             "agents: ignored a change to {}, as its write is behind and memory goes over it",
             path.display()
         );
         eprintln!("{line}");
-        self.left_unread = Some(line);
+        took(&mut self.left_unread, Some(line))
     }
+}
+
+/// Holds `now` in place of what `held` was, saying whether it reads
+/// otherwise.
+fn took<T: PartialEq>(held: &mut T, now: T) -> bool {
+    let moved = *held != now;
+    *held = now;
+    moved
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
     use std::fs;
     use std::sync::mpsc;
     use std::time::Duration;
@@ -426,7 +450,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::inputs::Unwritten;
     use crate::reopen::Kept;
+    use crate::talks::Talk;
 
     fn paths_in(folder: &Path) -> Paths {
         Paths {
@@ -609,6 +635,175 @@ mod tests {
             !inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 61_000)),
             "and not again within the minute"
         );
+    }
+
+    // A file written whole as it stood, as the daemon's own write of a
+    // places file is when heard back, made the rows whole though nothing
+    // in them read otherwise.
+    #[test]
+    fn a_file_landing_as_it_was_held_moves_no_row() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-landed-same-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join("agents")).expect("a folder");
+        let paths = paths_in(&folder);
+        fs::write(&paths.spend, r#"{"agentsToday": "$4"}"#).expect("the collection");
+        fs::write(
+            &paths.arrangement,
+            r#"{"boots": {"b": {"s": {"workspace": 3}}}}"#,
+        )
+        .expect("the arrangement");
+        let mut inputs = Inputs::default();
+        let landing = |inputs: &mut Inputs, path: &Path| {
+            inputs.hear(Heard::Files(vec![path.to_owned()]), &paths)
+        };
+        let mut moved = vec![inputs.hear(Heard::Files(paths.all()), &paths)];
+        moved.push(inputs.hear(Heard::Files(paths.all()), &paths));
+        moved.push(landing(&mut inputs, &paths.spend));
+        moved.push(landing(&mut inputs, &paths.arrangement));
+        fs::write(&paths.spend, r#"{"agentsToday": "$5"}"#).expect("the collection");
+        moved.push(landing(&mut inputs, &paths.spend));
+        fs::remove_file(&paths.spend).expect("taken away");
+        moved.push(landing(&mut inputs, &paths.spend));
+        moved.push(landing(&mut inputs, &folder.join("no-file-of-its")));
+        assert_eq!(
+            moved,
+            [true, false, false, false, true, true, false],
+            "read first, landing whole as held, the spend and the places each as held, the \
+             spend reading otherwise, the spend gone, a file it doesn't read"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // A places file left unread while its write is behind holds a line the
+    // rows say, so its first landing moves them, and so does the landing
+    // that's read again once the write caught up, though the file reads
+    // as memory does.
+    #[test]
+    fn a_places_file_left_unread_moves_the_rows_as_its_line_comes_and_goes() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-left-unread-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join("agents")).expect("a folder");
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let landing = |inputs: &mut Inputs| {
+            inputs.hear(Heard::Files(vec![paths.arrangement.clone()]), &paths)
+        };
+        inputs.unwritten = Some(Unwritten {
+            why: "full".to_owned(),
+            since: 1,
+            said: 1,
+        });
+        let mut moved = vec![landing(&mut inputs), landing(&mut inputs)];
+        inputs.unwritten = None;
+        moved.extend([landing(&mut inputs), landing(&mut inputs)]);
+        assert_eq!(
+            (moved, inputs.left_unread.is_some()),
+            (vec![true, false, true, false], false),
+            "left unread, left unread again, read once its write caught up, read again"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // Every inbox is listed again as a talk lands in any or is taken from
+    // any, and the rows were made whole at each listing.
+    #[test]
+    fn the_inboxes_listed_again_as_they_stood_move_no_row() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-inboxes-same"));
+        let mut inputs = Inputs::default();
+        let waiting = |words: &str| -> HashMap<String, Vec<Talk>> {
+            let talk = Talk {
+                id: "talk-9".to_owned(),
+                words: words.to_owned(),
+                ..Talk::default()
+            };
+            [("P".to_owned(), vec![talk])].into()
+        };
+        let moved = [
+            inputs.hear(Heard::Inboxes(HashMap::new()), &paths),
+            inputs.hear(Heard::Inboxes(waiting("too dim")), &paths),
+            inputs.hear(Heard::Inboxes(waiting("too dim")), &paths),
+            inputs.hear(Heard::Inboxes(waiting("too bright")), &paths),
+            inputs.hear(Heard::Inboxes(HashMap::new()), &paths),
+        ];
+        assert_eq!(
+            (moved, inputs.unsent.len()),
+            ([false, true, false, true, true], 0),
+            "none waiting as none were, one waiting, the same one, its words otherwise, taken"
+        );
+    }
+
+    // Each time the windows came to rest the rows were made whole, though
+    // they rested where they were kept, and each try of a write that
+    // failed as it had made them too.
+    #[test]
+    fn windows_come_to_rest_where_they_were_kept_move_no_row() {
+        let folder = std::env::temp_dir().join(format!("agents-rest-same-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join("agents")).expect("a folder");
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs {
+            boot: "this-one".into(),
+            ..Inputs::default()
+        };
+        let session = |name: &str, id: u64| {
+            json!({"key": format!("session:{name}"), "standing": "running", "here": true,
+                "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": id,
+                    "app_id": format!("pi-session.{id}")},
+                "presence": {"addresses": [name.to_uppercase()],
+                    "session": format!("s-{name}")}})
+        };
+        let window = |id: u64| {
+            json!({"key": format!("window:{id}"), "id": id, "pid": 4,
+                "opened": format!("pi-session.{id}")})
+        };
+        inputs
+            .sessions
+            .took(&json!({"records": [session("o", 2), session("p", 3)]}));
+        inputs.windows.took(&json!({"records": [window(2)]}));
+        let mut still = Still::default();
+        let start = Instant::now();
+        let mut rested = |inputs: &mut Inputs, after: u64| {
+            let at = start + Duration::from_secs(after);
+            still.moved(at);
+            inputs.keep_when_still(&mut still, &paths, at + arrangement::STILL)
+        };
+        let mut moved = vec![rested(&mut inputs, 0), rested(&mut inputs, 10)];
+        let kept = inputs.arrangement.clone();
+        inputs
+            .windows
+            .took(&json!({"records": [window(2), window(3)]}));
+        moved.push(rested(&mut inputs, 20));
+        assert_eq!(
+            (moved, inputs.arrangement != kept),
+            (vec![true, false, true], true),
+            "at rest first, at rest again where kept, at rest with another's window open"
+        );
+        // A file in the folder's way, so the kept places' write fails, and
+        // fails the same when tried again.
+        fs::remove_dir_all(folder.join("agents")).expect("the folder gone");
+        fs::write(folder.join("agents"), "").expect("a file in the folder's way");
+        let said = KeptPlaces::said(&json!({"01-a": {"workspace": 3, "column": 2, "at": 7}}))
+            .expect("places");
+        inputs.hear(Heard::KeepPlaces(said), &paths);
+        let mut still = Still::default();
+        let ten = Duration::from_secs(10);
+        let first = inputs.keep_when_still(&mut still, &paths, start);
+        let again = inputs.keep_when_still(&mut still, &paths, start + ten);
+        fs::remove_file(folder.join("agents")).expect("the way cleared");
+        let written = inputs.keep_when_still(&mut still, &paths, start + ten + ten);
+        assert_eq!(
+            (
+                first,
+                again,
+                written,
+                inputs.kept_places_unwritten.is_some()
+            ),
+            (false, false, true, false),
+            "nothing due, a try failing as it did, a try that wrote them"
+        );
+        let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
