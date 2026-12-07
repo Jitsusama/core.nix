@@ -13,7 +13,7 @@
 //! round trip (src/trips.rs). Which tin a connection
 //! goes to, nftables decides from the cgroup of the socket that opened it
 //! (the table in nixos.nix): the shaper keeps that table's sets of cgroups
-//! current (src/classes/), and its queues on each uplink (src/qdisc.rs).
+//! current (src/classes/), and its queues on each uplink (src/qdisc/).
 //!
 //! `shaper --help`, and each command's, say what each takes
 //! (src/commands.rs); `SHAPER_HOSTS` stands for `--hosts`, and
@@ -60,6 +60,7 @@ mod waiting;
 mod why;
 
 use probe::{Echo, Probes};
+use qdisc::steer;
 use rate::{Bounds, Direction, float};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -300,12 +301,14 @@ fn read_number(path: &Path) -> Option<u64> {
     fs::read_to_string(path).ok()?.trim().parse().ok()
 }
 
-/// How what a link receives comes in.
+/// Whether a limit holds what a link receives, which with agents' cap
+/// says how it comes in (`qdisc::Way`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Download {
-    /// Turned through its IFB, because a limit holds it.
+    /// Turned through its IFB's CAKE, because a limit holds it.
     Turned,
-    /// Straight in, past its IFB, because nothing limits it.
+    /// Past its IFB's CAKE, because nothing limits it: straight in, or
+    /// through the IFB beside it while agents' cap holds.
     Straight,
     /// Turned through its IFB always, as `Options::turn_download` asks.
     Kept,
@@ -383,8 +386,12 @@ struct Shaped {
     drops: Option<u64>,
     dropped: u64,
     told_at: Option<Instant>,
-    /// How what the link receives comes in.
+    /// Whether a limit holds what the link receives.
     download: Download,
+    /// How what the link receives goes, as last moved, and when a move
+    /// last failed, so the next waits its turn.
+    way: qdisc::Way,
+    retry: steer::Retry,
     /// Whether its download is held under the line for a call.
     room: room::Room,
     /// The line its download is held under for a call, its own or its
@@ -737,9 +744,13 @@ fn start(
     let split = lanes.at(float(up));
     // A read that failed leaves the link as it is, to be taken up once one
     // answers.
-    if !install(&uplink.name, &ifb, (up, &split), down, false) {
-        return None;
-    }
+    let (way, retry) = install(
+        &uplink.name,
+        &ifb,
+        (up, &split),
+        down,
+        qdisc::Way::of(false, capped()),
+    )?;
     eprintln!(
         "shaping {} on {network} at {up} kbit/s up, {down} down",
         uplink.name
@@ -773,6 +784,8 @@ fn start(
         dropped: 0,
         told_at: None,
         download: Download::Turned,
+        way,
+        retry,
         room: room::Room::default(),
         line: None,
         line_told: (false, None),
@@ -794,29 +807,31 @@ fn start(
     Some(shaped)
 }
 
-/// Puts a link's queues on, its upload at `up` split as `split`, turning
-/// what it receives through its IFB unless it goes `straight` in. Lanes
-/// and an IFB already there, as a restart leaves them, are taken back at
-/// these rates, so the link is never unshaped and nothing queued is lost;
-/// a turn already there stays, since matchall refuses to replace its one
-/// filter. Otherwise what was there goes first, since HTB can't change
-/// where it sends what nothing claims: a link's own queue from the kernel
-/// can't be taken away, and says so, which is nothing to tell. A read that
-/// failed says nothing of what is there, so nothing is changed, and it
-/// gives false.
+/// Puts a link's queues on, its upload at `up` split as `split`, and what
+/// it receives going the `way` asked. Lanes and an IFB already there, as a
+/// restart leaves them, are taken back at these rates, so the link is
+/// never unshaped and nothing queued is lost; a turn already there stays,
+/// since matchall refuses to replace its one filter. Otherwise what was
+/// there goes first, the IFB's root too, since HTB can't change where it
+/// sends what nothing claims: a link's own queue from the kernel can't be
+/// taken away, and says so, which is nothing to tell. Gives the way it
+/// left the download, which is the one asked unless a move failed, with
+/// when it failed, so the next try waits its turn and says nothing again,
+/// or none where a read failed: that says nothing of what is there, so
+/// nothing is changed.
 fn install(
     link: &str,
     ifb: &str,
     (up, split): (u64, &lanes::Split),
     down: u64,
-    straight: bool,
-) -> bool {
+    way: qdisc::Way,
+) -> Option<(qdisc::Way, steer::Retry)> {
     let seen = queues_of(link).zip(queues_of(ifb));
     let seen = seen
         .as_ref()
         .map(|(held, back)| (held.as_str(), back.as_str()));
     let (Some(adopt), Some((held, back))) = (adopts(seen), seen) else {
-        return false;
+        return None;
     };
     let turned = if adopt {
         eprintln!("taking back the queues {link} kept through a restart");
@@ -833,15 +848,35 @@ fn install(
     } else {
         let _ = sh(&words(&format!("tc qdisc del dev {link} root")));
         let _ = sh(&qdisc::unturn(link));
+        let _ = sh(&words(&format!("tc qdisc del dev {ifb} root")));
         run_all(qdisc::install(link, ifb, (up, split), down));
         false
     };
-    if !straight && !turned {
-        run_all(qdisc::turn(link, ifb));
-    } else if straight && turned {
-        let _ = sh(&qdisc::unturn(link));
+    // Taking the IFB back took its filters off with the rest.
+    let installed = qdisc::Way::installed(turned);
+    let mut retry = steer::Retry::default();
+    let (reached, failed) = retry.steer(&mut sh, (link, ifb), (installed, way), Instant::now());
+    say_the_cap(link, (installed, way, reached), failed);
+    if !way.capped {
+        eprintln!("{link}: {}", said_of_the_cap(false, false));
     }
-    true
+    Some((reached, retry))
+}
+
+/// Where agents' download cap is switched off until it's removed or the
+/// machine boots, read each step, so it takes without a switch or a
+/// restart: what arrives goes then as it did before the cap
+/// (`qdisc::Way`). Agents in wheel can write it, as they can already
+/// stop the shaper when a call's bar trips, so keeping it root's alone
+/// would hold back no agent; status says when it's there. It stands
+/// until someone takes it away rather than lapsing, since a cap put back
+/// on its own would slow whatever it was switched off for, mid-download,
+/// with nobody told.
+const UNCAPPED: &str = "/run/shaper-held/agents-download-uncapped";
+
+/// Whether agents' download cap holds: unless `UNCAPPED` is there.
+fn capped() -> bool {
+    !Path::new(UNCAPPED).exists()
 }
 
 /// Gives each link the round trips its probes heard since the last step.
@@ -1673,7 +1708,8 @@ fn run(options: &Options) -> Result<(), Failure> {
             h.up_tins_kbit = up_tins.kbit();
             (link, h)
         });
-        write_status(&options.runtime, &shaped, heard.as_ref(), seen.said());
+        let links = (&shaped, (primary.as_deref(), &vpns.0));
+        write_status(&options.runtime, links, heard.as_ref(), seen.said());
         if let Some(second) = live.traced() {
             traces.write(&traced(second, &shaped, &house));
         }
@@ -1787,12 +1823,14 @@ fn let_vpn_go(applied: &mut BTreeMap<String, Vpn>, name: &str, dir: &Path) {
 }
 
 /// What the shaper holds a VPN to each way, in kbit/s, the IFB its
-/// downloads are turned round through, and the firewall mark its own
-/// packets carry, when it routes by one.
+/// downloads are turned round through and how they go, and the firewall
+/// mark its own packets carry, when it routes by one.
 struct Vpn {
     up: u64,
     down: u64,
     ifb: String,
+    way: qdisc::Way,
+    retry: steer::Retry,
     mark: Option<String>,
 }
 
@@ -1924,10 +1962,11 @@ fn bulk_of(read: &[String]) -> lanes::Agents {
 /// from what was sent inside the VPNs ahead of bulk, `inside`, the model
 /// relay's part of it and what it sent outside them, `relay`, and what
 /// their bulk holds. Lets go of one that's gone or has no uplink to ride.
-/// What a VPN receives goes straight in, past its IFB, while the uplink's
-/// does. Read at `t` seconds. Gives whether every VPN there was taken up:
-/// one whose read failed is left as it was, and one with no link to ride
-/// is let go.
+/// What a VPN receives passes its IFB's CAKE by while the uplink's does,
+/// and its agents are held to their cap with the uplink's, through the
+/// one policer (`qdisc::AGENTS_DOWN`). Read at `t` seconds. Gives whether
+/// every VPN there was taken up: one whose read failed is left as it was,
+/// and one with no link to ride is let go.
 fn follow_vpns(
     (applied, spent, pressing): &mut Vpns,
     names: &[String],
@@ -1999,10 +2038,21 @@ fn follow_vpns(
             every_read &= vpn_taken_up(true, true, false);
             continue;
         };
+        let kept_way = was.filter(|_| same_ifb).map(|v| v.way);
+        let turned = steer::turned_now(qdisc::turned(&json), kept_way);
         let mut kept = Vpn {
             up: was_up.unwrap_or(0),
             down: was_down.unwrap_or(0),
             ifb: ifb.clone(),
+            way: was
+                .filter(|_| same_ifb)
+                .map_or(qdisc::Way::installed(turned), |v| qdisc::Way {
+                    turned,
+                    ..v.way
+                }),
+            retry: was
+                .filter(|_| same_ifb)
+                .map_or_else(steer::Retry::default, |v| v.retry),
             mark: vpn_mark(name),
         };
         if !qdisc::vpn_ours(&json) || moved(was_up, up) {
@@ -2011,28 +2061,61 @@ fn follow_vpns(
                 Err(e) => eprintln!("{e}"),
             }
         }
-        if straight {
-            if qdisc::turned(&json)
-                && let Err(e) = sh(&qdisc::unturn(name))
-            {
-                eprintln!("{e}");
-            }
-        } else if !qdisc::turned(&json) || !qdisc::vpn_ours(&back) {
-            if run_all(qdisc::vpn_ingress(name, &ifb, down)) {
-                kept.down = down;
-            }
-        } else if moved(was_down, down) {
-            match sh(&qdisc::vpn_ingress_change(&ifb, down)) {
-                Ok(_) => kept.down = down,
-                Err(e) => eprintln!("{e}"),
-            }
-        }
+        let fresh = was.is_none_or(|_| !same_ifb);
+        follow_vpn_back(name, (&back, turned, fresh), straight, down, &mut kept);
         if was.is_none() {
             eprintln!("shaping VPN {name} at {up} kbit/s up and {down} down");
         }
         applied.insert(name.clone(), kept);
     }
     every_read
+}
+
+/// Keeps what VPN `name` receives on its way, `kept`: its IFB, read as
+/// `back` and made again when it's from before agents' class, held at
+/// `down` kbit/s, and the link turned to it or let straight in. `turned`
+/// is whether the link is turned now, and `fresh` whether this shaper
+/// hasn't kept this IFB before, so the filters it holds say nothing.
+fn follow_vpn_back(
+    name: &str,
+    (back, turned, fresh): (&str, bool, bool),
+    straight: bool,
+    down: u64,
+    kept: &mut Vpn,
+) {
+    let ifb = kept.ifb.clone();
+    let way = qdisc::Way::of(straight, capped());
+    let mut built = qdisc::vpn_back_ours(back);
+    if !built && way.turned {
+        // HTB can't take the place of a root from before agents' class,
+        // whose filters go with it.
+        let _ = sh(&words(&format!("tc qdisc del dev {ifb} root")));
+        kept.way = qdisc::Way::installed(turned);
+        built = run_all(qdisc::vpn_ingress(&ifb, down));
+        if built {
+            kept.down = down;
+        }
+    } else if built && fresh {
+        // A restart says nothing of the filters it left.
+        for clear in qdisc::unfiltered(&ifb) {
+            let _ = sh(&clear);
+        }
+        kept.way = qdisc::Way::installed(turned);
+    }
+    if built
+        && moved(Some(kept.down).filter(|k| *k != 0), down)
+        && run_all(qdisc::vpn_ingress_change(&ifb, down))
+    {
+        kept.down = down;
+    }
+    // An IFB that couldn't be made is no place to turn to.
+    if built || !way.turned {
+        let (reached, failed) =
+            kept.retry
+                .steer(&mut sh, (name, &ifb), (kept.way, way), Instant::now());
+        say_the_cap(&format!("VPN {name}"), (kept.way, way, reached), failed);
+        kept.way = reached;
+    }
 }
 
 /// Follows the uplinks: shapes a new one, lets a gone one go, and puts back
@@ -2084,17 +2167,19 @@ fn look(
                 let seen = seen
                     .as_ref()
                     .map(|(held, back)| (held.as_str(), back.as_str()));
-                if queues_gone(seen, s.download.straight()) {
+                if queues_gone(seen, !s.way.turned) {
                     eprintln!("{}'s queues were gone; putting them back", s.uplink.name);
                     s.holding = None;
                     s.split = s.lanes.at(float(s.up.rate));
-                    if install(
+                    if let Some((way, retry)) = install(
                         &s.uplink.name,
                         &s.ifb,
                         (s.up.rate, &s.split),
                         s.down.rate,
-                        s.download.straight(),
+                        qdisc::Way::of(s.download.straight(), capped()),
                     ) {
+                        s.way = way;
+                        s.retry = retry;
                         s.applied = (s.up.rate, s.down.rate);
                         s.joel_told = None;
                         s.split_agents_share = s.lanes.held_share();
@@ -2829,38 +2914,83 @@ fn spell(
     }
 }
 
-/// Lets what a link receives go straight in, past its IFB, or turns it
-/// back through once a limit holds, after `apply` gave the IFB's CAKE its
-/// rate. `qdisc::unturn` says why.
+/// Lets what a link receives past its IFB's CAKE while nothing limits it,
+/// `straight`, or sends it through once a limit holds, after `apply` gave
+/// the IFB's classes their rates; and holds agents' to their cap unless
+/// it's switched off. `qdisc::unturn` says why the CAKE is passed.
 fn go_straight(s: &mut Shaped, straight: bool) {
     let straight = straight && s.download != Download::Kept;
-    if straight == s.download.straight() {
+    let way = qdisc::Way::of(straight, capped());
+    if straight == s.download.straight() && way == s.way {
+        s.retry.clear();
         return;
     }
     let name = s.uplink.name.clone();
-    let done = if straight {
-        match sh(&qdisc::unturn(&name)) {
-            // Queues put back while it went straight came without a turn.
-            Err(e) if !e.contains("Cannot find") => {
-                eprintln!("{e}");
-                false
-            }
-            _ => true,
+    let (reached, failed) = s
+        .retry
+        .steer(&mut sh, (&name, &s.ifb), (s.way, way), Instant::now());
+    say_the_cap(&name, (s.way, way, reached), failed);
+    s.way = reached;
+    // A turn that failed leaves the download as it was, tried again next
+    // step.
+    if straight != reached.straight() {
+        return;
+    }
+    if straight != s.download.straight() {
+        if straight {
+            eprintln!("{name}: nothing limits the download, so it passes CAKE by");
+        } else {
+            eprintln!("{name}: the download is limited, so it queues in CAKE again");
         }
-    } else {
-        run_all(qdisc::turn(&name, &s.ifb))
-    };
-    if done {
+    }
+    if s.download != Download::Kept {
         s.download = if straight {
             Download::Straight
         } else {
             Download::Turned
         };
-        if straight {
-            eprintln!("{name}: nothing limits the download, so it goes straight in");
-        } else {
-            eprintln!("{name}: the download is limited, so it queues in CAKE again");
-        }
+    }
+}
+
+/// Tells the journal what a move of `dev`'s download from the way it
+/// `was` toward the one asked `now` did to agents' cap, having `reached`
+/// another: what tc said as the first of a run of failures, and the cap
+/// going on or off, or failing to go on as that run begins.
+fn say_the_cap(dev: &str, ways: (qdisc::Way, qdisc::Way, qdisc::Way), failed: Option<String>) {
+    for line in cap_lines(dev, ways, failed) {
+        eprintln!("{line}");
+    }
+}
+
+/// The lines `say_the_cap` tells the journal.
+fn cap_lines(
+    dev: &str,
+    (was, now, reached): (qdisc::Way, qdisc::Way, qdisc::Way),
+    failed: Option<String>,
+) -> Vec<String> {
+    let cap_refused = failed.is_some() && now.holds_cap() && !reached.holds_cap();
+    let mut lines: Vec<String> = failed.into_iter().collect();
+    if reached.holds_cap() != was.holds_cap() || cap_refused {
+        let said = said_of_the_cap(reached.holds_cap(), now.capped);
+        lines.push(format!("{dev}: {said}"));
+    }
+    lines
+}
+
+/// What the journal says as agents' download cap goes on or off, as it
+/// was `asked`.
+fn said_of_the_cap(capped: bool, asked: bool) -> String {
+    if capped {
+        format!(
+            "agents' downloads are held to {} kbit/s together",
+            qdisc::AGENTS_DOWN
+        )
+    } else if asked {
+        "agents' downloads go uncapped: the cap couldn't be put on, and is tried again each \
+         second"
+            .to_owned()
+    } else {
+        format!("agents' downloads go uncapped while {UNCAPPED} is there")
     }
 }
 
@@ -2893,12 +3023,20 @@ fn apply(s: &mut Shaped, most: u64) {
     // The download keeps the 1% alone: no ceiling holds it, and a call's
     // room sits a tenth under the line, so queues up to 1% over it keep
     // no promise waiting (exact ceiling round 1's F8 and F15).
-    if moved(Some(s.applied.1), down) {
-        match sh(&qdisc::change_down(&s.ifb, down)) {
-            Ok(_) => s.applied.1 = down,
-            Err(e) => eprintln!("{e}"),
-        }
+    if moved(Some(s.applied.1), down) && run_all(qdisc::change_down(&s.ifb, down)) {
+        s.applied.1 = down;
     }
+}
+
+/// Why agents' downloads go uncapped, so one switched off is told from
+/// one that couldn't be put on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Uncapped {
+    /// `UNCAPPED` is there.
+    SwitchedOff,
+    /// The cap's filter wouldn't go on, and is tried again each second.
+    Failed,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -2920,9 +3058,18 @@ struct LinkStatus {
     /// it may be the turn's alone (src/realtime.rs).
     #[serde(default)]
     live_typed: bool,
-    /// Whether what the link receives goes straight in, past its IFB.
+    /// Whether what the link receives passes its IFB's CAKE by: straight
+    /// in, or beside it while nothing limits it.
     #[serde(default)]
     straight: bool,
+    /// Whether agents' downloads are held to their cap, or none from a
+    /// shaper before it.
+    #[serde(default)]
+    capped: Option<bool>,
+    /// Why agents' downloads go uncapped, or none while they're held or
+    /// from a shaper before the cap.
+    #[serde(default)]
+    uncapped: Option<Uncapped>,
     /// What the one-way controller last heard of the link it holds, and
     /// made of it, so a trace can say why its rate held where it did.
     #[serde(default)]
@@ -2946,15 +3093,42 @@ struct LinkStatus {
     sent: Option<classes::sent::Sent>,
 }
 
+/// The links shaped, and the one VPNs ride, if any, with the VPNs.
+type Links<'a> = (
+    &'a BTreeMap<String, Shaped>,
+    (Option<&'a str>, &'a BTreeMap<String, Vpn>),
+);
+
+/// Whether status says agents' downloads on a link are held to their
+/// cap, and why not: its `way` must hold the cap, as must the VPNs when
+/// it's the link they ride (`ridden`, `vpns_hold`), and a cap that doesn't
+/// was switched off unless `switched_on`.
+fn cap_of(
+    way: qdisc::Way,
+    (ridden, vpns_hold): (bool, bool),
+    switched_on: bool,
+) -> (bool, Option<Uncapped>) {
+    match (way.holds_cap() && (vpns_hold || !ridden), switched_on) {
+        (true, _) => (true, None),
+        (false, false) => (false, Some(Uncapped::SwitchedOff)),
+        (false, true) => (false, Some(Uncapped::Failed)),
+    }
+}
+
 fn write_status(
     runtime: &Path,
-    shaped: &BTreeMap<String, Shaped>,
+    (shaped, (primary, vpns)): Links,
     heard: Option<&(&str, live::Heard)>,
     agents: &classes::agents::Said,
 ) {
+    let vpns_hold = vpns.values().all(|v| v.way.holds_cap());
     let all: Vec<LinkStatus> = shaped
         .values()
-        .map(|s| LinkStatus {
+        .map(|s| {
+            let ridden = primary == Some(s.uplink.name.as_str());
+            (s, cap_of(s.way, (ridden, vpns_hold), capped()))
+        })
+        .map(|(s, (capped, uncapped))| LinkStatus {
             name: s.uplink.name.clone(),
             ifb: s.ifb.clone(),
             network: s.network.clone(),
@@ -2965,7 +3139,9 @@ fn write_status(
             follows: s.follows.clone(),
             live: s.real_time.flowing() != realtime::Flowing::Nothing,
             live_typed: s.real_time.flowing() == realtime::Flowing::Typed,
-            straight: s.download.straight(),
+            straight: s.way.straight(),
+            capped: Some(capped),
+            uncapped,
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),
@@ -4556,6 +4732,13 @@ mod tests {
         {"kind":"cake","handle":"5:","parent":"1:5"},
         {"kind":"cake","handle":"6:","parent":"1:6"}]"#;
     const OUR_IFB: &str = r#"[{"kind":"htb","handle":"1:","root":true},
+        {"kind":"fq_codel","handle":"10:","parent":"1:1"},
+        {"kind":"cake","handle":"2:","parent":"1:20"},
+        {"kind":"fq_codel","handle":"30:","parent":"1:30"},
+        {"kind":"fq_codel","handle":"40:","parent":"1:40"}]"#;
+    // An IFB from before agents' class, which holds no cap.
+    const IFB_BEFORE_THE_CAP: &str = r#"[{"kind":"htb","handle":"1:","root":true},
+        {"kind":"fq_codel","handle":"10:","parent":"1:1"},
         {"kind":"cake","handle":"2:","parent":"1:2"}]"#;
     const THE_KERNELS: &str = r#"[{"kind":"fq_codel","handle":"0:","root":true}]"#;
 
@@ -4661,6 +4844,11 @@ mod tests {
             ),
             ((THE_KERNELS, OUR_IFB), Some(false), "the kernel's queue"),
             ((LANED, THE_KERNELS), Some(false), "an IFB not ours"),
+            (
+                (LANED, IFB_BEFORE_THE_CAP),
+                Some(false),
+                "an IFB from before the cap",
+            ),
         ];
         for (seen, adopted, why) in cases {
             assert_eq!(
@@ -4686,6 +4874,12 @@ mod tests {
             ((UNTURNED, OUR_IFB), false, true, "the turn gone"),
             ((THE_KERNELS, OUR_IFB), false, true, "the lanes gone"),
             ((LANED, THE_KERNELS), false, true, "the IFB's queues gone"),
+            (
+                (LANED, IFB_BEFORE_THE_CAP),
+                false,
+                true,
+                "an IFB from before the cap",
+            ),
         ];
         for (seen, straight, gone, why) in cases {
             assert_eq!(
@@ -4949,6 +5143,67 @@ mod tests {
             house_holds(&houses, Some(&ear), stale).get("00:00:5e:00:53:01"),
             Some(&(500, 6_500)),
             "a stale address saying more held over a fresh one"
+        );
+    }
+
+    #[test]
+    fn status_says_the_cap_holds_only_once_it_bites() {
+        let held = qdisc::Way::of(true, true);
+        let unturned = qdisc::Way {
+            turned: false,
+            ..held
+        };
+        assert_eq!(
+            cap_of(held, (true, true), true),
+            (true, None),
+            "a cap that holds"
+        );
+        assert_eq!(
+            cap_of(held, (false, false), true),
+            (true, None),
+            "a cap was taken as failed for VPNs that ride another link"
+        );
+        assert_eq!(
+            cap_of(unturned, (false, true), true),
+            (false, Some(Uncapped::Failed)),
+            "a cap whose turn failed was said to hold"
+        );
+        assert_eq!(
+            cap_of(held, (true, false), true),
+            (false, Some(Uncapped::Failed)),
+            "a cap a VPN riding the link lacks was said to hold"
+        );
+        assert_eq!(
+            cap_of(held.uncapped(), (false, true), false),
+            (false, Some(Uncapped::SwitchedOff)),
+            "a cap switched off"
+        );
+    }
+
+    #[test]
+    fn the_journal_says_a_refused_cap_once_and_each_turn_of_it() {
+        let (off, capped) = (qdisc::Way::installed(false), qdisc::Way::of(true, true));
+        let fallback = capped.uncapped();
+        let refused = cap_lines("eth1", (off, capped, fallback), Some("tc: no".to_owned()));
+        assert_eq!(refused.len(), 2, "a refused cap said {refused:?}");
+        assert_eq!(refused[0], "tc: no", "tc's words weren't said first");
+        assert!(
+            refused[1].contains("the cap couldn't be put on"),
+            "a refused cap said {:?}",
+            refused[1]
+        );
+        let again = cap_lines("eth1", (fallback, capped, fallback), None);
+        assert!(again.is_empty(), "a refusal in a row said {again:?}");
+        let on = cap_lines("eth1", (off, capped, capped), None);
+        assert!(
+            on.len() == 1 && on[0].contains("held to"),
+            "a cap put on said {on:?}"
+        );
+        let switched = qdisc::Way::of(true, false);
+        let lapsed = cap_lines("eth1", (capped, switched, switched), None);
+        assert!(
+            lapsed.len() == 1 && lapsed[0].contains(UNCAPPED),
+            "a cap switched off said {lapsed:?}"
         );
     }
 }

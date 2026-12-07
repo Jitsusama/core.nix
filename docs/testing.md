@@ -269,7 +269,8 @@ change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
-at each commit. A head behind origin's main merges as it stands where
+at each commit. Asked of a head origin's main already holds, it says so and
+ends 1, nothing being left to merge. A head behind origin's main merges as it stands where
 main has moved none of its files since. Where main has moved one, or one
 in a crate the change's crates read or are read by, `ready` builds again,
 at what the head lands as, each check the earlier pass's run named, VM
@@ -330,9 +331,10 @@ source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
 rules main has left. An older merge-net builds main's with nix itself,
 asks it `needs` where the commit asked of is the one checked out, and
-hands it the ask, ending as it ends; where nix can't build it, or the
+hands it the ask, ending on its yes or no; where nix can't build it, or the
 merge-net handed the ask is older too, it refuses and gives the `nix
-build` that builds main's. It then builds the checks `tools/merge-net/at-the-merge.txt` names
+build` that builds main's, and the one handed the ask says last to ask again.
+It then builds the checks `tools/merge-net/at-the-merge.txt` names
 at what the head lands as, the head itself where it holds main and else
 the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
@@ -745,7 +747,17 @@ helpers' names. `the-launcher-answers-whats-typed-on-niri` is the first, in
 seconds where the same cases took minutes in
 `vm-desktop-launcher-finds-by-name`.
 
-Two things it can't do, so they stay in a machine. Nested, niri has one
+A terminal is typed into there too. `portal-takes-keys-in-kitty-on-niri`
+opens the portal in the account's kitty, with its own configuration, and
+types with wtype, Shift+Escape with Shift held as a keyboard sends it, so
+what kitty makes of that chord and what it passes on from the program
+inside it are held as Joel meets them, where the portal's own tests type
+through a pseudo-terminal. It asserts through niri's windows, the desktop's
+clipboard and the text kitty says its screen holds, and waits on that text
+before each next key. Its output is the screen after each step, a picture
+each, kept for a person to look at; no step is held to what one shows.
+
+Two things a nested niri can't do, so they stay in a machine. Nested, niri has one
 output that never goes, so screens coming and going need a VM. And keys
 typed there with wtype never reached niri's binds, so a check runs what a
 bind runs rather than pressing it. A case needing the machine's battery,

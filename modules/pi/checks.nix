@@ -463,10 +463,24 @@ import ./host-checks.nix args
   # pi-ask starts pi for the Ask row with nothing loaded but the machine's
   # extensions, on the machine's plan and model: pi's own by default, with
   # its quick model, or pi-claude's; started as a user service starts it, it
-  # puts the machine's folders first on pi's PATH; and an account gets it.
+  # puts the machine's folders first on pi's PATH, and starts the pi the
+  # machine names or the one it was started beside, never one in those
+  # folders; and an account gets it.
   pi-ask-answers-on-the-machines-plan =
     let
       home = account workstation;
+      # The pi-ask of an account on a machine that names its pi.
+      named =
+        program:
+        account (
+          workstation.extendModules {
+            modules = [ { home-manager.users.someone.jitsusama.pi.program = program; } ];
+          }
+        );
+      naming = named "/a/machines/pi";
+      ofAccount = lib.getExe (
+        lib.findFirst (package: lib.getName package == "pi-ask") null naming.home.packages
+      );
       # pi-claude as pi-ask starts it, writing down how.
       piClaude = pkgs.writeShellScriptBin "pi-claude" ''
         { echo "started pi-claude"; printf 'arg %s\n' "$@"; } > "$SAID"
@@ -483,18 +497,33 @@ import ./host-checks.nix args
               ;
           }
         );
+      # A pi in a folder the machine puts ahead for what its extensions
+      # run, and one the machine names by its path, each saying it started.
+      # The folder's writes to a file of its own, which no other start
+      # wipes, so one start of it by the way shows however the run ends.
+      inFolder = pkgs.writeShellScriptBin "pi" ''
+        echo "started the folder's pi" >> "$SAID.folder"
+      '';
+      itsOwn = pkgs.writeShellScriptBin "pi" ''
+        { echo "started the named pi"; printf 'arg %s\n' "$@"; } > "$SAID"
+      '';
       # The workstation's defaults, with a machine's extensions.
-      onPi = asking (
-        home.jitsusama.pi.ask
-        // {
-          extensions = [
-            "/extensions/a-proxy"
-            "/extensions/another"
-          ];
-          path = [
-            "/folders/the-token-maker"
-            "/folders/another"
-          ];
+      machines = home.jitsusama.pi.ask // {
+        extensions = [
+          "/extensions/a-proxy"
+          "/extensions/another"
+        ];
+        path = [
+          "${inFolder}/bin"
+          "/folders/another"
+        ];
+      };
+      onPi = asking machines;
+      onNamed = lib.getExe (
+        import ./ask.nix {
+          inherit pkgs lib piClaude;
+          ask = machines;
+          program = lib.getExe itsOwn;
         }
       );
       onClaude = asking {
@@ -511,9 +540,13 @@ import ./host-checks.nix args
     assert lib.assertMsg (
       home.jitsusama.pi.ask.plan == "pi"
     ) "pi-ask's plan isn't pi's own by default.";
+    assert lib.assertMsg (
+      !(builtins.tryEval (named "pi").jitsusama.pi.program).success
+    ) "A machine may name its pi by a bare name, which the PATH would answer.";
     pkgs.runCommandLocal "pi-ask-answers-on-the-machines-plan" { } ''
       ${lib.getExe pkgs.bash} ${./tests/pi-ask-answers-on-the-machines-plan.sh} \
-        ${onPi} ${onClaude} ${lib.getExe piClaude}
+        ${onPi} ${onClaude} ${lib.getExe piClaude} ${inFolder}/bin ${onNamed} \
+        ${ofAccount}
       touch $out
     '';
 

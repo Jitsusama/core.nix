@@ -1,15 +1,20 @@
-//! merge-net asked `ready` where origin's main holds another merge-net
-//! than the one it was built from (`src/ready/handed.rs`): it builds
-//! main's and hands it the ask, only in a checkout of the repository it
-//! watches, and never where it was handed the ask itself. The cases
-//! run the program whole, in one function, since each writes a
-//! stand-in nix that is run by its name, and a second case writing its
-//! own as the first starts would leave it busy.
+//! merge-net asked `ready`, run whole in a repository of the case's
+//! own. Where origin's main holds another merge-net than the one it
+//! was built from (`src/ready/handed.rs`), it builds main's and hands
+//! it the ask, only in a checkout of the repository it watches, and
+//! never where it was handed the ask itself. Asked of a head main
+//! already holds, it says so. The cases take turns ([`ONE`]), since
+//! one writes a stand-in nix that is run by its name, and another
+//! starting a program meanwhile would leave it busy.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+use std::sync::Mutex;
+
+/// Held by each case while it runs.
+static ONE: Mutex<()> = Mutex::new(());
 
 /// Git with no user's or system's config, and none of the names a hook
 /// sets for its own repository.
@@ -54,6 +59,10 @@ fn ready(folder: &Path, tree: &Path, watched: &Path, handed: bool) -> Output {
         .env("PATH", format!("{}:{path}", folder.join("bin").display()))
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
+        // Nothing of the account's own is read: no record of a run, no
+        // config.
+        .env("HOME", folder)
+        .env("XDG_STATE_HOME", folder.join("xdg"))
         .env("MERGE_NET_STATE", folder.join("state"))
         .env("MERGE_NET_REPOSITORY", watched)
         .env_remove("MERGE_NET_HANDED")
@@ -77,6 +86,9 @@ fn said(ran: &Output) -> Vec<String> {
 
 #[test]
 fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
+    let _turn = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let folder = std::env::temp_dir().join(format!("merge-net-hands-on-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     let (origin, tree) = (folder.join("origin"), folder.join("tree"));
@@ -142,8 +154,11 @@ fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
         "one handed the ask built again, or didn't refuse: {lines:?}"
     );
     assert!(
-        lines.len() == 1 && lines[0].contains("isn't the one origin's main"),
-        "one handed the ask says more than the refusal an older one gave: {lines:?}"
+        lines.len() == 2
+            && lines[0].contains("isn't the one origin's main")
+            && lines[1].contains("is older than origin's main (")
+            && lines[1].contains("ask merge-net ready again, which builds main's"),
+        "one handed the ask doesn't refuse as an older one did, then say to ask again: {lines:?}"
     );
 
     let ran = ready(&folder, &tree, &folder.join("another"), false);
@@ -159,6 +174,70 @@ fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
                 .last()
                 .is_some_and(|line| line.contains("isn't the one origin's main")),
         "a checkout of another repository isn't told why and then refused as before: {lines:?}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
+    let _turn = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let folder = std::env::temp_dir().join(format!("merge-net-merged-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    let (origin, tree) = (folder.join("origin"), folder.join("tree"));
+    fs::create_dir_all(&origin).expect("the origin's folder");
+    fs::create_dir_all(folder.join("bin")).expect("the folder first on the path");
+    // No merge-net in it, so the one asked is older than none.
+    fs::write(origin.join("w"), "main's\n").expect("main's file");
+    git(&origin, &["init", "-q", "-b", "main"]);
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "main"]);
+    git(&folder, &["clone", "-q", "origin", "tree"]);
+
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "a head main already holds was told it may merge: {lines:?}"
+    );
+    assert!(
+        lines.len() == 1 && lines[0].contains("already holds"),
+        "a head main already holds isn't told that, and only that: {lines:?}"
+    );
+
+    // As on 7 December: main has moved past the head it took in.
+    fs::write(origin.join("m"), "main's next\n").expect("main's next file");
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "next"]);
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "a head main has moved past was told it may merge: {lines:?}"
+    );
+    assert!(
+        lines.len() == 1 && lines[0].contains("already holds"),
+        "a head main has moved past isn't told main holds it, and only that: {lines:?}"
+    );
+
+    fs::write(tree.join("w"), "the head's\n").expect("the head's file");
+    git(&tree, &["commit", "-qam", "head"]);
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "a head no run passed at was told it may merge: {lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("no changed-checks run that built what it named passed"))
+            && !lines.iter().any(|line| line.contains("already holds")),
+        "a head main lacks isn't judged as before, by the run it lacks: {lines:?}"
     );
     let _ = fs::remove_dir_all(&folder);
 }

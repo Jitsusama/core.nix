@@ -13,6 +13,18 @@
 // kept in never grows without end.
 const KEPT = 500;
 
+// How long a name stands unlisted, whole read after whole read, before
+// its thing is taken as ended, in milliseconds: half a minute. A file
+// replaced takes its thing away for an instant, and a daemon starting
+// again says it has read a moment before its looks are taken, and
+// neither has ended anything.
+const ENDED_AFTER = 30_000;
+
+// What the name of a session's ask shown as a look starts with
+// (LookWants.js). It's listed from the sessions' presence, which says
+// nothing of a whole read, so it's never let go as unlisted.
+const WANT_LOOK = "look:want:";
+
 // What a given row says that matters to Joel: what its source names as
 // that (`forYou.says`), as an ask whose name is hidden while a screen is
 // shared is still the same ask, else its name and its side, as Passwords'
@@ -293,8 +305,52 @@ function heldUntaken(gone, key, was, took) {
     const added = Asks.among(after.filter(name => !earlier.includes(name)));
     const left = (now ?? []).filter(name => !added(name));
     const still = Asks.among(left);
-    const next = left.concat(earlier.filter(name => !(after.includes(name) || still(name))));
+    // What returns goes first, as the older it is: his next d forgets the
+    // oldest of what the row holds no more, never a newer one in its place.
+    const next = earlier.filter(name => !(after.includes(name) || still(name))).concat(left);
     return next.length === 0 ? putBack(gone, { key }) : heldKept(gone, key, next);
+}
+
+// Those taken out without the names whose things have ended, as
+// `gone`, and the names found unlisted with since when, as `absent`,
+// to be given again at the next asking. `listed` gives, by what a name
+// starts with ("item:", "look:"), the names its source lists at `now`,
+// in milliseconds, and only where its last read was whole. A kept name
+// starting so and unlisted from one asking to another half a minute on
+// is a thing that ended, kept no more, so the same id listed again is
+// one that wasn't there. A start `listed` doesn't give ends nothing,
+// and it is the caller's to leave out a source that can't tell having
+// read nothing from having nothing: a daemon that blinks must bring no
+// cleared row back. A kind's row left keeping nothing is kept no more.
+function heldEnded(gone, listed, absent, now) {
+    const starts = Object.keys(listed ?? {});
+    const lists = starts.map(start => Asks.among(listed[start]));
+    const unlisted = name => {
+        const at = name.startsWith(WANT_LOOK) ? -1
+            : starts.findIndex(start => name.startsWith(start));
+        return at >= 0 && !lists[at](name);
+    };
+    const since = Object.create(null);
+    let next = gone ?? {};
+    for (const key of Object.keys(next).filter(partly)) {
+        const then = heldThen(next, key) ?? [];
+        const out = then.filter(unlisted);
+        const ended = out.filter(name => now - (absent?.[name] ?? now) >= ENDED_AFTER);
+        for (const name of out.filter(one => !ended.includes(one))) {
+            since[name] = absent?.[name] ?? now;
+        }
+        const left = then.filter(name => !ended.includes(name));
+        if (ended.length > 0) {
+            next = left.length === 0 ? putBack(next, { key }) : heldKept(next, key, left);
+        }
+    }
+    return { gone: next, absent: since };
+}
+
+// How long a name stands unlisted before its thing is taken as ended,
+// for what asks again once that has passed.
+function endedAfter() {
+    return ENDED_AFTER;
 }
 
 // Those taken out with `name` no longer among what the row `key` keeps,

@@ -13,8 +13,9 @@
 //! last line is still the one line a caller keeps. The merge-net handed
 //! to is told so ([`HANDED`]), and where it finds itself older too, as
 //! when main moved again while it was built, it refuses as before
-//! rather than build a third: one ask builds at most once. Where nix
-//! can't build it, the refusal is the old one, with why.
+//! rather than build a third, and says to ask again: one ask builds at
+//! most once. Where nix can't build it, the refusal is the old one,
+//! with why.
 //!
 //! The program run is one nix built from what the checkout calls
 //! origin's main, so the hand-over is made only where origin is the
@@ -39,6 +40,20 @@ pub const HANDED: &str = "MERGE_NET_HANDED";
 /// at its longest on 7 December, beside three gates, and 3 where the
 /// store already held it.
 const WITHIN: &str = "900";
+
+/// What a merge-net handed the ask says last where it is older than
+/// origin's main at `main` too. The step its refusal names still
+/// serves, but the ask made again does it without a hand. Why it is
+/// older isn't known here, so the likely cause is said as that, and
+/// the one case asking again doesn't mend is named.
+fn again(main: &str) -> String {
+    format!(
+        "the merge-net handed this ask is older than origin's main ({}) too, as where main \
+         moved while it was built: ask merge-net ready again, which builds main's as it is \
+         then, unless {HANDED} was set by hand",
+        short(main)
+    )
+}
 
 /// Where nix keeps what it builds.
 const STORE: &str = "/nix/store/";
@@ -148,7 +163,7 @@ fn needs(program: &Path, hand: &Hand) {
             for line in String::from_utf8_lossy(&ran.stdout).lines() {
                 // Its words are said as its words, with nothing in them
                 // a terminal would take as an order.
-                let line = line.replace(char::is_control, "?");
+                let line = super::plainly(line);
                 (hand.say)(&format!("main's merge-net needs: {line}"));
             }
             if !ran.status.success() {
@@ -252,6 +267,7 @@ fn unasked(commit: &str, checked_out: bool, clean: bool, record: &str) -> Option
 pub fn handed(commit: &str, main: &str, refusal: &str, hand: &Hand) -> u8 {
     if hand.handed {
         (hand.say)(refusal);
+        (hand.say)(&again(main));
         return 1;
     }
     if let Some(why) = &hand.elsewhere {
@@ -458,7 +474,8 @@ mod tests {
     #[test]
     fn a_mains_ready_ended_by_a_signal_is_a_no_that_says_so_last() {
         let folder = mains("signalled", 0, 0);
-        let script = "case \"$1\" in needs) printf 'a\\033b\\n' ;; *) kill -9 $$ ;; esac\n";
+        let script =
+            "case \"$1\" in needs) printf 'a\\033b\\342\\200\\256c\\n' ;; *) kill -9 $$ ;; esac\n";
         fs::write(folder.join("bin/merge-net"), script).expect("the stand-in");
         let (ended, said) = hand_on(&folder, false, true);
         assert_eq!(
@@ -473,7 +490,7 @@ mod tests {
         );
         assert!(
             said.iter()
-                .any(|line| line == "main's merge-net needs: a?b"),
+                .any(|line| line == "main's merge-net needs: a b c"),
             "what needs answered reached the terminal with its escape: {said:?}"
         );
         let _ = fs::remove_dir_all(&folder);
@@ -602,8 +619,8 @@ mod tests {
         let (ended, said) = hand_on(&folder, true, true);
         assert_eq!(
             (ended, said),
-            (1, vec![REFUSAL.to_owned()]),
-            "one handed the ask didn't refuse as an older one did before"
+            (1, vec![REFUSAL.to_owned(), again("0123456789abcdef")]),
+            "one handed the ask didn't refuse as an older one did, and say to ask again"
         );
         assert_eq!(
             asked(&folder),

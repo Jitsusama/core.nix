@@ -79,6 +79,8 @@ let
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "shaper-call";
+  # What the shaper's VM tests share of their rigs, imported by name.
+  extraPythonPackages = python: [ (pkgs.callPackage ./shaper-rig.nix { } python) ];
 
   nodes.client = {
     imports = [

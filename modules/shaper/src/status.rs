@@ -13,7 +13,7 @@ use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Context, Exit, Failure, Pen};
 
 use crate::rate::{float, whole};
-use crate::{LinkStatus, cpu, lanes, mbit, qdisc, realtime, sh, words};
+use crate::{LinkStatus, Uncapped, cpu, lanes, mbit, qdisc, realtime, sh, words};
 
 /// CAKE's four tins, in the order `tc` gives them.
 const TINS: [&str; 4] = ["bulk", "best effort", "video", "voice"];
@@ -119,6 +119,21 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
                 mbit(room)
             )
         });
+    }
+    match (link.capped, link.uncapped) {
+        (Some(true), _) => say(format!(
+            "agents' downloads here are held to {}, a cap shared with any link holding it",
+            mbit(qdisc::AGENTS_DOWN)
+        )),
+        (Some(false), Some(Uncapped::SwitchedOff)) => {
+            say("agents' downloads go uncapped: the cap is switched off".to_owned());
+        }
+        (Some(false), _) => say(
+            "agents' downloads go uncapped: the cap couldn't be put on here, and is tried \
+             again each second"
+                .to_owned(),
+        ),
+        (None, _) => {}
     }
     if let Some(leader) = &link.follows {
         say(format!("at {leader}'s rate: both reach the same router"));

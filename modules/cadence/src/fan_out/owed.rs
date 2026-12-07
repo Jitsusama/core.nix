@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::{Line, State};
 use crate::hour::measures::ruled::clean;
 use crate::mesh::Mesh;
-use crate::message;
+use crate::{KEEPER, message};
 
 /// A line that went unsent where another of its read went, and the
 /// read it was first due at.
@@ -58,7 +58,10 @@ fn addressed(to: &str) -> bool {
 /// or the note of why it is left out: it is kept in an earlier form
 /// or torn, or it is for nothing an address could be. The note says
 /// whom it was for where that much reads, so a line lost can be
-/// traced, and is [`brief`] with what it quotes.
+/// traced, and is [`brief`] with what it quotes. One kept as asking
+/// asks only where it is for cadence's keeper, the one session the
+/// signal asks: the file is whatever the disk holds, and a question
+/// starts the turn of whoever it names.
 pub(super) fn as_owed(kept: Value) -> Result<Owed, String> {
     let named = kept.pointer("/line/to").or_else(|| kept.get("to"));
     let to = named
@@ -73,7 +76,7 @@ pub(super) fn as_owed(kept: Value) -> Result<Owed, String> {
     Ok(Owed {
         since,
         line: Line {
-            asks: line.asks,
+            asks: line.asks && line.to == KEEPER,
             ..Line::new(&line.to, line.text)
         },
     })
@@ -145,6 +148,12 @@ pub(super) const UNSENT_AT_MOST: usize = 50;
 /// read would find it due. Either way the lines `owed` from earlier
 /// reads that went unsent again stay owed, and count for neither: a
 /// read with nothing new due is kept as it moved, whatever they did.
+/// A question that went unsent is never kept as owed, since it says
+/// counts the next read moves on: what the keeper was asked of each
+/// record still unread is put back as it stood `before`, so the next
+/// read finds the question due and asks it with the counts of then.
+/// A record that read at this read was let go by it and stays so: put
+/// back, its next spell would be asked of a doubling late.
 /// The newest [`UNSENT_AT_MOST`] are kept, each older said on stderr.
 pub(super) fn to_keep(
     before: State,
@@ -157,7 +166,19 @@ pub(super) fn to_keep(
     let (mut state, unsent) = if none_went {
         (before, Vec::new())
     } else {
-        (moved, unsent)
+        let mut moved = moved;
+        if unsent.iter().any(|line| line.asks) {
+            moved.asked = moved
+                .asked
+                .into_keys()
+                .filter_map(|record| {
+                    let at = before.asked.get(&record).copied()?;
+                    Some((record, at))
+                })
+                .collect();
+        }
+        let told: Vec<Line> = unsent.into_iter().filter(|line| !line.asks).collect();
+        (moved, told)
     };
     let new = unsent.into_iter().map(|line| Owed { since: now, line });
     let all: Vec<Owed> = owed.into_iter().chain(new).collect();

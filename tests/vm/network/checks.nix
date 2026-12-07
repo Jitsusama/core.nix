@@ -60,6 +60,10 @@ onLinux {
   # Whether the shaper's queues drop a call's packets while the connection
   # is full both ways shows only with real flows filling real CAKEs.
   vm-a-call-keeps-its-packets = import ./shaper-call.nix { inherit self pkgs; };
+  # Whether agents' downloads keep to their cap together, a git fetch's
+  # among them, while a call comes down beside them whole, shows only with
+  # real TCP through a real policer and a router's real queue.
+  vm-agents-downloads-keep-to-their-cap = import ./shaper-cap.nix { inherit self pkgs; };
   # Whether the VPN's next socket leaves from a port that goes the quick
   # way shows only with real NAT, conntrack and a router that splits by
   # source port.
