@@ -42,6 +42,11 @@ pub fn mycelium(home: &Path, args: &[&str]) -> Command {
         // Read before `XDG_RUNTIME_DIR`, so one set where the tests run
         // would have a node serve outside `home`.
         .env_remove("AGENTS_RUNTIME_DIR")
+        // Nor a key to take builds by that the session running the
+        // tests was left, which a node started here would take them
+        // by or say it read none of (council 000175, F13).
+        .env_remove("MYCELIUM_TAKE_KEY")
+        .env_remove("MYCELIUM_TAKE_KEY_ALSO")
         // No worker socket of the session running the tests, as one on a
         // room is told: a cell read before the node here stands would
         // be read from the node the tests run under, and a machine too
