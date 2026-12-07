@@ -27,6 +27,16 @@ trap 'rm -rf "${work}"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=red GIT_AUTHOR_EMAIL=red@example.org
 export GIT_COMMITTER_NAME=red GIT_COMMITTER_EMAIL=red@example.org
+
+# What a shell may hold of where a repository lies, as git gives a
+# hook, is set aside before the repository below is made: with it
+# held, each commit and checkout here would be made in the
+# repository the shell names.
+git_own=$(git rev-parse --local-env-vars)
+while IFS= read -r git_name; do
+  [[ -z ${git_name} ]] || unset "${git_name}"
+done <<< "${git_own}"
+unset git_own git_name
 unset CARGO_TARGET_DIR
 failed=0
 
@@ -2252,7 +2262,8 @@ git checkout -q red
 GIT_DIR="${work}/tree/.git" expect 0 main red "red: holds" \
   "a shell that names the repository changes no verdict"
 on=$(git symbolic-ref -q HEAD) || on=""
-if [[ ${on} != refs/heads/red ]] || ! git diff --quiet HEAD; then
+if [[ ${on} != refs/heads/red ]] || ! git diff --quiet HEAD ||
+  ! git diff --cached --quiet HEAD; then
   echo "FAIL a shell that names the repository leaves the writer's checkout as it was" >&2
   failed=1
 fi
@@ -2270,5 +2281,91 @@ GIT_OBJECT_DIRECTORY="${work}/no-objects" expect 0 main red "red: holds" \
   "nor one that names a folder of objects"
 GIT_COMMON_DIR="${work}/no-common" expect 0 main red "red: holds" \
   "nor one that names a folder repositories share"
+
+# Nor does one that names another repository have that one read or
+# moved, or one that names none: the check reads the repository it
+# is asked in.
+git init -q -b main "${work}/elsewhere"
+git -C "${work}/elsewhere" commit -q --allow-empty -m "another repository's own"
+elsewhere=$(git -C "${work}/elsewhere" rev-parse HEAD)
+GIT_DIR="${work}/elsewhere/.git" expect 0 main red "red: holds" \
+  "a shell that names another repository has this one judged"
+moved=$(git -C "${work}/elsewhere" rev-parse HEAD)
+strays=$(git -C "${work}/elsewhere" status --porcelain)
+if [[ ${moved} != "${elsewhere}" || -n ${strays} ]]; then
+  echo "FAIL a shell that names another repository leaves that one as it was" >&2
+  failed=1
+fi
+GIT_DIR="${work}/no-repository" expect 0 main red "red: holds" \
+  "nor one that names a repository that isn't there"
+GIT_IMPLICIT_WORK_TREE=0 expect 0 main red "red: holds" \
+  "nor one that says no folder is checked out"
+# A shell that names none is told nothing of one.
+told=$(bash "${check}" main red 2>&1) || true
+if [[ ${told} == *"names a repository"* ]]; then
+  echo "FAIL a shell that names no repository is told nothing of one" >&2
+  failed=1
+fi
+
+# And the shell is told which repository was read.
+asked_in=$(git rev-parse --show-toplevel)
+GIT_DIR="${work}/elsewhere/.git" expect 0 main red \
+  "the shell names a repository, ${work}/elsewhere/.git, which is set aside: this reads the one it is asked in, ${asked_in}." \
+  "and is told which repository was read"
+told=$(GIT_DIR="${work}/elsewhere/.git" bash "${check}" main red 2>&1 > /dev/null) || true
+if [[ ${told} != *"which is set aside"* ]]; then
+  echo "FAIL and is told apart from the verdict, where what reads that takes it whole" >&2
+  failed=1
+fi
+
+# Nor do the other names git lists as a repository's own bend what
+# is read: a file of grafts or of shallow commits that cuts the
+# head off its base, replaced objects that read the head as main,
+# or settings handed on as git hands them to a hook's child, here
+# a folder of hooks whose one hook fails every checkout.
+cut_at=$(git rev-parse red~1)
+echo "${cut_at}" > "${work}/cuts"
+GIT_GRAFT_FILE="${work}/cuts" expect 0 main red "red: holds" \
+  "a shell that names a file of grafts changes no verdict"
+GIT_SHALLOW_FILE="${work}/cuts" expect 0 main red "red: holds" \
+  "nor one that names a file of shallow commits"
+red_at=$(git rev-parse red)
+git update-ref "refs/elsewhere/${red_at}" main
+GIT_REPLACE_REF_BASE=refs/elsewhere/ expect 0 main red "red: holds" \
+  "nor one that names where replaced objects are kept"
+git update-ref -d "refs/elsewhere/${red_at}"
+mkdir "${work}/hooks"
+printf '%s\n' "#!${BASH}" 'exit 1' > "${work}/hooks/post-checkout"
+chmod +x "${work}/hooks/post-checkout"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath \
+  GIT_CONFIG_VALUE_0="${work}/hooks" expect 0 main red "red: holds" \
+  "nor one that hands git a setting by count"
+GIT_CONFIG_PARAMETERS="'core.hooksPath=${work}/hooks'" \
+  expect 0 main red "red: holds" \
+  "nor one that hands git a setting as git hands its own on"
+
+# A git that fails saying whether a commit holds a file has said
+# neither, of the head or of main's code, and nothing is judged.
+mkdir "${work}/bin-held"
+cat > "${work}/bin-held/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" ls-tree --name-only "* ]]; then
+  echo asked >> "${work}/asked-held"
+  asked=\$(wc -l < "${work}/asked-held")
+  if ((asked == FAIL_AT)); then
+    echo "fatal: the objects can't be read" >&2
+    exit 128
+  fi
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-held/git"
+FAIL_AT=1 PATH="${work}/bin-held:${PATH}" expect 2 main cases-renamed \
+  "git couldn't say whether" \
+  "a git that fails saying whether the head holds a file judges nothing"
+rm -f "${work}/asked-held"
+FAIL_AT=2 PATH="${work}/bin-held:${PATH}" expect 2 main cases-renamed \
+  "git couldn't say whether" \
+  "nor one that fails saying whether main's code does"
 
 exit "${failed}"
