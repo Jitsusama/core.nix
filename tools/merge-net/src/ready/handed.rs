@@ -28,8 +28,8 @@
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-use super::built::FOLDER;
-use super::merged::{STOPPED, stopped_within};
+use super::built::{expression, system, unwritable};
+use super::merged::{STOPPED, UNRUN, stopped_within};
 use crate::git;
 use crate::state::short;
 
@@ -58,27 +58,13 @@ fn again(main: &str) -> String {
 /// Where nix keeps what it builds.
 const STORE: &str = "/nix/store/";
 
-/// The system nix names this machine by. It is said here rather than
-/// read by nix from the machine, which takes an evaluation that isn't
-/// pure, one main's flake could read the asker's files in.
-fn system() -> String {
-    use std::env::consts::{ARCH, OS};
-    let os = if OS == "macos" { "darwin" } else { OS };
-    format!("{ARCH}-{os}")
-}
-
 /// What nix is given to build the merge-net `main` holds from the
 /// repository at `root`, for `system`, and print where it is.
 fn build_args(root: &str, main: &str, system: &str) -> Vec<String> {
-    let expression = format!(
-        "let f = builtins.getFlake \"git+file://{root}?rev={main}\"; in \
-         f.inputs.nixpkgs.legacyPackages.{system}.callPackage \
-         (f.outPath + \"/{FOLDER}package.nix\") {{ }}"
-    );
     ["build", "--no-link", "--print-out-paths", "--expr"]
         .map(str::to_owned)
         .into_iter()
-        .chain([expression])
+        .chain([expression(root, main, system)])
         .collect()
 }
 
@@ -109,7 +95,7 @@ fn program(printed: &str, store: &str) -> Result<PathBuf, String> {
 /// as it goes, and give its program.
 fn built(nix: &mut Command, root: &str, main: &str) -> Result<PathBuf, String> {
     // The path is written into what nix reads as its own language.
-    if root.contains(['"', '\\', '$', '\n']) {
+    if unwritable(root) {
         return Err(format!(
             "the checkout's path ({root:?}) holds a quote, a backslash, a dollar or a line's \
              end, which nix would read as its own"
@@ -120,11 +106,16 @@ fn built(nix: &mut Command, root: &str, main: &str) -> Result<PathBuf, String> {
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
         .output()
-        .map_err(|error| format!("nix couldn't be run: {error}"))?;
+        .map_err(|error| format!("timeout, which bounds nix, couldn't be run: {error}"))?;
     match ran.status.code() {
         Some(0) => program(&String::from_utf8_lossy(&ran.stdout), STORE),
         Some(code) if STOPPED.contains(&code) => {
             Err(format!("nix was stopped, not done within {WITHIN} seconds"))
+        }
+        // On a Mac this is the first place `ready` needs timeout, and
+        // one that found no nix was said as nix's own failure.
+        Some(code) if UNRUN.contains(&code) => {
+            Err(format!("timeout couldn't run nix ({})", ran.status))
         }
         _ => Err(format!("nix ended with {}", ran.status)),
     }
@@ -753,5 +744,26 @@ mod tests {
             "a nix that failed was taken as built: {failed:?}"
         );
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_nix_that_never_ran_is_said_as_timeouts_and_not_as_nixs() {
+        for ended in ["exit 125", "exit 126", "exit 127"] {
+            let unrun = built(&mut stand_in(ended), "/repo", "0123456789abcdef");
+            assert!(
+                unrun
+                    .as_ref()
+                    .is_err_and(|why| why.starts_with("timeout couldn't run nix (")),
+                "a timeout that ran no nix ({ended}) is said as nix's own end: {unrun:?}"
+            );
+        }
+        let mut nowhere = Command::new("/nowhere/merge-net-has-no-timeout");
+        let unstarted = built(&mut nowhere, "/repo", "0123456789abcdef");
+        assert!(
+            unstarted
+                .as_ref()
+                .is_err_and(|why| why.starts_with("timeout, which bounds nix, couldn't be run: ")),
+            "a timeout that isn't there is said as nix's: {unstarted:?}"
+        );
     }
 }
