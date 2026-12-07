@@ -29065,6 +29065,94 @@ mod tests {
         );
     }
 
+    // A line this machine holds already, carried in under this node's
+    // name, is left as it is held, whoever said it here and whatever
+    // the far end says of it: nothing of the far end's is put, none
+    // is said refused, as one new here is, and nobody is woken.
+    #[tokio::test]
+    async fn a_held_line_carried_as_this_nodes_is_left_as_held() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let starting = steering(dir.path());
+        let parked = starting.parked.clone();
+        let wakes = dir.path().join("wakes");
+        std::fs::create_dir_all(&parked).expect("the parked folder");
+        std::fs::create_dir_all(&wakes).expect("the wakes' folder");
+        std::fs::write(
+            parked.join("s1.json"),
+            json!({"session": "s1", "addresses": ["SAK9FZ"], "wake": wakes.join("s1.wake")})
+                .to_string(),
+        )
+        .expect("a marker");
+        let line = |id: &str, from: &str, intent: &str, text: &str| json!({"id": id, "from": from, "to": ["@SAK9FZ"], "intent": intent, "text": text});
+        let skiff = Memory::default();
+        let (own, theirs) = (recent(0, "MYCELIUM", 0), recent(0, "WCJQSG", 1));
+        skiff
+            .put_message(
+                &own,
+                &line(&own, "mycelium@skiff", "question", "the node's"),
+            )
+            .expect("the line skiff's node said");
+        skiff
+            .put_message(&theirs, &line(&theirs, "WCJQSG", "question", "a session's"))
+            .expect("a line a session said");
+        let held = (skiff.message(&own), skiff.message(&theirs));
+        let store = skiff.clone();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let carried = |id: &str, from: &str, intent: &str, text: &str| Frame::Message {
+            id: id.to_owned(),
+            body: line(id, from, intent, text),
+            path: Vec::new(),
+        };
+        let after = recent(0, "WCJQSG", 2);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                carried(&own, "mycelium@skiff", "question", "the node's"),
+                carried(&own, "mycelium@skiff", "question", "a far end's"),
+                carried(&theirs, "mycelium@skiff", "question", "a far end's"),
+                carried(&after, "WCJQSG", "fyi", "after"),
+            ],
+        )
+        .await;
+        // A link takes its frames in turn, so once the news after them
+        // is kept, each line before it is answered.
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert_eq!(
+            (skiff.message(&own), skiff.message(&theirs)),
+            held,
+            "each line stays as this machine held it, in its own sender's words"
+        );
+        for id in [&own, &theirs] {
+            assert_eq!(
+                said_times(&format!("refused {id} from tern")),
+                0,
+                "a line held already is no line refused: {:?}",
+                crate::lines::said()
+            );
+        }
+        assert!(
+            !wakes.join("s1.wake").exists(),
+            "and none of them wakes a parked session"
+        );
+    }
+
     /// Skiff's end of a link a worker dialled, carrying steers into the
     /// inboxes in `dir`, and the worker's end of it.
     fn a_worker_steering(
