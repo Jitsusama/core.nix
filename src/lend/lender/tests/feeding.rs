@@ -707,6 +707,12 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
         lender.looks_at("osprey-1").is_fed() && !lender.looks_at("osprey-10").is_fed(),
         "one a lend names whole is fed, and no other its name starts"
     );
+    assert!(
+        !lender.looks_at_named("osprey-1", false).is_fed()
+            && lender.looks_at_named("tern-1", false).is_fed(),
+        "one a lend names whole whose link only said the name is fed nothing, as it is \
+         handed none; one a prefix starts is fed whoever said its name"
+    );
     cut(&lend, &Cut::Machine("tern-1".to_owned())).expect("cut");
     assert!(!lender.looks_at("tern-1").is_fed(), "nor one cut off");
     // Cuts that can't be read cut every machine off, so none is fed:
