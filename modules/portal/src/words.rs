@@ -1,0 +1,341 @@
+//! Vim's words on a cell's screen: where `w`, `b` and `e` take a
+//! cursor, and `W`, `B` and `E`.
+//!
+//! The screen's own word keys part words at a list of letters, each a
+//! word by itself, so `==` is two and `->` is two; Vim's part them by
+//! kind, a run of letters, figures and underscores being one word and a
+//! run of any other marks another, and that is what his hand expects
+//! (Joel, 2026-12-06: "our UIs' keys must feel exactly like Neovim").
+//! A line is what the screen wrapped across its rows, so a word that
+//! wraps is one word, and a row that holds nothing is the empty line
+//! Vim's `w` and `b` stop at.
+
+use alacritty_terminal::grid::Dimensions;
+use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::term::Term;
+use alacritty_terminal::term::cell::Flags;
+
+/// Which of Vim's two words a key moves by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Word {
+    /// `w`'s: a run of letters, figures and underscores, or a run of
+    /// any other marks.
+    Small,
+    /// `W`'s: everything between two blanks.
+    Big,
+}
+
+/// What Vim takes a square for as it parts words.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Blank,
+    Letters,
+    Marks,
+}
+
+impl Word {
+    fn kind(self, letter: char) -> Kind {
+        if letter.is_whitespace() || letter == '\0' {
+            Kind::Blank
+        } else if self == Self::Big || letter.is_alphanumeric() || letter == '_' {
+            Kind::Letters
+        } else {
+            Kind::Marks
+        }
+    }
+}
+
+/// Whether the screen wrapped a row's line onto the row below.
+fn wraps<T>(screen: &Term<T>, line: Line) -> bool {
+    screen.grid()[line][screen.last_column()]
+        .flags
+        .contains(Flags::WRAPLINE)
+}
+
+/// Whether a square is one a wide letter only spills onto, which no
+/// cursor rests on.
+fn spilt<T>(screen: &Term<T>, point: Point) -> bool {
+    let spills = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
+    screen.grid()[point].flags.intersects(spills)
+}
+
+/// The square after one, and whether a line ended between the two;
+/// none after the last the screen holds.
+fn after<T>(screen: &Term<T>, from: Point) -> Option<(Point, bool)> {
+    let mut point = from;
+    let mut ended = false;
+    loop {
+        if point.column < screen.last_column() {
+            point.column += 1;
+        } else if point.line < screen.bottommost_line() {
+            ended = ended || !wraps(screen, point.line);
+            point = Point::new(point.line + 1, Column(0));
+        } else {
+            return None;
+        }
+        if !spilt(screen, point) {
+            return Some((point, ended));
+        }
+    }
+}
+
+/// The square before one, and whether a line ended between the two;
+/// none before the first the screen holds.
+fn before<T>(screen: &Term<T>, from: Point) -> Option<(Point, bool)> {
+    let mut point = from;
+    let mut ended = false;
+    loop {
+        if point.column > Column(0) {
+            point.column -= 1;
+        } else if point.line > screen.topmost_line() {
+            ended = ended || !wraps(screen, point.line - 1);
+            point = Point::new(point.line - 1, screen.last_column());
+        } else {
+            return None;
+        }
+        if !spilt(screen, point) {
+            return Some((point, ended));
+        }
+    }
+}
+
+/// Whether a square is the first of a line that holds nothing, where
+/// Vim's `w` and `b` stop as at a word.
+fn empty_line<T>(screen: &Term<T>, point: Point) -> bool {
+    let starts = point.column == Column(0)
+        && (point.line == screen.topmost_line() || !wraps(screen, point.line - 1));
+    let row = &screen.grid()[point.line];
+    starts
+        && (0..screen.columns())
+            .map(Column)
+            .all(|column| Word::Big.kind(row[column].c) == Kind::Blank)
+}
+
+/// Where Vim's `w` takes a cursor: the start of the next word, or the
+/// next empty line; with neither left on the screen, the last square
+/// of the word it's on.
+pub fn on<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
+    let kind = |point: Point| word.kind(screen.grid()[point].c);
+    let started = kind(from);
+    let mut point = from;
+    let mut held = from;
+    // Past what's left of the word it's on.
+    loop {
+        let Some((next, ended)) = after(screen, point) else {
+            return held;
+        };
+        point = next;
+        if started == Kind::Blank || ended || kind(point) != started {
+            break;
+        }
+        held = point;
+    }
+    // Over the blanks to the next word, a line that ends being one.
+    while kind(point) == Kind::Blank {
+        if empty_line(screen, point) {
+            return point;
+        }
+        let Some((next, _)) = after(screen, point) else {
+            return held;
+        };
+        point = next;
+    }
+    point
+}
+
+/// Where Vim's `b` takes a cursor: the start of the word it's in, or
+/// of the one before where it's at a word's start already, or the
+/// empty line before.
+pub fn back<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
+    let kind = |point: Point| word.kind(screen.grid()[point].c);
+    let Some((mut point, _)) = before(screen, from) else {
+        return from;
+    };
+    while kind(point) == Kind::Blank {
+        if empty_line(screen, point) {
+            return point;
+        }
+        match before(screen, point) {
+            Some((next, _)) => point = next,
+            None => return point,
+        }
+    }
+    let of = kind(point);
+    while let Some((next, ended)) = before(screen, point) {
+        if ended || kind(next) != of {
+            break;
+        }
+        point = next;
+    }
+    point
+}
+
+/// Where Vim's `e` takes a cursor: the last square of the word it's
+/// in, or of the next where it's at a word's end already; it stays
+/// where no word comes after.
+pub fn end<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
+    let kind = |point: Point| word.kind(screen.grid()[point].c);
+    let Some((mut point, _)) = after(screen, from) else {
+        return from;
+    };
+    while kind(point) == Kind::Blank {
+        match after(screen, point) {
+            Some((next, _)) => point = next,
+            None => return from,
+        }
+    }
+    let of = kind(point);
+    while let Some((next, ended)) = after(screen, point) {
+        if ended || kind(next) != of {
+            break;
+        }
+        point = next;
+    }
+    point
+}
+
+#[cfg(test)]
+mod tests {
+    use alacritty_terminal::event::VoidListener;
+    use alacritty_terminal::term::Config;
+    use alacritty_terminal::term::test::TermSize;
+    use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
+
+    use super::*;
+
+    /// A screen twenty squares wide and six rows high that was written
+    /// `said`, as a cell's program writes it.
+    fn screen(said: &str) -> Term<VoidListener> {
+        let mut screen = Term::new(Config::default(), &TermSize::new(20, 6), VoidListener);
+        let mut reads: Processor<StdSyncHandler> = Processor::new();
+        reads.advance(&mut screen, said.as_bytes());
+        screen
+    }
+
+    /// The squares a key visits pressed over and over from the
+    /// screen's first, each as its row and column, until it moves no
+    /// further or has moved `most` times.
+    fn visits(
+        screen: &Term<VoidListener>,
+        from: (i32, usize),
+        most: usize,
+        key: impl Fn(&Term<VoidListener>, Point) -> Point,
+    ) -> Vec<(i32, usize)> {
+        let mut point = Point::new(Line(from.0), Column(from.1));
+        let mut visited = Vec::new();
+        for _ in 0..most {
+            let next = key(screen, point);
+            if next == point {
+                break;
+            }
+            point = next;
+            visited.push((point.line.0, point.column.0));
+        }
+        visited
+    }
+
+    #[test]
+    fn w_stops_at_each_word_and_each_run_of_marks_as_vim_s_does() {
+        let screen = screen("a == b.c->d  e_1");
+        let small = visits(&screen, (0, 0), 8, |screen, point| {
+            on(screen, point, Word::Small)
+        });
+        // From a: ==, b, the dot, c, ->, d, e_1, and then the empty
+        // line under them.
+        let first = [2, 5, 6, 7, 8, 10, 13].map(|column| (0, column));
+        assert_eq!(small[..7], first);
+        assert_eq!(small[7], (1, 0));
+        let big = visits(&screen, (0, 0), 4, |screen, point| {
+            on(screen, point, Word::Big)
+        });
+        assert_eq!(big, [(0, 2), (0, 5), (0, 13), (1, 0)]);
+    }
+
+    #[test]
+    fn b_goes_back_over_the_same_stops() {
+        let screen = screen("a == b.c->d  e_1");
+        let small = visits(&screen, (0, 15), 9, |screen, point| {
+            back(screen, point, Word::Small)
+        });
+        let columns: Vec<usize> = small.iter().map(|(_, column)| *column).collect();
+        assert_eq!(columns, [13, 10, 8, 7, 6, 5, 2, 0]);
+        let big = visits(&screen, (0, 15), 9, |screen, point| {
+            back(screen, point, Word::Big)
+        });
+        let columns: Vec<usize> = big.iter().map(|(_, column)| *column).collect();
+        assert_eq!(columns, [13, 5, 2, 0]);
+    }
+
+    #[test]
+    fn e_goes_to_each_word_s_last_square_and_stays_at_the_last() {
+        let screen = screen("a == b.c->d  e_1");
+        let small = visits(&screen, (0, 0), 9, |screen, point| {
+            end(screen, point, Word::Small)
+        });
+        let columns: Vec<usize> = small.iter().map(|(_, column)| *column).collect();
+        assert_eq!(columns, [3, 5, 6, 7, 9, 10, 15]);
+        let big = visits(&screen, (0, 0), 9, |screen, point| {
+            end(screen, point, Word::Big)
+        });
+        let columns: Vec<usize> = big.iter().map(|(_, column)| *column).collect();
+        assert_eq!(columns, [3, 10, 15]);
+    }
+
+    #[test]
+    fn a_word_the_screen_wrapped_is_one_and_a_line_s_end_parts_two() {
+        // Twenty squares to a row: the first line wraps in the middle
+        // of a word, the second ends flush with the row's last square.
+        let screen = screen("0123456789 abcdefghijklmn\r\n01234567890123456789\r\nnext");
+        let stops = visits(&screen, (0, 0), 4, |screen, point| {
+            on(screen, point, Word::Small)
+        });
+        assert_eq!(stops, [(0, 11), (2, 0), (3, 0), (4, 0)]);
+        let ends = visits(&screen, (0, 0), 4, |screen, point| {
+            end(screen, point, Word::Small)
+        });
+        assert_eq!(ends, [(0, 9), (1, 4), (2, 19), (3, 3)]);
+        let backs = visits(&screen, (3, 3), 5, |screen, point| {
+            back(screen, point, Word::Small)
+        });
+        assert_eq!(backs, [(3, 0), (2, 0), (0, 11), (0, 0)]);
+    }
+
+    #[test]
+    fn w_and_b_stop_at_a_line_that_holds_nothing_and_e_passes_it() {
+        let screen = screen("one\r\n\r\n   \r\ntwo");
+        let on_from = |from| {
+            visits(&screen, from, 2, |screen, point| {
+                on(screen, point, Word::Small)
+            })
+        };
+        // The second row is empty; the third holds only blanks, which
+        // is empty on a screen, where nothing says a blank was typed.
+        assert_eq!(on_from((0, 0)), [(1, 0), (2, 0)]);
+        assert_eq!(on_from((2, 0)), [(3, 0), (4, 0)]);
+        let backs = visits(&screen, (3, 0), 3, |screen, point| {
+            back(screen, point, Word::Small)
+        });
+        assert_eq!(backs, [(2, 0), (1, 0), (0, 0)]);
+        let ends = visits(&screen, (0, 0), 3, |screen, point| {
+            end(screen, point, Word::Small)
+        });
+        assert_eq!(ends, [(0, 2), (3, 2)]);
+    }
+
+    #[test]
+    fn a_wide_letter_is_one_square_of_its_word() {
+        let screen = screen("ab 漢字x cd");
+        let stops = visits(&screen, (0, 0), 3, |screen, point| {
+            on(screen, point, Word::Small)
+        });
+        assert_eq!(stops, [(0, 3), (0, 9), (1, 0)]);
+        let ends = visits(&screen, (0, 0), 3, |screen, point| {
+            end(screen, point, Word::Small)
+        });
+        assert_eq!(ends, [(0, 1), (0, 7), (0, 10)]);
+        let backs = visits(&screen, (0, 9), 2, |screen, point| {
+            back(screen, point, Word::Small)
+        });
+        assert_eq!(backs, [(0, 3), (0, 0)]);
+    }
+}

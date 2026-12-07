@@ -194,6 +194,18 @@ pub fn stops_typing(key: &KeyEvent) -> bool {
     is_press(key) && key.code == KeyCode::Esc && key.modifiers == KeyModifiers::SHIFT
 }
 
+/// Whether a terminal tells Shift+Escape from Escape once it's asked to
+/// say its keys apart, going by the name it gives itself in `TERM`:
+/// the ones that speak the keyboard protocol the window asks for. The
+/// name is read rather than the terminal asked, since one that answers
+/// nothing would hold the window's opening for as long as the question
+/// waits; a terminal not known by name is taken not to, so the chord
+/// the line names for it is one every terminal delivers.
+pub fn tells_shift_escape(term: Option<&str>) -> bool {
+    const TELL: [&str; 4] = ["kitty", "ghostty", "foot", "alacritty"];
+    term.is_some_and(|term| TELL.iter().any(|name| term.contains(name)))
+}
+
 /// Whether a key is Ctrl+\, the first of Vim's own two keys out of a
 /// terminal, for a terminal that can't tell Shift+Escape from Escape.
 /// Such a terminal sends it as the byte Ctrl+4 also sends, which is how

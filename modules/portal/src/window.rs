@@ -106,6 +106,9 @@ pub struct Opens {
     /// The addresses of the cells passed over for this one as it was
     /// picked, which couldn't be joined.
     pub shut: Vec<String>,
+    /// The chord the line names for taking the keys from the cell: one
+    /// the window's terminal delivers.
+    pub leaves: Option<String>,
 }
 
 /// How a window came by the cell it opens on.
@@ -195,6 +198,8 @@ pub struct Window<Out: Write> {
     /// a question put to the terminal, draws nothing; the line says
     /// the wait and the key that ends it.
     unread: bool,
+    /// The chord the line names for taking the keys from the cell.
+    leaves: Option<String>,
 }
 
 /// What asked for a cell to be opened.
@@ -265,6 +270,7 @@ impl<Out: Write> Window<Out> {
             passed: Vec::new(),
             shut: opens.shut,
             unread: opens.came == Came::Needing,
+            leaves: opens.leaves,
         };
         if opens.came != Came::Named {
             // The terminal's keys are read from here on, and stamped as
@@ -590,7 +596,7 @@ impl<Out: Write> Window<Out> {
         let says = Says {
             mode,
             standing: self.cell.standing,
-            leaves: chords::leaving(),
+            leaves: self.leaves.as_deref(),
             back: self.joined.back(),
             wanting: self.counts(),
             place,
@@ -599,7 +605,7 @@ impl<Out: Write> Window<Out> {
                 .as_ref()
                 .map(<[String; 1]>::as_slice)
                 .or(self.modes.note.as_deref())
-                .or(waits.as_ref().map(<[String; 2]>::as_slice)),
+                .or(waits.as_deref()),
         };
         let typing = line::draw(&mut frame, row, &says, &self.theme);
         frame.caret = match self.modes.mode {
@@ -1029,6 +1035,7 @@ mod tests {
             reach: nowhere(),
             came,
             shut: Vec::new(),
+            leaves: chords::leaving(true),
         };
         let mut window =
             Window::open(Vec::new(), opens, size, (0, 0), tell).expect("a shell joins");
@@ -2423,6 +2430,7 @@ mod tests {
             reach: nowhere(),
             came: Came::Named,
             shut: Vec::new(),
+            leaves: None,
         };
         let window = Window::open(Vec::new(), opens, (60, 1), (0, 0), tell).expect("a shell joins");
         assert_eq!(window.joined.size().rows, 1, "the cell was given no row");
@@ -2745,6 +2753,28 @@ mod tests {
                 "a long name left the line of {columns} squares saying {line:?}"
             );
         }
+        // A terminal that can't tell Shift+Escape from Escape is named
+        // the longer chord it delivers, and the name gives it the room.
+        let mut opened = came_in("sleep 30", (80, 8), Came::Needing);
+        opened.window.leaves = chords::leaving(false);
+        let renamed = json!([says("GATE01", unbroken, "moving")]);
+        let heard = Told::Node(Heard::Answer(json!({"changed": renamed})));
+        opened.window.hear(heard).expect("it hears");
+        let line = opened.rows()[7].trim_start().to_owned();
+        assert_eq!(
+            line,
+            "typing is dropped until a-name-f\u{2026}any-line shows \u{b7} \
+             Ctrl+\\ Ctrl+N takes the keys",
+            "the longer chord left the line saying something else"
+        );
+        // At rest it's the chord the line names.
+        let mut opened = opened_in("sleep 30", (80, 8));
+        opened.window.leaves = chords::leaving(false);
+        let line = opened.rows()[7].clone();
+        assert!(
+            line.starts_with(" Ctrl+\\ Ctrl+N normal"),
+            "the line at rest says {line:?}"
+        );
     }
 
     #[test]

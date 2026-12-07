@@ -35,6 +35,7 @@ use crossterm::style::Color;
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
 use crate::modes::{Motion, Move};
 use crate::pty::Patient;
+use crate::words::{self, Word};
 
 /// The lines a cell's screen keeps once they've scrolled off its top.
 const HISTORY: usize = 10_000;
@@ -201,37 +202,23 @@ impl Joined {
         let mut screen = self.screen.lock();
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
-        let (motion, times) = match motion {
-            Motion::Left => (ViMotion::Left, times),
-            Motion::Down => (ViMotion::Down, times),
-            Motion::Up => (ViMotion::Up, times),
-            Motion::Right => (ViMotion::Right, times),
-            Motion::WordOn => (ViMotion::SemanticRight, times),
-            Motion::WordBack => (ViMotion::SemanticLeft, times),
-            Motion::WordEnd => (ViMotion::SemanticRightEnd, times),
-            // The screen's own key to a line's start stops first at
-            // the start of a row the line wrapped onto: twice is the
-            // line's, as Vim's one is.
-            Motion::LineStart => (ViMotion::First, 2),
-            // The screen's own key to a line's end goes on to its last
-            // square once there, which Vim's never does.
-            Motion::LineEnd => {
-                screen.vi_mode_cursor.point = line_end(&screen);
-                // The screen's own motions bring the view to where
-                // they end, and this one isn't the screen's: a line's
-                // end may be on a row below what's shown.
-                let stands = screen.vi_mode_cursor.point;
-                screen.scroll_to_point(stands);
-                return;
-            }
+        // A line has one start and one end, however many are asked.
+        let times = match motion {
+            Motion::LineStart | Motion::LineEnd => 1,
+            _ => times,
         };
         for _ in 0..times {
             let was = screen.vi_mode_cursor.point;
-            screen.vi_motion(motion);
+            step(&mut screen, motion);
             if screen.vi_mode_cursor.point == was {
                 break;
             }
         }
+        // The screen's own motions bring the view to where they end,
+        // and a word or a line's end found here may be on a row the
+        // view doesn't show.
+        let stands = screen.vi_mode_cursor.point;
+        screen.scroll_to_point(stands);
     }
 
     /// Moves what's shown through the lines scrolled off the top. By
@@ -397,6 +384,37 @@ fn rest(screen: &mut Term<Listener>) {
     if screen.grid()[point.line][point.column].c == ' ' {
         screen.vi_mode_cursor.point.column = Column(0);
     }
+}
+
+/// Moves the window's own cursor once, as Vim's key for the motion
+/// moves one. By a square or a line the screen's own key is Vim's; a
+/// word and a line's ends are found here, since the screen's own keys
+/// for them stop where Vim's don't.
+fn step(screen: &mut Term<Listener>, motion: Motion) {
+    let stands = screen.vi_mode_cursor.point;
+    let moved = match motion {
+        Motion::Left => return screen.vi_motion(ViMotion::Left),
+        Motion::Down => return screen.vi_motion(ViMotion::Down),
+        Motion::Up => return screen.vi_motion(ViMotion::Up),
+        Motion::Right => return screen.vi_motion(ViMotion::Right),
+        Motion::WordOn => words::on(screen, stands, Word::Small),
+        Motion::WordBack => words::back(screen, stands, Word::Small),
+        Motion::WordEnd => words::end(screen, stands, Word::Small),
+        Motion::BigWordOn => words::on(screen, stands, Word::Big),
+        Motion::BigWordBack => words::back(screen, stands, Word::Big),
+        Motion::BigWordEnd => words::end(screen, stands, Word::Big),
+        Motion::LineStart => {
+            // The screen's own key to a line's start stops first at
+            // the start of a row the line wrapped onto: twice is the
+            // line's, as Vim's one is.
+            screen.vi_motion(ViMotion::First);
+            return screen.vi_motion(ViMotion::First);
+        }
+        // The screen's own key to a line's end goes on to its last
+        // square once there, which Vim's never does.
+        Motion::LineEnd => line_end(screen),
+    };
+    screen.vi_mode_cursor.point = moved;
 }
 
 /// Where Vim's `$` takes the window's own cursor: the last square that
@@ -763,8 +781,11 @@ mod tests {
             (Motion::WordEnd, 1, (8, 1)),
             (Motion::WordBack, 1, (5, 1)),
             (Motion::WordBack, 1, (0, 1)),
-            // The word after a line's last is the next line's first.
-            (Motion::WordOn, 2, (0, 3)),
+            // The word after a line's last is the next line's first,
+            // and a line with nothing on it is a stop of its own, as
+            // Vim's `w` has it.
+            (Motion::WordOn, 2, (0, 2)),
+            (Motion::WordOn, 1, (0, 3)),
             // A line's end is its last letter, and stays so.
             (Motion::LineEnd, 1, (4, 3)),
             (Motion::LineEnd, 1, (4, 3)),
@@ -791,6 +812,32 @@ mod tests {
         joined.stand(false);
         let mut frame = Frame::new(SIZE.columns, SIZE.rows);
         assert_eq!(joined.draw(&mut frame), rests);
+    }
+
+    #[test]
+    fn the_word_keys_stop_where_vim_s_stop_and_the_big_ones_at_blanks_alone() {
+        let (joined, _, _) = shown("printf 'a == b.c->d  e_1'; sleep 30", "e_1");
+        joined.stand(true);
+        let goes = [
+            (Motion::LineStart, 1, 0),
+            // A run of marks is one word, not a word for each mark.
+            (Motion::WordOn, 2, 5),
+            (Motion::WordOn, 1, 6),
+            (Motion::BigWordOn, 1, 13),
+            (Motion::BigWordBack, 2, 2),
+            (Motion::BigWordEnd, 1, 3),
+            (Motion::BigWordEnd, 1, 10),
+            (Motion::WordBack, 1, 8),
+            (Motion::WordEnd, 2, 10),
+        ];
+        for (nth, (motion, times, column)) in goes.into_iter().enumerate() {
+            joined.go(motion, times);
+            assert_eq!(
+                stood(&joined).0,
+                (column, 0),
+                "step {nth}, {motion:?} {times} times, went elsewhere"
+            );
+        }
     }
 
     #[test]

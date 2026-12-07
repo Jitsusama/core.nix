@@ -20,6 +20,7 @@
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
 //! - `window`: the loop that hears the terminal, the cell and the node.
+//! - `words`: where Vim's word keys take a cursor on a cell's screen.
 
 pub mod cell;
 pub mod cells;
@@ -40,3 +41,4 @@ mod read_back;
 pub mod theme;
 pub mod verbs;
 pub mod window;
+mod words;
