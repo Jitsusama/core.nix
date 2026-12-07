@@ -591,7 +591,9 @@ PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
 again. A test whose newest pass took twenty minutes or more runs behind its
 round the same way: the round ends on its other tests and says which go on
-behind it, and what such a test comes to is settled as the round's own are.
+behind it, and what such a test comes to is settled as the round's own are, a
+failure by a search and a flake by a list handed on in its place. Up to three
+such tests run at once, over the count a round runs at.
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
 it mid-round loses every run in flight; once its new build is installed, it

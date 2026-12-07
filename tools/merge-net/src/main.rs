@@ -180,7 +180,7 @@ fn watching(
     // What a round found settles beside the rounds after it, so a merge
     // waits behind the round's tests alone. The net ends only once the
     // settler has finished what it was handed.
-    let settler = watch::Settler::new(&world, &state);
+    let settler = watch::Settler::new(&world, &state).trailing(!once);
     let done = AtomicBool::new(false);
     let ended = std::thread::scope(|scope| {
         settler.start(scope);

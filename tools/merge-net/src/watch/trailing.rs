@@ -11,26 +11,33 @@
 //! the settler as its round begins. It runs beside the round's other
 //! tests, as it would have, but the round ends without it and says
 //! which tests go on behind it. What the test comes to is settled as a
-//! round settles its own: a pass is said, a failure twice over has its
-//! merge searched for and held, a flaky one is listed, a stall is told.
+//! round settles its own: a pass is said and clears a hold made since,
+//! a stall is told, and a failure twice over or a flake hands on the
+//! search or the list a round would have handed, in the run's place,
+//! so each goes on the lane for its kind and within that lane's bound.
 //!
 //! One job a test is kept (`settling.rs`). A round that meets a run
 //! still waiting behind an earlier round puts its own head in that
 //! run's place, and one that meets a run under way leaves its head to
 //! go once that ends, each from the base of the earliest, since
-//! nothing has judged the test since. So a test runs no later than a
-//! round would have run it, and no round waits on it.
+//! nothing has judged the test since; a run that passes moves the base
+//! of the one that follows it to its own head. So a test runs no later
+//! than a round would have run it, and no round waits on it. A test
+//! with a run behind a round goes on behind the next, however long its
+//! pass since took: handed to that round, what it came to there would
+//! find the run's job in its way and be dropped.
 //!
 //! Left to the round: a test held, quarantined or listed, whose
 //! failure the round writes where it stands, and one a search, a list
-//! or a held test's run is kept for.
+//! or a held test's run is kept for. A net that hands over to a new
+//! build leaves a run behind a round as it leaves a search: its job is
+//! kept, and the new build runs the test from its start.
 
 use serde_json::json;
 
 use super::settling::{Job, Settler};
 use super::{
-    Outcome, World, ask_before_settling, attempt, failed_while_held, list_flaky_unless_mended,
-    listed_on_main, newest_known, owner_of, search, settle, stalled,
+    Outcome, World, attempt, failed_while_held, listed_on_main, newest_known, owner_of, stalled,
 };
 use crate::state::{State, now, short};
 
@@ -39,13 +46,16 @@ use crate::state::{State, now, short};
 /// ten to fifteen, so a shorter one costs the round little.
 pub const FROM: u64 = 20 * 60;
 
-/// How many tests run behind their rounds at once. Each takes a turn
-/// among the round's own runs, and on 7 December two ran so long.
+/// How many tests run behind their rounds at once, over the count a
+/// round runs at: each is a run its round would have made, so the
+/// count is passed only while a later round's tests go beside an
+/// earlier round's long ones. On 7 December two ran so long.
 pub const AT_ONCE: usize = 3;
 
-/// Hand each of `tests` that runs long to `settler`, to run at `head`
-/// behind the round that compares it with `base`, unless it is
-/// `left_be`: those it took, and the rest, which the round runs.
+/// Hand each of `tests` that runs long, or has a run behind an earlier
+/// round, to `settler`, to run at `head` behind the round that compares
+/// it with `base`, unless it is `left_be`: those it took, and the rest,
+/// which the round runs.
 pub fn hand(
     state: &State,
     settler: &Settler,
@@ -55,7 +65,7 @@ pub fn hand(
 ) -> (Vec<String>, Vec<String>) {
     let lasted = state.lasted();
     let taken = |test: &String| {
-        lasted.get(test).is_some_and(|&seconds| seconds >= FROM)
+        (lasted.get(test).is_some_and(|&seconds| seconds >= FROM) || settler.trails(test))
             && !left_be(test)
             && settler.trail(Job::Trail {
                 base: base.to_owned(),
@@ -82,8 +92,9 @@ pub fn said(head: &str, behind: &[String]) -> String {
 
 /// Run `test` at `head` behind its round, which compared `head` with
 /// `base` and ran `beside`, and settle what it comes to as the round
-/// would have. A run no builder took, or one a held net meets, keeps
-/// its job, which the next round takes up again.
+/// would have, handing on the search or the list that takes. A run no
+/// builder took, or one a held net meets, keeps its job, which the
+/// next round takes up again.
 pub fn run(
     settler: &Settler,
     (world, state): (&dyn World, &State),
@@ -108,7 +119,13 @@ pub fn run(
                 "{test} passed at {}, behind its round",
                 short(head)
             ));
-            settler.trailed(test)
+            // A hold made since the test was handed is cleared as a
+            // round's own pass clears one.
+            if state.hold_of(test).is_some() {
+                let how = format!("passes again at {}, behind its round", short(head));
+                settler.write(|| settler.clear(test, head, &how))?;
+            }
+            settler.passed_behind(test, head)
         }
         Outcome::Unsent => {
             state.say(&format!(
@@ -123,10 +140,11 @@ pub fn run(
         {
             settler.trailed(test)
         }
-        Outcome::Flaky => {
-            let listed = list_flaky_unless_mended(world, state, head, test, owner());
-            settler.write(|| listed.and_then(|()| settler.trailed(test)))
-        }
+        Outcome::Flaky => settler.hand_on(Job::Flaky {
+            head: head.to_owned(),
+            test: test.to_owned(),
+            owner: owner(),
+        }),
         Outcome::Failed if kept_out() => {
             state.find(&json!({
                 "kind": "failed-in-quarantine",
@@ -138,35 +156,23 @@ pub fn run(
             }))?;
             settler.trailed(test)
         }
-        Outcome::Failed => failed(settler, (world, state), (base, head), test),
+        // Its failure is written to a hold that stands on it, and
+        // otherwise the merge since `base` that broke it is searched
+        // for, held and told, by the search handed on.
+        Outcome::Failed => {
+            failed_while_held(state, settler, test, head)?;
+            if listed_on_main(world, head, test) || settler.held_for(test) {
+                return settler.trailed(test);
+            }
+            settler.hand_on(Job::Search {
+                base: base.to_owned(),
+                head: head.to_owned(),
+                test: test.to_owned(),
+            })
+        }
         Outcome::Stalled => {
             stalled(state, head, test, owner())?;
             settler.trailed(test)
         }
     }
-}
-
-/// Settle `test`, which failed twice at `head` behind its round: its
-/// failure is written to a hold that stands on it, and otherwise the
-/// merge since `base` that broke it is searched for, held and told.
-fn failed(
-    settler: &Settler,
-    (world, state): (&dyn World, &State),
-    (base, head): (&str, &str),
-    test: &str,
-) -> Result<(), String> {
-    failed_while_held(state, settler, test, head)?;
-    if listed_on_main(world, head, test) || settler.held_for(test) {
-        return settler.trailed(test);
-    }
-    let found = search(world, state, base, head, test, &|| settler.splits())?;
-    if let Some(found) = &found {
-        ask_before_settling(world, state, head, found);
-    }
-    settler.write(|| {
-        if let Some(found) = found {
-            settle(world, state, base, head, found)?;
-        }
-        settler.trailed(test)
-    })
 }

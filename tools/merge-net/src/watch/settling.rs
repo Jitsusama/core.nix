@@ -295,9 +295,10 @@ struct Queue {
     alone: Vec<Lane>,
     /// The runs behind their rounds under way.
     trails: Vec<Job>,
-    /// A run behind a later round, for each test whose run behind an
-    /// earlier one is under way: it goes once that ends, and is the job
-    /// kept on disk for the test meanwhile.
+    /// The job that takes the turn of each test whose run behind a
+    /// round is under way, once that ends: a run behind a later round,
+    /// or the search or list the run handed on. It is the job kept on
+    /// disk for the test meanwhile.
     after: Vec<Job>,
     closing: bool,
 }
@@ -374,6 +375,8 @@ pub struct Settler<'a> {
     /// that says a run begins forgets it (`announce`): the run's end
     /// is then said whatever was said before.
     came_to_nothing: Mutex<BTreeMap<String, (Value, String)>>,
+    /// Whether a test may run behind its round here (`trailing`).
+    trailing: bool,
 }
 
 impl<'a> Settler<'a> {
@@ -389,7 +392,17 @@ impl<'a> Settler<'a> {
             unwritten: Mutex::new(state.unwritten()),
             unplaced: Mutex::default(),
             came_to_nothing: Mutex::default(),
+            trailing: true,
         }
+    }
+
+    /// This settler, taking a test to run behind its round only where
+    /// it `may`. A watch that runs one round and ends answers for that
+    /// round's tests by how it exits, so it leaves none behind.
+    #[must_use]
+    pub fn trailing(mut self, may: bool) -> Self {
+        self.trailing = may;
+        self
     }
 
     /// Start the workers, one for each search and ask that may run, one for
@@ -824,7 +837,7 @@ impl<'a> Settler<'a> {
     /// names, shared among the searches under way, and never fewer than
     /// `SPLITS`. With room for twelve, a search alone tries twelve merges a
     /// step, and leaves a thirteenth.
-    pub(super) fn splits(&self) -> usize {
+    fn splits(&self) -> usize {
         (self.state.at_once / lock(&self.queue).searching.max(1)).max(SPLITS)
     }
 
@@ -945,13 +958,17 @@ impl<'a> Settler<'a> {
     /// its job is the one kept on disk from now, so a net restarted
     /// meanwhile runs the test at the newest head handed. Any other
     /// job kept for the test refuses this one, and the round runs the
-    /// test itself, as it did before.
+    /// test itself, as it did before; so does a settler that takes no
+    /// test behind its round (`trailing`).
     pub fn trail(&self, job: Job) -> bool {
+        if !self.trailing {
+            return false;
+        }
         let test = job.test().to_owned();
         let same = |other: &Job| matches!(other, Job::Trail { .. }) && other.test() == test;
         let mut queue = lock(&self.queue);
         let waits = queue.waiting.iter().position(&same);
-        let behind = queue.after.iter().position(&same);
+        let behind = queue.after.iter().position(|next| next.test() == test);
         let under_way = queue.trails.iter().find(|run| same(run)).cloned();
         let job = match (waits, behind, under_way) {
             (Some(at), ..) => {
@@ -959,6 +976,9 @@ impl<'a> Settler<'a> {
                 queue.waiting[at] = next.clone();
                 next
             }
+            // The search or list a run handed on is another job kept
+            // for the test, as one a round handed is.
+            (None, Some(at), _) if !same(&queue.after[at]) => return false,
             (None, Some(at), _) => {
                 let next = since(&queue.after[at], &job);
                 queue.after[at] = next.clone();
@@ -971,6 +991,14 @@ impl<'a> Settler<'a> {
             }
             (None, None, None) if queue.held.contains(&test) => return false,
             (None, None, None) => {
+                // A run no builder took is kept though nothing holds
+                // its test until a round takes it up, and one that ends
+                // so between a round's taking up and its hand is this
+                // one's earlier run all the same.
+                let job = match self.kept_behind(&test) {
+                    Some(kept) => since(&kept, &job),
+                    None => job,
+                };
                 queue.held.push(test.clone());
                 queue.waiting.push_back(job.clone());
                 job
@@ -998,6 +1026,56 @@ impl<'a> Settler<'a> {
         self.state.settled(test)
     }
 
+    /// Let go of the job of `test`'s run behind its round, which passed
+    /// at `head`. A run behind a later round that waits for it goes
+    /// from `head` and not from the earlier base: the test is judged
+    /// there, so a break after it is searched for no further back.
+    pub(super) fn passed_behind(&self, test: &str, head: &str) -> Result<(), String> {
+        let mut queue = lock(&self.queue);
+        let Some(next) = queue.after.iter_mut().find(|next| next.test() == test) else {
+            return self.state.settled(test);
+        };
+        if let Job::Trail { base, .. } = next {
+            head.clone_into(base);
+        }
+        self.state.keep_settling(test, &next.to_json())
+    }
+
+    /// Hand on `job`, the search or the list `test`'s run behind its
+    /// round came to, in that run's place: it takes its turn as the
+    /// run ends, on the lane for its kind, so a search goes within the
+    /// searches' bound and one list's PR lands at a time, as for a
+    /// round's own. Where a run behind a later round waits for this
+    /// one to end, nothing is handed on: that run goes from this one's
+    /// base, and what the test comes to at the newer head is settled.
+    pub(super) fn hand_on(&self, job: Job) -> Result<(), String> {
+        let mut queue = lock(&self.queue);
+        if queue.after.iter().any(|next| next.test() == job.test()) {
+            return Ok(());
+        }
+        self.state.keep_settling(job.test(), &job.to_json())?;
+        queue.after.push(job);
+        Ok(())
+    }
+
+    /// Whether a run of `test` behind a round waits, goes, or follows
+    /// one that goes.
+    pub fn trails(&self, test: &str) -> bool {
+        let same = |job: &Job| matches!(job, Job::Trail { .. }) && job.test() == test;
+        let queue = lock(&self.queue);
+        queue.waiting.iter().any(same)
+            || queue.trails.iter().any(same)
+            || queue.after.iter().any(same)
+    }
+
+    /// The run of `test` behind a round that is kept on disk, if one is.
+    fn kept_behind(&self, test: &str) -> Option<Job> {
+        let kept = self.state.settling();
+        kept.iter()
+            .filter_map(Job::from_json)
+            .find(|kept| matches!(kept, Job::Trail { .. }) && kept.test() == test)
+    }
+
     /// Take up the jobs kept on disk that aren't held: those a restart cut
     /// short, and those that ended in an error.
     pub fn take_up(&self) {
@@ -1012,6 +1090,12 @@ impl<'a> Settler<'a> {
                 .as_u64()
                 .is_some_and(|after| after > now() && after <= now() + RESTS.1)
             {
+                continue;
+            }
+            // A held net starts no run behind a round (`trailing.rs`),
+            // so its job waits on disk, and isn't said taken up at each
+            // round the hold outlasts.
+            if matches!(job, Job::Trail { .. }) && self.world.held().is_some() {
                 continue;
             }
             let mut queue = lock(&self.queue);
@@ -1052,7 +1136,7 @@ impl<'a> Settler<'a> {
                 queue.asked.retain(|asked| asked != job.test());
                 queue.trails.retain(|run| run.test() != job.test());
                 // A run behind a later round, handed while this one
-                // went, takes its turn now.
+                // went, or what this one handed on, takes its turn now.
                 if let Some(at) = queue
                     .after
                     .iter()
