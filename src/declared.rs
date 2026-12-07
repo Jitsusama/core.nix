@@ -447,7 +447,8 @@ pub struct NeedsIn {
     /// says, each standing on its own rather than inside a longer word.
     #[serde(default)]
     pub words: Vec<String>,
-    /// What such work needs, no cores among it ([`without_cores`]).
+    /// What such work needs, no cores or memory among it
+    /// ([`without_a_runs_needs`]).
     pub needs: Vec<Need>,
 }
 
@@ -678,8 +679,8 @@ fn preferences_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<Pre
 }
 
 /// What a rule of what work would rather prefers, read only where it
-/// prefers something, which cores left out of it ([`without_cores`])
-/// are not.
+/// prefers something, which cores or memory left out of it
+/// ([`without_a_runs_needs`]) are not.
 fn some_preferred<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<Need>, D::Error> {
     let prefers = Vec::<Need>::deserialize(said)?;
     if prefers.is_empty() {
@@ -716,16 +717,16 @@ fn downward<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<PathBuf>
     Ok(Some(folder))
 }
 
-/// A rule declared as `key`, the one at `at`, without the cores it
-/// names among what its work needs or would rather, said on the node's
-/// log where it names any. Cores are a run's need, and a rule is of
-/// work that starts a session, which is refused wherever it names them
-/// (PROTOCOL.md, "Placement"): read whole, the rule would have every
-/// sprout it matches refused at its start in words naming neither the
-/// rule nor its folder. Only the cores go, so what else the rule needs
-/// still holds its work, where leaving the rule out would place that
-/// work with none of it.
-fn without_cores(mut rule: serde_json::Value, key: &str, at: usize) -> serde_json::Value {
+/// A rule declared as `key`, the one at `at`, without the cores and
+/// the memory it names among what its work needs or would rather, said
+/// on the node's log where it names either. Each is a run's need, and
+/// a rule is of work that starts a session, which is refused wherever
+/// it names one (PROTOCOL.md, "Placement"): read whole, the rule would
+/// have every sprout it matches refused at its start in words naming
+/// neither the rule nor its folder. Only they go, so what else the
+/// rule needs still holds its work, where leaving the rule out would
+/// place that work with none of it.
+fn without_a_runs_needs(mut rule: serde_json::Value, key: &str, at: usize) -> serde_json::Value {
     let named = rule
         .get_mut(key.trim_end_matches("_in"))
         .and_then(serde_json::Value::as_array_mut);
@@ -738,13 +739,21 @@ fn without_cores(mut rule: serde_json::Value, key: &str, at: usize) -> serde_jso
                  so they're left out of it and the rest of it stands"
             );
         }
+        let all = named.len();
+        named.retain(|need| need.get("memory").is_none());
+        if named.len() < all {
+            said!(
+                "{key} rule {at} names memory, and memory is a run's need, never a start's, \
+                 so it's left out of it and the rest of it stands"
+            );
+        }
     }
     rule
 }
 
 /// The rules declared as `key`, each one not in the shape this build
 /// reads left out with why on the node's log, and each read without the
-/// cores it names ([`without_cores`]).
+/// cores and the memory it names ([`without_a_runs_needs`]).
 fn listed<'de, D, R>(said: D, key: &str) -> Result<Vec<R>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -762,7 +771,7 @@ where
         .into_iter()
         .enumerate()
         .filter_map(|(at, rule)| {
-            serde_json::from_value(without_cores(rule, key, at))
+            serde_json::from_value(without_a_runs_needs(rule, key, at))
                 .inspect_err(|error| {
                     said!("{key} rule {at} isn't read, so it's left out: {error}");
                 })

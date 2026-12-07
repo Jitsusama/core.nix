@@ -7847,15 +7847,19 @@ every kind; `waiting`, those asked and not yet started; `cores`, the
 cores those running said they use, as `said`, the sum, and `unsaid`,
 how many of them said none, so `said` is all of theirs only where
 `unsaid` is 0; `waiting_cores`, the same of those waiting, left out
-by a harness that doesn't say it; and `turned_away`, the runs it
+by a harness that doesn't say it; `turned_away`, the runs it
 turned away of late for want of cores, as `runs` and `cores`, the sum
 they asked, left out by a harness that turned none away, which
-leaves it unwritten. It is the harness's count
+leaves it unwritten; and `memory` and `waiting_memory`, the memory
+those running and those waiting said they take, each as `said`, the
+sum in bytes, and `unsaid`, how many of them said none, read from the
+record's `runningMemory` and `waitingMemory` and each left out by a
+harness that doesn't say it. It is the harness's count
 said as written, for whatever sends a heavy run to the machine with
 cores free, and nothing that places a session or eases a machine
-reads it: a run that names `cores` is placed by it (`Place`, below),
-and no start may name them. The machine's own queue takes
-such a run or turns it away
+reads it: a run that names `cores` or `memory` is placed by it
+(`Place`, below), and no start may name them. The machine's own
+queue takes such a run or turns it away
 whatever is said here, so a count too low costs its reader a try, and
 one too high sends a run elsewhere for as long as the record says so.
 It is left out where the record's `running`,
@@ -8015,12 +8019,12 @@ words hold one of `words` in any case, needs each of `needs`. Folders
 are judged within home as it is on disk too, through any link home is
 reached by, and home itself names no work. A rule not in the shape
 this build reads is left out, and the node's log says which and why.
-A rule naming `cores`, here or in `prefers_in`, is read without them,
-and the node's log says which: cores are a run's need, and a sprout
-naming them would be refused as it starts (below), in words naming no
-rule. The rest of the rule stands, so what else it needs still holds
-its work; a rule preferring cores alone then prefers nothing, and is
-left out as one that does.
+A rule naming `cores` or `memory`, here or in `prefers_in`, is read
+without them, and the node's log says which of each: both are a run's
+needs, and a sprout naming one would be refused as it starts (below),
+in words naming no rule. The rest of the rule stands, so what else it
+needs still holds its work; a rule preferring nothing else then
+prefers nothing, and is left out as one that does.
 Only a sprout placement chooses for gains them; one naming a machine, asking
 needs of its own or staying here is started as asked. A need met only
 by a probe is met as the probe last answered, so while no machine's
@@ -8319,7 +8323,7 @@ what it is.
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
 `{"accelerator": "gpu"}`, `{"tool": name}`, `{"cores": count}`,
-`{"other": name}`, `"cloud"` or `"trees"`,
+`{"memory": gib}`, `{"other": name}`, `"cloud"` or `"trees"`,
 the earliest preference most wanted (a machine is a cloud one where it
 declares it `costs_money`, as an offer does, and cuts trees where it
 declares `trees`; a machine reaches a network it
@@ -8328,7 +8332,9 @@ and lacks one whose probe didn't; it has a tool its `kit` lists, lacks
 one its kit doesn't, and
 hasn't said one where it says no kit, nor has a machine not yet made;
 it has `cores`, a count of one or more, where that many of its cores
-are free, as below; it is `other` where it is any machine but the one
+are free, as below, and `memory`, a count of GiB of one or more,
+where that much of its memory is, as below; it is `other` where it is
+any machine but the one
 named, which no machine not yet made is shown to be, so none is made
 for it, and that need is met where the work is placed and never asked
 of the machine chosen); the
@@ -8405,6 +8411,33 @@ still answers work naming them, and weighs it as the run of that work
 is (below), since no start may name them; so an asker that starts
 where `Place` tells it names none.
 
+Work naming `{"memory": gib}` is placed by the same runs in hand, in
+whole GiB of two to the thirtieth bytes. Held on a machine are the
+greater of two figures, never their sum: the memory its runs in hand
+said, running and waiting, and what its room uses now, its `memory`
+less its room's `memory_available`. A run that said none, and every
+run of a harness that says no `memory`, adds nothing to what was said:
+running, it shows in what the room uses. The machine has the memory
+where what is held and the GiB asked are no more than four fifths of its
+memory: a fifth is kept back for what nobody says, as a machine's own
+queue keeps it from a run that says its memory, whose word is still
+the last. A machine hasn't said where it says no memory, or where its
+room says no runs in hand or wasn't said within three minutes of now.
+Everything else is as it is of cores: needed, the
+work is kept off a machine that hasn't said or lacks it, and
+preferred, it goes first to one known to have it; a machine out of
+reach or stopped is passed for that alone unless no return gives it
+the memory, where it hasn't said for saying no memory or no runs in
+hand and otherwise lacks GiB past four fifths of its memory; no
+machine is made for it; a count of none, or one that is no whole
+number, is refused as it is read, and `--need memory=` refuses one
+written in anything but digits; the need is met where the work is
+placed and never asked of the machine chosen; and it is a run's need
+alone, refused of work that starts a session at each door, while
+`Place` weighs work naming it as the run of that work is. A node from
+before the need refuses the whole request as none it knows, as it
+does any need it can't read.
+
 The runs in hand are a record's word: as old as its harness's last
 write and the link that carried it, and for a record a node is told
 of, as old as its heartbeat whatever the room's `said_at`. Nothing
@@ -8418,7 +8451,11 @@ placing, as a start placed is counted; or after five minutes at most.
 Counted are the most cores the run needs, else the most it prefers
 that its machine was read to have free, so a run sent where the cores
 it prefers weren't counts none. Two runs placed on one machine at one
-instant are forgotten together, as either ends.
+instant are forgotten together, as either ends. The GiB of memory a
+run names are counted against its machine the same way and for as
+long (the `memory` of its `loads`), by the same rule: the most it
+needs, else the most it prefers that its machine was read to have
+free.
 
 The count ranks and never refuses. A run that needs cores is kept
 only off a machine whose room, by its own word, hasn't them free. Of
@@ -8434,9 +8471,11 @@ there was a count. A room may already show a run still counted, which
 is then counted twice until the count ends: that sends a run to
 another machine first, and keeps none from a machine. A record the
 node is told of may be older than the room's `said_at`, so a run may
-stop counting before its room shows it. An ask of where places
-nothing and a start takes no cores, so neither counts any. The count
-is this node's alone, kept in memory: a run another node placed, or
+stop counting before its room shows it. Memory counted ranks a run
+that names memory as cores counted do one that names cores, each
+beside what its room says of it, and refuses none. An ask of where
+places nothing and a start takes neither, so neither counts any. The
+count is this node's alone, kept in memory: a run another node placed, or
 one this node placed before it started again, counts only once its
 room shows it. Such runs may still be sent to the same cores, whose
 queue takes what fits and turns the rest away, and one turned away
@@ -8689,10 +8728,12 @@ work was placed and a replay can place it again under other weights:
 here), the `work`, every machine's facts as placing read them
 (`machines`), each machine's `loads` (`sessions`, `placed` starts
 beyond what its room says and, where runs it placed there still count
-any, their `cores`), and the `decision`: the `placement`
+any, their `cores` and the GiB of their `memory`), and the `decision`:
+the `placement`
 answered and, for each machine, how it was `judged` (`machine`,
 `qualifies`, `over`, `unheard`, how many preferences it met as
-`preferred`, each count of cores a run needs being one more, its
+`preferred`, each count of cores or of memory a run needs being one
+more, its
 `headroom`, and its `chance` of being the one chosen,
 one in as many as the draw was among and none for the rest), and the
 `weights` that weighed them (`cpu`, `memory`, `disk`, `session`,
@@ -11471,14 +11512,15 @@ code, or 255 when it couldn't run.
 A run that exits with 75 (sysexits' `EX_TEMPFAIL`) is read by its
 asker as turned away by the machine it was sent to, as a machine's
 queue turns away a run past its cores. Where its work needs `cores`
-and no machine by name, `mycelium run` asks the node again, the work
+or `memory` and no machine by name, `mycelium run` asks the node
+again, the work
 now needing `{"other": machine}` for each machine that turned it away
 beside what its asker said, and says so on its standard error, a line
-each; a run that needs no cores was sent nowhere for them, one that
+each; a run that needs neither was sent nowhere for them, one that
 only prefers them would go on to machines that never said them free,
 and a machine the asker named has no second, so each ends 75 as it
 ended. A program that itself exits 75 is asked again the same way, so
-it starts once on each machine that says the cores free, and whatever
+it starts once on each machine that says them free, and whatever
 it wrote before then is already printed: a command run so must be safe
 to start more than once, and its asker names a machine to have it
 asked once. Nothing of the asker's is lost by asking again: a run
@@ -11507,7 +11549,15 @@ free, the node's refusal opens with
 `the cores it needs are taken now, so ask again later;` and a space,
 before its reasons, and `mycelium run` ends 75, whatever the run
 needs and whether or not it may wait, since a later asking may find
-them free. That 75 says no machine was sent the run, and promises
+them free. Memory is read the same way: a machine in reach that
+missed the run for nothing but memory it has in all, four fifths of
+its memory being as much as was asked, and hasn't free makes the
+refusal open with
+`the memory it needs is held now, so ask again later;` and a space,
+and end 75 the same. One short of cores and of memory both, each of
+which runs ending may give back, is told of its cores, as is a run
+that one machine missed for cores alone and another for memory alone.
+That 75 says no machine was sent the run, and promises
 nothing: cores a machine's own standing work keeps busy never come
 free, and nothing here waits or asks again, so an asker bounds its own
 wait. Whatever started the command reads it as any other 75: a run

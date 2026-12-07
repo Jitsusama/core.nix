@@ -334,8 +334,8 @@ impl Left {
 /// where it says how many run, by kind, how many wait and the cores
 /// those running said: a count of runs with no cores beside it is none
 /// to pack by. The kinds are summed, to the most a count holds. The
-/// cores of those waiting and what was turned away are each said where
-/// they read.
+/// cores of those waiting, what was turned away and the memory those
+/// running and those waiting said are each said where they read.
 ///
 /// Each part is read from the record by itself, the rest passed over
 /// unjudged, so one that is no count, or named twice, leaves out what it
@@ -374,8 +374,8 @@ fn in_hand(record: &[u8]) -> Option<InHand> {
         cores: part!("runningCores")?,
         waiting_cores: part!("waitingCores"),
         turned_away: part!("turnedAway"),
-        memory: None,
-        waiting_memory: None,
+        memory: part!("runningMemory"),
+        waiting_memory: part!("waitingMemory"),
     })
 }
 
@@ -933,7 +933,10 @@ mod tests {
             "the bytes those running said, how many said none, and the same of those waiting"
         );
         assert_eq!(
-            (&wire["in_hand"]["memory"], &wire["in_hand"]["waiting_memory"]),
+            (
+                &wire["in_hand"]["memory"],
+                &wire["in_hand"]["waiting_memory"]
+            ),
             (
                 &serde_json::json!({"said": 68_719_476_736_u64, "unsaid": 2}),
                 &serde_json::json!({"said": 0, "unsaid": 0})
