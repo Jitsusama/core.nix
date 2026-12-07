@@ -242,11 +242,16 @@ pub fn reach(
 /// One that holds the most its owner was told of (`owing::worse`) is one
 /// ask told again as it grows, so it keeps each of those questions
 /// whatever its age: its owner may answer the first days on, and a reply
-/// is heard only by a question the line still holds (`shown::hear`).
+/// is heard only by a question the line still holds (`shown::hear`). A
+/// line the hour filed and asked no one of is in no question, so it is
+/// marked by none: marked by one that went to its owner for another line,
+/// it read as asked and was never asked.
 pub fn mark_asked(ledger: &mut [Entry], owner: &str, now: i64, id: &str) {
-    for entry in ledger.iter_mut().filter(|e| {
-        e.open && super::owing::is_asked(e) && e.owner.as_deref() == Some(owner) && e.last_to == now
-    }) {
+    let theirs = |e: &Entry| e.owner.as_deref() == Some(owner) && e.last_to == now;
+    for entry in ledger
+        .iter_mut()
+        .filter(|e| e.open && !e.unasked && super::owing::is_asked(e) && theirs(e))
+    {
         if !entry.asked.iter().any(|asked| asked == id) {
             entry.asked.push(id.to_owned());
         }

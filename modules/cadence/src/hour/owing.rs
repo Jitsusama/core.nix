@@ -1344,7 +1344,8 @@ const SENT_WITHIN: i64 = 3600;
 // The day's asks are counted from the questions a line keeps, so it has
 // to keep a day of them, and as many as a day may hold.
 const _: () = assert!(
-    crate::findings::ASKED_FOR >= DAY && crate::findings::ASKED_AT_MOST >= uncarried::ASKED_A_DAY
+    crate::findings::ASKED_FOR >= DAY && crate::findings::ASKED_AT_MOST >= uncarried::ASKED_A_DAY,
+    "a line keeps too few of its questions to count a day's asks of the sweep"
 );
 
 /// Whether the keeper of the open work was asked of its sweep as often as
@@ -1363,19 +1364,13 @@ fn asked_out(ledger: &[Entry], one: &Filed, now: i64) -> bool {
     of_the_sweep(one) && asked.filter(today).count() >= uncarried::ASKED_A_DAY
 }
 
-/// Whether the sweep's line is open with no question sent since it was
-/// last filed, as a stop past its day's asks leaves it: such a line is
-/// filed again each hour, so its keeper is asked the hour the day's asks
-/// free while the sweep is still stopped, and it goes late to nobody
+/// Whether the sweep's line is open and was asked of no one, as a stop
+/// past its day's asks leaves it: such a line is filed again each hour,
+/// so its keeper is asked the hour the day's asks free while the sweep is
+/// still stopped, and its due moves on with it, so it goes late to nobody
 /// before it was ever asked.
 fn owed_unasked(under: &[&Entry], one: &Filed) -> bool {
-    let asked_since = |e: &Entry| {
-        let filed = e.last_to * 1000;
-        e.asked
-            .iter()
-            .any(|id| stamped_at(id).is_some_and(|ms| ms >= filed))
-    };
-    of_the_sweep(one) && under.iter().any(|e| e.open && !asked_since(e))
+    of_the_sweep(one) && under.iter().any(|e| e.open && e.unasked)
 }
 
 /// What a line owed and asked of no one says, after what it found.
@@ -1773,6 +1768,7 @@ pub fn file_asking(
         // it within the day, beside what it names now, asked now.
         if let Some(e) = ledger.iter_mut().rev().find(|e| e.open && e.key == key) {
             e.red = red(m, rank(m) == Some(0));
+            e.unasked = unasked;
             e.most_told = worse::kept(m);
             e.names = heard;
             e.names

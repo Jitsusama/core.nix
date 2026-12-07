@@ -158,10 +158,14 @@ fn a_days_stops_are_asked_of_three_times_and_the_next_is_owed_until_an_ask_frees
         "each stop after a read wasn't asked of once, or a fourth in the day was"
     );
     // The fourth stop is owed: the one line is open again, says it was
-    // asked of no one, and holds the day's three questions and no more.
+    // asked of no one, and holds the day's three questions and no more,
+    // though a question went to its keeper that hour for another line.
+    let another = message(NOW + 13 * 3600 + 40, "CADENCE", "KEEPER", None, "another");
+    crate::hour::put::mark_asked(&mut ledger, "KEEPER", NOW + 13 * 3600, &another.id);
     let fourth = line(&ledger);
     assert!(
         fourth.open
+            && fourth.unasked
             && fourth.reopened == 3
             && fourth.asked.len() == 3
             && fourth.words.ends_with("so owed and not asked again"),
@@ -186,6 +190,7 @@ fn a_days_stops_are_asked_of_three_times_and_the_next_is_owed_until_an_ask_frees
         next.len() == 1
             && next[0].text.contains("14 h 01 min old")
             && asked.open
+            && !asked.unasked
             && asked.asked.len() == 4
             && !asked.words.contains("not asked again"),
         "a sweep stopped into the next day wasn't asked of once the first ask's day was \
