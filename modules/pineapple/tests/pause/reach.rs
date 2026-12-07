@@ -9,7 +9,9 @@ use std::path::PathBuf;
 use pineapple::pause::{self, Plan, Took};
 use serde_json::Value;
 
-use super::{DROPPED, Machine, NEVER_RAN, asked_with, json, machine, plan, resumed, scratch, tend};
+use super::{
+    DROPPED, FORKS, Machine, NEVER_RAN, asked_with, json, machine, plan, resumed, scratch, tend,
+};
 
 /// Stops `stop-all-1` with the Mac answering as `mac` sets up, resumes
 /// it with the Mac answering the same, and answers what the stop and the
@@ -379,14 +381,75 @@ fn a_realm_whose_mycelium_answers_without_sessions_is_told_as_unlisted() {
 fn a_refusal_of_agents_starts_that_ends_well_is_still_told() {
     let state = scratch("starts-refused");
     let mut here = machine();
-    let realms = joining(&["work", "refuses"]);
+    let realms = joining(&["work", "refuses", "odd", "mute"]);
     let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     let line = pause::said("stopping", &took, None);
+    for told in [
+        "couldn't refuse agents' starts in refuses: \
+         the starts' stop couldn't be changed: read-only",
+        r#"couldn't refuse agents' starts in odd: {"why":"odd"}"#,
+        "couldn't refuse agents' starts in mute: mycelium's answer couldn't be read",
+    ] {
+        assert!(
+            line.contains(told),
+            "a refusal mycelium prints, in words or not, and an answer saying nothing are \
+             told, not read as starts refused: {line}"
+        );
+    }
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert_eq!(
+        paused["starts"],
+        serde_json::json!(["work", "mute"]),
+        "a realm whose node said it refused nothing has nothing to let go, while one \
+         whose answer said nothing may have been refused"
+    );
+    resumed(&state, 2);
+    pause::settle(&realms, &state, "here", 2, &mut here).expect("settles");
+    assert!(
+        pause::left(&state).is_empty(),
+        "so its resume, the node refusing it too, still ends"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_resume_mycelium_refuses_in_words_is_tried_again_alone() {
+    let state = scratch("starts-stuck");
+    let mut here = machine();
+    let realms = joining(&["work", "stuck"]);
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 2);
+    let took = pause::settle(&realms, &state, "here", 2, &mut here).expect("settles");
+    let line = pause::said("resuming", &took, None);
     assert!(
         line.contains(
-            "couldn't refuse agents' starts: the starts' stop couldn't be changed: read-only"
+            "couldn't let agents start in stuck: the starts' stop couldn't be changed: \
+             read-only, tried again each minute"
         ),
-        "mycelium printing its refusal of the starts' stop is told, not read as refused: {line}"
+        "a resume mycelium refuses, though it ends 0, is told: {line}"
+    );
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert!(
+        paused["starts"] == serde_json::json!(["stuck"])
+            && paused["undone"].is_null()
+            && paused["retry_at"].as_u64() == Some(2 + 60_000),
+        "and left to be tried again, the realm let go kept out of it: {paused}"
+    );
+    assert_eq!(
+        pause::left(&state),
+        vec!["agents' starts refused".to_owned()],
+        "so Joel is told what is left"
+    );
+    here.asked.clear();
+    let _held = FORKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    pause::tend(&realms, &state, "here", 2 + 60_000, &mut here).expect("tends");
+    assert_eq!(
+        asked_with(&here, "mycelium starts"),
+        vec!["mycelium starts resume --realm stuck".to_owned()],
+        "a minute on, only the refused realm is asked again: {:?}",
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }
