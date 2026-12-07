@@ -1495,8 +1495,18 @@ pub fn round_beside(
                     "at": now(),
                 }))?;
             }
-            // Its merge was found as it failed, above.
-            Outcome::Failed => failed = true,
+            // Its merge was found as it failed, above. A held test's
+            // failure is written to its hold or owed: its run before
+            // the rest (`clear_what_mended`) did that where it was the
+            // run that failed, and not where no builder took that run,
+            // or where git couldn't place the head against the hold's
+            // mark.
+            Outcome::Failed => {
+                failed = true;
+                if on_hold(test) {
+                    failed_while_held(state, settler, test, &head)?;
+                }
+            }
             Outcome::Unsent => unfinished = true,
             // A test that stalls twice at the head is held like one that
             // fails there, so it runs again only once its inputs change,
@@ -1970,21 +1980,7 @@ fn clear_what_mended(
             match attempt(world, state, head, &test) {
                 Outcome::Passed => PASSES,
                 Outcome::Failed => {
-                    // The round waits on no settle's write for this, half
-                    // an hour or more at most heads a hold stands at. It
-                    // guards every clear of the hold, so it is owed, and
-                    // whatever writes the hold next writes it first.
-                    let wrote = settler.write_unless_busy(|| settler.failed_again(&test, head));
-                    if wrote.is_none() {
-                        settler.owe(&test, head);
-                        state.say(&format!(
-                            "the hold can't be written now, as a settle writes it or the net \
-                             leaves, so that {test} failed again at {} is kept, and written \
-                             with the hold's next write",
-                            short(head)
-                        ));
-                    }
-                    wrote.transpose()?;
+                    failed_while_held(state, settler, &test, head)?;
                     continue;
                 }
                 _ => continue,
@@ -2017,6 +2013,29 @@ fn clear_what_mended(
         })?;
     }
     Ok(state.holds())
+}
+
+/// Write down that `test`, held, failed again at a round's `head`. The
+/// round waits on no settle's write for this, half an hour or more at
+/// most heads a hold stands at. It guards every clear of the hold, so
+/// where the write is taken it is owed, which is said the once, and
+/// whatever writes the hold next writes it first.
+fn failed_while_held(
+    state: &State,
+    settler: &Settler,
+    test: &str,
+    head: &str,
+) -> Result<(), String> {
+    let wrote = settler.write_unless_busy(|| settler.failed_again(test, head));
+    if wrote.is_none() && settler.owe(test, head) {
+        state.say(&format!(
+            "the hold can't be written now, as a settle writes it or the net leaves, so \
+             that {test} failed again at {} is kept, and written with the hold's next write",
+            short(head)
+        ));
+    }
+    wrote.transpose()?;
+    Ok(())
 }
 
 /// How a held test that passes at a round's head is said to clear.
@@ -7280,6 +7299,37 @@ mod tests {
     }
 
     #[test]
+    fn a_round_that_owes_a_failure_twice_says_it_is_kept_once() {
+        // The round hears a held test fail before the rest and again
+        // with them, and a settle can hold the write through both.
+        let state = state("round-owes-once");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        while_a_settle_writes(&settler, || {
+            for _ in 0..2 {
+                failed_while_held(&state, &settler, "vm-a", "k").unwrap();
+            }
+        });
+        assert_eq!(
+            (
+                said(&state)
+                    .matches("that vm-a failed again at k is kept")
+                    .count(),
+                owed(&state)
+            ),
+            (1, vec![("vm-a".to_owned(), "k".to_owned())]),
+            "a failure owed twice by one round was said twice, or not owed: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
     fn a_held_test_failing_in_a_round_at_a_head_git_cant_place_is_owed() {
         // The round's first run of a held test is left out where git
         // can't place the head against the hold's mark, so its failure
@@ -7855,11 +7905,12 @@ mod tests {
         let Some(shut) = unwritable(&state) else {
             return;
         };
-        let wrote = settler.write_unless_busy(|| settler.failed_again("vm-a", "n"));
+        // As a round hears it, which ends on the write's failure.
+        let wrote = failed_while_held(&state, &settler, "vm-a", "n");
         drop(shut);
         assert!(
-            matches!(wrote, Some(Err(_))),
-            "the hold's write didn't fail in a folder shut to it: {wrote:?}"
+            wrote.is_err(),
+            "the hold's write didn't fail in a folder shut to it, or the round wasn't told"
         );
         settler.write(|| ());
         assert_eq!(
