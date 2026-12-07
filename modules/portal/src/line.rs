@@ -20,12 +20,16 @@
 //! marks and numbers stay), then the stuck count. The count that needs
 //! him goes last of the counts, then which match or how much is
 //! selected, which outlasts them as it's what he asked for last, and
-//! the mode never: words in the counts' place, a note or a node gone
+//! the mode never: where he is goes whole, and no count is said in
+//! its place. Words in the counts' place, a note or a node gone
 //! silent, give way as the counts do, to their fewest words and then
-//! whole, and are never drawn over what's at their left. A note with
-//! no room even so leaves the line as it reads with none, and a note
-//! at rest has the line to itself: the one said there names the chord
-//! to Normal in its own words.
+//! whole, and are never drawn over what's at their left. A note is
+//! what the line has to say for the moment and is gone at his next
+//! key, whichever key wrote it, so with no room for it beside where
+//! he is its fewest words are said without that. A note with no room
+//! even so leaves the line as it reads with none, where he is and
+//! all, and a note at rest has the line to itself: the one said there
+//! names the chord to Normal in its own words.
 //!
 //! Long because what gives way to what is tested here beside it, a
 //! width of window at a time.
@@ -408,6 +412,15 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         return (left, vec![(cut(said, free), muted)]);
     }
     if whole.is_empty() && says.note.is_some() {
+        // A note is gone at his next key and where he is can be read
+        // again then: short of room for both, the note's fewest words
+        // are said without it, or a key the portal refused would seem
+        // to have done nothing. A search gone round an end says so
+        // the same way, though the one key wrote both.
+        let alone = held_to(told(says, theme, given), free);
+        if !alone.is_empty() {
+            return (left, alone);
+        }
         // A note with no room to be said takes nothing's place: the
         // line says what it would with none.
         let unsaid = Says {
@@ -704,31 +717,62 @@ mod tests {
 
     #[test]
     fn the_mode_is_never_drawn_over_and_no_word_is_cut_part_way() {
-        let stray = ["x not here".to_owned(), "i types".to_owned()];
-        let menu = ["q closes".to_owned(), "quit closes".to_owned()];
-        let cases = [
-            (Mode::Cell, None, Some((7, 2)), ""),
-            (Mode::Cell, None, None, ""),
-            (Mode::Finder, None, Some((7, 2)), ""),
-            (Mode::Finder, None, None, ""),
-            (Mode::Normal, None, Some((7, 2)), " NOR "),
-            (Mode::Normal, Some(&stray[..]), Some((7, 2)), " NOR "),
-            (Mode::Normal, None, None, " NOR "),
-            (
-                Mode::Command("q"),
-                Some(&menu[..]),
-                Some((7, 2)),
-                " CMD :q ",
-            ),
-        ];
-        for (mode, note, wanting, opens) in cases {
-            let says = Says {
+        /// What the line is asked to say at every width.
+        fn swept<'a>(
+            mode: Mode<'a>,
+            note: Option<&'a [String]>,
+            wanting: Option<(usize, usize)>,
+        ) -> Says<'a> {
+            Says {
                 mode,
                 note,
                 wanting,
                 back: 1200,
                 ..shown(Standing::Moving)
-            };
+            }
+        }
+        /// The same with the cursor on a match, said its widest.
+        fn lit(says: Says<'_>) -> Says<'_> {
+            let found = Some(Place {
+                nth: 1000,
+                of: MOST + 1,
+            });
+            Says { found, ..says }
+        }
+        let stray = ["x not here".to_owned(), "i types".to_owned()];
+        let menu = ["q closes".to_owned(), "quit closes".to_owned()];
+        let both = Some((7, 2));
+        let picked = Some(Picked::Characters(12345));
+        let selecting = Mode::Selecting(Selects::Letters);
+        let cases = [
+            (swept(Mode::Cell, None, both), ""),
+            (swept(Mode::Cell, None, None), ""),
+            (swept(Mode::Finder, None, both), ""),
+            (swept(Mode::Finder, None, None), ""),
+            (swept(Mode::Normal, None, both), " NOR "),
+            (swept(Mode::Normal, Some(&stray), both), " NOR "),
+            (swept(Mode::Normal, None, None), " NOR "),
+            (swept(Mode::Command("q"), Some(&menu), both), " CMD :q "),
+            // Where he is, beside each thing that can follow it.
+            (lit(swept(Mode::Normal, None, both)), " NOR "),
+            (lit(swept(Mode::Normal, Some(&stray), both)), " NOR "),
+            (lit(swept(Mode::Normal, None, None)), " NOR "),
+            (
+                Says {
+                    picked,
+                    ..swept(selecting, None, both)
+                },
+                " VIS ",
+            ),
+            (
+                Says {
+                    picked,
+                    ..swept(selecting, Some(&stray), both)
+                },
+                " VIS ",
+            ),
+        ];
+        for (says, opens) in cases {
             // A note with no room is left out, and the counts are said.
             let unsaid = Says { note: None, ..says };
             let mut whole = words(&at(400, &says));
@@ -745,6 +789,18 @@ mod tests {
                     .filter(|word| !whole.contains(word))
                     .collect();
                 assert_eq!(cut, [""; 0], "{columns} columns cut a word: {line:?}");
+                assert!(
+                    !line.trim_end().ends_with('\u{b7}'),
+                    "{columns} columns end on a separator: {line:?}"
+                );
+                // Its total's "+" is a word's last letter, which the
+                // words above would let go unseen.
+                assert!(
+                    says.found.is_none()
+                        || !line.contains(" of ")
+                        || line.contains("1000 of 1000+"),
+                    "{columns} columns cut the match's place: {line:?}"
+                );
             }
         }
     }
@@ -855,6 +911,14 @@ mod tests {
         let caret = draw(&mut frame, 0, &says, &theme());
         assert_eq!(frame.row_text(0), " CMD :qu");
         assert_eq!(caret, Some(8), "the caret isn't after what's typed");
+        // A match still under the cursor is left unsaid while he types
+        // a command, as his editor's line says none over its own.
+        let lit = Says {
+            found: Some(Place { nth: 2, of: 17 }),
+            picked: Some(Picked::Lines(3)),
+            ..says
+        };
+        assert_eq!(at(40, &lit), " CMD :qu");
     }
 
     #[test]
@@ -928,6 +992,13 @@ mod tests {
             parted(&at(60, &list)),
             ("NOR", "W 7 need you \u{b7} ! 2 stuck")
         );
+        // At rest the line is the cell's: a match he left the cursor
+        // on when he gave the keys back isn't said under its program.
+        let rest = Says {
+            mode: Mode::Cell,
+            ..says
+        };
+        assert_eq!(at(80, &rest), at(80, &resting(Standing::Quiet)));
     }
 
     #[test]
@@ -967,7 +1038,7 @@ mod tests {
             found: Some(Place { nth: 2, of: 17 }),
             ..standing_on(Standing::Moving)
         };
-        let narrowing = [60, 45, 30, 22, 16, 10].map(|columns| at(columns, &says));
+        let narrowing = [60, 45, 30, 20, 19, 14, 13].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
@@ -979,24 +1050,87 @@ mod tests {
                 ("NOR", "2 of 17 \u{b7} W 7 \u{b7} ! 2"),
                 ("NOR", "2 of 17 \u{b7} W 7"),
                 ("NOR", "2 of 17"),
+                ("NOR", "2 of 17"),
+                // With no room for it the right side says nothing: a
+                // count alone there would read as the whole answer.
                 ("NOR", ""),
             ]
         );
-        // A note in the counts' place gives way before it too, and the
-        // line then reads as with no note.
-        let stray = ["x not here".to_owned(), "i types".to_owned()];
-        let noted = Says {
-            note: Some(&stray),
+        // In its last room it keeps the line's gap from the mode.
+        assert_eq!(narrowing[5], " NOR  2 of 17");
+        // A silent node's words give way before it as the counts do.
+        let silent = Says {
+            wanting: None,
             ..says
         };
-        let narrowing = [50, 28, 22, 16].map(|columns| at(columns, &noted));
+        assert_eq!(
+            [60, 40, 24].map(|columns| parted(&at(columns, &silent)).1.to_owned()),
+            [
+                "2 of 17 \u{b7} ! the node isn't answering",
+                "2 of 17 \u{b7} ! node silent",
+                "2 of 17",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_note_with_no_room_beside_where_he_is_is_said_without_it() {
+        let stray = ["x not here".to_owned(), "i types".to_owned()];
+        let says = Says {
+            back: 40,
+            found: Some(Place { nth: 2, of: 17 }),
+            note: Some(&stray),
+            ..standing_on(Standing::Moving)
+        };
+        let narrowing = [50, 27, 26, 17, 16].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
                 ("NOR", "2 of 17 \u{b7} x not here \u{b7} i types"),
                 ("NOR", "2 of 17 \u{b7} x not here"),
-                ("NOR", "2 of 17 \u{b7} W 7"),
+                // The note is gone at his next key: it's said without
+                // where he is rather than not at all.
+                ("NOR", "x not here"),
+                ("NOR", "x not here"),
+                // With no room even so the line reads as with none,
+                // and where he is has the room the note hadn't.
                 ("NOR", "2 of 17"),
+            ]
+        );
+        // A key refused while he selects is answered the same way.
+        let refused = ["i not here", "y yanks", "Esc ends"].map(str::to_owned);
+        let selecting = Says {
+            mode: Mode::Selecting(Selects::Lines),
+            picked: Some(Picked::Lines(3)),
+            found: None,
+            note: Some(&refused),
+            ..says
+        };
+        assert_eq!(
+            [27, 26, 17, 16].map(|columns| parted(&at(columns, &selecting)).1.to_owned()),
+            [
+                "3 lines \u{b7} i not here",
+                "i not here",
+                "i not here",
+                "3 lines"
+            ]
+        );
+        // A search gone round an end says so in one part, written by
+        // the key that moved him: it too is said without where he is,
+        // and with no room for it the line is the match's and the
+        // counts' again.
+        let round = ["search hit BOTTOM, continuing at TOP".to_owned()];
+        let wrapped = Says {
+            note: Some(&round),
+            ..says
+        };
+        assert_eq!(
+            [53, 52, 43, 42].map(|columns| parted(&at(columns, &wrapped)).1.to_owned()),
+            [
+                "2 of 17 \u{b7} search hit BOTTOM, continuing at TOP",
+                "search hit BOTTOM, continuing at TOP",
+                "search hit BOTTOM, continuing at TOP",
+                "2 of 17 \u{b7} W 7 need you \u{b7} ! 2 stuck",
             ]
         );
     }

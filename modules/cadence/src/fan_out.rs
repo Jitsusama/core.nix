@@ -8,8 +8,8 @@
 //! It reads records and asks no session anything: those sessions are
 //! busy, and a question to each would itself slow them. Each record is
 //! read apart, so one unread says so on stderr and leaves the rest
-//! standing, and one unread three runs running is told to cadence's
-//! keeper, once for as long as it stays so:
+//! standing, and one unread three reads running is asked of cadence's
+//! keeper, and again each time that many have doubled:
 //!
 //! - how each room carries its work and where each session sits, from
 //!   the node (rooms.rs, led.rs);
@@ -89,8 +89,9 @@ use owed::{Owed, sends};
 /// How many of its sessions, seats, heads or changes one thing costs
 /// before the lead of them all hears of it, by that lead's own word.
 const COSTS_THE_LEAD_AT: usize = 3;
-/// How many reads of the node running may fail before the keeper is
-/// asked: one run is ten minutes, so half an hour of saying nothing.
+/// How many reads running may fail before the keeper is asked, of the
+/// node or of one record beyond it: one run is ten minutes, so half an
+/// hour of saying nothing.
 const FAILED_RUNNING: u32 = 3;
 /// How long a seat asked for, or an answer waited on, costs its asker
 /// nothing worth a line: one look of this signal, in seconds.
@@ -102,11 +103,17 @@ const UNPROVEN: i64 = 86_400;
 /// it, so what that one said isn't said again by this.
 const KEPT: &str = "fan-out-signal.json";
 
-/// A line due: whom it goes to, and its words.
+/// A line due: whom it goes to, its words, and whether it asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub to: String,
     pub text: String,
+    /// Whether it goes as a question, which starts the turn of a
+    /// session doing nothing, and not as word one reads with its next
+    /// turn: only what the signal says of its own reads asks, since a
+    /// keeper told so with nothing else to do would never read it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asks: bool,
 }
 
 impl Line {
@@ -120,6 +127,15 @@ impl Line {
             to: address.to_owned(),
             // Most lines hold nothing to clean, and go as they came.
             text: if cleaned == text { text } else { cleaned },
+            asks: false,
+        }
+    }
+
+    /// A line to `address` that asks, cleaned as every line is.
+    fn asking(address: &str, text: String) -> Self {
+        Self {
+            asks: true,
+            ..Self::new(address, text)
         }
     }
 }
@@ -596,23 +612,29 @@ impl Gathered {
     /// A record, `what` as the run's own line calls it, that went
     /// unread at this read for `why`: said on that line, and counted
     /// on from the reads running it had gone unread before. At the
-    /// [`FAILED_RUNNING`]th a line to cadence's keeper is due: the
-    /// signal says nothing that record would have it say, and its
-    /// silence would else read as all being well. A record that reads
-    /// is counted no more, so each spell of one unread is told once.
+    /// [`FAILED_RUNNING`]th cadence's keeper is asked: the signal says
+    /// nothing that record would have it say, and its silence would
+    /// else read as all being well. The keeper is asked again each
+    /// time that many have doubled, at an hour, two, four and on, so
+    /// a question that never went, or went and was let lie, isn't the
+    /// last of it. A record that reads is counted no more, so a later
+    /// spell of it unread is asked of anew. The count is of reads the
+    /// node answered at: a run whose read of the node fails reaches no
+    /// record, and neither adds to it nor ends it.
     fn went_unread(&mut self, state: &mut State, what: &str, why: &str) {
         self.read_as.push(format!("{what} went unread: {why}"));
         let before = self.was_blind.get(what).copied().unwrap_or(0);
         let running = before.saturating_add(1);
         state.blind.insert(what.to_owned(), running);
-        if running == FAILED_RUNNING {
+        let times = running / FAILED_RUNNING;
+        if running.is_multiple_of(FAILED_RUNNING) && times.is_power_of_two() {
             let last = last_words(why);
             let text = format!(
-                "Cadence signal: its read of {what} has failed {FAILED_RUNNING} runs running, \
-                 so it says nothing that record would have it say until it reads again. The \
-                 last: {last}"
+                "Cadence signal: its read of {what} has failed {running} reads running, so it \
+                 says nothing that record would have it say until it reads again. That \
+                 read's last words: {last}"
             );
-            self.due.push(Line::new(KEEPER, text));
+            self.due.push(Line::asking(KEEPER, text));
         }
     }
 }
