@@ -125,8 +125,8 @@ pub(super) fn unwritable(root: &str) -> bool {
 /// as its own is given no command to paste.
 fn step(root: &str, main: &str, system: &str) -> String {
     if unwritable(root) || root.contains('\'') {
-        return "ask from a checkout whose path holds no quote, backslash, dollar or line's \
-                end, where merge-net ready builds main's itself"
+        return "no command to build main's is printed, as this checkout's path holds a quote, \
+                backslash, dollar or line's end"
             .to_owned();
     }
     format!(

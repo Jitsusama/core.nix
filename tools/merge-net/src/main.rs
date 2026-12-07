@@ -126,7 +126,7 @@ fn main() -> ExitCode {
             follow,
         } => watching(from, branch, once, follow),
         Asked::Needs { base } => needs::needs(&base),
-        Asked::Ready { commit } => ready::stands::asked(&|main| ready(&commit, main)),
+        Asked::Ready { commit } => ready::stands::asked(&commit, &ready),
         Asked::Status => Ok(status()),
         Asked::RunAgain { commit } => rerun::again(&commit),
     };
@@ -274,22 +274,22 @@ fn candidates_at(
     ))
 }
 
-/// Say whether `commit` may merge: on origin's main as `main` has it, with
-/// what changed-checks named there built (`ready/stands.rs` reads main).
+/// Say whether `commit`, by its whole name, may merge: on origin's main as
+/// `main` has it, with what changed-checks named there built
+/// (`ready/stands.rs` names the commit and reads main).
 fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
-    let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
     let holds = |older: &str, newer: &str| {
         Command::new("git")
             .args(["merge-base", "--is-ancestor", older, newer])
             .status()
             .is_ok_and(|status| status.success())
     };
-    if holds(&commit, main) {
+    if holds(commit, main) {
         // Asked of a head main already held, `ready` said no run had
         // passed there, and how to bring one from another machine. Git
         // says this and no rule of main's, so an older merge-net says
         // it too, with nothing built.
-        let (main, commit) = (short(main), short(&commit));
+        let (main, commit) = (short(main), short(commit));
         eprintln!(
             "merge-net: origin's main ({main}) already holds {commit}, so nothing of it is \
              left to merge"
@@ -297,10 +297,10 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         return Ok(ExitCode::FAILURE);
     }
     if let Some(said) = ready::built::older_than(main) {
-        return Ok(ready::handed::on(&commit, main, &said));
+        return Ok(ready::handed::on(commit, main, &said));
     }
     let on_main = |base: &str| holds(base, main);
-    if !holds(main, &commit) {
+    if !holds(main, commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
         // moved eight times, none of them in its files, and no rebase ran
         // anything again. A head behind main is judged as a rebased one
@@ -312,20 +312,20 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         // rules was refused here outright, and five open changes whose
         // files the new area didn't name each took main in and ran their
         // gate again.
-        return by_change(&commit, main, &on_main);
+        return by_change(commit, main, &on_main);
     }
-    if !ready::built_there(&ready::record(&commit), &on_main) {
-        return by_change(&commit, main, &on_main);
+    if !ready::built_there(&ready::record(commit), &on_main) {
+        return by_change(commit, main, &on_main);
     }
-    let files = touched_in(Path::new("."), main, &commit)?;
+    let files = touched_in(Path::new("."), main, commit)?;
     Ok(may_merge(
-        &commit,
+        commit,
         main,
-        &[&commit],
+        &[commit],
         &files,
         &format!(
             "ready: {} sits on origin's main and changed-checks built what it named there",
-            short(&commit)
+            short(commit)
         ),
     ))
 }
@@ -385,7 +385,7 @@ fn may_merge_with(
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;
     }
-    ready::passes::merges(commit, files, said)
+    ready::stands::yes(&|| ready::passes::merges(commit, files, said))
 }
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of

@@ -271,10 +271,10 @@ asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
 at each commit. Asked of a head origin's main already holds, it says so and
 ends 1, nothing being left to merge, before it asks whether it is main's own.
-A yes is given only where origin's main, read again, still stands where the
-head was weighed against it: where it moved, the head is weighed again at the
-main that is, three times at most, and then told to ask again
-(`tools/merge-net/src/ready/stands.rs`).
+A yes is said, printed and kept only where origin's main, read again, still
+stands where the head was weighed against it: where it moved, the head is
+weighed again at the main that is, three times at most, and then told to ask
+again (`tools/merge-net/src/ready/stands.rs`).
 A head behind origin's main merges as it stands where
 main has moved none of its files since. Where main has moved one, or one
 in a crate the change's crates read or are read by, `ready` builds again,
