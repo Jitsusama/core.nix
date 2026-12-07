@@ -31,8 +31,12 @@ fn the_budgets_are_answered_from_the_last_pass_while_recent() {
     );
     let listening =
         std::os::unix::net::UnixListener::bind(config.socket()).expect("a socket to listen on");
-    let answered = written(&config, at + WRITTEN_LASTS).expect("recent enough");
+    let (answered, age) = written(&config, at + WRITTEN_LASTS).expect("recent enough");
     assert_eq!(answered["budgets"], json!([]), "{answered}");
+    assert!(
+        (age - WRITTEN_LASTS).abs() < 0.001,
+        "the pass's age isn't the seconds since it: {age}"
+    );
     assert_eq!(written(&config, at + WRITTEN_LASTS + 1.0), None);
     assert_eq!(written(&config, at - 1.0), None);
     write(crate::standing::VERSION + 1);
@@ -170,23 +174,48 @@ fn a_label_from_outside_is_drawn_on_one_line_with_no_escape() {
         "a label's line break made a line of its own: {lines:?}"
     );
     assert!(
-        lines.ends_with(": $9 this week\n"),
-        "a tab wasn't drawn as a space: {lines:?}"
+        lines.ends_with(" team's Session x draws on: $9 this week\n"),
+        "the label's own words, or a tab as a space, weren't drawn: {lines:?}"
+    );
+    // A session's id and the budget it draws on are a log's words.
+    standing.session = Some(Session {
+        id: "s1\u{7}".to_owned(),
+        budget: Some("te\nam\u{1b}".to_owned()),
+        spent: amount(0.0),
+    });
+    let lines = said(&put(&standing));
+    assert!(
+        !lines.contains('\u{1b}') && !lines.contains('\u{7}'),
+        "a session's control from outside was shown: {lines:?}"
+    );
+    assert!(
+        lines.ends_with("\nSession s1 draws on te am: $0 in all.\n"),
+        "a session's words weren't drawn on one line: {lines:?}"
     );
 }
 
-// The lines of the watch's last pass say so, and how long ago it was.
+// The lines of the watch's last pass say so, and how long ago it was;
+// the lines of a pass of the command's own, which is of now, don't.
 #[test]
 fn lines_from_the_watchs_pass_say_how_long_ago_it_was() {
-    let at = crate::time::parse("2026-10-14T12:00:00Z").expect("an instant");
-    let written = put(&stood(at));
+    let standing = put(&stood(0.0));
     assert_eq!(
-        as_of(&written, at + 30.0),
-        "\nAs the watch's pass under a minute ago had it.\n"
+        as_of(30.0),
+        "\nAs the watch's pass under a minute ago had it.\n",
+        "a pass inside its first minute"
     );
     assert_eq!(
-        as_of(&written, at + 419.0),
-        "\nAs the watch's pass 6 min ago had it.\n"
+        shown(&standing, Some(419.0)),
+        format!(
+            "{}\nAs the watch's pass 6 min ago had it.\n",
+            said(&standing)
+        ),
+        "the watch's lines don't end with how long ago its pass was"
+    );
+    assert_eq!(
+        shown(&standing, None),
+        said(&standing),
+        "a pass of the command's own was said to be the watch's"
     );
 }
 
@@ -223,7 +252,10 @@ fn a_person_s_lines_wait_on_no_pass_while_the_watch_s_word_is_recent() {
             asked.stderr
         );
     }
-    let lines = ran(dir.path(), &["budgets"]).stdout;
+    // What the command says goes to the process's own output, which no
+    // test reads, so the lines are made here as the command makes them.
+    let (word, age) = super::written(&config, crate::time::now()).expect("a recent word");
+    let lines = shown(&word, Some(age));
     assert!(
         lines.starts_with("$12 this month, billed spend.\n\n  The team's, the default: $9 of")
             && lines.ends_with("\nAs the watch's pass under a minute ago had it.\n"),

@@ -16,10 +16,11 @@ use terminal_kit::{Context, Exit, Failure};
 mod tests;
 
 /// The budgets as the daemon's last pass wrote them, while that's recent
-/// enough to be how they stand. Every pi session asks for them, all at once
-/// after an update reloads them, so the daemon's answer spares each a pass
-/// of its own over the whole history.
-fn written(config: &Config, now: f64) -> Option<Value> {
+/// enough to be how they stand, with how many seconds ago that pass was.
+/// Every pi session asks for them, all at once after an update reloads
+/// them, so the daemon's answer spares each a pass of its own over the
+/// whole history.
+fn written(config: &Config, now: f64) -> Option<(Value, f64)> {
     // A file the watch hasn't written, or one that doesn't read, is no
     // word of its on the budgets, and the command makes a pass of its own.
     let text = std::fs::read_to_string(config.runtime().ok()?.join("budgets.json")).ok()?;
@@ -29,7 +30,8 @@ fn written(config: &Config, now: f64) -> Option<Value> {
     // A daemon that stopped leaves its file behind, so the word is taken
     // only while one still listens, which a stopped one's socket refuses.
     let listening = std::os::unix::net::UnixStream::connect(config.socket()).is_ok();
-    (current && listening && (0.0..=WRITTEN_LASTS).contains(&(now - at))).then_some(written)
+    let age = now - at;
+    (current && listening && (0.0..=WRITTEN_LASTS).contains(&age)).then_some((written, age))
 }
 
 /// How the budgets stand, a line each for a person, from the facts the
@@ -74,17 +76,26 @@ fn said(standing: &Value) -> String {
     out
 }
 
-/// The line that says a person's lines are the watch's last pass's, and
-/// how long ago that was: they can be eleven minutes old, and a pass of
-/// the command's own is of now.
-fn as_of(written: &Value, now: f64) -> String {
-    let at = written["at"].as_str().and_then(crate::time::parse);
-    let minutes = at.map_or(0.0, |at| ((now - at) / 60.0).floor().max(0.0));
+/// The line that says a person's lines are the watch's last pass's,
+/// `age` seconds ago: they can be eleven minutes old.
+fn as_of(age: f64) -> String {
+    let minutes = (age / 60.0).floor();
     if minutes < 1.0 {
         "\nAs the watch's pass under a minute ago had it.\n".to_owned()
     } else {
         format!("\nAs the watch's pass {minutes} min ago had it.\n")
     }
+}
+
+/// A person's lines of how the budgets stand: the watch's pass's, `age`
+/// seconds ago, with a last line saying so, or a pass of the command's
+/// own, which is of now and so has no such line.
+fn shown(standing: &Value, age: Option<f64>) -> String {
+    let mut lines = said(standing);
+    if let Some(age) = age {
+        lines.push_str(&as_of(age));
+    }
+    lines
 }
 
 /// `budgets`: how each budget stands, as JSON for the harness, or a line
@@ -96,15 +107,13 @@ pub(super) fn budgets(
     session: Option<&str>,
 ) -> Result<(), Failure> {
     no_own_form(context, "budgets")?;
-    let now = crate::time::now();
     let last = if session.is_none() {
-        written(config, now)
+        written(config, crate::time::now())
     } else {
         None
     };
-    let (standing, from) = if let Some(written) = last {
-        let from = as_of(&written, now);
-        (written, from)
+    let (standing, age) = if let Some((written, age)) = last {
+        (written, Some(age))
     } else {
         let (_, picture) = picture(context, config)?;
         let standing = crate::standing::standing(&picture, config, session);
@@ -112,10 +121,10 @@ pub(super) fn budgets(
             Failure::new(Exit::Bug, "the budgets couldn't be put as JSON")
                 .because(error.to_string())
         })?;
-        (put, String::new())
+        (put, None)
     };
     if context.format().is_json() {
         return answer(context, "spend-watch.budgets/1", standing);
     }
-    wrote(context.say(&format!("{}{from}", said(&standing))))
+    wrote(context.say(&shown(&standing, age)))
 }
