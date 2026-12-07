@@ -5341,6 +5341,24 @@ onLinux {
               {
                 failed = "lender's ${file} has '${infix}' in ${toString found} lines where this check reads ${toString wanted}";
               };
+          # Whether each of FILE's LINES that says WORD, in letters small
+          # or capital, says it in exactly one way: a comment in one of
+          # NOTED, any other line in one of CODED. The first that says
+          # it in none or in two is given where not, so a count of each
+          # way beside this holds every line that says the word.
+          oneWayScan =
+            file: lines: word: noted: coded:
+            let
+              saying = lib.filter (line: lib.hasInfix word (lib.toLower line)) lines;
+              ways = line: if lib.hasPrefix "//" (lib.trim line) then noted else coded;
+              stray = lib.filter (line: lib.count (way: lib.hasInfix way line) (ways line) != 1) saying;
+            in
+            if stray == [ ] then
+              { read = true; }
+            else
+              {
+                failed = "lender's ${file} says '${word}' in a line this check reads no one way: '${lib.head stray}'";
+              };
           # A lend handed to the lender, with no file, is held as one read
           # from a file is. The comment over it is the one other line
           # that names the function reading a lend's text, read as it
@@ -5638,9 +5656,9 @@ onLinux {
               # reads, in `unkept` and the line that takes its type.
               && reading (countScan label counted "whom" (if above then 1 else 0))
               && reading (countScan label counted "Whom" (if above then 3 else 0))
-              # None says whether a name was proved.
-              && reading (countScan label counted "proved" 0)
-              && reading (countScan label counted "Proved" 0)
+              # None says whether a name was proved, in letters small
+              # or capital.
+              && reading (countScan label (map lib.toLower counted) "proved" 0)
               # None reads a lend's file or its text.
               && reading (countScan label counted "lend_of" 0)
               && reading (countScan label counted "of_text" 0)
@@ -5904,32 +5922,56 @@ onLinux {
             && reading (countScan "looked.rs" looking "Whom" 2)
             # Whether the name was proved is asked by each in one line,
             # the refusal's, in a run read here. Every other line that
-            # says the word is held by how it says it, the parts adding
-            # to the whole: a line that takes it, with the machine or
-            # with what a room beside said; one that hands on what was
-            # taken; a comment that names it; and three that say it in
-            # plain words, two comments and the refusal's own. A line
-            # that says it any other way fails here, as one more or
-            # one fewer of these does. Neither file says it with a
-            # capital, and the file that names a machine's lend says it
-            # not at all.
-            && reading (countScan "mod.rs" lines "proved" 18)
+            # says the word, in letters small or capital, says it in
+            # exactly one of the ways here, and each way is counted: a
+            # line of code that takes it, with the machine or with what
+            # a room beside said, one that hands on what was taken, or
+            # the refusal's own words; a comment that names it or one
+            # of the two that say it plainly. A comment is held to a
+            # comment's ways and code to code's, so a line that asks or
+            # sets it fails here though a comment went as it came. The
+            # file that names a machine's lend says it not at all.
+            && reading (
+              oneWayScan "mod.rs" lines "proved"
+                [
+                  "`proved`"
+                  "asked over a link that proved that room"
+                  "where nothing proved its name"
+                ]
+                [
+                  "!proved"
+                  "(machine, proved): (&str, bool),"
+                  "beside, proved): (bool, Option<String>, bool),"
+                  "(machine, proved), "
+                  "(unsaid_elsewhere, beside, proved),"
+                  "(false, None, proved))"
+                  "no key the link came in by proved it"
+                ]
+            )
+            && reading (countScan "mod.rs" (map lib.toLower lines) "proved" 18)
             && reading (countScan "mod.rs" lines "!proved" 1)
             && reading (countScan "mod.rs" lines "(machine, proved): (&str, bool)," 3)
             && reading (countScan "mod.rs" lines "beside, proved): (bool, Option<String>, bool)," 2)
             && reading (countScan "mod.rs" lines "(machine, proved), " 2)
             && reading (countScan "mod.rs" lines "(unsaid_elsewhere, beside, proved)," 1)
             && reading (countScan "mod.rs" lines "(false, None, proved))" 1)
+            && reading (countScan "mod.rs" lines "no key the link came in by proved it" 1)
             && reading (countScan "mod.rs" lines "`proved`" 5)
-            && reading (countScan "mod.rs" lines " proved " 3)
-            && reading (countScan "mod.rs" lines "Proved" 0)
-            && reading (countScan "looked.rs" looking "proved" 3)
+            && reading (countScan "mod.rs" lines "asked over a link that proved that room" 1)
+            && reading (countScan "mod.rs" lines "where nothing proved its name" 1)
+            && reading (
+              oneWayScan "looked.rs" looking "proved"
+                [ "`proved`" ]
+                [
+                  "!proved"
+                  "proved: bool"
+                ]
+            )
+            && reading (countScan "looked.rs" (map lib.toLower looking) "proved" 3)
             && reading (countScan "looked.rs" looking "!proved" 1)
             && reading (countScan "looked.rs" looking "proved: bool" 1)
             && reading (countScan "looked.rs" looking "`proved`" 1)
-            && reading (countScan "looked.rs" looking "Proved" 0)
-            && reading (countScan "named.rs" saying "proved" 0)
-            && reading (countScan "named.rs" saying "Proved" 0)
+            && reading (countScan "named.rs" (map lib.toLower saying) "proved" 0)
             && unmounted "mod.rs" lines
             && unmounted "looked.rs" looking
             && unmounted "named.rs" saying
@@ -5957,8 +5999,12 @@ onLinux {
           # out of order or with no first; a run read whole where it
           # first stands, and refused, saying which line and what stands
           # there, with a line added in it, two changing places, its end
-          # cut off, no first, or its first standing earlier too; and a
-          # count read, and refused saying how many were found.
+          # cut off, no first, or its first standing earlier too; a
+          # count read, and refused saying how many were found; and a
+          # word read where each line saying it says it one way, and
+          # refused, saying the line, where code says it bare, a
+          # comment says it as code does, code says it as a comment
+          # does, a line says it two ways, or it stands in capitals.
           trio = [
             "one"
             "between"
@@ -5967,6 +6013,16 @@ onLinux {
           pair = [
             "one"
             "other"
+          ];
+          said = [
+            "/// a `word` named"
+            "take(word)"
+            "its = word;"
+            "other"
+          ];
+          saidIn = [
+            "(word)"
+            "= word;"
           ];
           reaches =
             readsIn trio 2 pair
@@ -6015,6 +6071,29 @@ onLinux {
               lines = trio ++ [ "more" ];
               why = "file has 'o' in 3 lines where this check reads 2";
             }
+            && oneWayScan "file" said "word" [ "`word`" ] saidIn == { read = true; }
+            && lib.all (refusedFor (lines: oneWayScan "file" lines "word" [ "`word`" ] saidIn)) [
+              {
+                lines = said ++ [ "if word {" ];
+                why = "file says 'word' in a line this check reads no one way: 'if word {'";
+              }
+              {
+                lines = said ++ [ "  // take(word)" ];
+                why = "file says 'word' in a line this check reads no one way: '  // take(word)'";
+              }
+              {
+                lines = said ++ [ "let said = \"`word`\";" ];
+                why = "file says 'word' in a line this check reads no one way: 'let said = \"`word`\";'";
+              }
+              {
+                lines = said ++ [ "take(word); other = word;" ];
+                why = "file says 'word' in a line this check reads no one way: 'take(word); other = word;'";
+              }
+              {
+                lines = said ++ [ "const WORD: bool = true;" ];
+                why = "file says 'word' in a line this check reads no one way: 'const WORD: bool = true;'";
+              }
+            ]
             && mountScan "file" trio == { read = true; }
             && lib.all (refusedFor (mountScan "file")) [
               {

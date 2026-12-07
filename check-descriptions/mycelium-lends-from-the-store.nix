@@ -33,8 +33,9 @@
   names the machine whole and the function is told its name was only said, the look that is
   told neither taking the name as proved, and a lend by prefix, the one kind core writes,
   being its machine's whether its name was proved or only said, each asking whether it was
-  proved in one line, every other line of theirs that says the word counted by how it says it
-  and the lender's files beside them, tests aside, not saying it,
+  proved in one line, every other line of theirs that says the word, in letters small or
+  capital, saying it in exactly one way read here, a comment in a comment's and code in
+  code's, each way counted, and the lender's files beside them, tests aside, not saying it,
   by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
@@ -80,7 +81,8 @@
   in the tests' folder, and a reading of the file's JSON that neither says that word nor goes
   by that name, not being read; a reading shown to say which
   line is out of place, and what stands there, where one is added, moved or missing, how
-  many it found where a count is off, and the first line that takes a file by a path or
+  many it found where a count is off, the first line that says a word in none of its ways
+  or in two, and the first line that takes a file by a path or
   includes one, in four spellings; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
   the lend takes, and the one it writes where none is said, are the lowercased variants of
