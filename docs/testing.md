@@ -284,11 +284,13 @@ and for at most fifteen minutes; a machine that isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check
 `every-check-weighed-at-the-merge-exists` holds each name on the list
-to a check the flake has, so a rename can't leave one unweighed. Where
-they fail, ready builds them at main too: a main that fails them as well
+to a check the flake has, so a rename can't leave one unweighed, and is
+on the list itself. Where they fail, ready builds them at main too, unless
+the build was stopped at its limit: a main that fails them as well
 refuses every head behind it until it is mended, and the refusal says the
-fault isn't the head's alone. Two heads asked of at the same main still
-pass each other, and the net after the merge is what sees those. Last, it
+fault isn't the head's alone, after what main's build said. Two heads
+asked of at the same main still pass each other, and the net after the
+merge is what sees those. Last, it
 refuses a head until each VM test `needs` named for it
 has a pass kept at the commit being merged: one kept at an earlier
 commit of the same change ran another tree, and doesn't count. A test
@@ -456,19 +458,24 @@ them. The net
 mends nothing: whoever merged the break fixes it forward or reverts it. Each
 held test runs first at a new head that moved it, and beside each round at
 main's newest head, and its hold clears the moment it passes, with a finding
-that says it is mended since that head. A pass clears a hold only at a head
-not before the one its test last failed at, which the hold keeps as
-`fails_at`, so a round taken up again at an older head can't clear it past a
-later failure. A failure the net heard while another write of the hold was
-under way is owed to the hold: it is kept in
+that names the head it passed at and the head its break was told since. A
+pass clears a hold only at a head not before the one its test last failed
+at: the hold's `fails_at` once the test has failed again, and until then
+the head it failed at when the hold was made. So a round taken up again at an older head
+can't clear it past a later failure. A held test's failure that isn't
+written to its hold as it is heard is owed to the hold: one heard while
+another write of the hold is under way, one whose own write fails, and one
+git can't yet place against where the test last failed. It is kept in
 `~/.local/state/net/unwritten.json`, so a net replaced meanwhile still owes
 it, and is written at the hold's next write. While git can't say whether a
 failure owed comes before where the test last failed, it stays owed and holds
-back every clear by a pass, for at most a day; given up, it sends the test to
-run at main's newest head, so no hold stands on a test that passes. Each
-failure owed is said in the net's log as it is written, dropped or given up.
-A hold clears too once main lists its test as quarantined or no longer has
-it, since no head would ever pass it, whatever is owed to it. Two
+back every clear by a pass, for at most a day. Given up, it has the test run
+at main's head as last fetched, and the log says why where no run can be
+handed or the run settles nothing; the hold then stands until a round whose
+head isn't main's newest hands its run again. Each failure owed is said in
+the net's log as it is written, dropped or given up. A hold clears too once
+main lists its test as quarantined or no longer has it, since no head would
+ever pass it, and nothing owed to it holds that clear back. Two
 breaks can stand at once: each keeps a hold of its own in the one file, the
 later under the earlier's `behind`, and one that lets switches through never
 stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same

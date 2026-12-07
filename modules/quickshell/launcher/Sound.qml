@@ -1134,15 +1134,23 @@ Provider {
     function offerRow(offered) {
         const words = "sound:offer";
         const device = `sound:${offered.node}`;
-        // The offer's ending, so d on its row in For You declines it.
-        const noThanks = thing(Object.assign({
+        // No Thanks is the answer the offer's step asks him for, and it
+        // takes nothing of his away, since the daemon offers once: inside
+        // the step Return declines at once. Said as an ending there, Return
+        // put :decline on the line and waited for a second, as it does
+        // before an ending that takes something away.
+        const declining = {
             key: `${words}:no-thanks`,
             name: Words.name(`${words}:no-thanks`),
             verb: Words.verb(`${words}:no-thanks`),
             glyph: Words.glyph(`${words}:no-thanks`),
             hue: "action",
             run: () => NoiseCancelling.act(ByEar.taking(), null)
-        }, Words.ending(`${words}:no-thanks`)));
+        };
+        const noThanks = thing(declining);
+        // The same act as the offer's ending, which d alone reads of its row
+        // in For You (Launcher's actionsOf), so the row goes on d there.
+        const ending = thing(Object.assign({}, declining, Words.ending(`${words}:no-thanks`)));
         return thing({
             key: words,
             what: "on",
@@ -1157,6 +1165,7 @@ Provider {
             drawer: () => provider.offerDrawer(offered),
             verbs: () => [noThanks],
             targets: () => [noThanks],
+            operands: () => [ending],
             run: () => {
                 provider.launcher?.goTo({
                     // From the top, through Machine, which holds Sound.

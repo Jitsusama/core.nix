@@ -7976,6 +7976,176 @@ mod tests {
             "a hold left unasked for another failure owed was left so in silence: {}",
             said(&state)
         );
+        // A round that sees main move hands a run this failure lets go
+        // too, so the line sending its reader to wait for one misled.
+        let line = said(&state);
+        let line = line.lines().find(|line| line.contains(UNASKED));
+        assert!(
+            line.is_some_and(|line| {
+                line.ends_with("; it is asked of again once that failure is written or given up")
+            }),
+            "a hold another failure owed guards was said to wait on a round's run, which \
+             that failure lets go as well: {line:?}"
+        );
+    }
+
+    /// Hands vm-a's run at `newest` twice to one settler, each to its
+    /// end, as a round taken up again at its older head does: what a
+    /// round tried is forgotten with the round.
+    fn handed_twice(world: &Stand, state: &State, head: &str, newest: &str) {
+        let settler = Settler::new(world, state);
+        for _ in 0..2 {
+            handed(&settler, head, newest);
+        }
+    }
+
+    /// Hands vm-a's run at `newest` to `settler`, and runs it to its end.
+    fn handed(settler: &Settler, head: &str, newest: &str) {
+        settler.hand(Job::Forward {
+            head: head.into(),
+            newest: newest.into(),
+            test: "vm-a".into(),
+        });
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.close();
+        });
+    }
+
+    #[test]
+    fn a_run_let_go_unrun_twice_at_one_head_says_so_once() {
+        // A hold that stands is handed a run each time a round sees
+        // main's head differ from its own, and most heads build a test
+        // as the one before did: said each time, the line filled the
+        // log with one fact. The head named is where the test last
+        // failed, which isn't the head the job was handed with.
+        let state = state("forward-same-drv-twice");
+        let hold = json!({
+            "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "f",
+        });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m f h k"),
+            newest_builds_as: Some("f".into()),
+            ..Stand::default()
+        };
+        handed_twice(&world, &state, "h", "k");
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches("vm-a's run at k is let go unrun").count(),
+                log.matches("as k builds it as f does, where it last failed")
+                    .count(),
+                world.built(),
+            ),
+            (1, 1, Vec::new()),
+            "a run let go twice at one head was said other than once, named another head \
+             than where the test last failed, or ran: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_let_go_unrun_at_a_later_head_is_said_for_that_head_too() {
+        // What is remembered is the line, not that the test had one: a
+        // head main moves to next is another fact.
+        let state = state("forward-same-drv-then-later");
+        let hold = json!({
+            "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "f",
+        });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "j".into(),
+            merges: names("m f h k j"),
+            same: names("h k j"),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        for newest in ["k", "k", "j", "j"] {
+            handed(&settler, "h", newest);
+        }
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches("vm-a's run at k is let go unrun, as k builds it as f does")
+                    .count(),
+                log.matches("vm-a's run at j is let go unrun, as j builds it as f does")
+                    .count(),
+                world.built(),
+            ),
+            (1, 1, Vec::new()),
+            "a run let go at one head and then at a later one wasn't said once for each: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_handed_at_the_head_its_test_last_failed_at_is_let_go_as_that() {
+        // The quick look makes a hold at main's newest head, and a round
+        // under way at an older one then hands a run at that very head.
+        let state = state("forward-where-it-failed");
+        let hold = json!({ "test": "vm-a", "bad": "k", "since": "s", "failed_at": "k" });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            ..Stand::default()
+        };
+        handed_twice(&world, &state, "m", "k");
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches("vm-a's run at k is let go unrun, as k is where it last failed")
+                    .count(),
+                log.matches("vm-a").count(),
+                world.built(),
+            ),
+            (1, 1, Vec::new()),
+            "a run at the head its test last failed at wasn't let go as that, once: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_that_settles_nothing_twice_at_one_head_says_so_once() {
+        // A run that stalled twice, or failed and then passed, is read
+        // back from the record when its head is handed again, with
+        // nothing run: said again, it read as a second run stopped.
+        let ends: [(&str, &[i32], &str); 2] = [
+            (
+                "stalled",
+                &[STALL, STALL],
+                "it was stopped twice before it ended",
+            ),
+            ("flaky", &[1, 0], "it failed there and then passed"),
+        ];
+        for (name, exits, how) in ends {
+            let state = state(&format!("forward-{name}-twice"));
+            let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+            state.set_hold(&hold).unwrap();
+            let world = Stand {
+                head: "k".into(),
+                merges: names("m k"),
+                ..Stand::default()
+            }
+            .exits("k", "vm-a", exits);
+            handed_twice(&world, &state, "m", "k");
+            let log = said(&state);
+            assert_eq!(
+                log.matches("came to neither a pass nor a failure").count(),
+                1,
+                "a run that ended {name}, handed again at its head, was said twice: {log}"
+            );
+            // A round can clear the hold while the run waits, and a move
+            // of main seen as a round begins hands nothing: the line
+            // says only what this run did and what hands the next.
+            assert!(
+                log.contains(&format!(
+                    "vm-a's run at k came to neither a pass nor a failure, as {how}, so it \
+                     changes nothing of its hold; a round whose head isn't main's newest \
+                     hands its run again"
+                )),
+                "a run that ended {name} promised more than it knows: {log}"
+            );
+        }
     }
 
     /// Gives up the failure at `n` owed to `state`'s hold on vm-a, first
@@ -8045,8 +8215,8 @@ mod tests {
             );
             assert!(
                 said(&state).contains(&format!(
-                    "vm-a's run at k came to neither a pass nor a failure, as {how}, so its \
-                     hold stands as it was"
+                    "vm-a's run at k came to neither a pass nor a failure, as {how}, so it \
+                     changes nothing of its hold"
                 )),
                 "a run that ended {name} left the hold with no word of how: {}",
                 said(&state)

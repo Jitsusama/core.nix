@@ -13,6 +13,7 @@ screen-text-asked in the runtime folder, a line each, and so is each connection 
 test can count how often it was asked, on how many connections, and whether one is held.
 """
 
+import contextlib
 import json
 import socket
 import sys
@@ -94,9 +95,12 @@ def answer(said: dict[str, object]) -> dict[str, object]:
 
 
 def serve(connection: socket.socket) -> None:
-    """Answer each line a client says, in order, until it goes, and write down that it went."""
+    """Answer each line a client says, in order, until it goes, and write down that it went.
+
+    A client that goes between its ask and the answer has gone too, and is written down so.
+    """
     written("connected")
-    with connection, connection.makefile("r") as lines:
+    with contextlib.suppress(OSError), connection, connection.makefile("r") as lines:
         for said in lines:
             connection.sendall(f"{json.dumps(answer(json.loads(said)))}\n".encode())
     written("gone")
