@@ -1214,6 +1214,28 @@ mod tests {
     }
 
     #[test]
+    fn stubs_past_the_most_kept_stand_while_their_sessions_say_nothing_new() {
+        // Proves the bound on the stubs kept costs a node of more
+        // sessions than it nothing while they say nothing new: each
+        // reading's stubs are the very stubs of the reading before,
+        // so no link reads any as moved.
+        let lanes: Vec<Presence> = (0..=KEPT_MOST)
+            .map(|n| lane(&format!("most-k{n}"), "kestrel", &[]))
+            .collect();
+        let first = told_tern(&Reading::new(lanes.clone()));
+        assert!(!first.stubs.is_empty(), "tern is told some of them");
+        for reading in 2..=4 {
+            let again = told_tern(&Reading::new(lanes.clone()));
+            for (session, stub) in &first.stubs {
+                assert!(
+                    Arc::ptr_eq(stub, &again.stubs[session]),
+                    "{session} is the stub first told at reading {reading}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_stub_says_who_a_session_is_and_nothing_else() {
         // Proves a stub is built of its allowed fields alone: none of its
         // session's groups, no prompt, folder or environment, no time it
