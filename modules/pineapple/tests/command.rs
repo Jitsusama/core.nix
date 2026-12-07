@@ -12,6 +12,8 @@ use std::process::{Command, Output};
 
 use serde_json::{Value, json};
 
+mod shell_written;
+
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("pineapple-command-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -159,9 +161,9 @@ fn pause_plan(state: &Path) -> PathBuf {
     let asked = state.join("asked");
     let fake = |name: &str| {
         let path = state.join(name);
-        fs::write(
+        shell_written::program(
             &path,
-            format!(
+            &format!(
                 "#!/bin/sh\necho \"{name} $*\" >> '{}'\n\
                  [ \"$1\" = sessions ] && echo '{{\"Ok\":{{\"Sessions\":[]}}}}'\n\
                  [ \"$1\" = starts ] && echo \"{{\\\"Ok\\\":{{\\\"Starts\\\":\
@@ -169,13 +171,7 @@ fn pause_plan(state: &Path) -> PathBuf {
                  exit 0\n",
                 asked.to_string_lossy()
             ),
-        )
-        .expect("a fake program");
-        Command::new("chmod")
-            .arg("+x")
-            .arg(&path)
-            .status()
-            .expect("chmod runs");
+        );
         path
     };
     let plan = state.join("pause.json");

@@ -761,6 +761,7 @@ fn gather(
     let net = state_home.join("net");
     let round = core.round(&fs::read_to_string(net.join("state.json")).unwrap_or_default());
     let held = fs::read_to_string(net.join("held.json")).unwrap_or_default();
+    let broken = records::net_holds_read(fs::read_to_string(net.join("hold.json")));
     let budgets = watch::budgets::gather(
         std::env::var_os("XDG_RUNTIME_DIR")
             .as_deref()
@@ -807,9 +808,8 @@ fn gather(
         last_oom_kill: records::last_machine_oom_kill(kernel),
         watched: args.watcher.is_some(),
         round,
-        net_holds: records::net_holds(
-            &fs::read_to_string(net.join("hold.json")).unwrap_or_default(),
-        ),
+        net_unread: broken.as_ref().err().cloned(),
+        net_holds: broken.unwrap_or_default(),
         net_held: records::net_held(&held),
         net_held_since: watch::held::read(&held),
         budgets_unwatched: budgets.as_ref().err().cloned(),

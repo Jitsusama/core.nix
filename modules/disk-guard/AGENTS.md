@@ -421,25 +421,51 @@ or launchd, and [`home.nix`][2] the account's.
   it was cut short, its survey failed (the keeps unreadable, or
   `/proc/stat` or the processes not read), or its disk needed no pass
   once surveyed. A survey for a clear, producers or an ended tree whose
-  start has no pass line after it, its disk offering nothing or running
-  no pass, journals its walk at its step's time, after its start, so a
+  start has no pass line after it, its disk offering nothing, running
+  no pass or not saying its room, journals its walk at its step's time,
+  after its start, so a
   start with neither there was cut short, its survey failed, or the
   walk's write failed on a full disk. One that told no start, its
   folders on no disk watched, journals no walk either. A survey whose
   start is on one disk and whose pass ran on another journals both, and
   the pass's `surveyed` and `survey_read` are the walk's own seconds
-  and read again, not a second walk. A producer its news didn't run,
-  offered nothing with its folder gone, no folder or kept, or offered a
-  run its pass can't take, as one with no `every` run from a filling
-  band is on a pass planned as healthy upkeep, keeps what it heard but
-  is heard again only an hour on, as after a run, which the guard's log
-  says once, naming its path and why; else each minute's look would
-  survey it again for nothing. So it's heard again an hour on and runs
-  then if its pass can take it, or else on a whole survey's pass once
-  its disk fills, and a run by any pass ends the rest. A pass that
-  stopped, gave way or failed rests none, nor does an offer on a disk
-  not yet watched, since either may have left one untried that the
-  next minute runs. Reading what producers watch comes before any
+  and read again, not a second walk. A producer whose news its survey
+  offered nothing, its folder gone, no folder, kept or holding a keep,
+  keeps what it heard but is heard again only an hour on, as after a
+  run; else each minute's look would survey it again for nothing. A
+  keep counts against the folder its command runs in, on it, around it
+  or inside it, since the command takes what it likes there: held
+  against the name its offer goes by, a keep stopped no command. A
+  producer that sets `leaves_files` says its command takes none of its
+  folder's files, and no keep holds it: a Mac's snapshot thinning names
+  the whole disk, which holds every keep, so any keep stopped it. A
+  guard from before the key refuses a configuration that sets it, so
+  going back means the package and its configuration together. A
+  producer's `path` is so what a keep holds it by as well as the disk
+  it frees: one written with a broad `path` to name its disk stops for
+  any keep beneath it until it sets `leaves_files` or names the folder
+  it clears. podman's prunes take images and build cache and never a
+  volume, so a keep inside its storage's `volumes` holds neither, and
+  one anywhere else in the storage, on it or around it holds both. The
+  guard's log says a rest, naming its path and why as the survey found
+  it, the keep that held it or what its folder says, and again when
+  why changes, and `unrun_why` in its memory keeps what it last said.
+  A whole survey that holds a command off for a keep, podman's prunes
+  included, logs `held by the keep on` with the folder kept, the first
+  by name of those that hold it, and keeps it as `unrun_why` without
+  resting the command; a plan's survey holds it and says nothing. The
+  next whole or producers' survey to offer a command drops what was
+  said of it and its rest, whether or not a pass runs it. The rest
+  ends so, or with a run by any pass, and goes with a
+  producer the configuration names no longer. One a pass left untried,
+  stopped, given way or failed, or on a disk not yet watched, was
+  offered, so it isn't rested and the next minute runs it. One with no
+  `every`, run only from a filling band, has no window on a producers'
+  pass, planned as healthy upkeep, so its news sets none off: the whole
+  survey of a filling disk reads its news for itself and runs it. A
+  command its pass came to counts as run though it never started, its
+  folder gone since the survey or the guard stopped as it began, and
+  its news is spent. Reading what producers watch comes before any
   start, so a step held there journals nothing.
   Judged reads beside the line's end: a pass
   that ended `exhausted` having judged none had nothing due, and one that

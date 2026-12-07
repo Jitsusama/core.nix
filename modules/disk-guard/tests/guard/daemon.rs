@@ -601,7 +601,7 @@ fn what_a_guard_left_moved_aside_is_emptied_when_the_next_starts() {
 
 /// A producer's command that adds a line to `marker` each time it runs,
 /// so a test counts the runs by counting the lines.
-fn echo_ran(marker: &Path) -> Vec<String> {
+pub(crate) fn echo_ran(marker: &Path) -> Vec<String> {
     vec![
         "/bin/sh".to_owned(),
         "-c".to_owned(),
@@ -629,6 +629,7 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
             every: None,
             from: Some(Band::Filling),
             watch: vec![watched.clone()],
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -780,7 +781,7 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
 
 /// A guard whose one producer, on its home, writes to `marker` each run,
 /// due every six hours or once what it watches says something new.
-fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
+pub(crate) fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
     use disk_guard::config::Source;
     use disk_guard::units::Span;
     let mut config = home.config("0%", "0%");
@@ -792,23 +793,32 @@ fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
             every: Some(Span(std::time::Duration::from_hours(6))),
             from: None,
             watch,
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
     config
 }
 
-/// A guard whose one producer, on `folder`, ran at its first step and
-/// whose watched stamp has said something new since, with the tick an
-/// hour and more on at which it's due again.
-fn producer_heard(home: &Home, folder: &Path) -> (Guard, Tick) {
+/// The configuration of `producer_heard`'s guard: one producer, on
+/// `folder`, that watches the home's stamp.
+pub(crate) fn heard_config(home: &Home, folder: &Path) -> Config {
     use disk_guard::config::Source;
     let stamp = home.root.join("stamp");
-    fs::write(&stamp, "").unwrap();
-    let mut config = six_hourly(home, &home.root.join("ran"), vec![stamp.clone()]);
+    let mut config = six_hourly(home, &home.root.join("ran"), vec![stamp]);
     if let Some(Source::Producer { path, .. }) = config.sources.get_mut("gc") {
         folder.clone_into(path);
     }
+    config
+}
+
+/// A guard whose one producer, on `folder`, ran at its first step and
+/// whose watched stamp has said something new since, with the tick an
+/// hour and more on at which it's due again.
+pub(crate) fn producer_heard(home: &Home, folder: &Path) -> (Guard, Tick) {
+    let stamp = home.root.join("stamp");
+    fs::write(&stamp, "").unwrap();
+    let config = heard_config(home, folder);
     let start = wall().floor();
     let at = |seconds: f64| Tick {
         wall: start + seconds,
@@ -873,6 +883,12 @@ fn a_producers_survey_that_offers_nothing_journals_its_walk() {
         start.is_some() && walk == start,
         "the walk wasn't stamped with its start's step: {start:?} and {walk:?}"
     );
+    // What the walk is journalled for: how long it took, and its read.
+    let walk = &journal[walked.unwrap()];
+    assert!(
+        walk["seconds"].as_f64() >= Some(0.0) && walk["read"].is_u64(),
+        "the walk didn't say its seconds and what it read from disk: {walk}"
+    );
     assert!(
         home.status()["passing"].is_null(),
         "a producers' survey that offered nothing left its telling: {}",
@@ -925,24 +941,32 @@ fn a_pass_cut_short_in_its_survey_says_it_began_and_nothing_more() {
 }
 
 /// The ways a producer's survey offers it nothing: its folder a file, or
-/// gone, which names no disk to tell a start on.
-const UNOFFERED: [&str; 2] = ["no folder", "gone"];
+/// gone, which names no disk to tell a start on. Each with the reason
+/// the guard keeps for it.
+const UNOFFERED: [(&str, &str); 2] = [
+    ("no folder", "its path not a folder"),
+    ("gone", "its folder gone"),
+];
 
 /// A producer its survey offered nothing keeps what it heard, so it runs
 /// on it once its folder is back, an hour on at most, but isn't heard
 /// again until an hour on, as after a run, and each hour it stays away
 /// rests it an hour more: spending its news, as a run would, lost that
 /// run, and hearing it each minute surveyed for nothing each minute the
-/// folder stayed away.
+/// folder stayed away. Why is kept beside the rest, as its survey found
+/// it, and follows what becomes of the folder: the log said it once, so
+/// a folder gone and then a file went on reading as gone.
 #[test]
 fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
-    for way in UNOFFERED {
+    for (turn, (way, why)) in UNOFFERED.into_iter().enumerate() {
+        let (_, later) = UNOFFERED[1 - turn];
         let home = Home::new();
         fs::create_dir_all(home.root.join("scratch")).unwrap();
         let cache = home.root.join("cache");
         fs::create_dir_all(&cache).unwrap();
         let (mut guard, due) = producer_heard(&home, &cache);
         let said = home.memory()["said"]["gc"].clone();
+        let before = home.journal().len();
         fs::remove_dir_all(&cache).unwrap();
         if way == "no folder" {
             fs::write(&cache, "not a folder").unwrap();
@@ -958,28 +982,62 @@ fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
         };
         guard.step(&due, &CALM).unwrap();
         guard.step(&at(61.0), &CALM).unwrap();
+        // A guard started within the hour keeps the rest it finds.
+        drop(guard);
+        let mut guard = home.guard(heard_config(&home, &cache));
+        guard.step(&at(122.0), &CALM).unwrap();
         let memory = home.memory();
         assert_eq!(
             (
                 runs(),
                 &memory["said"]["gc"],
-                memory["unrun"]["gc"].as_f64()
+                memory["unrun"]["gc"].as_f64(),
+                memory["unrun_why"]["gc"].as_str()
             ),
-            (1, &said, Some(due.wall)),
-            "a producer whose folder was {way} ran, spent its news or wasn't rested: {memory}"
+            (1, &said, Some(due.wall), Some(why)),
+            "a producer whose folder was {way} ran, spent its news, wasn't rested once \
+             from its survey or didn't keep why: {memory}"
         );
-        // Still away an hour on, it's rested an hour more from then.
+        // A folder gone names no disk to tell a start on, so nothing of
+        // its survey is journalled, where a file's says it was walked.
+        let journal = home.journal().split_off(before);
+        let told = |event: &str, key: &str| {
+            let lines = journal.iter().filter(|line| line["event"] == event);
+            lines.filter(|line| line[key] == "producers").count()
+        };
+        let once = usize::from(way == "no folder");
+        assert_eq!(
+            (
+                told("start", "why"),
+                told("walk", "step"),
+                told("pass", "why")
+            ),
+            (once, once, 0),
+            "a producer whose folder was {way} journalled other than its one survey: \
+             {journal:?}"
+        );
+        // Still away an hour on, and away the other way, it's rested an
+        // hour more from then, for the reason that holds now.
+        if way == "no folder" {
+            fs::remove_file(&cache).unwrap();
+        } else {
+            fs::write(&cache, "not a folder").unwrap();
+        }
         guard.step(&at(3600.0), &CALM).unwrap();
         guard.step(&at(3661.0), &CALM).unwrap();
         let memory = home.memory();
         assert_eq!(
-            (runs(), memory["unrun"]["gc"].as_f64()),
-            (1, Some(due.wall + 3600.0)),
-            "a producer whose folder was {way} an hour on ran, or wasn't rested an hour \
-             more from then: {memory}"
+            (
+                runs(),
+                memory["unrun"]["gc"].as_f64(),
+                memory["unrun_why"]["gc"].as_str()
+            ),
+            (1, Some(due.wall + 3600.0), Some(later)),
+            "a producer whose folder was {way} an hour on ran, wasn't rested an hour more \
+             from then, or kept a reason that no longer held: {memory}"
         );
         // Back within that hour, it waits the hour out.
-        if way == "no folder" {
+        if way == "gone" {
             fs::remove_file(&cache).unwrap();
         }
         fs::create_dir_all(&cache).unwrap();
@@ -988,21 +1046,24 @@ fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
         guard.step(&at(7200.0), &CALM).unwrap();
         let memory = home.memory();
         assert_eq!(
-            (runs(), &memory["unrun"]["gc"]),
-            (2, &serde_json::Value::Null),
+            (runs(), &memory["unrun"]["gc"], &memory["unrun_why"]["gc"]),
+            (2, &serde_json::Value::Null, &serde_json::Value::Null),
             "a producer whose folder was {way} and came back didn't run on what it heard \
              an hour on, or stayed rested: {memory}"
         );
     }
 }
 
-/// A producer run only from a filling band, whose news a healthy disk's
-/// producers' pass is offered but can't take, keeps what it heard and is
-/// heard again only an hour on, as one offered nothing is: only a run
-/// spends news, so the look a minute on surveyed it again, with a start
-/// and a pass in the journal each minute until the disk filled.
+/// A producer run only from a filling band has no window a producers'
+/// pass could take it in, planned as healthy upkeep as it is, so its
+/// news sets none off: heard, it was surveyed with a start and a pass
+/// that judged nothing, each minute at first and then each hour, until
+/// the disk filled. What it heard is kept for the whole survey of a
+/// filling disk, which reads its news for itself and runs it, with no
+/// producers' pass in the same step before it: that one rested it, and
+/// said it would be heard an hour on, seconds before it ran.
 #[test]
-fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
+fn a_producer_no_producers_pass_can_take_is_left_to_its_band() {
     use disk_guard::config::Source;
     use disk_guard::units::Span;
     let home = Home::new();
@@ -1015,6 +1076,7 @@ fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
         every: None,
         from: Some(Band::Filling),
         watch: vec![stamp.clone()],
+        leaves_files: false,
         timeout: Span(std::time::Duration::from_secs(10)),
     };
     let with_gc = |mut config: Config| {
@@ -1043,59 +1105,41 @@ fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
     let before = home.journal().len();
     fs::write(&stamp, "a version").unwrap();
     let mut guard = home.guard(with_gc(home.config("0%", "0%")));
+    // Its starts and its pass lines, since one that judges nothing still
+    // journals both.
     let produced = || {
         let journal = home.journal().split_off(before);
-        let starts = journal.iter().filter(|line| line["event"] == "start");
-        starts.filter(|line| line["why"] == "producers").count()
+        let lines = journal.iter().filter(|line| line["why"] == "producers");
+        lines.count()
     };
-    guard.step(&at(3700.0), &CALM).unwrap();
-    guard.step(&at(3761.0), &CALM).unwrap();
+    // The second step and the one an hour on are those that surveyed it
+    // again.
+    for seconds in [3700.0, 3761.0, 7360.0] {
+        guard.step(&at(seconds), &CALM).unwrap();
+    }
     let memory = home.memory();
     assert_eq!(
         (
             runs(),
             produced(),
             &memory["said"]["gc"],
-            memory["unrun"]["gc"].as_f64()
+            &memory["unrun"]["gc"]
         ),
-        (1, 1, &said, Some(start + 3700.0)),
-        "a producer its pass couldn't take ran, was surveyed again a minute on, spent its \
-         news or wasn't rested: {memory}"
+        (1, 0, &said, &serde_json::Value::Null),
+        "a producer no producers' pass can take ran on a healthy disk, was surveyed for \
+         one, spent its news or was rested: {memory}"
     );
-    // A guard started within the hour keeps the rest it finds.
-    drop(guard);
-    let mut guard = home.guard(with_gc(home.config("0%", "0%")));
-    guard.step(&at(3822.0), &CALM).unwrap();
-    assert_eq!(
-        (runs(), produced()),
-        (1, 1),
-        "a guard started within the hour surveyed a rested producer again"
-    );
-    // Rested to the second before the hour is up, then heard again, and
-    // rested again.
-    guard.step(&at(7299.0), &CALM).unwrap();
-    assert_eq!(
-        produced(),
-        1,
-        "a rested producer was heard before the hour was up"
-    );
-    guard.step(&at(7360.0), &CALM).unwrap();
-    let memory = home.memory();
-    assert_eq!(
-        (runs(), produced(), memory["unrun"]["gc"].as_f64()),
-        (1, 2, Some(start + 7360.0)),
-        "a producer its pass couldn't take wasn't heard again an hour on: {memory}"
-    );
-    // A run by a whole survey's pass ends the rest, so the owners' look
-    // hears it again an hour after that run rather than after the rest.
+    // With its news fresh and no rest standing, the step that fills the
+    // disk runs it once, by its whole survey's pass alone.
     drop(guard);
     let mut guard = nearly_full();
     guard.step(&at(7400.0), &CALM).unwrap();
     let memory = home.memory();
     assert_eq!(
-        (runs(), &memory["unrun"]["gc"]),
-        (2, &serde_json::Value::Null),
-        "a nearly full disk's pass didn't run a rested producer, or left it rested: {memory}"
+        (runs(), produced(), &memory["unrun"]["gc"]),
+        (2, 0, &serde_json::Value::Null),
+        "a nearly full disk's pass didn't run it on what it heard, or a producers' pass \
+         came first and rested it: {memory}"
     );
 }
 
@@ -1129,7 +1173,7 @@ fn a_producer_a_cut_pass_left_untried_is_heard_again_a_minute_on() {
             .iter()
             .find(|line| line["event"] == "pass" && line["why"] == "producers");
         assert!(
-            runs() == 1 && pass.is_some_and(|pass| pass["end"] != "exhausted"),
+            runs() == 1 && pass.is_some_and(|pass| pass["end"] == "stopped"),
             "the producers' pass ran it or wasn't cut: {journal:?}"
         );
         let next = Tick {
@@ -1382,6 +1426,7 @@ fn producer_policy(filling: &str, nearly_full: f64) -> String {
             every: Some(Span(std::time::Duration::from_secs(60))),
             from: Some(Band::NearlyFull),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -1819,7 +1864,7 @@ fn filling(home: &Home) -> Config {
 }
 
 /// A config whose disk reads nearly full.
-fn nearly_full(home: &Home) -> Config {
+pub(crate) fn nearly_full(home: &Home) -> Config {
     let mut config = home.config("100%", "100%");
     config.bands.nearly_full = Size::Percent(100.0);
     config
@@ -3011,6 +3056,7 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
             every: None,
             from: Some(Band::Filling),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -3082,6 +3128,7 @@ fn a_status_the_disk_cant_hold_stops_no_pass() {
             every: None,
             from: Some(Band::Filling),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );

@@ -196,6 +196,15 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
             crate::watch::broken::blamed(hold)
         );
     }
+    // Unread is neither held nor not: said, so a card with no hold on it
+    // isn't read as main free to switch.
+    if let Some(why) = &s.net_unread {
+        let _ = writeln!(
+            out,
+            "  whether it holds switches is unknown: its holds couldn't be read ({}).",
+            one_line(why)
+        );
+    }
     if s.watched {
         let watcher = if s.watcher_alive { "there" } else { "gone" };
         let card_at = s.last_card.map_or_else(|| "none".to_owned(), clock);
@@ -362,6 +371,20 @@ mod tests {
         assert!(
             !calm.contains("holds switches"),
             "a net holding nothing was said to hold switches:\n{calm}"
+        );
+        // Holds that couldn't be read are said so, with why, on one line.
+        let unread = Snapshot {
+            now: 100_000,
+            net_unread: Some("Permission denied\n(os error 13)".into()),
+            ..Snapshot::default()
+        };
+        let text = card(&unread, |t| format!("t{t}"));
+        assert!(
+            text.contains(
+                "\n  whether it holds switches is unknown: its holds couldn't be read \
+                 (Permission denied (os error 13)).\n"
+            ),
+            "holds that couldn't be read left the card saying nothing of them:\n{text}"
         );
     }
 
