@@ -22837,6 +22837,51 @@ mod tests {
         );
     }
 
+    // Each that waited says how its wait ended, so one found kept as
+    // another's since is said as it is judged again, though a line of
+    // one said as it came was said just before it.
+    #[tokio::test]
+    async fn one_that_waited_and_is_kept_as_anothers_since_is_said_though_one_was_lately() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (echoed, waits) = (recent(0, "HBZALA", 1), recent(0, "SAK9FZ", 2));
+        let after = recent(0, "SAK9FZ", 3);
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, from),
+            path: Vec::new(),
+        };
+        skiff.send_here(&echoed, said_on_worker(body(&echoed, "HBZALA"), "osprey"));
+        says(&mut far_writing, &opening("tern")).await;
+        let first = [message(&echoed, "HBZALA"), message(&waits, "SAK9FZ")];
+        says(&mut far_writing, &first).await;
+        said_holding(&format!("said {waits} as SAK9FZ")).await;
+        // As it waits, skiff comes to hold it as osprey's word.
+        skiff.send_here(&waits, said_on_worker(body(&waits, "SAK9FZ"), "osprey"));
+        let then = [present("sak9fz"), message(&after, "SAK9FZ")];
+        says(&mut far_writing, &then).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said();
+        let named = |id: &String| {
+            let lines = said.iter().filter(|line| line.contains(refused));
+            lines.filter(|line| line.contains(id.as_str())).count()
+        };
+        assert_eq!(
+            (named(&echoed), named(&waits)),
+            (1, 1),
+            "the one that waited is said beside the one said as it came: {said:?}"
+        );
+    }
+
     // Two rooms linked to each other and to home: a room's word comes
     // to its sibling twice, passed on by home, which the sibling keeps
     // marked as heard from home, and said by the room itself over the
