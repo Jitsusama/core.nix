@@ -1648,6 +1648,7 @@ async fn run_paced(
         handed_on,
         starters,
         answering,
+        marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         asks: HashMap::new(),
         runs,
         runless,
@@ -3771,6 +3772,9 @@ struct End<S: Store> {
     starters: started::Starters,
     /// Where the answers to starts asked of this machine go, to be sent.
     answering: mpsc::UnboundedSender<(u64, Reply)>,
+    /// The turns of the arrivals whose marks this end makes at once
+    /// ([`MARKS_AT_ONCE`]).
+    marks: Arc<tokio::sync::Semaphore>,
     /// Starts asked of the other machine and not yet answered.
     asks: HashMap<u64, oneshot::Sender<Reply>>,
     /// The runs and lends this end carries, either way.
@@ -4454,8 +4458,16 @@ impl Handover {
     }
 }
 
+/// How many arrivals of the other end's a link's end makes the
+/// marks of at once ([`End::hand_on_marked`]). Each may hold a thread
+/// that blocks for as long as a person's word waits on this machine's
+/// gifts, and a room carries its sessions one after another, so a
+/// fifth waiting is a room repeating itself while the gifts are
+/// stuck: it is refused, to be carried again.
+const MARKS_AT_ONCE: usize = 4;
+
 /// What hands a start the other end asked to this machine's node,
-/// as its link stood when it was let ([`Connection::handing`]).
+/// as its link stood when it was let ([`End::handing`]).
 struct Handing {
     /// This machine's node's socket, where this link hands it starts.
     node: Option<PathBuf>,
@@ -4482,7 +4494,7 @@ impl Handing {
         };
         let reply = starts::answer(node, self.named, start, self.said).await;
         // Only this end's own refusal says that nothing started
-        // ([`Connection::answer_arrival`]): whatever its node answers
+        // ([`End::answer_arrival`]): whatever its node answers
         // of a start handed on, the start may have begun. So
         // for every end and every start, whatever its hello
         // said: the one word a node could change is one that
@@ -4496,6 +4508,21 @@ impl Handing {
         });
         // A link that dropped meanwhile has nobody to answer.
         let _ = self.answering.send((ask, reply));
+    }
+
+    /// Answers `ask` that its arrival is refused for a mark this end
+    /// didn't make, and why, in words that open as `opens`, and says
+    /// so on the log.
+    fn refuse_unmarked(&self, ask: u64, opens: &str, error: &str) {
+        let (here, room) = &self.named;
+        let why = format!(
+            "its quest's handover can't be marked here as taken from {room} for a carry: \
+             {error}"
+        );
+        said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
+        let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+        // A link that dropped meanwhile has nobody to answer.
+        let _ = self.answering.send((ask, refused));
     }
 }
 
@@ -8550,38 +8577,42 @@ impl<S: Store> End<S> {
     /// gifts, which may be another's for as long as a person's word
     /// waits on them, and an end a node dials answers where that
     /// node serves every link and client. A mark that can't be made
-    /// refuses the arrival as one this end never handed on. The log
+    /// refuses the arrival as one this end never handed on, and so
+    /// is one asked while as many of the other end's as this end
+    /// marks at once wait for theirs ([`MARKS_AT_ONCE`]). The log
     /// says which it was once the mark is made or refused, as
     /// `arrival` names it.
     fn hand_on_marked(&self, ask: u64, start: Start, arrival: String, marking: Marking) {
-        let (room, here) = (self.other.clone(), self.here.clone());
         let opens = if self.said.seats {
             crate::wire::NOTHING_STARTED
         } else {
             ""
         };
         let handing = self.handing();
+        let Ok(turn) = Arc::clone(&self.marks).try_acquire_owned() else {
+            let waiting = format!(
+                "{MARKS_AT_ONCE} arrivals {} asked already wait for their marks here, as many \
+                 as this end makes at once: carry it again once one has ended",
+                self.other
+            );
+            return handing.refuse_unmarked(ask, opens, &waiting);
+        };
         tokio::spawn(async move {
             let marked = tokio::task::spawn_blocking(move || marking.make()).await;
+            // Its turn is another arrival's once its mark is made or
+            // refused: handing the start on blocks no thread.
+            drop(turn);
             let marked = match marked {
                 Ok(marked) => marked.map_err(|error| error.to_string()),
                 Err(stopped) => Err(format!("the marking stopped: {stopped}")),
             };
             match marked {
                 Ok(()) => {
+                    let room = &handing.named.1;
                     said!("carry: let {room}, a sibling room, ask {arrival}");
                     handing.hand(ask, start).await;
                 }
-                Err(error) => {
-                    let why = format!(
-                        "its quest's handover can't be marked here as taken from {room} for a \
-                         carry: {error}"
-                    );
-                    said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
-                    let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
-                    // A link that dropped meanwhile has nobody to answer.
-                    let _ = handing.answering.send((ask, refused));
-                }
+                Err(error) => handing.refuse_unmarked(ask, opens, &error),
             }
         });
     }

@@ -467,7 +467,7 @@ impl Places {
         id: &str,
         judged: Option<jiff::Timestamp>,
     ) -> io::Result<()> {
-        self.take_as_judged(from, id, judged, false)
+        self.marking(from, id, judged, false).make()
     }
 
     /// Marks quest `id`'s handover as taken from `from` as
@@ -491,7 +491,7 @@ impl Places {
         id: &str,
         judged: Option<jiff::Timestamp>,
     ) -> io::Result<()> {
-        self.take_as_judged(from, id, judged, true)
+        self.marking(from, id, judged, true).make()
     }
 
     /// Marks quest `id`'s handover as taken from `from` for one
@@ -2177,14 +2177,6 @@ impl Drop for Gifts {
     fn drop(&mut self) {
         // One that can't be let go by name goes as the handle closes.
         let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
-    }
-}
-
-impl std::ops::Deref for Gifts {
-    type Target = fs::File;
-
-    fn deref(&self) -> &fs::File {
-        &self.0
     }
 }
 
