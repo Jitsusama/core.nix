@@ -1102,6 +1102,12 @@ ShellRoot {
                 JSON.stringify([row.key, row.name]));
             expect("saying what landed where its note was", row.note === "landed: the dock",
                 row.note);
+            // Now asks at every opening: with nothing told since, it's the
+            // row it was, and none is made.
+            const madeBy = theQuests.tally.rows;
+            expect("asked again with nothing told since, it's the row it was, none made",
+                theQuests.moved()[0] === row && theQuests.tally.rows === madeBy,
+                `${theQuests.tally.rows - madeBy} rows: ${theQuests.tally.lately.join(", ")}`);
             // What What Moved's drawer counts, as the daemon served it: the
             // two asks that moved since the start, one of them landed.
             expect("its asks counted as the daemon served them",

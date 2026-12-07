@@ -451,7 +451,8 @@ QtObject {
         };
         const nine = "one two three four five six seven eight nine".split(" ");
         const unlike = [];
-        for (let slack = 0; slack <= joints.length * 10 + 10; slack += 5) {
+        const widest = Math.max(joints.length, nine.join(" \u00b7 ").length) * 10;
+        for (let slack = 0; slack <= widest + 10; slack += 5) {
             if (Reading.wordsFromEnd(joints, slack, tenEach) !== everyCut(slack, ""))
                 unlike.push(`a note in ${slack}: ${Reading.wordsFromEnd(joints, slack, tenEach)}`);
             if (Reading.wholeWords(joints, slack, tenEach) !== everyCut(slack, "\u2026"))
