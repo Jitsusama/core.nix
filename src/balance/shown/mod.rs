@@ -331,15 +331,30 @@ fn packs(pack: &Pack) -> Option<String> {
     Some(said)
 }
 
-/// A machine's name as a sentence says it: its own word where it
-/// could be a machine's, and otherwise quoted, so a name holding the
-/// sentence's own marks never reads as the sentence's words.
+/// The most characters said of a name that couldn't be a machine's:
+/// as many as a machine's own may have bytes.
+const MOST_NAMED: usize = 64;
+
+/// A machine's name as the pack's sentence says it: its own word
+/// where it could be a machine's and holds a letter or a digit, so it
+/// can't pass for the sentence's own marks; and otherwise quoted,
+/// with every quote and backslash in it escaped, so it never closes
+/// its own quotes, and cut to [`MOST_NAMED`] characters, saying so.
+/// It is judged as it was said, before it is cleaned: one that only
+/// cleans to a machine's name isn't that machine's.
 fn named(machine: &str) -> String {
-    if names_a_machine(machine) {
-        machine.to_owned()
-    } else {
-        format!("{:?}", unmarked(machine))
+    let worded = machine.bytes().any(|byte| byte.is_ascii_alphanumeric());
+    if worded && names_a_machine(machine) {
+        return machine.to_owned();
     }
+    let cleaned = unmarked(machine);
+    let said: String = cleaned.chars().take(MOST_NAMED).collect();
+    let cut = if said.len() < cleaned.len() {
+        " (cut short)"
+    } else {
+        ""
+    };
+    format!("{said:?}{cut}")
 }
 
 /// The figures a verdict stands on, as they follow it: the cores
@@ -393,15 +408,23 @@ fn short_of(pack: &Pack, their: &str) -> Option<String> {
 /// counted on too few, with the fewest anything is held on; counted
 /// on enough yet spared, which only one fewer is, by another reading
 /// that wanted one more or kept the machine to go; or not yet, on a
-/// watch that hasn't taken the readings it holds one fewer on.
+/// watch that hasn't taken, since its count began, the readings it
+/// holds one fewer on. A watch counts the reading in hand, so it
+/// counts none only of one whose time it couldn't tell, where its
+/// count begins again, which is said rather than a count of none.
 fn watched(held: &VerdictHeld) -> String {
     let readings = held.readings;
+    if readings == 0 {
+        return "; not held: the watch couldn't tell when this was read, \
+                so it counts none and its count begins again"
+            .to_owned();
+    }
     let counts = format!("the watch counts {readings} of its last readings saying the same");
     match (held.verdict, held.taken) {
         (Some(_), _) => format!("; held: {counts}"),
         (None, Some(taken)) => format!(
-            "; not held yet: the watch has taken {taken} of the {WINDOW} readings \
-             it holds one fewer on"
+            "; not held yet: {counts}, and has taken {taken} of the {WINDOW} \
+             it holds one fewer on since its count began"
         ),
         (None, None) if readings >= HELD_FROM => format!(
             "; not held, though {counts}: another of them wanted one more \
