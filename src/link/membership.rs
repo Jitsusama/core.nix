@@ -6,6 +6,10 @@
 //! so membership checks only what each end says of itself. When links run
 //! over keys of their own, membership is where a realm's enrolled keys are
 //! checked, behind the same trait.
+//!
+//! Long because its tests, a third of it, try each wrap of a
+//! membership apart: one held off, one a key proved, and one whose
+//! key was pinned from a way.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -531,6 +535,10 @@ impl<M: Membership> Membership for Proven<M> {
 
     fn proves(&self) -> bool {
         true
+    }
+
+    fn pinned(&self) -> Pinned {
+        self.by.pinned()
     }
 
     fn withdrawn(&self) -> Option<String> {

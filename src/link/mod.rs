@@ -1552,6 +1552,7 @@ async fn run_paced(
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     let other = taken(other, starting.as_ref());
+    let (other, from_a_way) = over_a_way(other, membership);
 
     // Whether the other end's name is more than its hello's word: a
     // key its link came in by proved it, or this node's dial pins the
@@ -1651,6 +1652,7 @@ async fn run_paced(
         }
     });
     let (exchange, other, against) = weighed(exchange, other, &membership.hello().machine);
+    let against = against || from_a_way;
     if membership.pinned() == membership::Pinned::FromAWay {
         // Said as the link opens, so which links are asked nothing
         // is read from the log and not found at the first ask.
@@ -3664,6 +3666,40 @@ fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
         releases: false,
         ..other
     }
+}
+
+/// The other end's hello as taken over a link `membership` let in by
+/// a key pinned from a way passed on to this machine
+/// ([`membership::Pinned::FromAWay`]), and whether its word was set
+/// aside. Such a key is the word of whichever machine passed the way
+/// on, under whatever name that machine chose, the maker's among
+/// them, and a room beside this one may be the first to say a way
+/// under that name. So its `releases` reads as unsaid to all that
+/// reads the hello after, as one said over a link this node dialled
+/// does ([`taken`]) and whatever this machine's record names: it is
+/// kept as no maker where none is kept, and where the record names
+/// it its told carries, its word of who was given a quest and the
+/// ways it passes on are kept as any machine's that made nobody
+/// here. It tells as the end that made a machine does all the same,
+/// so what was kept of it is let go as the link opens
+/// ([`Arrivals::Unsaid`]). The log says so.
+fn over_a_way(other: Hello, membership: &impl Membership) -> (Hello, bool) {
+    if !(membership.pinned() == membership::Pinned::FromAWay && other.releases) {
+        return (other, false);
+    }
+    said!(
+        "{} says its way in releases this machine, over a link let in by a key pinned to \
+         that name from a way passed on to {}, which is the word of whichever machine passed \
+         it on: that word is taken as unsaid, so it made nobody here, is weighed by what it \
+         declares and is told of no handover",
+        other.machine,
+        membership.hello().machine
+    );
+    let other = Hello {
+        releases: false,
+        ..other
+    };
+    (other, true)
 }
 
 /// The other end's hello as this end weighs it against the record of
@@ -7217,9 +7253,13 @@ impl<S: Store> End<S> {
     /// link opens, the first end a key proved to say it made this
     /// machine is kept, a room beside this one as readily as its
     /// maker, which writing the record as the machine is made
-    /// closes.
+    /// closes. A key a way pinned vouches for none either
+    /// ([`membership::FromAWay`]): the record names a machine, and
+    /// such a key under that name is the word of whichever machine
+    /// passed the way on, where the maker's own a hand pinned.
     fn vouches_for_its_maker(&self) -> bool {
         self.proven
+            && self.pinned == membership::Pinned::ByAHand
             && self.exchange.as_ref().is_some_and(|exchange| {
                 let made = exchange.places().maker().ok().flatten();
                 made.is_some_and(|made| made == self.other)
@@ -9941,8 +9981,7 @@ impl<S: Store> End<S> {
             }
         };
         let asked = format!("carry {quest} to {to}");
-        let made = places.maker().ok().flatten();
-        let vouched = made.is_some_and(|made| made == self.other);
+        let vouched = self.vouches_for_its_maker();
         let outcome = if vouched {
             ", for the person, said proven to its node as asked by the machine that made it"
         } else {

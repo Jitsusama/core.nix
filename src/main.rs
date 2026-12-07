@@ -157,10 +157,11 @@ enum Action {
     /// and kept in `refused-keys.jsonl` in mycelium's folder.
     ///
     /// A line written from a way another machine passed on, rather
-    /// than by a hand, says so by setting `MYCELIUM_FROM_A_WAY` to any
-    /// word in what it runs: its link is asked nothing of how that
-    /// machine's take went, since the key is pinned by the word of
-    /// whichever machine passed the way on.
+    /// than by a hand, says so by setting `MYCELIUM_FROM_A_WAY` in
+    /// what it runs, to any word or to none: its link is asked
+    /// nothing of how that machine's take went, and that machine is
+    /// never taken as the one that made this, since the key is
+    /// pinned by the word of whichever machine passed the way on.
     #[command(after_help = "Example:\n  mycelium ssh --acts")]
     Ssh {
         #[command(flatten)]
@@ -5095,8 +5096,9 @@ fn run_link(
 }
 
 /// What a line of the file of keys that lets a link in sets, to any
-/// word, where it was written from a way passed on to this machine
-/// rather than by a hand ([`Keyed::FromAWay`]). A variable rather
+/// word or to none, where it was written from a way passed on to
+/// this machine rather than by a hand ([`Keyed::FromAWay`]). A
+/// variable rather
 /// than a flag, so a build from before it reads past it and links as
 /// it did, whichever of the two is newer.
 const FROM_A_WAY: &str = "MYCELIUM_FROM_A_WAY";
@@ -5114,12 +5116,12 @@ enum Keyed {
 
 impl Keyed {
     /// A key pinned to `far`, by a way where its line `says` so in
-    /// any word at all, so one that says it otherwise than it should
-    /// is no hand's.
+    /// any word at all or in none, so one that says it otherwise
+    /// than it should is no hand's: a hand's line doesn't say it.
     fn pinned(far: String, says: Option<&std::ffi::OsStr>) -> Self {
         match says {
-            Some(word) if !word.is_empty() => Self::FromAWay(far),
-            _ => Self::ByAHand(far),
+            Some(_) => Self::FromAWay(far),
+            None => Self::ByAHand(far),
         }
     }
 }

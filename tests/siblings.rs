@@ -391,8 +391,8 @@ fn a_room_says_which_machines_tell_it_their_sessions_themselves() {
 // the line that lets a way's key in says so of itself, by a variable
 // an older build reads past, and the end beside the node says as it
 // opens that it asks nothing over that link. Any word in the variable
-// marks it, so a line that says it another way fails closed; only
-// none, or an empty one, is a hand's pin.
+// marks it, and none at all, so a line that says it another way
+// fails closed; only a line that doesn't say it is a hand's pin.
 //
 // The ask itself isn't tried with the program: a node hands its asks
 // to no link a session's harness runs above, as one runs above every
@@ -412,7 +412,6 @@ fn a_link_let_in_by_a_key_a_way_pinned_says_it_asks_nothing_of_how_a_take_went()
         ("egret", Some("false"), true),
         ("plover", Some("no"), true),
         ("dunlin", Some(" "), true),
-        ("skiff", Some(""), false),
     ] {
         let told: Vec<(&str, &str)> = word
             .map(|word| ("MYCELIUM_FROM_A_WAY", word))

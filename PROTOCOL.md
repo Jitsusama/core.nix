@@ -1817,8 +1817,9 @@ The lines are:
    proven, or, for a start a room takes of a sibling room, once this
    node's own dial of a line of its SSH file reached it (below), left
    out otherwise. `made` is true, and left out otherwise, only where
-   a key proved the link and this machine's record of the machine
-   that made it (`made-by`, A Shared Quest) names `from`: what that
+   a key a hand pinned proved the link and this machine's record of
+   the machine that made it (`made-by`, A Shared Quest) names
+   `from`: what that
    machine relays, its node has judged, counted and booked, its
    person's and its agents' alike, and by this word a node may tell
    it from any other machine's relay, a room beside it's among them.
@@ -2809,8 +2810,9 @@ The lines are:
     asking end that its mycelium is too old to be asked to stay on
     the build it runs, and nothing crosses. The other end hands it
     to its own node's socket only where its membership proved which
-    machine asked, as a pinned link key does, and its record of the
-    machine that made it names that machine, by the record and the
+    machine asked, as a link key a hand pinned does, and its record
+    of the machine that made it names that machine, by the record
+    and the
     test a start it relays is said `made` by (frame 8). So a room is
     braked by its maker alone: a room beside it, whose key proves it
     as well, is refused, and so is any end over a link no key
@@ -2891,15 +2893,26 @@ Three seams shape a link:
   through this one, for the machine that made this one alone ([A Held
   Session](#a-held-session)). A line written from a way another
   machine passed on, rather than by a hand, sets
-  `MYCELIUM_FROM_A_WAY` to any word in what it runs, as `env
-  MYCELIUM_FROM_A_WAY=1 mycelium --realm REALM ssh --from NAME`
+  `MYCELIUM_FROM_A_WAY` in what it runs, to any word or to none, as
+  `env MYCELIUM_FROM_A_WAY=1 mycelium --realm REALM ssh --from NAME`
   does: the key is then pinned by that machine's word, and its link
   is asked nothing of how NAME's take went (`Stood`, below), which
-  its end says in its log as it opens: `NAME's link here came in by a
+  its end says on its error output as it opens, so the node that
+  dialled reads it in its own log: `NAME's link here came in by a
   key pinned to that name from a way passed on to HERE, which is the
   word of whichever machine passed it on: NAME is asked nothing of
-  how its take went over it`. A build from before the variable reads
-  past it. That link
+  how its take went over it`. Nor is NAME taken over it as the
+  machine that made this one, whatever this machine's record names:
+  the maker's own key a hand pinned. So its hello's `releases` is
+  taken as unsaid ([A Shared Quest](#a-shared-quest)), no start or
+  run asked over it is said `made`, no carry `proven`, and a brake
+  is refused, `HERE
+  lays and lifts its mark only at the word of the machine that made
+  it, over a key a hand pinned to that machine's name: the key that
+  let NAME's link in was pinned from a way passed on to HERE, which
+  is the word of whichever machine passed it on`. A build from before
+  the variable reads past it, and one that went back to such a build
+  holds none of this. That link
   admits only NAME, since the key proved it, and refuses an end saying
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder.
@@ -5160,7 +5173,17 @@ names the wrong machine is mended: by writing its maker's name there
 with the node stopped, which that link is weighed by when it next
 opens. Over a link the other end dialled that line is the answering
 end's, so it is the dialling machine's log that says it, behind the
-link's name, and it names the machine whose record it is. A record
+link's name, and it names the machine whose record it is. The
+record speaks for an end only over a key a hand pinned: an end let
+in by a key pinned from a way passed on to this machine (A Link)
+is the word of whichever machine passed the way on, so its
+`releases` is taken as unsaid from the link's opening whatever the
+record names, and it is kept as no maker where none is kept. A line
+says so where that one is said: `NAME says its way in releases this
+machine, over a link let in by a key pinned to that name from a way
+passed on to HERE, which is the word of whichever machine passed it
+on: that word is taken as unsaid, so it made nobody here, is
+weighed by what it declares and is told of no handover`. A record
 that names a machine names another than any end whose own name no
 machine is kept by, so it speaks against that end too; where it
 names none, such an end's word stands as where the record can't be
@@ -10089,10 +10112,10 @@ read, one said twice among them. `mycelium sessions` prints it with the
 record, and the networks' `cell` record says it from its session's (The
 Daemon Interface, below). It is no kin of `made-by`, the file in which a
 machine keeps the machine that made it: that name is as good as the way
-in that proved it, and `given`, the ways passed on, the `proven` a
-link says of a carry and the `made` it says of a start or a run rest
-on it, where `made_by` is an asker's word for
-one cell and nothing rests on it.
+in that proved it, which is a key a hand pinned alone, and `given`,
+the ways passed on, the `proven` a link says of a carry and the
+`made` it says of a start or a run rest on it, where `made_by` is
+an asker's word for one cell and nothing rests on it.
 
 A start may carry `zone`, where within the checkout it was asked in its
 work lies, as `home/someone/dotfiles`: a sprout a `prefers_in` rule
