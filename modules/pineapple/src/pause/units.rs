@@ -441,6 +441,12 @@ mod tests {
                 false,
             ),
             ("Failed to freeze unit b@a.scope", false),
+            ("Failed to freeze unit x_a.scope", false),
+            ("Failed to freeze unit b:a.scope", false),
+            ("Failed to freeze unit b.a.scope", false),
+            ("Failed to freeze unit b\\a.scope", false),
+            ("Failed to freeze unit a.scope..", false),
+            ("Failed to freeze unit a.scope::", false),
             ("Failed to freeze unit a.scopes", false),
             ("Failed to freeze unit b.scope", false),
         ] {

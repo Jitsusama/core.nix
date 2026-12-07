@@ -150,6 +150,19 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
     }
 }
 
+/// What a stop that couldn't list `things`, agents' work or their
+/// timers, and `why`, tells of it: that none of them is held, its
+/// record naming none, until a look lists them.
+pub(super) fn unlisted_at_stop(things: &str, why: &str) -> String {
+    let (held, them) = if things == "work" {
+        ("frozen", "it")
+    } else {
+        ("stopped", "them")
+    };
+    let told = couldnt(&format!("list agents' {things}"), why);
+    format!("{told}, so none is {held} until a look lists {them}")
+}
+
 /// What a look holds again of `things`, agents' work or their timers,
 /// that systemd couldn't list and `why`, and how that is told as being
 /// of `what`: those the record `named`, any started since running on;
