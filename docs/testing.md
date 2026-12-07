@@ -94,7 +94,12 @@ them. With `--here` it keeps each head on its own machine instead, for
 one that builds for itself with no builder lent, in one of the four
 turns nix-offload gives its gates there, and keeps nothing on a machine
 that doesn't: on 2026-12-05 the first gate to meet a new main on such a
-machine spent 965 of its 2,142 s evaluating it. A gate whose base no
+machine spent 965 of its 2,142 s evaluating it. Beside a gate on its
+machine a keep evaluates one chunk of each kind at a time, since on
+2026-12-07 one that went eight at once beside two gates took a room to
+its memory limit; it keeps its full pace for a gate that waits for the
+very head it evaluates, and what it began before a gate started goes
+on. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on
@@ -261,9 +266,11 @@ tests apart: one main's moves don't reach builds nothing, and nothing is
 taken in. A head whose pass went stale takes main in and is gated again
 instead, and is told why, where the machine
 doesn't build its own checks (`nix-offload/builds-itself`) or kept no
-pass of its own, where a run `ready` started at the head goes on or
-failed, where `needs` wasn't heard or named a VM test for a head
-behind main, where
+pass of its own, where a gate goes in the tree asked from or a run
+`ready` started at the head goes on or didn't pass, where `needs`
+wasn't heard or named a VM test for a head
+behind main that the merge builds otherwise than the head does or
+that nix didn't answer for, where
 main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
 file among those that left it stale, where the
 change took a path away, which a file main moved may name, or where the
@@ -273,7 +280,12 @@ the crates the change shares with main, isn't built, and the net runs it
 after the merge, as it does for a head whose files main left alone. A
 head that holds main is asked
 for a pass there of each VM test `needs` named, as any head is, and what
-the earlier pass named is built all the same. It
+the earlier pass named is built all the same. So is a head behind main
+where nix gives each such test, at what the head lands as, the very
+derivation it has at the head: nothing main moved reaches it, so its pass
+at the head stands. A VM test main has since made read the change is not
+among those `needs` named there, and the net runs it after the merge, as
+for a head that named none. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and

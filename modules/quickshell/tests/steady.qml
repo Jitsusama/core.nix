@@ -286,18 +286,18 @@ QtObject {
 
         // A source catching up with an opening makes its place, said in
         // its own order, only as Steady.making has it. The launcher's
-        // opening, three keys taken before it, its frame at 1,000.
-        const whole = Steady.drawnAt(Steady.opened(3), 1000);
+        // opening, three keys taken before it, asked for at 980 and its
+        // frame at 1,000; and one nobody asked for, opened at 8,800.
+        const awaited = Steady.opened(3, Steady.unawaited(980, 990));
+        const whole = Steady.drawnAt(awaited, 1000);
+        const undrawn = Steady.opened(3, Steady.unawaited(-1, 8800));
         const soon = { catches: true, now: 1200, keys: 3 };
-        const once = Steady.heardSince(whole, ["agents"]);
-        const stepped = Steady.opened(4, "agents", 2000);
+        const stepped = Steady.opened(4, 2000, "agents", 2000);
         // [what, the opening, the source, what was heard, whether it makes]
         const makings = [
-            ["its first change soon after the frame makes the place", whole, "agents", soon, true],
+            ["a change soon after the frame makes the place", whole, "agents", soon, true],
             ["a source that holds nothing back holds still", whole, "agents",
                 { catches: false, now: 1200, keys: 3 }, false],
-            ["its second change holds still", once, "agents", soon, false],
-            ["but another source's first makes its own", once, "people", soon, true],
             ["a key taken since holds still", whole, "agents",
                 { catches: true, now: 1200, keys: 4 }, false],
             ["a change late holds still", whole, "agents",
@@ -308,10 +308,19 @@ QtObject {
                 { catches: true, now: 9000, keys: 3, within: 60000 }, true],
             ["and none switches it off", whole, "agents",
                 { catches: true, now: 1000, keys: 3, within: 0 }, false],
-            ["before its frame, a change makes", Steady.opened(3), "agents",
+            ["soon after an opening nobody asked for, a change makes", undrawn, "agents",
                 { catches: true, now: 9000, keys: 3 }, true],
-            ["unless it's switched off", Steady.opened(3), "agents",
-                { catches: true, now: 9000, keys: 3, within: 0 }, false],
+            ["a frame that never comes holds it still from when it opened", undrawn, "agents",
+                { catches: true, now: 9301, keys: 3 }, false],
+            ["and the frame's time is the one gone by once it's drawn",
+                Steady.drawnAt(undrawn, 9200), "agents",
+                { catches: true, now: 9301, keys: 3 }, true],
+            ["one whose frame is awaited makes however long it's in coming", awaited, "agents",
+                { catches: true, now: 60000, keys: 3 }, true],
+            ["and holds still on a key all the same", awaited, "agents",
+                { catches: true, now: 60000, keys: 4 }, false],
+            ["and where it's switched off, though it has no time to go by", awaited, "agents",
+                { catches: true, now: 60000, keys: 3, within: 0 }, false],
             ["with nothing opened, none makes", null, "agents", soon, false],
             ["a step into a place makes that place", stepped, "agents",
                 { catches: true, now: 2100, keys: 4 }, true],
@@ -326,8 +335,8 @@ QtObject {
             failures.push("the bound isn't half a second where none is set, or isn't the one set");
         if (Steady.drawnAt(whole, 5000).drawn !== 1000 || Steady.drawnAt(null, 5000) !== null)
             failures.push("a frame drawn already, or no opening, takes no later frame");
-        if (Steady.heardSince(whole, []) !== whole || Steady.heardSince(null, ["agents"]) !== null)
-            failures.push("nothing heard, or no opening, changes no opening");
+        if (awaited.at !== null || undrawn.at !== 8800)
+            failures.push("an opening asked for has a time before its frame, or one unasked none");
         // The place shown is a source's where the last step alone is its
         // own: [what, whose each step is, whether]
         const places = [

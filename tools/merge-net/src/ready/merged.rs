@@ -76,11 +76,11 @@ const WITHIN: &str = "900";
 
 /// How `timeout` ends when it stopped what it ran, and when it had to
 /// kill it ten seconds on.
-const STOPPED: [i32; 2] = [124, 137];
+pub(super) const STOPPED: [i32; 2] = [124, 137];
 
 /// How `timeout` ends when nix never ran: it failed itself, or found
 /// nix and couldn't run it, or found none.
-const UNRUN: [i32; 3] = [125, 126, 127];
+pub(super) const UNRUN: [i32; 3] = [125, 126, 127];
 
 /// The checks built at the merge.
 fn checks() -> Vec<&'static str> {
@@ -141,8 +141,13 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
 /// takes what it runs into a group of its own, so a Ctrl-C at ready's
 /// terminal never reached nix, and the build ran on unseen.
 fn bounded() -> Command {
+    stopped_within(WITHIN)
+}
+
+/// Nix, stopped where it isn't done within `seconds`, as `bounded` is.
+pub(super) fn stopped_within(seconds: &str) -> Command {
     let mut nix = Command::new("timeout");
-    nix.args(["--foreground", "-k", "10", WITHIN, "nix"]);
+    nix.args(["--foreground", "-k", "10", seconds, "nix"]);
     nix
 }
 
@@ -299,7 +304,7 @@ fn way_out(ended: Ended, mains: Option<Ended>, mend: &str, main: &str) -> String
 /// The commit `commit` lands on `main` as in the repository at `repo`:
 /// itself where it holds main, else the commit merging it into main
 /// makes, which is written and named by no ref.
-fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, String> {
+pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, String> {
     // Asked for as a commit the repository holds: a full name git
     // doesn't hold is otherwise given back as it was asked.
     let held = |rev: &str| {
@@ -373,7 +378,7 @@ fn build_args(top: &str, lands: &str, checks: &[&str]) -> Vec<String> {
 }
 
 /// Makes the command that runs nix, before what nix is given.
-type Nix<'a> = &'a dyn Fn() -> Command;
+pub(super) type Nix<'a> = &'a dyn Fn() -> Command;
 
 /// Build `checks` at `lands` with `nix`, giving the last lines of what
 /// it said where it fails. A check the flake at `lands` doesn't have is

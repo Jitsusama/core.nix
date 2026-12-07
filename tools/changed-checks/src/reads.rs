@@ -627,7 +627,7 @@ fn traced(
     let traced = checks::each_at_once(
         &chunks,
         at_once,
-        || !crate::pressure::memory_stalled(),
+        crate::gating::may_evaluate,
         |(number, chunk)| {
             let trace = at.with_extension(format!("trace{number}"));
             let selecting = checks::selecting(chunk)?;

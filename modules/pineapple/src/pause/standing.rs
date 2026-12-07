@@ -10,7 +10,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::system::unanswered;
-use super::{Plan, RETRY_MS, Runs, Unheld, couldnt, names, reach, units, write_paused};
+use super::{Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, names, reach, units, write_paused};
 
 /// What holding agents' work and timers again, while a stop stands,
 /// came to.
@@ -169,6 +169,16 @@ pub(super) struct Asked {
     pub listed: bool,
     /// The realms mycelium says are refused now.
     pub refused: Vec<String>,
+    /// The realms whose list said their starts stood refused already.
+    pub stand: Vec<String>,
+    /// The realms listed open, asked refused and not said to stand
+    /// so, which the stop keeps as its hold may land yet.
+    pub unrefused: Vec<String>,
+    /// The realms listed open and left so with no hold of the stop's
+    /// that may land: never asked, as the record couldn't keep them,
+    /// or asked, refused by their node and listed open after, so
+    /// forgotten.
+    pub open: Vec<String>,
     /// Each thing that couldn't be done, with what it leaves open.
     pub failed: Vec<Unheld>,
 }
@@ -221,7 +231,15 @@ pub(super) fn hold_starts(
     asked.listed = true;
     let kept = names(paused, "starts");
     let mut open = Vec::new();
-    for (realm, listed) in reach::open_starts(plan, runs) {
+    let listed = reach::open_starts(plan, runs);
+    // A realm the list leaves out is one it said stands refused.
+    let unnamed = |realm: &String| !listed.iter().any(|(one, _)| one == realm);
+    let realms = reach::realms(plan).into_iter();
+    asked.stand = realms
+        .map(Option::unwrap_or_default)
+        .filter(unnamed)
+        .collect();
+    for (realm, listed) in listed {
         match &listed {
             Ok(_) => open.push((realm, listed)),
             Err(why) => asked
@@ -245,10 +263,14 @@ pub(super) fn hold_starts(
     if let Err(error) = write_paused(state, &id, paused) {
         let again = "they are listed again in a minute";
         asked.failed.push(unasked(&error, again));
+        asked.open = open.into_iter().map(|(realm, _)| realm).collect();
         return Some(asked);
     }
     let mut unrefused = Vec::new();
     let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
+    let held = |realm: &String| refused.iter().any(|(one, _)| one == realm);
+    let left = unrefused.iter().map(|(realm, _)| realm.clone());
+    (asked.unrefused, asked.open) = left.partition(held);
     asked
         .failed
         .extend(unrefused.into_iter().map(|(realm, why)| {
@@ -260,7 +282,6 @@ pub(super) fn hold_starts(
         }));
     // A realm whose node said it refused nothing is forgotten again, as
     // at the stop, though the stop or a tend cut off had kept it.
-    let held = |realm: &String| refused.iter().any(|(one, _)| one == realm);
     let still: Vec<String> = kept
         .into_iter()
         .filter(|realm| held(realm) || !open.iter().any(|(one, _)| one == realm))
@@ -282,6 +303,69 @@ pub(super) fn hold_starts(
     Some(asked)
 }
 
+/// What a look's asks of agents' starts came to so far, where more
+/// than one stop asks in it.
+#[derive(Default)]
+pub(super) struct Gathered {
+    /// The realms an ask of this look refused, or asked refused and
+    /// wasn't told stand so: its stop's record keeps each to let go.
+    kept: Vec<String>,
+    /// The realms an ask of this look left open with no hold of its
+    /// stop's that may land.
+    open: Vec<String>,
+}
+
+impl Gathered {
+    /// Adds what one stop's ask of agents' starts came to, `asked`, to
+    /// what the look `tended` so far, so that no realm is told as both
+    /// refused and open where several stops ask in one look: starts
+    /// this ask refused or listed as refused already, after an ask of
+    /// them failed, are told as they stand alone, since the failure
+    /// told after would leave the journal's last word that they are
+    /// open, and starts this ask listed open and left so after they
+    /// were refused, as where something let them go in between, are
+    /// told as that alone. A list that didn't answer says nothing of
+    /// how they stand, so it is told beside what came before.
+    ///
+    /// Starts this ask lists as refused that an earlier ask of the
+    /// look keeps, and that aren't told as refused as it is, are told
+    /// as refused again, as a hold refused that a second list shows
+    /// landed is (reach.rs): the look saw them open while a stop
+    /// stood, which no line would say otherwise, and the stop that
+    /// asked keeps them to let go. Starts an earlier ask left open
+    /// with no hold that may land, which no ask of the look keeps,
+    /// stay told as that though this ask lists them refused, as does
+    /// a list of them that didn't answer in between: the look knows of
+    /// no stop whose resume lets that hold go, so it doesn't tell it
+    /// as one refused, and what was told of them ends at the next look
+    /// that lists them refused.
+    pub(super) fn gather(&mut self, tended: &mut Tended, asked: Asked) {
+        let open = |realm: &String| {
+            let each = [&asked.unrefused, &asked.open, &asked.refused];
+            each.iter().any(|some| some.contains(realm))
+        };
+        tended.refused.retain(|realm| !open(realm));
+        let shut = |what: &str| {
+            let kept = |realm: &&String| self.kept.contains(realm) || !self.open.contains(realm);
+            let stand = asked.stand.iter().filter(kept);
+            let mut shut = asked.refused.iter().chain(stand);
+            shut.any(|realm| starts_of(realm) == what)
+        };
+        tended.unheld.retain(|one| !shut(&one.what));
+        for realm in asked.stand {
+            if self.kept.contains(&realm) && !tended.refused.contains(&realm) {
+                tended.refused.push(realm);
+            }
+        }
+        let kept = asked.refused.iter().chain(&asked.unrefused);
+        self.kept.extend(kept.cloned());
+        self.open.extend(asked.open);
+        tended.refused.extend(asked.refused);
+        tended.unheld.extend(asked.failed);
+        tended.asked_starts |= asked.listed;
+    }
+}
+
 /// What a failure to write the stop's record is told as being of.
 const RECORD: &str = "record";
 
@@ -301,6 +385,44 @@ const FROZEN: &str = "work's freeze";
 /// unlike the rest are looked at in every look.
 pub(super) fn each_look(what: &str) -> bool {
     [WORK, WORK_LISTED, TIMERS_LISTED, TIMERS, FROZEN].contains(&what)
+}
+
+/// Each thing whose failing at a look leaves that look saying nothing
+/// of `what` that couldn't be held: work that couldn't be listed leaves
+/// none to freeze, what couldn't be written down is left running, and
+/// starts whose asking couldn't be noted aren't asked.
+pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
+    match what {
+        WORK => &[WORK_LISTED, TIMERS_LISTED],
+        TIMERS => &[TIMERS_LISTED, WORK],
+        FROZEN => &[WORK_LISTED, WORK],
+        RECORD | WORK_LISTED | TIMERS_LISTED => &[],
+        _ => &[RECORD],
+    }
+}
+
+/// What is said once a look that looked at `what` that couldn't be
+/// held finds it held, in words that hold however that came about and
+/// claim no more than the look showed: a unit that wouldn't freeze may
+/// have ended, starts that couldn't be refused may have been refused by
+/// another, and a record written at this look is not each write that
+/// failed made again. None for a thing this doesn't know, which is
+/// neither of those nor a realm's starts as [`starts_of`] names them,
+/// so its end goes unsaid rather than said in words about another.
+pub(super) fn held_again(what: &str) -> Option<String> {
+    let held = match what {
+        WORK => "none of agents' work or timers started since the stop is left unnoted",
+        WORK_LISTED => "agents' work is listed again",
+        TIMERS_LISTED => "agents' timers are listed again",
+        TIMERS => "none of agents' timers is left running",
+        FROZEN => "none of agents' work systemd lists as running is left unfrozen",
+        RECORD => "what a stop notes of agents' starts can be written again",
+        starts if starts == "starts" || starts.starts_with("starts in ") => {
+            return Some(format!("agents' {starts} stand refused"));
+        }
+        _ => return None,
+    };
+    Some(held.to_owned())
 }
 
 /// What the starts of `realm`, mycelium's own as the empty name, are

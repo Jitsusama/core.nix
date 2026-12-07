@@ -479,6 +479,40 @@ fn a_pass_left_short_says_what_to_do_and_who_is_filling_the_disk() {
 }
 
 #[test]
+fn a_pass_that_ran_out_while_the_store_is_listed_again_asks_nothing_short_of_critically_full() {
+    // Through the passes a listing spares, a nearly full disk's notice
+    // asked its owner to delete something after each, a minute or two
+    // apart, while the guard held that more was about to be named.
+    let before = status(&[("/", Band::NearlyFull, 60)], None);
+    let relisting = status(
+        &[("/", Band::NearlyFull, 60)],
+        Some(pass(1.0, Band::NearlyFull, disk_guard::pass::RELISTING, 0)),
+    );
+    assert_eq!(
+        shown(change(&before, &relisting)).body,
+        "Nothing cleared, and only 60.0 GiB is free. Nix's garbage is to be listed again, \
+         which may name more for the guard to take; nothing is needed from you yet."
+    );
+    // Critically full, the owner's help can't wait on the listing.
+    let critical = status(
+        &[("/", Band::CriticallyFull, 6)],
+        Some(pass(
+            1.0,
+            Band::CriticallyFull,
+            disk_guard::pass::RELISTING,
+            0,
+        )),
+    );
+    let body = shown(change(&before, &critical)).body;
+    assert!(
+        body.ends_with(
+            "Delete something you don't need meanwhile; disk-guard plan lists what's left."
+        ),
+        "a critically full disk's owner wasn't asked to delete anything: {body}"
+    );
+}
+
+#[test]
 fn a_pass_that_stalled_waited_or_failed_says_so_plainly() {
     let before = status(&[("/", Band::NearlyFull, 60)], None);
     let stalled = status(
