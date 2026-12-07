@@ -49052,4 +49052,119 @@ mod tests {
             "an ask after is handed on"
         );
     }
+
+    /// A node at `socket` that tells of each line it is asked, as
+    /// JSON, and answers each that its mark stands as it read it.
+    fn braking_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<Value> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, asks) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    continue;
+                };
+                let _ = heard.send(serde_json::from_str(&line).expect("a request is JSON"));
+                let _ = writing.write_all(BRAKED.as_bytes()).await;
+            }
+        });
+        asks
+    }
+
+    /// What [`braking_node`] answers each ask, a line of its own.
+    const BRAKED: &str =
+        "{\"Ok\":{\"Stays\":{\"machine\":\"skiff\",\"stands\":\"as skiff read it\"}}}\n";
+
+    /// What skiff, a room kestrel made, answers `carrier`'s asks that
+    /// its mark be laid and then lifted, each as JSON, and what its
+    /// node was asked for them.
+    async fn brake_asked_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let mut asks = braking_node(&starting.node);
+        let (mut lines, mut far) = skiff_opened_by(carrier, &kept, starting).await;
+        let asked = "{\"Stays\":{\"ask\":1}}\n{\"Stays\":{\"ask\":2,\"lift\":true}}\n";
+        far.write_all(asked.as_bytes()).await.expect("it asks");
+        let mut answers = started_for(&mut lines, &[1, 2]).await;
+        let answers = [1, 2].map(|ask| answers.remove(&ask).expect("answered"));
+        let answers = answers.map(|reply| serde_json::to_value(reply).expect("a reply is JSON"));
+        // Each ask is answered only once its node answered or its end
+        // refused it, so all the node was asked is heard by now.
+        let asked = std::iter::from_fn(|| asks.try_recv().ok()).collect();
+        (answers.to_vec(), asked)
+    }
+
+    // KP0L6A a64e853f, 7 December 2026: a build said to go onward
+    // reached every room in reach, and a room's one hold was a file
+    // its own account lays by hand. The machine that made a room lays
+    // it over the link its key proved.
+    #[tokio::test]
+    async fn a_brake_the_machine_that_made_this_one_asks_is_handed_to_its_node_as_that_machines() {
+        let before = crate::lines::said().len();
+        let (answers, mut asked) = brake_asked_of_skiff(Carrier::Maker).await;
+        let stands = json!({"Ok": {"Stays": {"machine": "skiff", "stands": "as skiff read it"}}});
+        assert_eq!(answers, [stands.clone(), stands], "what its node read back");
+        // The two are handed on apart, so in either order.
+        asked.sort_by_key(|asked| asked["Stays"]["lift"].as_bool());
+        assert_eq!(
+            asked,
+            [
+                json!({"Stays": {"machine": "skiff", "from": "kestrel"}}),
+                json!({"Stays": {"machine": "skiff", "lift": true, "from": "kestrel"}}),
+            ],
+            "its node is asked for skiff alone, and told which machine asked"
+        );
+        let said = crate::lines::said().into_iter().skip(before);
+        let said: Vec<_> = said.filter(|line| line.contains(" its mark")).collect();
+        assert_eq!(
+            said,
+            [
+                "kestrel asked skiff to lay its mark",
+                "kestrel asked skiff to lift its mark"
+            ],
+            "and skiff's log says who asked which"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_brake_is_handed_on_for_no_end_but_the_maker_a_key_proved() {
+        let unproved = "skiff lays and lifts its mark only when asked over a link its key \
+                        proved, which this one isn't";
+        let unmade = |far: &str| {
+            format!(
+                "skiff lays and lifts its mark only at the word of the machine that made it, \
+                 which its record doesn't name {far} as"
+            )
+        };
+        let a_workers = "skiff lays and lifts no mark for a worker".to_owned();
+        for (carrier, why) in [
+            (Carrier::Unkeyed, unproved.to_owned()),
+            (Carrier::Line, unproved.to_owned()),
+            (Carrier::Sibling, a_workers.clone()),
+            (Carrier::Claimant, a_workers),
+            (Carrier::Peer, unmade("osprey")),
+            (Carrier::Another, unmade("kestrel")),
+            (Carrier::Unread, unmade("kestrel")),
+            (Carrier::Unkept, unmade("kestrel")),
+        ] {
+            let before = crate::lines::said().len();
+            let (answers, asked) = brake_asked_of_skiff(carrier).await;
+            let refused = json!({"Err": why});
+            assert_eq!(
+                answers,
+                [refused.clone(), refused],
+                "{carrier:?}: refused, to lay and to lift"
+            );
+            assert_eq!(
+                asked,
+                [Value::Null; 0],
+                "{carrier:?}: its node is asked nothing"
+            );
+            let said = crate::lines::said().into_iter().skip(before);
+            let handed = said.filter(|line| line.ends_with(" its mark")).count();
+            assert_eq!(handed, 0, "{carrier:?}: and its log says none handed on");
+        }
+    }
 }

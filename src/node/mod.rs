@@ -20268,6 +20268,8 @@ mod tests {
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
+    // And a room's mark, laid and lifted at its maker's word.
+    mod braked;
     pub(in crate::node) mod carried;
     // And the build a node says it runs.
     mod built;

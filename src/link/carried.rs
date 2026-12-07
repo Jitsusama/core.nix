@@ -3003,4 +3003,41 @@ mod tests {
             "it is still asked to update"
         );
     }
+
+    // KP0L6A a64e853f, 7 December 2026: a brake is a frame an end
+    // from before it skips unread, so its asker would wait on nothing.
+    #[test]
+    fn a_brake_is_asked_only_of_an_end_that_says_it_hands_one_on() {
+        use crate::link::membership::{Membership as _, Realm, VERSION};
+        let brake = |said: Value| {
+            let carried: Carried = serde_json::from_value(said).expect("a brake reads");
+            carried.asked().0
+        };
+        let newer = Realm {
+            name: "work".to_owned(),
+            machine: "kestrel".to_owned(),
+        }
+        .hello();
+        let older = json!({"machine": "kestrel", "realm": "work", "version": VERSION,
+            "updates": true, "takes": true});
+        let older = serde_json::from_value(older).expect("an older hello reads");
+        for said in [json!({"Stays": {}}), json!({"Stays": {"lift": true}})] {
+            assert_eq!(
+                super::super::cannot_carry(&brake(said.clone()), &newer),
+                None,
+                "this build's end says it hands one on"
+            );
+            assert_eq!(
+                super::super::cannot_carry(&brake(said), &older),
+                Some("be asked to stay on the build it runs"),
+                "an end whose hello lacks `stays` would skip the frame unread, so it is \
+                 asked none, in these words"
+            );
+        }
+        assert_eq!(
+            super::super::cannot_carry(&Asked::Update, &older),
+            None,
+            "it is still asked to update"
+        );
+    }
 }
