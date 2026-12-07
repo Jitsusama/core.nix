@@ -39134,6 +39134,67 @@ exec sleep 30 >/dev/null 2>&1
         assert!(!shared.handed.lends(), "with the lend it handed");
     }
 
+    // A lender feeds every machine a lend names, on a take-back as on
+    // a budget: one whose entry hands it nothing, or whose budget
+    // spend-watch refuses, is told so by a take-back that carries its
+    // tokens. The node threw those away and took away the ones it had,
+    // so a room whose budget was refused lost its forge token with it,
+    // which only a cut is said to do.
+    #[test]
+    fn a_take_back_that_carries_tokens_has_them_written_and_one_that_carries_none_takes_all() {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            feeds_to: Some(folder.path().to_owned().into()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let fed = |name: &str, token: &str| crate::lend::Fed {
+            name: name.to_owned(),
+            token: crate::lend::Key(token.to_owned()),
+            until: i64::MAX,
+        };
+        let taken_back = |feeds: Vec<crate::lend::Fed>| crate::lend::Hands {
+            feeds,
+            ..crate::lend::Hands::taken_back()
+        };
+        let written = |name: &str| fs::read_to_string(folder.path().join(name)).ok();
+        let both = || (written("forge"), written("other"));
+        let some = |token: &str| Some(token.to_owned());
+        let first = taken_back(vec![fed("forge", "minted"), fed("other", "kept")]);
+        assert_eq!(shared.take_hands("osprey", first), Ok(Response::Handed));
+        assert_eq!(
+            both(),
+            (some("minted"), some("kept")),
+            "a take-back that carries tokens has them written"
+        );
+        assert!(!shared.handed.lends(), "and hands no lend");
+        let anew = taken_back(vec![fed("forge", "minted-anew")]);
+        assert_eq!(shared.take_hands("osprey", anew), Ok(Response::Handed));
+        assert_eq!(
+            both(),
+            (some("minted-anew"), some("kept")),
+            "the next writes what it carries and takes away none it doesn't"
+        );
+        let cut = taken_back(Vec::new());
+        assert_eq!(shared.take_hands("osprey", cut), Ok(Response::Handed));
+        assert_eq!(
+            both(),
+            (None, None),
+            "one that carries none, as a cut machine's does, takes each away"
+        );
+    }
+
     #[test]
     fn a_lend_is_handed_this_machine_only_by_the_machine_it_borrows_from() {
         let (to_dial, _) = mpsc::unbounded_channel();
