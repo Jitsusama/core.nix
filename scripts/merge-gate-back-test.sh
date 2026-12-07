@@ -496,6 +496,136 @@ tests_kept "${quiet}"
 expect merges "${remedy_tip}" \
   "${came} ${relaid:0:12}, ${kept_at} ${quiet:0:12}, ${unleft} ${first:0:12}" \
   "a taking back to a folder laid again after main went back from it owes no tests"
+# A third taking back in a row to one folder still rests on the
+# tests kept before the first: main came back to it each time, and
+# the record is dropped only where main went back between two
+# comings, not at the coming itself.
+git push -q -f origin "${first}:main"
+seat=$(head_on "${first}" src/share/exchange.rs)
+tests_kept "${seat}"
+rung=$(lands "${first}" "${seat}")
+for file in src/share/ledger.rs src/share/exchange.rs; do
+  tried=$(head_on "${rung}" "${file}")
+  rung=$(lands "${rung}" "${tried}")
+  untried=$(taken_back "${rung}" "${rung}")
+  rung=$(lands "${rung}" "${untried}")
+done
+tried=$(head_on "${rung}" src/share/third.rs)
+third=$(lands "${rung}" "${tried}")
+thrice=$(taken_back "${third}" "${third}")
+thrice_tip=$(laid "${third}" "${thrice}")
+pass "${thrice_tip}"
+expect merges "${thrice_tip}" \
+  "${came} ${rung:0:12}, ${kept_at} ${seat:0:12}, ${unleft} ${first:0:12}" \
+  "a third taking back in a row rests on the tests kept before the first"
+# A break taken back with another change there left standing leaves
+# a folder main never held, and that taking back pays its tests: a
+# later change taken back from it is a way back to what it left.
+git push -q -f origin "${first}:main"
+crack=$(head_on "${first}" src/share/ledger.rs)
+cracked=$(lands "${first}" "${crack}")
+atop=$(head_on "${cracked}" src/share/exchange.rs)
+tests_kept "${atop}"
+both=$(lands "${cracked}" "${atop}")
+apart=$(taken_back "${both}" "${cracked}")
+tests_kept "${apart}"
+alone=$(lands "${both}" "${apart}")
+# Taking that taking back away is no way back, though: main went
+# back from the folder the break and the other change made, to one
+# it never held, and the break comes again only with its tests.
+recrack=$(taken_back "${alone}" "${alone}")
+recrack_tip=$(laid "${alone}" "${recrack}")
+pass "${recrack_tip}"
+if ! git diff --quiet "${both}" "${recrack_tip}" -- src/share; then
+  echo "FAIL the tip of the case below holds src/share as the break and the other did" >&2
+  failed=1
+fi
+expect refuses "${recrack_tip}" "${owed}, ${recrack:0:12}" \
+  "a taking back of a break's taking back, another change left standing, owes the tests"
+expect refuses "${recrack_tip}" \
+  "${recrack:0:12} says it takes back ${alone:0:12}, ${other} ${both:0:12}" \
+  "and is told that main has gone back from what it leaves"
+# A git that fails saying what a commit of the line brought, or
+# whether main held what that takes back, has said nothing of
+# whether main went back, so the gate judges nothing.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" log --no-show-signature --format=%B ${both}..${alone} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't read what ${alone:0:12} brought onto ${both:0:12}" \
+  "a git that fails reading what a commit brought is no yes and no refusal"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --verify --quiet ${cracked}^{commit} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't say whether ${both:0:12} holds ${cracked:0:12}" \
+  "nor one that fails saying whether it holds the commit taken back"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" merge-base --is-ancestor ${cracked} ${both} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't say whether ${both:0:12} holds ${cracked:0:12}" \
+  "nor one that fails saying whether main held it by then"
+fresh=$(head_on "${alone}" src/share/exchange.rs)
+freshened=$(lands "${alone}" "${fresh}")
+stale=$(taken_back "${freshened}" "${freshened}")
+stale_tip=$(laid "${freshened}" "${stale}")
+pass "${stale_tip}"
+expect merges "${stale_tip}" \
+  "${came} ${alone:0:12}, ${kept_at} ${apart:0:12}, ${unleft} ${first:0:12}" \
+  "a taking back to what a break's taking back left, its tests paid, owes none"
+git push -q -f origin "${alone}:main"
+# A taking back elsewhere, which leaves the folder as it was, is no
+# going back from it; nor is a commit a head takes back that main
+# never held, as where a writer undid a slip of the head's own, or
+# names one this checkout doesn't hold.
+git push -q -f origin "${first}:main"
+hush=$(head_on "${first}" src/other.rs)
+hushed=$(lands "${first}" "${hush}")
+plinth=$(head_on "${hushed}" src/share/exchange.rs)
+tests_kept "${plinth}"
+plinthed=$(lands "${hushed}" "${plinth}")
+chip=$(head_on "${plinthed}" src/share/ledger.rs)
+chipped=$(lands "${plinthed}" "${chip}")
+unhush=$(taken_back "${chipped}" "${hushed}")
+unhushed=$(lands "${chipped}" "${unhush}")
+unchip=$(taken_back "${unhushed}" "${chipped}")
+unchip_tip=$(laid "${unhushed}" "${unchip}")
+pass "${unchip_tip}"
+expect merges "${unchip_tip}" \
+  "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
+  "a taking back elsewhere on main since is no going back from the folder"
+git checkout -q -B head "${plinthed}"
+echo "a slip" >> src/share/ledger.rs
+git add src/share/ledger.rs
+slip=$(commit "a slip")
+git revert --no-edit "${slip}" > /dev/null
+echo "and what was meant" >> src/share/exchange.rs
+git add src/share/exchange.rs
+commit "This reverts commit 0123456789012345678901234567890123456789." > /dev/null
+wobble=$(commit "what was meant")
+wobbled=$(lands "${plinthed}" "${wobble}")
+steady=$(taken_back "${wobbled}" "${wobbled}")
+steady_tip=$(laid "${wobbled}" "${steady}")
+pass "${steady_tip}"
+expect merges "${steady_tip}" \
+  "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
+  "a head that took back a commit of its own went back from nothing of main's"
 # A merge that joined its head to a change there the head didn't hold
 # left a folder the tests ran on at neither: it doesn't count.
 git push -q -f origin "${first}:main"
