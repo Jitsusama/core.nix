@@ -25,19 +25,32 @@
 //! one. Three or more waiting under the lead at once are one thing,
 //! said once a spell to the lead of them all; rows that may wait so
 //! with a part unread hold a spell open, alone for a day and no
-//! longer.
+//! longer. One why that refused the asks of three or more sessions
+//! under the lead is one thing too, said once to the lead while an ask
+//! stands refused for it: one mend cures them all, which no asker's
+//! own line shows. A row that names no ask may be any of those said,
+//! and holds them all for a day of its own and no longer too, where
+//! they were said under a week ago. A state the signal
+//! doesn't know is said of to no one, and what was said of its ask
+//! stays said, as with a state unread: a road that renamed its states
+//! for one read would else have every ask said twice. Such rows are
+//! counted apart on the run's own line ([`unknown_of`]), since that
+//! road would else read as one with nothing waiting.
 //!
 //! The road rewrites the table whole, by a move, as each ask changes
 //! state, so the table's age says nothing and it has no stamp: a road
 //! that has stopped leaves its asks waiting, which is what they do.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::Value;
 
-use super::copies::{Row, cell, table, there};
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, WAITED, lapse, stamped};
+use super::copies::{Row, cell, table, there, worded};
+use super::{
+    COSTS_THE_LEAD_AT, Line, Look, State, UNPROVEN, WAITED, holdable, holds_all, lapse, let_go,
+    stamped,
+};
 
 /// The first name of the table's header.
 const FIRST: &str = "set";
@@ -48,14 +61,21 @@ const NAMED_AT_MOST: usize = 10;
 /// How long ago an ask may have been refused, in seconds, and still be
 /// one its asker waits on.
 const LONG_REFUSED: i64 = 86_400;
+/// The states in which an ask costs no one a line would cure.
+const SETTLED: [&str; 3] = ["placed", "running", "ended"];
+/// The parts of a row that stay as they are while its ask does, by
+/// which a row that names no ask is known from read to read.
+const STAYS: [&str; 6] = ["from", "tag", "asker", "cores", "memory", "asked"];
 
 /// An ask that costs its asker: the key it is kept by, who asked, how
-/// a line names it, and whether it still waits for a room.
+/// a line names it, whether it still waits for a room, and the road's
+/// why where it was refused and the road gave one.
 struct Costs {
     key: String,
     asker: String,
     named: String,
     waits: bool,
+    refused_for: Option<String>,
 }
 
 /// The table's rows at `path`, or nothing where no table is there.
@@ -96,27 +116,58 @@ fn unjudged(row: &Row) -> bool {
     let timed = match cell(row, "state") {
         "waiting" => read("asked"),
         "refused" => read("since"),
-        "" | "-" => false,
-        _ => return false,
+        state if SETTLED.contains(&state) => return false,
+        // Unread, or a state the signal doesn't know: a road that names
+        // its states anew for one read would else have every ask said
+        // let go, and said again once the old names came back.
+        _ => false,
     };
     !timed || said(row, "set").is_none() || said(row, "asker").is_none()
 }
 
-/// How many rows had a part unread, so they were judged neither way:
-/// for the run's own line, since a road that writes its times another
-/// way, or leaves a part out, would else read as costing no one.
+/// How many rows had a part unread, so nothing new is said of them
+/// and what was said of them stays said: for the run's own line, since
+/// a road that writes its times another way, or leaves a part out,
+/// would else read as costing no one.
 pub fn unjudged_of(rows: &[Row]) -> usize {
-    rows.iter().filter(|row| unjudged(row)).count()
+    rows.iter()
+        .filter(|row| unjudged(row) && !unknown(row))
+        .count()
+}
+
+/// Whether `row` is in a state the signal doesn't know: one that
+/// reads, and is none of those it judges or leaves as settled.
+fn unknown(row: &Row) -> bool {
+    said(row, "state")
+        .is_some_and(|state| !matches!(state, "waiting" | "refused") && !SETTLED.contains(&state))
+}
+
+/// How many rows are in a state the signal doesn't know, of which
+/// nothing new is said and what was said stays said: for the run's
+/// own line, apart from those with a part unread.
+pub fn unknown_of(rows: &[Row]) -> usize {
+    rows.iter().filter(|row| unknown(row)).count()
 }
 
 /// Whether a row that went unjudged may be an ask under the lead that
-/// has waited ten minutes: it waits, since a time unread or one ten
-/// minutes old, and its asker is unread or one `led` places there.
+/// has waited ten minutes. One that waits may, since a time unread or
+/// one ten minutes old, its asker unread or one `led` places there.
+/// One whose state went unread, or is none the signal knows, may only
+/// with an asker that reads and a time unread or under a day old: a
+/// stray line with nothing of an ask in it, or every old row of a
+/// table whose states stopped reading, would else hold the spell.
 fn might_wait(row: &Row, now: i64, led: impl Fn(&str) -> bool) -> bool {
-    cell(row, "state") == "waiting"
-        && unjudged(row)
-        && timed(row).is_none_or(|asked| now - asked >= WAITED)
-        && said(row, "asker").is_none_or(led)
+    let state = cell(row, "state");
+    let asker = said(row, "asker");
+    let age = timed(row).map(|asked| now - asked);
+    let may = if state == "waiting" {
+        age.is_none_or(|age| age >= WAITED)
+    } else {
+        state != "refused"
+            && asker.is_some()
+            && age.is_none_or(|age| (WAITED..UNPROVEN).contains(&age))
+    };
+    may && unjudged(row) && asker.is_none_or(led)
 }
 
 /// What a row costs its asker at `now`, or nothing where it costs
@@ -128,7 +179,8 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
     let part = |name: &str| said(row, name);
     let (set, asker) = (part("set")?, part("asker")?);
     let age = now - timed(row)?;
-    let why: String = part("why")
+    let given = part("why");
+    let why: String = given
         .unwrap_or("the road gives no why")
         .chars()
         .take(WHY_AT_MOST)
@@ -157,6 +209,7 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
         asker: asker.to_owned(),
         named,
         waits,
+        refused_for: (!waits && given.is_some()).then_some(why),
     })
 }
 
@@ -164,20 +217,30 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
 /// once to the session leading that asker, to the lead where the lead
 /// asked, else to the keeper of `runs`; one with none of those is left
 /// unsaid, so it is said once it has one. Three or more waiting under
-/// the lead at once are said once a spell to the lead of them all.
+/// the lead at once are said once a spell to the lead of them all, and
+/// so is one why that refused the asks of three or more sessions.
 pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
     let asks: Vec<Costs> = rows.iter().filter_map(|row| costs(row, look.now)).collect();
     // A row unjudged holds what was said of its ask, waiting or
-    // refused; one that names no ask may be any of them, and holds all.
-    let held: Vec<&str> = rows
+    // refused; one that names no ask may be any of them, and holds all
+    // for under a day from the first read that found it so.
+    let blind: Vec<&Row> = rows.iter().filter(|row| unjudged(row)).collect();
+    let held: Vec<&str> = blind
         .iter()
-        .filter(|row| unjudged(row))
-        .map(|row| said(row, "set").unwrap_or(""))
+        .copied()
+        .filter_map(|row| said(row, "set"))
         .collect();
-    state.runs.retain(|kept, _| {
+    let unnamed = blind
+        .iter()
+        .copied()
+        .filter(|row| said(row, "set").is_none())
+        .map(|row| worded(row, &STAYS));
+    let (all, ran_out) = holds_all(&mut state.runs_unnamed, unnamed, look.now);
+    state.noted.extend(let_go(ran_out, "runs asked for"));
+    state.runs.retain(|kept, said| {
         let set = kept.strip_suffix(":refused").unwrap_or(kept);
-        held.iter().any(|ask| ask.is_empty() || *ask == set)
-            || asks.iter().any(|ask| ask.key == *kept)
+        let costs = asks.iter().any(|ask| ask.key == *kept);
+        (all && holdable(said, look.now)) || held.contains(&set) || costs
     });
     let lead = look.who.lead.as_str();
     let hub = |asker: &str| {
@@ -217,6 +280,61 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .filter(|row| might_wait(row, look.now, |asker| hub(asker).is_some()))
         .count();
     due.extend(many(look, &waiting, may_wait, state));
+    let refused: Vec<(&str, &str)> = asks
+        .iter()
+        .filter(|ask| hub(&ask.asker).is_some())
+        .filter_map(|ask| Some((ask.refused_for.as_deref()?, ask.asker.as_str())))
+        .collect();
+    due.extend(one_why(look, &refused, all || !blind.is_empty(), state));
+    due
+}
+
+/// The lead's line for each why that refused the asks of three or more
+/// sessions under it, said once while any ask stands refused for it:
+/// each asker's own line names its ask, and only the lead can see that
+/// one mend cures them all. `refused` pairs each such ask's why with
+/// its asker. A why said is kept while an ask is refused for it, and,
+/// where a row went unjudged this read (`blind`), for under a day from
+/// the last read that found one: such a row may be one of its asks.
+fn one_why(look: &Look, refused: &[(&str, &str)], blind: bool, state: &mut State) -> Vec<Line> {
+    let mut sessions: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (why, asker) in refused {
+        sessions.entry(*why).or_default().insert(*asker);
+    }
+    let said_for = &mut state.runs_refused_for;
+    said_for.retain(|why, last| {
+        let lately = last.as_i64().is_some_and(|last| look.now - last < UNPROVEN);
+        sessions.contains_key(why.as_str()) || (blind && lately)
+    });
+    let mut due = Vec::new();
+    for (why, theirs) in &sessions {
+        // One said before is found again, whatever its count now; one
+        // of fewer than three sessions is kept only once it was said.
+        let fresh = !said_for.contains_key(*why);
+        if fresh && theirs.len() < COSTS_THE_LEAD_AT {
+            continue;
+        }
+        said_for.insert((*why).to_owned(), Value::from(look.now));
+        if !fresh {
+            continue;
+        }
+        let more = if theirs.len() > NAMED_AT_MOST {
+            ", and more"
+        } else {
+            ""
+        };
+        let named: Vec<&str> = theirs.iter().copied().take(NAMED_AT_MOST).collect();
+        let text = format!(
+            "Cadence signal: runs asked by {} sessions under you were refused for one why \
+             ({why}): {}{more}. Cheapest cure: one mend of what those words name rather than \
+             one by each asker, then each asks again; where the words name nothing an asker \
+             can mend, {} is the one to ask. Said once while a run stands refused for it.",
+            theirs.len(),
+            named.join(", "),
+            look.who.keeper("runs", "the road's keeper")
+        );
+        due.push(Line::new(&look.who.lead, text));
+    }
     due
 }
 
@@ -229,7 +347,10 @@ fn many(look: &Look, waiting: &[&str], may_wait: usize, state: &mut State) -> Op
     if waiting.len() < COSTS_THE_LEAD_AT {
         let counted = (waiting.len(), may_wait);
         let (spell, unproven) = (&mut state.runs_waited, &mut state.runs_unproven);
-        lapse(spell, unproven, counted, look.now);
+        let did = lapse(spell, unproven, counted, look.now);
+        state
+            .noted
+            .extend(did.map(|did| did.note("three runs waiting")));
         return None;
     }
     state.runs_unproven = None;

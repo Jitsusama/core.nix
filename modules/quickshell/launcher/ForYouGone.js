@@ -129,6 +129,39 @@ const HELD = "on:waitingOnYou:kind:";
 // about mail lifts Desktop.
 const LATELY = "on:waitingOnYou:lately:";
 
+// Sessions to Reopen stands at For You's top as one row, and says an
+// ending of its own only for the last boot's (Not Now): holding a session
+// another machine carried here, or one pi's host gave back, it took no d.
+// It's taken out as a row that holds rows is, by the sessions it held
+// then: out while it holds none that wasn't there, none of them
+// forgotten, and back once another comes. Its key reads as a kind's, so
+// the same record, letting go and counts hold it.
+const REOPEN = `${HELD}reopen`;
+
+// What For You bands Sessions to Reopen as: one thing, however many
+// sessions it holds, so out, that one item is what's left out.
+const REOPEN_ITEM = "agents:to-reopen";
+
+// The key Sessions to Reopen is kept out of For You by.
+function reopenKey() {
+    return REOPEN;
+}
+
+// What names Sessions to Reopen among For You's items.
+function reopenItem() {
+    return REOPEN_ITEM;
+}
+
+// The name one of its sessions is kept by: its id with the offer it came
+// in, since pi's id for a session stays its own. One of the last boot's
+// is offered by that `boot`, and one carried here or given back by when
+// it was, so the same session left by a later boot, or carried here
+// again, is one that wasn't there.
+function reopenNamed(session, boot) {
+    const apart = session?.carried?.at ?? session?.released?.at;
+    return `${session?.id} ${apart === undefined ? `boot ${boot}` : `apart ${apart}`}`;
+}
+
 // The name a critical notice is kept by: its id, when it came and when
 // it was last raised, none of its words. A store begun afresh gives an
 // old id again at another time, and a notice that tells something new
@@ -206,11 +239,12 @@ function anyHeld(gone) {
 
 // The names of everything inside the rows taken out, each true, given
 // what each holds now (`held`): what For You and its counts leave out.
+// Sessions to Reopen is one item whatever it holds, so out, it's that.
 function hiddenBy(gone, held) {
     const hidden = {};
     for (const key of Object.keys(held ?? {})) {
         if (holdsOnly(gone, key, held[key])) {
-            for (const name of held[key]) {
+            for (const name of key === REOPEN ? [REOPEN_ITEM] : held[key]) {
                 hidden[name] = true;
             }
         }

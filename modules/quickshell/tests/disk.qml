@@ -111,6 +111,17 @@ ShellRoot {
             && piece.standing
                 === "filling; nearly full in 1 h 30 min; nothing more is safe to take"
     }, {
+        what: "a filling disk whose pass ran out while Nix's garbage is listed again",
+        // The guard looks again once that listing may have named more, so
+        // the piece doesn't say nothing is left, nor the pass's bare word.
+        account: status([disk("/", "filling", 120.5, 5400)],
+            { at: root.now, path: "/", band: "filling", end: "relisting", freed: 0 }),
+        machine: status([disk("/", "healthy", 400)]),
+        holds: piece => piece.context
+                === "nearly full in 1 h 30 min; Nix's garbage is to be listed again"
+            && piece.standing
+                === "filling; nearly full in 1 h 30 min; Nix's garbage is to be listed again"
+    }, {
         what: "a healthy disk full within a day",
         // cargo's builds on 7 November: healthy, 21 GiB free, full in 6.8
         // hours, and nothing said.

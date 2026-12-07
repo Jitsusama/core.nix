@@ -19,14 +19,6 @@ fn passed_each(tending: &mut Tending, from: u64, to: u64) -> Vec<String> {
         .collect()
 }
 
-/// `over` as it is said where the hour's lines of `what` are spent.
-fn spent(over: &str, what: &str) -> String {
-    format!(
-        "{over}, though the hour's 4 lines of {what} are spent, so more of it goes untold \
-         until the oldest of them is an hour old"
-    )
-}
-
 const WHY: &str = "<4>couldn't tend what a stop paused: the pause folder can't be opened";
 
 fn failed() -> io::Result<Tended> {

@@ -78,9 +78,8 @@ Rectangle {
     property bool shown: true
     property string glyph
     property color hue
-    property string name
-    // The name as it reads, when `name` carries the launcher's marks.
-    property string plainName: name
+    property string name // Drawn as typed: it can be another program's words.
+    property string markedName: "" // With the launcher's marks, as markup its maker escaped.
     // The runs of the name's letters the find matched, [start, end] each
     // (Fuzzy.runs), which take Search's wash, as his Neovim's hlsearch
     // washes a match: the selected row's too, on a ground a shade past the
@@ -337,7 +336,7 @@ Rectangle {
         width: Math.max(0, row.width - x - Theme.space.rung.inset)
         elide: Text.ElideRight
         textFormat: Text.PlainText
-        text: row.heading ? row.plainName : ""
+        text: row.heading ? row.name : ""
         color: Theme.muted
         font.family: Theme.level.name.family
         font.pointSize: Theme.level.note.pointSize
@@ -352,15 +351,15 @@ Rectangle {
         // would, the faces' line boxes differing.
         anchors.baseline: monoLine.baseline
         level: row.voiced ? Theme.level.voice : Theme.level.name
-        text: row.name
-        plain: row.plainName
+        text: row.markedName || row.name
+        plain: row.name
         // Cut only at a whole word (docs/design.md, Set, not styled).
         wholeWords: true
         // The flash takes the row's ground, so a find's wash, which would
         // lie on it in the selection's colour and vanish, gives way.
         finds: row.flashed ? [] : row.finds
         washedSelected: row.selected
-        format: row.selected || row.quiet || row.flashed ? Text.PlainText : Text.StyledText
+        format: row.markedName ? Text.StyledText : Text.PlainText
         color: row.flashed ? row.flashInk : row.quiet ? Theme.muted
             : row.selected ? Theme.strong : Theme.text
         figure: figureFace.advanceWidth
@@ -392,6 +391,7 @@ Rectangle {
     // the Lc 60 any text needs.
     Text {
         id: countText
+        textFormat: Text.PlainText // Its words can be another program's: never markup.
         x: nameBox.x + nameBox.width + Theme.space.rung.apart
         // As much as the name leaves whole, which may be none.
         readonly property real room: Math.max(0, row.ends - x - Theme.space.rung.groups)

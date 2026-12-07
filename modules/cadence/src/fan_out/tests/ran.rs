@@ -7,13 +7,20 @@ use super::*;
 use crate::fan_out::copies::{self, table};
 use crate::fan_out::runs::{lines, record, unjudged_of};
 
-const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\tasked\tstate\t\
-                      room\tsince\ttold\thop\tdone\twhy";
+pub(super) const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\t\
+                                 asked\tstate\troom\tsince\ttold\thop\tdone\twhy";
 
 /// An ask of `asker` for 8 cores and 16 of memory, named by `tag`,
 /// with `taken` (its `asked`) and `since` as the table holds them, in
 /// `state`, with the road's `why`.
-fn row(tag: &str, asker: &str, state: &str, taken: &str, since: &str, why: &str) -> String {
+pub(super) fn row(
+    tag: &str,
+    asker: &str,
+    state: &str,
+    taken: &str,
+    since: &str,
+    why: &str,
+) -> String {
     format!(
         "ask-000001-{tag}\t000001\t{tag}\t{asker}\t8\t16\t0\t0\t1\t{taken}\t{state}\t-\t\
          {since}\t0\t0\t0\t{why}"
@@ -21,11 +28,11 @@ fn row(tag: &str, asker: &str, state: &str, taken: &str, since: &str, why: &str)
 }
 
 /// An ask taken `ago` seconds before [`NOW`] and in `state` since.
-fn ask(tag: &str, asker: &str, state: &str, ago: i64, why: &str) -> String {
+pub(super) fn ask(tag: &str, asker: &str, state: &str, ago: i64, why: &str) -> String {
     row(tag, asker, state, &at(ago), &at(ago), why)
 }
 
-fn asked(asks: &[String]) -> Vec<copies::Row> {
+pub(super) fn asked(asks: &[String]) -> Vec<copies::Row> {
     table(&format!("{HEADER}\n{}\n", asks.join("\n")), "set").expect("the road's table reads")
 }
 
@@ -517,5 +524,80 @@ fn the_roads_table_is_read_as_it_stands_and_a_row_naming_no_asker_costs_no_one()
         record(&path),
         Err("it opens with no header row but: the placer: no state yet".to_owned()),
         "words that are no table were read as one"
+    );
+}
+
+// One why that refused the runs of three sessions under the lead is
+// one thing costing them all, which no asker's own line shows: the
+// lead hears of it once while a run stands refused for it, through a
+// read that leaves every state unread, and anew once none had.
+#[test]
+fn one_why_refusing_the_runs_of_three_sessions_is_said_once_to_the_lead() {
+    let scene = Scene::new();
+    let why = "bundle 000001 is not in the store";
+    let stand = |state: &str, askers: &[(&str, &str)]| {
+        let each: Vec<String> = askers
+            .iter()
+            .map(|(tag, asker)| ask(tag, asker, state, 120, why))
+            .collect();
+        asked(&each)
+    };
+    // Two sessions under the lead, one of them twice, and one outside.
+    let two = [
+        ("a", "WORK01"),
+        ("b", "WORK02"),
+        ("d", "WORK02"),
+        ("z", "OUTSID"),
+    ];
+    let mut three = two.to_vec();
+    three.push(("c", "WORK04"));
+    let mut state = State::default();
+    let few = lines(&scene.look(NOW), &stand("refused", &two), &mut state);
+    assert_eq!(
+        told(&few),
+        ["HUBAAA"],
+        "two sessions' refusals, or one from outside, reached the lead: {few:?}"
+    );
+    let due = lines(
+        &scene.look(NOW + 600),
+        &stand("refused", &three),
+        &mut state,
+    );
+    assert_eq!(told(&due), ["LEAD01", "LEAD01"], "{due:?}");
+    let leads = &due[1].text;
+    assert!(
+        leads.contains(
+            "runs asked by 3 sessions under you were refused for one why (bundle 000001 is not \
+             in the store): WORK01, WORK02, WORK04. Cheapest cure: one mend"
+        ) && leads.contains("the road's keeper is the one to ask"),
+        "{leads}"
+    );
+    for (after, in_state, askers, what) in [
+        (1200, "refused", &three[..], "at the next read"),
+        (1800, "-", &three[..], "with every state unread"),
+        (2400, "refused", &three[..], "once every state read anew"),
+        (3000, "refused", &two[..], "with two sessions left refused"),
+        (3600, "placed", &three[..], "with every run placed"),
+    ] {
+        let said = lines(
+            &scene.look(NOW + after),
+            &stand(in_state, askers),
+            &mut state,
+        );
+        assert_eq!(said, Vec::new(), "something was said {what}");
+    }
+    assert!(
+        state.runs_refused_for.is_empty() && state.runs.is_empty(),
+        "a why no run stands refused for, or a run placed, was kept: {state:?}"
+    );
+    let anew = lines(
+        &scene.look(NOW + 4200),
+        &stand("refused", &three),
+        &mut state,
+    );
+    assert_eq!(
+        told(&anew),
+        ["HUBAAA", "LEAD01", "LEAD01"],
+        "a why that refused three sessions anew went unsaid: {anew:?}"
     );
 }

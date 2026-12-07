@@ -144,6 +144,7 @@ Piece {
             parts.push(last.end === "reached" ? `freed ${shown(last.freed)} on ${last.path}`
                 : last.end === "exhausted" ? "nothing more is safe to take"
                 : last.end === "stalled" ? "deleting stopped freeing space"
+                : last.end === "relisting" ? "Nix's garbage is to be listed again"
                 : `its last pass ${last.end}`);
         }
         if (silent)

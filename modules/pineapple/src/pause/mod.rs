@@ -145,8 +145,8 @@ pub struct Tended {
     /// Whether agents' starts were listed this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
     pub asked_starts: bool,
-    /// Each stop standing, by its id, so a failure of one that wasn't at
-    /// the last look is told afresh.
+    /// Each stop standing, by its id, so what was told is told afresh
+    /// once none of the last look's stands.
     pub stood: Vec<String>,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
@@ -400,6 +400,7 @@ pub fn tend(
     let standing = standing_ids(state);
     let held = stands(state).is_some();
     let mut tended = Tended::default();
+    let mut starts = standing::Gathered::default();
     for (_, mut paused) in pauses(state) {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {
@@ -414,9 +415,7 @@ pub fn tend(
             tended.froze.extend(again.paused);
             tended.unheld.extend(again.unheld);
             if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
-                tended.refused.extend(asked.refused);
-                tended.unheld.extend(asked.failed);
-                tended.asked_starts |= asked.listed;
+                starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {

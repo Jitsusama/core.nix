@@ -638,10 +638,10 @@ fn a_hold_that_lands_behind_a_refusal_while_a_stop_stands_is_said_refused_again(
 
 /// The fake machine, with a folder put in the way of the stop's record
 /// as mycelium is asked `at`, so nothing written after that ask lands.
-struct Blocked {
-    machine: Machine,
-    way: PathBuf,
-    at: &'static str,
+pub(super) struct Blocked {
+    pub machine: Machine,
+    pub way: PathBuf,
+    pub at: &'static str,
 }
 
 impl Runs for Blocked {

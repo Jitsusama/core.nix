@@ -16852,7 +16852,6 @@ Scope {
                                             hue: Theme[commandRow.modelData?.hue
                                                 || (commandRow.act?.hue ?? "")] ?? Theme.text
                                             name: commandRow.named
-                                            plainName: commandRow.named
                                             count: commandRow.modelData?.title ?? ""
                                             side: commandRow.modelData?.key ?? ""
                                         }
@@ -17774,10 +17773,9 @@ Scope {
                                         && root.askedOver.includes(entry.index)
                                     // A flashed row's name is plain in the
                                     // flash's ink, as a selected one is.
-                                    name: selected || quiet || flashed || covered
-                                        ? entry.modelData.name
-                                        : root.marked(entry.modelData, matched)
-                                    plainName: entry.modelData.name
+                                    name: entry.modelData.name
+                                    markedName: selected || quiet || flashed || covered
+                                        ? "" : root.marked(entry.modelData, matched)
                                     finds: covered ? [] : Fuzzy.runs(matched)
                                     chord: entry.modelData.chord
                                     side: typeof entry.modelData.counts === "function"

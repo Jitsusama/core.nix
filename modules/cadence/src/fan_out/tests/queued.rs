@@ -12,7 +12,7 @@ const HEADER: &str = "change\tbranch\tasked\tended\tcode\tasked_head\thead\tbloc
 
 /// A request of `change` still standing, asked `ago` seconds before
 /// [`NOW`], with `blockers` things barring its merge.
-fn standing(change: &str, ago: i64, blockers: &str) -> String {
+pub(super) fn standing(change: &str, ago: i64, blockers: &str) -> String {
     format!(
         "{change}\tb-{change}\t{}\t-\t\taaa\taaa\t{blockers}",
         at(ago)
@@ -31,13 +31,13 @@ fn ended(change: &str, ago: i64, code: &str, head: &str) -> String {
     )
 }
 
-fn rows(requests: &[String]) -> Vec<copies::Row> {
+pub(super) fn rows(requests: &[String]) -> Vec<copies::Row> {
     let text = format!("{HEADER}\n{}", requests.join("\n"));
     table(&text, "change").expect("the table reads")
 }
 
 /// Each of `changes` with HUBAAA as its hub.
-fn hubbed(changes: &[&str]) -> BTreeMap<String, String> {
+pub(super) fn hubbed(changes: &[&str]) -> BTreeMap<String, String> {
     changes
         .iter()
         .map(|change| ((*change).to_owned(), "HUBAAA".to_owned()))
@@ -369,11 +369,17 @@ fn a_request_with_its_asked_or_its_change_unread_holds_the_queues_spell() {
         Vec::new(),
         "the queue's spell was said again once every part read anew"
     );
-    let barred = with(third("2").replace(&at(9000), "-"));
+    let barred = rows(&[
+        standing("231", 2500, "0"),
+        standing("232", 3000, "0"),
+        third("2").replace(&at(9000), "-"),
+        third("2").replacen("233", "-", 1),
+    ]);
     let fewer = lines(&scene.look(now + 1200), &barred, &hubs, &mut state);
     assert!(
         fewer.is_empty() && state.queue_stood.is_none(),
-        "a request barred by an approval, its asked unread, held the spell: {fewer:?}"
+        "a request barred by an approval, its asked or its change unread, held the spell: \
+         {fewer:?}"
     );
 }
 
