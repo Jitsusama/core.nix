@@ -16,7 +16,7 @@ what `freezer`'s `disk-guard thaw` runs, `garbage_delete.rs`
 `garbage`'s deletes, `host_deletes.rs` how `host`'s reclaimer spaces
 them, `pass_lines.rs` what a pass says, `pass_skips.rs`
 what a cut reach skips, `producers.rs` what `daemon`'s producers
-are heard and rested for and `survey_unoffered.rs` why `survey` says
-it offered a producer nothing.
+are heard and rested for and `survey_commands.rs` what `survey`
+offers of commands and why it says it offers one nothing.
 
 [1]: main.rs

@@ -264,6 +264,10 @@ pub struct World<'a> {
     /// them that isn't there lets what its node shares go by age, and
     /// neither shows otherwise.
     pub ledger_notes: RefCell<LedgerNotes>,
+    /// Why each command the survey offers nothing has none, as the
+    /// survey found its folder, by the name its offer goes by: gone,
+    /// unreadable, no folder, or on a disk that couldn't be named.
+    pub unoffered: RefCell<BTreeMap<String, String>>,
     /// What the survey's sizes have counted, so blocks several candidates
     /// share, as trees cloned with their builds inside do, count once:
     /// deleting them all frees those once.
@@ -587,27 +591,57 @@ fn since_ran(world: &World, source: &str) -> f64 {
 
 /// The filesystem a source's directory is on, as its space is shared.
 fn device(path: &Path) -> Option<u64> {
-    fs::metadata(path).ok().filter(fs::Metadata::is_dir)?;
-    crate::pool::pool(path).ok()
+    folder_device(path).ok()
 }
 
-/// Why a survey offers a producer on `path` nothing when no keep held
-/// it, read from its folder as it stands: gone, unreadable, no folder,
-/// or on a disk that couldn't be named. Read through a link, as the
-/// survey reads it, so a link to a folder isn't said to be no folder.
-pub fn unoffered(path: &Path) -> String {
+/// The filesystem the folder at `path` is on, or why a command there is
+/// offered nothing: its folder gone, unreadable, no folder, or on a
+/// disk that couldn't be named, with the error that said so. Read
+/// through a link, so a link to a folder isn't said to be no folder.
+fn folder_device(path: &Path) -> Result<u64, String> {
     match fs::metadata(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "its folder gone".to_owned(),
-        Err(error) => format!("its folder unreadable: {error}"),
-        Ok(meta) if !meta.is_dir() => "its path not a folder".to_owned(),
-        Ok(_) => "its disk unknown".to_owned(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Err("its folder gone".to_owned())
+        }
+        Err(error) => Err(format!("its folder unreadable: {error}")),
+        Ok(meta) if !meta.is_dir() => Err("its path not a folder".to_owned()),
+        Ok(_) => crate::pool::pool(path).map_err(|error| format!("its disk unknown: {error}")),
     }
 }
 
+/// The filesystem the commands `names` go by run on, in the folder at
+/// `path`, noting for each why the survey offers it nothing when it has
+/// none: the daemon says it, rather than guess it from the folder once
+/// the survey is done, which read one gone and back as something else.
+fn command_device(path: &Path, names: &[&str], world: &World) -> Option<u64> {
+    folder_device(path)
+        .map_err(|why| {
+            let mut unoffered = world.unoffered.borrow_mut();
+            for name in names {
+                unoffered.insert((*name).to_owned(), why.clone());
+            }
+        })
+        .ok()
+}
+
 /// Why a command is held off by the keep on `kept`, a folder its own
-/// lies in or holds: the keep to let go for it to run.
-pub fn held_by(kept: &Path) -> String {
-    format!("held by the keep on {}", kept.display())
+/// lies in or holds, and by `more` keeps besides: the keep to let go
+/// first for it to run. A person names a kept folder, so what would
+/// break a line of the log is said escaped.
+pub fn held_by(kept: &Path, more: usize) -> String {
+    let mut name = String::new();
+    for character in kept.to_string_lossy().chars() {
+        if character.is_control() {
+            name.extend(character.escape_default());
+        } else {
+            name.push(character);
+        }
+    }
+    if more == 0 {
+        format!("held by the keep on {name}")
+    } else {
+        format!("held by the keep on {name} and {more} more")
+    }
 }
 
 /// A root as the entries found beneath it are named: where it lives, so a
