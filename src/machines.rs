@@ -1362,6 +1362,127 @@ mod tests {
         assert!(!drawn.contains(['\u{1b}', '\u{7}', '\r']), "{drawn:?}");
     }
 
+    /// The line under `machines`' rows that opens with `opening`, if one
+    /// does, drawn as wide as leaves it whole.
+    fn line_opening(machines: &[Machine], opening: &str) -> Option<String> {
+        let drawn = table(machines, &[], &look(400));
+        let line = drawn.lines().find(|line| line.starts_with(opening));
+        line.map(str::to_owned)
+    }
+
+    // Mains land seconds apart: on 7 December two did within eight
+    // seconds, and the line would have named a machine as older beside
+    // the very time it gave the newest.
+    #[test]
+    fn builds_a_minute_cannot_tell_apart_are_said_to_the_second() {
+        let machines = [
+            built(&kestrel(), "2026-11-12T15:10:59Z"),
+            built(&room("tern", &[]), "2026-11-12T15:10:51Z"),
+            built(&room("wren", &[]), "2026-11-11T09:30:00Z"),
+        ];
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed 15:10:59: 1 of 3. \
+                 Older: wren (Wed 09:30), tern (15:10:51)."
+            ),
+            "only the two that read alike are said finer"
+        );
+    }
+
+    // Past six days a time is said by its day alone, so two builds of one
+    // day read alike, and one of a year before read as this year's.
+    #[test]
+    fn builds_of_one_day_long_past_are_told_apart_and_another_year_s_says_its_year() {
+        let machines = [
+            built(&kestrel(), "2026-11-01T12:00:00Z"),
+            built(&room("tern", &[]), "2026-11-01T09:00:00Z"),
+            built(&room("gull", &[]), "2025-11-01T12:00:00Z"),
+        ];
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed 1 Nov 2026 12:00:00: \
+                 1 of 3. Older: gull (1 Nov 2025), tern (1 Nov 2026 09:00:00)."
+            )
+        );
+        let drawn = one(&built(&kestrel(), "2025-11-12T15:10:00Z"), &look(100));
+        assert!(
+            drawn.contains("\n  build     committed 12 Nov 2025\n"),
+            "one machine's build of another year says its year:\n{drawn}"
+        );
+    }
+
+    // A machine counted apart was named nowhere, so the line said that
+    // something was off and not where to look.
+    #[test]
+    fn machines_that_say_a_build_from_too_far_ahead_are_named_four_at_most() {
+        let mut wren = room("wren", &[]);
+        // No time at all, as a build can't say and a lie can.
+        wren.revision = Some(u64::MAX);
+        let machines = [
+            built(&kestrel(), "2026-11-12T15:10:00Z"),
+            built(&room("tern", &[]), "2026-11-13T17:00:01Z"),
+            wren,
+            built(&room("gull", &[]), "2026-12-25T00:00:00Z"),
+            built(&room("heron", &[]), "2027-01-01T00:00:00Z"),
+            built(&room("skiff", &[]), "2100-01-01T00:00:00Z"),
+        ];
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed 15:10: 1 of 6. \
+                 5 say one from more than a day after now: tern, wren, gull, heron and 1 more."
+            ),
+            "in the order of their rows"
+        );
+    }
+
+    // Where every build said was from too far ahead the whole line went,
+    // the count of those doubted with it: the one time a reader most
+    // needs it said.
+    #[test]
+    fn where_no_build_said_can_be_the_newest_the_line_says_so_and_who_says_what() {
+        let machines = [
+            room("gull", &[]),
+            built(&room("tern", &[]), "2026-11-13T17:00:01Z"),
+            built(&room("wren", &[]), "2026-12-25T00:00:00Z"),
+        ];
+        assert_eq!(
+            line_opening(&machines, "No machine in reach").as_deref(),
+            Some(
+                "No machine in reach says a build to go by. 1 says none. \
+                 2 say one from more than a day after now: tern, wren."
+            )
+        );
+        assert_eq!(builds_line(&machines), None, "and no newest is said");
+    }
+
+    // One machine's own lines said a build of 2100 as `committed 1 Jan`,
+    // with nothing to say it is believed in nothing by it.
+    #[test]
+    fn one_machine_s_build_from_too_far_ahead_is_said_to_be() {
+        let drawn = one(&built(&kestrel(), "2026-12-25T00:00:00Z"), &look(100));
+        assert!(
+            drawn.contains("\n  build     committed 25 Dec, more than a day after now\n"),
+            "{drawn}"
+        );
+        let mut odd = kestrel();
+        odd.revision = Some(u64::MAX);
+        let drawn = one(&odd, &look(100));
+        assert!(
+            drawn.contains(
+                "\n  build     committed 18446744073709551615, more than a day after now\n"
+            ),
+            "a revision that is no time is said as it is:\n{drawn}"
+        );
+        let drawn = one(&built(&kestrel(), "2026-11-13T17:00:00Z"), &look(100));
+        assert!(
+            drawn.contains("\n  build     committed 13 Nov\n"),
+            "a day ahead to the second is taken as said:\n{drawn}"
+        );
+    }
+
     #[test]
     fn an_amount_is_said_in_tenths_below_ten_and_whole_from_ten() {
         assert_eq!(amount(1_540_000_000, GB), "1.5");
