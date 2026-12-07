@@ -237,6 +237,17 @@ kept=$(readlink "$links/mycelium.before" || true)
 [ "$kept" = "$before" ] ||
 	fail "the second start on trial let go of the root of the build it went back to"
 
+# A count that is a link naming nothing, which no node lays, counts as
+# any does: the start is pointed back, and nothing is written through
+# the link to wherever it names.
+fresh
+ln -s "$taken" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
+ln -s "$work/through" "$links/mycelium.started"
+ran=$(start "" 2>/dev/null)
+[[ $ran == "before "* ]] || fail "with a count that is a link naming nothing it ran: $ran"
+[ ! -e "$work/through" ] || fail "a count that is a link was written through"
+
 # A second start on trial over no build to go back to: the link goes,
 # and so does the root before, which names no build to go back to.
 fresh
@@ -430,6 +441,41 @@ said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) |
 	fail "a word of the link's own build left with no trial stayed"
 [[ $said == *"a word left with no trial, naming $taken, is taken away"* ]] ||
 	fail "a word taken away with no trial went unsaid: $said"
+
+# A word naming a build that's gone, as a hand going back under the
+# help before this script leaves once the build is collected: taken
+# away and said all the same, since a later take of that build would
+# bring the path back under it.
+fresh
+ln -s "$before" "$links/mycelium"
+ln -s "$gone" "$links/mycelium.onward"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a word of a build that's gone left with no trial started no node"
+[ ! -L "$links/mycelium.onward" ] ||
+	fail "a word of a build that's gone left with no trial stayed"
+[[ $said == *"a word left with no trial, naming $gone, is taken away"* ]] ||
+	fail "a word of a build that's gone taken away went unsaid: $said"
+
+# A word names what whoever laid it chose, and the journal reads a
+# line's opening for its level and its unit: what it named is said
+# with no byte that ends a line, so it writes no line of its own.
+fresh
+ln -s "$before" "$links/mycelium"
+ln -s $'x\n<2>starts-its-link: starts forged' "$links/mycelium.onward"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a word naming a line of its own started no node"
+[[ $said != *$'\n<2>'* ]] ||
+	fail "a word's target wrote a line of its own in the journal: $said"
+[[ $said == *"naming x?<2>starts-its-link: starts forged, is taken away"* ]] ||
+	fail "a word naming a line of its own went unsaid: $said"
+
+# And so is a link that names no build.
+fresh
+ln -s $'y\n<2>starts-its-link: starts forged' "$links/mycelium"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a link naming a line of its own started no node"
+[[ $said != *$'\n<2>'* ]] ||
+	fail "a link's target wrote a line of its own in the journal: $said"
 
 # A start with nothing left over says only what it starts.
 fresh
