@@ -1012,7 +1012,14 @@ or launchd, and [`home.nix`][2] the account's.
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's
   `keeps.json`, read afresh at each survey, so a keep holds from the next
-  step. A holder a keep covers says his reason, and carries it as `kept`,
+  step, and judged again by a pass before each thing it takes, the file
+  read only once it has changed: a pass works for hours on what one
+  survey offered, and a folder kept meanwhile was cleared all the same.
+  What a keep holds then is journalled as kept, with the keep. A
+  command is judged there on the folder its configuration names too,
+  resolved as the pass reaches it, since a link turned since the survey
+  has it clear a folder no survey judged. Keeps that won't read then
+  hold everything a keep could. A holder a keep covers says his reason, and carries it as `kept`,
   while `clearable` and `clears` stay what the guard judged of it. The
   command marks the status file's holders itself before it ends, and
   every writer of the file marks what it writes the same way, so the
@@ -1119,6 +1126,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
+| `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | who holds a disk, and freezing a runaway until there is room |

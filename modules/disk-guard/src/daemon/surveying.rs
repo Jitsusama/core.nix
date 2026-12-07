@@ -179,13 +179,36 @@ pub(super) fn replaced_taken(
 /// by name of the keeps on, around or inside it, and how many more.
 /// One of podman's prunes leaves its storage's `volumes` alone, so no
 /// keep inside that holds it.
-fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
+pub(super) fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
     let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
     held_at(keeps, &resolved, podman)
 }
 
-/// The same of the folder `resolved`, named with its links resolved, as
-/// keeps name theirs.
+/// What a keep would hold of `offer`: the folder a keep on, around or
+/// inside holds it by, whether it is one of podman's prunes, and the
+/// command's name when it is a command. None for a producer whose
+/// command leaves its folder's files alone, which no keep holds. A
+/// survey and a pass that takes the offer judge it by the same.
+pub(super) fn what_a_keep_holds<'a>(
+    config: &Config,
+    offer: &'a Offer,
+) -> Option<(&'a Path, bool, Option<&'a String>)> {
+    let class = offer.candidate.class;
+    let (path, command) = match &offer.action {
+        Action::Run { source, .. }
+            if matches!(class, Class::Producer { .. }) && config.leaves_files(source) =>
+        {
+            return None;
+        }
+        Action::Run { root, source, .. } => (root.as_path(), Some(source)),
+        _ => (offer.candidate.path.as_path(), None),
+    };
+    Some((path, matches!(class, Class::Podman { .. }), command))
+}
+
+/// Why a clear of the folder `resolved` is held off, as `why_held`
+/// says it: the folder named with its links resolved, as keeps name
+/// theirs.
 pub(super) fn held_at(
     keeps: &crate::keeps::Keeps,
     resolved: &Path,
@@ -452,18 +475,9 @@ impl Guard {
             crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
         let mut held = BTreeMap::new();
         offers.retain(|offer| {
-            let class = offer.candidate.class;
-            let (path, command) = match &offer.action {
-                Action::Run { source, .. }
-                    if matches!(class, Class::Producer { .. })
-                        && self.config.leaves_files(source) =>
-                {
-                    return true;
-                }
-                Action::Run { root, source, .. } => (root, Some(source)),
-                _ => (&offer.candidate.path, None),
+            let Some((path, podman, command)) = what_a_keep_holds(&self.config, offer) else {
+                return true;
             };
-            let podman = matches!(class, Class::Podman { .. });
             let Some(why) = why_held(&keeps, path, podman) else {
                 return true;
             };

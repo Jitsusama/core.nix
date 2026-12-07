@@ -588,3 +588,122 @@ fn a_whole_survey_says_what_now_keeps_a_command_from_running() {
         "a command whose folder is back didn't run, or is still said not to: {memory}"
     );
 }
+
+/// What the first step's pass did with two commands run only from a
+/// nearly full band, `one` and `two`: each runs on `path` of its name
+/// and, once it has noted its run, runs `then` of the other's name.
+/// How many ran, and why the journal says the rest were kept.
+fn two_that_each_then(
+    home: &Home,
+    path: impl Fn(&str) -> std::path::PathBuf,
+    then: impl Fn(&str) -> String,
+) -> (usize, Vec<String>) {
+    let marker = home.root.join("ran");
+    let mut config = nearly_full(home);
+    for (name, other) in [("one", "two"), ("two", "one")] {
+        let mut source = band_run(&marker, &path(name), false);
+        if let Source::Producer { command, .. } = &mut source {
+            command[2] = format!("{} && {}", command[2], then(other));
+        }
+        config.sources.insert(name.to_owned(), source);
+    }
+    let mut guard = home.guard(config);
+    guard.step(&after(wall().floor(), 0.0), &CALM).unwrap();
+    let kept = home
+        .journal()
+        .iter()
+        .filter(|line| line["outcome"] == "kept")
+        .filter_map(|line| line["reason"].as_str().map(str::to_owned))
+        .collect();
+    (runs(&marker), kept)
+}
+
+/// A keep made while a pass works holds what the pass hasn't taken
+/// yet. The keeps were judged at the survey alone, and a pass works
+/// through what that offered for hours after, so a folder kept
+/// meanwhile was cleared all the same, by the command offered before
+/// its keep was made. Two commands each keep the other's folder as
+/// they run, as `disk-guard keeps` would beside a pass: the one the
+/// pass reaches second stays unrun, and the journal says which keep
+/// held it.
+#[test]
+fn a_keep_made_while_a_pass_works_holds_what_it_hasnt_taken() {
+    let home = Home::new();
+    let root = home.root.canonicalize().unwrap();
+    for name in ["one", "two"] {
+        fs::create_dir_all(root.join(name)).unwrap();
+        // The keeps file a keep on this folder leaves, made beforehand
+        // in a state folder of its own.
+        let made = root.join(format!("keeps-{name}"));
+        fs::create_dir_all(&made).unwrap();
+        keep(&made, &root.join(name), "just kept", wall().floor()).unwrap();
+    }
+    let keeps = root.join("state/keeps.json");
+    let keep_other = |other: &str| {
+        let made = root.join(format!("keeps-{other}/keeps.json"));
+        format!("cp {} {}", made.display(), keeps.display())
+    };
+    let (ran, kept) = two_that_each_then(&home, |name| root.join(name), keep_other);
+    let either = ["one", "two"].map(|name| vec![held_by(&root.join(name))]);
+    assert!(
+        ran == 1 && either.contains(&kept),
+        "a command ran on a folder kept since its survey, {ran} ran, or the journal didn't \
+         say which keep held the other: {kept:?}"
+    );
+}
+
+/// A command named through a link is judged where the link points as
+/// the pass reaches it, as well as where the survey found it: a
+/// command names its folder as its configuration does, so with the
+/// link turned since the survey to a folder that holds a keep, it
+/// cleared there, where no survey had judged it. Each of two commands
+/// turns the other's link so as it runs, and the second stays unrun.
+#[test]
+fn a_link_turned_while_a_pass_works_holds_the_command_named_through_it() {
+    let home = Home::new();
+    let root = home.root.canonicalize().unwrap();
+    let kept = root.join("away/inner");
+    fs::create_dir_all(&kept).unwrap();
+    keep(
+        &root.join("state"),
+        &kept,
+        "the only copies",
+        wall().floor(),
+    )
+    .unwrap();
+    let link = |name: &str| root.join(format!("link-{name}"));
+    for name in ["one", "two"] {
+        fs::create_dir_all(root.join(name)).unwrap();
+        std::os::unix::fs::symlink(root.join(name), link(name)).unwrap();
+    }
+    let away = root.join("away");
+    let turn_other = |other: &str| format!("ln -sfn {} {}", away.display(), link(other).display());
+    let (ran, why) = two_that_each_then(&home, link, turn_other);
+    assert!(
+        ran == 1 && why == [held_by(&kept)],
+        "a command ran where its link came to point, onto a keep, {ran} ran, or the journal \
+         didn't say which keep held the other: {why:?}"
+    );
+}
+
+/// Keeps that come not to read while a pass works hold what it hasn't
+/// taken, as a survey that can't read them offers nothing: read as no
+/// keeps at all, the pass cleared every folder a person had kept. Each
+/// of two commands breaks the keeps file as it runs.
+#[test]
+fn keeps_that_wont_read_while_a_pass_works_hold_what_it_hasnt_taken() {
+    let home = Home::new();
+    let root = home.root.canonicalize().unwrap();
+    for name in ["one", "two"] {
+        fs::create_dir_all(root.join(name)).unwrap();
+    }
+    let keeps = root.join("state/keeps.json");
+    let break_keeps = |_: &str| format!("echo not-keeps > {}", keeps.display());
+    let (ran, why) = two_that_each_then(&home, |name| root.join(name), break_keeps);
+    let unread = |why: &String| why.starts_with("the keeps can't be read: ");
+    assert!(
+        ran == 1 && why.len() == 1 && why.iter().all(unread),
+        "a command ran with keeps that wouldn't read, {ran} ran, or the journal didn't say \
+         the keeps held the other: {why:?}"
+    );
+}
