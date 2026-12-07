@@ -4,7 +4,8 @@
 //! refused are asked again each minute, so either told at each try would
 //! cost the journal sixty lines an hour for one cause. A tend that fails
 //! whole, and looks passed over for minutes on end, are told the same
-//! way, and their end once. It hands its lines
+//! way, and their end once, as is the end of anything a stop standing
+//! couldn't hold. It hands its lines
 //! to the caller and takes its clock from it, so a case can step the
 //! clock between two tends and see what each says.
 
@@ -12,7 +13,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use super::standing::{each_look, starts_of};
+use super::standing::{each_look, held_again, rests_on, starts_of};
 use super::{Plan, Runs, Tended, one_line, refused_again, said, tend};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -39,7 +40,7 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 pub struct Tending {
     stood: Vec<String>,
     resuming: BTreeMap<String, Hourly>,
-    unheld: BTreeMap<String, Hourly>,
+    unheld: BTreeMap<String, Lasting>,
     refused: BTreeMap<String, u64>,
     undone: BTreeMap<String, Hourly>,
     failing: Lasting,
@@ -154,17 +155,26 @@ impl Tending {
     /// starts refused again within [`LET_GO_MS`] of the last time, which
     /// something keeps letting go. A stop's resume starts over once it
     /// finishes, starts let go once that long passes without them, and
-    /// what couldn't be held once the stops standing aren't those of the
-    /// last look, so the same failure after any of those, a new stop's
-    /// among them, is told at once. What couldn't be held and isn't
+    /// what couldn't be held once none of the last look's stops still
+    /// stands, so the same failure after any of those, a new stop's
+    /// among them, is told at once; while one of them stands, another
+    /// said or resumed beside it changes nothing of what was told, so
+    /// its end is still said. What couldn't be held and isn't
     /// among what fails has ended, starts once they are listed and work
-    /// at any look, as each look holds it: the same words are told if
-    /// it comes back, but its lines of the last hour still count, so a
-    /// node that fails and answers by turns costs four lines an hour,
-    /// not one every other minute. Starts told as refused again, plainly
-    /// or as that warning, start their failing over, since a failure
-    /// after would otherwise leave the journal's last word on them that
-    /// they are refused. A look passed over says nothing of what stands,
+    /// at any look, as each look holds it, though never at a look where
+    /// something it [`rests_on`] fails, which looked at none of it. Its
+    /// end is said where it was told, as [`held_again`] and
+    /// [`Lasting::ends`] word it, since quiet after a warning reads the
+    /// same whether the stop holds or the line is rationed: the same
+    /// words are told if it comes back, but its lines of the last hour
+    /// still count, so a node that fails and answers by turns costs
+    /// four lines an hour and their ends, not one every other minute.
+    /// Starts told as refused again, plainly or as that warning, start
+    /// their failing over, since a failure after would otherwise leave
+    /// the journal's last word on them that they are refused; that line
+    /// is their end, and where the warning is held back their end is
+    /// said as any other's. A look passed over says nothing of what
+    /// stands,
     /// so it changes nothing of those; looks passed over for
     /// [`PASSED_OVER_MS`] on end are told, hourly while they are, counted
     /// from the step where the clock steps back past the first of
@@ -197,16 +207,26 @@ impl Tending {
                 tended.froze.join(", ")
             ));
         }
-        if tended.stood != self.stood {
+        if !tended.stood.iter().any(|stop| self.stood.contains(stop)) {
             self.unheld.clear();
             self.undone.clear();
             self.refused.clear();
-            self.stood.clone_from(&tended.stood);
         }
-        let fails = |what: &String| tended.unheld.iter().any(|one| one.what == *what);
+        self.stood.clone_from(&tended.stood);
+        let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
+        let mut over = Vec::new();
         self.unheld.retain(|what, told| {
-            let looked_at = tended.asked_starts || each_look(what);
-            !looked_at || fails(what) || told.ended(at)
+            let looked_at = (tended.asked_starts || each_look(what))
+                && !rests_on(what).iter().any(|on| fails(on));
+            if !looked_at || fails(what) {
+                return true;
+            }
+            let Some(held) = held_again(what) else {
+                return false;
+            };
+            let ended = told.ends(&held, "that failing", at);
+            over.extend(ended.map(|line| (what.clone(), line)));
+            told.counts()
         });
         self.refused
             .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
@@ -222,6 +242,7 @@ impl Tending {
         }
         for realm in &first {
             self.unheld.remove(&starts_of(realm));
+            over.retain(|(what, _)| *what != starts_of(realm));
         }
         for realm in again {
             let line = format!(
@@ -236,9 +257,11 @@ impl Tending {
                 .tells(line, at);
             if told.is_some() {
                 self.unheld.remove(&starts_of(&realm));
+                over.retain(|(what, _)| *what != starts_of(&realm));
             }
             lines.extend(told);
         }
+        lines.extend(over.into_iter().map(|(_, line)| line));
         for realm in &tended.refused {
             self.refused.insert(realm.clone(), at);
         }
@@ -276,6 +299,12 @@ impl Lasting {
         let told = self.said.tells(line, at);
         self.told |= told.is_some();
         told
+    }
+
+    /// Whether any line of the last hour still counts against what
+    /// comes back, as of the look that last ended it.
+    fn counts(&self) -> bool {
+        !self.said.said.is_empty()
     }
 
     /// `over`, where any of it was told since it last ended, as it ends
@@ -360,15 +389,14 @@ impl Hourly {
     }
 
     /// Lets the same words be told again, as what they told of has
-    /// ended at `at`, and answers whether any line of the last hour
-    /// still counts against what comes back, as the carrier counts a
+    /// ended at `at`, forgetting each line an hour old; those left
+    /// still count against what comes back, as the carrier counts a
     /// realm that fails and lists by turns (carry/look.rs).
-    fn ended(&mut self, at: u64) -> bool {
+    fn ended(&mut self, at: u64) {
         self.forgets(at);
         for said in &mut self.said {
             said.holds = false;
         }
-        !self.said.is_empty()
     }
 }
 
