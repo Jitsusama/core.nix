@@ -1,7 +1,7 @@
 //! Whether Nix's garbage is to be listed again, generations having
 //! expired or a batch having found its listing stale, and how soon.
 
-use super::Guard;
+use super::{Guard, Rest};
 use crate::band::Band;
 
 /// How soon another listing is asked for: the soonest last, so `max`
@@ -32,6 +32,21 @@ enum Ask {
 /// so without an end each listing could bring the next, a core held
 /// throughout.
 const UNRESTED_IN_A_ROW: u8 = 2;
+
+/// How many passes on a disk may run out uncounted, as leaving nothing,
+/// while the store's garbage is listed again, before the disk empties or
+/// a pass reaches: as many as a filling disk's rests double, half an
+/// hour's worth from no rest. Counted rather than read off the last
+/// rest's length, which a disk just out of a six-hour rest, or one
+/// whose passes waited a quarter hour, had already spent.
+pub(super) const UNCOUNTED_IN_A_ROW: u8 = 5;
+
+/// How many passes ran out uncounted in the row `rest` ends, an emptied
+/// rest beginning the row again as a pass that reaches does.
+pub(super) fn uncounted_before(rest: Option<Rest>) -> u8 {
+    rest.filter(|rest| !rest.emptied)
+        .map_or(0, |rest| rest.relisted)
+}
 
 /// The ask for another listing, and how many listings in a row went
 /// unrested for one.
