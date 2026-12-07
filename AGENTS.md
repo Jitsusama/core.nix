@@ -92,8 +92,10 @@ How this repository keeps Joel's repository standard:
   tests kept as passed at that head where the gate is asked, and
   main hasn't gone back from it since. The way back from a break then
   doesn't wait on the tests: the gate proves it by git's trees and
-  says so. Keep git's own message, which names the merge, and put
-  nothing else in the head. It owes the tests as any change does
+  says so. Keep git's own message, which names the merge by its
+  full sha where git is set no other way, and put nothing else in
+  the head: a name git cut short pays the tests. It owes the tests
+  as any change does
   where the folder it leaves is one a merge joined, its head cut
   before another change there landed, or one whose tests aren't
   kept on the room that asks, or one main went back from, as when
@@ -101,8 +103,15 @@ How this repository keeps Joel's repository standard:
   once. On any taking back under `src/share`, plain or not, keep
   the line git writes, `This reverts commit` and the sha after it:
   by that line the gate knows later that main went back, and a
-  taking back made by hand or worded otherwise isn't seen. So cut
-  a head that changes `src/share` on the
+  taking back made by hand or worded otherwise isn't seen. Name
+  the merge as main's own line holds it, `git log --first-parent
+  origin/main`, and take back one commit in each commit, nothing
+  else beside it: a commit that says so and changes the folder
+  counts as main going back from it unless it exactly undoes one
+  commit it names that was made on the last main to hold the
+  folder so, and the way back from it then pays the tests. So cut
+  a head that changes `src/share`, or takes back a commit of its
+  own there, on the
   newest main where you can: its tests then run on the very folder
   it lands, and a later way back may rest on it. Tests kept at a
   tip answer only for the merges under it that hold the folder as
