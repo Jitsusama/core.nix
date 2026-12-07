@@ -57,24 +57,39 @@ pub use shown::said;
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";
 
-/// How many characters of why new work is kept off a machine are kept
-/// and drawn at most ([`Load::cordoned`]): a machine may say it of
-/// itself, so it is free text.
+/// How many characters of why new work is kept off a machine, or
+/// refused by it, are kept and drawn at most ([`Load::cordoned`],
+/// [`Load::refuses`]): a machine may say it of itself, so it is free
+/// text. One cut short is followed by a mark, so a row holds one
+/// character more than this at most.
 pub const MOST_WHY_CHARS: usize = 120;
 
-/// `why` as a row keeps it and its sentence draws it: cleaned as any
-/// word drawn is, then its first [`MOST_WHY_CHARS`] characters, and
-/// where that cut it, ended as a cut is, in no space and no joiner
-/// left joining nothing, with `\u{2026}` after it. Cleaned first, so
-/// what draws nothing spends none of the bound and the row and the
-/// sentence cut the same text; one already kept comes back as it is,
-/// so the sentence bounds a row another build kept and cuts none twice.
+/// How many characters of a why are read at most, [`why_kept`]
+/// cleaning no more: several times the bound, since what draws
+/// nothing spends none of it, and no more, so a why of any length
+/// costs a reading no more than a short one.
+const MOST_WHY_READ: usize = MOST_WHY_CHARS * 8;
+
+/// `why` as a row keeps it and its sentence draws it: its first
+/// [`MOST_WHY_READ`] characters cleaned as any word drawn is, then the
+/// first [`MOST_WHY_CHARS`] of those, and where either cut it, ended
+/// as a cut is, in no space and no joiner left joining nothing, with
+/// `\u{2026}` after it; a cut that leaves nothing is nothing, the mark
+/// alone being no why. Cleaned before it is bounded, so what draws
+/// nothing spends none of the bound and the row and the sentence cut
+/// the same text; one already kept comes back as it is, so the
+/// sentence bounds a row another build kept, which may be cut with no
+/// mark, and cuts none twice.
 pub(crate) fn why_kept(why: &str) -> String {
-    let clean = crate::swarm::unmarked(why);
+    let mut read = why.chars();
+    let first: String = read.by_ref().take(MOST_WHY_READ).collect();
+    let clean = crate::swarm::unmarked(&first);
     let mut kept: String = clean.chars().take(MOST_WHY_CHARS).collect();
-    if kept.len() < clean.len() {
+    if kept.len() < clean.len() || read.next().is_some() {
         kept = crate::swarm::unmarked_and_ended(&kept);
-        kept.push('\u{2026}');
+        if !kept.is_empty() {
+            kept.push('\u{2026}');
+        }
     }
     kept
 }
@@ -212,9 +227,18 @@ pub struct Load {
     /// orders alike, so it is said alike. The row can't tell the two
     /// apart: the why is the machine's own free text there, and may be
     /// the node's very words. One that refuses by that key, whatever
-    /// else it says by it, takes no new work and isn't said here.
+    /// else it says by it, isn't said here but in [`Load::refuses`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,
+    /// Why it takes only work that tolerates the cordon's key: what
+    /// its first taint by that key that refuses (`never`) says, as
+    /// [`why_kept`] keeps it. Without it the row of a machine placement
+    /// sends no other work to reads as one with room, and the
+    /// sentences lean new work to it. Of the cordon's key alone: a
+    /// refusal by any other key isn't read, and such a machine still
+    /// reads as any other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refuses: Option<String>,
     /// Whether it has room for more: not over, stalling under
     /// [`ROOM_STALL`] and using under [`ROOM_MEMORY`] of its memory.
     pub room: bool,
@@ -343,19 +367,18 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .zip(room)
         .and_then(|(lively, room)| placement::past_lively(lively, room));
     let over = !past.is_empty() || lively.is_some();
-    let cordoned = machine.declared.as_ref().and_then(|declared| {
-        use crate::declared::Effect;
-        let mut by_key = declared
+    let by_key = |effect: crate::declared::Effect| {
+        let declared = machine.declared.as_ref()?;
+        let taint = declared
             .taints
             .iter()
-            .filter(|taint| taint.key == placement::CORDONED);
-        // One that refuses by the key takes no new work at all.
-        if by_key.clone().any(|taint| taint.effect == Effect::Never) {
-            return None;
-        }
-        let taint = by_key.find(|taint| taint.effect == Effect::PreferNot);
-        taint.map(|taint| why_kept(&taint.why))
-    });
+            .find(|taint| taint.key == placement::CORDONED && taint.effect == effect)?;
+        Some(why_kept(&taint.why))
+    };
+    let refuses = by_key(crate::declared::Effect::Never);
+    // One that refuses by the key is said as that, whatever else it
+    // says by it: only work that tolerates the key goes there.
+    let cordoned = by_key(crate::declared::Effect::PreferNot).filter(|_| refuses.is_none());
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
         && processor.is_some_and(|processor| processor < ROOM_PROCESSOR)
@@ -389,6 +412,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         past,
         lively,
         cordoned,
+        refuses,
         room: has_room,
         busy,
         idle: count(State::Idle),
@@ -787,7 +811,7 @@ mod tests {
     // Council 000119: the why is a machine's own free text where it
     // says the taint of itself, so the row keeps a bounded part of it.
     #[test]
-    fn a_cordons_why_is_kept_at_a_hundred_and_twenty_characters_at_most() {
+    fn a_cordons_why_is_kept_at_a_hundred_and_twenty_characters_and_a_mark_at_most() {
         use crate::declared::{Effect, Taint};
         let kept = |why: String| {
             let mut one = machine("tern", 16, 64, 40, 4.6, 20);
@@ -820,6 +844,21 @@ mod tests {
         // One already kept comes back as it is, so a row is cut once.
         let once = kept("x".repeat(500)).expect("a why");
         assert_eq!(kept(once.clone()), Some(once));
+        // Council 000121: so does one whose cut was ended short of the
+        // bound, and a cut ends in no joiner left joining nothing.
+        let long = format!("{} {}", "a".repeat(119), "b".repeat(10));
+        let ended = kept(long).expect("a why");
+        assert_eq!(kept(ended.clone()), Some(ended));
+        let joined = format!("{}\u{200d}{}", "\u{e9}".repeat(119), "\u{e9}".repeat(10));
+        let unjoined = format!("{}\u{2026}", "\u{e9}".repeat(119));
+        assert_eq!(kept(joined), Some(unjoined.clone()), "a joiner at the cut");
+        assert_eq!(kept(unjoined.clone()), Some(unjoined));
+        // Council 000121: a cut that leaves nothing says nothing, the
+        // mark alone being no why, and only the why's first part is
+        // cleaned, so a long one costs a reading no more than a short.
+        assert_eq!(kept("\u{17d2}".repeat(121)), Some(String::new()));
+        let buried = format!("{}its person is at it", "\u{fdd0}".repeat(5000));
+        assert_eq!(kept(buried), Some(String::new()));
     }
 
     // Council 000120: a machine that refuses by the cordon's key takes
@@ -847,7 +886,45 @@ mod tests {
             own.declared.get_or_insert_with(Default::default).taints = taints;
             let reading = read(&[own], &[], now());
             assert_eq!(of(&reading, "tern").cordoned, None);
+            assert_eq!(refuses(&reading), "never by the key");
         }
+    }
+
+    /// What the row of tern in `reading` says of why it refuses, as a
+    /// line kept of it holds it: null where it says none.
+    fn refuses(reading: &Reading) -> serde_json::Value {
+        let row = serde_json::to_value(of(reading, "tern")).expect("a row");
+        row.get("refuses").cloned().unwrap_or_default()
+    }
+
+    // Council 000121: with the row silent, the sentences said new work
+    // leans to the one machine that takes none of it, so the row says
+    // that it refuses, and why. Of the cordon's key alone: balance
+    // reads no other key.
+    #[test]
+    fn a_machine_that_refuses_by_the_cordons_key_says_so_in_its_row() {
+        use crate::declared::{Effect, Taint};
+        let row = |key: &str, effect: Effect| {
+            let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+            own.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+                key: key.to_owned(),
+                effect,
+                why: format!("{}\u{1b}[31m{}", "x".repeat(100), "y".repeat(100)),
+            }];
+            refuses(&read(&[own], &[], now()))
+        };
+        // Cleaned, the escape is a space, which spends one of the bound.
+        let kept = format!("{} [31m{}\u{2026}", "x".repeat(100), "y".repeat(15));
+        assert_eq!(
+            row(placement::CORDONED, Effect::Never),
+            kept,
+            "kept as a cordon's why is"
+        );
+        assert!(row(placement::CORDONED, Effect::PreferNot).is_null());
+        assert!(
+            row("fleets", Effect::Never).is_null(),
+            "another key isn't read"
+        );
     }
 
     #[test]

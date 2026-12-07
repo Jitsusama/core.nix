@@ -167,9 +167,12 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     // `mycelium balance` asks, and not as it weighs them itself: the
     // answer is those marked as heard and as a carry reads them.
     let shown = || {
-        let Ok(Response::Machines(answered)) = shared.answer(Request::Machines) else {
+        let Ok(Response::Machines(mut answered)) = shared.answer(Request::Machines) else {
             panic!("the node answers with its machines");
         };
+        // Council 000121: the two it was given alone, since this
+        // machine's own facts are measured on whatever runs the test.
+        answered.retain(|one| ["harbour", "tern"].contains(&one.name.as_str()));
         let reading = crate::balance::read(&answered, &[], jiff::Timestamp::now());
         crate::balance::said(&reading, "work", crate::swarm::WHOLE, false)
     };
@@ -191,7 +194,7 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     let lean = "which would lean new work to harbour, but it is cordoned, so new work goes \
                 there only where no other machine fits as well\n";
     assert!(
-        !after.contains("out of reach") && after.contains(lean),
+        !after.contains("not ready") && after.contains(lean),
         "heard and weighed, the imbalance says no plain lean to harbour:\n{after}"
     );
 }
