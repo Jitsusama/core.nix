@@ -1106,7 +1106,7 @@ mod tests {
             drop(connection);
 
             until_said(&format!(
-                "link to sandbox-1: the process carrying it closed its output and {how}"
+                "the process carrying the link to sandbox-1 closed its output and {how}"
             ))
             .await;
         }
@@ -1131,13 +1131,133 @@ mod tests {
         drop(connection);
 
         until_said(
-            "link to sandbox-1: the process carrying it closed its output and still ran 1 s \
+            "the process carrying the link to sandbox-1 closed its output and still ran 1 s \
              later, so it is stopped",
         )
         .await;
         let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
         let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
         assert!(stopped.await.is_ok(), "the program was left running");
+    }
+
+    // Council 000104 (F9), 7 December 2026: both ways in above have
+    // ended, or never do, by the time their link is dropped, so
+    // neither showed the second's wait being waited. SSH leaves as
+    // this one does: its output closes, and it ends a moment after,
+    // here only once the link's own drop closes its input. The clock
+    // is paused and never moves while this task yields, so the
+    // second it is given never runs out under a loaded machine, and
+    // only its end being waited on says the line (council 000105).
+    #[tokio::test(start_paused = true)]
+    async fn a_way_in_that_ends_as_its_link_is_dropped_is_waited_on_for_how() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let way = through(dir.path(), "exec >&-\nread gone\nexit 3\n");
+        let mut connection = way.dial("work").await.expect("the program starts");
+        let mut heard = Vec::new();
+        connection
+            .reading
+            .read_to_end(&mut heard)
+            .await
+            .expect("its output closes");
+
+        drop(connection);
+
+        until_said(
+            "the process carrying the link to sandbox-1 closed its output and ended with \
+             status 3",
+        )
+        .await;
+    }
+
+    // The same round (F1, F10, F15 and F18): a link learns that its
+    // way in died by a write that fails as often as by a read, and
+    // then no read had found the output closed, so the process, its
+    // status there to be read, was stopped as a living one is and
+    // nothing said how it ended. That is the SSH that failed under a
+    // busy link, which the line was written for. One that has ended
+    // says so as its link is dropped, with nothing waited on.
+    #[tokio::test]
+    async fn a_way_in_whose_process_ended_unread_says_how_as_its_link_is_dropped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
+        let body = format!("echo $$ > '{}'\nexit 3\n", pid.display());
+        let way = through(dir.path(), &body);
+        let connection = way.dial("work").await.expect("the program starts");
+        until_ended_unreaped(&pid).await;
+
+        drop(connection);
+
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "the process carrying the link to sandbox-1 ended with status 3 before its output \
+              was read to its end"
+            ],
+            "a process that had ended says how as its link is dropped"
+        );
+    }
+
+    // The same round (F5 and F12): a way in dropped off any runtime
+    // has nothing to wait on its process with, and no test dropped
+    // one so. It says how a process that has ended did.
+    #[test]
+    fn a_way_in_dropped_off_any_runtime_says_how_its_process_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
+        let body = format!("echo $$ > '{}'\nexit 3\n", pid.display());
+        let way = through(dir.path(), &body);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let connection = runtime.block_on(async {
+            let mut connection = way.dial("work").await.expect("the program starts");
+            let mut heard = Vec::new();
+            connection
+                .reading
+                .read_to_end(&mut heard)
+                .await
+                .expect("its output closes");
+            until_ended_unreaped(&pid).await;
+            connection
+        });
+
+        drop(connection);
+
+        assert_eq!(
+            crate::lines::said(),
+            [
+                "the process carrying the link to sandbox-1 closed its output and ended with \
+              status 3"
+            ],
+            "a process that has ended says how, with no runtime to wait on it"
+        );
+    }
+
+    /// Yields until the process whose pid the file `pid` holds has
+    /// ended, leaving it to be waited on by whoever started it. It
+    /// asks the kernel, as [`until_stopped`] does, and gives up after
+    /// a real minute.
+    async fn until_ended_unreaped(pid: &std::path::Path) {
+        use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
+        let given_up = std::time::Instant::now() + Duration::from_secs(60);
+        let ended = WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT;
+        loop {
+            assert!(
+                std::time::Instant::now() < given_up,
+                "the program never ended"
+            );
+            let raw = fs::read_to_string(pid).ok();
+            let raw = raw.and_then(|raw| raw.trim().parse().ok());
+            if let Some(pid) = raw.and_then(Pid::from_raw) {
+                match waitid(WaitId::Pid(pid), ended) {
+                    Ok(Some(_)) => return,
+                    Ok(None) => {}
+                    Err(error) => panic!("its state couldn't be read: {error}"),
+                }
+            }
+            tokio::task::yield_now().await;
+        }
     }
 
     // A link this end ended, its way in's output still open, has its
