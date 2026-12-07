@@ -13,7 +13,7 @@ use crate::pass::{End, Goal, Outcome, Report};
 use crate::plan::Class;
 use crate::survey::{Action, Offer, World, survey};
 use crate::{finished, garbage};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{fs, io};
@@ -178,14 +178,64 @@ pub(super) fn replaced_taken(
 /// Why a clear of `path` is held off by `keeps`, when it is: the first
 /// by name of the keeps on, around or inside it, and how many more.
 /// One of podman's prunes leaves its storage's `volumes` alone, so no
-/// keep inside that holds it.
-fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
-    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
-    held_at(keeps, &resolved, podman)
+/// keep inside that holds it. A path that is itself a link is judged
+/// where it lies as well as where it points: a store root lies in its
+/// tree and points into the store, where no keep on the tree reaches.
+pub(super) fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
+    held_where_it_points(keeps, path, podman)
+        .or_else(|| held_at(keeps, &where_it_lies(path), podman))
 }
 
-/// The same of the folder `resolved`, named with its links resolved, as
-/// keeps name theirs.
+/// Why a clear where `path` points is held off, a link at its end
+/// followed: how a command's folder is judged by the name its
+/// configuration gives it. The command clears where that points and
+/// leaves the link, so a keep around the link alone holds nothing of
+/// it; judged where the link lies too, a pass held the command its
+/// survey had offered, at every pass.
+pub(super) fn held_where_it_points(
+    keeps: &crate::keeps::Keeps,
+    path: &Path,
+    podman: bool,
+) -> Option<String> {
+    let points = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    held_at(keeps, &points, podman)
+}
+
+/// `path` with the folder holding it resolved but not the path itself,
+/// which is where a link lies whatever it points at.
+pub(super) fn where_it_lies(path: &Path) -> PathBuf {
+    match (path.parent(), path.file_name()) {
+        (Some(folder), Some(name)) => fs::canonicalize(folder).map(|folder| folder.join(name)),
+        _ => fs::canonicalize(path),
+    }
+    .unwrap_or_else(|_| path.to_owned())
+}
+
+/// What a keep would hold of `offer`: the folder a keep on, around or
+/// inside holds it by, whether it is one of podman's prunes, and the
+/// command's name when it is a command. None for a producer whose
+/// command leaves its folder's files alone, which no keep holds. A
+/// survey and a pass that takes the offer judge it by the same.
+pub(super) fn what_a_keep_holds<'a>(
+    config: &Config,
+    offer: &'a Offer,
+) -> Option<(&'a Path, bool, Option<&'a String>)> {
+    let class = offer.candidate.class;
+    let (path, command) = match &offer.action {
+        Action::Run { source, .. }
+            if matches!(class, Class::Producer { .. }) && config.leaves_files(source) =>
+        {
+            return None;
+        }
+        Action::Run { root, source, .. } => (root.as_path(), Some(source)),
+        _ => (offer.candidate.path.as_path(), None),
+    };
+    Some((path, matches!(class, Class::Podman { .. }), command))
+}
+
+/// Why a clear of the folder `resolved` is held off, as `why_held`
+/// says it: the folder named with its links resolved, as keeps name
+/// theirs.
 pub(super) fn held_at(
     keeps: &crate::keeps::Keeps,
     resolved: &Path,
@@ -452,18 +502,9 @@ impl Guard {
             crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
         let mut held = BTreeMap::new();
         offers.retain(|offer| {
-            let class = offer.candidate.class;
-            let (path, command) = match &offer.action {
-                Action::Run { source, .. }
-                    if matches!(class, Class::Producer { .. })
-                        && self.config.leaves_files(source) =>
-                {
-                    return true;
-                }
-                Action::Run { root, source, .. } => (root, Some(source)),
-                _ => (&offer.candidate.path, None),
+            let Some((path, podman, command)) = what_a_keep_holds(&self.config, offer) else {
+                return true;
             };
-            let podman = matches!(class, Class::Podman { .. });
             let Some(why) = why_held(&keeps, path, podman) else {
                 return true;
             };
@@ -680,15 +721,23 @@ impl Guard {
     /// failing command waits its window too. A command its pass came to
     /// counts as run though it never started, its folder gone since the
     /// survey or the guard stopped as it began: its news is spent, and it
-    /// runs next on its schedule or from its band.
+    /// runs next on its schedule or from its band. One among `held`, which
+    /// a keep made since the survey held as the pass reached it, doesn't:
+    /// its news and its window stay as they were, as with one a survey
+    /// holds, so it runs once the keep is let go. Noted as run, it waited
+    /// out its window after, an hour for one run from a band.
     pub(super) fn note_actions(
         &mut self,
         here: &[Offer],
         actions: &[(PathBuf, Outcome)],
         (wall, given_up): (f64, &[String]),
+        held: &BTreeSet<PathBuf>,
     ) {
         for (taken, outcome) in actions {
             self.tried.insert(taken.clone());
+            if held.contains(taken) {
+                continue;
+            }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered
             {

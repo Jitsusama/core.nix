@@ -132,7 +132,9 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   shell's `show`, so every integration has a command line at once; zsh
   completes its steps by asking the shell the same way. `launcher do`
   does what a row offers through `doing`, asking the launcher's question
-  on the terminal before an act that ends something.
+  on the terminal before an act that ends something. `launcher find`
+  prints what typing its words at the top finds, through `found`, by the
+  search's own rule and with the launcher left shut.
 - [`pieces/`][pieces]: the pieces the margin and the launcher's foot show,
   each starting from `Piece.qml`.
 - [`clipboard/`][clipboard]: the clipboard's history, a Rust daemon.

@@ -9,5 +9,7 @@
   which the searching call alone says, each only where reports are read, with Programs, Taken,
   Code, Emoji, Quests and Tabs each naming the rows they search through; and the made call
   names the rows made lately, and the traced calls say the spans kept, only where reports are
-  read
+  read; and a find awaits only the collections typing gathers from, each once by the name the
+  launcher shows, one found only in its own place never asked, none under two letters, and
+  the launcher tells a terminal those and no others
 ''
