@@ -11,8 +11,20 @@ use process::{made, mycelium};
 
 mod process;
 
-/// How long the node has to start, and then to end.
+/// How long the node has to start, to answer, and then to end.
 const PATIENCE: Duration = Duration::from_secs(30);
+
+/// A node that is stopped when the test is done with it, however it
+/// ends: one left running holds a home that is gone.
+struct Running(std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        // One that ended already has nothing to stop.
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 // KP0L6A ae8eebc8, 6 December 2026: a take asks for its build to go
 // onward with a word of its own, which a person says as `--onward`.
@@ -28,15 +40,19 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
         .create(home.join("r"))
         .expect("its runtime folder is made");
     let said = home.join("said");
-    let mut node = mycelium(home, &["node", "--machine", "tern"])
+    let node = mycelium(home, &["node", "--machine", "tern"])
         .stderr(fs::File::create(&said).expect("somewhere to say"))
         .spawn()
         .expect("the node starts");
+    let mut node = Running(node);
     // It serves once it answers, since a socket bound is not yet a
     // node that hears a take.
     let socket = home.join("r").join("mycelium").join("work.sock");
     made(&home.join("r"), &socket, PATIENCE);
     let mut watching = UnixStream::connect(&socket).expect("the node answers");
+    watching
+        .set_read_timeout(Some(PATIENCE))
+        .expect("a wait that ends");
     watching
         .write_all(b"{\"Watch\":{\"groups\":\">\",\"recent\":0}}\n")
         .expect("a watch asked");
@@ -55,9 +71,9 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
         String::from_utf8_lossy(&asked.stdout),
         String::from_utf8_lossy(&asked.stderr)
     );
-    let pid = rustix::process::Pid::from_child(&node);
+    let pid = rustix::process::Pid::from_child(&node.0);
     rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
-    let status = node.wait().expect("the node ends");
+    let status = node.0.wait().expect("the node ends");
     let said = fs::read_to_string(&said).unwrap_or_default();
     assert!(
         answered.contains("a harness goes onward to no machine"),
