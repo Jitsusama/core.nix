@@ -478,14 +478,19 @@ async fn a_machine_the_lend_names_none_for_or_two_for_is_refused() {
             "auth_header": "authorization",
         }},
     }));
+    // Its two longest say the same prefix, so neither is the one
+    // meant, and the shorter beside them lends it nothing either: the
+    // words name the prefix said twice, for whoever mends the file.
+    let twice = "2 lends here say the prefix \"agents-b\", the longest that starts agents-b1, \
+                 so it is lent by none";
+    assert_eq!(
+        lending.lender.hand_for("agents-b1"),
+        Err(Unhanded::Unread(twice.to_owned())),
+        "and the hand says the same of it, so what it was handed stands"
+    );
     for (machine, why) in [
         ("tern", "this machine lends nothing to tern"),
-        // Its two longest say the same prefix, so neither is the one
-        // meant, and the shorter beside them lends it nothing either.
-        (
-            "agents-b1",
-            "agents-b1 is named by 2 lends, so it is lent by none",
-        ),
+        ("agents-b1", twice),
     ] {
         let mut answers = answer(&lending.lender, machine, lend("/v1/messages"));
         assert_eq!(
@@ -510,7 +515,7 @@ async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
             {"prefix": "agents-", "budget": "models", "requests_a_day": 0},
             {"prefix": "agents-b1", "budget": "models", "requests_a_day": 3,
              "hands": "models"},
-            {"prefix": "", "budget": "models", "requests_a_day": 0},
+            {"prefix": "", "budget": "models", "requests_a_day": 3},
         ],
         "budgets": {"models": {
             "upstream": "relay/agents.sock",
@@ -520,15 +525,18 @@ async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
             "key": ["/bin/sh", "-c", "printf 'Bearer lent-key\\n'"],
         }},
     }));
-    for machine in ["agents-b2", "tern"] {
-        let mut answers = answer(&lending.lender, machine, lend("/v1/messages"));
-        assert_eq!(
-            refusal(&mut answers).await,
-            429,
-            "{machine} is lent by the longest lend that starts its name, which lends none a day"
-        );
-    }
-    assert!(!lending.relay.was_asked(), "so neither reaches the relay");
+    let mut answers = answer(&lending.lender, "agents-b2", lend("/v1/messages"));
+    assert_eq!(
+        refusal(&mut answers).await,
+        429,
+        "agents-b2 is lent by the longer lend that starts its name, which lends none a day, \
+         never by the empty prefix beside it, which would lend it"
+    );
+    assert!(!lending.relay.was_asked(), "so it doesn't reach the relay");
+    // An empty prefix starts every name, so it is the lend of each
+    // machine no longer one names: a default, meant as one.
+    let _answers = answer(&lending.lender, "tern", lend("/v1/messages"));
+    lending.relay.asked().await;
     let _answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
     lending.relay.asked().await;
     assert_eq!(
@@ -547,6 +555,144 @@ async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
             "its lend here names no budget to hand it, so agents-b2 borrows each here".to_owned()
         ))),
     );
+}
+
+/// A lend file whose machines are `vms`, lent through one budget that
+/// runs a key command.
+fn lending_to(vms: &serde_json::Value) -> Lending {
+    Lending::with(&json!({
+        "vms": vms,
+        "budgets": {"models": {
+            "upstream": "relay/agents.sock",
+            "host": "models.example",
+            "paths": ["/v1/messages"],
+            "auth_header": "authorization",
+            "key": ["/bin/sh", "-c", "printf 'Bearer lent-key\\n'"],
+        }},
+    }))
+}
+
+// A prefix names a family: a lend written for agents-b1 by its prefix
+// is agents-b10's too. A lend that says a `name` is for the machine
+// named so alone, and is its own whatever prefix starts its name.
+#[tokio::test]
+async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
+    let mut lending = lending_to(&json!([
+        {"prefix": "agents-b1", "budget": "models", "requests_a_day": 0},
+        {"name": "agents-b1", "budget": "models", "requests_a_day": 3, "hands": "models"},
+        {"prefix": "agents-", "budget": "models", "requests_a_day": 0},
+    ]));
+    for machine in ["agents-b10", "agents-b1x", "agents-b"] {
+        let mut answers = answer(&lending.lender, machine, lend("/v1/messages"));
+        assert_eq!(
+            refusal(&mut answers).await,
+            429,
+            "{machine} is lent by a prefix that starts its name, which lends none a day, \
+             never by the lend that names another machine whole"
+        );
+        assert_eq!(
+            lending.lender.hand_for(machine),
+            Ok(Hand::Nothing(Some(format!(
+                "its lend here names no budget to hand it, so {machine} borrows each here"
+            )))),
+            "nor is {machine} handed what the machine named whole is"
+        );
+    }
+    assert!(!lending.relay.was_asked(), "so none reaches the relay");
+    let _answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
+    lending.relay.asked().await;
+    assert_eq!(
+        lending.lender.hands_to("agents-b1"),
+        Ok(true),
+        "the machine named whole is lent and handed by the lend naming it, over the prefix \
+         as long as its name that lends it none"
+    );
+}
+
+#[tokio::test]
+async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_taken() {
+    let mut lending = lending_to(&json!([
+        {"name": "agents-b1", "budget": "models", "requests_a_day": 3},
+        {"name": "agents-b1", "budget": "models", "requests_a_day": 3, "hands": "models"},
+        {"prefix": "agents-", "budget": "models", "requests_a_day": 3},
+    ]));
+    let twice = "2 lends here name agents-b1 whole, so it is lent by none";
+    let mut answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
+    assert_eq!(
+        refusal_and_why(&mut answers).await,
+        (403, twice.to_owned()),
+        "two lends naming it whole can't say which is its own, and the prefix beside \
+         them doesn't lend it in their place"
+    );
+    assert!(
+        refuses_its_machine(403, twice),
+        "which is a refusal of the machine, so it asks no other to lend past it"
+    );
+    assert_eq!(
+        lending.lender.hand_for("agents-b1"),
+        Err(Unhanded::Unread(twice.to_owned())),
+        "and the hand says the same"
+    );
+    assert!(
+        !lending.relay.was_asked(),
+        "nothing refused reaches the relay"
+    );
+    // A lend says a prefix or a name: one saying both, or neither, or
+    // a name that is empty, is no lend, so the file isn't taken.
+    for entry in [
+        json!({"prefix": "agents-", "name": "agents-b1", "budget": "models", "requests_a_day": 3}),
+        json!({"budget": "models", "requests_a_day": 3}),
+        json!({"name": "", "budget": "models", "requests_a_day": 3}),
+    ] {
+        let lending = lending_to(&json!([
+            {"prefix": "agents-", "budget": "models", "requests_a_day": 3},
+            entry.clone(),
+        ]));
+        let mut answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
+        assert_eq!(
+            refusal(&mut answers).await,
+            503,
+            "{entry}: the file isn't taken"
+        );
+        assert!(
+            matches!(
+                lending.lender.hand_for("agents-b1"),
+                Err(Unhanded::Unread(why)) if why.starts_with("it isn't a lend at ")
+            ),
+            "{entry}: and the hand can't read it, so what was handed stands"
+        );
+    }
+}
+
+// The longest lend is a machine's own though it lends it less than a
+// shorter one would, and a shorter prefix said twice refuses only the
+// machines it is the longest for.
+#[tokio::test]
+async fn a_longer_lend_is_a_machines_own_whatever_the_shorter_ones_say() {
+    let mut lending = lending_to(&json!([
+        {"prefix": "agents-", "budget": "models", "requests_a_day": 3},
+        {"prefix": "agents-", "budget": "models", "requests_a_day": 3},
+        {"prefix": "agents-b1", "budget": "models", "requests_a_day": 0},
+    ]));
+    let mut answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
+    assert_eq!(
+        refusal(&mut answers).await,
+        429,
+        "agents-b1 is lent by its own lend, which lends none a day, though the shorter \
+         prefix would lend it and is said twice"
+    );
+    let mut answers = answer(&lending.lender, "agents-b2", lend("/v1/messages"));
+    assert_eq!(
+        refusal_and_why(&mut answers).await,
+        (
+            403,
+            "2 lends here say the prefix \"agents-\", the longest that starts agents-b2, so it \
+             is lent by none"
+                .to_owned()
+        ),
+        "the machine the doubled prefix is longest for is refused, by words naming it"
+    );
+    assert!(!lending.relay.was_asked(), "neither reaches the relay");
 }
 
 #[tokio::test]

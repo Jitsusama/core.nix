@@ -4,7 +4,7 @@
 
 use serde_json::json;
 
-use super::{EVERY, Lender, Source, Written, cuts};
+use super::{EVERY, Lender, Source, Whom, Written, cuts};
 
 impl Lender {
     /// How the lend stands, as the daemon interface's `health` names a
@@ -51,11 +51,15 @@ fn unkept(written: &Written) -> Option<String> {
         let mut named = std::iter::once(&vm.budget).chain(&vm.also);
         named
             .find(|budget| !written.budgets.contains_key(*budget))
-            .map(|budget| {
-                format!(
-                    "the machines {}* name the budget {budget}, which it doesn't keep",
-                    vm.prefix
-                )
+            .map(|budget| match &vm.whom {
+                Whom::Prefix(prefix) => {
+                    format!(
+                        "the machines {prefix}* name the budget {budget}, which it doesn't keep"
+                    )
+                }
+                Whom::Name(name) => {
+                    format!("the machine {name} names the budget {budget}, which it doesn't keep")
+                }
             })
     })
 }
@@ -168,6 +172,17 @@ mod tests {
         let health = lender.health();
         let why = health["why"].as_str().expect("why");
         assert!(why.contains("elsewhere"), "its own budget too: {why}");
+
+        let entry = lend["vms"][0].as_object_mut().expect("an entry");
+        entry.remove("prefix");
+        entry.insert("name".to_owned(), json!("agents-b1"));
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let health = lender.health();
+        assert_eq!(
+            health["why"],
+            "the machine agents-b1 names the budget elsewhere, which it doesn't keep",
+            "a lend naming one machine whole says that machine"
+        );
 
         fs::write(&file, taken().to_string()).expect("the lend is fixed");
         assert_eq!(state(&lender), "answering", "every budget named is kept");

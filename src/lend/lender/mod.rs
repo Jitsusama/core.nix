@@ -26,6 +26,7 @@ mod drain;
 pub mod feeds;
 mod health;
 mod kept;
+mod named;
 mod plain_file;
 mod spend;
 #[cfg(test)]
@@ -53,6 +54,7 @@ use crate::lend::serve::{HANDED_ON, MOST_BODY, MOST_HEAD};
 use crate::lend::{BACKLOG, Hands, Key, Lend, Lent};
 
 use drain::{CUT, CUT_WHY, InFlight, Lends};
+use named::{Named, Vm, Whom};
 use spend::{Meter, dollars, millionths, spend_watch_allows, usd};
 
 pub use drain::{LENDS_DRAIN_WITHIN, STOPPING};
@@ -112,65 +114,6 @@ struct Written {
     vms: Vec<Vm>,
     /// The budgets they may be lent through, by name.
     budgets: BTreeMap<String, Budget>,
-}
-
-impl Written {
-    /// Which of its lends is `machine`'s: of those whose prefix starts
-    /// its name, the one whose prefix is longest, so a lend naming one
-    /// machine whole stands beside the lend its provider's machines
-    /// share. Two that start one name differ only in length, so the
-    /// longest is its own unless more than one lend says it.
-    fn names(&self, machine: &str) -> Named<'_> {
-        let naming = || {
-            self.vms
-                .iter()
-                .filter(|vm| machine.starts_with(vm.prefix.as_str()))
-        };
-        let Some(longest) = naming().map(|vm| vm.prefix.len()).max() else {
-            return Named::ByNone;
-        };
-        let mut longest = naming().filter(|vm| vm.prefix.len() == longest);
-        match (longest.next(), longest.count()) {
-            (Some(vm), 0) => Named::By(vm),
-            (_, more) => Named::BySeveral(more + 1),
-        }
-    }
-}
-
-/// Which lend of a file is one machine's ([`Written::names`]).
-#[derive(Debug)]
-enum Named<'a> {
-    /// No lend's prefix starts its name.
-    ByNone,
-    /// The one lend whose prefix is the longest that starts its name.
-    By(&'a Vm),
-    /// How many lends say the longest prefix that starts its name,
-    /// where more than one does, so none of them is its own.
-    BySeveral(usize),
-}
-
-/// The machines one lend is for.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Vm {
-    /// The start of their names.
-    prefix: String,
-    /// The budget their requests go through where they name none.
-    budget: String,
-    /// The other budgets they may name, as a forge beside their models.
-    #[serde(default)]
-    also: Vec<String>,
-    /// How many requests each may make a day, through all its budgets.
-    requests_a_day: u64,
-    /// How many dollars of model calls each may spend a day, by UTC,
-    /// past which each is refused; none where it may make none.
-    #[serde(default)]
-    usd_a_day: Option<f64>,
-    /// The budget each is handed to lend itself from, its key with it,
-    /// where it takes one ([`Lender::handing`]); none where it borrows
-    /// every call through this machine.
-    #[serde(default)]
-    hands: Option<String>,
 }
 
 /// What a budget's upstream is.
@@ -1338,9 +1281,7 @@ impl Lender {
                 ))));
             }
             Named::By(vm) => vm,
-            Named::BySeveral(_) => {
-                return Err(Unhanded::Unread(format!("two lends here name {machine}")));
-            }
+            Named::BySeveral(doubled) => return Err(Unhanded::Unread(doubled.why(machine))),
         };
         let Some(name) = &vm.hands else {
             return Ok(ToHand::Nothing(Some(format!(
@@ -2367,12 +2308,7 @@ fn allowed(
     let vm = match written.names(machine) {
         Named::By(vm) => vm,
         Named::ByNone => return Err(refused(403, format!("{LENDS_NOTHING_TO}{machine}"))),
-        Named::BySeveral(named) => {
-            return Err(refused(
-                403,
-                format!("{machine} is named by {named} lends{LENT_BY_NONE}"),
-            ));
-        }
+        Named::BySeveral(doubled) => return Err(refused(403, doubled.why(machine))),
     };
     let named = match lend.budget.as_deref() {
         None => vm.budget.clone(),

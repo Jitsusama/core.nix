@@ -671,7 +671,8 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
         "vms": [{"prefix": "tern", "budget": "models", "requests_a_day": 10},
                  {"prefix": "tern-2", "budget": "models", "requests_a_day": 10},
                  {"prefix": "kestrel", "budget": "models", "requests_a_day": 10},
-                 {"prefix": "kestrel", "budget": "models", "requests_a_day": 10}],
+                 {"prefix": "kestrel", "budget": "models", "requests_a_day": 10},
+                 {"name": "osprey-1", "budget": "models", "requests_a_day": 10}],
         "budgets": {"models": {"upstream": "relay/models.sock", "host": "models.example",
                                 "paths": ["/v1/messages"], "auth_header": "authorization",
                                 "key": ["/bin/sh", "-c", "printf key"]}},
@@ -693,6 +694,37 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
         !lender.feeds_to("kestrel-1"),
         "and one whose longest prefix two lends say is lent by none, so fed nothing"
     );
+    assert!(
+        lender.feeds_to("osprey-1") && !lender.feeds_to("osprey-10"),
+        "one a lend names whole is fed, and no other its name starts"
+    );
     cut(&lend, &Cut::Machine("tern-1".to_owned())).expect("cut");
     assert!(!lender.feeds_to("tern-1"), "nor one cut off");
+}
+
+// A feed follows being named, whatever the entry lends: a forge's
+// token is no model call, so an entry of no requests a day shuts out
+// a machine's calls and leaves its feed, and only a cut stops both.
+#[test]
+fn a_machine_lent_no_requests_a_day_is_fed_all_the_same() {
+    let feeding = Feeding::printing(&lasting(NOW + DAY));
+    let folder = feeding.folder.path();
+    let file = folder.join("lend.json");
+    let said = json!({
+        "vms": [{"prefix": "skiff", "budget": "models", "requests_a_day": 0}],
+        "budgets": {"models": {"upstream": "relay/models.sock", "host": "models.example",
+                                "paths": ["/v1/messages"], "auth_header": "authorization",
+                                "key": ["/bin/sh", "-c", "printf key"]}},
+    });
+    fs::write(&file, said.to_string()).expect("the lend written");
+    let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
+    let lend = folder.join("lend");
+    let fed = feeds::Feeds::new(feeding.feeds.file().to_owned(), declarers.clone());
+    let lender = Lender::new(file, declarers, lend.clone(), None).feeding(Some(fed));
+    assert!(
+        lender.feeds_to("skiff-1"),
+        "a machine its entry lends nothing a day is named, so fed"
+    );
+    cut(&lend, &Cut::Machine("skiff-1".to_owned())).expect("cut");
+    assert!(!lender.feeds_to("skiff-1"), "until it is cut off");
 }
