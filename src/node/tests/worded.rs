@@ -78,8 +78,13 @@ async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
         Err("a take names at most 64 rooms to go onward to, and this names 65".to_owned()),
         "a word is no list of a realm"
     );
-    let long = "r".repeat(256);
-    for (no_name, said) in [("a room", "\"a room\""), (long.as_str(), "")] {
+    // Our council 000150 (F16), 7 December 2026: a room was named by
+    // anything with no space or control character in it, up to 255
+    // bytes, and said back in the refusal. It is named as a machine
+    // is where a cordon names one, and the refusal says how many
+    // aren't, and none of them.
+    let long = "r".repeat(65);
+    for no_name in ["a room", long.as_str(), "os\u{202e}prey", "wren,osprey"] {
         let refused = ask(
             socket.clone(),
             asked(
@@ -89,15 +94,16 @@ async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
                 &json!({"to": ["wren", no_name]}),
             ),
         )
-        .await
-        .expect_err("it is refused");
-        assert!(
-            refused.starts_with(
-                "a take names each room it goes onward to as a machine is named, in at most \
-                 255 bytes with no space or control character, and "
-            ) && refused.ends_with(" isn't one")
-                && refused.contains(said),
-            "what is no machine's name names no room: {refused}"
+        .await;
+        assert_eq!(
+            refused,
+            Err(
+                "a take names each room it goes onward to as a machine is named, in at \
+                 most 64 bytes of letters, digits, dashes, dots and underscores; named \
+                 otherwise: 1 of the 2 this names"
+                    .to_owned()
+            ),
+            "what is no machine's name names no room: {no_name:?}"
         );
     }
 }

@@ -1132,6 +1132,10 @@ mod tests {
     // build to go onward says so as it crosses the node's socket to a
     // link the other machine dialled, passed on or asked by a client,
     // and one that asks for none says nothing, as before the word.
+    // Our council 000150 (F6, F28), 7 December 2026: tried with the
+    // words this build's node hands a link, every room in so many
+    // words and the rooms named, where it was tried with the bare word
+    // that node never hands on.
     #[test]
     fn a_take_crosses_to_a_dialled_link_as_going_onward_only_where_it_was_asked_so() {
         let asked = take_handed().1["asked"].clone();
@@ -1141,10 +1145,11 @@ mod tests {
         };
         let mut onward = asked.clone();
         onward["Take"]["onward"] = json!(true);
+        onward["Take"]["to_all"] = json!(true);
         assert_eq!(
             asked_as(&onward),
             Some(onward.clone()),
-            "a take a client asked onward is asked so"
+            "a take a client asked onward to every room is asked so"
         );
         onward["Take"]["passed"] = json!(true);
         assert_eq!(
@@ -1152,8 +1157,23 @@ mod tests {
             Some(onward.clone()),
             "and so is one its node passes on"
         );
+        let mut named = asked.clone();
+        named["Take"]["to"] = json!(["osprey", "wren"]);
+        for passed in [false, true] {
+            let mut said = named.clone();
+            if passed {
+                said["Take"]["passed"] = json!(true);
+            }
+            assert_eq!(
+                asked_as(&said),
+                Some(said.clone()),
+                "one that names its rooms crosses with them and no bare word, passed on or \
+                 not ({passed})"
+            );
+        }
         onward["Take"]["passed"] = json!(false);
         onward["Take"]["onward"] = json!(false);
+        onward["Take"]["to_all"] = json!(false);
         assert_eq!(
             asked_as(&onward),
             Some(asked),

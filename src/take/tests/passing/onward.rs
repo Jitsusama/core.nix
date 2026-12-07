@@ -374,8 +374,11 @@ fn a_take_whose_record_cant_be_written_leaves_no_word_of_it() {
     assert_eq!(tern.linked(), None, "and its link is pointed at nothing");
     // Our council 000136, F2: what else it had laid stood on, since
     // what couldn't be removed first ended the clearing.
-    let word = ["mycelium.onward-to", ".mycelium.onward-to.new"];
-    for left in ["mycelium.linked", ".mycelium.new", word[0], word[1]] {
+    // Our council 000150, F12: the name the word is written as first
+    // was looked for here too, and is moved into place before the
+    // record is tried, so nothing here could find it left. It has a
+    // test of its own, below.
+    for left in ["mycelium.linked", ".mycelium.new", "mycelium.onward-to"] {
         assert!(!beside(&tern, left), "nor {left}");
     }
 }
