@@ -4013,6 +4013,24 @@ ShellRoot {
             JSON.stringify(tray) === JSON.stringify([["6", true, true], ["3", true, true],
                 ["0", false, false], ["1", true, true], ["4", true, true]]),
             JSON.stringify(tray));
+        // Two d's undone, the newest first: each u gives back what its own
+        // d took, and after both the row is whole and no record is left.
+        now.givenLeaves({});
+        now.lookTexts = {};
+        WaitingOnYou.now = [];
+        Sessions.wanting = three;
+        const first = clear(agentsRow());
+        first.run();
+        Sessions.wanting = three.concat([anew]);
+        const second = clear(agentsRow());
+        second.run();
+        const undone = [now.toDoCount];
+        second.undo();
+        undone.push(now.toDoCount);
+        first.undo();
+        undone.push(now.toDoCount, "on:waitingOnYou:kind:agent" in now.givenGone);
+        expect("two d's on a row undone newest first each give back their own",
+            JSON.stringify(undone) === "[0,1,4,false]", JSON.stringify(undone));
         now.givenLeaves({});
         now.lookTexts = {};
         WaitingOnYou.now = [];
@@ -4155,6 +4173,17 @@ ShellRoot {
         const home = now.homeSays();
         expect("another session asking, home's row names it alone, the cleared asks no more",
             home === "Session STAYC needs you", home);
+        // He's a minute in the first one's window and, from the launcher
+        // over it, takes Agents out holding that new one alone, and is
+        // taken on. That d cleared nothing of the window's session, so he
+        // was there: what it asks after is back.
+        keys(7, 60);
+        keys(null, 1);
+        clear();
+        keys(5, 1);
+        steps.push(says());
+        Sessions.wanting = [asks("STAYA", "18:00"), asks("STAYB", "16:00"), asks("STAYC", "16:30")];
+        steps.push(says());
         const out = [0, 0, 0, true];
         const one = [1, 1, 1, true];
         const back = [2, 2, 2, false];
@@ -4165,9 +4194,10 @@ ShellRoot {
             + "over the window he cleared from, after a window two share, and while no "
             + "window has the keys; and is back holding only an ask raised after he "
             + "left, after a Go To from here, after a stay that another row's d from "
-            + "over its window left counted, and a session that wasn't there",
+            + "over its window left counted, a session that wasn't there, and after a "
+            + "stay that Agents' own d, clearing only another session, left counted",
             JSON.stringify(steps) === JSON.stringify([back, out, out, out, out, out, out,
-                one, out, out, out, one, out, one, out, one, out, one]),
+                one, out, out, out, one, out, one, out, one, out, one, out, one]),
             JSON.stringify(steps));
         expect("with For You's rows unasked its counts say the new ask alone, the record kept",
             JSON.stringify(unasked) === "[1,1,true,true]", JSON.stringify(unasked));

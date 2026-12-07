@@ -12,7 +12,9 @@
   it says what it did and lets it back once it says something new, keeps a row that holds
   rows out by the names of what it held, what it holds left out of the bands, a kind's back
   holding only what wasn't there, the rest out still, taken out again beside what it kept,
-  put back by u as it was kept before and by a link one thing alone, and one that is a
+  u putting back only what its d took, a session been to since staying been to, and a link
+  one thing alone, of what it holds no more the newest two hundred names kept however much
+  it holds, a session's ask he was never seen at out twelve hours from his d, and one that is a
   single thing back whole, a session's ask the same ask whenever it was raised until he has been
   to that session and from then only the one that stood as he went, a window with the keys
   being a session's only where no other is placed in it, and he having been at one only as
