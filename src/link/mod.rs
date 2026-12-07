@@ -4814,7 +4814,10 @@ impl<S: Store> End<S> {
     /// Keeps a message the other end sent, unless its body names another
     /// id or it speaks as a receptor, which only its own machine's node
     /// does, and says whether this kept it: a line held already, as one
-    /// that came first by another way, is no line this frame kept.
+    /// that came first by another way, is no line this frame kept. One
+    /// under this machine's node's own name is kept and wakes nobody:
+    /// only that node says such a line, so it is the node's to refuse
+    /// as it reads it, and no seat's to be woken for before then.
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
         self.has.insert(id.to_owned());
         // Noted before it is kept, so the node, which looks a minute
@@ -4832,7 +4835,11 @@ impl<S: Store> End<S> {
             // A message carried again, as after a link drops, woke its
             // sessions when it first came.
             let new = matches!(kept, Ok(true));
-            if new {
+            let as_this_node = body
+                .get("from")
+                .and_then(Value::as_str)
+                .is_some_and(|from| stimuli::speaks_as_node(from, &self.here));
+            if new && !as_this_node {
                 self.wake_parked(id, body).await;
             }
             self.kept(id, kept.map(drop));
@@ -28762,6 +28769,90 @@ mod tests {
             !wakes.join("s1.wake").exists(),
             "the question carried again wakes nobody twice"
         );
+    }
+
+    // A line under the name of the node a link reaches is one only
+    // that node says, so one carried in from another machine is none
+    // it said. The node refuses it as it reads it; a link that woke a
+    // parked session for it first gave a forged question a turn.
+    #[tokio::test]
+    async fn a_message_carried_in_under_this_nodes_name_wakes_no_parked_session() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let starting = steering(dir.path());
+        let parked = starting.parked.clone();
+        let wakes = dir.path().join("wakes");
+        std::fs::create_dir_all(&parked).expect("the parked folder");
+        std::fs::create_dir_all(&wakes).expect("the wakes' folder");
+        std::fs::write(
+            parked.join("s1.json"),
+            json!({"session": "s1", "addresses": ["SAK9FZ"], "wake": wakes.join("s1.wake")})
+                .to_string(),
+        )
+        .expect("a marker");
+        let skiff = Memory::default();
+        let store = skiff.clone();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let carried = |id: &str, from: &str, intent: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": from, "to": ["@SAK9FZ"],
+                         "intent": intent, "text": "go"}),
+            path: Vec::new(),
+        };
+        let (plain, spelled) = (recent(0, "MYCELIUM", 1), recent(0, "MYCELIUM", 2));
+        let after = recent(0, "WCJQSG", 3);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                carried(&plain, "mycelium@skiff", "question"),
+                carried(&spelled, "My-Celium.1@SKIFF", "question"),
+                carried(&after, "WCJQSG", "fyi"),
+            ],
+        )
+        .await;
+        // A link takes its frames in turn, so once the news after them
+        // is kept, each line before it has woken whom it would.
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&plain).is_some() && skiff.message(&spelled).is_some(),
+            "each is kept, as any line carried in is, for the node to judge"
+        );
+        assert!(
+            !wakes.join("s1.wake").exists(),
+            "a question under this node's name, however spelled, wakes nobody"
+        );
+
+        let (asked, later) = (recent(0, "WCJQSG", 4), recent(0, "WCJQSG", 5));
+        says(
+            &mut far_writing,
+            &[
+                carried(&asked, "WCJQSG", "question"),
+                carried(&later, "WCJQSG", "fyi"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&later).is_some()).await;
+        let said: Value = serde_json::from_slice(
+            &std::fs::read(wakes.join("s1.wake")).expect("a session's question wakes it still"),
+        )
+        .expect("json");
+        assert_eq!(said["messageId"].as_str(), Some(asked.as_str()));
     }
 
     /// Skiff's end of a link a worker dialled, carrying steers into the
