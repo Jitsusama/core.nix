@@ -2440,7 +2440,13 @@ The lines are:
     behind that; asked again it is weighed by what the end declared.
     An end whose word was read as unsaid as the link opened, the
     record naming another then (A Shared Quest), stays so weighed
-    until the link opens again, whatever the record reads by then.
+    until the link opens again, whatever the record reads by then;
+    and the end ends that link itself, inside a minute, once the
+    record names the other end and bears no mark, so a mend is read
+    with nothing else dropping the link: `HERE's record of which
+    machine made it named another as this link opened, and has come
+    to name OTHER with no mark that it was kept on a first word: this
+    link ends, for the next to be weighed by it`.
     The end's log says why once, and again whenever the reason
     changes over a link: `take:
     OTHER says its way in releases HERE, and HERE doesn't read for
@@ -2448,8 +2454,9 @@ The lines are:
     never said so, by what the two declare, and held where it says it
     is passed on or names HERE`. WHY is that HERE shares nothing and
     so keeps no record, that the record or its mark couldn't be read,
-    which machine the record names, that it was kept on an end's
-    first word, or that it named another as the link opened. Where
+    that the record names none or names another machine, never
+    which, that it was kept on an end's first word, or that it named
+    another as the link opened. Where
     it names another or was kept on a first word WHY ends with what
     mends it: a hand that knows its maker writes that machine's name
     to `made-by` in HERE's state where it isn't the name there, and
@@ -2465,15 +2472,18 @@ The lines are:
     in HERE's state where it isn't the name there, and then removes
     the mark `said-made-by` beside it, with its node stopped; a
     record that named another as this link opened is read anew once
-    the link opens again`. So the machine that did make a room reads
+    the link opens again, and the link ends for that inside a minute
+    of the mend`. So the machine that did make a room reads
     there what to mend and in which order: an end reads the mark at
     each take, so the name is written first, and a name another end
     said first never stands unmarked. The answer names the two
     machines and nothing the record holds. WHY is said by the end
     that was dialled, each line of which the end that dialled says
     on in its own log behind the link's name, and an end so weighed
-    always dialled: so OTHER's own log holds why, which machine the
-    record names among it, and HERE's log holds no such line. A
+    always dialled: so OTHER's own log holds why and HERE's log
+    holds no such line, and so WHY says that the record names
+    another machine and never which, since an end refused as the
+    maker and told the name is told what to say next. A
     sibling's `harness` is
     refused, as no room passes one on, and a sibling nothing proved is
     refused every take and told which proof it lacked. Each take an end
@@ -5443,7 +5453,9 @@ end's word is taken as unsaid
 from the link's opening, and the log says so, and how a record that
 names the wrong machine is mended: by writing its maker's name there
 and then removing the mark beside it (`said-made-by`, above), with
-the node stopped, which that link is weighed by when it next opens;
+the node stopped, which that link is weighed by when it next opens,
+and it ends for that inside a minute of the record reading as that
+end's;
 until then each take that end asks is weighed as an unsaid end's, and
 one refused is answered with the same after why (A Link, frame 21).
 Over a link the other end dialled that

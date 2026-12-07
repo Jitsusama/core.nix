@@ -10590,8 +10590,14 @@ impl<S: Store> End<S> {
     /// then, so the next opens weighed by the record as it is. A
     /// record that can't be read or names none ends nothing, as it
     /// speaks against no end at the opening, and the failure names
-    /// no machine the record does.
+    /// no machine the record does. And the other way: a link that
+    /// opened against the record ends once the record reads as the
+    /// other end's ([`Self::mended_since`]), so a mend is read
+    /// inside a minute and waits on nothing dropping the link.
     fn weigh_again(&self) -> io::Result<()> {
+        if (self.exchange.as_ref()).is_some_and(Exchange::made_by_another) {
+            return self.mended_since();
+        }
         if !self.homed.made {
             return Ok(());
         }
@@ -56102,7 +56108,8 @@ mod tests {
                           its maker writes that machine's name to `made-by` in skiff's state \
                           where it isn't the name there, and then removes the mark \
                           `said-made-by` beside it, with its node stopped; a record that named \
-                          another as this link opened is read anew once the link opens again";
+                          another as this link opened is read anew once the link opens again, \
+                          and the link ends for that inside a minute of the mend";
 
     // HBZALA aed9de5a, 7 December 2026: a take of the machine that
     // made this one is told to its node as a plain one, which no
@@ -56199,13 +56206,13 @@ mod tests {
     // Council 000195 (F8, F3, F9), 7 December 2026: the record is
     // read at each take, not as the link opens alone: one that
     // names tern as the link opens and another machine by tern's
-    // next take has that take held, and the log says which machine
-    // it names.
+    // next take has that take held, and the log says that it names
+    // another, never which (HBZALA 0b73adf7).
     #[tokio::test]
     async fn the_record_of_which_machine_made_this_one_is_read_at_each_take() {
         let names_heron = "take: tern says its way in releases skiff, and skiff doesn't read \
                            for itself that tern made it: skiff's record of which machine made \
-                           it names \"heron\"";
+                           it names another machine: where that is wrong";
         let before = said_times(names_heron);
         let told = told_of_two_takes(Kept::Laid("tern"), |state| {
             std::fs::write(state.join("made-by"), "heron\n").expect("its record written over");
@@ -56219,7 +56226,7 @@ mod tests {
         assert_eq!(
             said_times(names_heron),
             before + 1,
-            "and skiff's log says which machine its record names"
+            "and skiff's log says its record names another machine"
         );
     }
 
@@ -56248,14 +56255,14 @@ mod tests {
     async fn why_an_end_is_not_read_as_the_maker_is_said_once_a_link() {
         let names_osprey = "take: tern says its way in releases skiff, and skiff doesn't read \
                             for itself that tern made it: skiff's record of which machine made \
-                            it names \"osprey\"";
+                            it names another machine: where that is wrong";
         let before = said_times(names_osprey);
         let told = told_of_two_takes(Kept::Laid("osprey"), |_| {}).await;
         assert_eq!(told, [true, true], "each held as any other end's");
         assert_eq!(
             said_times(names_osprey),
             before + 1,
-            "and skiff's log says why once, with which machine its record names"
+            "and skiff's log says why once, with no word of which machine it names"
         );
     }
 
@@ -56528,7 +56535,7 @@ mod tests {
                  machine's name to `made-by` in skiff's state where it isn't the name there, \
                  and then removes the mark `said-made-by` beside it, with its node stopped; a \
                  record that named another as this link opened is read anew once the link \
-                 opens again"
+                 opens again, and the link ends for that inside a minute of the mend"
             ),
             "after why it was refused: {said}"
         );

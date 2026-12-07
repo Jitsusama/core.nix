@@ -92,7 +92,9 @@ pub(super) struct Unread {
 /// since an end reads the mark at each take and a name another end
 /// said first must never stand unmarked (F3); and a record that
 /// named another as the link opened is read anew only once the
-/// link opens again ([`End::unread_at_a_take`]; F1, F23).
+/// link opens again ([`End::unread_at_a_take`]; F1, F23), which a
+/// mend brings: the link ends inside a minute of the record reading
+/// as `other`'s ([`End::mended_since`]; council 000201, F25).
 pub(super) fn unread_said(here: &str, other: &str, why: &str) -> String {
     format!(
         "{why}. {other} says its way in releases {here}, which {here} doesn't read for \
@@ -101,7 +103,7 @@ pub(super) fn unread_said(here: &str, other: &str, why: &str) -> String {
          that machine's name to `made-by` in {here}'s state where it isn't the name \
          there, and then removes the mark `said-made-by` beside it, with its node \
          stopped; a record that named another as this link opened is read anew once the \
-         link opens again"
+         link opens again, and the link ends for that inside a minute of the mend"
     )
 }
 
@@ -110,8 +112,10 @@ pub(super) fn unread_said(here: &str, other: &str, why: &str) -> String {
 /// `here` doesn't read for itself that `other` made it, for `why`
 /// ([`End::unread_at_a_take`]). Over a link `other` dialled, as
 /// every link of an end so weighed is, the line is kept in
-/// `other`'s log, behind the link's name, and `why` may name the
-/// machine `here`'s record names.
+/// `other`'s log, behind the link's name, so `why` says that
+/// `here`'s record names another machine and never which: a
+/// refused claimant told the name is told what to say next
+/// (HBZALA 0b73adf7).
 fn no_maker(here: &str, other: &str, why: &str) -> String {
     format!(
         "take: {other} says its way in releases {here}, and {here} doesn't read for itself \
@@ -218,7 +222,9 @@ impl<S: Store> End<S> {
     /// readily as its maker
     /// ([`crate::share::exchange::Places::maker_said_first`]). A
     /// record a build older than that mark kept on a first word
-    /// bears none, and reads as laid here as it does there.
+    /// bears none, and reads as laid here as it does there. Which
+    /// machine a record names is said in no reason, since each is
+    /// said on to the end refused ([`no_maker`]).
     fn unread_as_its_maker(&self) -> Option<String> {
         let here = &self.here;
         let record = format!("{here}'s record of which machine made it");
@@ -243,7 +249,7 @@ impl<S: Store> End<S> {
             }
         };
         if named.as_deref() != Some(self.other.as_str()) {
-            let named = named.map_or_else(|| "none".to_owned(), |maker| format!("{maker:?}"));
+            let named = named.map_or("none", |_| "another machine");
             return Some(format!(
                 "{record} names {named}: where that is wrong, {mend}"
             ));
@@ -259,6 +265,29 @@ impl<S: Store> End<S> {
             )),
             Ok(false) => None,
         }
+    }
+
+    /// Ends a link that opened against the record ([`super::weighed`])
+    /// once the record reads as the other end's for itself: it names
+    /// that end's machine and bears no mark of a first word. Such an
+    /// end's word reads as unsaid for as long as its link stands, a
+    /// link SSH started outlives its node's stop, and nothing else
+    /// ends one for having come to read right: so the machine that
+    /// did make a room whose record a hand mended stayed refused
+    /// until something dropped its link (council 000201, F25). The
+    /// next opening is weighed as any is, so nothing is let in by
+    /// it, and why names the two machines alone.
+    pub(super) fn mended_since(&self) -> std::io::Result<()> {
+        if self.unread_as_its_maker().is_some() {
+            return Ok(());
+        }
+        Err(std::io::Error::other(format!(
+            "{here}'s record of which machine made it named another as this link opened, \
+             and has come to name {other} with no mark that it was kept on a first word: \
+             this link ends, for the next to be weighed by it",
+            here = self.here,
+            other = self.other
+        )))
     }
 
     /// `why` a take is refused, and after it why this end doesn't
