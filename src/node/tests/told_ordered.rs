@@ -287,3 +287,98 @@ async fn an_address_withheld_from_an_orderer_is_said_with_whose_it_is_too() {
         "the log names the address, who holds it too and where it is told: {said:?}"
     );
 }
+
+// The one case that withheld an address made every guard true at once
+// (our hand mutants on #1518), so each is held alone from here on.
+#[tokio::test]
+async fn an_address_no_other_session_holds_is_its_orderers_to_be_told_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gull: Beside<'_> = ("s-gull", "skiff", "idle", &["GULL01"]);
+    let tern: Beside<'_> = ("s-tern", "tern", "idle", &["TERN01"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[gull, tern]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        Some("STWRD9".to_owned()),
+        "nobody else goes by it or lists it"
+    );
+}
+
+#[tokio::test]
+async fn an_orderer_listing_only_the_address_it_claimed_by_is_told_there_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = knowing(dir.path(), &["wcjqsg"], &[]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "the one address, in whatever case, is told once"
+    );
+}
+
+#[tokio::test]
+async fn an_address_a_session_here_lists_further_down_is_no_orderers_to_be_told_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gull: Beside<'_> = ("s-gull", "skiff", "idle", &["GULL01", "stwrd9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[gull]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "gull's session lists it second, in another case"
+    );
+}
+
+#[tokio::test]
+async fn an_address_a_session_elsewhere_goes_by_is_no_orderers_to_be_told_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let tern: Beside<'_> = ("s-tern", "tern", "idle", &["stwrd9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[tern]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "tern's session goes by it, in another case"
+    );
+}
+
+#[tokio::test]
+async fn an_address_a_parked_session_here_holds_is_no_orderers_to_be_told_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let wren: Beside<'_> = ("s-wren", "skiff", "parked", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[wren]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "a parked session reads its inbox as it wakes"
+    );
+}
+
+#[tokio::test]
+async fn an_address_a_session_out_of_reach_goes_by_is_no_orderers_to_be_told_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let heron: Beside<'_> = ("s-heron", "tern", "unreachable", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[heron]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "it may run still where this node can't see"
+    );
+}
+
+#[tokio::test]
+async fn an_orderers_address_is_read_from_the_presence_kept_under_its_id() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = knowing(dir.path(), &["STWRD9"], &[]);
+    // Kept under another id, and sorting before the steward's own.
+    let says = json!({"session": "s-steward", "addresses": ["GULL01"], "groups": [],
+                      "busy": false, "state": "listening",
+                      "at": jiff::Timestamp::now().to_string()});
+    shared.store.start_here("a-first", says, true);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        Some("STWRD9".to_owned()),
+        "what only says its id names no address of its own"
+    );
+    assert_eq!(
+        shared.asked_as("a-first", "WCJQSG"),
+        Some("GULL01".to_owned()),
+        "and is read for the id it is kept under"
+    );
+}
