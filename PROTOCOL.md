@@ -14068,11 +14068,11 @@ and the quest's `realm` is the node's. A call is owned the same way, by
 a `calendar-event` alias naming its event's id exactly, and a claim of
 one kind never draws an item of the other. A claim is a notice and
 grants no read: the cell hears that a summary is written, and of which
-event, and nothing of where it is or what it says. Exactly means in
-the same case: GitHub's names are blind to case, but a receptor names
-a change as GitHub's own link spells it, so an alias copied from GitHub
-claims it, and one typed in another case claims nothing rather than too
-much. Each such session of this machine, running and not ended or out of reach,
+event, and nothing of where it is or what it says. Exactly means
+whole: a change is claimed blind to the ASCII case of its letters, as
+GitHub holds an owner and a name, so an alias typed in another case
+claims it still, and an event is claimed letter for letter. Each such
+session of this machine, running and not ended or out of reach,
 is fed, and two that claim one change are both fed. A change both
 GitHub's and Slack's receptors name is fed to a cell by GitHub's, and
 Slack's says it only where GitHub's hasn't. GitHub's never defers: a
