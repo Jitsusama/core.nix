@@ -27391,8 +27391,10 @@ mod tests {
         share(skiff, QUEST);
         let mut near = skiff.exchange(kestrel);
         near.look().expect("skiff looks");
-        skiff.write("mark.md", "heard\n");
-        let mark = skiff.places.quests.join(QUEST).join("mark.md");
+        // A folder made, which is one change of one telling, where a
+        // file written is told of twice and the wait ends at the first.
+        let mark = skiff.places.quests.join(QUEST).join("mark");
+        fs::create_dir(&mark).expect("the mark is made");
         assert!(
             near.watch.wait_for(&mark, HEARD_WITHIN),
             "the watcher hears the mark"
@@ -27507,8 +27509,10 @@ mod tests {
         fs::create_dir_all(&skiff.places.home).expect("made");
         fs::rename(&record, skiff.places.home.join("moved-away")).expect("moved away");
         skiff.write("README.md", &concluded());
-        // Whatever the watcher tells of it, if anything.
-        near.watch.wait(HEARD_WITHIN);
+        assert!(
+            near.watch.wait(HEARD_WITHIN),
+            "the watcher tells of the record moved, or of the one made"
+        );
         let says = near.look().expect("skiff looks");
         assert_eq!(
             said_ended_in(&says),
@@ -27533,6 +27537,61 @@ mod tests {
             Vec::<String>::new(),
             "nothing was heard of the record, so its README is read by no look"
         );
+    }
+
+    // Council 000086: a README's word kept while nothing is heard of
+    // its record had no age, so a change no watch of the record
+    // tells of stood unread for as long as the link did. Here the
+    // folder that holds every record is put aside and another made
+    // in its place, the quest's record in it saying it has ended: a
+    // watch that goes by the folder it was given, as Linux's does,
+    // hears nothing of it, and one that goes by the path hears it
+    // and has the README read the sooner.
+    #[test]
+    fn a_readme_changed_where_no_watch_tells_is_read_within_a_minute_of_looks() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let records = &skiff.places.quests;
+        fs::rename(records, records.with_file_name("records-before")).expect("put aside");
+        skiff.write("README.md", &concluded());
+        let ended = |_| said_ended_in(&near.look().expect("skiff looks")) == Some(true);
+        assert!(
+            (0..61).any(ended),
+            "the quest is said ended within sixty-one looks of its README saying so"
+        );
+    }
+
+    // How long a kept word answers. Kept as something was heard of
+    // the record, it answers a count of its quest's own, seventeen of
+    // this quest, so the words of many quests heard of at one look
+    // don't all run out at one look after; kept again as it ran out,
+    // it answers sixty.
+    #[test]
+    fn a_kept_readme_word_answers_a_count_of_its_quests_own_and_then_sixty() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let mut read_in = |looks: usize| {
+            ended_read_here();
+            for _ in 0..looks {
+                near.look().expect("skiff looks");
+            }
+            ended_read_here()
+        };
+        let none = Vec::<String>::new();
+        // The word was kept at the look that took in the mark, and
+        // the two looks after it answered by it.
+        assert_eq!(
+            read_in(15),
+            none,
+            "fifteen more answer by it, seventeen in all"
+        );
+        assert_eq!(read_in(1), [QUEST], "and the next reads the README");
+        assert_eq!(
+            read_in(60),
+            none,
+            "kept again as it ran out, it answers sixty"
+        );
+        assert_eq!(read_in(1), [QUEST], "and the next reads the README");
     }
 
     // 7 December 2026: a node sharing 710 quests asked its disk, at
