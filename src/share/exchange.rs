@@ -3993,24 +3993,23 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        // Boxed, so the talk a link holds is no larger for it.
-        let no_body = Box::new(SentNoBody::by(&other));
-        // Unread, none is known to be staged, so each is asked from its
-        // start, which drops what was staged of it.
-        let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
-            said!("couldn't read what an earlier link to {other} left staged: {error}");
-            BTreeMap::new()
-        });
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
             machine,
             deleted_whole: SentDeleted::at_the_word_of(&other),
+            // Boxed, so the talk a link holds is no larger for it.
+            no_body: Box::new(SentNoBody::by(&other)),
+            // Unread, none is known to be staged, so each is asked from its
+            // start, which drops what was staged of it.
+            left: pieces.left(STAGED_FOR).unwrap_or_else(|error| {
+                said!("couldn't read what an earlier link to {other} left staged: {error}");
+                BTreeMap::new()
+            }),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
             pieces,
-            left,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             handed: BTreeMap::new(),
@@ -4059,7 +4058,6 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
-            no_body,
             living_there: BTreeSet::new(),
             above_again: true,
             named: BTreeSet::new(),
