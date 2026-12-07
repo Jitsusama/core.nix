@@ -484,7 +484,7 @@ async fn a_machine_the_lend_names_none_for_or_two_for_is_refused() {
     let twice = "2 lends here say the prefix \"agents-b\", the longest that starts agents-b1, \
                  so it is lent by none";
     assert_eq!(
-        lending.lender.hand_for("agents-b1"),
+        lending.lender.looks_at("agents-b1").hand(),
         Err(Unhanded::Unread(twice.to_owned())),
         "and the hand says the same of it, so what it was handed stands"
     );
@@ -540,17 +540,17 @@ async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
     let _answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
     lending.relay.asked().await;
     assert_eq!(
-        lending.lender.hands_to("agents-b1"),
+        handed_a_budget(&lending.lender, "agents-b1"),
         Ok(true),
         "the machine named whole is lent, and handed, by its own lend"
     );
     assert_eq!(
-        lending.lender.hands_to("agents-b2"),
+        handed_a_budget(&lending.lender, "agents-b2"),
         Ok(false),
         "and one beside it by the lend they share, which hands nothing"
     );
     assert_eq!(
-        lending.lender.hand_for("agents-b2"),
+        lending.lender.looks_at("agents-b2").hand(),
         Ok(Hand::Nothing(Some(
             "its lend here names no budget to hand it, so agents-b2 borrows each here".to_owned()
         ))),
@@ -591,7 +591,7 @@ async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
              never by the lend that names another machine whole"
         );
         assert_eq!(
-            lending.lender.hand_for(machine),
+            lending.lender.looks_at(machine).hand(),
             Ok(Hand::Nothing(Some(format!(
                 "its lend here names no budget to hand it, so {machine} borrows each here"
             )))),
@@ -602,7 +602,7 @@ async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
     let _answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
     lending.relay.asked().await;
     assert_eq!(
-        lending.lender.hands_to("agents-b1"),
+        handed_a_budget(&lending.lender, "agents-b1"),
         Ok(true),
         "the machine named whole is lent and handed by the lend naming it, over the prefix \
          as long as its name that lends it none"
@@ -629,7 +629,7 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
         "which is a refusal of the machine, so it asks no other to lend past it"
     );
     assert_eq!(
-        lending.lender.hand_for("agents-b1"),
+        lending.lender.looks_at("agents-b1").hand(),
         Err(Unhanded::Unread(twice.to_owned())),
         "and the hand says the same"
     );
@@ -656,7 +656,7 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
         );
         assert!(
             matches!(
-                lending.lender.hand_for("agents-b1"),
+                lending.lender.looks_at("agents-b1").hand(),
                 Err(Unhanded::Unread(why)) if why.starts_with("it isn't a lend at ")
             ),
             "{entry}: and the hand can't read it, so what was handed stands"
@@ -1343,7 +1343,8 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
 
     let handing = lending
         .lender
-        .handing("skiff-1")
+        .looks_at("skiff-1")
+        .handing()
         .await
         .expect("the lend reads")
         .expect("skiff-1 is handed its budget");
@@ -1365,7 +1366,8 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
     taking.hand(handing).expect("what is handed is taken");
     let uncapped = lending
         .lender
-        .handing("wren-1")
+        .looks_at("wren-1")
+        .handing()
         .await
         .expect("the lend reads")
         .expect("wren-1 is handed its budget");
@@ -1383,7 +1385,7 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
     assert_eq!(status, 403, "a model is refused: {why}");
     assert!(why.contains("caps no spend"), "and that stands: {why}");
     assert_eq!(
-        lending.lender.handing("tern-1").await,
+        lending.lender.looks_at("tern-1").handing().await,
         Ok(None),
         "a vm handed no budget is handed nothing"
     );
@@ -1412,23 +1414,23 @@ async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will()
         }},
     }));
     assert_eq!(
-        lending.lender.hands_to("skiff-1"),
+        handed_a_budget(&lending.lender, "skiff-1"),
         Ok(true),
         "within its week"
     );
     lending.spend_watch_says(&proxy(100.0));
-    let spent = lending.lender.hands_to("skiff-1");
+    let spent = handed_a_budget(&lending.lender, "skiff-1");
     assert!(
         matches!(&spent, Err(Unhanded::Refused(why)) if why.contains("past its Week allowance")),
         "a budget spent is handed no one, so what was handed is taken back: {spent:?}"
     );
     assert!(
-        lending.lender.handing("skiff-1").await.is_err(),
+        lending.lender.looks_at("skiff-1").handing().await.is_err(),
         "nor is its key had"
     );
     let stale = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(20);
     lending.spend_watch_said(stale, &proxy(1.0));
-    let silent = lending.lender.hands_to("skiff-1");
+    let silent = handed_a_budget(&lending.lender, "skiff-1");
     assert!(
         matches!(&silent, Err(Unhanded::Refused(why)) if why.contains("spend-watch is silent")),
         "nor while spend-watch is silent: {silent:?}"
@@ -1436,7 +1438,8 @@ async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will()
     lending.spend_watch_says(&proxy(1.0));
     let handing = lending
         .lender
-        .handing("skiff-1")
+        .looks_at("skiff-1")
+        .handing()
         .await
         .expect("the lend reads")
         .expect("within its week again, it is handed again");
@@ -1458,28 +1461,44 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
         }},
     });
     let lending = Lending::with(&lend);
-    assert_eq!(lending.lender.hands_to("skiff-1"), Ok(true), "it is handed");
     assert_eq!(
-        lending.lender.hands_to("wren-1"),
+        handed_a_budget(&lending.lender, "skiff-1"),
+        Ok(true),
+        "it is handed"
+    );
+    assert_eq!(
+        handed_a_budget(&lending.lender, "wren-1"),
         Ok(false),
         "a lend that reads and names no lend for a machine hands it nothing"
     );
     assert!(
         matches!(
-            lending.lender.hands_to("kestrel-1"),
+            handed_a_budget(&lending.lender, "kestrel-1"),
             Err(Unhanded::Unread(_))
         ),
         "two lends naming a machine can't say which it is handed"
     );
     let file = lending.folder.path().join("lend.json");
+    let looked = lending.lender.looks_at("skiff-1");
     fs::write(&file, "{").expect("the lend broken");
+    assert_eq!(
+        looked
+            .handing()
+            .await
+            .map(|hands| hands.map(|hands| hands.key)),
+        Ok(Some(Key("Bearer room-key".to_owned()))),
+        "a hand is made of what its look found, the file not read again"
+    );
     assert!(
-        matches!(lending.lender.hands_to("skiff-1"), Err(Unhanded::Unread(_))),
+        matches!(
+            handed_a_budget(&lending.lender, "skiff-1"),
+            Err(Unhanded::Unread(_))
+        ),
         "a lend that can't be read says nothing of whether it is handed, so it stands"
     );
     cut(&lending.state(), &Cut::Machine("skiff-1".to_owned())).expect("cut");
     assert_eq!(
-        lending.lender.hands_to("skiff-1"),
+        handed_a_budget(&lending.lender, "skiff-1"),
         Ok(false),
         "a cut takes it back though the lend can't be read"
     );
@@ -1504,17 +1523,8 @@ async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
         }},
     });
     let lending = Lending::with(&lend);
-    // Why comes of the look that decides whether it is handed, so each
-    // is asked beside what `hands_to` says.
-    let hand = |machine| {
-        let hand = lending.lender.hand_for(machine);
-        assert_eq!(
-            lending.lender.hands_to(machine),
-            hand.clone().map(|hand| hand == Hand::Budget),
-            "{machine}"
-        );
-        hand
-    };
+    // Why comes of the look that decides whether it is handed.
+    let hand = |machine| lending.lender.looks_at(machine).hand();
     let nothing = |why: &str| Ok(Hand::Nothing(Some(why.to_owned())));
     assert_eq!(hand("skiff-1"), Ok(Hand::Budget), "one handed a budget");
     assert_eq!(
@@ -1543,7 +1553,7 @@ async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
         "a lend that can't be read can't say"
     );
     assert_eq!(
-        Lender::handed(false, false).hand_for("skiff-1"),
+        Lender::handed(false, false).looks_at("skiff-1").hand(),
         Ok(Hand::Nothing(None)),
         "and one that reads no lend file hands no machine anything"
     );
@@ -1552,12 +1562,18 @@ async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
     fs::write(lending.state().join("cuts.json"), "{").expect("the cuts broken");
     let unread = || said_of("lend cuts, in").len();
     let before = unread();
+    let looked = lending.lender.looks_at("tern-1");
     assert_eq!(
-        lending.lender.hand_for("tern-1"),
+        looked.hand(),
         nothing(CUTS_UNREAD),
         "cuts that can't be read cut every machine off"
     );
-    assert_eq!(unread(), before + 1, "said once for the one look");
+    assert!(!looked.is_fed(), "and from what it is fed");
+    assert_eq!(
+        unread(),
+        before + 1,
+        "said once for the one look, its hand and whether it is fed alike"
+    );
 }
 
 // The node said what a hand changed from its own looks before and after
@@ -1675,7 +1691,11 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
     let said = crate::lines::said();
     let order: Vec<&str> = said
         .iter()
-        .filter_map(|line| [anew, lapsed].into_iter().find(|words| line.contains(words)))
+        .filter_map(|line| {
+            [anew, lapsed]
+                .into_iter()
+                .find(|words| line.contains(words))
+        })
         .collect();
     assert_eq!(
         order,
@@ -2116,6 +2136,15 @@ impl Seen {
             .hand(Hands::taken_back())
             .expect("a take-back is taken");
     }
+}
+
+/// Whether `lender` hands `machine` a budget, as one look at its cuts
+/// and file says.
+fn handed_a_budget(lender: &Lender, machine: &str) -> Result<bool, Unhanded> {
+    lender
+        .looks_at(machine)
+        .hand()
+        .map(|hand| hand == Hand::Budget)
 }
 
 /// A second short of `whole`.

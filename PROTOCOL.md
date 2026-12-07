@@ -11358,8 +11358,13 @@ machine is cut off, that no lend names it, or that its lend names no
 budget to hand it. The lender's node keeps the reason it last said of
 each machine, so one is said again only where it changed or the
 machine was handed a budget between, never at each look or each time
-its link comes up. A lender that reads no lend file hands no machine
-anything, and says nothing of it.
+its link comes up. It keeps them of 1,024 machines and forgets none:
+a machine past those has its reason said once each time its link
+comes up, never at each look. Each look reads the cuts and the file
+once, and whether the machine is handed a budget, why where it isn't
+and whether it is fed all come of that one reading. A lender that
+reads no lend file hands no machine anything, and says nothing of
+it.
 
 Spend-watch is weighed as for the lender's own lends (see What a
 Model's Lend May Spend): one past an allowance takes the budget back,
@@ -11398,8 +11403,16 @@ what it held, or, once until a budget is next handed, that the
 lender hands it none and it borrows each. A lend that ends at its
 25 minutes with a link reaching the lender, which sent no word of
 it, is said once too, as lapsed, and a take-back after adds nothing.
-Each word is of what one look at what it held found, one hand at a
-time. Its counts and cuts are
+That is said by the look that finds it ended, which is the next lend
+asked or the next hand taken and may come long after the 25 minutes:
+a lend asked says it lapsed with no word since, and a hand says it
+had lapsed with no word until now, since that hand is the word. One
+that ended a day on with no link (below) leaves the log's last word
+that it holds none as well, so a take-back after it adds nothing
+either; one whose link came back just before that day is said as
+lapsed. Each word is of what one look at what it held found, and a
+hand taken and a look that ends a lend each have their turn, so the
+log's lines come in the order the changes did. Its counts and cuts are
 kept in `lend/handed/` under the
 account's state folder, and the cuts in `lend/cuts.json`, which
 `mycelium lend cut` writes, cut it off too. Once it holds one, each
