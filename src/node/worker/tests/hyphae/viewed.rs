@@ -6,11 +6,13 @@
 //! are refused it.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+use super::super::beside::{carry, maker_said_given, shares_in};
 use super::super::far::{
-    OSPREY, SKIFF, asking, dialled, handed, hanging, read_of, record_of, said,
+    OSPREY, SKIFF, asking, dialled, handed, hanging, heard, read_of, record_of, said,
 };
 use super::super::reads::{client_of, room_below};
 use super::{KESTRL, PLAN, answered, sharing, write};
@@ -107,7 +109,8 @@ async fn holders_are_said_as_they_stand_running_first_and_no_more_than_the_most(
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = roomed(dir.path(), "\"fence\"", Some(P4242));
     let turns = json!({"turns": {"last": {"at": "2026-12-07T00:58:30Z"}}});
-    let busy = json!({"busy": true, "since": "2026-12-07T00:59:00Z", "usage": turns});
+    // A time is said as this node reads it, never as it was written.
+    let busy = json!({"busy": true, "since": "2026-12-07T00:59:00+00:00", "usage": turns});
     working(&room, ("7WRKR1", "tern"), KESTRL, &busy);
     working(
         &room,
@@ -123,6 +126,12 @@ async fn holders_are_said_as_they_stand_running_first_and_no_more_than_the_most(
     );
     let keyed = format!("kes_{}", "a1B2c3".repeat(6));
     working(&room, (&keyed, "wren"), KESTRL, &json!({}));
+    working(
+        &room,
+        ("7WRKR2 works too, it says", "wren"),
+        KESTRL,
+        &json!({}),
+    );
     room.read_sessions();
     let view = answered(&room, view_of(KESTRL)).await;
     assert_eq!(
@@ -135,7 +144,7 @@ async fn holders_are_said_as_they_stand_running_first_and_no_more_than_the_most(
             {"address": "0AAAA1", "machine": "wren", "state": "ended",
              "since": null, "last_turn": null},
         ]),
-        "each as it stands, and none shaped like a token: {view}"
+        "each as it stands, and none whose address is no address: {view}"
     );
     assert_eq!(
         view["Ok"]["Hypha"]["document"]["Open"]["more"],
@@ -152,6 +161,48 @@ async fn holders_are_said_as_they_stand_running_first_and_no_more_than_the_most(
         (open["holders"].as_array().map(Vec::len), &open["more"]),
         (Some(64), &json!(true)),
         "the most of 65, and the view says more stands open: {held}"
+    );
+}
+
+// Our council 000101: a view went every way a document does, so a
+// room beside answered one where the lender couldn't, from a copy
+// that may be old and of its own sessions alone, and whatever came
+// back under the view's word was handed on.
+#[tokio::test]
+async fn a_view_is_taken_of_the_lender_alone_and_only_where_it_is_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut room = hanging(dir.path(), "\"fence\"");
+    let places = shares_in(dir.path());
+    maker_said_given(&places, "tern", SKIFF);
+    room.shares = Some(Arc::new(places));
+    let mut osprey = dialled(&room, &carry("osprey")).await;
+    let mut tern = dialled(&room, &carry("tern")).await;
+    let asked_of = "a quest's open view is asked of osprey, the machine this node hangs from, \
+                    which holds the quest whole and knows who works on it";
+
+    // Osprey can't answer now, and tern, beside it, is asked nothing.
+    let mut read = asking(&room, view_of(SKIFF));
+    let asked = handed(&mut osprey.0, &mut read).await;
+    let cant = "osprey's node gave no answer for the quest; ask again";
+    let reply = json!({"ask": asked["ask"], "reply": {"Err": cant}});
+    said(&mut osprey.1, &reply).await;
+    let refused = tokio::select! {
+        refused = &mut read => refused.expect("the reader's run"),
+        asked = heard(&mut tern.0) => panic!("a room beside is asked for no view: {asked}"),
+    };
+    assert_eq!(refused, json!({"Err": format!("{asked_of}: {cant}")}));
+
+    // What osprey answers a view's word with is taken only as a view.
+    let mut read = asking(&room, view_of(SKIFF));
+    let asked = handed(&mut osprey.0, &mut read).await;
+    let wordy = json!({"Ok": {"Hypha": {
+        "record": record_of(SKIFF), "document": {"Said": "a document's own words"},
+    }}});
+    said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": wordy})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": format!("{asked_of}: osprey answered no view of the quest")}),
+        "a document's words are handed to nobody as a view"
     );
 }
 
