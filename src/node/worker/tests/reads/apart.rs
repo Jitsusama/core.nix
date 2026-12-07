@@ -143,9 +143,18 @@ fn a_reader_gone_before_its_answer_is_begun_has_none_made() {
             }
         })
         .await;
-        // Each asks and hangs up before the node has run.
+        // Each asks and hangs up before the node has run, by ending its
+        // socket both ways, which the node meets at once. A close alone
+        // is met only once every copy of the socket is shut, and a
+        // process another case starts holds one from its fork to its
+        // exec: with eight threads starting processes beside it, 69 of
+        // 300 runs of this case had a second answer begun (7 December).
         for ask in ["Sessions", "Machines", "Sessions"] {
-            client_of(&room).say(&json!(ask));
+            let mut gone = client_of(&room);
+            gone.say(&json!(ask));
+            gone.writing
+                .shutdown(std::net::Shutdown::Both)
+                .expect("it hangs up");
         }
         let stays = client_of(&room);
         let read = on_a_thread(move || stays.patient(PATIENCE).ask(&json!("Sessions"))).await;
