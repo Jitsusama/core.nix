@@ -360,9 +360,12 @@ fn one_no_orchestrator_leads_is_asked_itself_a_day_on_and_no_one_is_told() {
     );
 }
 
+/// What a case changes of the session it starts from.
+type Change = fn(&mut Quiet);
+
 #[test]
 fn an_orchestrator_or_one_no_line_reaches_is_not_asked_as_one_no_one_leads() {
-    let day = |change: fn(&mut Quiet)| {
+    let day = |change: Change| {
         let mut s = Quiet {
             next: Some("Merge #12".into()),
             ..unled(NOW - UNLED_AFTER)
@@ -373,7 +376,7 @@ fn an_orchestrator_or_one_no_line_reaches_is_not_asked_as_one_no_one_leads() {
     assert_eq!(day(|_| ()).len(), 1, "the session these cases change");
     // An orchestrator names itself, or names none and hears its own
     // orchestration, as R2QYXJ, 8VBQXO and LWKYKQ did on 6 December.
-    let cases: [(&str, fn(&mut Quiet)); 5] = [
+    let cases: [(&str, Change); 5] = [
         ("an orchestrator naming itself", |s| {
             s.orchestrated_by = Some("8c7d8c31".into());
         }),
