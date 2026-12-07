@@ -89,6 +89,42 @@ const CORE_HELD: &str = "integration/core-held.json";
 /// its measures and the notes on their targets come from the one file.
 const CODE_HEALTH: &str = "code-health/hour.json";
 
+/// What `cadence hour` was asked, by its words.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    pub to: Option<String>,
+    pub checkouts: Vec<String>,
+    pub realms: Vec<String>,
+    pub owning: Vec<(String, String)>,
+    pub open_work: Option<String>,
+}
+
+/// Reads what `cadence hour` was asked, apart from running it, so the
+/// words its unit passes are held to what each means: with the parse
+/// inside the run, a flag the unit passed and the hour didn't take ended
+/// the hour before any card, and no test read the words.
+pub fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, Failure> {
+    let mut asked = Asked::default();
+    while let Some(flag) = args.next() {
+        match (flag.as_str(), args.next()) {
+            ("--to", Some(address)) => asked.to = Some(address),
+            ("--checkout", Some(named)) if named.contains('=') => asked.checkouts.push(named),
+            ("--realm", Some(realm)) => asked.realms.push(realm),
+            ("--owner", Some(line)) if line.contains('=') => {
+                asked.owning.extend(measures::owner_line(&line));
+            }
+            ("--open-work", Some(path)) => asked.open_work = Some(path),
+            _ => {
+                return Err(wrongly(
+                    "hour",
+                    format!("{flag} isn't a flag it takes, or has no value"),
+                ));
+            }
+        }
+    }
+    Ok(asked)
+}
+
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...
 /// [--owner PREFIX=ADDRESS]... [--open-work PATH]`:
 /// prints the hour's card and, given the orchestrator's address, keeps it
@@ -107,35 +143,14 @@ const CODE_HEALTH: &str = "code-health/hour.json";
 /// file `--open-work` names holds its keeper's counts of open work and
 /// of Joel's asks that no live session carries, shown and never judged;
 /// an hour handed none shows neither.
-pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
-    let mut to = None;
-    let mut checkouts = Vec::new();
-    let mut realms = Vec::new();
-    let mut owning = Vec::new();
-    let mut open_work = None;
-    while let Some(flag) = args.next() {
-        match (flag.as_str(), args.next()) {
-            ("--to", Some(address)) => to = Some(address),
-            ("--checkout", Some(named)) if named.contains('=') => checkouts.push(named),
-            ("--realm", Some(realm)) => realms.push(realm),
-            ("--owner", Some(line)) if line.contains('=') => {
-                owning.extend(measures::owner_line(&line));
-            }
-            ("--open-work", Some(path)) => open_work = Some(path),
-            _ => {
-                return Err(wrongly(
-                    "hour",
-                    format!("{flag} isn't a flag it takes, or has no value"),
-                ));
-            }
-        }
-    }
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
+    let asked = asking(args)?;
     hour(
-        to.as_deref(),
-        &checkouts,
-        &realms,
-        &owning,
-        open_work.as_deref(),
+        asked.to.as_deref(),
+        &asked.checkouts,
+        &asked.realms,
+        &asked.owning,
+        asked.open_work.as_deref(),
     )
     .map_err(failed)
 }
@@ -545,12 +560,14 @@ impl Outcomes {
 /// though no realm is named: the landings that gave Joel nothing to see,
 /// and the counts of what was left open with nobody on it, another
 /// session's read kept in the file `open_work` names, shown and judged
-/// by its keeper.
+/// by its keeper. The counts' date is held to the clock at this read: an
+/// hour slowed past a minute read a sweep written since it began as
+/// dated ahead.
 fn read_apart(measures: &mut Vec<Measure>, state_home: &Path, open_work: Option<&str>, now: i64) {
     landings_to_see(measures, state_home, now);
     measures.extend(measures::uncarried::read(
         open_work,
-        now,
+        now_ms() / 1000,
         measures::ORCHESTRATOR,
     ));
 }

@@ -5,7 +5,10 @@
 //! nothing of the plan items and asks left open on them, so a ball
 //! dropped with its session never reached it. Both lines are shown and
 //! never judged here: the counts are another session's read, and it
-//! holds them to its own target.
+//! holds them to its own target. Whether the counts were read at all is
+//! cadence's own to judge, so an hour they say nothing makes a third
+//! line, past its target: a keeper that stops is the drop these lines
+//! are for, and two unjudged lines saying unread asked no one.
 
 use std::fs;
 
@@ -18,6 +21,14 @@ pub const OPEN_WORK: &str = "open-work-uncarried";
 
 /// The key of the count of Joel's asks no live session carries.
 pub const ASKS: &str = "asks-uncarried";
+
+/// The key of the line made only for an hour the counts said nothing.
+pub const UNREAD: &str = "open-work-unread";
+
+/// The most the file may hold and be read, in bytes: its keeper writes
+/// under one kibibyte, and a path the settings point anywhere is read
+/// whole before the card is made.
+const READ_AT_MOST: u64 = 64 * 1024;
 
 /// The oldest the counts may be, in seconds: their keeper writes them
 /// each sweep, so two hours on it has stopped, and a count from a
@@ -65,6 +76,30 @@ fn figured(mut line: Measure, n: Option<usize>) -> Measure {
     }
 }
 
+/// The line an hour the counts said nothing makes, `why` saying what
+/// kept them unread: judged, at one against a target of nought, so its
+/// owner is asked the hour the sweep stops.
+fn unread_counts(why: &str, owner: &str) -> Measure {
+    Measure {
+        key: UNREAD.to_owned(),
+        class: Class::Cells,
+        says: format!("open-work counts the hour couldn't read ({why})"),
+        now: 1.0,
+        target: Some(0.0),
+        owner: owner.to_owned(),
+        behind: Vec::new(),
+    }
+}
+
+/// Whether `m` is one of the two lines gone unread, which the card says
+/// in words alone: its figure of nought is the keeper's own target, and
+/// beside "unjudged", which a read count ends in too, would read as
+/// none dropped.
+#[must_use]
+pub fn unread_alone(m: &Measure) -> bool {
+    (m.key == OPEN_WORK || m.key == ASKS) && m.says.contains(" (unread: ")
+}
+
 /// The whole number `read` gives under `field`.
 fn number(read: &Value, field: &str) -> Option<usize> {
     let n = read.get(field).and_then(Value::as_u64)?;
@@ -74,12 +109,13 @@ fn number(read: &Value, field: &str) -> Option<usize> {
 /// The two lines from `counts`, the keeper's file as text, or why it
 /// couldn't be read, at `now` in seconds, each owned by `owner` and never
 /// judged: unread, saying why, when the file is missing, torn, undated,
-/// stale or ahead, or names no count for it. The open work says how
+/// stale or ahead, or names no count for it, and a third, judged, where
+/// the whole file says nothing (`UNREAD`). The open work says how
 /// many quests it lies on, how much of it is on quests being driven or
 /// active, and how many quests the sweep left unread, and the asks the
-/// day they were last checked, each only where the file gives a number
-/// or a date: its words are another session's, and none of them goes
-/// onto the card.
+/// day they were last checked, or that they name none, each only where
+/// the file gives a number or a date: its words are another session's,
+/// and none of them goes onto the card.
 #[must_use]
 pub fn lines(counts: Result<&str, String>, now: i64, owner: &str) -> Vec<Measure> {
     let work = "open work no live session carries";
@@ -97,6 +133,7 @@ pub fn lines(counts: Result<&str, String>, now: i64, owner: &str) -> Vec<Measure
             return vec![
                 unread(line(OPEN_WORK, work.to_owned()), &why),
                 unread(line(ASKS, asks.to_owned()), &why),
+                unread_counts(&why, owner),
             ];
         }
     };
@@ -113,18 +150,41 @@ pub fn lines(counts: Result<&str, String>, now: i64, owner: &str) -> Vec<Measure
     }
     let work = figured(line(OPEN_WORK, says), number(open, "count"));
     let asked = &read["asks_no_live_owner"];
+    let Some(n) = number(asked, "count") else {
+        return vec![work, unread(line(ASKS, asks.to_owned()), NAMELESS)];
+    };
+    // A count with no day it was checked looked the freshest of all.
     let as_of = asked
         .get("as_of")
         .and_then(Value::as_str)
         .and_then(|day| day.parse::<jiff::civil::Date>().ok());
     let says = as_of.map_or_else(
-        || asks.to_owned(),
+        || format!("{asks}, last checked on no day they name"),
         |day| format!("{asks}, last checked {day}"),
     );
-    vec![work, figured(line(ASKS, says), number(asked, "count"))]
+    vec![work, figured(line(ASKS, says), Some(n))]
 }
 
-/// The two lines, read from the file at `path`, unread with the
+/// The text of the file at `path`, or why it couldn't be read: one that
+/// is no plain file, as a pipe with no writer is, or is far past what
+/// its keeper writes, would hold the whole hour's card while it read.
+fn file_text(path: &str) -> Result<String, String> {
+    let cant =
+        |err: std::io::Error| format!("the open-work counts couldn't be read: {}", err.kind());
+    let about = fs::metadata(path).map_err(cant)?;
+    if !about.is_file() {
+        return Err("the open-work counts aren't a plain file".to_owned());
+    }
+    if about.len() > READ_AT_MOST {
+        return Err(format!(
+            "the open-work counts are past {} KiB",
+            READ_AT_MOST / 1024
+        ));
+    }
+    fs::read_to_string(path).map_err(cant)
+}
+
+/// The lines, read from the file at `path`, unread with the
 /// system's own reason where it can't be; none where the machine's
 /// settings name no file, as one with no keeper of the open work names
 /// none.
@@ -133,13 +193,8 @@ pub fn read(path: Option<&str>, now: i64, owner: &str) -> Vec<Measure> {
     let Some(path) = path else {
         return Vec::new();
     };
-    match fs::read_to_string(path) {
-        Ok(text) => lines(Ok(&text), now, owner),
-        Err(err) => {
-            let why = format!("the open-work counts couldn't be read: {}", err.kind());
-            lines(Err(why), now, owner)
-        }
-    }
+    let read = file_text(path);
+    lines(read.as_deref().map_err(String::clone), now, owner)
 }
 
 #[cfg(test)]
@@ -240,15 +295,32 @@ mod tests {
                         format!("Joel's asks no live session carries (unread: {why})").as_str(),
                         0.0
                     ),
+                    (
+                        UNREAD,
+                        format!("open-work counts the hour couldn't read ({why})").as_str(),
+                        1.0
+                    ),
                 ],
-                "counts that say nothing were read as a figure"
+                "counts that say nothing were read as a figure, or made no line of their own"
+            );
+            assert!(
+                read[..2].iter().all(unread_alone)
+                    && !unread_alone(&read[2])
+                    && read[2].past().is_some()
+                    && read[2].owner == "ORCH",
+                "an hour the counts said nothing asked no one: {read:?}"
             );
         }
-        let fresh = lines(Ok(&counts("2026-12-06T23:00:00Z")), NOW, "ORCH");
-        assert!(
-            (fresh[0].now - 390.0).abs() < f64::EPSILON,
-            "counts two hours old to the second went unread: {fresh:?}"
-        );
+        // Two hours old, or a minute ahead, each to the second, is read.
+        for at in ["2026-12-06T23:00:00Z", "2026-12-07T01:01:00Z"] {
+            let fresh = lines(Ok(&counts(at)), NOW, "ORCH");
+            assert!(
+                fresh.len() == 2
+                    && (fresh[0].now - 390.0).abs() < f64::EPSILON
+                    && !fresh.iter().any(unread_alone),
+                "counts dated {at} went unread, or made a line past its target: {fresh:?}"
+            );
+        }
     }
 
     #[test]
@@ -274,18 +346,55 @@ mod tests {
             "a count left out took the other with it, or a field that is no number or \
              date was said"
         );
+        assert!(
+            unread_alone(&read[1]) && !unread_alone(&read[0]),
+            "a count the file leaves out wasn't told from one it gives"
+        );
+        // A count with no day it was checked says so, where it said nothing.
+        partial["asks_no_live_owner"]["count"] = serde_json::json!(23);
+        let undated = lines(Ok(&partial.to_string()), NOW, "ORCH");
+        assert_eq!(
+            said(&undated[1..]),
+            [(
+                ASKS,
+                "Joel's asks no live session carries, last checked on no day they name",
+                23.0
+            )],
+            "asks dated by words read as dated, or as freshly checked"
+        );
         assert_eq!(
             super::read(None, NOW, "ORCH"),
             Vec::<Measure>::new(),
             "a machine whose settings name no file was given lines"
         );
-        let nowhere = super::read(Some("/nonexistent/open-work-counts.json"), NOW, "ORCH");
+    }
+
+    #[test]
+    fn only_a_plain_file_of_the_keepers_size_is_read() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let at = |name: &str| scratch.path().join(name).display().to_string();
+        std::fs::write(at("counts.json"), counts("2026-12-07T00:59:00Z")).expect("the counts");
+        std::fs::write(at("vast.json"), " ".repeat(64 * 1024 + 1)).expect("a vast file");
+        let kept = super::read(Some(&at("counts.json")), NOW, "ORCH");
         assert!(
-            nowhere.len() == 2
-                && nowhere.iter().all(|m| m
-                    .says
-                    .contains("(unread: the open-work counts couldn't be read: ")),
-            "a file named and missing gave no unread line saying why: {nowhere:?}"
+            kept.len() == 2 && (kept[0].now - 390.0).abs() < f64::EPSILON,
+            "the keeper's file wasn't read from where it is kept: {kept:?}"
         );
+        let cases = [
+            (at("none.json"), "the open-work counts couldn't be read: "),
+            (at(""), "the open-work counts aren't a plain file"),
+            (at("vast.json"), "the open-work counts are past 64 KiB"),
+        ];
+        for (path, why) in cases {
+            let read = super::read(Some(&path), NOW, "ORCH");
+            assert!(
+                read.len() == 3
+                    && read[..2]
+                        .iter()
+                        .all(|m| m.says.contains(&format!("(unread: {why}")))
+                    && read[2].key == UNREAD,
+                "{path} gave no unread lines saying {why}: {read:?}"
+            );
+        }
     }
 }

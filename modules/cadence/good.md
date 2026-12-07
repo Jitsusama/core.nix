@@ -494,6 +494,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing judged. It shows the plan items and the asks of his that were left
   open on quests no live session carries, which a count of idle sessions never names.
 
+## The Open-Work Counts Read
+
+- Measures: `open-work-unread`
+- Target: 0 hours whose counts of open work nobody carries said nothing: their file missing,
+  torn, undated, more than two hours old, dated ahead, no plain file or far past its size.
+- Joel, 6 Dec 19:00: "we have to not drop any balls"
+- Over costs him: the sweep that counts dropped work has itself stopped, and the two lines
+  above say unread, which asks no one.
+
 ## Cells the Map Draws Wrongly
 
 - Measures: `map-cells`
