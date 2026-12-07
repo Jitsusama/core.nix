@@ -4,6 +4,7 @@
 use super::*;
 use crate::pause::{Took, Unheld};
 
+mod held;
 mod whole;
 
 const MINUTE: u64 = 60_000;
@@ -41,6 +42,14 @@ fn rationed(line: &str, nth: usize) -> String {
     format!(
         "{line}; told again hourly while it fails the same way, line {nth} of at most 4 \
          in the last hour"
+    )
+}
+
+/// `over` as it is said where the hour's lines of `what` are spent.
+fn spent(over: &str, what: &str) -> String {
+    format!(
+        "{over}, though the hour's 4 lines of {what} are spent, so more of it goes untold \
+         until the oldest of them is an hour old"
     )
 }
 
@@ -206,17 +215,19 @@ fn starts_refused_again_are_told_and_those_that_couldnt_be_are_rationed() {
         1,
         "and a failure after they were refused is told afresh"
     );
+    let stand = "agents' starts in work stand refused";
     assert!(
-        tending
-            .lines(&asked("stop-all-1", &[]), 6 * MINUTE)
-            .is_empty()
+        tending.lines(&asked("stop-all-1", &[]), 6 * MINUTE) == [stand]
             && tending.lines(&open, 7 * MINUTE).len() == 1,
-        "as is one after an ask that found them refused already"
+        "as is one after an ask that found them refused already, which says so"
     );
     assert_eq!(
         tending.lines(&asked("stop-all-1", &[""]), 8 * MINUTE),
-        vec!["refused agents' starts again, open while a stop stands".to_owned()],
-        "mycelium's own realm goes unnamed"
+        vec![
+            "refused agents' starts again, open while a stop stands".to_owned(),
+            stand.to_owned(),
+        ],
+        "mycelium's own realm goes unnamed, and a realm found refused beside it is said so"
     );
 }
 
@@ -292,10 +303,18 @@ fn a_realms_failing_words_hold_back_none_of_another_realms() {
          {told:?}"
     );
     let late = open_in("stop-all-1", "late", "read-only");
+    assert_eq!(
+        tending.lines(&late, 7 * MINUTE),
+        vec![spent(
+            "agents' starts in work stand refused",
+            "that failing"
+        )],
+        "a realm listed and no longer among those failing is said refused, and keeps \
+         its four of the hour, which that says"
+    );
     assert!(
-        tending.lines(&late, 7 * MINUTE).is_empty() && tending.lines(&both, 8 * MINUTE).is_empty(),
-        "a realm listed and no longer among those failing keeps its four of the hour, \
-         so its failing again isn't a fifth: the other's line stays held back"
+        tending.lines(&both, 8 * MINUTE).is_empty(),
+        "so its failing again isn't a fifth: the other's line stays held back"
     );
     let told = tending.lines(&both, 61 * MINUTE);
     assert!(
@@ -318,11 +337,23 @@ fn a_node_that_fails_and_answers_by_turns_costs_four_lines_an_hour() {
             tending.lines(&look, minute * MINUTE)
         })
         .collect();
+    let stand = "agents' starts in work stand refused";
+    let each: Vec<String> = (1..=4)
+        .flat_map(|nth| {
+            let over = if nth == 4 {
+                spent(stand, "that failing")
+            } else {
+                stand.to_owned()
+            };
+            [rationed(line, nth), over]
+        })
+        .collect();
     assert_eq!(
-        told,
-        (1..=4).map(|nth| rationed(line, nth)).collect::<Vec<_>>(),
+        told, each,
         "each failure after an answer is told in the same words, saying where in the \
-         hour's four it stands, and the fifth waits the hour out"
+         hour's four it stands, and each answer after one told that they stand \
+         refused; the fifth waits the hour out, as the fourth answer says, and an \
+         answer after a failure held back says nothing"
     );
     assert_eq!(
         tending.lines(&open_in("stop-all-1", "work", "timed out"), 60 * MINUTE),
@@ -365,9 +396,12 @@ fn a_realm_failing_now_one_way_and_now_another_spends_one_ration() {
         .flat_map(|(tended, minute)| tending.lines(tended, minute * MINUTE))
         .collect();
     assert!(
-        told.len() == 3 && told[2].ends_with("line 3 of at most 4 in the last hour"),
-        "and once an ask finds neither failing, the older of the two is told when it \
-         comes back, though the newer was told since: {told:?}"
+        told.len() == 4
+            && told[2] == "agents' starts in work stand refused"
+            && told[3].ends_with("line 3 of at most 4 in the last hour"),
+        "and once an ask finds neither failing, which is said once for the two, the \
+         older of them is told when it comes back, though the newer was told since: \
+         {told:?}"
     );
 }
 
@@ -376,6 +410,8 @@ fn a_failure_after_starts_told_refused_is_told_though_the_hours_lines_are_spent(
     // A realm by its name, and mycelium's own, which goes unnamed.
     for realm in ["late", ""] {
         let mut tending = Tending::default();
+        let stand = format!("agents' {} stand refused", starts_of(realm));
+        let stand = spent(&stand, "that failing");
         let fails = |minute: u64| open_in("stop-all-1", realm, &format!("try {minute}"));
         let refused = asked("stop-all-1", &[realm]);
         let mut told = |tended: &Tended, minute: u64| tending.lines(tended, minute * MINUTE);
@@ -413,9 +449,10 @@ fn a_failure_after_starts_told_refused_is_told_though_the_hours_lines_are_spent(
             .map(|minute| told(&fails(minute), minute).len())
             .sum();
         assert!(
-            spent == 3 && told(&refused, 20).is_empty() && told(&fails(21), 21).is_empty(),
-            "a warning the hour holds back starts nothing over: the last word on them \
-             is then that they fail, and the hour's lines stay four"
+            spent == 3 && told(&refused, 20) == [stand] && told(&fails(21), 21).is_empty(),
+            "a warning the hour holds back starts nothing over: the look says they \
+             stand refused and that more of their failing goes untold, and the hour's \
+             lines stay four"
         );
     }
 }
@@ -437,12 +474,15 @@ fn work_that_couldnt_be_held_is_rationed_through_the_looks_between_asks() {
         told, 1,
         "a record that can't be written, found so at every look, is told once an hour"
     );
-    for what in [
-        "work",
-        "work's list",
-        "timers' list",
-        "timers",
-        "work's freeze",
+    for (what, over) in [
+        (
+            "work",
+            "none of agents' work or timers started since the stop is left unnoted",
+        ),
+        ("work's list", "agents' work is listed again"),
+        ("timers' list", "agents' timers are listed again"),
+        ("timers", "none of agents' timers is left running"),
+        ("work's freeze", "none of agents' work is left unfrozen"),
     ] {
         let unheld = Tended {
             unheld: vec![Unheld {
@@ -458,10 +498,13 @@ fn work_that_couldnt_be_held_is_rationed_through_the_looks_between_asks() {
             .flat_map(|(tended, look)| tending.lines(tended, look * 2_000))
             .collect();
         assert!(
-            told.len() == 2 && told[1].ends_with("line 2 of at most 4 in the last hour"),
-            "a look that held the {what} ends it, though no starts were listed, as none \
-             are on a machine without mycelium: it is told when it comes back, as each \
-             way agents' work and timers couldn't be held is: {told:?}"
+            told.len() == 3
+                && told[1] == over
+                && told[2].ends_with("line 2 of at most 4 in the last hour"),
+            "a look that held the {what} ends it and says so, though no starts were \
+             listed, as none are on a machine without mycelium: it is told when it \
+             comes back, as each way agents' work and timers couldn't be held is: \
+             {told:?}"
         );
     }
 }

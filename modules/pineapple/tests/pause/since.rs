@@ -454,10 +454,15 @@ fn work_that_wont_freeze_again_after_it_did_is_told_again_though_no_starts_were_
         "work that won't freeze is told once while it fails the same way"
     );
     here.stuck.clear();
-    told(&mut here, 4);
+    assert_eq!(
+        told(&mut here, 4),
+        ["none of agents' work is left unfrozen"],
+        "the look that freezes it says so, as the journal's last word on it would \
+         otherwise be that it couldn't be frozen"
+    );
     assert!(
         here.unit("work-9-9.scope").is_some_and(|unit| unit.frozen),
-        "then it freezes"
+        "and it is frozen"
     );
     // The jobs sorter thaws it by its cgroup, systemd going on saying
     // it is frozen, and systemd refuses the freeze again.

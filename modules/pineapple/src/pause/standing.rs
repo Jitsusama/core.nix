@@ -303,6 +303,36 @@ pub(super) fn each_look(what: &str) -> bool {
     [WORK, WORK_LISTED, TIMERS_LISTED, TIMERS, FROZEN].contains(&what)
 }
 
+/// Each thing whose failing at a look leaves that look saying nothing
+/// of `what` that couldn't be held: work that couldn't be listed leaves
+/// none to freeze, what couldn't be written down is left running, and
+/// starts whose asking couldn't be noted aren't asked.
+pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
+    match what {
+        WORK => &[WORK_LISTED, TIMERS_LISTED],
+        TIMERS => &[TIMERS_LISTED, WORK],
+        FROZEN => &[WORK_LISTED, WORK],
+        RECORD | WORK_LISTED | TIMERS_LISTED => &[],
+        _ => &[RECORD],
+    }
+}
+
+/// What is said once a look that looked at `what` that couldn't be
+/// held finds it held, in words that hold however that came about: a
+/// unit that wouldn't freeze may have ended, and starts that couldn't
+/// be refused may have been refused by another.
+pub(super) fn held_again(what: &str) -> String {
+    match what {
+        WORK => "none of agents' work or timers started since the stop is left unnoted".to_owned(),
+        WORK_LISTED => "agents' work is listed again".to_owned(),
+        TIMERS_LISTED => "agents' timers are listed again".to_owned(),
+        TIMERS => "none of agents' timers is left running".to_owned(),
+        FROZEN => "none of agents' work is left unfrozen".to_owned(),
+        RECORD => "what a stop notes of agents' starts is written again".to_owned(),
+        starts => format!("agents' {starts} stand refused"),
+    }
+}
+
 /// What the starts of `realm`, mycelium's own as the empty name, are
 /// told as being of where they couldn't be refused again.
 pub(super) fn starts_of(realm: &str) -> String {
