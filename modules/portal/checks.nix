@@ -4,6 +4,7 @@
   account,
   bareNixos,
   compilesForMacos,
+  graphical,
   holds,
   lib,
   onLinux,
@@ -97,4 +98,78 @@ onLinux {
   portal-compiles-for-macos = compilesForMacos "portal-compiles-for-macos" (
     pkgs.callPackage ./package.nix { }
   );
+  # The portal's own tests type at it through a pseudo-terminal, which
+  # says nothing of the terminal Joel opens it in. Here it runs in the
+  # account's kitty, with the account's own configuration, on the
+  # account's niri nested in the sandbox (tests/lib/nested-niri.sh),
+  # against a node and a cell standing in, and wtype types at it,
+  # Shift+Escape with Shift held as his keyboard sends it: the window is
+  # titled by the cell that needs him, Shift+Escape gives Normal, a
+  # search, V and y put the line searched for on the desktop's clipboard,
+  # and :q closes the window (tests/portal-in-kitty-on-niri.py). The
+  # screen after each step is its output, a picture each at the scale of
+  # his laptop's screen, for a person to look at: the check holds no step
+  # to what one shows. It's no local build as the desktop's other checks on niri are,
+  # since their output is empty and this one's is worth fetching.
+  portal-takes-keys-in-kitty-on-niri =
+    let
+      home = account graphical;
+      # The theme, which is all of the account's own the portal reads, and
+      # what kitty and niri are set up by. A loaded builder can hold a
+      # key's release back past niri's repeat delay, and kitty then repeats
+      # the key: one s of a search was typed twice. Nothing here holds a
+      # key, so none repeats.
+      files =
+        lib.filterAttrs (
+          name: _:
+          name == "jitsusama/theme.json"
+          || lib.any (folder: lib.hasPrefix folder name) [
+            "kitty/"
+            "niri/"
+          ]
+        ) home.xdg.configFile
+        // {
+          "niri/keyboard.kdl".source = pkgs.writeText "keyboard.kdl" ''
+            input {
+                keyboard {
+                    repeat-delay 60000
+                }
+            }
+          '';
+        };
+      inherit (pkgs) mesa;
+    in
+    pkgs.runCommand "portal-takes-keys-in-kitty-on-niri"
+      {
+        nativeBuildInputs = [
+          graphical.config.programs.niri.package
+          (pkgs.callPackage ./package.nix { })
+          pkgs.dbus
+          pkgs.grim
+          pkgs.kitty
+          pkgs.python3
+          pkgs.sway-unwrapped
+          pkgs.wl-clipboard
+          pkgs.wtype
+        ];
+        # Everything draws in software, as the desktop's test machines do.
+        __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+        LIBGL_DRIVERS_PATH = "${mesa}/lib/dri";
+        GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
+        LIBGL_ALWAYS_SOFTWARE = 1;
+        FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = graphical.config.fonts.packages; };
+        # His laptop's screen, which the pictures are taken at.
+        NESTED_SIZE = "2880x1800";
+      }
+      ''
+        export HOME=$PWD XDG_CONFIG_HOME=$PWD XDG_STATE_HOME=$PWD/state SHELL=${lib.getExe pkgs.bash}
+        ${lib.concatLines (
+          lib.mapAttrsToList (name: file: "install -D -m 644 ${file.source} ${lib.escapeShellArg name}") files
+        )}
+        mkdir $out
+        ${lib.getExe pkgs.bash} ${../../tests/lib/nested-niri.sh} niri/config.kdl logs \
+          python3 ${./tests/portal-in-kitty-on-niri.py} ${./tests/node-standing-in.py} $out \
+            ${lib.escapeShellArg home.jitsusama.theme.marks.portal.glyph} \
+            ${lib.getExe pkgs.bash} ${./tests/cell-standing-in.sh}
+      '';
 }
