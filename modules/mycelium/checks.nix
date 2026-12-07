@@ -4985,8 +4985,125 @@ onLinux {
               {
                 failed = "lender's ${file} has '${infix}' in ${toString found} lines where this check reads ${toString wanted}";
               };
-          # How serde reads a lend's prefix and name: a string as said, a
-          # key left out as left out, and a null as neither.
+          # A lend handed to the lender, with no file, is held as one read
+          # from a file is.
+          handedOf = [
+            "    pub(super) fn of(raw: &serde_json::Value) -> Result<Self, String> {"
+            "        Said::deserialize(raw)"
+            "            .map_err(|error| unparsed(&error))"
+            "            .and_then(Self::held)"
+            "    }"
+          ];
+          # The one other place the function's file reads the lends: why a
+          # file that doubles a name or a prefix is unhealthy, which the
+          # node's health asks and which chooses no machine's lend.
+          doubles = [
+            "    pub(super) fn doubled(&self) -> Option<String> {"
+            "        self.vms.iter().find_map(|vm| {"
+            "            let lends = self"
+            "                .vms"
+            "                .iter()"
+            "                .filter(|other| other.whom == vm.whom)"
+            "                .count();"
+            "            (lends > 1).then(|| match &vm.whom {"
+            "                Whom::Name(name) => Doubled {"
+            "                    lends,"
+            "                    prefix: None,"
+            "                }"
+            "                .why(name),"
+            "                Whom::Prefix(prefix) => format!("
+            "                    \"{lends} lends here say the prefix {prefix:?}, so a machine it is the \\"
+            "                     longest for is lent by none\""
+            "                ),"
+            "            })"
+            "        })"
+            "    }"
+          ];
+          # The struct serde reads each lend as, whole: the attribute over
+          # its prefix and its name is all that reads a key left out as
+          # left out, the type's own reading making a null of it without,
+          # which the lender refuses. Core leaves the name out of every
+          # lend, so the attribute going would refuse each of them.
+          asked = [
+            "/// A lend as its file says it, before it is held to saying a prefix or"
+            "/// a name ([`Vm`])."
+            "#[derive(Debug, Deserialize)]"
+            "#[serde(deny_unknown_fields)]"
+            "struct VmSaid {"
+            "    /// The start of the names of the machines it is for."
+            "    #[serde(default)]"
+            "    prefix: Stated,"
+            "    /// The whole name of the one machine it is for."
+            "    #[serde(default)]"
+            "    name: Stated,"
+            "    /// As [`Vm`] keeps it."
+            "    budget: String,"
+            "    /// As [`Vm`] keeps it."
+            "    #[serde(default)]"
+            "    also: Vec<String>,"
+            "    /// As [`Vm`] keeps it."
+            "    requests_a_day: u64,"
+            "    /// As [`Vm`] keeps it."
+            "    #[serde(default)]"
+            "    usd_a_day: Option<f64>,"
+            "    /// As [`Vm`] keeps it."
+            "    #[serde(default)]"
+            "    hands: Option<String>,"
+            "}"
+          ];
+          # The lender's other files, the tests apart, and how many lines
+          # of each read the lends: health.rs alone, in the one line that
+          # says a lend names a budget its file doesn't keep. None names
+          # the choosing function.
+          lenderFolder = "${self.inputs.mycelium}/src/lend/lender";
+          besideCounts = {
+            "drain.rs" = 0;
+            "feeds.rs" = 0;
+            "health.rs" = 1;
+            "kept.rs" = 0;
+            "noted.rs" = 0;
+            "plain_file.rs" = 0;
+            "spend.rs" = 0;
+          };
+          # Whether the folder holds the files this check reads or counts
+          # and no other but its tests, so a file added beside them, which
+          # may ask the choosing function or read the lends unseen, fails
+          # here by name.
+          folderScan =
+            let
+              found = lib.attrNames (
+                lib.filterAttrs (name: kind: kind == "regular" && name != "tests.rs") (
+                  builtins.readDir lenderFolder
+                )
+              );
+              wanted = lib.sort lib.lessThan (
+                lib.attrNames besideCounts
+                ++ [
+                  "looked.rs"
+                  "mod.rs"
+                  "named.rs"
+                ]
+              );
+            in
+            if found == wanted then
+              { read = true; }
+            else
+              {
+                failed = "lender's folder holds the files ${lib.concatStringsSep ", " found} where this check reads ${lib.concatStringsSep ", " wanted}";
+              };
+          besides =
+            reading folderScan
+            && lib.all (
+              file:
+              let
+                held = lib.splitString "\n" (builtins.readFile "${lenderFolder}/${file}");
+              in
+              reading (countScan file held "names(" 0)
+              && reading (countScan file held ".vms" besideCounts.${file})
+            ) (lib.attrNames besideCounts);
+          # How serde reads a lend's prefix and name: a string as said and
+          # a null as neither; a key left out is left out by the attribute
+          # over the field, which `asked` holds, and the default here.
           stated = [
             "#[derive(Debug, Default)]"
             "enum Stated {"
@@ -5113,12 +5230,17 @@ onLinux {
           # reads, its prefix and name as Stated, and its Written, which
           # serde doesn't read, holds the Vm made of each, the one this
           # file says and no other. Its main file and its look at a hand
-          # each name the function that chooses in one line, and read the
-          # lends themselves in none; the function's own file names it
-          # once, where it stands, and holds one impl of each and no
-          # other thing serde reads. The lender's other files aren't read
-          # here. The rule lend.nix's words and home.nix's assertion say
-          # is the one these lines hold. Each clause says what it missed.
+          # each name the function that chooses in one line, and read
+          # Written's lends in none; the look reads the file's JSON in its
+          # one line, for a budget, and neither says the JSON's key for
+          # the lends but the look, once, where it writes a hand. The
+          # function's own file names it once, where it stands, reads the
+          # lends in five lines, each in a run read here, and holds one
+          # impl of each and no other thing serde reads. The lender's
+          # other files are counted, not read: none names the function
+          # and health.rs reads the lends in one line. The rule lend.nix's
+          # words and home.nix's assertion say is the one these lines
+          # hold. Each clause says what it missed.
           says =
             runsIn "mod.rs" lines [ "use named::{Named, Vm, Whom};" ]
             && runsIn "mod.rs" lines [
@@ -5127,6 +5249,9 @@ onLinux {
               "struct Written {"
             ]
             && runsIn "named.rs" saying stated
+            && runsIn "named.rs" saying asked
+            && runsIn "named.rs" saying handedOf
+            && runsIn "named.rs" saying doubles
             && runsIn "named.rs" saying converts
             && runsIn "named.rs" saying chooses
             && runsIn "mod.rs" lines lends
@@ -5135,12 +5260,18 @@ onLinux {
             && reading (countScan "mod.rs" lines ".vms" 0)
             && reading (countScan "looked.rs" looking "names(" 1)
             && reading (countScan "looked.rs" looking ".vms" 0)
+            && reading (countScan "mod.rs" lines "raw[" 0)
+            && reading (countScan "mod.rs" lines "\"vms\"" 0)
+            && reading (countScan "looked.rs" looking "raw[" 1)
+            && reading (countScan "looked.rs" looking "\"vms\"" 1)
+            && reading (countScan "mod.rs" lines "Written::of(" 1)
             && reading (countScan "named.rs" saying "names(" 1)
             && reading (countScan "named.rs" saying ".vms" 5)
             && reading (countScan "named.rs" saying "Deserialize" 5)
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
-            && reading (countScan "named.rs" saying "impl Vm {" 1);
+            && reading (countScan "named.rs" saying "impl Vm {" 1)
+            && besides;
           # Lines read in order within their reach, and refused past it,
           # out of order or with no first; a run read whole where it
           # first stands, and refused, saying which line and what stands
@@ -5890,9 +6021,15 @@ onLinux {
         && named "Budget" == lib.attrNames lending.budgets.models
         && named "Price" == lib.attrNames lending.budgets.models.prices.a-model
         # The module leaves out a budget's prices where it has none, and
-        # serde reads every other field it leaves out, each an Option, as
-        # none without being told.
+        # a lend's name always, so each is read as defaulted; a prefix
+        # is too, which a lend by name leaves out. Serde reads every
+        # other field core leaves out, each an Option, as none without
+        # being told.
         && lib.elem "prices" (defaults "Budget")
+        && lib.all (field: lib.elem field (defaults "VmSaid")) [
+          "prefix"
+          "name"
+        ]
         # Only the field whose own line above is the attribute, past its
         # doc lines, is read as defaulted.
         && (structScan plainVm "Vm").defaulted == [ "requests_a_day" ]
