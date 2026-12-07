@@ -53521,6 +53521,53 @@ mod tests {
         );
     }
 
+    // Council 000177 (F3), 7 December 2026: the same race stood for
+    // the other word a room says of a take, that its node proved the
+    // build and passes it on, as one passed to every room says and
+    // names none. A room that still held its passer as a machine
+    // that lasts handed that to its node as a plain take, which no
+    // mark holds: the brake didn't hold the take that restarts the
+    // most rooms. A room tells its node of every take said to be
+    // passed on as one, whatever the passer has said it is.
+    #[tokio::test]
+    async fn a_room_takes_a_build_said_to_be_passed_on_as_one_whatever_its_passer_says_it_is() {
+        let said_so = "take: tern asked it and said its node passes it on, though tern has not \
+                       said it is a room beside skiff: skiff takes a build said to be passed \
+                       on as one, which its mark holds, from every machine but the one that \
+                       made it";
+        let words = [
+            json!({"passed": true}),
+            json!({"passed": true, "onward": true, "to_all": true}),
+        ];
+        for word in words {
+            let keyed = Proven {
+                by: member("skiff"),
+                far: "tern".to_owned(),
+            };
+            let before = said_times(said_so);
+            let take = a_take_tern_was_asked(&word);
+            // Tern says it declares itself no worker, as a room's end
+            // says of a declaration it couldn't read a minute ago.
+            let (reply, taken) = a_room_asked_to_take(keyed, |end| end, (false, false), take).await;
+            assert_eq!(
+                reply,
+                Err("it starts nothing".to_owned()),
+                "{word}: the node's"
+            );
+            let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+            assert_eq!(
+                told.pointer("/Take/passed"),
+                Some(&json!(true)),
+                "{word}: as one a room beside it passes on: {told}"
+            );
+            assert_eq!(
+                said_times(said_so),
+                before + 1,
+                "{word}: and skiff's log says what holds it"
+            );
+        }
+    }
+
     /// Whether skiff sent a `Take` before it answered the `Stood` the
     /// far end asks now as 1: `lines` are what skiff says and `far`
     /// is the far end's writing.
