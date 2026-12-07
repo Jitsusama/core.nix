@@ -2030,9 +2030,10 @@ mod tests {
     }
 
     // A state folder that can't be made is no lock to wait for: the watch
-    // ends at once rather than ten minutes later.
+    // ends without waiting out the wait it was given, ten minutes as the
+    // unit runs it.
     #[test]
-    fn a_watch_whose_state_folder_cannot_be_made_ends_at_once() {
+    fn a_watch_whose_state_folder_cannot_be_made_doesnt_wait_it_out() {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         std::fs::write(&state, "a file where the folder goes").unwrap();
