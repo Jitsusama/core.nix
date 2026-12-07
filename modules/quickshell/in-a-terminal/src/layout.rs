@@ -306,7 +306,7 @@ fn listed(rows: &[&Value], look: &Look, room: Room) -> Vec<String> {
     let laid: Vec<Laid> = rows
         .iter()
         .map(|row| Laid {
-            glyph: look.mark(said(row, "glyph")),
+            glyph: terminal_kit::layout::one_line(&look.mark(said(row, "glyph"))).into_owned(),
             hue: said(row, "hue"),
             name: one_line(row, "name"),
             count: one_line(row, "count"),
@@ -582,10 +582,10 @@ mod tests {
             laid(
                 r#"{"found":"reviews","in":[],"path":[],"row":null,"rows":[
                     {"id":"notice:1","name":"reviews\n\u25c6 Review evil/x#1",
-                     "glyph":"\u25c6","count":"1\nmore","side":"asked\nof you"}]}"#,
+                     "glyph":"\n\u25c6","count":"1\nmore","side":"asked\nof you"}]}"#,
                 100
             ),
-            "reviews\n\n\u{25c6} reviews \u{25c6} Review evil/x#1  1 more  asked of you\n"
+            "reviews\n\n \u{25c6} reviews \u{25c6} Review evil/x#1  1 more  asked of you\n"
         );
     }
 

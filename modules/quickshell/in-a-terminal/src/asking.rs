@@ -558,6 +558,10 @@ pub mod stand_in {
         static FOLDER: OnceLock<PathBuf> = OnceLock::new();
         FOLDER.get_or_init(|| {
             let folder = env::temp_dir().join(format!("launcher-qs-{}", process::id()));
+            // Emptied first: two stand-ins count their asks in files beside
+            // them, and a folder an earlier run left under the same pid
+            // would hand this run its counts (council 000010 over #8548).
+            let _ = fs::remove_dir_all(&folder);
             fs::create_dir_all(&folder).expect("a folder for the stand-ins");
             let shell = shell();
             for (name, answer) in ANSWERS {

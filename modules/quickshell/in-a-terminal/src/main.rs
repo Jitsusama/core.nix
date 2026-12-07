@@ -12,7 +12,8 @@
 //! home, as a bare `launcher` does. Text is set as the launcher sets a row, in the theme's roles;
 //! `--drawers` asks the desktop for each row's drawer too (`launcher
 //! drawers` over its IPC, since it builds them only then) and sets them
-//! after the rows, and `--json` prints the desktop's answer as it came.
+//! after the rows, and `--json` prints the desktop's answer as it came,
+//! a character the kit keeps from a terminal written as its JSON escape.
 //!
 //!     launcher do step ... [--yes] [-- words]
 //!
@@ -136,10 +137,7 @@ fn run(asked: Asked, json: bool, words: &Words, look: &Look) -> Result<(), Failu
                 let _ = writeln!(io::stderr(), "{said}");
             }
             let out = if json {
-                format!(
-                    "{}\n",
-                    serde_json::to_string_pretty(&shown).unwrap_or_default()
-                )
+                json_printed(&shown)
             } else {
                 layout::shown(&shown, look, Room::of_stdout(), words, false)
             };
@@ -156,10 +154,7 @@ fn run(asked: Asked, json: bool, words: &Words, look: &Look) -> Result<(), Failu
         Asked::Show { steps, drawers } => {
             let shown = ask(&steps, Ask::Settled { drawers }, words)?;
             let out = if json {
-                format!(
-                    "{}\n",
-                    serde_json::to_string_pretty(&shown).unwrap_or_default()
-                )
+                json_printed(&shown)
             } else {
                 layout::shown(&shown, look, Room::of_stdout(), words, drawers)
             };
@@ -212,6 +207,35 @@ fn awaited(shown: &Value, typed: &str, words: &Words) -> Option<String> {
     let names = asking::strings(shown.get("awaits"));
     (!names.is_empty())
         .then(|| terminal_kit::layout::spaced(&words.find_awaits(&names.join(", "), typed)))
+}
+
+/// What `--json` prints: the desktop's answer as serde writes it, with each
+/// character the kit keeps from a terminal, or turns to a space, written as
+/// its JSON escape, which a program reads as the same string. serde escapes
+/// only U+0000 to U+001F, so the one-character CSI (U+009B), DEL or a mark
+/// that turns a run of text about, in a name from outside as a notice's
+/// summary is, reached the terminal as it came (council 000010 over #8548).
+/// Only a string holds one: what lays the JSON out is spaces and line
+/// breaks, which are left.
+fn json_printed(shown: &Value) -> String {
+    use std::fmt::Write as _;
+    let written = serde_json::to_string_pretty(shown).unwrap_or_default();
+    let mut out = String::with_capacity(written.len() + 1);
+    let (mut bytes, mut units) = ([0u8; 4], [0u16; 2]);
+    for c in written.chars() {
+        let one: &str = c.encode_utf8(&mut bytes);
+        let kept = c == '\u{7f}' || (!c.is_ascii() && terminal_kit::layout::one_line(one) != one);
+        if kept {
+            for unit in c.encode_utf16(&mut units) {
+                // Writing to a String can't fail.
+                let _ = write!(out, "\\u{unit:04x}");
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out.push('\n');
+    out
 }
 
 /// Does what the steps name: asked once unsure, and where the desktop asks
@@ -604,5 +628,21 @@ mod tests {
         assert!(!answering(" Y \n").0);
         // The end of what's given, as </dev/null is, before any answer.
         assert!(!answering("").0);
+    }
+
+    #[test]
+    fn json_writes_what_the_kit_keeps_from_a_terminal_as_escapes() {
+        // The one-character CSI, DEL, a direction override, a next-line and
+        // a language tag past the BMP, among letters that stay as they are.
+        let shown = serde_json::json!({
+            "name": "a\u{9b}31m\u{7f}b\u{202e}c\u{85}d\u{e0001} \u{e9}\u{1f600}"
+        });
+        let printed = json_printed(&shown);
+        assert_eq!(
+            printed,
+            "{\n  \"name\": \"a\\u009b31m\\u007fb\\u202ec\\u0085d\\udb40\\udc01 \
+             \u{e9}\u{1f600}\"\n}\n"
+        );
+        assert_eq!(serde_json::from_str::<Value>(&printed).ok(), Some(shown));
     }
 }

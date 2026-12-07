@@ -9,7 +9,7 @@
   as a list and says the wait on stderr alone, and once the daemon answers it's found; a
   collection a find gathers from is told to let its search go a moment after, or as the
   launcher opens; an open launcher is asked nothing, says so, and keeps its rows and its
-  selection, and so is one still opening, held before its first frame; the real launcher prints
+  selection, and so is one still opening, asked before it fills; the real launcher prints
   the rows, types two words as one line, and exits apart on a miss and on a launcher left open;
   a change its receptor no longer keeps is no longer found; and words no row holds find no row
 ''

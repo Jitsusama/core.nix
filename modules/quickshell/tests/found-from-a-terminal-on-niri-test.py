@@ -53,6 +53,9 @@ POLL = 0.1
 # or an answer that hadn't come, each of which may find rows asked again.
 NOT_FOUND = 66
 TRY_AGAIN = 75
+# How often an ask of a launcher still opening is tried: a busy builder can answer it only
+# after the opening filled by itself, which proves nothing of an opening.
+OPENINGS_TRIED = 4
 # Longer than a daemon takes to answer a search, so an answer that would search an open list
 # again has come, and longer than the moment after a find in which its searches are let go
 # (Launcher.qml's foundResting), so a find that armed it over an open list has let them go.
@@ -338,35 +341,53 @@ def test_an_open_launcher_is_asked_nothing_and_left_as_it_was(shell: Shell) -> N
 
 
 def test_a_launcher_still_opening_is_asked_nothing(shell: Shell) -> None:
-    """Asked between the chord and its first frame, the launcher says it's open and searches none.
+    """Asked between the chord and its fill, the launcher says it's open and searches none.
 
     Its card takes Joel's keys before it says it's open, so a find let through then would
     gather, and the opening that follows would let go of the search his first letters had
-    just asked. Niri is held so no frame comes and the opening stands for the ask.
+    just asked. Niri is held, so nothing it presents fills the opening in; left to itself
+    the opening fills as its wait for niri gives up, half a second on (Launcher.qml's
+    fillUnpresented), so an ask whose answer came after that proves nothing of an opening
+    and is tried again, up to OPENINGS_TRIED times, as the share's case of a kept opening is
+    (council 000010 over #8548).
     """
     kept(shell, CHANGES)
     served(shell, "reviews", both)
+    shell.unshared()
+    late: list[Json] = []
+    told, still = asked_while_opening(shell)
+    while still["open"] or not still["opening"]:
+        late.append(still)
+        assert len(late) < OPENINGS_TRIED, (
+            f"the opening had filled by the time the ask was answered, on every try: {late}"
+        )
+        told, still = asked_while_opening(shell)
+    assert told["open"] is True, f"a launcher still opening didn't say it's open: {told}"
+    assert told["rows"] == [], f"a launcher still opening was searched: {told}"
+
+
+def asked_while_opening(shell: Shell) -> tuple[Json, Json]:
+    """Ask what words find of a launcher begun opening under a held niri.
+
+    Gives what it told and what the launcher showed just after, by which the caller knows
+    whether the opening still stood once the ask was answered, and leaves the launcher shut.
+    """
     # Only a launcher that has kept home begins an opening; one still warming opens whole in
     # the turn it's asked, which would read here as the product's fault and be this case's.
-    shell.unshared()
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     with launcher_on_niri.niri_held():
         shell.as_account(shell.ipc("toggle"))
         deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
         shown = shell.showing()
-        while not shown["opening"]:
-            assert not shown["open"], "the launcher opened with niri held, so nothing was opening"
+        while not (shown["opening"] or shown["open"]):
             assert time.monotonic() < deadline, f"the launcher never began opening: {shown}"
             time.sleep(POLL)
             shown = shell.showing()
         told = found(shell, "reviews")
         still = shell.showing()
-        assert still["opening"], f"it was opening no longer once the ask came: {still}"
-        assert not still["open"], f"it opened before the ask came: {still}"
-        assert told["open"] is True, f"a launcher still opening didn't say it's open: {told}"
-        assert told["rows"] == [], f"a launcher still opening was searched: {told}"
     shell.launcher_ready()
     shell.close_launcher()
+    return told, still
 
 
 def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
@@ -386,6 +407,10 @@ def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
     assert TERN in names(cast("Json", json.loads(printed))), f"it printed: {printed}"
     status, printed = launcher(shell, "find", "qzxvkjw")
     assert status == NOT_FOUND, f"words that find nothing exited {status}: {printed}"
+    # A word opening with a hyphen, typed after `--` as the usage says, reaches the shell as
+    # a word: the real qs takes it as the function's argument, not an option of its own.
+    status, printed = launcher(shell, "find", "--", "-qzxvkjw")
+    assert status == NOT_FOUND, f"a word opening with a hyphen exited {status}: {printed}"
 
 
 def test_a_review_no_longer_kept_is_no_longer_found(shell: Shell) -> None:
