@@ -15,7 +15,10 @@
 //! kept before 18 November have no `why`. An answer that turns on no
 //! file, a head off main or one never run, isn't kept, so a change
 //! edited after its pass is never counted here. A run again is kept only
-//! once something runs: for a head on main, which runs alone; a head
+//! by the ask that sends a head on main to run: the one that starts its
+//! run, or leaves it to its author. An ask that finds that run going or
+//! failed, or hears nothing of it, keeps none (`rerun::Offered`), where
+//! until 7 December every ask kept one. A head
 //! behind main keeps none, since the head that takes main in keeps the
 //! one line its change counts. Until 7 December a head that boarded the
 //! merge train kept one too.
@@ -112,19 +115,19 @@ mod tests {
     fn each_answer_is_kept_a_line_after_the_last() {
         let root = std::env::temp_dir().join(format!("merge-net-answers-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let held = line(5, "abc", Verdict::Ok, &["flake.nix".to_owned()]);
+        let passed = line(5, "abc", Verdict::Ok, &["flake.nix".to_owned()]);
         let ran = line(6, "def", Verdict::Regate(Rerun::Files), &[]);
-        keep_in(&root, &held).unwrap();
+        keep_in(&root, &passed).unwrap();
         keep_in(&root, &ran).unwrap();
         let kept = fs::read_to_string(root.join("answers.jsonl")).unwrap_or_default();
         let _ = fs::remove_dir_all(&root);
         assert_eq!(
             kept,
-            held.clone() + &ran,
+            passed.clone() + &ran,
             "the answers weren't kept in turn"
         );
         assert_eq!(
-            held, "{\"at\":5,\"files\":[\"flake.nix\"],\"head\":\"abc\",\"verdict\":\"ok\"}\n",
+            passed, "{\"at\":5,\"files\":[\"flake.nix\"],\"head\":\"abc\",\"verdict\":\"ok\"}\n",
             "an answer was kept in another shape"
         );
     }
