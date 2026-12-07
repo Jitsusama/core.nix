@@ -363,13 +363,14 @@ words_of() {
   ' || true
 }
 
-# The first file commit `$1` touches other than as a test's alone, or
-# nothing: any file under a `tests` folder or a Rust file named
+# The first file the change from `$1` to `$2`, a commit and its
+# parent or BASE and main's code here, touches other than as a
+# test's alone, or nothing: any file under a `tests` folder or a Rust file named
 # `tests.rs` is a test's, and so is a Rust file's change wholly inside
 # its tests module, before the commit and after it, or wholly the tests
 # module the commit gives a file that had none. A file changed in no
 # line it can read, as in its mode alone, is no test's alone. A Rust
-# file main's code here builds for tests alone is a test's. Where `$2`
+# file main's code here builds for tests alone is a test's. Where `$3`
 # is `rust`, the commit is read as main's code here keeps it: a Rust
 # file whose code there, its tests module set aside, isn't as BASE
 # holds it is no test's alone, as where a commit reverted here had
@@ -392,19 +393,27 @@ words_of() {
 # dropped a file of its name after. And a file that code in main's code
 # here names for the compiler, out of any test's own lines, is read
 # as code wherever it lies: under a `tests` folder, named `tests.rs`,
-# or declared for tests alone beside.
+# or declared for tests alone beside. Until the fourth change a git
+# set to follow a lone path read a reverted commit's rename as no
+# laying, and a path git quotes whatever it is told, its name not
+# one to ask git by, was taken for a file that is no Rust; such a
+# path is no test's alone.
 not_tests_alone() {
-  local sha=$1 only=${2:-} file before after hunks outside
+  local from=$1 to=$2 only=${3:-} file before after hunks outside
   local touched by_code moved
-  touched=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}")
+  touched=$(git -c core.quotePath=false diff --no-renames --name-only "${from}" "${to}")
   while read -r file; do
     [[ -n ${file} ]] || continue
+    if [[ ${file} == \"* ]]; then
+      echo "${file}"
+      return
+    fi
     by_code=""
     if [[ ${only} == rust ]]; then
-      if git cat-file -e "${sha}:${file}" 2> /dev/null &&
+      if git cat-file -e "${to}:${file}" 2> /dev/null &&
         ! git cat-file -e "${main_code}:${file}" 2> /dev/null; then
-        moved=$(git log --no-show-signature --no-renames --diff-filter=AD --format=%s \
-          "${base}..${head}" -- ":(literal)${file}")
+        moved=$(git -c log.follow=false log --no-show-signature --no-renames \
+          --diff-filter=AD --format=%s "${base}..${head}" -- ":(literal)${file}")
         if ! grep -qvE '^test[(:]' <<< "${moved}"; then
           continue
         fi
@@ -441,9 +450,9 @@ not_tests_alone() {
         continue
       fi
     fi
-    before=$(tests_of "${sha}^" "${file}")
-    after=$(tests_of "${sha}" "${file}")
-    hunks=$(git diff --no-color --no-renames --unified=0 "${sha}^" "${sha}" \
+    before=$(tests_of "${from}" "${file}")
+    after=$(tests_of "${to}" "${file}")
+    hunks=$(git diff --no-color --no-renames --unified=0 "${from}" "${to}" \
       -- ":(literal)${file}")
     if [[ -z ${after} ]] || ! grep -q '^@@ ' <<< "${hunks}"; then
       echo "${file}"
@@ -679,7 +688,7 @@ while read -r sha subject; do
   [[ -n ${sha} ]] || continue
   adds=$(git diff --no-color --unified=0 "${sha}^" "${sha}" -- '*.rs' | named)
   if [[ ${subject} == test\(* || ${subject} == test:* ]]; then
-    code=$(not_tests_alone "${sha}" rust)
+    code=$(not_tests_alone "${sha}^" "${sha}" rust)
     if [[ -n ${code} ]]; then
       stands+="${sha:0:12} (${subject}) is a \`test\` commit, so main's code here keeps it, but"
       stands+=" it touches ${code}, which isn't a test's alone, so every pin is judged as any"
@@ -697,7 +706,7 @@ while read -r sha subject; do
     continue
   fi
   if [[ ${subject} =~ ^test(\([^\)]*\))?:\ pin\  ]]; then
-    kept_in=$(not_tests_alone "${sha}")
+    kept_in=$(not_tests_alone "${sha}^" "${sha}")
     if [[ -z ${kept_in} ]]; then
       changed=$(changed_since "${sha}")
       while read -r name; do
@@ -714,6 +723,22 @@ while read -r sha subject; do
   fi
   others+="${adds}"$'\n'
 done <<< "${changes}"
+# What main's code here holds is BASE and the `test` commits' work,
+# so it is judged whole as one of them is: where it differs from BASE
+# other than as a test's alone and no `test` commit was named above,
+# a commit reverted here carried one's work into a file none of them
+# touched by that name.
+if [[ -z ${stands} ]]; then
+  code=$(not_tests_alone "${base}" "${main_code}" rust)
+  if [[ -n ${code} ]]; then
+    stands+="Main's code here, every commit that is no \`test\` commit reverted, holds"
+    stands+=" ${code} other than BASE does and other than as a test's alone, though no"
+    stands+=" \`test\` commit touches it so: a commit reverted here moved a file a \`test\`"
+    stands+=" commit changed, and carried that work there. So every pin is judged as any"
+    stands+=" test is. For pins that count as pins, land the move, or the pins, in a change"
+    stands+=" of its own."$'\n'
+  fi
+fi
 while read -r where; do
   [[ -n ${where} ]] || continue
   stands+="${where} of main's code here names a file for the compiler with no string on that"
