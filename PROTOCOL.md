@@ -11304,7 +11304,10 @@ lapses, and a bad edit on the lender never stops every borrower at
 once; a key that can't be had does the same. Each says why in the
 lender's log, once for each reason, as a take-back does: that the
 machine is cut off, that no lend names it, or that its lend names no
-budget to hand it. A lender that reads no lend file hands no machine
+budget to hand it. The lender's node keeps the reason it last said of
+each machine, so one is said again only where it changed or the
+machine was handed a budget between, never at each look or each time
+its link comes up. A lender that reads no lend file hands no machine
 anything, and says nothing of it.
 
 Spend-watch is weighed as for the lender's own lends (see What a
@@ -11341,7 +11344,11 @@ it says in its log once, so it borrows each lend until a lend it can
 take is handed. Its log says a lend handed only where a budget came
 and it held none, and a take-back apart: that the lender took back
 what it held, or, once until a budget is next handed, that the
-lender hands it none and it borrows each. Its counts and cuts are
+lender hands it none and it borrows each. A lend that ends at its
+25 minutes with a link reaching the lender, which sent no word of
+it, is said once too, as lapsed, and a take-back after adds nothing.
+Each word is of what one look at what it held found, one hand at a
+time. Its counts and cuts are
 kept in `lend/handed/` under the
 account's state folder, and the cuts in `lend/cuts.json`, which
 `mycelium lend cut` writes, cut it off too. Once it holds one, each

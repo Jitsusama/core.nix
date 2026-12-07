@@ -32,7 +32,7 @@ use tokio::sync::{mpsc, watch};
 use super::runs::RunSaid;
 use crate::client::Client;
 use crate::lend::Hands;
-use crate::lend::lender::{Lender, Unhanded};
+use crate::lend::lender::{Hand, Lender, Unhanded};
 use crate::wire::{Request, Response};
 
 /// How often a lend is handed again over a link that stays up: soon
@@ -74,7 +74,9 @@ impl Handing {
     /// end lost is said anew. A file that can't be read leaves what was
     /// handed standing until it lapses, as a key not had does, since it
     /// says nothing of whether the machine is handed one ([`unhanded`]).
-    /// Why is said in the log each time it changes, never once a turn,
+    /// Why is said in the log each time it changes, never once a turn
+    /// nor again at each link-up, since the lender notes what was said
+    /// of the machine last ([`Lender::notes_anew`]),
     /// where a cut or the file hands it nothing as where one refuses.
     /// A lender that reads no lend file hands no machine anything, and
     /// says nothing of it.
@@ -87,7 +89,6 @@ impl Handing {
     ) -> Self {
         Self(tokio::spawn(async move {
             let mut looking = tokio::time::interval(looked);
-            let mut said_why = None;
             // When it last said something, and whether that handed a
             // budget or took one back, so a link that comes up with
             // nothing to hand takes back what an older link handed.
@@ -95,11 +96,11 @@ impl Handing {
             loop {
                 looking.tick().await;
                 let handing_now = |said: &Said| said.handed && said.at.elapsed() < every;
-                let said = match lender.hands_to(&machine) {
-                    Ok(true) if said_last.as_ref().is_some_and(handing_now) => None,
-                    Ok(true) => match lender.handing(&machine).await {
+                let said = match lender.hand_for(&machine) {
+                    Ok(Hand::Budget) if said_last.as_ref().is_some_and(handing_now) => None,
+                    Ok(Hand::Budget) => match lender.handing(&machine).await {
                         Ok(Some(hands)) => {
-                            said_why = None;
+                            lender.notes_none(&machine);
                             said_last = Some(Said::now(true));
                             Some(hands)
                         }
@@ -107,18 +108,18 @@ impl Handing {
                         // A key not had leaves what was handed standing,
                         // and is asked again at the next look.
                         Err(why) => {
-                            note(&machine, &mut said_why, why);
+                            note(&lender, &machine, &why);
                             None
                         }
                     },
-                    Ok(false) => {
-                        match lender.hands_nothing_why(&machine) {
-                            Some(why) => note(&machine, &mut said_why, why),
-                            None => said_why = None,
+                    Ok(Hand::Nothing(why)) => {
+                        match why {
+                            Some(why) => note(&lender, &machine, &why),
+                            None => lender.notes_none(&machine),
                         }
                         taken_back(&mut said_last, every)
                     }
-                    Err(why) => unhanded(&machine, why, (&mut said_last, &mut said_why), every),
+                    Err(why) => unhanded(&lender, &machine, why, &mut said_last, every),
                 };
                 if let Some(mut said) = said {
                     // A mint runs only when a token is due, within its
@@ -174,30 +175,30 @@ fn taken_back(said_last: &mut Option<Said>, every: Duration) -> Option<Hands> {
 /// lapses, and a bad edit on the maker never stops every room's model
 /// calls at once; one that reads and refuses takes it back.
 fn unhanded(
+    lender: &Lender,
     machine: &str,
     why: Unhanded,
-    (said_last, said_why): (&mut Option<Said>, &mut Option<String>),
+    said_last: &mut Option<Said>,
     every: Duration,
 ) -> Option<Hands> {
     match why {
         Unhanded::Unread(why) => {
-            note(machine, said_why, why);
+            note(lender, machine, &why);
             None
         }
         Unhanded::Refused(why) => {
-            note(machine, said_why, why);
+            note(lender, machine, &why);
             taken_back(said_last, every)
         }
     }
 }
 
 /// Says in the log why `machine` is handed nothing, where it differs from
-/// what was `said_why` last.
-fn note(machine: &str, said_why: &mut Option<String>, why: String) {
-    if said_why.as_ref() != Some(&why) {
+/// what `lender` last said of it.
+fn note(lender: &Lender, machine: &str, why: &str) {
+    if lender.notes_anew(machine, why) {
         said!("mycelium: {machine} is handed no lend: {why}");
     }
-    *said_why = Some(why);
 }
 
 impl Drop for Handing {
@@ -260,24 +261,31 @@ mod tests {
     #[test]
     fn a_lend_that_cant_be_read_leaves_the_hand_and_one_that_refuses_takes_it_back() {
         let every = Duration::from_secs(3600);
-        let mut said_why = None;
+        let lender = Lender::handed(false, false);
+        let noted = || {
+            crate::lines::said()
+                .iter()
+                .filter(|said| **said == "mycelium: skiff is handed no lend: a lend isn't JSON")
+                .count()
+        };
         let mut said_last = Some(Said::now(true));
-        let unread = Unhanded::Unread("a lend isn't JSON".to_owned());
+        let unread = || Unhanded::Unread("a lend isn't JSON".to_owned());
         assert!(
-            unhanded("skiff", unread, (&mut said_last, &mut said_why), every).is_none(),
+            unhanded(&lender, "skiff", unread(), &mut said_last, every).is_none(),
             "a lend that can't be read says nothing"
         );
         assert!(
             said_last.as_ref().is_some_and(|said| said.handed),
             "so what was handed stands"
         );
-        assert_eq!(
-            said_why.as_deref(),
-            Some("a lend isn't JSON"),
-            "and why is noted"
+        assert_eq!(noted(), 1, "and why is said");
+        assert!(
+            unhanded(&lender, "skiff", unread(), &mut said_last, every).is_none(),
+            "as at the next look"
         );
+        assert_eq!(noted(), 1, "where the same why is said no more");
         let refused = Unhanded::Refused("spend-watch won't let room be spent".to_owned());
-        let taken = unhanded("skiff", refused, (&mut said_last, &mut said_why), every);
+        let taken = unhanded(&lender, "skiff", refused, &mut said_last, every);
         assert!(
             taken.is_some_and(|hands| hands.is_taken_back()),
             "a lend that reads and refuses takes it back"
@@ -285,6 +293,12 @@ mod tests {
         assert!(
             said_last.as_ref().is_some_and(|said| !said.handed),
             "and that is what was said last"
+        );
+        assert!(unhanded(&lender, "skiff", unread(), &mut said_last, every).is_none());
+        assert_eq!(
+            noted(),
+            2,
+            "a why that comes back after another is said again"
         );
     }
 }

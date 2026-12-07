@@ -28861,7 +28861,8 @@ mod tests {
         // Looked at every few milliseconds and handed again only hourly,
         // so each frame after the first is a look's.
         let paces = (Duration::from_millis(5), Duration::from_secs(3600));
-        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
+        let _handing =
+            hands::Handing::start_paced(lender.clone(), "tern".to_owned(), saying, false, paces);
         assert!(
             handed_next(&mut said).await.is_taken_back(),
             "a link coming up to a machine cut off takes back what an older one handed"
@@ -28907,6 +28908,15 @@ mod tests {
             handed_next(&mut said).await.is_taken_back(),
             "hands dropped from a lend that reads takes it back"
         );
+        // The looks go on and the machine links again: why is the
+        // lender's to say once, not each look's nor each link-up's.
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        let (saying, mut said_again) = mpsc::unbounded_channel();
+        let _again = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
+        assert!(
+            handed_next(&mut said_again).await.is_taken_back(),
+            "a link that comes up again takes back as the first did"
+        );
         // Each take-back says why in the lender's log, or the machine
         // reads as handed a lend it never was.
         let noted = |why: &str| {
@@ -28919,7 +28929,7 @@ mod tests {
         assert_eq!(
             noted("its lend here names no budget to hand it, so tern borrows each here"),
             1,
-            "hands dropped is said once"
+            "hands dropped is said once, whatever looks and links came after"
         );
         assert_eq!(
             noted("tern is cut off from this machine's lend"),
