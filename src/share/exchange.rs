@@ -26,11 +26,11 @@ use super::aside::{
     Filesystem, KEPT_BYTES, KEPT_FILES, KEPT_WITH_TIMES, Keeping, Mover, Went, aside, held_to,
 };
 use super::clones::{Clone, Cloning};
-use super::disk::{BESIDE_AT_MOST, Put};
+use super::disk::{BESIDE_AT_MOST, Put, local};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
 use super::ledger::{
-    Entry, Held, Ledger, Ledgers, Scan, Sight, clock, is_quest, key_of, lasting, lies_under,
-    shared_of,
+    Entry, Held, Ledger, Ledgers, Scan, Sight, Unseen, clock, is_quest, key_of, lasting,
+    lies_under, shared_of,
 };
 use super::pieces::{PIECE, Pieces, Staged, is_hash};
 use super::settle::{Merge, Settled, State, settle};
@@ -40,6 +40,7 @@ use super::watch::Watch;
 use super::{journey, log, readme};
 use crate::gate::{self, Gates, Refused};
 use crate::group::Group;
+use crate::node::document::{readme_says_home, text_says_home};
 use crate::record::Intent;
 use crate::wire::Draft;
 
@@ -69,10 +70,18 @@ impl Places {
     /// hold gigabytes of clones and data no other machine needs.
     #[must_use]
     pub fn quest(&self, id: &str, ledger: &Ledger) -> Quest {
+        self.quest_as(id, ledger, self.ended(id))
+    }
+
+    /// Where `id` is kept on this machine ([`Self::quest`]), for one
+    /// that has asked already whether it has `ended` here
+    /// ([`Self::ended`]), so its README isn't read for that again.
+    #[must_use]
+    pub fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
         let quest = Quest::new(self.record(id), self.home.clone());
         // An ended quest's record still crosses, so the other end learns it
         // ended, but its scratch is let be: concluding takes it away here.
-        if self.ended(id) {
+        if ended {
             return quest;
         }
         quest.sharing(self.scratch.join(id), ledger.scratch.clone())
@@ -84,8 +93,38 @@ impl Places {
     /// nothing of whether the quest ended.
     #[must_use]
     pub fn ended(&self, id: &str) -> bool {
-        fs::read_to_string(self.record(id).join("README.md")).is_ok_and(|readme| has_ended(&readme))
-            && !self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
+        self.says_ended(id) && !self.waits_aside(id)
+    }
+
+    /// Whether quest `id`'s README says it has ended, read whole each
+    /// time this is asked; one that isn't there, or can't be read,
+    /// says nothing.
+    fn says_ended(&self, id: &str) -> bool {
+        self.ended_by_readme(id).0
+    }
+
+    /// Whether quest `id`'s README says it has ended
+    /// ([`Self::says_ended`]), and whether that word lasts while
+    /// nothing is heard of the quest's record: only that of a README
+    /// that was read, a plain file of one name. One that couldn't be
+    /// read may be read at the next ask with nothing heard between,
+    /// as one shut and opened is; and a link, or a file of another
+    /// name too, is written where no watch of the record hears.
+    fn ended_by_readme(&self, id: &str) -> (bool, bool) {
+        use std::os::unix::fs::MetadataExt;
+        #[cfg(test)]
+        ENDED_READ.with_borrow_mut(|read| read.push(id.to_owned()));
+        let readme = self.record(id).join("README.md");
+        let says = fs::read_to_string(&readme).map(|readme| has_ended(&readme));
+        let plain = |at: fs::Metadata| at.is_file() && at.nlink() == 1;
+        let lasts = says.is_ok() && fs::symlink_metadata(&readme).is_ok_and(plain);
+        (says.unwrap_or(false), lasts)
+    }
+
+    /// Whether quest `id`'s record waits to move aside for the other
+    /// end's copy, so its README says nothing of the shared quest.
+    fn waits_aside(&self, id: &str) -> bool {
+        self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
     }
 
     /// Whether file `shared` of quest `id` is within a git clone: a
@@ -1347,7 +1386,7 @@ impl Places {
     /// # Errors
     ///
     /// When the marks are there and can't be listed, each or all.
-    fn given_named(&self, worker: &str) -> io::Result<BTreeSet<String>> {
+    pub fn given_named(&self, worker: &str) -> io::Result<BTreeSet<String>> {
         let marks = match fs::read_dir(self.given_to(worker)) {
             Ok(marks) => marks,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
@@ -2869,6 +2908,20 @@ struct Doubt {
     twice: bool,
 }
 
+/// What a link keeps of the READMEs a worker sent that would have
+/// taken the mark that keeps a quest's documents home off, each
+/// refused and put beside this end's ([`Exchange::keeping_mark`]).
+#[derive(Default)]
+struct MarkKept {
+    /// The quests the log said it of, which it says once a quest.
+    said: BTreeSet<String>,
+    /// The quest whose README, about to be put beside this end's, is
+    /// one so refused, from the refusal to the telling of the copy
+    /// ([`Exchange::put_beside`]), which takes it: the quest's
+    /// sessions are told why that copy is beside.
+    beside: Option<String>,
+}
+
 /// This end's part in the talk.
 pub struct Exchange {
     places: Places,
@@ -3006,6 +3059,17 @@ pub struct Exchange {
     /// still beside isn't asked again though its text, read back, names
     /// places otherwise.
     beside_as: BTreeMap<(String, String), (Option<String>, String)>,
+    /// Each quest of which the log was told, on this link, that a copy
+    /// the other end holds is behind what this machine last held of a
+    /// file it holds no longer, so it is told once a quest.
+    unseen_said: BTreeSet<String>,
+    /// What the README of each quest this link's looks asked of said
+    /// of the quest having ended, and when its record had last been
+    /// heard of as the README was read ([`Watch::record_heard_at`]):
+    /// kept only of a README read while its record was watched, and
+    /// good only while the record reads as heard then
+    /// ([`Self::ended_as_looked`]).
+    readme_ended: BTreeMap<String, (u64, bool)>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, or of a node's that only began it, and of this end's copy
     /// that stands over it, by quest and
@@ -3970,7 +4034,6 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        let deleted_whole = SentDeleted::at_the_word_of(&other);
         // Boxed, so the talk a link holds is no larger for it.
         let no_body = Box::new(SentNoBody::by(&other));
         // Unread, none is known to be staged, so each is asked from its
@@ -3983,6 +4046,7 @@ impl Exchange {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
             machine,
+            deleted_whole: SentDeleted::at_the_word_of(&other),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
@@ -4014,6 +4078,8 @@ impl Exchange {
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
+            unseen_said: BTreeSet::new(),
+            readme_ended: BTreeMap::new(),
             stands_over: BTreeMap::new(),
             full: BTreeMap::new(),
             long: BTreeMap::new(),
@@ -4034,7 +4100,6 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
-            deleted_whole,
             no_body,
             living_there: BTreeSet::new(),
             above_again: true,
@@ -4167,12 +4232,52 @@ impl Exchange {
     /// Where this machine keeps quest `id`, carrying what this link carries
     /// of it ([`Self::whole`]).
     fn quest(&self, id: &str, ledger: &Ledger) -> Quest {
-        let quest = self.places.quest(id, ledger);
+        self.quest_as(id, ledger, self.places.ended(id))
+    }
+
+    /// Where this machine keeps quest `id` ([`Self::quest`]), for a
+    /// look that has asked already whether it has `ended` here.
+    fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
+        let quest = self.places.quest_as(id, ledger, ended);
         if self.whole(id, ledger) {
             quest
         } else {
             quest.readme_alone()
         }
+    }
+
+    /// Whether quest `id` has ended here ([`Places::ended`]), for the
+    /// ask a look makes of every quest it serves at every look. For
+    /// that ask its README is read only where something was heard of
+    /// the quest's record since a look last read it, or its word
+    /// can't be kept: the record isn't watched, as before a look
+    /// first names it, once it is heard gone or made anew, and while
+    /// the watch hears nothing; or the README couldn't be read, or is
+    /// a link or a file of more names than one, written where no
+    /// watch of the record hears ([`Places::ended_by_readme`]). What
+    /// it said is kept with when the record had last been heard of,
+    /// asked before the README was read, so a change the read may
+    /// have missed is heard after and read again. What a look then
+    /// does by the answer, stopping a quest ended at both ends or
+    /// scanning its files with its ledger held, reads the README
+    /// afresh as it did. On 7 December 2026 a node read the README of
+    /// every quest it served, whole, at each look of each link, a
+    /// second apart, and again to name where the quest is kept.
+    fn ended_as_looked(&mut self, id: &str) -> bool {
+        let heard = self.watch.record_heard_at(id);
+        let kept = self.readme_ended.get(id).copied();
+        let says = match (heard, kept) {
+            (Some(heard), Some((at, says))) if heard == at => says,
+            (heard, _) => {
+                let (says, lasts) = self.places.ended_by_readme(id);
+                match heard.filter(|_| lasts) {
+                    Some(heard) => self.readme_ended.insert(id.to_owned(), (heard, says)),
+                    None => self.readme_ended.remove(id),
+                };
+                says
+            }
+        };
+        says && !self.places.waits_aside(id)
     }
 
     /// Where this machine keeps the quests it shares.
@@ -5867,7 +5972,10 @@ impl Exchange {
     /// Not what `quest`, of id `id`, doesn't carry over this link, nor a
     /// copy older than a deletion forgotten here, which is refused, nor
     /// one this end holds as far or newer, nor one written apart while
-    /// this end doesn't settle. A scratch folder the other end named is
+    /// this end doesn't settle. Of a file held here no longer, one
+    /// behind what was last held isn't taken, and one written apart
+    /// from it is, to go beside, until a copy beside holds it
+    /// ([`Self::passes_unseen`]). A scratch folder the other end named is
     /// carried, though this end's ledger doesn't name it yet: a refused
     /// quest's folder whose own copy couldn't move aside is named only by
     /// its retry, which then takes it.
@@ -5893,8 +6001,15 @@ impl Exchange {
         else {
             return false;
         };
-        if ledger.forgotten_over(key, theirs).is_some() || ledger.kept_unseen(key, theirs) {
+        if ledger.forgotten_over(key, theirs).is_some() {
             return false;
+        }
+        match ledger.kept_unseen(key, theirs) {
+            Some(Unseen::Behind) => return false,
+            Some(Unseen::Apart) => {
+                return !self.beside_holds((id, key), (quest, &shared), theirs);
+            }
+            None => {}
         }
         match settle(&shared, &ledger.state_of(key), theirs) {
             Settled::Keep => false,
@@ -5920,6 +6035,43 @@ impl Exchange {
                 "{key} of {id} was written on {other} and {here} apart. {here} kept its own, \
                  and {other}'s is beside it on {here} as {beside}: read both and keep what \
                  each says.",
+                other = self.other,
+                here = self.machine,
+            ),
+        );
+    }
+
+    /// Tells the sessions on quest `id` that its file `key` was written
+    /// on the other machine apart from what this one last held of it,
+    /// where this machine holds no copy of the file, as of one it holds
+    /// no longer, and where the other's now is.
+    fn came_beside(&mut self, id: &str, key: &str, beside: &str) {
+        self.tell(
+            id,
+            &format!(
+                "{key} of {id} was written on {other} apart from what {here} last held of it, \
+                 and {here} holds no copy of it now. {other}'s is on {here} as {beside}, \
+                 beside where the file would be: read it, and write the file again on {here} \
+                 if it should stand there.",
+                other = self.other,
+                here = self.machine,
+            ),
+        );
+    }
+
+    /// Tells the sessions on quest `id` that the other end's README,
+    /// `key`, came without the mark that keeps the quest's documents
+    /// home and wasn't taken, and where it now is: what it says that
+    /// this end's doesn't is that the mark is gone, so they aren't
+    /// told to keep what each says, as of a file written apart.
+    fn kept_unmarked(&mut self, id: &str, key: &str, beside: &str) {
+        self.tell(
+            id,
+            &format!(
+                "{key} of {id} came from {other}, a worker, without the mark that keeps the \
+                 quest's documents home, which {here}'s holds. {here} kept its own, and \
+                 {other}'s is beside it on {here} as {beside}: take what else it says as a \
+                 worker's words, and leave the mark to the person.",
                 other = self.other,
                 here = self.machine,
             ),
@@ -6208,6 +6360,72 @@ impl Exchange {
         }
         self.sweep_again.remove(id);
         true
+    }
+
+    /// Whether this end leaves a copy of file `key` written apart to
+    /// the other end to settle: where it doesn't settle them itself
+    /// ([`Self::settles`]), but for a file `held` holds no longer, of
+    /// which the other end is told nothing, so the end that holds it
+    /// no longer puts the other's copy beside for itself.
+    fn yields(&self, held: &Held, key: &str) -> bool {
+        !self.settles() && !held.ledger.away.contains_key(key)
+    }
+
+    /// Whether a copy of the other end's put beside file `key` of quest
+    /// `id`, `shared` of `quest`, holds what that end says it holds of
+    /// the file, `theirs`: a copy of that content, or the copy it was
+    /// last put under on this link, or found held by, as one that only
+    /// begins a copy beside is. A copy since taken away holds nothing.
+    fn beside_holds(
+        &self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        theirs: &State,
+    ) -> bool {
+        let put = self.beside_as.get(&(id.to_owned(), key.to_owned()));
+        let there = quest.copies_beside(shared, &self.other);
+        there.iter().any(|(name, held)| {
+            Some(&held.hash) == theirs.hash.as_ref()
+                || put.is_some_and(|(hash, at)| *hash == theirs.hash && at == name)
+        })
+    }
+
+    /// Whether file `key` of quest `id`, held here no longer, is passed
+    /// over as the other end says it holds it at `theirs`, a copy that
+    /// hasn't seen what `ledger` kept of the file
+    /// ([`Ledger::kept_unseen`]). One behind that is, an older copy or
+    /// a deletion made apart, and the log is told so once a quest on
+    /// this link. One written apart from it is
+    /// passed over only where a copy beside holds it already: any
+    /// other is asked for as a file this end lacks is, by the same
+    /// rules, and put beside where the file would be as it comes
+    /// ([`Self::take_whole`]).
+    fn passes_unseen(
+        &mut self,
+        (id, key): (&str, &str),
+        theirs: &State,
+        ledger: &Ledger,
+        (quest, shared): (&Quest, &Shared),
+    ) -> bool {
+        match ledger.kept_unseen(key, theirs) {
+            None => false,
+            Some(Unseen::Apart) => self.beside_holds((id, key), (quest, shared), theirs),
+            Some(Unseen::Behind) => {
+                if self.unseen_said.insert(id.to_owned()) {
+                    said!(
+                        "{} says {} of {id} at a state that has not seen the one this machine \
+                         last held before its scratch folder was taken away whole, an older \
+                         copy or a deletion made apart, so it isn't taken here, nor is any \
+                         other such of {id} on this link, of which no more is said: such a \
+                         file comes back once a machine that may write it here holds it as \
+                         it was held here, or newer, or once it is written here again",
+                        self.other,
+                        crate::declared::controls_escaped(key),
+                    );
+                }
+                true
+            }
+        }
     }
 
     /// Whether this end settles files written apart: always against a
@@ -6885,7 +7103,7 @@ impl Exchange {
             || quests.iter().any(|id| !looked.contains(id));
         let mut passed_over = BTreeSet::new();
         for id in quests {
-            let ended = self.places.ended(&id);
+            let ended = self.ended_as_looked(&id);
             if ended && self.has_ended_there(&id) && self.stops_ended(&ledgers, &id)? {
                 continue;
             }
@@ -6915,7 +7133,7 @@ impl Exchange {
             // walked and said whole. So is one said ended and live again:
             // the other end may have stopped sharing it meanwhile, and
             // takes it up again only from what this Holds names.
-            let carried = self.quest(&id, &looked);
+            let carried = self.quest_as(&id, &looked, ended);
             let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
             let anew = !self.told.contains_key(&id)
                 || reopened
@@ -7828,6 +8046,8 @@ impl Exchange {
         self.no_body.unasked.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
+        self.unseen_said.remove(id);
+        self.readme_ended.remove(id);
         self.stands_over.retain(|(quest, _), _| quest != id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
@@ -9499,9 +9719,11 @@ impl Exchange {
                 }
                 continue;
             }
-            // Nor is one that hasn't seen what this machine held of a
-            // file before its folder was taken away, live or deleted.
-            if held.ledger.kept_unseen(&key, &theirs) {
+            // Nor is one behind what this machine held of a file before
+            // its folder was taken away, nor one written apart from that
+            // which a copy beside holds: any other such is asked below
+            // as a file this end lacks, and goes beside as it comes.
+            if self.passes_unseen((id, key.as_str()), &theirs, &held.ledger, of) {
                 continue;
             }
             let ours = held.ledger.state_of(&key);
@@ -10611,6 +10833,102 @@ impl Exchange {
         ledger.journey = text;
     }
 
+    /// How the other end's copy of file `key` of quest `id`, `theirs`
+    /// holding `body`, settles on this end's, `ours`, once both are
+    /// read ([`Self::read_settled`]), a worker's README taking no mark
+    /// off ([`Self::keeping_mark`]).
+    fn whole_of(
+        &mut self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        (ours, theirs): (&State, &State),
+        ledger: &Ledger,
+        body: Option<&[u8]>,
+    ) -> io::Result<Whole> {
+        let settled = self.settled(shared, ours, theirs, (ledger, key));
+        let base = self.journey_base(id, ledger);
+        let whole = self.read_settled(settled, (quest, shared), body, base)?;
+        self.keeping_mark(id, (quest, shared), whole, body)
+    }
+
+    /// `whole`, how the file `shared` of quest `id` settles with `body`
+    /// sent, unless a worker's README would take off the mark that
+    /// keeps the quest's documents home: then beside this end's, which
+    /// stands with its mark, is said newer and is taken by the worker,
+    /// so both ends hold the mark and what the worker wrote is kept.
+    /// A worker wrote the README of nearly every live quest, and the
+    /// mark is a line of it, so a README taken as any is would let a
+    /// worker open to every room a quest the person kept home.
+    ///
+    /// The mark is read where an answer reads it and by its reading:
+    /// in this end's README as it stands on the disk, read first
+    /// ([`readme_says_home`]), and in what would be written there as
+    /// it would land ([`text_says_home`]), the worker's copy or a
+    /// merge of the two with this account's home folder written back
+    /// ([`local`]), since a line may read as the mark while it
+    /// crosses and as none once it lands. Only a mark said counts on
+    /// either side, and the two are read apart where a README is cut
+    /// short. This end's says the mark wherever a whole line read
+    /// says it; one that holds nothing, isn't there or is cut short
+    /// before any mark says none, so the worker's whole one mends it
+    /// as ever, though an answer keeps such a quest home. What would
+    /// land keeps the mark only in a front matter that closes, or a
+    /// README cut short would take it off in two steps, and one left
+    /// open would lose it to whoever closes it.
+    ///
+    /// The file alone is refused, the quest's other files crossing as
+    /// ever; the log says so once a link a quest, and the quest's
+    /// sessions are told why the copy is beside. One written apart
+    /// from this end's goes beside as any is, and is weighed here
+    /// only for what is said of it. A worker beside this one is held
+    /// to nothing here: the mark that counts is a lasting machine's.
+    ///
+    /// # Errors
+    ///
+    /// This end's README in a store that can't be read now, named
+    /// with its quest: the file isn't taken until the other end next
+    /// says it holds it.
+    fn keeping_mark(
+        &mut self,
+        id: &str,
+        (quest, shared): (&Quest, &Shared),
+        whole: Whole,
+        body: Option<&[u8]>,
+    ) -> io::Result<Whole> {
+        let readme = shared.place == Place::Record && shared.path == "README.md";
+        let written = match &whole {
+            Whole::As(Settled::Take | Settled::Beside | Settled::Merge(_)) => body,
+            Whole::Merged(_, merged) => Some(merged.as_bytes()),
+            Whole::As(Settled::Keep) | Whole::Stands => None,
+        };
+        let (true, true, Some(written)) = (self.worker, readme, written) else {
+            return Ok(whole);
+        };
+        // This end's first: most quests keep nothing home, and of
+        // those nothing a worker sent is weighed.
+        let ours = readme_says_home(&self.places.quests, id).map_err(|error| {
+            let said = format!(
+                "reading this machine's README of {id} for the mark that keeps its \
+                 documents home: {error}"
+            );
+            io::Error::new(error.kind(), said)
+        })?;
+        let kept = !ours || text_says_home(&local(written, &quest.home));
+        if kept {
+            return Ok(whole);
+        }
+        if self.untaken.mark.said.insert(id.to_owned()) {
+            said!(
+                "{}, a worker, sent a README of {} without the mark that keeps its documents \
+                 home, which this machine's holds, so it isn't taken and is put beside",
+                self.other,
+                crate::declared::controls_escaped(id),
+            );
+        }
+        self.untaken.mark.beside = Some(id.to_owned());
+        Ok(Whole::As(Settled::Beside))
+    }
+
     /// Keeps that this end's copy of file `key` of quest `id`, at `ours`,
     /// stands over the other end's, `theirs`, a worker's that adds
     /// nothing to it or a node's that only begins it, and says so once:
@@ -10705,9 +11023,8 @@ impl Exchange {
         let ours = held.ledger.state_of(key);
         let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
-        let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
-        let base = self.journey_base(id, &held.ledger);
-        let whole = self.read_settled(settled, (&quest, &shared), body, base)?;
+        let states = (&ours, theirs);
+        let whole = self.whole_of((id, key), (&quest, &shared), states, &held.ledger, body)?;
         // What this end's copy stands over, or stands beside, isn't taken.
         let stands = matches!(
             whole,
@@ -10715,7 +11032,7 @@ impl Exchange {
         );
         let entry = match whole {
             Whole::As(Settled::Keep) => None,
-            Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
+            Whole::As(Settled::Merge(_) | Settled::Beside) if self.yields(&held, key) => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
                 let written = self.write_whole((id, key), (&quest, &shared), body, mode)?;
@@ -10755,7 +11072,7 @@ impl Exchange {
             // than both, as the two were apart.
             Whole::Stands => {
                 self.stood_over((id, key), theirs, &ours);
-                Some(standing_at(&held.ledger, key, joined))
+                stands_at(&held.ledger, key, joined)
             }
             // Settling puts a copy beside only where both ends hold the
             // file, so a deletion never comes here; were one to, this
@@ -10766,7 +11083,7 @@ impl Exchange {
                     let at = self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
                     self.counts(&mut held.ledger, &quest, &at);
                     let newer = joined.changed_on(&self.machine);
-                    Some(standing_at(&held.ledger, key, newer))
+                    stands_at(&held.ledger, key, newer)
                 }
             },
         };
@@ -10775,8 +11092,8 @@ impl Exchange {
             self.settle_over(id, key, &theirs.version);
         }
         if let Some(entry) = entry {
-            let state = entry.state();
             held.ledger.enter(key.to_owned(), entry);
+            let state = held.ledger.state_of(key);
             // Said even when this end now holds just what was sent, so the
             // other end knows it was taken: a wait for the quest to reach
             // this machine counts on it.
@@ -10826,6 +11143,7 @@ impl Exchange {
         theirs: &State,
         (body, mode): (&[u8], Option<u32>),
     ) -> io::Result<String> {
+        let unmarked = (self.untaken.mark.beside.take()).is_some_and(|quest| quest == id);
         let beside = quest.put_beside(shared, &self.other, body, mode)?;
         match &beside.put {
             Put::Held | Put::Over | Put::Anew => {}
@@ -10846,7 +11164,15 @@ impl Exchange {
             ),
         }
         if !matches!(beside.put, Put::Held) {
-            self.kept_beside(id, key, &beside.at.path);
+            if unmarked {
+                self.kept_unmarked(id, key, &beside.at.path);
+            } else if matches!(quest.seen_of(shared), Ok(None)) {
+                // A machine that holds no copy of the file kept none
+                // of its own.
+                self.came_beside(id, key, &beside.at.path);
+            } else {
+                self.kept_beside(id, key, &beside.at.path);
+            }
         }
         let at = beside.at.path;
         if self.worker && !matches!(beside.put, Put::Held) {
@@ -11042,10 +11368,18 @@ impl Exchange {
         (ledger, key): (&Ledger, &str),
     ) -> Settled {
         // A copy as old as a deletion forgotten here is never taken,
-        // nor one that hasn't seen what was held of a file before its
-        // folder was taken away.
-        if ledger.forgotten_over(key, theirs).is_some() || ledger.kept_unseen(key, theirs) {
+        // nor one behind what was held of a file before its folder was
+        // taken away. One written apart from that goes beside where
+        // the file would be, whichever end settles, as the other end
+        // is told nothing of a file held no longer; a worker beside
+        // this one's is taken below, as its copy written apart is.
+        if ledger.forgotten_over(key, theirs).is_some() {
             return Settled::Keep;
+        }
+        match ledger.kept_unseen(key, theirs) {
+            Some(Unseen::Behind) => return Settled::Keep,
+            Some(Unseen::Apart) if !self.sibling() => return Settled::Beside,
+            Some(Unseen::Apart) | None => {}
         }
         // A worker beside this one is the one writer of its folder of
         // a handover, so its copy written apart from this end's is
@@ -11907,7 +12241,8 @@ fn says_held_no_longer(id: &str, away: &[String]) {
     said!(
         "{} {files} of {id} under {} {are} held here no longer: each shared scratch folder \
          was taken away whole from this machine, so none is said deleted, and each comes \
-         back as a machine that holds it as it was held here, or newer, next says so",
+         back as a machine that may write it here, which a worker may not, next says it \
+         holds it as it was held here, or newer",
         away.len(),
         folders_of(away),
     );
@@ -12308,6 +12643,15 @@ fn standing_at(ledger: &Ledger, key: &str, version: Version) -> Entry {
     }
 }
 
+/// This end's entry of file `key` standing at `version`
+/// ([`standing_at`]), but none of a file `ledger` holds no longer: a
+/// copy put beside where it would be makes no file of it, and nothing
+/// is said of it.
+fn stands_at(ledger: &Ledger, key: &str, version: Version) -> Option<Entry> {
+    let let_go = !ledger.files.contains_key(key) && ledger.away.contains_key(key);
+    (!let_go).then(|| standing_at(ledger, key, version))
+}
+
 fn is_journey(shared: &Shared) -> bool {
     shared.place == Place::Record && shared.path == "JOURNEY.md"
 }
@@ -12397,6 +12741,9 @@ struct Untaken {
     /// Each way the worker spoke of an id shaped as no quest's that it
     /// said: once a link for each, whatever the ids.
     unshaped: BTreeSet<Spoke>,
+    /// The READMEs of the worker's not taken for the mark that keeps a
+    /// quest's documents home, each put beside this end's.
+    mark: MarkKept,
 }
 
 impl Untaken {
@@ -12613,6 +12960,23 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn given_asked_here() -> Vec<String> {
     GIVEN_ASKED.with_borrow_mut(std::mem::take)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The quest of each README this thread read to tell whether its
+    /// quest has ended, since last asked ([`ended_read_here`]).
+    static ENDED_READ: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The quest of each README the thread that calls it read to tell
+/// whether its quest has ended ([`Places::ended`]), since this was
+/// last asked: so a test can hold a look to reading none of a record
+/// nothing was heard to change in.
+#[cfg(test)]
+pub(crate) fn ended_read_here() -> Vec<String> {
+    ENDED_READ.with_borrow_mut(std::mem::take)
 }
 
 #[cfg(test)]
@@ -13265,15 +13629,21 @@ mod tests {
         // The first quest changes, and so does a folder of the second,
         // whose other folder is no folder now: the look takes in the
         // first, hears of the second, and fails walking it. The watcher
-        // tells of each in order, so all three are heard by then.
+        // tells of each in order, so all are heard once the last is:
+        // a mark made after them, at a path nothing was heard of
+        // before. The folder's own path won't do, since macOS tells
+        // late of its making, just before the watch, and that is no
+        // word of what was written after.
         let readme = format!("{KEPT_FIRST}/README.md");
         put(&tern.places.quests, &readme, "# The first, on\n");
         put(&scratch, "logs/more.txt", "more\n");
         fs::remove_dir(&notes).expect("removed");
         fs::write(&notes, "no folder\n").expect("written");
+        put(&scratch, "logs/mark.txt", "heard\n");
         assert!(
-            near.watch.wait_for(&notes, HEARD_WITHIN),
-            "the watcher hears the folder go"
+            near.watch
+                .wait_for(&scratch.join("logs/mark.txt"), HEARD_WITHIN),
+            "the watcher hears the folder go, and the mark made after it"
         );
         let _ = near.look();
         assert!(
@@ -17596,11 +17966,13 @@ mod tests {
         fs::remove_file(scratch_of(&skiff, "notes/older.md")).expect("removed");
         talk(&mut near, &mut far);
         let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
-        let held = ledger.files.get("scratch/notes/older.md");
-        assert_eq!(
-            held.and_then(|entry| entry.state().hash),
-            None,
-            "kestrel takes the deletion of a file its ledger held"
+        let older = "scratch/notes/older.md";
+        let held = ledger.files.get(older);
+        let deleted = held.is_some_and(|entry| entry.hash.is_none());
+        assert!(
+            (deleted || ledger.forgotten.contains_key(older)) && !ledger.away.contains_key(older),
+            "kestrel enters the deletion said of a file it holds no longer, or has forgotten \
+             it since as one both ends hold deleted, and keeps no state of it beside"
         );
         assert!(
             deletions_said(before).is_empty(),
@@ -17613,9 +17985,13 @@ mod tests {
         let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
         let held = ledger.files.get("scratch/notes/oldest.md");
         assert_eq!(
-            held.and_then(|entry| entry.state().hash),
-            None,
-            "kestrel takes the one sent as deleted too"
+            (
+                held.is_none(),
+                ledger.away.contains_key("scratch/notes/oldest.md")
+            ),
+            (true, true),
+            "one sent as deleted, unasked, of a file kestrel holds no longer is let be: \
+             nothing is entered of it, and the state it was last held at is kept"
         );
         assert!(
             deletions_said(before).is_empty(),
@@ -25359,6 +25735,322 @@ mod tests {
         fs::read_to_string(scratch_of(machine, &format!("notes/{name}"))).ok()
     }
 
+    // A worker writes only a quest's record, never its scratch, so a
+    // worker's copy of a file held here no longer is never taken: it
+    // stays the worker's, nothing is put beside where the file would
+    // be, and nothing is entered or said deleted of it. The file comes
+    // back only from a machine that may write it here.
+    #[test]
+    fn a_workers_copy_of_a_file_held_no_longer_is_let_be() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/plan.md", "a plan\n");
+        put_in_scratch(&skiff, "notes/kept.md", "kept\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        skiff.places.give_to_write("tern", QUEST).expect("given");
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&tern, "kept.md").as_deref(),
+            Some("kept\n"),
+            "the notes cross to the worker"
+        );
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        talk(&mut near, &mut far);
+        // A link made again says the quest anew.
+        drop((near, far));
+        let (mut near, mut far) = (skiff.exchange(&tern).for_worker(), tern.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            (
+                note_of(&tern, "kept.md").as_deref(),
+                note_of(&tern, "plan.md").as_deref()
+            ),
+            (Some("kept\n"), Some("a plan\n")),
+            "the worker keeps each file it held"
+        );
+        assert!(
+            !scratch_of(&skiff, "notes").exists(),
+            "and none comes back from it, nor is any copy put beside"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let key = "scratch/notes/kept.md";
+        assert_eq!(
+            (
+                ledger.files.contains_key(key),
+                ledger.away.contains_key(key)
+            ),
+            (false, true),
+            "nothing is entered of it, deleted or held, and what was last held is kept"
+        );
+    }
+
+    /// Two machines, `lost` and `other`, holding the quest's notes
+    /// alike, where `lost` then wrote kept.md again as each of `again`
+    /// in turn, with nothing said of it to `other`, had its notes
+    /// taken away whole, and looked: it holds kept.md no longer, and
+    /// last held it as `other` never saw it.
+    fn kept_unseen_by(
+        lost: &'static str,
+        other: &'static str,
+        again: &[&str],
+    ) -> (Machine, Machine) {
+        let (lost, other) = (Machine::new(lost), Machine::new(other));
+        lost.write("README.md", "# Shared\n");
+        put_in_scratch(&lost, "notes/plan.md", "a plan\n");
+        put_in_scratch(&lost, "notes/kept.md", "kept\n");
+        share(&lost, QUEST);
+        lost.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (lost.exchange(&other), other.exchange(&lost));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&other, "kept.md").as_deref(),
+            Some("kept\n"),
+            "the notes cross"
+        );
+        for text in again {
+            put_in_scratch(&lost, "notes/kept.md", text);
+            near.watch.hear_anything();
+            near.look().expect("it looks");
+        }
+        fs::remove_dir_all(scratch_of(&lost, "notes")).expect("taken away");
+        near.watch.hear_anything();
+        near.look().expect("it looks again");
+        (lost, other)
+    }
+
+    /// The version a file written twice on `machine` and nowhere else
+    /// is held at.
+    fn written_twice_on(machine: &str) -> Version {
+        Version::default().changed_on(machine).changed_on(machine)
+    }
+
+    // A deletion made apart from what a machine last held of a file,
+    // before its folder was taken away, has not seen that: it is
+    // passed over as it is said, and nothing is entered of the file.
+    #[test]
+    fn a_deletion_made_apart_of_a_file_held_no_longer_is_not_entered() {
+        let (skiff, kestrel) = kept_unseen_by("skiff", "kestrel", &["kept on\n"]);
+        fs::remove_file(scratch_of(&kestrel, "notes/kept.md")).expect("removed");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let key = "scratch/notes/kept.md";
+        assert!(
+            !ledger.files.contains_key(key),
+            "the deletion kestrel says is entered of no file skiff holds"
+        );
+        assert_eq!(
+            ledger.away.get(key).map(|kept| kept.version.clone()),
+            Some(written_twice_on("skiff")),
+            "and what skiff last held of it is kept as it was"
+        );
+        assert_eq!(
+            note_of(&skiff, "plan.md").as_deref(),
+            Some("a plan\n"),
+            "while the file kestrel holds as skiff held it comes back"
+        );
+    }
+
+    // A copy of the very content a machine last held of a file, under
+    // a version written apart, holds the file as it was held: refused
+    // for its version, the file came back from no machine that had
+    // not seen the last write made here, though each held those bytes.
+    #[test]
+    fn a_copy_of_the_very_content_last_held_is_taken_whatever_its_version() {
+        let (skiff, kestrel) = kept_unseen_by("skiff", "kestrel", &["the same\n"]);
+        put_in_scratch(&kestrel, "notes/kept.md", "the same\n");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            note_of(&skiff, "kept.md").as_deref(),
+            Some("the same\n"),
+            "the content skiff last held comes back from kestrel, which wrote it apart"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let held = ledger.files.get("scratch/notes/kept.md");
+        let held = held.map(Entry::state).expect("held again");
+        let theirs = Version::default().changed_on("skiff").changed_on("kestrel");
+        assert!(
+            held.version.holds(&written_twice_on("skiff")) && held.version.holds(&theirs),
+            "at the two versions joined, so what skiff writes next is newer than both: {held:?}"
+        );
+    }
+
+    // The same content under a version older than the one last held,
+    // as of a file written over here and then written back.
+    #[test]
+    fn a_copy_of_the_content_last_held_is_taken_though_its_version_is_older() {
+        let again = ["kept, for a while\n", "kept\n"];
+        let (skiff, kestrel) = kept_unseen_by("skiff", "kestrel", &again);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            note_of(&skiff, "kept.md").as_deref(),
+            Some("kept\n"),
+            "the content skiff last held comes back from kestrel, which never saw it rewritten"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let held = ledger.files.get("scratch/notes/kept.md");
+        let held = held.map(Entry::state).expect("held again");
+        assert!(
+            held.version
+                .holds(&written_twice_on("skiff").changed_on("skiff")),
+            "at the version skiff had reached, so what it writes next is newer: {held:?}"
+        );
+    }
+
+    /// The names and texts of what `machine` holds in the quest's
+    /// notes, in order.
+    fn notes_of(machine: &Machine) -> Vec<(String, String)> {
+        let named = |entry: fs::DirEntry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let text = fs::read_to_string(entry.path()).unwrap_or_default();
+            (name, text)
+        };
+        let Ok(entries) = fs::read_dir(scratch_of(machine, "notes")) else {
+            return Vec::new();
+        };
+        let mut notes: Vec<_> = entries.filter_map(Result::ok).map(named).collect();
+        notes.sort();
+        notes
+    }
+
+    /// Holds that a copy `other` wrote apart from what `lost` last held
+    /// of a file, before the folder went from `lost`, is put beside
+    /// where the file would be on `lost`, once, and stands on `other`.
+    fn a_copy_written_apart_goes_beside(lost: &'static str, other: &'static str) {
+        const APART: &str = "kept, and written apart\n";
+        let key = "scratch/notes/kept.md";
+        let (lost, other) = kept_unseen_by(lost, other, &["kept, and gone on with\n"]);
+        put_in_scratch(&other, "notes/kept.md", APART);
+        let (mut near, mut far) = (lost.exchange(&other), other.exchange(&lost));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let notes = notes_of(&lost);
+        let beside: Vec<_> = notes.iter().filter(|(_, text)| text == APART).collect();
+        assert_eq!(
+            (beside.len(), notes.len()),
+            (1, 2),
+            "the copy written apart is put beside, once, with the file that came back: {notes:?}"
+        );
+        assert!(
+            beside[0].0 != "kept.md" && beside[0].0.starts_with("kept"),
+            "under a name beside the file's own, which it never takes: {notes:?}"
+        );
+        assert_eq!(
+            note_of(&other, "kept.md").as_deref(),
+            Some(APART),
+            "and stands where it was written"
+        );
+        let ledger = lost.places.ledgers().read(QUEST).expect("its ledger");
+        assert_eq!(
+            (
+                ledger.files.contains_key(key),
+                ledger.away.get(key).map(|kept| kept.version.clone())
+            ),
+            (false, Some(written_twice_on(lost.name))),
+            "nothing is entered of the file, and what was last held of it is kept"
+        );
+        drop(ledger);
+
+        // Said again on a link made again, it is asked no more: the
+        // copy beside holds it.
+        drop((near, far));
+        let (mut near, mut far) = (lost.exchange(&other), other.exchange(&lost));
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            notes_of(&lost),
+            notes,
+            "a link made again writes nothing more"
+        );
+        let theirs = other.places.ledgers().read(QUEST).expect("its ledger");
+        let theirs = theirs.files.get(key).map(Entry::state).expect("held there");
+        let asked = near
+            .hear(holds_of_it(BTreeMap::from([(key.to_owned(), theirs)])))
+            .expect("heard");
+        let of_it = |say: &Say| matches!(say, Say::Want { file, .. } if file == key);
+        let file = (QUEST.to_owned(), key.to_owned());
+        assert!(
+            !asked.iter().any(of_it) && !near.wanted.contains_key(&file),
+            "a copy beside already holds what is said, so it isn't asked again: {asked:?}"
+        );
+    }
+
+    // A copy written apart from the last write a machine made of a
+    // file, before its folder was taken away whole, was passed over
+    // with nothing said: taken nowhere and waited on by nothing, so
+    // the machine that wrote it could be let go holding the only
+    // copy. The other end is told nothing of a file held no longer,
+    // so the end that holds it no longer puts the copy beside,
+    // whether or not it is the one that settles copies written apart.
+    #[test]
+    fn a_copy_written_apart_of_a_file_held_no_longer_is_put_beside() {
+        a_copy_written_apart_goes_beside("skiff", "kestrel");
+    }
+
+    #[test]
+    fn a_copy_written_apart_is_put_beside_by_the_end_that_settles_too() {
+        a_copy_written_apart_goes_beside("kestrel", "skiff");
+    }
+
+    // A copy behind what a machine last held of a file is not taken,
+    // and nothing said so: the file came back from no machine, and
+    // no line told whoever looked for it why.
+    #[test]
+    fn a_copy_behind_what_was_last_held_is_said_passed_over_once_a_link() {
+        let key = "scratch/notes/kept.md";
+        let (skiff, kestrel) = kept_unseen_by("skiff", "kestrel", &["kept on\n"]);
+        let before = crate::lines::said().len();
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        let theirs = kestrel.places.ledgers().read(QUEST).expect("its ledger");
+        let theirs = theirs.files.get(key).map(Entry::state).expect("held there");
+        for _ in 0..2 {
+            near.hear(holds_of_it(BTreeMap::from([(
+                key.to_owned(),
+                theirs.clone(),
+            )])))
+            .expect("heard");
+        }
+        let said: Vec<String> = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("has not seen the one this machine last held"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            said.len(),
+            1,
+            "said once, however often it is heard: {said:?}"
+        );
+        assert!(
+            said[0].contains("kestrel") && said[0].contains(key) && said[0].contains(QUEST),
+            "by whose copy, of which file and quest: {said:?}"
+        );
+        assert_eq!(
+            note_of(&skiff, "kept.md"),
+            None,
+            "and the copy is taken no more than it was"
+        );
+    }
+
     // 7 December 2026: a named folder taken away whole is no word on
     // another machine's copy, and must stay none once the folder is
     // there again. The ledger kept each file of it as held, so the
@@ -26233,6 +26925,161 @@ mod tests {
         assert!(
             said.contains("record/README.md"),
             "the quest given is said: {said:?}"
+        );
+    }
+
+    /// Skiff's end of a link to kestrel, sharing the quest, after
+    /// looks enough that its record is watched and nothing more is
+    /// heard of it. The first look takes the record to watch; a mark
+    /// written in it then is waited for, so whatever the watcher was
+    /// to tell of before, as macOS tells late of what was made just
+    /// before a watch, has come; and the looks after take it all in.
+    fn looked_at_idle(skiff: &Machine, kestrel: &Machine) -> Exchange {
+        skiff.write("README.md", "# Shared\n");
+        share(skiff, QUEST);
+        let mut near = skiff.exchange(kestrel);
+        near.look().expect("skiff looks");
+        skiff.write("mark.md", "heard\n");
+        let mark = skiff.places.quests.join(QUEST).join("mark.md");
+        assert!(
+            near.watch.wait_for(&mark, HEARD_WITHIN),
+            "the watcher hears the mark"
+        );
+        for _ in 0..3 {
+            near.look().expect("skiff looks");
+        }
+        near
+    }
+
+    /// Whether the Shares among `says` names the quest as ended.
+    fn said_ended_in(says: &[Say]) -> Option<bool> {
+        says.iter().find_map(|say| match say {
+            Say::Shares { ended, .. } => Some(ended.contains(QUEST)),
+            _ => None,
+        })
+    }
+
+    // A quest that ends, or is opened again, after looks that heard
+    // nothing of its record is said so at the look that hears it.
+    #[test]
+    fn a_quest_ended_after_looks_that_heard_nothing_is_said_ended_once_heard() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+        skiff.write("README.md", &concluded());
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears the README written"
+        );
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "said ended at the look that heard its record change: {says:?}"
+        );
+        skiff.write("README.md", "# Shared\n");
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears it written again"
+        );
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(false),
+            "and said live at the look that heard it opened again: {says:?}"
+        );
+    }
+
+    // A README that is a link is written where no watch of the record
+    // hears, so what it says is read at each look.
+    #[test]
+    fn a_readme_that_is_a_link_is_read_at_each_look() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let kept = skiff.places.home.join("kept-elsewhere.md");
+        fs::create_dir_all(&skiff.places.home).expect("made");
+        fs::write(&kept, "# Shared\n").expect("written");
+        let record = skiff.places.quests.join(QUEST);
+        fs::create_dir_all(&record).expect("made");
+        std::os::unix::fs::symlink(&kept, record.join("README.md")).expect("linked");
+        share(&skiff, QUEST);
+        let mut near = skiff.exchange(&kestrel);
+        for _ in 0..3 {
+            near.look().expect("skiff looks");
+        }
+        fs::write(&kept, concluded()).expect("written");
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "what the link leads to says it ended, of which no watch here hears: {says:?}"
+        );
+    }
+
+    // A README that couldn't be read says nothing of its quest, and
+    // nothing is heard when it can be read again: new bits are no
+    // change a watch tells of.
+    #[test]
+    fn a_readme_that_couldnt_be_read_is_read_again_at_the_next_look() {
+        use std::os::unix::fs::PermissionsExt;
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+        skiff.write("README.md", &concluded());
+        let moded = |bits: u32| fs::set_permissions(&readme, fs::Permissions::from_mode(bits));
+        moded(0o000).expect("shut");
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears the README written"
+        );
+        let looked = near.look();
+        moded(0o644).expect("opened");
+        looked.expect("skiff looks");
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "read again once it can be, though nothing was heard of it: {says:?}"
+        );
+    }
+
+    // A record moved away and made anew at its path is another folder
+    // than the one watched.
+    #[test]
+    fn a_record_made_anew_has_its_readme_read_anew() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let record = skiff.places.quests.join(QUEST);
+        fs::create_dir_all(&skiff.places.home).expect("made");
+        fs::rename(&record, skiff.places.home.join("moved-away")).expect("moved away");
+        skiff.write("README.md", &concluded());
+        // Whatever the watcher tells of it, if anything.
+        near.watch.wait(HEARD_WITHIN);
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "the README of the record made anew is the one read: {says:?}"
+        );
+    }
+
+    // 7 December 2026: a node's look read the README of each quest
+    // it served, whole, to tell whether the quest had ended, at each
+    // look of each link, a second apart, and again as it named where
+    // the quest is kept: 60 of the look's 593 samples in a profile
+    // of that node were the first of the two reads.
+    #[test]
+    fn a_look_that_heard_nothing_of_a_record_reads_no_readme_to_tell_it_ended() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        ended_read_here();
+        near.look().expect("skiff looks");
+        assert_eq!(
+            ended_read_here(),
+            Vec::<String>::new(),
+            "nothing was heard of the record, so its README is read by no look"
         );
     }
 
@@ -30580,6 +31427,816 @@ mod tests {
             ),
             (Some("one\ntwo\nthree\n".to_owned()), None),
             "what the worker only appended to is taken, with no copy"
+        );
+    }
+
+    /// A quest's README whose front matter says `front`, then `body`.
+    fn readme_marked(front: &str, body: &str) -> String {
+        format!("---\nid: {QUEST}\n{front}---\n# A Quest\n{body}")
+    }
+
+    /// skiff holding the quest with `readme`, given to kestrel to
+    /// write, and kestrel, a worker, holding skiff's copy of it.
+    fn lent_marked(readme: &str) -> (Machine, Machine, Exchange, Exchange) {
+        lent_marked_to("kestrel", readme)
+    }
+
+    /// As [`lent_marked`], the worker named `named`: a worker named
+    /// before skiff settles what is written apart on its own end
+    /// too, and one named after doesn't.
+    fn lent_marked_to(named: &'static str, readme: &str) -> (Machine, Machine, Exchange, Exchange) {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new(named);
+        shared(&skiff, QUEST, readme);
+        skiff
+            .places
+            .give_to_write(named, QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some(readme),
+            "the worker holds this end's README"
+        );
+        (skiff, kestrel, near, far)
+    }
+
+    /// The two ends talk until each has heard the other out.
+    fn talked_out(near: &mut Exchange, far: &mut Exchange) {
+        for _ in 0..4 {
+            talk(near, far);
+        }
+    }
+
+    // A worker wrote the README of nearly every live quest, and one it
+    // wrote on this end's copy is taken over it. The mark that keeps a
+    // quest's documents home is a line of that README, so a worker
+    // that wrote on without it took the mark off here, and every
+    // answer that reads the mark then told the quest's name and its
+    // documents to each room that asked. Its README is laid beside
+    // this end's, which stands and which the worker takes, so both
+    // ends hold the mark again and nothing either wrote is lost.
+    #[test]
+    fn a_workers_readme_that_drops_the_home_mark_is_not_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let dropped = readme_marked("", "more\n");
+        kestrel.write("README.md", &dropped);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that keeps the quest's documents home stands"
+        );
+        assert_eq!(
+            skiff
+                .read(&theirs_beside("README.md", "kestrel"))
+                .as_deref(),
+            Some(dropped.as_str()),
+            "what the worker wrote is laid beside it"
+        );
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "and the worker takes this end's, the mark with it"
+        );
+    }
+
+    // The mark is read as every answer reads it, so one said another
+    // way than `documents: home` is a mark, and dropping it is too.
+    #[test]
+    fn a_workers_readme_that_drops_a_home_mark_said_another_way_is_not_taken() {
+        let marked = readme_marked("Documents: \"kept\"\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that keeps the quest's documents home stands"
+        );
+    }
+
+    // The refusal is of the file and said once a link a quest, however
+    // often the worker writes on without the mark.
+    #[test]
+    fn a_worker_that_drops_the_home_mark_is_said_once_a_link() {
+        const SAID: &str = "without the mark that keeps its documents home";
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let before = crate::lines::said().len();
+        for body in ["more\n", "more\nand more\n"] {
+            kestrel.write("README.md", &readme_marked("", body));
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md").as_deref(),
+                Some(marked.as_str()),
+                "the README that keeps the quest's documents home stands"
+            );
+            assert_eq!(
+                skiff.read(&theirs_beside("README.md", "kestrel")),
+                Some(readme_marked("", body)),
+                "and this one of the worker's is beside it"
+            );
+        }
+        let said = said_since(before, SAID);
+        assert_eq!(said.len(), 1, "said once: {said:?}");
+        assert!(
+            said[0].contains("kestrel") && said[0].contains(QUEST),
+            "naming the worker and the quest: {said:?}"
+        );
+    }
+
+    // Two READMEs differing only by session are merged, each machine's
+    // entries decided by its own copy. A line of the worker's own entry
+    // that reads as the mark goes with the entry, so the README the
+    // merge makes is read for the mark as the worker's own is.
+    #[test]
+    fn a_workers_readme_merged_by_session_takes_no_home_mark_off() {
+        for worker in ["kestrel", "tern"] {
+            let old = session_of("old", "skiff");
+            let room = session_of("room", worker);
+            let marking = format!("{room}    documents: home\n");
+            let (skiff, far_machine, mut near, mut far) =
+                lent_marked_to(worker, &readme_of(&[old.clone(), marking.clone()]));
+            skiff.write(
+                "README.md",
+                &readme_of(&[old.clone(), session_of("here", "skiff"), marking]),
+            );
+            far_machine.write("README.md", &readme_of(&[old, room]));
+            talked_out(&mut near, &mut far);
+            let read = skiff.read("README.md").expect("a README");
+            assert!(
+                read.contains("documents: home"),
+                "the mark stands in this end's README, the worker {worker}: {read}"
+            );
+            assert_eq!(
+                far_machine.read("README.md"),
+                Some(read),
+                "and {worker} takes this end's, the mark with it"
+            );
+        }
+    }
+
+    // The share weighs a README as it crosses and the answer reads it
+    // as it lands, and the two differ: a README crosses with this
+    // account's home folder marked, and lands with it written back.
+    // A line that reads as the mark while it crosses, the mark of the
+    // home folder before its key, lands as none, the last letter of
+    // the folder's name before the key.
+    #[test]
+    fn a_workers_readme_whose_mark_lands_as_none_is_not_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write(
+            "README.md",
+            &readme_marked("\u{1}home\u{1}documents: home\n", "more\n"),
+        );
+        talked_out(&mut near, &mut far);
+        assert!(
+            crate::node::document::kept_home(&skiff.places.quests, QUEST),
+            "the quest's documents are kept home still, as an answer reads its README: {:?}",
+            skiff.read("README.md")
+        );
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "and the README that keeps them stands"
+        );
+    }
+
+    // A README cut short says nothing certain of the mark, and an
+    // answer keeps such a quest home. Taken over a README that holds
+    // the mark, it would leave this end with none that says it, and
+    // the worker's next, whole and without the mark, with none to
+    // take off.
+    #[test]
+    fn a_workers_readme_cut_short_is_not_taken_over_the_home_mark() {
+        let marked = readme_marked("documents: home\n", "");
+        for cut in [format!("---\nid: {QUEST}\n"), String::new()] {
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+            kestrel.write("README.md", &cut);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md").as_deref(),
+                Some(marked.as_str()),
+                "the README that keeps the quest's documents home stands over {cut:?}"
+            );
+            kestrel.write("README.md", &readme_marked("", "more\n"));
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md").as_deref(),
+                Some(marked.as_str()),
+                "and over the worker's next, whole and without the mark"
+            );
+        }
+    }
+
+    // The quest's sessions were told of a copy put beside as of any
+    // file written apart: read both and keep what each says. What a
+    // README refused for the mark says that this end's doesn't is
+    // that the mark is gone, so they are told why it is beside, and
+    // to keep the mark.
+    #[test]
+    fn the_sessions_of_a_quest_are_told_why_a_workers_readme_is_beside() {
+        let marked = readme_marked("documents: home\n", "");
+        let (_skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        near.findings();
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        let told: Vec<String> = (near.findings().into_iter())
+            .map(|draft| draft.text)
+            .collect();
+        assert!(
+            told.iter()
+                .any(|text| text.contains("without the mark that keeps")),
+            "told that the worker's README came without the mark: {told:?}"
+        );
+        assert!(
+            !told.iter().any(|text| text.contains("keep what each says")),
+            "and not to keep what each says: {told:?}"
+        );
+    }
+
+    // The line is a quest's, not the link's: a second quest whose
+    // mark the same worker drops is said too.
+    #[test]
+    fn a_worker_that_drops_the_home_mark_of_two_quests_is_said_once_of_each() {
+        const SAID: &str = "without the mark that keeps its documents home";
+        const OTHER: &str = "QEST-20261013-4UHC5R";
+        let marked = |id: &str| format!("---\nid: {id}\ndocuments: home\n---\n# A Quest\n");
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        for quest in [QUEST, OTHER] {
+            shared(&skiff, quest, &marked(quest));
+            (skiff.places.give_to_write("kestrel", quest)).expect("the quest given to write");
+        }
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        let before = crate::lines::said().len();
+        for quest in [QUEST, OTHER] {
+            assert_eq!(
+                readme(&kestrel, quest),
+                Some(marked(quest)),
+                "the worker holds this end's README of {quest}"
+            );
+            fs::write(
+                kestrel.places.quests.join(quest).join("README.md"),
+                format!("---\nid: {quest}\n---\n# A Quest\nmore\n"),
+            )
+            .expect("written without the mark");
+        }
+        talked_out(&mut near, &mut far);
+        let said = said_since(before, SAID);
+        assert_eq!(said.len(), 2, "said once of each: {said:?}");
+        for quest in [QUEST, OTHER] {
+            assert!(
+                said.iter().any(|line| line.contains(quest)),
+                "{quest} is named: {said:?}"
+            );
+            assert_eq!(
+                readme(&skiff, quest),
+                Some(marked(quest)),
+                "and its README stands"
+            );
+        }
+    }
+
+    // What a worker may write of a README under the mark, and of one
+    // with none, stays as it was.
+    #[test]
+    fn a_workers_readme_that_keeps_the_home_mark_is_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let more = readme_marked("documents: home\n", "more\n");
+        kestrel.write("README.md", &more);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(more.as_str()),
+            "what the worker wrote under the mark is taken"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "kestrel")),
+            None,
+            "with no copy beside"
+        );
+    }
+
+    #[test]
+    fn a_workers_readme_that_says_the_home_mark_another_way_is_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let more = readme_marked("Documents: 'kept'\n", "more\n");
+        kestrel.write("README.md", &more);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(more.as_str()),
+            "a mark is a mark however it is said"
+        );
+    }
+
+    #[test]
+    fn a_workers_readme_of_a_quest_that_keeps_nothing_home_is_taken_as_it_was() {
+        let open = readme_marked("", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&open);
+        let more = readme_marked("", "more\n");
+        kestrel.write("README.md", &more);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(more.as_str()),
+            "no mark stood, so none is dropped"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "kestrel")),
+            None,
+            "with no copy beside"
+        );
+    }
+
+    // A worker may lay the mark where none was: that keeps more home.
+    #[test]
+    fn a_workers_readme_that_lays_the_home_mark_is_taken() {
+        let open = readme_marked("", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&open);
+        let marked = readme_marked("documents: home\n", "");
+        kestrel.write("README.md", &marked);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the mark the worker laid is taken"
+        );
+    }
+
+    // A worker's README written apart from this end's is merged by
+    // session where nothing else differs, and else laid beside. One
+    // that differs by the mark too is never merged over this end's.
+    #[test]
+    fn a_workers_readme_written_apart_without_the_home_mark_leaves_it_standing() {
+        let front = |mark: &str, sessions: &[String]| {
+            let sessions = sessions.concat();
+            format!("---\nid: {QUEST}\n{mark}sessions:\n{sessions}---\n# A Quest\n")
+        };
+        let old = session_of("old", "skiff");
+        let (skiff, kestrel, mut near, mut far) =
+            lent_marked(&front("documents: home\n", std::slice::from_ref(&old)));
+        skiff.write(
+            "README.md",
+            &front(
+                "documents: home\n",
+                &[old.clone(), session_of("here", "skiff")],
+            ),
+        );
+        kestrel.write(
+            "README.md",
+            &front("", &[old, session_of("room", "kestrel")]),
+        );
+        talked_out(&mut near, &mut far);
+        let read = skiff.read("README.md").expect("a README");
+        assert!(
+            read.contains("documents: home"),
+            "the mark stands in this end's README: {read}"
+        );
+    }
+
+    // A worker deletes nothing of a quest's record, so it can't take
+    // the mark off by taking the README away.
+    #[test]
+    fn a_worker_that_deletes_a_readme_under_the_home_mark_takes_nothing_away() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        fs::remove_file(kestrel.places.quests.join(QUEST).join("README.md"))
+            .expect("its README removed");
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that keeps the quest's documents home stands"
+        );
+    }
+
+    // The refusal is of a worker's README alone. A machine that is no
+    // worker is the person's own, and its README is taken as ever,
+    // the mark off with it where it took the mark off.
+    #[test]
+    fn a_readme_without_the_home_mark_from_a_machine_that_is_no_worker_is_taken() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let marked = readme_marked("documents: home\n", "");
+        shared(&skiff, QUEST, &marked);
+        let mut near = skiff.exchange(&kestrel);
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the other machine holds this end's README"
+        );
+        let dropped = readme_marked("", "more\n");
+        kestrel.write("README.md", &dropped);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(dropped.as_str()),
+            "a lasting machine's README is the person's word"
+        );
+    }
+
+    // And of the README alone: another file of the quest is weighed
+    // for no mark, whatever its own front matter says, and crosses in
+    // the same talk in which the worker's README is put beside.
+    #[test]
+    fn a_workers_other_file_of_a_quest_kept_home_crosses_whatever_it_says() {
+        const PLAN: &str = "plans/PLAN-20261026-IZH11J.md";
+        let marked = readme_marked("documents: home\n", "");
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, &marked);
+        skiff.write(PLAN, "---\ndocuments: home\n---\n# A Plan\n");
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert!(kestrel.read(PLAN).is_some(), "the worker holds the plan");
+
+        kestrel.write(PLAN, "# A Plan\nmore\n");
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read(PLAN).as_deref(),
+            Some("# A Plan\nmore\n"),
+            "the worker's plan is taken"
+        );
+    }
+
+    // A worker's look may catch its own README half written, and a
+    // README here may be cut short by whatever wrote it. Neither says
+    // a mark, so the worker's next, whole, is taken as ever and mends
+    // both ends: a README that can't be read to say it holds the mark
+    // holds none a worker could take off.
+    #[test]
+    fn a_workers_whole_readme_mends_one_cut_short_that_held_no_mark() {
+        let whole = readme_marked("", "more\n");
+        for cut in [format!("---\nid: {QUEST}\n"), String::new()] {
+            // Cut short by the worker, over a README with no mark.
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&readme_marked("", ""));
+            kestrel.write("README.md", &cut);
+            talked_out(&mut near, &mut far);
+            kestrel.write("README.md", &whole);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                (skiff.read("README.md"), kestrel.read("README.md")),
+                (Some(whole.clone()), Some(whole.clone())),
+                "the worker's whole README mends the one it sent as {cut:?}"
+            );
+        }
+        // Cut short here from the first.
+        let cut = format!("---\nid: {QUEST}\n");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&cut);
+        kestrel.write("README.md", &whole);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            (skiff.read("README.md"), kestrel.read("README.md")),
+            (Some(whole.clone()), Some(whole)),
+            "and one cut short here"
+        );
+    }
+
+    // A README here cut short after its mark says the mark in the
+    // part that can be read, and an answer keeps its quest home. A
+    // worker's whole README without the mark isn't taken over it,
+    // and one with the mark mends it.
+    #[test]
+    fn a_workers_readme_is_not_taken_over_one_cut_short_after_its_home_mark() {
+        let cut = format!("---\nid: {QUEST}\ndocuments: home\n");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&cut);
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(cut.as_str()),
+            "the README cut short after its mark stands"
+        );
+        let whole = readme_marked("documents: home\n", "more\n");
+        kestrel.write("README.md", &whole);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            (skiff.read("README.md"), kestrel.read("README.md")),
+            (Some(whole.clone()), Some(whole)),
+            "and the worker's whole README that keeps the mark mends it"
+        );
+    }
+
+    // A worker's README counts as keeping the mark only where its
+    // front matter closes with the mark inside it. One cut short
+    // after the mark says nothing certain of what would land, so it
+    // isn't taken over a README that says the mark, nor is the
+    // worker's next, whole and without it.
+    #[test]
+    fn a_workers_readme_cut_short_after_the_home_mark_is_not_taken_over_it() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &format!("---\nid: {QUEST}\ndocuments: home\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that closes on its mark stands over one cut short after it"
+        );
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "and over the worker's next, whole and without the mark"
+        );
+    }
+
+    // A front matter left open takes every line after it as its own,
+    // so a line of the README's text that reads as a word for the
+    // documents would stand in for the mark, until whoever closes
+    // the front matter leaves none.
+    #[test]
+    fn a_workers_readme_with_its_front_matter_left_open_is_not_taken_over_the_mark() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write(
+            "README.md",
+            &format!("---\nid: {QUEST}\n# A Quest\nDocuments: see the plans\n"),
+        );
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that says the mark in a front matter that closes stands"
+        );
+    }
+
+    // An answer reads a README's front matter only so far in, a
+    // megabyte. A worker's README whose mark lies past that says
+    // none an answer would read, so it isn't taken over the mark:
+    // taken, it would leave a README here that reads as cut short,
+    // and the worker's next with none to take off.
+    #[test]
+    fn a_workers_readme_whose_mark_lies_past_what_an_answer_reads_is_not_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let padded = format!("pad: {}\ndocuments: home\n", "x".repeat(1 << 20));
+        kestrel.write("README.md", &readme_marked(&padded, "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README whose mark an answer reads stands"
+        );
+        let beside = skiff.read(&theirs_beside("README.md", "kestrel"));
+        assert!(
+            beside.is_some_and(|beside| beside.len() > 1 << 20),
+            "and the worker's crossed whole, and is beside it"
+        );
+    }
+
+    // A worker's README written apart from this end's, and without
+    // the mark, goes beside as any written apart does. The quest's
+    // sessions were told of it to keep what each says, and the log
+    // said nothing of the mark: they are told why, as of one built
+    // on this end's.
+    #[test]
+    fn the_sessions_of_a_quest_are_told_why_of_a_workers_readme_written_apart() {
+        const SAID: &str = "without the mark that keeps its documents home";
+        let front = |mark: &str, sessions: &[String]| {
+            let sessions = sessions.concat();
+            format!("---\nid: {QUEST}\n{mark}sessions:\n{sessions}---\n# A Quest\n")
+        };
+        let old = session_of("old", "skiff");
+        let (skiff, kestrel, mut near, mut far) =
+            lent_marked(&front("documents: home\n", std::slice::from_ref(&old)));
+        near.findings();
+        let before = crate::lines::said().len();
+        let here = front(
+            "documents: home\n",
+            &[old.clone(), session_of("here", "skiff")],
+        );
+        skiff.write("README.md", &here);
+        kestrel.write(
+            "README.md",
+            &front("", &[old, session_of("room", "kestrel")]),
+        );
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(here.as_str()),
+            "this end's README stands"
+        );
+        let told: Vec<String> = (near.findings().into_iter())
+            .map(|draft| draft.text)
+            .collect();
+        assert!(
+            told.iter()
+                .any(|text| text.contains("without the mark that keeps")),
+            "told that the worker's README came without the mark: {told:?}"
+        );
+        assert!(
+            !told.iter().any(|text| text.contains("keep what each says")),
+            "and not to keep what each says: {told:?}"
+        );
+        let said = said_since(before, SAID);
+        assert_eq!(said.len(), 1, "and the log says so once: {said:?}");
+    }
+
+    // What the sessions are told of a README refused for the mark is
+    // that README's alone: another file of the quest written apart
+    // on the same link is told as any written apart is.
+    #[test]
+    fn a_file_written_apart_beside_a_readme_without_the_mark_is_told_as_written_apart() {
+        const NOTES: &str = "plans/PLAN-20261204-APART1.md";
+        let marked = readme_marked("documents: home\n", "");
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, &marked);
+        skiff.write(NOTES, "# Notes\n");
+        (skiff.places.give_to_write("kestrel", QUEST)).expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        near.findings();
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        skiff.write(NOTES, "# Notes on skiff\n");
+        kestrel.write(NOTES, "# Notes on kestrel\n");
+        let mut told = Vec::new();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings().into_iter().map(|draft| draft.text));
+        }
+        let of_notes: Vec<&String> = (told.iter()).filter(|text| text.contains(NOTES)).collect();
+        assert!(
+            !of_notes.is_empty()
+                && (of_notes.iter()).all(|text| text.contains("keep what each says")),
+            "the notes written apart are told as written apart: {told:?}"
+        );
+    }
+
+    // A worker's look may catch its README cut inside a line: a word
+    // half written, or the fence that closes the front matter. A
+    // line cut short says nothing, so the worker's next, whole, is
+    // taken as ever and mends both ends.
+    #[test]
+    fn a_workers_whole_readme_mends_one_cut_short_inside_a_line() {
+        let whole = readme_marked("documents: null\n", "more\n");
+        for cut in ["documents: nu", "documents:\n--"] {
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&readme_marked("", ""));
+            kestrel.write("README.md", &format!("---\nid: {QUEST}\n{cut}"));
+            talked_out(&mut near, &mut far);
+            kestrel.write("README.md", &whole);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                (skiff.read("README.md"), kestrel.read("README.md")),
+                (Some(whole.clone()), Some(whole.clone())),
+                "the worker's whole README mends the one it sent cut at {cut:?}"
+            );
+        }
+    }
+
+    // A worker's README written apart that keeps the mark is told as
+    // any file written apart is, and the log says nothing of a mark.
+    #[test]
+    fn a_workers_readme_written_apart_that_keeps_the_home_mark_is_told_as_written_apart() {
+        const SAID: &str = "without the mark that keeps its documents home";
+        let front = |more: &str, sessions: &[String]| {
+            let sessions = sessions.concat();
+            format!(
+                "---\nid: {QUEST}\ndocuments: home\n{more}sessions:\n{sessions}---\n# A Quest\n"
+            )
+        };
+        let old = session_of("old", "skiff");
+        let (skiff, kestrel, mut near, mut far) =
+            lent_marked(&front("", std::slice::from_ref(&old)));
+        near.findings();
+        let before = crate::lines::said().len();
+        skiff.write(
+            "README.md",
+            &front("", &[old.clone(), session_of("here", "skiff")]),
+        );
+        kestrel.write(
+            "README.md",
+            &front("status: paused\n", &[old, session_of("room", "kestrel")]),
+        );
+        let mut told = Vec::new();
+        for _ in 0..4 {
+            talk(&mut near, &mut far);
+            told.extend(near.findings().into_iter().map(|draft| draft.text));
+        }
+        assert!(
+            !told.is_empty() && told.iter().all(|text| text.contains("keep what each says")),
+            "told as written apart: {told:?}"
+        );
+        let said = said_since(before, SAID);
+        assert!(
+            said.is_empty(),
+            "and the log says nothing of a mark: {said:?}"
+        );
+    }
+
+    // A README here that closes its front matter on the mark says it
+    // whatever its text below holds. A worker may write a byte of
+    // nothing into the README of a quest that keeps nothing home;
+    // once the person lays the mark in it, the worker's next README,
+    // without the byte and without the mark, isn't taken over it.
+    #[test]
+    fn a_workers_readme_is_not_taken_over_a_mark_above_a_byte_of_nothing() {
+        let marked = readme_marked("documents: home\n", "a\0b\n");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that says the mark stands"
+        );
+        assert!(
+            skiff.read(&theirs_beside("README.md", "kestrel")).is_some(),
+            "and the worker's is beside it"
+        );
+    }
+
+    // A README here whose front matter runs past what an answer
+    // reads, a megabyte, may hold its mark past it: an answer keeps
+    // such a quest home, and what lies past can't be known to hold
+    // no mark, so a worker's README without one isn't taken over it.
+    #[test]
+    fn a_workers_readme_is_not_taken_over_a_front_matter_longer_than_is_read() {
+        let padded = format!("pad: {}\ndocuments: home\n", "x".repeat(1 << 20));
+        let marked = readme_marked(&padded, "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert!(
+            skiff.read("README.md").as_deref() == Some(marked.as_str()),
+            "the README whose mark may lie past what is read stands"
+        );
+    }
+
+    // A worker's README of a quest kept home that differs from this
+    // end's only in sessions, and keeps the mark, is merged as one of
+    // a quest that keeps nothing home is: what the merge makes says
+    // the mark, so no copy goes beside and nothing is said of a mark.
+    #[test]
+    fn a_workers_readme_merged_by_session_that_keeps_the_home_mark_is_merged() {
+        for worker in ["kestrel", "tern"] {
+            let front = |sessions: &[String]| {
+                let sessions = sessions.concat();
+                format!("---\nid: {QUEST}\ndocuments: home\nsessions:\n{sessions}---\n# A Quest\n")
+            };
+            let old = session_of("old", "skiff");
+            let (skiff, far_machine, mut near, mut far) =
+                lent_marked_to(worker, &front(std::slice::from_ref(&old)));
+            let before = crate::lines::said().len();
+            skiff.write(
+                "README.md",
+                &front(&[old.clone(), session_of("here", "skiff")]),
+            );
+            far_machine.write("README.md", &front(&[old, session_of("room", worker)]));
+            talked_out(&mut near, &mut far);
+            let read = skiff.read("README.md").expect("a README");
+            assert!(
+                ["id: old", "id: here", "id: room", "documents: home"]
+                    .iter()
+                    .all(|held| read.contains(held)),
+                "each machine's sessions stand, and the mark, the worker {worker}: {read}"
+            );
+            assert_eq!(
+                skiff.read(&theirs_beside("README.md", worker)),
+                None,
+                "with no copy beside"
+            );
+            let said = said_since(before, "without the mark that keeps its documents home");
+            assert!(said.is_empty(), "and nothing said of a mark: {said:?}");
+        }
+    }
+
+    // What would land keeps the mark only where it is text whose
+    // front matter closes on it. A worker's README that says the
+    // mark above a byte of nothing is no text, so nothing is certain
+    // of it, and it isn't taken over a README that says the mark.
+    #[test]
+    fn a_workers_readme_that_says_the_mark_above_a_byte_of_nothing_is_not_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &readme_marked("documents: home\n", "a\0b\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that is text and says the mark stands"
         );
     }
 

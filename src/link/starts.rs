@@ -1183,12 +1183,13 @@ pub(super) async fn stays(node: PathBuf, here: String, from: String, lift: bool)
 /// restarting, since the machine's `taken` fact says how it ended either
 /// way. The node is told too whether `from`'s node `passed` the build
 /// on, as the end handing it heard that of any end but the machine
-/// that made this one.
+/// that made this one, and what that end knows of whether a room
+/// beside this one vouched for it ([`crate::take::Passed`]).
 pub(super) async fn take(
     node: PathBuf,
     (here, from): (String, String),
     take: Take,
-    passed: bool,
+    passed: Option<crate::take::Passed>,
 ) -> Reply {
     let (kind, restarting) = (take.kind, Taken::now(&take, RESTARTING, None));
     let asked = tokio::task::spawn_blocking(move || {
@@ -1198,7 +1199,8 @@ pub(super) async fn take(
             kind: take.kind,
             path: take.path,
             from: Some(from),
-            passed,
+            passed: passed.is_some(),
+            vouched: passed.and_then(crate::take::Passed::vouched),
             onward: take.onward,
         };
         client.ask(&take).map_err(|error| (true, error))

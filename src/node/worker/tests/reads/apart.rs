@@ -143,9 +143,19 @@ fn a_reader_gone_before_its_answer_is_begun_has_none_made() {
             }
         })
         .await;
-        // Each asks and hangs up before the node has run.
+        // Each asks and hangs up before the node has run, by ending its
+        // socket both ways, which the node meets at once on Linux, where
+        // this was counted. A close alone is met only once every copy of
+        // the socket is shut, and a process another case starts holds
+        // one from its fork to its exec: with eight threads starting
+        // processes beside it, 69 of 300 runs of this case had a second
+        // answer begun, and none of 300 so (7 December).
         for ask in ["Sessions", "Machines", "Sessions"] {
-            client_of(&room).say(&json!(ask));
+            let mut gone = client_of(&room);
+            gone.say(&json!(ask));
+            gone.writing
+                .shutdown(std::net::Shutdown::Both)
+                .expect("it hangs up");
         }
         let stays = client_of(&room);
         let read = on_a_thread(move || stays.patient(PATIENCE).ask(&json!("Sessions"))).await;
@@ -374,7 +384,16 @@ async fn a_reader_gone_leaving_what_is_no_text_waits_no_more() {
         let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
         assert!(waits_on(asked.as_mut()).await, "it waits while it is there");
         reader.write_all(left).await.expect("its bytes are sent");
-        drop(reader);
+        // Gone by ending its socket both ways, as the readers gone
+        // before their answer are: closed alone, 22 of 300 runs of the
+        // line that ends had it taken for one still there and waited
+        // on for good, with eight threads starting processes beside,
+        // and none of 300 so (our council 000150, 7 December).
+        reader
+            .into_std()
+            .expect("its socket")
+            .shutdown(std::net::Shutdown::Both)
+            .expect("it hangs up");
         assert!(
             in_time(asked).await.is_none(),
             "and takes no turn once it is gone, having left {left:?}"

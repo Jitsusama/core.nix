@@ -85,6 +85,14 @@ pub struct Watch {
     changed: BTreeSet<Folder>,
     /// The records heard to change, not yet walked, by their quests' ids.
     records_changed: BTreeSet<String>,
+    /// How many times a record was heard to change or taken to watch,
+    /// which only rises, and what that read as each record was last
+    /// either, by its quest's id: one that reads the same at two asks
+    /// had nothing heard of it between them
+    /// ([`Self::record_heard_at`]).
+    beats: u64,
+    /// See `beats`.
+    records_heard: BTreeMap<String, u64>,
     /// How each quest is walked while the watcher's stream isn't running,
     /// and none while it is, or was never found stopped.
     deaf: Option<Deaf>,
@@ -217,8 +225,32 @@ impl Watch {
             early: Vec::new(),
             changed: BTreeSet::new(),
             records_changed: BTreeSet::new(),
+            beats: 0,
+            records_heard: BTreeMap::new(),
             deaf: None,
         }
+    }
+
+    /// When quest `id`'s record was last heard to change, or taken to
+    /// watch, as a count that only rises: the same answer at two asks
+    /// says nothing was heard of the record between them, whatever a
+    /// look took of what was heard meanwhile. None while the record
+    /// isn't watched, as before a look first names it, once it is
+    /// heard gone or made anew, and while the watcher's stream isn't
+    /// running: nothing can then be said of what changed in it.
+    pub fn record_heard_at(&mut self, id: &str) -> Option<u64> {
+        self.take_heard();
+        if self.deaf.is_some() || !self.records_watched.contains(id) {
+            return None;
+        }
+        self.records_heard.get(id).copied()
+    }
+
+    /// Keeps that quest `id`'s record was heard to change, or taken to
+    /// watch, just now ([`Self::record_heard_at`]).
+    fn record_heard(&mut self, id: &str) {
+        self.beats += 1;
+        self.records_heard.insert(id.to_owned(), self.beats);
     }
 
     /// What of quest `id` to walk at this look: the folders among
@@ -370,6 +402,7 @@ impl Watch {
         self.absent.retain(|folder| !ours(folder));
         self.changed.retain(|folder| !ours(folder));
         self.records_changed.remove(id);
+        self.records_heard.remove(id);
         if let Some(deaf) = self.deaf.as_mut() {
             // Shared again, it is walked at once, and asks no more.
             deaf.paced.remove(id);
@@ -476,6 +509,8 @@ impl Watch {
                 &mut self.records_watched,
                 &mut self.records_stale,
             );
+            // What changed in it before this watch was never heard.
+            self.record_heard(id);
         }
         match unstarted {
             Some(why) => {
@@ -503,6 +538,9 @@ impl Watch {
                     self.changed.extend(self.watched.iter().cloned());
                     self.records_changed
                         .extend(self.records_watched.iter().cloned());
+                    self.beats += 1;
+                    let heard = self.records_watched.iter().cloned();
+                    self.records_heard.extend(heard.map(|id| (id, self.beats)));
                 }
                 Heard::At(path) => {
                     if let Some((folder, whole)) = self
@@ -522,6 +560,8 @@ impl Watch {
                         if whole && self.records_watched.remove(&id) {
                             self.records_stale.insert(id.clone());
                         }
+                        self.beats += 1;
+                        self.records_heard.insert(id.clone(), self.beats);
                         self.records_changed.insert(id);
                     }
                 }
@@ -695,6 +735,102 @@ mod tests {
             );
         }
         shut.open();
+    }
+
+    // What a look keeps of a record, read once, stands only while
+    // nothing is heard of the record: when it was last heard is a
+    // count that only rises, whatever a look took meanwhile, and no
+    // count at all while the record isn't watched.
+    #[test]
+    fn a_record_reads_as_heard_only_when_something_was_heard_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let none = BTreeSet::new();
+        assert_eq!(watch.record_heard_at(QUEST), None, "not watched yet");
+        watch.to_look_at(QUEST, &none);
+        watch.to_look_at(OTHER, &none);
+        let first = watch.record_heard_at(QUEST).expect("watched now");
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            Some(first),
+            "with nothing heard it reads as it did"
+        );
+        let readme = |id: &str| Heard::At(records.join(id).join("README.md"));
+        watch.early.push(readme(OTHER));
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            Some(first),
+            "another quest's record changing is nothing heard of this one"
+        );
+        watch.early.push(readme(QUEST));
+        let second = watch.record_heard_at(QUEST).expect("watched still");
+        assert!(second > first, "heard to change, it reads later");
+        assert!(watch.to_look_at(QUEST, &none).1, "and its record is walked");
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            Some(second),
+            "a look that takes what was heard moves nothing of when it was"
+        );
+        watch.hear_anything();
+        let third = watch.record_heard_at(QUEST).expect("watched still");
+        assert!(third > second, "anything may have changed, this record too");
+    }
+
+    #[test]
+    fn a_record_not_watched_reads_as_heard_at_no_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST]);
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let none = BTreeSet::new();
+        watch.to_look_at(QUEST, &none);
+        let first = watch.record_heard_at(QUEST).expect("watched");
+        // Heard of whole, as one gone or made anew, it is watched no
+        // longer until a look names it again.
+        watch.early.push(Heard::At(records.join(QUEST)));
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            None,
+            "heard gone or made anew"
+        );
+        let gone = watch.records_heard[QUEST];
+        assert!(gone > first, "heard as it went");
+        watch.to_look_at(QUEST, &none);
+        let again = watch.record_heard_at(QUEST).expect("watched again");
+        assert!(
+            again > gone,
+            "taken to watch again it reads later still, whatever changed meanwhile"
+        );
+        watch.forget(QUEST);
+        assert_eq!(watch.record_heard_at(QUEST), None, "forgotten");
+        // A watch with no watcher watches nothing.
+        let mut unwatched = Watch::watched_by(scratch, records, |_| {
+            Err(notify::Error::generic("no watcher to be had"))
+        });
+        unwatched.to_look_at(QUEST, &none);
+        assert_eq!(unwatched.record_heard_at(QUEST), None, "never watched");
+    }
+
+    // A watch gone deaf hears nothing, so it says nothing of when.
+    #[test]
+    fn a_record_of_a_deaf_watch_reads_as_heard_at_no_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        // A quest is two paths, and this stream starts for no more.
+        let (counting, _) = Counting::holding_at_most(2);
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        watch.to_look_at(QUEST, &notes);
+        assert!(watch.record_heard_at(QUEST).is_some(), "watched");
+        watch.to_look_at(OTHER, &notes);
+        assert!(watch.deaf.is_some(), "the stream stopped");
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            None,
+            "what was watched before the stream stopped is heard no more"
+        );
     }
 
     #[test]

@@ -21,3 +21,20 @@ pub(super) fn read(what: String) {
 pub(super) fn reads() -> Vec<String> {
     MADE.with_borrow_mut(std::mem::take)
 }
+
+thread_local! {
+    /// The marks this thread's walks asked the disk for since last
+    /// asked, each said as which mark and of which machine or quest.
+    static MARKS: RefCell<Vec<String>> = RefCell::default();
+}
+
+/// Notes one mark asked of the disk on this thread.
+pub(super) fn mark(what: String) {
+    MARKS.with_borrow_mut(|marks| marks.push(what));
+}
+
+/// The marks asked of the disk on this thread since this was last
+/// asked.
+pub(super) fn marks() -> Vec<String> {
+    MARKS.with_borrow_mut(std::mem::take)
+}

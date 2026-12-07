@@ -71,9 +71,18 @@
 # bends a path asked for, or the lines a patch keeps, is set
 # aside, and so is every name git lists as one repository's own:
 # the check reads the repository it is asked in and works in a
-# clone of its own, made with no template and naming no folder of
-# hooks, and reads no object in the stead of one the repository
-# has replaced. Not covered: a merge driver or a `merge`
+# clone of its own, made with no template, naming no folder of
+# hooks and no program to watch its files, and reads no object in
+# the stead of one the repository has replaced. Cargo reads a
+# config, and a `Cargo.toml` that may name a workspace, from every
+# folder above the one it runs in, and the clone lies under a
+# folder for temporary files: one laid above the clone and not
+# above the repository, a config in cargo's own home apart, may
+# be another's, so nothing is judged (exit 2). They are looked
+# for as the clone is made and again as cargo is about to run.
+# Not covered: one laid between that second look and cargo's
+# read; a build cargo hands to another machine, whose folders
+# this can't see; a merge driver or a `merge`
 # attribute, which decides what a revert here leaves; a link
 # under `src` to a file under `tests`; a shell whose one way to
 # have git trust the folder was a setting it handed, which git
@@ -125,14 +134,22 @@ unset GIT_ICASE_PATHSPECS GIT_DIFF_OPTS
 # never where they failed, and the second not at all, which left
 # git's advice to set what the shell had set. One that names the
 # very repository it asks in, as git does for a hook of it, is
-# told nothing. Among git's names is the one that has it replace
+# told nothing, and is that whatever its CDPATH holds and where
+# the name begins with a dash or is one: until the change after
+# 7 December 2026's fourth the shell's `cd` read both, and until
+# the one after that a dash alone as the folder it was last in,
+# so such a shell was told of a repository set aside that was the
+# one read. Among
+# git's names is the one that has it replace
 # no object, which is set here whatever the shell held: the clone
 # below holds none of the repository's words of what replaces
 # what, so with them read the head was one commit where it was
 # asked and another where it was run.
 shell_names=${GIT_DIR:-} shell_hands="" named_at=""
 if [[ -n ${shell_names} ]]; then
-  named_at=$(cd "${shell_names}" 2> /dev/null && pwd -P) || named_at=""
+  named_at=${shell_names}
+  [[ ${named_at} == /* ]] || named_at=./${named_at}
+  named_at=$(CDPATH="" cd -- "${named_at}" 2> /dev/null && pwd -P) || named_at=""
 fi
 if [[ ${GIT_CONFIG_COUNT:-0} != 0 ]]; then
   shell_hands=GIT_CONFIG_COUNT
@@ -156,7 +173,7 @@ top=$(git rev-parse --show-toplevel) || no_top=$?
 if ((no_top)); then
   if [[ -n ${shell_names} ]]; then
     echo "red-first: the shell names a repository, ${shell_names}, which is set aside," \
-      "and this is asked in none." >&2
+      "and git reads no repository's files from where this is asked, as it says above." >&2
   fi
   exit "${no_top}"
 fi
@@ -675,9 +692,65 @@ trap 'rm -rf "${red}"' EXIT
 # hook of the shell's or of a writer's own settings runs in it:
 # until the change after 7 December 2026's second a folder of
 # templates, or of hooks those settings named, had a hook end the
-# checkout below, and the run with it, saying nothing.
+# checkout below, and the run with it, saying nothing. Nor does
+# it name a program to watch its files, which git runs as a hook
+# wherever it reads an index, whatever folder of hooks is named.
 git clone -q --shared --no-checkout --template= -c core.hooksPath=/dev/null \
-  "${top}" "${red}/tree"
+  -c core.fsmonitor=false "${top}" "${red}/tree"
+# Cargo reads `.cargo/config.toml`, and `.cargo/config` as it was
+# named before, in every folder above the one it runs in, and a
+# config names programs it runs; it reads a `Cargo.toml` there
+# too, for a workspace the crate is of, which sets what is built
+# and from where; and a cargo that is rustup's reads a toolchain
+# file there, which may name a folder of programs to run. One
+# above the repository too is the writer's own surroundings; one
+# above the clone alone lies under a folder others may write.
+# They are looked for here and again as cargo is about to run:
+# until the change after 7 December 2026's fifth the one look
+# came before the reverts, so one laid during them was read, and
+# a `Cargo.toml` wasn't looked for.
+#
+# A config in cargo's home is the writer's own too, and it is
+# known by the folder that home is named in, read through any
+# link, with the name `.cargo` in it, whether that is a link or
+# not. Until the change after 7 December 2026's sixth it was known
+# by where a folder's `.cargo` led, so a link to the writer's
+# cargo home that another laid above the clone had the config
+# passed, which cargo then read as that folder's: a path such a
+# config names is read from the folder its `.cargo` is in. A home
+# named otherwise than `.cargo`, or by no path from the root, has
+# no config that cargo finds by going up, so none is passed.
+home_named=${CARGO_HOME:-${HOME:-}/.cargo}
+while [[ ${home_named} == */ ]]; do
+  home_named=${home_named%/}
+done
+homes_in=""
+if [[ ${home_named} == /* && ${home_named##*/} == .cargo ]] &&
+  homes_in=$(CDPATH="" cd -- "${home_named%.cargo}" 2> /dev/null && pwd -P); then
+  [[ ${homes_in} == / ]] || homes_in+=/
+fi
+clone_at=$(CDPATH="" cd -- "${red}" && pwd -P)
+anothers() {
+  local above=${clone_at} file
+  while [[ -n ${above} ]]; do
+    above=${above%/*}
+    [[ "${top}/" != "${above}/"* ]] || continue
+    for file in "${above}/Cargo.toml" "${above}/rust-toolchain" \
+      "${above}/rust-toolchain.toml" "${above}/.cargo/config.toml" \
+      "${above}/.cargo/config"; do
+      if [[ ${file} == "${above}/.cargo/"* && "${above}/" == "${homes_in}" ]]; then
+        continue
+      fi
+      if [[ -e ${file} || -L ${file} ]]; then
+        echo "Can't judge: cargo would read ${file}, which lies above the folder this check" \
+          "clones into and not above the repository, so it may be another's;" \
+          "set TMPDIR to a folder of your own with none such above it and run this again."
+        exit 2
+      fi
+    done
+  done
+}
+anothers
 cd "${red}/tree"
 git -c advice.detachedHead=false checkout -q "${head}"
 # Newest first, so each revert meets the code as its commit left it.
@@ -912,6 +985,7 @@ done <<< "${pins}"
 # filter matches more than its own test, so only a result whose last
 # part is the name counts.
 mapfile -t asked <<< "${names}"
+anothers
 ran=$("${cargo}" test --no-fail-fast -- "${asked[@]}" 2>&1) || true
 if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
   echo "Can't judge: main's code with HEAD's tests doesn't compile:"

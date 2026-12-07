@@ -78,13 +78,15 @@ async fn stood(socket: &Path) -> Value {
     stood.clone()
 }
 
-/// Has the node on `socket` take `build`, asked of it by name or
-/// as `passed` on by tern, and answers how it says that ended.
+/// Has the node on `socket` take `build`, asked of it at its own
+/// socket or as `passed` on by tern, a room that vouched for it, and
+/// answers how it says that ended.
 async fn takes(socket: &Path, build: &Path, passed: bool) -> Value {
     let mut said = json!({"machine": "skiff", "kind": "mycelium", "path": build});
     if passed {
         said["from"] = json!("tern");
         said["passed"] = json!(true);
+        said["vouched"] = json!(true);
     }
     let asked = serde_json::from_value::<Request>(json!({"Take": said})).expect("a take reads");
     let taken = ask(socket.to_owned(), asked).await;
@@ -393,6 +395,54 @@ async fn why_a_room_went_back_leaves_it_cut_short_and_with_no_character_a_log_li
     drop(stop);
     let stopped = node.await.expect("the node runs to its end");
     assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+}
+
+// Councils 000187 (F13, F16) and 000190 (F2, F14, F17), 7 December
+// 2026: a node kept every take its mark held as one passed on, a
+// take by name among them, so a room said a room beside it had
+// proved a build that none had. What a room says is what the end of
+// its link said of who vouched for the take; and of a record a node
+// from before that word kept, nothing where the take was held as
+// one passed on, since such a node kept a take by name so too.
+#[tokio::test]
+async fn a_room_says_a_take_was_passed_on_only_as_far_as_what_it_kept_can_say() {
+    // What the record holds of the take; what the room answers.
+    let rows = [
+        (json!({"passed_on": true, "vouched": true}), json!(true)),
+        (json!({"passed_on": true, "vouched": false}), json!(false)),
+        (json!({"passed_on": true, "vouched": null}), Value::Null),
+        (json!({"passed_on": true}), Value::Null),
+        (json!({"passed_on": false, "vouched": false}), json!(false)),
+        (json!({"passed_on": false}), json!(false)),
+        // A pair no node writes: kept as none passed on, it is none.
+        (json!({"passed_on": false, "vouched": true}), json!(false)),
+    ];
+    for (held, says) in rows {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (_first, second) = skiff_holding_two(&socket);
+        let (stop, node) = alone(&Memory::default(), "skiff", &socket);
+        runs(&socket, &second);
+        let given = builds_of(&socket);
+        let mut whole = json!({"path": second, "commit": commit('2'),
+            "took": "2026-12-07T05:00:00Z", "before": ["one", "two"], "starts": 1,
+            "proved": null, "kept": null, "back": null});
+        for (word, value) in held.as_object().expect("its words") {
+            whole[word] = value.clone();
+        }
+        fs::create_dir_all(&given.links).expect("its links");
+        fs::write(given.links.join("mycelium.stood"), whole.to_string())
+            .expect("a record as a node writes one");
+        let said = stood(&socket).await;
+        assert_eq!(
+            (&said["took"], &said["passed_on"]),
+            (&json!("2026-12-07T05:00:00Z"), &says),
+            "of a record that holds {held}: {said}"
+        );
+        drop(stop);
+        let stopped = node.await.expect("the node runs to its end");
+        assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+    }
 }
 
 // A record is the node's to write, yet it is read from a file, and

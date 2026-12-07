@@ -1189,6 +1189,38 @@ fn stands(session: &Session) -> bool {
     matches!(session.state, SessionState::Busy | SessionState::Idle) || parked_presence(session)
 }
 
+/// Whether a presence of this machine's is of a session that runs, or
+/// waits parked to run again.
+fn stands_or_parked(presence: &store::Presence) -> bool {
+    presence.lives
+        || presence
+            .body
+            .get("state")
+            .and_then(serde_json::Value::as_str)
+            == Some("parked")
+}
+
+/// How long a session a pi host here woke stands by that wake alone,
+/// to the node: its pi names itself within half a minute, and a wake
+/// no host finished, as one whose host was ended first, is nobody's
+/// after this. The store judges such a wake by its boot
+/// ([`store::folders::woken`]), which suits a link's end, where
+/// standing too long only holds a message back; here it would keep
+/// an address from its orderer, and a claim from lapsing, until the
+/// machine started again.
+const WOKEN_STANDS: jiff::SignedDuration = jiff::SignedDuration::from_mins(2);
+
+/// Whether the wake a presence saying `body` tells of was within
+/// [`WOKEN_STANDS`] of `now`, as its `at` says, either way: its host
+/// reads this machine's clock. One saying no time that reads is taken
+/// as old.
+fn woken_lately(body: &serde_json::Value, now: jiff::Timestamp) -> bool {
+    body.get("at")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+        .is_some_and(|at| now.duration_since(at).abs() <= WOKEN_STANDS)
+}
+
 /// Why a start's title can't name its cell, or its owner is no cell's
 /// address, where it names either, as the command refuses them before
 /// asking: a node is asked by whatever writes to its socket or relays
@@ -4071,6 +4103,10 @@ fn address_told(said: &str) -> Option<String> {
     reads.then_some(address)
 }
 
+/// The most characters of another session's id said where an address is
+/// withheld for it ([`Shared::asked_as`]): a presence's own word.
+const SESSION_SAID: usize = 64;
+
 /// The longest a mesh address is read as, which a quest's six letters and
 /// a session's eight hex digits fit.
 const ADDRESS_MOST: usize = 16;
@@ -4666,6 +4702,14 @@ thread_local! {
     /// How many times this thread folded the day's messages into the
     /// ties, for the test that holds every ask to one fold of them.
     static FOLDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many session records this thread made, for the test that
+    /// holds a session's record to one making while nothing it says
+    /// moves.
+    static SESSIONS_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many message records this thread made, for the test that
+    /// holds a message's record to one making however often it is
+    /// asked for.
+    static MESSAGES_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// What the node's loop and every client share.
@@ -4786,6 +4830,12 @@ struct Shared<S> {
     /// The day's messages as last folded into the ties, kept for every
     /// ask until they move.
     folded: Arc<tie::folded::Folded>,
+    /// Each session's record as last made, kept until what it says
+    /// moves.
+    sessions_made: Arc<daemon::Made<Shown>>,
+    /// Each of the latest messages' record as first made, kept while
+    /// the message is among them.
+    messages_made: Arc<daemon::Made<Arc<Message>>>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
     /// This node's own socket, which a carry the person asks of it runs
@@ -5303,30 +5353,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 return Some(self.formed.records(now));
             }
             cell::KIND => return Some(self.cell_records()),
-            "session" => {
-                let parked = worker::stands::parked_here(&self.parked, &self.held);
-                let sessions = self.lock().state.sessions();
-                Some(
-                    sessions
-                        .into_iter()
-                        .map(|session| self.session_record(kind, &session, &parked))
-                        .collect(),
-                )
-            }
+            "session" => return Some(self.session_records()),
             "machine" => Some(self.machine_records()),
-            "message" => Some(
-                self.lock()
-                    .state
-                    .latest_by_group(MESSAGES_EACH)
-                    .into_iter()
-                    .map(|message| {
-                        let heard = millis_at(&message.at);
-                        let id = message.id.clone();
-                        let record = daemon::record(kind, &id, heard, json_of(&message));
-                        (daemon::key(kind, &id), record)
-                    })
-                    .collect(),
-            ),
+            "message" => return Some(self.message_records()),
             team::KIND => Some(self.team_records()),
             unanswered::KIND => Some(self.unanswered_records()),
             words::KIND => Some(self.word_records()),
@@ -5530,6 +5559,60 @@ fn steered_to(
             many.join(" and ")
         )),
     }
+}
+
+/// What a session's record is made of, and all of it: a record made of
+/// the same says the same.
+#[derive(PartialEq)]
+struct Shown {
+    /// The session, as its presence says it.
+    session: Session,
+    /// When it was heard: now, where its time reads as none, so such a
+    /// record is made again at each ask, as it always was.
+    heard: i64,
+    /// Whether it runs on this machine.
+    here: bool,
+    /// How it stands ([`standing::standing`]), where it's shown at all.
+    standing: Option<&'static str>,
+    /// The strictest fence the node has seen it in, for one fenced here.
+    fence: Option<crate::declared::Kind>,
+}
+
+/// A message as the daemon interface holds it: its fields, heard when
+/// it was sent.
+fn message_record(message: &Arc<Message>) -> (String, serde_json::Value) {
+    #[cfg(test)]
+    MESSAGES_MADE.set(MESSAGES_MADE.get() + 1);
+    let kind = "message";
+    let heard = millis_at(&message.at);
+    let record = daemon::record(kind, &message.id, heard, json_of(&**message));
+    (daemon::key(kind, &message.id), record)
+}
+
+/// A session as the daemon interface holds it: its fields, whether it
+/// runs here, how it stands (`standing`) where it's shown at all, the
+/// fence it was seen in (`fence_shown`), and the digest of what a shut
+/// launcher reads of it (`told`).
+fn session_record(shown: &Shown) -> (String, serde_json::Value) {
+    #[cfg(test)]
+    SESSIONS_MADE.set(SESSIONS_MADE.get() + 1);
+    let kind = "session";
+    let mut fields = json_of(&shown.session);
+    if let Some(fields) = fields.as_object_mut() {
+        fields.insert("here".to_owned(), shown.here.into());
+        if let Some(stands) = shown.standing {
+            fields.insert("standing".to_owned(), stands.into());
+        }
+        if let Some(fence) = shown.fence {
+            fields.insert("fence_shown".to_owned(), serde_json::json!(fence));
+        }
+    }
+    let told = standing::told(&fields);
+    if let Some(fields) = fields.as_object_mut() {
+        fields.insert("told".to_owned(), told.into());
+    }
+    let record = daemon::record(kind, &shown.session.id, shown.heard, fields);
+    (daemon::key(kind, &shown.session.id), record)
 }
 
 /// `value` as JSON, or null for what can't be, which a node's own records
@@ -6949,6 +7032,8 @@ impl<S: Store> Shared<S> {
             )),
             weaving: Arc::default(),
             folded: Arc::default(),
+            sessions_made: Arc::default(),
+            messages_made: Arc::default(),
             arrivals: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
@@ -7137,6 +7222,9 @@ impl<S: Store> Shared<S> {
         let landed = (messages.iter())
             .filter_map(|line| self.landed(line, now))
             .collect();
+        // Held before they are counted below, as the ties' fold is kept
+        // by that count ([`tie::folded::Folded::at`]): counted first,
+        // a fold made between the two would stand without them.
         self.lock().state.add_messages(messages);
         // A room's parked seat is woken for one that gives it a turn.
         self.rouse_read(landed, listing);
@@ -8653,37 +8741,44 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// A session as the daemon interface holds it: its fields, whether it
-    /// runs here, how it stands (`standing`) where it's shown at all, and
-    /// the digest of what a shut launcher reads of it (`told`), given the
-    /// sessions `parked` here.
-    fn session_record(
-        &self,
-        kind: &str,
-        session: &Session,
-        parked: &HashSet<String>,
-    ) -> (String, serde_json::Value) {
-        let heard = millis_at(&session.at);
-        let mut fields = json_of(session);
-        if let Some(fields) = fields.as_object_mut() {
-            let here = session.machine == self.machine;
-            fields.insert("here".to_owned(), here.into());
-            if let Some(stands) = standing::standing(session, here, parked, &self.boot) {
-                fields.insert("standing".to_owned(), stands.into());
-            }
-            if let Ok(kind) = self.fences.strictest(&session.id)
-                && here
-                && kind > crate::declared::Kind::None
-            {
-                fields.insert("fence_shown".to_owned(), serde_json::json!(kind));
-            }
-        }
-        let told = standing::told(&fields);
-        if let Some(fields) = fields.as_object_mut() {
-            fields.insert("told".to_owned(), told.into());
-        }
-        let record = daemon::record(kind, &session.id, heard, fields);
-        (daemon::key(kind, &session.id), record)
+    /// The realm's sessions as the daemon interface holds them, each
+    /// record the one last made of it ([`daemon::Made`]) while all it
+    /// says stands: its presence, how it stands given the sessions
+    /// parked here, and the fence the node has seen it in. What each
+    /// is made of is read first, so nothing is asked of the node
+    /// while the records are made.
+    fn session_records(&self) -> BTreeMap<String, daemon::Record> {
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let sessions = self.lock().state.sessions();
+        let shown: Vec<(String, Shown)> = sessions
+            .into_iter()
+            .map(|session| {
+                let here = session.machine == self.machine;
+                let shown = Shown {
+                    heard: millis_at(&session.at),
+                    here,
+                    standing: standing::standing(&session, here, &parked, &self.boot),
+                    fence: (self.fences.strictest(&session.id).ok())
+                        .filter(|kind| here && *kind > crate::declared::Kind::None),
+                    session,
+                };
+                (shown.session.id.clone(), shown)
+            })
+            .collect();
+        self.sessions_made.records(shown, session_record)
+    }
+
+    /// Each of the latest messages of every group as a record: the one
+    /// first made of it while the node holds that very message, which
+    /// never changes, so one heard is written as JSON once however
+    /// often the kind is built. The messages are the node's own,
+    /// shared and not copied, and no record is made under its lock.
+    fn message_records(&self) -> BTreeMap<String, daemon::Record> {
+        let latest = self.lock().state.latest_by_group(MESSAGES_EACH);
+        let latest = latest
+            .into_iter()
+            .map(|message| (message.id.clone(), message));
+        self.messages_made.records(latest, message_record)
     }
 
     /// Each event the realm's sessions say, keyed by its session and its
@@ -8752,6 +8847,8 @@ impl<S: Store> Shared<S> {
             let now = tokio::time::Instant::now();
             let landed = self.landed(&message, now);
             inner.send_message(message);
+            // Counted once it is held, as the ties' fold is kept by the
+            // count ([`tie::folded::Folded::at`]).
             self.said.messages_moved();
             drop(inner);
             // A room's parked seat is woken for one that gives it a
@@ -8985,6 +9082,9 @@ impl<S: Store> Shared<S> {
         // person works on can say where a build a door turned away
         // went.
         here.beside = self.lock().beside.said();
+        // Which machine made this one, so a room that one made too
+        // can tell this is a room beside it.
+        here.made_by = self.reads_its_maker().ok();
         here
     }
 
@@ -10248,12 +10348,14 @@ impl<S: Store> Shared<S> {
     /// machine; `from` is the machine a link's end says it asks for,
     /// and `passed` whether that end heard its asker, any but the
     /// machine that made this one, say its node proved the build and
-    /// passes it on, or name this machine among the rooms it goes to.
+    /// passes it on, or name this machine among the rooms it goes to,
+    /// and what that end knew of whether a room beside this one
+    /// vouched for it.
     async fn take_build(
         &self,
         machine: &str,
         take: crate::take::Take,
-        (from, passed): (Option<String>, bool),
+        (from, passed): (Option<String>, Option<crate::take::Passed>),
     ) -> Reply {
         use crate::take::told;
         let procs = match self.processes.kernel() {
@@ -10274,21 +10376,23 @@ impl<S: Store> Shared<S> {
             Err(why) => (Some(why), false),
         };
         let take = crate::take::Take { named, ..take };
-        // A room beside this one passed it on, as the end of its
-        // link heard it say: a word a process here may write too,
-        // which only has less taken.
-        let passed = passed && machine == self.machine;
-        let by = from.as_deref().filter(|_| passed);
+        // Passed on, or asked by name, as the end of its link heard
+        // of any end but the machine that made this one: a word a
+        // process here may write too, which only has less taken.
+        let passed = passed.filter(|_| machine == self.machine);
+        let by = from.as_deref().filter(|_| passed.is_some());
         let refused = refused.or_else(|| self.refuses_a_build_passed_by(by?));
         let asker = told::Asker::of((self.client, self.client_user), procs, from);
         said!("{}", told::asked(&asker, machine, &take));
         let reply = match refused {
             Some(why) => Err(why),
-            None if passed => {
-                let taken = crate::take::here_as_passed(&self.builds, &take).await;
-                taken.map(Response::Taken)
-            }
-            None => self.has_take(machine, take.clone()).await,
+            None => match passed {
+                Some(passed) => {
+                    let taken = crate::take::here_as_passed(&self.builds, &take, passed).await;
+                    taken.map(Response::Taken)
+                }
+                None => self.has_take(machine, take.clone()).await,
+            },
         };
         said!("{}", told::ended(&asker, machine, &take, &reply));
         reply
@@ -12617,15 +12721,39 @@ impl<S: Store> Shared<S> {
             .presences()
             .into_iter()
             .filter(|presence| presence.elsewhere.is_none())
-            .filter(|presence| {
-                presence.lives
-                    || presence
-                        .body
-                        .get("state")
-                        .and_then(serde_json::Value::as_str)
-                        == Some("parked")
-            })
+            .filter(stands_or_parked)
             .collect()
+    }
+
+    /// The presences of this machine's sessions as one reading of the
+    /// store sorts them: those that stand ([`Self::standing`]), and
+    /// those a pi host here woke lately whose own pi hasn't named
+    /// itself yet, as the store judges one ([`store::folders::woken`])
+    /// and its `at` says when ([`woken_lately`]). One woken is owned
+    /// by nobody, so it neither lives nor stands, though it reads what
+    /// waits for it and goes on with what it claimed as soon as its pi
+    /// starts. Both come of one reading: read apart, a session whose
+    /// pi named itself between the two was in neither (our round on
+    /// #1569, 2026-12-07, F1).
+    fn standing_and_woken(&self) -> (Vec<store::Presence>, Vec<store::Presence>) {
+        let boot = store::folders::boot_id();
+        let began = store::folders::boot_began();
+        let now = jiff::Timestamp::now();
+        let woken = |body: &serde_json::Value| {
+            store::folders::woken(body, boot.as_deref(), began) && woken_lately(body, now)
+        };
+        let (mut standing, mut lately) = (Vec::new(), Vec::new());
+        for presence in self.store.presences() {
+            if presence.elsewhere.is_some() {
+                continue;
+            }
+            if stands_or_parked(&presence) {
+                standing.push(presence);
+            } else if woken(&presence.body) {
+                lately.push(presence);
+            }
+        }
+        (standing, lately)
     }
 
     /// Changes the record of orchestrations as `change` says and keeps it,
@@ -12687,39 +12815,88 @@ impl<S: Store> Shared<S> {
     /// groups agree on, while this one is only what the session's own
     /// presence lists first, its own word of itself. So it is read from
     /// the presence kept under that session's id, never from one that
-    /// only says the id, and taken only where no other session the node
-    /// knows, here or elsewhere, goes by it or lists it: a session names
-    /// nobody else's address for the node to speak at. Until the change
-    /// after 7 December 2026's it was read as a carry was ordered, from
-    /// whichever presence said the id, and held to nothing.
+    /// only says the id, and taken only where that presence lists `by`
+    /// nowhere, so the session left the address it claimed by, and no
+    /// other session the node knows, here or elsewhere, goes by it or
+    /// lists it while it may read what is sent there: one that runs,
+    /// waits parked, was woken here and hasn't named itself yet
+    /// ([`Self::standing_and_woken`]) or is out of reach, never one
+    /// that ended. A
+    /// session names nobody else's address for the node to speak at,
+    /// and one withheld so is said in the node's log with whose it is
+    /// too, or nothing would say why a session never heard: each
+    /// session's id and the claim's address quoted there, as a
+    /// session's or a linked node's word, so the quotes say where
+    /// each ends. Until the change after
+    /// 7 December 2026's it was read as a carry was ordered, from
+    /// whichever presence said the id, and held to nothing; until
+    /// the one after that, a session elsewhere was
+    /// held to the first address it lists alone, an ended session's
+    /// record withheld its address for as long as it was kept, and an
+    /// orderer listing `by` second was told twice; that change left
+    /// out a session woken here, which the next counts again, though
+    /// for as long as its boot lasted: a wake no host finished kept
+    /// its addresses from every orderer until the machine started
+    /// again, where now it does for [`WOKEN_STANDS`].
     fn asked_as(&self, asker: &str, by: &str) -> Option<String> {
-        let standing = self.standing();
+        let (standing, woken) = self.standing_and_woken();
         let own = standing.iter().find(|presence| presence.session == asker)?;
-        let address = address_told(own.body.get("addresses")?.get(0)?.as_str()?)?;
-        if address.eq_ignore_ascii_case(by) {
+        let mut own = own.body.get("addresses")?.as_array()?.iter();
+        let address = address_told(own.next()?.as_str()?)?;
+        if address.eq_ignore_ascii_case(by)
+            || own
+                .filter_map(serde_json::Value::as_str)
+                .any(|more| more.eq_ignore_ascii_case(by))
+        {
             return None;
         }
         let listed = standing
             .iter()
+            .chain(&woken)
             .filter(|presence| presence.session != asker)
-            .filter_map(|presence| presence.body.get("addresses")?.as_array())
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-            .any(|other| other.eq_ignore_ascii_case(&address));
-        let gone_by = self.lock().state.sessions().iter().any(|other| {
-            other.address.eq_ignore_ascii_case(&address)
-                && !(other.machine == self.machine && other.id == asker)
+            .find(|presence| {
+                (presence.body.get("addresses"))
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(serde_json::Value::as_str)
+                    .any(|other| other.eq_ignore_ascii_case(&address))
+            })
+            .map(|presence| presence.session.clone());
+        let whose = listed.or_else(|| {
+            let held = self.lock();
+            (held.state.sessions().iter())
+                .filter(|other| !(other.machine == self.machine && other.id == asker))
+                .filter(|other| stands(other) || other.state == SessionState::Unreachable)
+                .find(|other| other.goes_by(&address))
+                .map(|other| other.id.clone())
         });
-        (!listed && !gone_by).then_some(address)
+        let Some(whose) = whose else {
+            return Some(address);
+        };
+        let whose: String = whose.chars().take(SESSION_SAID).collect();
+        said!(
+            "mycelium: whoever ordered a carry as {by:?} is told how it ended there alone: \
+             {address}, which its session {asker:?} lists first, is session {whose:?}'s too"
+        );
+        None
     }
 
-    /// This machine's sessions that run or wait parked, each with the
+    /// This machine's sessions that run, wait parked or were woken
+    /// here lately ([`Self::standing_and_woken`]), each with the
     /// address it goes by here where one is known, as a lapse of the
     /// record of orchestrations hands their claims on
-    /// ([`chain::Orchestrations::lapse`]).
+    /// ([`chain::Orchestrations::lapse`]). Until the change after 7
+    /// December 2026's one woken stood by nothing for the half minute
+    /// its pi took to name itself: whoever claimed or read a claim
+    /// then had its claim forgotten or handed on, so the carries it
+    /// ordered once it ran were refused until it claimed again (our
+    /// round on #1569, F4).
     fn standing_addressed(&self, sessions: &[Session]) -> BTreeMap<String, Option<String>> {
-        self.standing()
+        let (standing, woken) = self.standing_and_woken();
+        standing
             .into_iter()
+            .chain(woken)
             .map(|presence| {
                 let address = self
                     .known_address(sessions, &presence.session)
@@ -15913,6 +16090,38 @@ impl<S: Store> Shared<S> {
         unread.is_none()
     }
 
+    /// The machine this node reads for itself as the one that made
+    /// this one ([`Self::unread_as_its_maker`]). It is what the node
+    /// says of its machine ([`facts::Machine::made_by`]), and what it
+    /// holds another machine's word of its own maker against before
+    /// it names that one a room beside this one, so neither rests on
+    /// a record the node wouldn't grant its maker's relay on.
+    ///
+    /// # Errors
+    ///
+    /// Why it reads none so: it shares nothing, keeps no record of
+    /// it, can't read the one it keeps, kept it on the first word of
+    /// an end that said it did, or didn't read what this machine
+    /// declares as a worker's.
+    pub(in crate::node) fn reads_its_maker(&self) -> Result<String, String> {
+        let Some(places) = self.shares.as_deref() else {
+            return Err("it shares nothing, so it keeps no record of which made it".to_owned());
+        };
+        let named = match places.maker() {
+            Ok(Some(named)) => named,
+            Ok(None) => return Err("it keeps no record of which machine made it".to_owned()),
+            Err(error) => {
+                return Err(format!(
+                    "its record of which machine made it couldn't be read: {error}"
+                ));
+            }
+        };
+        match self.unread_as_its_maker(&named) {
+            None => Ok(named),
+            Some(why) => Err(why),
+        }
+    }
+
     /// Why this node doesn't read `from` for itself as the machine
     /// that made this one, and nothing where it does. Where no person
     /// works the word of its link's end grants the person's starts and
@@ -19081,6 +19290,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             path,
             from,
             passed,
+            vouched,
             onward,
         }) => {
             let take = crate::take::Take {
@@ -19089,6 +19299,13 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
                 onward,
                 named: false,
             };
+            // What the end knows of who vouched is read beside the
+            // word that holds the take, and of nothing else. It is
+            // believed of whoever says it here, as `passed` is: a
+            // process that reaches this socket can have the node
+            // keep that a room vouched for a take none did, which
+            // PROTOCOL.md says of `passed_on` (council 000192, F9).
+            let passed = passed.then_some(crate::take::Passed::of(vouched));
             shared
                 .take_build(&machine, take, (from, passed))
                 .await
@@ -20522,6 +20739,10 @@ mod tests {
     mod treeless;
     // And whom a node tells how a carry it carried on ended.
     mod told_ordered;
+    // And which machine a node says made its own.
+    mod says_its_maker;
+    // And a claim kept while its session is woken.
+    mod woken_claims;
     // And a machine no way in names any more.
     mod unnamed;
     // And what the node takes under its own name.
@@ -36882,6 +37103,7 @@ exec sleep 30 >/dev/null 2>&1
             path: path.to_owned(),
             from: None,
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         }
     }
@@ -37047,6 +37269,7 @@ exec sleep 30 >/dev/null 2>&1
             path: socket.with_file_name("store").join(store_entry("mycelium")),
             from: None,
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         };
         assert_eq!(
@@ -37571,6 +37794,7 @@ exec sleep 30 >/dev/null 2>&1
             path: build.clone(),
             from: None,
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         };
         assert_eq!(
@@ -37660,6 +37884,7 @@ exec sleep 30 >/dev/null 2>&1
             path: path.clone(),
             from: from.map(str::to_owned),
             passed: false,
+            vouched: None,
             onward: crate::take::Onward::No,
         };
         assert_eq!(
@@ -37756,9 +37981,8 @@ exec sleep 30 >/dev/null 2>&1
         // made it, whatever each declares.
         store.mark_worker("tern", true);
         let mut asking = std::os::unix::net::UnixStream::connect(&socket).expect("skiff's socket");
-        let mut asked = serde_json::to_vec(&take_of("tern", None)).expect("a take writes");
-        asked.push(b'\n');
-        io::Write::write_all(&mut asking, &asked).expect("skiff hears the take");
+        let asked = serde_json::to_string(&take_of("tern", None)).expect("a take writes");
+        io::Write::write_fmt(&mut asking, format_args!("{asked}\n")).expect("skiff hears the take");
         let crossed = async {
             loop {
                 let line = lines.next_line().await.expect("skiff is read");
@@ -37935,6 +38159,7 @@ exec sleep 30 >/dev/null 2>&1
                 path: path.into(),
                 from: None,
                 passed: false,
+                vouched: None,
                 onward: crate::take::Onward::No,
             };
             assert_eq!(
@@ -38058,6 +38283,119 @@ exec sleep 30 >/dev/null 2>&1
             "and the word said at skiff's socket isn't carried to kestrel"
         );
         stop(nodes).await;
+    }
+
+    // Council 000187 (F1, F2, F8, F15), 7 December 2026: the end of
+    // a link comes to say, beside `passed`, what it knows of whether
+    // a room vouched for the build, and the node keeps that. Nothing held
+    // that the mark holds a take told as passed on whatever is said
+    // beside that word, nor that the new word alone holds nothing: a
+    // slip that read the mark by the new word would move a marked
+    // room with every test green.
+    #[tokio::test]
+    async fn a_node_holds_a_take_told_as_passed_on_under_its_mark_whoever_vouched_for_it() {
+        // Whether `passed` is said; what is said as `vouched`. Each
+        // is a take tern's end hands on, so each says `from`.
+        let rows = [
+            (true, json!(null)),
+            (true, json!(false)),
+            (true, json!(true)),
+            (false, json!(true)),
+        ];
+        for (passed, vouched) in rows {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (_, nodes) = linked_to_kestrel(dir.path(), true).await;
+            let kestrel = dir.path().join("kestrel").join("work.sock");
+            let build = stand_in_nix(&kestrel).join(store_entry("mycelium"));
+            fs::create_dir_all(build.join("bin")).expect("a build");
+            crate::stand_in::program(
+                &build.join("bin/mycelium"),
+                "#!/bin/sh\necho 'frame Take'\n",
+            );
+            fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+            fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+            let links = kestrel.with_file_name("links");
+            fs::create_dir_all(&links).expect("its links");
+            fs::write(links.join("mycelium.stays"), "").expect("its mark is laid");
+            let mut said = json!({"machine": "kestrel", "kind": "mycelium", "path": build,
+                "from": "tern", "vouched": vouched, "to": ["kestrel", "wren"]});
+            if passed {
+                said["passed"] = json!(true);
+            }
+            let handed = serde_json::from_value::<Request>(json!({"Take": said}));
+            let taken = ask(kestrel.clone(), handed.expect("a take reads")).await;
+            if passed {
+                let why = taken.expect_err("its mark holds a take told as passed on");
+                assert!(
+                    why.contains("is passed on and not taken")
+                        && why.contains("mycelium.stays stands"),
+                    "vouched {vouched}: in the mark's words: {why}"
+                );
+            } else {
+                assert!(
+                    matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
+                    "`vouched` alone tells of no take passed on, so no mark holds it: {taken:?}"
+                );
+            }
+            stop(nodes).await;
+        }
+    }
+
+    // Council 000177 (F20), 7 December 2026, and HBZALA 413ef2a9: a
+    // take a room beside this machine asked by name is held as one
+    // passed on, and was kept as one too, so `mycelium stood` said a
+    // room had passed on a build that no room had proved. The end
+    // that hands a take says what it knows of whether a room beside
+    // this machine vouched for the build, and the node keeps that
+    // beside the word a node from before it reads: that the take was
+    // held as one passed on (councils 000187, F13 and F16, and
+    // 000190, F14 and F17).
+    #[tokio::test]
+    async fn a_node_keeps_what_the_end_said_of_who_vouched_for_a_take_it_holds() {
+        // The take's `passed` and `vouched`; what is kept as
+        // `passed_on` and `vouched`. A take by name alone is kept
+        // as none passed on, which a node from before `vouched`
+        // answers as it stands (council 000192, F16), and `vouched`
+        // without `passed` says nothing (F10).
+        let rows = [
+            (true, json!(null), true, json!(null)),
+            (true, json!(false), false, json!(false)),
+            (true, json!(true), true, json!(true)),
+            (false, json!(true), false, json!(false)),
+        ];
+        for (passed, vouched, kept_passed_on, kept_vouched) in rows {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let (_, nodes) = linked_to_kestrel(dir.path(), true).await;
+            let kestrel = dir.path().join("kestrel").join("work.sock");
+            let build = stand_in_nix(&kestrel).join(store_entry("mycelium"));
+            fs::create_dir_all(build.join("bin")).expect("a build");
+            crate::stand_in::program(
+                &build.join("bin/mycelium"),
+                "#!/bin/sh\necho 'frame Take'\n",
+            );
+            fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+            fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+            let said = json!({"machine": "kestrel", "kind": "mycelium", "path": build,
+                "from": "tern", "passed": passed, "vouched": vouched,
+                "to": ["kestrel", "wren"]});
+            let handed = serde_json::from_value::<Request>(json!({"Take": said}));
+            let taken = ask(kestrel.clone(), handed.expect("a take reads")).await;
+            assert!(
+                matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
+                "passed {passed}, vouched {vouched}: kestrel takes the build: {taken:?}"
+            );
+            let kept = kestrel
+                .with_file_name("links")
+                .join(crate::take::stood::KEPT);
+            let kept = fs::read_to_string(kept).expect("it keeps how the take went");
+            let kept: Value = serde_json::from_str(&kept).expect("as JSON");
+            assert_eq!(
+                (&kept["passed_on"], &kept["vouched"]),
+                (&json!(kept_passed_on), &kept_vouched),
+                "passed {passed}, vouched {vouched}: what the end said is kept: {kept}"
+            );
+            stop(nodes).await;
+        }
     }
 
     // Our council 000127 (F15): the end of a link tells a room beside
@@ -61339,6 +61677,210 @@ esac
         );
     }
 
+    // A message is written once and never changed, yet every build of
+    // the messages' records copied each of the latest out of the node
+    // and wrote it as JSON again (K205V7's split, 7 December).
+    #[tokio::test]
+    async fn a_messages_record_is_made_once_however_often_it_is_asked_for() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let before = MESSAGES_MADE.get();
+        let made = || MESSAGES_MADE.get() - before;
+        let messages = || daemon::Holds::records(&shared, "message").expect("the messages");
+        let first = messages();
+        assert_eq!(first.len(), 2, "the two asked each other once");
+        assert_eq!(made(), 2, "each message's record is made");
+        assert_eq!(messages(), first, "asked again they say what they said");
+        assert_eq!(
+            made(),
+            2,
+            "and none is made again, a message never changing"
+        );
+        talked(&store, "TERN01", "KELP01");
+        shared.read_messages();
+        let more = messages();
+        assert_eq!(more.len(), 4, "those since heard are among them");
+        for (key, record) in &first {
+            assert_eq!(
+                more.get(key),
+                Some(record),
+                "one heard before says what it said"
+            );
+        }
+        assert_eq!(made(), 4, "and only those since heard are made");
+    }
+
+    // K205V7's split of that read, 7 December: what made the records
+    // spent most of itself writing each as JSON, and every build of the
+    // sessions' wrote every session's twice over, once for its digest
+    // and once as its bytes, though one presence alone had moved.
+    #[tokio::test]
+    async fn a_sessions_record_is_made_once_until_what_it_says_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let before = SESSIONS_MADE.get();
+        let made = || SESSIONS_MADE.get() - before;
+        let sessions = || daemon::Holds::records(&shared, "session").expect("the sessions");
+        let first = sessions();
+        assert_eq!(made(), 2, "each session's record is made");
+        assert_eq!(sessions(), first, "asked again they say what they said");
+        assert_eq!(made(), 2, "and none is made again while none moved");
+        let stepped = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+               "busy": true, "state": "working", "step": "bash",
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_here("s-kelp", stepped, true);
+        shared.read_sessions();
+        let moved = sessions();
+        assert_eq!(
+            moved["session:s-kelp"].value()["step"],
+            json!("bash"),
+            "one whose presence moved says what it says now"
+        );
+        assert_eq!(
+            moved["session:s-tern"], first["session:s-tern"],
+            "the other says what it said"
+        );
+        assert_eq!(made(), 3, "and the one that moved is the one made again");
+    }
+
+    // Two hand mutants of the change that kept a session's record
+    // lived (7 December): the session itself left out of what a keep
+    // compares, every case moving a presence under a new time, and
+    // when it was heard left out, no case holding a time that reads
+    // as none.
+    #[tokio::test]
+    async fn a_session_moved_under_the_time_it_had_says_what_it_says_now() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let at = jiff::Timestamp::now().to_string();
+        let present = [
+            ("s-kelp", "KELP01", json!({"at": at}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let kelp = || {
+            let sessions = daemon::Holds::records(&shared, "session").expect("the sessions");
+            sessions["session:s-kelp"].value()
+        };
+        let first = kelp();
+        assert_eq!(first["step"], Value::Null, "it says no step yet");
+        let stepped = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+               "busy": true, "state": "working", "step": "bash", "at": at});
+        store.start_here("s-kelp", stepped, true);
+        shared.read_sessions();
+        let moved = kelp();
+        assert_eq!(moved["heard"], first["heard"], "heard when it was");
+        assert_eq!(moved["step"], json!("bash"), "it says what it says now");
+    }
+
+    #[tokio::test]
+    async fn a_session_whose_time_reads_as_none_is_heard_anew_at_each_ask() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({"at": "no time at all"}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, _store) = skiff_woven(dir.path(), &present);
+        let heard = || {
+            let sessions = daemon::Holds::records(&shared, "session").expect("the sessions");
+            sessions["session:s-kelp"].heard()
+        };
+        let (first, began) = (heard(), std::time::Instant::now());
+        // Asked until the clock's millisecond has moved, which it does
+        // within one; the bound is for a keep that never asks it again.
+        let later = loop {
+            let now = heard();
+            if now != first || began.elapsed() > Duration::from_secs(5) {
+                break now;
+            }
+        };
+        assert!(
+            later > first,
+            "one with no time of its own is heard as the ask finds the clock, not as first made"
+        );
+    }
+
+    // Two hand mutants of the change that kept a message's record
+    // lived (7 December): each kept by its sender in place of its id,
+    // the case asking again before a sender had two, and each heard
+    // at zero, no case reading when a message's record was heard.
+    #[tokio::test]
+    async fn two_messages_of_one_sender_are_each_made_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        talked(&store, "KELP01", "TERN01");
+        shared.read_messages();
+        let before = MESSAGES_MADE.get();
+        let messages = || daemon::Holds::records(&shared, "message").expect("the messages");
+        let first = messages();
+        assert_eq!(
+            (first.len(), MESSAGES_MADE.get() - before),
+            (4, 4),
+            "each of the four is made, two of each sender's"
+        );
+        assert_eq!(messages(), first, "asked again they say what they said");
+        assert_eq!(MESSAGES_MADE.get() - before, 4, "and none is made again");
+    }
+
+    #[tokio::test]
+    async fn a_messages_record_is_heard_when_it_was_sent() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [("s-kelp", "KELP01", json!({}), true)];
+        let (shared, _store) = skiff_woven(dir.path(), &present);
+        let messages = daemon::Holds::records(&shared, "message").expect("the messages");
+        assert_eq!(messages.len(), 2, "the two asked each other once");
+        for record in messages.values() {
+            let said = record.value();
+            let sent: jiff::Timestamp = (said["at"].as_str())
+                .and_then(|at| at.parse().ok())
+                .expect("a message says when it was sent");
+            assert_eq!(
+                (record.heard(), &said["heard"]),
+                (sent.as_millisecond(), &json!(sent.as_millisecond())),
+                "its record is heard at that time, as it says"
+            );
+        }
+    }
+
+    // Two more of those mutants lived: a fence shown of a session
+    // that runs elsewhere, and a fence of none shown.
+    #[tokio::test]
+    async fn a_fence_is_shown_of_a_session_here_seen_in_one_and_of_no_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (mut shared, store) = skiff_woven(dir.path(), &present);
+        // A file of its own, in a folder that stands, so what is seen
+        // is kept and told.
+        shared.fences = Arc::new(fences::Seen::at(dir.path().join("fences.json")));
+        store.start_elsewhere("s-wren", "wren", listening("s-wren", &["WREN01"]));
+        shared.read_sessions();
+        let fence = crate::declared::Kind::Fence;
+        let seen = [("s-kelp".to_owned(), fence), ("s-wren".to_owned(), fence)];
+        assert!(shared.fences.raise(&seen.into()), "both were seen fenced");
+        let sessions = daemon::Holds::records(&shared, "session").expect("the sessions");
+        let shown =
+            |session: &str| sessions[&format!("session:{session}")].value()["fence_shown"].clone();
+        assert_eq!(
+            (shown("s-kelp"), shown("s-tern"), shown("s-wren")),
+            (json!("fence"), Value::Null, Value::Null),
+            "one here seen fenced shows it; one seen in none and one elsewhere show nothing"
+        );
+    }
+
     // K205V7's read of home's node, 7 December: a fifth of it made
     // records, and each ask for the ties or the hubs folded the day's
     // messages again, though none had come since the ask before.
@@ -61853,7 +62395,7 @@ esac
         };
         assert_eq!(
             shared
-                .take_build("tern", naming("tern"), (None, false))
+                .take_build("tern", naming("tern"), (None, None))
                 .await,
             Err(
                 "skiff asks tern to take no build by name: tern made skiff, by skiff's own \
@@ -61867,7 +62409,7 @@ esac
         fs::remove_file(&record).expect("the record is taken away");
         fs::create_dir(&record).expect("a folder stands in its place");
         let unread = shared
-            .take_build("wren", naming("wren"), (None, false))
+            .take_build("wren", naming("wren"), (None, None))
             .await;
         assert!(
             unread.as_ref().is_err_and(|why| why
@@ -61899,7 +62441,7 @@ esac
             "to": ["tern"],
         });
         let take: crate::take::Take = serde_json::from_value(take).expect("a take reads");
-        let refused = shared.take_build("tern", take, (None, false)).await;
+        let refused = shared.take_build("tern", take, (None, None)).await;
         assert!(
             refused.as_ref().is_err_and(|why| why
                 .starts_with("skiff can't read what it declares at ")

@@ -1328,6 +1328,10 @@ pub fn reached(store: &impl Store, machine: &str) -> Revived {
     // What it ran for the rooms beside it is its node's word alone
     // too, and counted from that node's start.
     said.beside = None;
+    // So is which machine made it, which names it a room beside one
+    // made by the same: a node that stays silent begins no lane, so
+    // none is asked of it on a word from before its link dropped.
+    said.made_by = None;
     match store.put_machine(&said) {
         Ok(()) if told => Revived::Unsaid,
         Ok(()) => Revived::Whole,

@@ -15,9 +15,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it
   gave a quest, void while that record was last kept with a fault,
-  and never this machine or its maker. One only that record names
-  must declare an agent fence it can launch that opens no forge and
-  no secret. The refusal says what the machine named lacks, a fault
+  and never this machine or its maker; or one whose own node says
+  the machine made it that this node reads for itself as its own
+  maker, and none where that node says another, says none, or this
+  node reads no maker for itself. One only that record or that word
+  names must declare an agent fence it can launch that opens no
+  forge and no secret. The refusal says what the machine named lacks, a fault
   reading the record goes to the log alone, and a hold that sprouts
   nothing beside is told nothing of the machine it names.
 - `kept.rs`: what a node keeps of its sprouts beside the book of

@@ -63,6 +63,7 @@ mod held_once;
 mod hyphae;
 mod interest;
 mod late;
+mod left_out;
 mod line;
 pub mod membership;
 mod outbox;
@@ -1705,6 +1706,7 @@ async fn run_paced(
             .as_ref()
             .is_some_and(|starting| starting.relays)
             .then(HashSet::new),
+        left_out: left_out::Gathered::default(),
         linked: stubs::Linked::default(),
         stubs_lapse: None,
         untold: HashSet::new(),
@@ -1754,6 +1756,7 @@ async fn run_paced(
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
         stood: stood::Turns::default(),
+        unread: beside::Unread::default(),
         asks: HashMap::new(),
         runs,
         runless,
@@ -1987,8 +1990,23 @@ impl Doing {
 
 /// When a link keeps what it said, a minute on since the start has just
 /// said all of it, and when it looks at what it carries.
+///
+/// A keep the link came to late is one keep, and the next a minute
+/// after it. An interval left as tokio makes it fires at once for each
+/// tick missed: a link kept from its keeps ten minutes, as one
+/// behind an act of a share that took minutes or a frame the far end
+/// took minutes to hear, kept ten times running, each saying its
+/// machine and judging again all it holds, with one look among them
+/// at most. One keep says and judges what the ten would, since each
+/// reads what stands now. The minutes an act of a share takes are
+/// counted by an interval of its own ([`End::share`]), left as it
+/// was: it still says one for each it missed. The minute after a late
+/// keep runs from when that keep began, so one that itself took a
+/// minute or more is followed by the next at once.
 fn paces() -> (tokio::time::Interval, Looking) {
-    let keeping = tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
+    let mut keeping =
+        tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
+    keeping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let looking = Looking {
         due: Some(tokio::time::Instant::now()),
     };
@@ -3722,7 +3740,9 @@ fn over_a_way(other: Hello, membership: &impl Membership) -> (Hello, bool) {
 /// lasting machine as any that made nobody here, and neither is told
 /// of a handover. A record that names none or can't be read, and a
 /// node that shares no quests and so keeps none, leave the word
-/// standing, which PROTOCOL.md says a machine's making closes. The
+/// standing for all but a take, which is weighed by the record as
+/// read at each ([`End::unread_at_a_take`]), which PROTOCOL.md says a
+/// machine's making closes. The
 /// last it gives back is whether the record spoke against the word.
 /// The log says how a record that is itself the wrong one is
 /// mended, and names `here` as the machine whose record it is: over
@@ -3740,8 +3760,9 @@ fn weighed(
         "{} says its way in releases this machine, whose record names another as the \
          machine that made it: that word is taken as unsaid, so it is weighed by what it \
          declares and told of no handover; a record that names the wrong machine is \
-         mended by writing its maker's name to `made-by` in {here}'s state with its node \
-         stopped, for this link's next opening to be weighed by",
+         mended by writing its maker's name to `made-by` in {here}'s state and then \
+         removing the mark `said-made-by` beside it, with its node stopped, for this \
+         link's next opening to be weighed by",
         other.machine
     );
     let other = Hello {
@@ -4323,6 +4344,10 @@ struct End<S: Store> {
     /// The asks of how this machine's take went it has with its node
     /// at once, and whether it said that it refused one.
     stood: stood::Turns,
+    /// Whether it doesn't read the other end as the machine that
+    /// made this one, while a take is judged, and the reason its
+    /// log last said of that ([`beside::Unread`]).
+    unread: beside::Unread,
     /// Starts asked of the other machine and not yet answered.
     asks: HashMap<u64, oneshot::Sender<Reply>>,
     /// The runs and lends this end carries, either way.
@@ -4503,10 +4528,13 @@ struct End<S: Store> {
     /// from the next's ([`Self::senses_here`]).
     opened: i64,
     /// Each session the other end wasn't told of as a stub and the log
-    /// was told why, so it is said once for as long as the link stands;
+    /// is told of, so it is counted once for as long as the link stands;
     /// none where this end's node is another's worker, so tells no link
     /// of the sessions living through its others ([`stubs`]).
     unstubbed: Option<HashSet<String>>,
+    /// How many of those the log has yet to say, and why each was
+    /// left out ([`left_out`]).
+    left_out: left_out::Gathered,
     /// The machines each end links itself, as it said with its machine.
     linked: stubs::Linked,
     /// When the first stub the other end holds of a session no link
@@ -4794,8 +4822,11 @@ impl HeldBack {
     }
 
     /// Sets aside each held back that wasn't sent since `held_since`,
-    /// to be judged no more, and forgets each let go that wasn't sent
-    /// since `since`. Counts each it set aside in `aside`, for the log.
+    /// to be judged no more until the link judges all it held again
+    /// ([`Self::judge_aged_again`]), and forgets each let go that
+    /// wasn't sent since `since`. Counts each it set aside in `aside`,
+    /// for the log: one judged again and set aside again is counted
+    /// again.
     fn age(&mut self, held_since: i64, since: i64, aside: &mut set_aside::Gathered) {
         let aged: Vec<String> = (self.held.keys())
             .filter(|id| !store::folders::sent_since(id, held_since))
@@ -5260,11 +5291,17 @@ enum Unseated {
 /// no word by then, so no later link finds one dropped, and it is said
 /// here or never. A link that leaves is dropped as it returns, so this
 /// is every end but a node killed outright, whose line is lost.
+///
+/// And it says what the link's log is still owed of the messages it
+/// kept late, of those its keeps set aside, of the sessions it left
+/// the other end untold of and of the word it took of its lines'
+/// paths ([`End::say_what_is_left`]).
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
             store::unsaid_still(&self.store, &self.other);
         }
+        self.say_what_is_left();
         if self.waiting.is_empty() || tokio::runtime::Handle::try_current().is_err() {
             return;
         }
@@ -5274,6 +5311,36 @@ impl<S: Store> Drop for End<S> {
 }
 
 impl<S: Store> End<S> {
+    /// Says what the link's log is owed, as the link goes, of the
+    /// messages it kept late since its last keep ([`late`]), and of
+    /// those its keeps set aside and of the sessions living elsewhere
+    /// it left the other end untold of, each since the last line of
+    /// them ([`set_aside`], [`left_out`]), which is said once in ten
+    /// minutes. A link that leaves has said the first two by then,
+    /// and says the last here, dropped as it returns.
+    /// One dropped where it stood, as each link a node serves is when
+    /// a newer build is installed and as the node stops, took them
+    /// with it: no line covered its last minutes, and the counts in
+    /// a log added up to less than was set aside.
+    ///
+    /// And it says whose word of its lines' paths this end took
+    /// since its last keep ([`Self::say_paths`]), which a link that
+    /// leaves said too. That line is the one trace of why a sender
+    /// was never told its line reached nobody, so a link dropped
+    /// within its minute took a worker's word and left no mark of it.
+    fn say_what_is_left(&mut self) {
+        self.say_paths();
+        if let Some(line) = self.late.owed(&self.other) {
+            said!("{line}");
+        }
+        if let Some(line) = (self.aside).left(&self.other, HELD_FOR, now()) {
+            said!("{line}");
+        }
+        if let Some(line) = self.left_out.left(&self.other) {
+            said!("{line}");
+        }
+    }
+
     /// Marks the link left as it ends, however it ended, and its machine
     /// out of reach, and gives back how it ended.
     fn leave(&mut self, result: io::Result<Ending>) -> io::Result<Ending> {
@@ -5699,14 +5766,47 @@ impl<S: Store> End<S> {
         self.catch_up(writing).await
     }
 
-    /// Takes `frame` as this end judges it: a worker's is refused where
-    /// it may not say it, and any other is taken as said.
+    /// Takes `frame` as this end judges it ([`Self::take_as_weighed`]),
+    /// a take with the other end weighed as where its hello never
+    /// said its way in releases this machine, wherever this end
+    /// doesn't read for itself that it made it
+    /// ([`Self::unread_at_a_take`]). Every judgement of a take goes
+    /// by that one word, what refuses a worker's ahead of its being
+    /// handed on among them, so it reads as unsaid for as long as
+    /// the take is judged, and stands again after for all else the
+    /// end says (council 000195, F1, F12, F21). Which frame is
+    /// judged next is settled before this, by the word as said
+    /// ([`Homed::unheard`]): so such a take may be judged ahead of
+    /// facts said just before it, which only has more refused.
     async fn take_as_judged(
         &mut self,
         frame: Frame,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        let said = self.homed.made;
+        if matches!(frame, Frame::Take { .. }) {
+            self.unread.now = self.unread_at_a_take();
+            self.homed.made = said && !self.unread.now;
+        }
+        let taken = self.take_as_weighed(frame, writing).await;
+        // Put back by a statement: a link whose loop is dropped while
+        // a refusal is written ends with this end, and nothing reads
+        // either word of it after.
+        self.homed.made = said;
+        self.unread.now = false;
+        taken
+    }
+
+    /// Takes `frame` as this end weighs the other: a worker's is
+    /// refused where it may not say it, and any other is taken as
+    /// said.
+    async fn take_as_weighed(
+        &mut self,
+        frame: Frame,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
         if let Some(refused) = self.refused_as_a_worker(&frame).await {
+            let refused = self.told_unread(refused);
             return self.take_refused(frame, refused, writing).await;
         }
         match frame {
@@ -9873,12 +9973,16 @@ impl<S: Store> End<S> {
     /// to what proved the room and stands in for none of it: it lets
     /// in no end that wasn't let in without it, and of the machine
     /// that made this one it is heard as unsaid, so that machine
-    /// moves it as it always did. This machine's node is
+    /// moves it as it always did: the one this end reads as such by
+    /// the record of it at each take, whatever a hello says
+    /// ([`Self::take_as_judged`]). This machine's node is
     /// told of either that a room beside it asks, so its mark holds
     /// both ([`crate::take::passed::stays`]), and it is told the same
     /// of a take that says either from any other end but the machine
-    /// that made it: a room alone says them, and what this end holds
-    /// the asker as may be behind that ([`beside::named_by_no_room`],
+    /// that made it: a room's node alone says `passed`, a take that
+    /// names this machine is one its mark is laid against whoever
+    /// asks it, and what this end holds the asker as may be behind
+    /// either ([`beside::named_by_no_room`],
     /// [`beside::passed_by_no_room`]).
     fn take_build(&self, ask: u64, from: &str, take: crate::take::Take, passed: bool) {
         use crate::take::told::handed;
@@ -9926,15 +10030,16 @@ impl<S: Store> End<S> {
             Err((said, why)) => {
                 said!("{}", handed(between, &take, Some(said)));
                 // The link outlives this call, so its loop is there to send it.
-                let _ = answering.send((ask, Err(why)));
+                let _ = answering.send((ask, Err(self.refused_unread(why))));
                 return;
             }
         };
         said!("{}", handed(between, &take, None));
         // Told of a room beside this one, whichever of its two words
         // it said, and of any other end but the machine that made
-        // this one that says either: a room alone says them, by what
-        // each end last said, and this end hears a take ahead of the
+        // this one that says either: a room's node alone says the
+        // first, by what each end last said, the second is held
+        // whoever says it, and this end hears a take ahead of the
         // facts said before it, so it may hold the asker as no room
         // yet (councils 000173, F17, and 000177, F3). The word only
         // has less taken, and the machine that made this one moves
@@ -9947,9 +10052,27 @@ impl<S: Store> End<S> {
         } else if held && !sibling {
             said!("{}", beside::passed_by_no_room(&self.here, &self.other));
         }
+        // Held either way, and kept apart by what this end knows
+        // (council 000177, F20): a room beside it said its node
+        // proved the build; nobody said so, and the take only names
+        // this machine; or somebody said so that this end holds as
+        // no room yet, which it can't tell from a room heard ahead
+        // of its facts (council 000190, F2, F19).
+        let passed = held.then(|| crate::take::Passed::heard(sibling, passed));
         let between = (self.here.clone(), self.other.clone());
+        // What the node refuses of a take told as one passed on is
+        // answered with that this end doesn't read the other as the
+        // machine that made this one, where it said it did: it is
+        // held, or held as a room beside's, for that alone.
+        let unread = self.unread.now && held;
+        let (here, other) = between.clone();
         tokio::spawn(async move {
-            let reply = starts::take(node, between, take, held).await;
+            let reply = starts::take(node, between, take, passed).await;
+            let reply = if unread {
+                reply.map_err(|why| beside::unread_said(&here, &other, &why))
+            } else {
+                reply
+            };
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -10524,6 +10647,11 @@ impl<S: Store> End<S> {
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
         }
+        // Those left untold are said here and at no pass: a link made
+        // again meets its most a few sessions a pass.
+        if let Some(line) = (self.left_out).owed(&self.other, tokio::time::Instant::now()) {
+            said!("{line}");
+        }
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
         let living = self.living().await?;
@@ -11033,12 +11161,17 @@ impl<S: Store> End<S> {
     /// batch of messages is judged by the one the first of them to be
     /// judged took, held across each send, so a far end that reads
     /// slowly is judged for the rest of its batch by where sessions
-    /// lived then. What that holds back is judged again at the next
-    /// catch-up, but for a message over an hour old, which the keep
-    /// that follows a minute's catch-up sets aside as it does any
-    /// held that long ([`HELD_FOR`]); and what it sends for a peer
-    /// that stopped living at the far end since is sent once, to an
-    /// end that can't use it, and judged no more on this link.
+    /// lived then. That costs two things. What it holds back is
+    /// judged again at the next catch-up, unless a keep comes first
+    /// that finds the message sent over an hour before ([`HELD_FOR`],
+    /// counted from when it was sent and read at the keep, however
+    /// lately it was held): the keep after a minute's own catch-up,
+    /// or the one as the link ends, sets it aside, and a link that
+    /// follows judges it only within its own reach. And what it
+    /// sends that a judging then would hold back, for a peer gone
+    /// from the far end since or come to live on another machine, is
+    /// sent once, noted as sent so its sender is told nothing of it,
+    /// and judged no more on this link.
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());
@@ -11135,12 +11268,12 @@ impl<S: Store> End<S> {
         (self.whole.told, self.whole.read) = (true, true);
         self.held_back.judge_aged_again();
         let held = self.held_back.read_again();
-        // A person there is said first, as it was before the machine
-        // that made this one was sent so without one.
-        let since = if self.whole.attended {
-            "a person works there".to_owned()
-        } else {
+        // Its making is said first: it holds as long as the link,
+        // where a person comes and goes with the lines going on.
+        let since = if self.homed.made {
             format!("{} made this machine", self.other)
+        } else {
+            "a person works there".to_owned()
         };
         said!(
             "{} sends {} each line its own sessions say, since {since}, and judges again \
@@ -11157,7 +11290,7 @@ impl<S: Store> End<S> {
     /// said only of an end that didn't make this machine, since one
     /// that did is told them whoever works there.
     fn why_not_whole(&self) -> String {
-        if !self.whole.attended {
+        if !self.homed.made && !self.whole.attended {
             format!("{} says no person works there", self.other)
         } else if self.sends_to_a_worker() {
             format!("{} is sent to as a worker", self.other)
@@ -11338,8 +11471,9 @@ impl<S: Store> End<S> {
     /// Says in the log whose word of its lines' paths this end took
     /// since it last said so, and of how many it passed one over
     /// ([`Self::note_path`]): once a minute, at the keep, and as the
-    /// link ends, or one that ended within its minute would take a
-    /// worker's word and say nothing of it.
+    /// link ends, left or dropped ([`Self::say_what_is_left`]), or
+    /// one that ended within its minute would take a worker's word
+    /// and say nothing of it.
     fn say_paths(&mut self) {
         let Paths {
             lines,
@@ -11744,8 +11878,10 @@ impl<S: Store> End<S> {
 
     /// Puts into `living` a stub of each session living through another
     /// link, where that link or this one is a worker's and this end's
-    /// node is nobody's worker ([`stubs`]), and answers which went in. Why one is left out is said
-    /// once for as long as the link stands.
+    /// node is nobody's worker ([`stubs`]), and answers which went in.
+    /// Those left out are counted, each once for as long as the link
+    /// stands, for a keep to say in a line of all of them with why
+    /// ([`left_out`]).
     fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
         if self.unstubbed.is_none() {
             return HashSet::new();
@@ -11786,11 +11922,7 @@ impl<S: Store> End<S> {
                 .as_mut()
                 .is_some_and(|unstubbed| unstubbed.insert(session))
             {
-                said!(
-                    "{} isn't told of a session living elsewhere: {}",
-                    self.other,
-                    crate::declared::controls_escaped(&why)
-                );
+                self.left_out.add(&why);
             }
         }
         let stubbed = told.stubs.keys().cloned().collect();
@@ -12181,8 +12313,13 @@ impl<S: Store> End<S> {
     fn keep_held_back(&mut self, ending: bool) {
         let since = now() - millis(REACH);
         (self.held_back).age(now() - millis(HELD_FOR), since, &mut self.aside);
-        let at = tokio::time::Instant::now();
-        if let Some(line) = (self.aside).owed(&self.other, HELD_FOR, now(), at, ending) {
+        let line = if ending {
+            (self.aside).left(&self.other, HELD_FOR, now())
+        } else {
+            let at = tokio::time::Instant::now();
+            (self.aside).owed(&self.other, HELD_FOR, now(), at)
+        };
+        if let Some(line) = line {
             said!("{line}");
         }
         let Some(ids) = self.held_back.to_keep() else {
@@ -16353,6 +16490,16 @@ mod tests {
         // Whatever this thread built before the links here is not theirs.
         built::taken("lives");
         let mut ends = linked_to_each(&skiff, &FAR, "s-first").await;
+        // A far end has heard of the first session before its link's
+        // opening catch-up, where a link holding a message would judge
+        // it. A link takes its frames in turn, so once skiff keeps a
+        // session each far end sends after, every such catch-up is over.
+        for ((_, _, far), own) in ends
+            .iter_mut()
+            .zip(["KESTR1", "OSPRE1", "TERN01", "WREN01"])
+        {
+            sends_its_own(&skiff, far, &format!("s-{own}"), own).await;
+        }
         let (unknown, known) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         let last = recent(0, "FIRST1", 3);
         // A link works out where sessions live only to judge a message,
@@ -16409,6 +16556,73 @@ mod tests {
         }
     }
 
+    // Proves the cost the comment on a link's `lives` names, which no
+    // test drove: a batch is judged by where sessions lived as its
+    // first message was judged. One for a peer known nowhere goes to
+    // every far end no worker's, and the rest of its batch go on so
+    // though the peer came to live here, where a judging then would
+    // hold them back, before they were judged.
+    #[tokio::test]
+    async fn a_batch_is_judged_throughout_by_where_sessions_lived_at_its_first_message() {
+        // More than the link's pipe holds, so the batch waits on the
+        // far end's reading with most of it yet to judge.
+        const MANY: usize = 200;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let presence = dir.path().join("mesh/presence");
+        lives_here(&presence, "s-first", "FIRST1");
+        // A first link reaches back to nothing, so kestrel is marked as
+        // linked a minute ago: the link below reaches the batch.
+        skiff
+            .mark_linked("kestrel", now() - 60_000)
+            .expect("kestrel marked as linked before");
+        let text = "words ".repeat(200);
+        for n in 0..MANY {
+            let id = recent(0, "FIRST1", n);
+            let body = json!({"id": id, "from": "FIRST1", "to": ["@NEWONE"], "text": text});
+            skiff.put_message(&id, &body).expect("the message kept");
+        }
+        let is_message = |frame: &Frame| matches!(frame, Frame::Message { .. });
+        // The link's opening catch-up is one batch of them all, said
+        // before this machine's sessions are.
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let store = skiff.clone();
+        let _end = tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                None,
+            )
+            .await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &opening("kestrel")).await;
+        let kestrels = &mut BufReader::new(far_reading).lines();
+        let first = heard_until(kestrels, is_message).await;
+        // The peer comes to live here, and skiff's reading says so.
+        lives_here(&presence, "s-new", "NEWONE");
+        let read = within_patience(async {
+            while !skiff.presences().iter().any(|one| one.session == "s-new") {
+                tokio::task::yield_now().await;
+            }
+        });
+        assert!(read.await.is_some(), "skiff never read the session begun");
+        // The catch-up says this machine's sessions once its batch is
+        // sent, so the new session's presence ends what the batch said.
+        let rest = heard_until(kestrels, |frame| presence_of(frame, "s-new")).await;
+        let sent = first.iter().chain(&rest).filter(|frame| is_message(frame));
+        assert_eq!(
+            sent.count(),
+            MANY,
+            "each message of the batch is sent by where sessions lived at its first"
+        );
+    }
+
     // Proves what is built once for every link on a thread is still
     // judged by each link's own far end: a message for a session
     // kestrel sent goes to kestrel alone, once.
@@ -16430,9 +16644,23 @@ mod tests {
         let (own, flush) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         said(&own, "@KESTR1");
         // Heard over kestrel's link before the next is kept, so the
-        // order a watch tells them in decides nothing. A wait that runs
-        // out here is kestrel's own link holding the message back.
-        heard_until(&mut ends[0].1, |frame| message_of(frame, &own)).await;
+        // order a watch tells them in decides nothing.
+        let kestrels = &mut ends[0].1;
+        let heard = within_patience(async {
+            while let Some(line) = kestrels.next_line().await.expect("the pipe reads") {
+                let frame = serde_json::from_str::<Frame>(&line).expect("a frame");
+                if message_of(&frame, &own) {
+                    return true;
+                }
+            }
+            false
+        });
+        assert_eq!(
+            heard.await,
+            Some(true),
+            "kestrel never heard the message for its own session: its link held it \
+             back, or the folder's watch never told of it"
+        );
         said(&flush, "#quest/any");
         for ((_, lines, _), machine) in ends.iter_mut().zip(FAR) {
             let heard = heard_until(lines, |frame| message_of(frame, &flush)).await;
@@ -20800,6 +21028,248 @@ mod tests {
         .await;
     }
 
+    // Home's journal, 7 December 2026: each session a link was left
+    // untold of, past the most it is told, was said in a line of its
+    // own, 5,480 of them in the minute home dialled its rooms again
+    // and 879 in the ten minutes after, over a third of its log,
+    // each naming no session. One line says how many, and why, at
+    // the link's first keep: a link made again meets its most a few
+    // sessions a pass, as the links beside it come back.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_in_one_line_how_many_sessions_a_room_is_left_untold_of() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 3);
+        for nth in 0..=stubs::MOST_FROM {
+            seated(&skiff, &format!("gull{nth:03}"), "gull");
+        }
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        seated(&skiff, "wren067", "wren");
+        seated(&skiff, "heron01", "heron");
+        heard_until(&mut lines, |frame| presence_of(frame, "heron01")).await;
+        let early = said_past(before, "living elsewhere");
+        assert_eq!(early.len(), 0, "no pass says those it left out: {early:?}");
+
+        through_keeps(&mut lines, 1).await;
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 5 sessions living elsewhere, each counted once a \
+                     link: 4 as wren already has 64 told, 1 as gull already has 64 told"
+                ),
+            "its first keep counts all left out, the cause of the most first: {said:?}"
+        );
+    }
+
+    // A line names three causes, those of the most sessions, and
+    // counts the rest together: a cause names a machine, and a link
+    // may be at its most of many.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_names_three_causes_of_those_left_untold_and_counts_the_rest() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        for (worker, over) in [("gull", 1), ("heron", 1), ("osprey", 3)] {
+            skiff.mark_worker(worker, true);
+            for nth in 0..stubs::MOST_FROM + over {
+                seated(&skiff, &format!("{worker}{nth:03}"), worker);
+            }
+        }
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren062").await;
+        // The link is heard as it opens, and times its keeps once it
+        // has: a minute moved on before it turns again would pass
+        // before its first keep was timed.
+        time_passes(Duration::from_millis(1)).await;
+
+        through_keeps(&mut lines, 1).await;
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 7 sessions living elsewhere, each counted once a \
+                     link: 3 as osprey already has 64 told, 2 as 256 are told in all, 1 as \
+                     gull already has 64 told, and 1 for 1 other cause"
+                ),
+            "the three causes of the most are named and the rest counted: {said:?}"
+        );
+    }
+
+    // One left out after a line was said waits for the next, which a
+    // keep says once ten minutes have passed since the last, however
+    // many lines came before: a session started on a room at its
+    // most is one line a link in ten minutes, not one at once on
+    // each.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_those_left_untold_since_no_sooner_than_ten_minutes_on() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        // Its keeps are timed once it has opened, as it turns again.
+        time_passes(Duration::from_millis(1)).await;
+        through_keeps(&mut lines, 1).await;
+        let first = said_past(before, "living elsewhere");
+        assert_eq!(first.len(), 1, "the first keep says the first: {first:?}");
+
+        for (nth, more) in ["wren065", "wren066"].into_iter().enumerate() {
+            let marks = format!("gull{nth:02}");
+            seated(&skiff, more, "wren");
+            seated(&skiff, &marks, "gull");
+            heard_until(&mut lines, |frame| presence_of(frame, &marks)).await;
+            through_keeps(&mut lines, 9).await;
+            let early = said_past(before, "living elsewhere");
+            assert_eq!(
+                early.len(),
+                nth + 1,
+                "nine minutes after a line no other is said: {early:?}"
+            );
+
+            through_keeps(&mut lines, 1).await;
+            let said = said_past(before, "living elsewhere");
+            assert!(
+                said.len() == nth + 2
+                    && said[nth + 1].ends_with(
+                        "kestrel isn't told of 1 more session living elsewhere, each counted \
+                         once a link: 1 as wren already has 64 told"
+                    ),
+                "a keep past ten minutes says the one left out since: {said:?}"
+            );
+        }
+    }
+
+    // And a link that ends inside those ten minutes says what it
+    // gathered as it goes, dropped where it stood as each a node
+    // serves is when a newer build is installed, so the counts in a
+    // log add up to the sessions left out.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_dropped_says_those_it_left_untold_since_its_last_line() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        // Its keeps are timed once it has opened, as it turns again.
+        time_passes(Duration::from_millis(1)).await;
+        through_keeps(&mut lines, 1).await;
+        seated(&skiff, "wren065", "wren");
+        seated(&skiff, "gull01", "gull");
+        heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+        let early = said_past(before, "living elsewhere");
+        assert_eq!(early.len(), 1, "the one left out since waits: {early:?}");
+
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 2 && said[1].contains("kestrel isn't told of 1 more session living"),
+            "the link dropped says the one it left out since: {said:?}"
+        );
+    }
+
+    // The rounds on the counted line (000099 F22, F28 and F36): a
+    // link that falls inside its first minute reaches no keep, so
+    // all it left out is said as it is dropped or not at all, and
+    // that is the link of the day the line answers, made again and
+    // lost seconds apart. It says them whole, as a link's first.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_dropped_before_its_first_keep_says_all_it_left_untold() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 2);
+        let (skiff_end, _far_writing, _lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        let early = said_past(before, "living elsewhere");
+        assert_eq!(early.len(), 0, "no pass says those it left out: {early:?}");
+
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 2 sessions living elsewhere, each counted once a \
+                     link: 2 as wren already has 64 told"
+                ),
+            "the link dropped before a keep says all it left out: {said:?}"
+        );
+    }
+
+    // And a link that leaves, its other end gone, says them by the
+    // same road, dropped as its run returns: the lines of what it
+    // kept late and set aside are said by name as it leaves, and
+    // this one only as it is dropped.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_that_leaves_says_those_it_left_untold() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let (skiff_end, far_writing, lines) = home_with_a_room(&skiff, dir.path(), "wren063").await;
+
+        drop((far_writing, lines));
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_ok(),
+            "the link leaves, and isn't dropped: {ended:?}"
+        );
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 1 session living elsewhere, each counted once a \
+                     link: 1 as wren already has 64 told"
+                ),
+            "the link that leaves says the one it left out: {said:?}"
+        );
+    }
+
+    // A link with none left out says no line at its keeps, and marks
+    // none said (000099 F20, 000100 F38 and F43): the first it leaves
+    // out, more than ten minutes on, is said at the next keep, and
+    // as a link's first.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_with_none_left_untold_says_no_line_until_one_is() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(stubs::MOST_FROM);
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren063").await;
+        // Its keeps are timed once it has opened, as it turns again.
+        time_passes(Duration::from_millis(1)).await;
+        through_keeps(&mut lines, 11).await;
+        let quiet = said_past(before, "living elsewhere");
+        assert_eq!(
+            quiet.len(),
+            0,
+            "a link at its most leaves none out: {quiet:?}"
+        );
+
+        seated(&skiff, "wren064", "wren");
+        seated(&skiff, "gull01", "gull");
+        heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+        through_keeps(&mut lines, 1).await;
+        let said = said_past(before, "living elsewhere");
+        assert!(
+            said.len() == 1
+                && said[0].ends_with(
+                    "kestrel isn't told of 1 session living elsewhere, each counted once a \
+                     link: 1 as wren already has 64 told"
+                ),
+            "the next keep says the first left out, whole: {said:?}"
+        );
+    }
+
     // The hold is one link's own (the round on these pins, 000087
     // F11): what a room says it links lessens only what that room is
     // told. So a second room, which says nothing of tern, is told a
@@ -21833,6 +22303,51 @@ mod tests {
         a_keep_heard(skiff, lines, n).await;
     }
 
+    // Z3U3FS's 2e8a2e69, 7 December 2026: the test below this one
+    // failed once on a loaded machine, of what cause nothing shows.
+    // Read then in the code: a link kept from its keeps, as one
+    // behind an act of a share that took minutes or a frame the far
+    // end took minutes to hear, kept at once for every minute it
+    // missed, one after the other: ten keeps for ten minutes, each
+    // saying its machine and judging again what it holds. One keep
+    // says all that the ten would, and the next is a minute after
+    // it, not at the minute the missed ones would have come to.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_kept_from_its_keeps_ten_minutes_keeps_once_for_them() {
+        const NEAR: Duration = Duration::from_secs(10);
+        let (skiff, _skiff_end, _far_writing, mut lines) = skiff_knowing_osprey().await;
+        a_keep_heard(&skiff, &mut lines, 0).await;
+        tokio::time::advance(10 * KEEP_EVERY + KEEP_EVERY / 2).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let late = tokio::time::Instant::now();
+
+        // Three words said one after the other, each heard before
+        // the next: a second keep due at once says its machine
+        // among them, and one due a minute on says none.
+        let mut keeps = 0;
+        for n in 1..=3 {
+            let marker = recent(0, "16V6F4", 1_000 + n);
+            said(&skiff, &marker, "@CIJMZQ");
+            let heard = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+            keeps += (heard.iter())
+                .filter(|frame| matches!(frame, Frame::Machine(_)))
+                .count();
+        }
+        assert_eq!(keeps, 0, "a link ten minutes late kept once for them");
+
+        // Half a minute past the minute it was late to, its next
+        // keep is a minute after the late one: one made up at the
+        // next whole minute comes in half that, and is heard here
+        // as soon as it is waited for.
+        tokio::time::advance(KEEP_EVERY / 2 + NEAR).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let next = late.elapsed();
+        assert!(
+            next + NEAR >= KEEP_EVERY && next <= KEEP_EVERY + NEAR,
+            "the keep after a late one came {next:?} after it, not a minute"
+        );
+    }
+
     // Council 000080's F39, 7 December 2026: a worker's link holds
     // back nearly every message its machine keeps, so each minute's
     // keep set some aside and said a line of them, a line a minute a
@@ -21869,6 +22384,12 @@ mod tests {
             "ten minutes on, one line says the two set aside since: {said:?}"
         );
         a_keep_past_one_held(&skiff, &mut lines, 3).await;
+        assert_eq!(
+            aside().len(),
+            2,
+            "the keep after the ten-minute line says none, as the ten minutes run anew: {:?}",
+            aside()
+        );
         drop((far_writing, lines));
         let _ = skiff_end.await;
         let said = aside();
@@ -21876,6 +22397,41 @@ mod tests {
             said.len() == 3
                 && said[2].contains("set aside 1 of the messages held back from kestrel"),
             "the link's end says the one set aside since the last line: {said:?}"
+        );
+    }
+
+    // Council 000083's F16, 7 December 2026: a link says what its
+    // keeps set aside once in ten minutes, so it holds up to ten
+    // minutes of them unsaid, and only a link that left said them as
+    // it ended. A node drops each link it serves where it stands as a
+    // newer build is installed, and as it stops, and those took what
+    // they had gathered with them: the counts in a log added up to
+    // less than was set aside. A link dropped says what is left.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_dropped_where_it_stood_says_what_its_keeps_set_aside_since() {
+        let before = crate::lines::said().len();
+        let (skiff, skiff_end, _far_writing, mut lines) = skiff_knowing_osprey().await;
+        let aside = || said_past(before, "of the messages held back from kestrel");
+
+        a_keep_past_one_held(&skiff, &mut lines, 0).await;
+        a_keep_past_one_held(&skiff, &mut lines, 1).await;
+        assert_eq!(
+            aside().len(),
+            1,
+            "the second keep's is gathered, not said: {:?}",
+            aside()
+        );
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = aside();
+        assert!(
+            said.len() == 2
+                && said[1].contains("set aside 1 of the messages held back from kestrel"),
+            "the link dropped says the one set aside since the last line: {said:?}"
         );
     }
 
@@ -22023,6 +22579,110 @@ mod tests {
             1,
             "and the keep after says it no more: {:?}",
             said_past(before, words)
+        );
+    }
+
+    // Council 000083's F16, 7 December 2026: what a link kept late is
+    // said at its next keep and as it leaves, so a link dropped where
+    // it stood, as each a node serves is when a newer build is
+    // installed, took up to a minute of them with it unsaid. It says
+    // them as it is dropped.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_dropped_where_it_stood_says_what_it_kept_late_since_its_last_keep() {
+        let before = crate::lines::said().len();
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let (skiff_end, mut far_writing, _lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let late = recent(5 * 60_000, "2AF2DH", 0);
+        let message = Frame::Message {
+            id: late.clone(),
+            body: json!({"id": late, "from": "2AF2DH", "to": ["@16V6F4"], "text": "a word"}),
+            path: Vec::new(),
+        };
+        says(&mut far_writing, &[message]).await;
+        until(&skiff, |skiff| skiff.message(&late).is_some()).await;
+        let words = "more than a minute after their sending";
+        assert_eq!(
+            said_past(before, words).len(),
+            0,
+            "no keep has come to say it: {:?}",
+            said_past(before, words)
+        );
+
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = said_past(before, words);
+        assert!(
+            said.len() == 1 && said[0].contains("1 of the messages kestrel said"),
+            "the link dropped says the one it kept late: {said:?}"
+        );
+    }
+
+    // Council 000097's F3, F6, F11 and F15: what a link says as it is
+    // dropped asks nothing of a runtime, so one dropped off its
+    // runtime says it too. The test that drops a link off any
+    // runtime has it owed nothing; this one is owed a line, and
+    // fails where what says it spawns or asks for a runtime.
+    #[test]
+    fn a_link_dropped_off_its_runtime_says_what_it_kept_late_all_the_same() {
+        let before = crate::lines::said().len();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .start_paused(true)
+            .build()
+            .expect("a runtime of one thread");
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let work = realm("skiff");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let link = connection(reading, writing);
+        let mut end = Box::pin(run(skiff.clone(), &work, link, None, None));
+        let late = recent(5 * 60_000, "2AF2DH", 0);
+        let frames = [
+            Frame::Hello(realm("kestrel").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+            Frame::Message {
+                id: late.clone(),
+                body: json!({"id": late, "from": "2AF2DH", "to": ["@16V6F4"], "text": "a word"}),
+                path: Vec::new(),
+            },
+        ];
+        runtime.block_on(async {
+            let kept = async {
+                says(&mut far_writing, &frames).await;
+                until(&skiff, |skiff| skiff.message(&late).is_some()).await;
+            };
+            tokio::select! {
+                ended = &mut end => panic!("the link ended, and wasn't dropped: {ended:?}"),
+                () = kept => {}
+            }
+        });
+        let words = "more than a minute after their sending";
+        assert_eq!(
+            said_past(before, words).len(),
+            0,
+            "no keep has come to say it: {:?}",
+            said_past(before, words)
+        );
+        assert!(
+            tokio::runtime::Handle::try_current().is_err(),
+            "the link is dropped where no runtime is entered"
+        );
+
+        drop(end);
+        let said = said_past(before, words);
+        assert!(
+            said.len() == 1 && said[0].contains("1 of the messages kestrel said"),
+            "the link dropped off its runtime says the one it kept late: {said:?}"
         );
     }
 
@@ -26171,7 +26831,7 @@ mod tests {
                 named: false,
             };
             let between = ("kestrel".to_owned(), "tern".to_owned());
-            starts::take(node.to_owned(), between, take, false)
+            starts::take(node.to_owned(), between, take, None)
         };
         let said = asked(&socket, crate::take::Kind::Mycelium).await;
         assert!(
@@ -26574,6 +27234,7 @@ mod tests {
                 path: a_build().into(),
                 from: Some("tern".to_owned()),
                 passed: false,
+                vouched: None,
                 onward: crate::take::Onward::No,
             }),
             "its node is asked to take it, on this machine, and told which machine asked"
@@ -35985,6 +36646,68 @@ mod tests {
         );
     }
 
+    /// The lender [`handing_tern`] makes over `dir`, feeding one token
+    /// its feeds file's command prints.
+    fn feeding_tern(dir: &std::path::Path) -> Lender {
+        use crate::lend::lender::feeds::Feeds;
+
+        let fed = dir.join("feeds.json");
+        let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
+        let printed = format!("printf '%s\\n' {FED}");
+        let feeds = json!({"delta": {"command": [shell, "-c", printed]}});
+        std::fs::write(&fed, feeds.to_string()).expect("the feeds written");
+        let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
+        handing_tern(dir).feeding(Some(Feeds::new(fed, declarers)))
+    }
+
+    // A room whose budget is refused is why a take-back carries
+    // tokens, and the one test of that arm with a machine fed handed
+    // the function its answer. Through a handing itself: the look of a
+    // refused budget is of a machine fed, so its take-back carries the
+    // token, and a cut after it is said at the next look, where one
+    // recorded as fed nothing would wait out the pace, the room
+    // keeping its token until then.
+    #[tokio::test]
+    async fn a_cut_after_a_refused_budgets_take_back_that_fed_is_said_at_the_next_look() {
+        use crate::lend::lender::{Cut, cut};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = feeding_tern(dir.path());
+        let file = dir.path().join("lends.json");
+        let lend = std::fs::read_to_string(&file).expect("the lend as written");
+        rewritten(
+            &file,
+            &lend.replace("\"hands\":\"room\"", "\"hands\":\"gone\""),
+        );
+        let (saying, mut said) = mpsc::unbounded_channel();
+        let paces = (Duration::from_millis(5), Duration::from_secs(3600));
+        let _handing = hands::Handing::start_paced(
+            Arc::new(lender),
+            ("tern".to_owned(), true),
+            saying,
+            true,
+            paces,
+        );
+        let refused = handed_next(&mut said).await;
+        assert!(
+            refused.is_taken_back() && refused.feeds.len() == 1,
+            "a budget its lend lacks is taken back, and the machine is fed all the same"
+        );
+        let why = "mycelium: tern is handed no lend: the budget gone isn't in this machine's lend";
+        let said_why = crate::lines::said()
+            .iter()
+            .filter(|line| *line == why)
+            .count();
+        assert_eq!(said_why, 1, "which the log says as a budget refused");
+        let tern = Cut::Machine("tern".to_owned());
+        cut(&dir.path().join("lend"), &tern).expect("cut");
+        let taken = handed_next(&mut said).await;
+        assert!(
+            taken.is_taken_back() && taken.feeds.is_empty(),
+            "a cut is said at the next look and feeds nothing, which ends its tokens"
+        );
+    }
+
     // Whether a machine is fed was the lender's word of it, whichever
     // link asked: so a link that feeds nothing, as one to an end that
     // is no worker, said a take-back anew as its machine was cut and
@@ -43247,52 +43970,78 @@ mod tests {
         room: bool,
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
-        (mut frames, answers_gates): (Vec<Frame>, bool),
+        opening: (Vec<Frame>, bool),
         also: Vec<Frame>,
     ) -> (BTreeMap<u64, Reply>, Vec<crate::wire::Request>) {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let kept = dir.path().to_owned();
-        std::fs::write(
-            kept.join("declared.json"),
-            serde_json::to_vec(&declares(room)).expect("a declaration"),
-        )
-        .expect("what skiff declares is written");
-        let gates = answers_gates.then(|| {
-            let listed = kept.join("answers-for");
-            std::fs::write(&listed, "wren\n").expect("the list written");
-            Arc::new(Gates::new(PathBuf::from("/bin/sh"), listed).expect("the gates"))
-        });
-        let starting = Starting {
-            gates,
-            ..steering(&kept)
-        };
-        let (_node, mut heard) = keeping_node(&starting.node);
-        let (near, far) = tokio::io::duplex(1 << 16);
-        let (reading, writing) = tokio::io::split(near);
-        let shares = places_in(&kept);
-        let skiff_end = tokio::spawn(async move {
-            let end = shaped(connection(reading, writing));
-            run(
-                Memory::default(),
-                &membership,
-                end,
-                Some(shares),
-                Some(starting),
-            )
-            .await
-            .map(|_| ())
-        });
-        let (far_reading, mut far_writing) = tokio::io::split(far);
-        let mut lines = BufReader::new(far_reading).lines();
-        let start: Start =
-            serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
-                .expect("a start");
-        let start = Box::new(start);
-        frames.push(Frame::Start { ask: 1, start });
-        let asked = 1 + also.len();
-        frames.extend(also);
-        says(&mut far_writing, &frames).await;
-        let mut answers = BTreeMap::new();
+        let skiff = (room, Kept::Nothing);
+        a_machine_heard_keeping(skiff, membership, shaped, opening, also).await
+    }
+
+    /// What skiff keeps of which machine made it as tern's link
+    /// opens.
+    #[derive(Debug, Clone, Copy)]
+    enum Kept {
+        /// No record: the first end a key proved to say it made
+        /// skiff is kept as the one, and its record marked as said.
+        Nothing,
+        /// A record that names this machine, laid as skiff was made:
+        /// it bears no mark.
+        Laid(&'static str),
+        /// A record that can't be read: a folder where its file is.
+        Unreadable,
+        /// No record, and no folder shared to keep one in: skiff's
+        /// node shares nothing.
+        Unshared,
+    }
+
+    impl Kept {
+        /// Lays it in `shares`, where skiff keeps its state.
+        fn laid_in(self, shares: &Places) {
+            let record = shares.state.join("made-by");
+            match self {
+                Self::Nothing | Self::Unshared => {}
+                Self::Laid(maker) => {
+                    std::fs::create_dir_all(&shares.state).expect("its state");
+                    std::fs::write(record, format!("{maker}\n")).expect("its maker laid");
+                }
+                Self::Unreadable => {
+                    std::fs::create_dir_all(record).expect("a folder in its place");
+                }
+            }
+        }
+
+        /// What skiff's end is given to share by: `shares`, or
+        /// nothing where skiff shares nothing.
+        fn shared(self, shares: Places) -> Option<Places> {
+            (!matches!(self, Self::Unshared)).then_some(shares)
+        }
+    }
+
+    /// What skiff answers as [`a_machine_heard_opening`] tells, a
+    /// room or not and keeping what `skiff` says of which machine
+    /// made it.
+    async fn a_machine_heard_keeping(
+        skiff: (bool, Kept),
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        opening: (Vec<Frame>, bool),
+        also: Vec<Frame>,
+    ) -> (BTreeMap<u64, Reply>, Vec<crate::wire::Request>) {
+        a_machine_heard_through(skiff, membership, shaped, opening, (also, None)).await
+    }
+
+    /// What comes between two things tern says: what a test does in
+    /// the folder skiff keeps its state in, once every ask tern made
+    /// before is answered, and the frames tern says after it.
+    type After = (Box<dyn FnOnce(&std::path::Path) + Send>, Vec<Frame>);
+
+    /// Reads what skiff says until `asked` asks are answered, each
+    /// into `answers` by its number.
+    async fn answered_each(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        answers: &mut BTreeMap<u64, Reply>,
+        asked: usize,
+    ) {
         let answered = async {
             while answers.len() < asked {
                 let line = lines.next_line().await.expect("the pipe reads");
@@ -43314,6 +44063,65 @@ mod tests {
         tokio::time::timeout(PATIENCE, answered)
             .await
             .expect("skiff answers each ask in time");
+    }
+
+    /// What skiff answers as [`a_machine_heard_keeping`] tells, and
+    /// where `after` says so, what it answers to what tern says once
+    /// those are answered and the test has done its part.
+    async fn a_machine_heard_through(
+        (room, kept_of_its_maker): (bool, Kept),
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        (mut frames, answers_gates): (Vec<Frame>, bool),
+        (also, after): (Vec<Frame>, Option<After>),
+    ) -> (BTreeMap<u64, Reply>, Vec<crate::wire::Request>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().to_owned();
+        std::fs::write(
+            kept.join("declared.json"),
+            serde_json::to_vec(&declares(room)).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let gates = answers_gates.then(|| {
+            let listed = kept.join("answers-for");
+            std::fs::write(&listed, "wren\n").expect("the list written");
+            Arc::new(Gates::new(PathBuf::from("/bin/sh"), listed).expect("the gates"))
+        });
+        let starting = Starting {
+            gates,
+            ..steering(&kept)
+        };
+        let (_node, mut heard) = keeping_node(&starting.node);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let shares = places_in(&kept);
+        kept_of_its_maker.laid_in(&shares);
+        let state = shares.state.clone();
+        let shares = kept_of_its_maker.shared(shares);
+        let skiff_end = tokio::spawn(async move {
+            let end = shaped(connection(reading, writing));
+            run(Memory::default(), &membership, end, shares, Some(starting))
+                .await
+                .map(|_| ())
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        let start: Start =
+            serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
+                .expect("a start");
+        let start = Box::new(start);
+        frames.push(Frame::Start { ask: 1, start });
+        let mut asked = 1 + also.len();
+        frames.extend(also);
+        says(&mut far_writing, &frames).await;
+        let mut answers = BTreeMap::new();
+        answered_each(&mut lines, &mut answers, asked).await;
+        if let Some((between, more)) = after {
+            between(&state);
+            asked += more.len();
+            says(&mut far_writing, &more).await;
+            answered_each(&mut lines, &mut answers, asked).await;
+        }
         skiff_end.abort();
         // What is handed on is answered only once the node answered it,
         // so what the node was asked is all heard by now.
@@ -43508,6 +44316,7 @@ mod tests {
             path: a_build().into(),
             from: Some("tern".to_owned()),
             passed: true,
+            vouched: Some(true),
             onward: crate::take::Onward::No,
         });
         let tern = ("tern", Mycelium);
@@ -43627,7 +44436,7 @@ mod tests {
         assert_eq!(reply, Err("it starts nothing".to_owned()), "the node's");
         let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
         let onward = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
-            "from": "tern", "passed": true, "onward": true}});
+            "from": "tern", "passed": true, "vouched": true, "onward": true}});
         assert_eq!(told, onward, "as one that goes onward from skiff too");
 
         // The machine a key proved asks a take that goes onward.
@@ -43762,7 +44571,7 @@ mod tests {
         assert_eq!(reply, Err("it starts nothing".to_owned()), "the node's");
         let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
         let passed = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
-            "from": "tern", "passed": true}});
+            "from": "tern", "passed": true, "vouched": true}});
         assert_eq!(told, passed, "as one a room beside it passed on");
         // The frame writes the word only where it is said, so an end
         // older than it reads a client's take as it always did.
@@ -51075,6 +51884,104 @@ mod tests {
         );
     }
 
+    // Council 000089 (F1, F6, F10 and F14), 7 December 2026: a room
+    // that stopped sending the machine that made it each line, as it
+    // declared a worker no longer, logged that its maker says no
+    // person works there, the one reason that never stops a maker's
+    // lines, and whoever read it looked at the wrong machine.
+    #[tokio::test(start_paused = true)]
+    async fn the_log_says_why_a_room_stops_sending_the_machine_that_made_it_each_line() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, _own) = skiff_said_to_wrens(0);
+        let before = crate::lines::said().len();
+        let unattended = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), unattended).await;
+        said_of_its_own(&mut lines, "tern", before, 1).await;
+        let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
+        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        let said = said_of_its_own(&mut lines, "tern", before, 2).await;
+        assert_eq!(
+            said.get(1).map(String::as_str),
+            Some(
+                "skiff sends tern what its own sessions say as it sends any end, no longer each \
+                 line: skiff doesn't say it is a worker"
+            ),
+            "the stop names what stopped it: {said:?}"
+        );
+    }
+
+    // The same round (F13 and F16): the log gave a maker a person
+    // works at the person as its reason, and said nothing when the
+    // person left though the lines went on, so the last word in the
+    // log of why was no longer why. A maker's reason is that it made
+    // the room, which holds as long as the link.
+    #[tokio::test(start_paused = true)]
+    async fn the_log_says_a_maker_is_sent_each_line_as_the_maker_whoever_works_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, _own) = skiff_said_to_wrens(0);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let said = said_of_its_own(&mut lines, "tern", before, 1).await;
+        let wanted = "skiff sends tern each line its own sessions say, since tern made this \
+                      machine, and judges again the ";
+        assert!(
+            said.len() == 1 && said[0].starts_with(wanted) && said[0].ends_with(" it held back"),
+            "a maker a person works at is sent each line as the maker: {said:?}"
+        );
+        let unattended = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        says_its_machine(&skiff, &mut writing, unattended).await;
+        through_keeps(&mut lines, 2).await;
+        let later = said_of_its_own(&mut lines, "tern", before, 1).await;
+        assert_eq!(
+            later, said,
+            "a person leaving its maker moved the log's word"
+        );
+    }
+
+    // The same round (F3, F7, F11, F12 and F17): the lines go to the
+    // end the link takes as the machine that made this one, which is
+    // its hello's word that it releases this machine, and any end a
+    // pinned key lets in can say that. Where this machine's record
+    // names another as its maker the word is taken as unsaid, and
+    // such an end, saying no person works at it, is sent what it can
+    // use and no more: a second end that says the word earns nothing
+    // by it.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_whose_word_that_it_made_a_room_is_struck_is_sent_no_line_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let state = places_in(&room).state;
+        std::fs::create_dir_all(&state).expect("its state");
+        std::fs::write(state.join("made-by"), "kestrel").expect("its maker kept");
+        let (skiff, own) = skiff_said_to_wrens(0);
+        let before = crate::lines::said().len();
+        let claims = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), claims).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert!(
+            !said_past(before, AGAINST_ITS_RECORD).is_empty(),
+            "tern's word wasn't struck, so this proves nothing: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            times(&heard, &own),
+            0,
+            "an end whose record names another maker heard the room's own word for a room \
+             beside it: {heard:?}"
+        );
+    }
+
     // The proof's hold: home was refused for twelve minutes, and what
     // the rooms' seats said meanwhile lay at home only once the rooms'
     // nodes were started again. Nothing starts again here: one store
@@ -51888,6 +52795,7 @@ mod tests {
     // never told.
     #[tokio::test(start_paused = true)]
     async fn a_link_that_ends_within_its_minute_says_whose_word_it_took() {
+        let before = crate::lines::said().len();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (end, lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
@@ -51900,10 +52808,52 @@ mod tests {
         until(&skiff, |store| store.message(&after).is_some()).await;
         drop((lines, writing));
         let _ = end.await;
-        let log = crate::lines::said().join("\n");
+        // It says so as it leaves and is dropped as its run returns,
+        // and what is said as it is dropped says nothing again.
+        let said = said_past(before, "takes gull's word that");
         assert!(
-            log.contains("skiff takes gull's word that 1 of its lines went on to heron"),
-            "a link that ended before its keep says whose word it took: {log}"
+            said.len() == 1 && said[0].contains("1 of its lines went on to heron"),
+            "a link that ended before its keep says whose word it took, once: {said:?}"
+        );
+    }
+
+    // Council 000097's F1 and F10, 7 December 2026: the word is said
+    // at a keep and by a link that leaves, so one dropped where it
+    // stood within its minute, as each link a node serves is when a
+    // newer build is installed, took a worker's word and said
+    // nothing of it. It says it as it is dropped.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_dropped_within_its_minute_says_whose_word_it_took() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let (id, body) = line_to(0, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &id, json!({"body": body, "path": ["heron"]})).await;
+        // A frame is taken whole before the next is read, so the
+        // path is noted once a later line is kept.
+        let (after, body) = line_to(1, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &after, json!({"body": body})).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let words = "skiff takes gull's word that 1 of its lines went on to heron";
+        assert_eq!(
+            said_past(before, words).len(),
+            0,
+            "no keep has come to say it: {:?}",
+            said_past(before, words)
+        );
+
+        end.abort();
+        let ended = end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        assert_eq!(
+            said_past(before, words).len(),
+            1,
+            "the link dropped says whose word it took: {:?}",
+            said_past(before, "word that")
         );
     }
 
@@ -54375,7 +55325,8 @@ mod tests {
         };
         let named = json!({"to": ["skiff", "wren"]});
         let handed = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
-            "from": "tern", "passed": true, "to": ["skiff", "wren"]}});
+            "from": "tern", "passed": true, "vouched": false,
+            "to": ["skiff", "wren"]}});
         let said_so = "take: tern asked it at its own socket and named skiff: no room is said \
                        to have proved the build, and skiff takes it as one passed on, which \
                        its mark holds";
@@ -54451,10 +55402,12 @@ mod tests {
             far: "tern".to_owned(),
         };
         let handed = json!({"Take": {"machine": "skiff", "kind": "mycelium", "path": a_build(),
-            "from": "tern", "passed": true, "to": ["skiff", "wren"]}});
-        let said_so = "take: tern asked it and named skiff, though tern has not said it is a \
-                       room beside skiff: skiff takes a build that names it as one passed on, \
-                       which its mark holds, from every machine but the one that made it";
+            "from": "tern", "passed": true, "vouched": false,
+            "to": ["skiff", "wren"]}});
+        let said_so = "take: tern asked it and named skiff, and skiff doesn't hold tern as a \
+                       room beside it: its node is told the take is one passed on, which a \
+                       stay mark laid on skiff holds, as of every end but the machine skiff \
+                       reads as having made it";
         let before = said_times(said_so);
         let take = a_take_tern_was_asked(&json!({"to": ["skiff", "wren"]}));
         // Tern says it declares itself no worker, as a room's end says
@@ -54480,10 +55433,10 @@ mod tests {
     // passed on as one, whatever the passer has said it is.
     #[tokio::test]
     async fn a_room_takes_a_build_said_to_be_passed_on_as_one_whatever_its_passer_says_it_is() {
-        let said_so = "take: tern asked it and said its node passes it on, though tern has not \
-                       said it is a room beside skiff: skiff takes a build said to be passed \
-                       on as one, which its mark holds, from every machine but the one that \
-                       made it";
+        let said_so = "take: tern asked it and said its node passes it on, and skiff doesn't \
+                       hold tern as a room beside it: its node is told the take is one passed \
+                       on, which a stay mark laid on skiff holds, as of every end but the \
+                       machine skiff reads as having made it";
         let words = [
             json!({"passed": true}),
             json!({"passed": true, "onward": true, "to_all": true}),
@@ -54527,6 +55480,29 @@ mod tests {
         (room, costs, made): (bool, bool, bool),
         word: &Value,
     ) -> Result<bool, String> {
+        told_of_a_take_keeping((room, costs, made), Kept::Nothing, word).await
+    }
+
+    /// What skiff's node is told of `word`'s take as
+    /// [`told_of_a_take`] says, skiff keeping `kept` of which
+    /// machine made it as tern's link opens.
+    async fn told_of_a_take_keeping(
+        (room, costs, made): (bool, bool, bool),
+        kept: Kept,
+        word: &Value,
+    ) -> Result<bool, String> {
+        let (reply, taken) = a_take_answered_keeping((room, costs, made), kept, word).await;
+        taken.ok_or_else(|| reply.expect_err("a take its node isn't asked is refused"))
+    }
+
+    /// What skiff answers `word`'s take as [`told_of_a_take_keeping`]
+    /// tells, and what its node is told of it, where it is told: the
+    /// node answers each ask that it starts nothing.
+    async fn a_take_answered_keeping(
+        (room, costs, made): (bool, bool, bool),
+        kept: Kept,
+        word: &Value,
+    ) -> (Reply, Option<bool>) {
         let keyed = Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -54536,14 +55512,15 @@ mod tests {
             hello.releases = made;
         }
         let take = a_take_tern_was_asked(word);
+        let skiff = (room, kept);
         let (mut answers, heard) =
-            a_machine_heard_opening(room, keyed, |end| end, (opening, false), vec![take]).await;
+            a_machine_heard_keeping(skiff, keyed, |end| end, (opening, false), vec![take]).await;
         let reply = answers.remove(&2).expect("its take is answered");
         let taken = heard.into_iter().find_map(|request| match request {
             crate::wire::Request::Take { passed, .. } => Some(passed),
             _ => None,
         });
-        taken.ok_or_else(|| reply.expect_err("a take its node isn't asked is refused"))
+        (reply, taken)
     }
 
     // HBZALA 6686baa4 and 413ef2a9, 7 December 2026: what a machine's
@@ -54562,33 +55539,39 @@ mod tests {
         let plain = || json!({});
         let passed = || json!({"passed": true});
         let named = || json!({"to": ["skiff", "wren"]});
-        // Skiff a room, tern a worker, tern made skiff; the take's
-        // word; and what skiff's node is told, or why it is refused.
+        // Skiff a room, tern a worker, tern says it made skiff; the
+        // take's word; and what skiff's node is told, or why it is
+        // refused. Skiff keeps no record of which machine made it
+        // until tern says so, and a record kept on an end's first
+        // word isn't read, so tern's take is weighed as where it
+        // never said it, and one refused is answered with that
+        // (`a_take_is_told_by_the_record_laid_of_which_machine_made_this_one`).
+        let unread = neither.to_owned() + UNREAD;
         let rows = [
             ((true, true, false), plain(), Err(neither)),
             ((true, true, false), passed(), Ok(true)),
             ((true, true, false), named(), Ok(true)),
-            ((true, true, true), plain(), Ok(false)),
-            ((true, true, true), passed(), Ok(false)),
-            ((true, true, true), named(), Ok(false)),
+            ((true, true, true), plain(), Err(unread.as_str())),
+            ((true, true, true), passed(), Ok(true)),
+            ((true, true, true), named(), Ok(true)),
             ((true, false, false), plain(), Ok(false)),
             ((true, false, false), passed(), Ok(true)),
             ((true, false, false), named(), Ok(true)),
             ((true, false, true), plain(), Ok(false)),
-            ((true, false, true), passed(), Ok(false)),
-            ((true, false, true), named(), Ok(false)),
+            ((true, false, true), passed(), Ok(true)),
+            ((true, false, true), named(), Ok(true)),
             ((false, true, false), plain(), Ok(false)),
             ((false, true, false), passed(), Ok(true)),
             ((false, true, false), named(), Ok(true)),
             ((false, true, true), plain(), Ok(false)),
-            ((false, true, true), passed(), Ok(false)),
-            ((false, true, true), named(), Ok(false)),
+            ((false, true, true), passed(), Ok(true)),
+            ((false, true, true), named(), Ok(true)),
             ((false, false, false), plain(), Ok(false)),
             ((false, false, false), passed(), Ok(true)),
             ((false, false, false), named(), Ok(true)),
             ((false, false, true), plain(), Ok(false)),
-            ((false, false, true), passed(), Ok(false)),
-            ((false, false, true), named(), Ok(false)),
+            ((false, false, true), passed(), Ok(true)),
+            ((false, false, true), named(), Ok(true)),
         ];
         for ((room, costs, made), word, told) in rows {
             let row = format!("room {room}, tern a worker {costs}, tern made it {made}, {word}");
@@ -54637,6 +55620,54 @@ mod tests {
         );
     }
 
+    // Council 000191 (F7): the word is asked of an end for a take by
+    // name alone. A plain take, as the machine that made a room asks
+    // of it, goes to an end that doesn't say the word, which the
+    // asking node's side held and the asking end's didn't.
+    #[tokio::test]
+    async fn a_plain_take_is_asked_of_an_end_that_doesnt_say_it_brakes() {
+        let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        (older.as_object_mut().expect("a hello's words")).remove("brakes");
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far, asks) =
+            skiff_asking_tern_that_says(&dir.path().join("room"), older, Some(tern_a_worker()))
+                .await;
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: a_build().into(),
+            onward: crate::take::Onward::No,
+            named: false,
+        };
+        let mut asking = std::pin::pin!(asks.take("tern", take));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Take { .. })) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        let written = serde_json::to_value(heard.last().expect("a frame")).expect("it writes");
+        assert!(
+            written.get("Take").is_some() && written["Take"]["passed"] != json!(true),
+            "the take crosses as a plain one: {written}"
+        );
+    }
+
+    /// Whether PROTOCOL.md says `sentence`, a refusal as the code
+    /// words it, once each machine `names` gives reads as the
+    /// document writes it. The document wraps its lines, so a run
+    /// of spaces of any kind counts as one.
+    pub(super) fn protocol_says(sentence: &str, names: &[(&str, &str)]) -> bool {
+        let written = include_str!("../../PROTOCOL.md")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let sentence = names
+            .iter()
+            .fold(sentence.to_owned(), |said, (name, as_written)| {
+                said.replace(name, as_written)
+            });
+        written.contains(&format!("`{sentence}`"))
+    }
+
     // HBZALA 413ef2a9, on council 000177 (F21), 7 December 2026: an
     // end from before the hold of a take that names its machine
     // hands one heard ahead of its asker's facts to its node as a
@@ -54664,15 +55695,752 @@ mod tests {
             .expect("the ask ends");
         let too_old = "tern's end of its link with skiff is too old to be asked a build by a \
                        room beside it: it doesn't say it holds every take that names it as one \
-                       passed on, so one it heard before it heard what skiff is would pass its \
-                       mark. Ask at tern itself, or again once that end runs a newer build";
+                       passed on, so one it heard before it heard what skiff is could pass its \
+                       mark. Ask at tern itself, or again once tern's way in starts a newer \
+                       build and skiff dials it again";
         assert!(
             matches!(&heard, Ok(Err(why)) if why == too_old),
             "an end that doesn't say it holds a take by name is asked none: {heard:?}"
         );
         assert!(
+            protocol_says(too_old, &[("tern", "MACHINE"), ("skiff", "HERE")]),
+            "and PROTOCOL.md says the refusal as the end does (council 000191, F6)"
+        );
+        assert!(
             !asked_a_take_before_it_answered(&mut lines, &mut far).await,
             "and nothing crossed for it"
+        );
+    }
+
+    /// A node as [`handing_node`] has it, which hands its one line
+    /// again each time the link answers that it is to be asked
+    /// again, as a link does while either end has yet to say what
+    /// it is, and tells of every other answer.
+    fn handing_again_node(
+        socket: &std::path::Path,
+        handed: &'static str,
+    ) -> mpsc::UnboundedReceiver<Value> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, answers) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let mut lines = BufReader::new(reading).lines();
+                let Ok(Some(line)) = lines.next_line().await else {
+                    continue;
+                };
+                if line.starts_with("{\"Stood\"") {
+                    let _ = writing.write_all(STOOD.as_bytes()).await;
+                    continue;
+                }
+                if !line.starts_with("{\"Carry\"") {
+                    held.push((lines, writing));
+                    continue;
+                }
+                let taken = format!("{{\"Ok\":\"Carrying\"}}\n{handed}\n");
+                let _ = writing.write_all(taken.as_bytes()).await;
+                let heard = heard.clone();
+                tokio::spawn(async move {
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let answer: Value = serde_json::from_str(&line).expect("a line is JSON");
+                        let why = answer.pointer("/reply/Err").and_then(Value::as_str);
+                        if why.is_some_and(|why| why.ends_with("; ask again")) {
+                            let _ = writing.write_all(format!("{handed}\n").as_bytes()).await;
+                        } else {
+                            let _ = heard.send(answer);
+                        }
+                    }
+                });
+            }
+        });
+        answers
+    }
+
+    // Council 000191 (F15, and F2, F17): the refusal of an end that
+    // doesn't say `brakes` sent its asker to wait on "that end"
+    // running a newer build, whoever dialled. An end the asking
+    // room dialled is a process the other room's way in started,
+    // which only a dial replaces; one that dialled the asking room
+    // is its node's own, newer as that node is. The asking end
+    // knows which it is, by whether it runs apart from its node,
+    // and says who acts. And it said such an end would pass its
+    // mark, where one from after the hold and before the word
+    // holds and can't say so. Here tern dialled skiff.
+    #[tokio::test]
+    async fn an_end_another_room_dialled_says_that_rooms_node_is_what_renews_its_end() {
+        let handed = "{\"ask\":7,\"asked\":{\"Take\":{\"kind\":\"mycelium\",\
+            \"path\":\"/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mycelium\",\
+            \"to\":[\"tern\"],\"named\":true}}}";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+        let shares = places_in(&kept);
+        std::fs::create_dir_all(&shares.state).expect("its state");
+        std::fs::write(shares.state.join("made-by"), "kestrel").expect("its maker kept");
+        let starting = Starting {
+            asking: Some(Asking::Dialled),
+            ..steering(&kept)
+        };
+        let mut answers = handing_again_node(&starting.node, handed);
+        let (near, far_end) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let keyed = Proven {
+                by: member("skiff"),
+                far: "tern".to_owned(),
+            };
+            let end = connection(reading, writing);
+            run(Memory::default(), &keyed, end, Some(shares), Some(starting)).await
+        });
+        let (far_reading, mut far) = tokio::io::split(far_end);
+        let mut lines = BufReader::new(far_reading).lines();
+        let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        (older.as_object_mut().expect("a hello's words")).remove("brakes");
+        let mut opening = tern_opens_taking(true);
+        opening[0] = serde_json::from_value(json!({"Hello": older})).expect("a hello reads");
+        opening.push(tern_a_worker());
+        says(&mut far, &opening).await;
+        let heard = tokio::time::timeout(PATIENCE, answers.recv())
+            .await
+            .expect("its node is answered");
+        assert_eq!(
+            heard,
+            Some(json!({"ask": 7, "reply": {"Err":
+                "tern's end of its link with skiff is too old to be asked a build by a room \
+                 beside it: it doesn't say it holds every take that names it as one passed \
+                 on, so one it heard before it heard what skiff is could pass its mark. Ask \
+                 at tern itself, or again once tern's node runs a newer build"}})),
+            "the end that dialled is its node's own, and its node is what renews it"
+        );
+        assert!(
+            !asked_a_take_before_it_answered(&mut lines, &mut far).await,
+            "and nothing crossed for it"
+        );
+    }
+
+    // Council 000177 (F20), 7 December 2026, and HBZALA 413ef2a9: a
+    // room handed its node a take that only names it as one passed
+    // on, the one word its node had for a take its mark holds, so
+    // what the room kept of the take said a room beside it had passed
+    // the build on, of a build no room had proved. The end says, of
+    // each take it has held, what it knows of whether a room beside
+    // it vouched for the build: one did, where it holds the asker as
+    // such a room and heard it say its node proved the build; none
+    // did, where the take only names this room; and nothing where it
+    // heard that said by one it holds as no room, which a room heard
+    // ahead of its facts is too (council 000190, F2, F19).
+    #[tokio::test]
+    async fn a_room_tells_its_node_what_it_knows_of_who_vouched_for_a_take() {
+        let by_name = json!({"to": ["skiff", "wren"]});
+        let proved = json!({"passed": true});
+        let proved_for_these = json!({"passed": true, "to": ["skiff", "wren"]});
+        // Whether tern says it is a room; the take's word; what the
+        // end says of whether a room vouched for it.
+        let rows = [
+            (true, &by_name, Some(json!(false))),
+            (false, &by_name, Some(json!(false))),
+            (true, &proved, Some(json!(true))),
+            (false, &proved, None),
+            (true, &proved_for_these, Some(json!(true))),
+            (false, &proved_for_these, None),
+        ];
+        for (costs, word, vouched) in rows {
+            let keyed = Proven {
+                by: member("skiff"),
+                far: "tern".to_owned(),
+            };
+            let take = a_take_tern_was_asked(word);
+            let (_, taken) = a_room_asked_to_take(keyed, |end| end, (costs, false), take).await;
+            let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+            assert_eq!(
+                told.pointer("/Take/passed"),
+                Some(&json!(true)),
+                "tern a room {costs}, {word}: its mark holds it: {told}"
+            );
+            assert_eq!(
+                told.pointer("/Take/vouched"),
+                vouched.as_ref(),
+                "tern a room {costs}, {word}: {told}"
+            );
+        }
+    }
+
+    /// The three words a take says in the table, each with what
+    /// skiff's node is told of it from tern where tern never said it
+    /// made skiff, or why it is refused: skiff a room and tern
+    /// declaring itself a worker as `room` and `costs` say.
+    fn told_where_unsaid(room: bool, costs: bool) -> [(Value, Result<bool, String>); 3] {
+        let neither = "skiff takes a build of mycelium from tern, a room beside it, only where \
+                       tern's node says it proved the build and passes it on, or where the \
+                       take names skiff among the rooms it goes onward to, and this take does \
+                       neither: one asked at tern's socket of every room, or of rooms skiff \
+                       isn't among, is none, and a node older than both words says neither";
+        let plain = if room && costs {
+            Err(neither.to_owned())
+        } else {
+            Ok(false)
+        };
+        [
+            (json!({}), plain),
+            (json!({"passed": true}), Ok(true)),
+            (json!({"to": ["skiff", "wren"]}), Ok(true)),
+        ]
+    }
+
+    // HBZALA aed9de5a and 5ddf5bff, 7 December 2026: the table above
+    // has tern say it made skiff over a key a hand pinned, with no
+    // record of which machine made skiff, so each of its rows rests
+    // on a record kept on that end's first word. Nothing held what a
+    // record laid as skiff was made does. One that names tern has
+    // skiff's node told of each take as a plain one, as the machine
+    // that made a room moves it. One that names another has tern's
+    // word read as unsaid: each row told, or refused, as the one
+    // where tern never said it, a room beside refused what says
+    // neither word among them.
+    #[tokio::test]
+    async fn a_take_is_told_by_the_record_laid_of_which_machine_made_this_one() {
+        for (room, costs) in [(true, true), (true, false), (false, true), (false, false)] {
+            for (word, unsaid) in told_where_unsaid(room, costs) {
+                let row = format!("room {room}, tern a worker {costs}, {word}");
+                let skiff = (room, costs, true);
+                let made = told_of_a_take_keeping(skiff, Kept::Laid("tern"), &word).await;
+                assert_eq!(made, Ok(false), "its record names tern: {row}");
+                let another = told_of_a_take_keeping(skiff, Kept::Laid("wren"), &word).await;
+                assert_eq!(another.ok(), unsaid.ok(), "its record names wren: {row}");
+            }
+        }
+    }
+
+    /// What skiff's node, a room's, is told of two takes that name
+    /// it, each as one passed on or not: tern a worker whose hello
+    /// says its way in releases skiff, over a key a hand pinned.
+    /// Skiff keeps `kept` of which machine made it as the link
+    /// opens, and `between` is done in the folder of its state once
+    /// the first take is answered.
+    async fn told_of_two_takes(
+        kept: Kept,
+        between: impl FnOnce(&std::path::Path) + Send + 'static,
+    ) -> Vec<bool> {
+        let keyed = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let mut opening = tern_opening(Some(declares(true)));
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = true;
+        }
+        let named = json!({"to": ["skiff", "wren"]});
+        let first = a_take_tern_was_asked(&named);
+        let mut second = a_take_tern_was_asked(&named);
+        if let Frame::Take { ask, .. } = &mut second {
+            *ask = 3;
+        }
+        let after: After = (Box::new(between), vec![second]);
+        let takes = (vec![first], Some(after));
+        let skiff = (true, kept);
+        let (_, heard) =
+            a_machine_heard_through(skiff, keyed, |end| end, (opening, false), takes).await;
+        let told = heard.into_iter().filter_map(|request| match request {
+            crate::wire::Request::Take { passed, .. } => Some(passed),
+            _ => None,
+        });
+        told.collect()
+    }
+
+    // Council 000195 (F8), 7 December 2026: every case of who holds
+    // a take sent one take over its link. Two over one link, of the
+    // machine a record laid as skiff was made names, are each told
+    // as a plain one.
+    #[tokio::test]
+    async fn each_take_of_the_machine_a_laid_record_names_is_told_as_a_plain_one() {
+        let told = told_of_two_takes(Kept::Laid("tern"), |_| {}).await;
+        assert_eq!(told, [false, false], "each as its maker's, held by no mark");
+    }
+
+    // Council 000196 (F1, F21), 7 December 2026: nothing held what
+    // the asker reads where skiff's node refuses a take the end
+    // handed it. It is the node's own words, of a room beside whose
+    // take is held as of the machine a laid record names.
+    #[tokio::test]
+    async fn a_take_its_node_refuses_is_answered_in_the_nodes_words() {
+        let passed = json!({"passed": true});
+        let beside = (true, true, false);
+        let (reply, told) = a_take_answered_keeping(beside, Kept::Nothing, &passed).await;
+        assert_eq!(told, Some(true), "a room beside's is told as one passed on");
+        assert_eq!(reply.err().as_deref(), Some("it starts nothing"));
+        let maker = (true, true, true);
+        let (reply, told) = a_take_answered_keeping(maker, Kept::Laid("tern"), &passed).await;
+        assert_eq!(told, Some(false), "its maker's is told as a plain one");
+        assert_eq!(reply.err().as_deref(), Some("it starts nothing"));
+    }
+
+    // Council 000196 (F7, F15), 7 December 2026: what an end asks
+    // after a take is weighed by its hello as what it asked before
+    // one was. An end that said it made skiff, a room, and declares
+    // itself a worker has an update it asks after a take handed to
+    // skiff's node, where a room beside is refused one.
+    #[tokio::test]
+    async fn an_update_asked_after_a_take_is_weighed_by_the_hello_as_before_it() {
+        let keyed = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let mut opening = tern_opening(Some(declares(true)));
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = true;
+        }
+        let take = a_take_tern_was_asked(&json!({"passed": true}));
+        let after: After = (Box::new(|_| {}), vec![Frame::Update { ask: 3 }]);
+        let said = (vec![take], Some(after));
+        let skiff = (true, Kept::Nothing);
+        let (_, heard) =
+            a_machine_heard_through(skiff, keyed, |end| end, (opening, false), said).await;
+        let updates = (heard.iter())
+            .filter(|asked| matches!(asked, crate::wire::Request::Update { .. }))
+            .count();
+        assert_eq!(updates, 1, "its update reaches skiff's node");
+    }
+
+    /// Why skiff doesn't read a record of which machine made it
+    /// that is a folder.
+    const UNREADABLE: &str = "skiff's record of which machine made it, `made-by` in its state, \
+                              couldn't be read: Is a directory (os error 21)";
+
+    /// Why skiff doesn't read a record of which machine made it
+    /// that it kept on an end's first word, and how a hand mends it.
+    const FIRST_WORD: &str = "skiff's record of which machine made it was kept on the first \
+                              word of an end that said it did, not laid as skiff was made: a \
+                              hand that knows its maker writes that machine's name to \
+                              `made-by` in skiff's state where it isn't the name there, and \
+                              then removes the mark `said-made-by` beside it, with the node \
+                              stopped";
+
+    /// What the refusal of a take ends on where tern said its way in
+    /// releases skiff and skiff doesn't read that for itself: that,
+    /// whose log says why, and how a record that is wrong is
+    /// mended, and nothing of what skiff's record holds.
+    const UNREAD: &str = ". tern says its way in releases skiff, which skiff doesn't read for \
+                          itself, as tern's own log says why behind this link's name: where \
+                          skiff's record of which machine made it is wrong, a hand that knows \
+                          its maker writes that machine's name to `made-by` in skiff's state \
+                          where it isn't the name there, and then removes the mark \
+                          `said-made-by` beside it, with its node stopped; a record that named \
+                          another as this link opened is read anew once the link opens again";
+
+    // HBZALA aed9de5a, 7 December 2026: a take of the machine that
+    // made this one is told to its node as a plain one, which no
+    // stay mark holds and no refusal of a room beside meets. The end
+    // told that machine by its hello's word wherever the record of
+    // which machine made this one didn't name another: so an end a
+    // hand-pinned key let in that said the word stepped past the
+    // mark where that record couldn't be read, or was that end's own
+    // first word kept. The end reads the record for itself at each
+    // take, as its node does before it lays or lifts its mark, and
+    // an end it doesn't read so has its take weighed as where it
+    // never said the word, and answered with why.
+    #[tokio::test]
+    async fn a_take_from_an_end_not_read_as_the_maker_is_told_as_any_other_ends() {
+        let unread_so = format!(
+            "take: tern says its way in releases skiff, and skiff doesn't read for itself \
+             that tern made it: {UNREADABLE}; its take is weighed as where it never said so, \
+             by what the two declare, and held where it says it is passed on or names skiff"
+        );
+        let before = said_times(&unread_so);
+        for (room, costs) in [(true, true), (true, false), (false, true), (false, false)] {
+            for (word, unsaid) in told_where_unsaid(room, costs) {
+                let row = format!("room {room}, tern a worker {costs}, {word}");
+                let skiff = (room, costs, true);
+                let unread = told_of_a_take_keeping(skiff, Kept::Unreadable, &word).await;
+                let unsaid = unsaid.map_err(|why| why + UNREAD);
+                assert_eq!(unread, unsaid, "its record can't be read: {row}");
+            }
+        }
+        assert_eq!(
+            said_times(&unread_so),
+            before + 12,
+            "and skiff's log says why, once for each link"
+        );
+        // A record kept on tern's own first word reads no better, and
+        // the log says how a hand mends it.
+        let first_so = format!("{FIRST_WORD}; its take is weighed as where it never said so");
+        let before = said_times(&first_so);
+        let passed = json!({"passed": true});
+        let first = told_of_a_take_keeping((true, false, true), Kept::Nothing, &passed).await;
+        assert_eq!(first, Ok(true), "a record kept on tern's first word");
+        assert!(
+            said_times(&first_so) > before,
+            "and skiff's log says why, and how it is mended"
+        );
+    }
+
+    // Council 000195 (F1, F12, F21), 7 December 2026: what refuses a
+    // worker's take ahead of its being handed on goes by the same
+    // word of the hello, so an end that said it, wasn't read as the
+    // maker and had yet to say what it declares still had a plain
+    // take told to the room's node as its maker's, where one that
+    // never said the word is refused until it declares itself.
+    #[tokio::test]
+    async fn a_take_from_an_end_not_read_as_the_maker_waits_on_what_it_declares() {
+        let keyed = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let mut opening = tern_opening(None);
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = true;
+        }
+        let take = a_take_tern_was_asked(&json!({}));
+        let skiff = (true, Kept::Nothing);
+        let (mut answers, heard) =
+            a_machine_heard_keeping(skiff, keyed, |end| end, (opening, false), vec![take]).await;
+        assert_eq!(
+            answers.remove(&2),
+            Some(Err(
+                "skiff takes no build for tern until it says what it declares".to_owned() + UNREAD
+            )),
+            "refused as of an end that never said it made skiff, and told why it is"
+        );
+        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take { .. }));
+        assert!(!taken, "and skiff's node is asked no take");
+    }
+
+    // Council 000195 (F2, F7), 7 December 2026: a room beside passes
+    // on no harness, and an end that only said it made this room,
+    // which declares itself a worker as a room beside does, had its
+    // harness told to the room's node as its maker's.
+    #[tokio::test]
+    async fn a_harness_from_an_end_not_read_as_the_maker_is_refused_as_a_room_besides() {
+        let harness = json!({"kind": "harness"});
+        let refused = told_of_a_take_keeping((true, true, true), Kept::Nothing, &harness).await;
+        assert_eq!(
+            refused,
+            Err(NO_HARNESS_PASSED.to_owned() + UNREAD),
+            "refused, with that skiff doesn't read tern as the machine that made it"
+        );
+    }
+
+    // Council 000195 (F8, F3, F9), 7 December 2026: the record is
+    // read at each take, not as the link opens alone: one that
+    // names tern as the link opens and another machine by tern's
+    // next take has that take held, and the log says which machine
+    // it names.
+    #[tokio::test]
+    async fn the_record_of_which_machine_made_this_one_is_read_at_each_take() {
+        let names_heron = "take: tern says its way in releases skiff, and skiff doesn't read \
+                           for itself that tern made it: skiff's record of which machine made \
+                           it names \"heron\"";
+        let before = said_times(names_heron);
+        let told = told_of_two_takes(Kept::Laid("tern"), |state| {
+            std::fs::write(state.join("made-by"), "heron\n").expect("its record written over");
+        })
+        .await;
+        assert_eq!(
+            told,
+            [false, true],
+            "the first as its maker's, the second held as any other end's"
+        );
+        assert_eq!(
+            said_times(names_heron),
+            before + 1,
+            "and skiff's log says which machine its record names"
+        );
+    }
+
+    // Council 000196 (F4, F7), 7 December 2026: and a record a hand
+    // mends between two takes is read as mended by the second: one
+    // kept on tern's first word, whose mark a hand removes, has the
+    // take before held and the take after told as its maker's.
+    #[tokio::test]
+    async fn a_record_mended_between_two_takes_is_read_as_mended_by_the_second() {
+        let told = told_of_two_takes(Kept::Nothing, |state| {
+            std::fs::write(state.join("made-by"), "tern\n").expect("its maker's name written");
+            std::fs::remove_file(state.join("said-made-by")).expect("its mark removed");
+        })
+        .await;
+        assert_eq!(
+            told,
+            [true, false],
+            "the first held as any other end's, the second as its maker's"
+        );
+    }
+
+    // Council 000196 (F17, F26), 7 December 2026: the log said why
+    // at every take, so an end let in by a pinned key filled it a
+    // line a take. A reason is said once for a link.
+    #[tokio::test]
+    async fn why_an_end_is_not_read_as_the_maker_is_said_once_a_link() {
+        let names_osprey = "take: tern says its way in releases skiff, and skiff doesn't read \
+                            for itself that tern made it: skiff's record of which machine made \
+                            it names \"osprey\"";
+        let before = said_times(names_osprey);
+        let told = told_of_two_takes(Kept::Laid("osprey"), |_| {}).await;
+        assert_eq!(told, [true, true], "each held as any other end's");
+        assert_eq!(
+            said_times(names_osprey),
+            before + 1,
+            "and skiff's log says why once, with which machine its record names"
+        );
+    }
+
+    // Council 000196 (F8), 7 December 2026: an end whose word was
+    // read as unsaid as its link opened, the record naming another,
+    // was refused as a room beside with no word of why, so the
+    // machine that did make a room whose record names the wrong one
+    // read nothing of what to mend. The answer says that and no
+    // more: which machine a record names is said to no end (F12).
+    #[tokio::test]
+    async fn a_take_refused_an_end_the_record_names_another_than_says_what_is_mended() {
+        let [(plain, refused), ..] = told_where_unsaid(true, true);
+        let refused = refused.expect_err("a room beside's plain take is refused");
+        let told = told_of_a_take_keeping((true, true, true), Kept::Laid("wren"), &plain).await;
+        assert_eq!(
+            told,
+            Err(refused + UNREAD),
+            "refused, with that skiff doesn't read tern so and how a record is mended"
+        );
+    }
+
+    // Council 000196 (F1, F21), 7 December 2026: a take held for an
+    // end not read as the maker is refused by the node, in the
+    // node's words, where a stay mark stands or the build isn't one
+    // it takes so: the end adds why it told its node the take is
+    // one passed on.
+    #[tokio::test]
+    async fn a_held_take_its_node_refuses_an_end_not_read_as_the_maker_is_answered_with_why() {
+        let passed = json!({"passed": true});
+        let skiff = (true, true, true);
+        let (reply, told) = a_take_answered_keeping(skiff, Kept::Nothing, &passed).await;
+        assert_eq!(told, Some(true), "told to skiff's node as one passed on");
+        assert_eq!(
+            reply.err(),
+            Some("it starts nothing".to_owned() + UNREAD),
+            "and its node's refusal is answered with that skiff doesn't read tern as its maker"
+        );
+    }
+
+    /// What skiff answers a take that says its node passes it on
+    /// and the update tern asks after it, whether its node was told
+    /// the take as one passed on, and whether the update reached
+    /// its node: tern a worker whose hello says its way in releases
+    /// skiff, a room keeping `kept` of which machine made it.
+    async fn a_take_then_an_update(kept: Kept) -> (Reply, Reply, Option<bool>, bool) {
+        let keyed = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let mut opening = tern_opening(Some(declares(true)));
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = true;
+        }
+        let take = a_take_tern_was_asked(&json!({"passed": true}));
+        let after: After = (Box::new(|_| {}), vec![Frame::Update { ask: 3 }]);
+        let said = (vec![take], Some(after));
+        let (mut answers, heard) =
+            a_machine_heard_through((true, kept), keyed, |end| end, (opening, false), said).await;
+        let taken = heard.iter().find_map(|request| match request {
+            crate::wire::Request::Take { passed, .. } => Some(*passed),
+            _ => None,
+        });
+        let updated =
+            (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Update { .. }));
+        let take = answers.remove(&2).expect("its take is answered");
+        let update = answers.remove(&3).expect("its update is answered");
+        (take, update, taken, updated)
+    }
+
+    // Council 000197 (F9, F15), 7 December 2026: a take is weighed
+    // by the record as read, and what the end asks after it by its
+    // hello as before. Nothing held that the take's weighing ends
+    // with the take: that an update after one is answered with no
+    // word of the record, and reaches the node or not as the hello
+    // was weighed when the link opened.
+    #[tokio::test]
+    async fn what_is_asked_after_a_take_is_answered_with_no_word_of_the_record() {
+        let (take, update, taken, updated) = a_take_then_an_update(Kept::Nothing).await;
+        assert_eq!(taken, Some(true), "a record on its first word: held");
+        assert_eq!(take, Err("it starts nothing".to_owned() + UNREAD));
+        assert!(updated, "its update reaches skiff's node, by its hello");
+        assert_eq!(
+            update,
+            Err("it starts nothing".to_owned()),
+            "answered in the node's words and no more"
+        );
+        let (take, update, taken, updated) = a_take_then_an_update(Kept::Laid("wren")).await;
+        assert_eq!(taken, Some(true), "a record that names another: held");
+        assert_eq!(take, Err("it starts nothing".to_owned() + UNREAD));
+        assert!(!updated, "its word read as unsaid as the link opened");
+        assert_eq!(
+            update,
+            Err("skiff updates nothing for a worker".to_owned()),
+            "refused as a room beside is, and no more"
+        );
+    }
+
+    // Council 000197 (F11), 7 December 2026: an end no key proved
+    // is handed no take whatever its hello says, and nothing is
+    // read for it: its refusal is the one every such end reads,
+    // with no word of a record after it.
+    #[tokio::test]
+    async fn an_end_no_key_proved_reads_nothing_of_the_record_whatever_it_says() {
+        let mut opening = tern_opening(Some(declares(true)));
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = true;
+        }
+        let take = a_take_tern_was_asked(&json!({}));
+        let skiff = (true, Kept::Nothing);
+        let (mut answers, heard) = a_machine_heard_keeping(
+            skiff,
+            member("skiff"),
+            |end| end,
+            (opening, false),
+            vec![take],
+        )
+        .await;
+        assert_eq!(
+            answers.remove(&2),
+            Some(Err(
+                "skiff takes a build only when asked over a link its key proved, which this \
+                 one isn't"
+                    .to_owned()
+            )),
+            "refused as any end no key proved"
+        );
+        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take { .. }));
+        assert!(!taken, "and skiff's node is asked no take");
+    }
+
+    // Council 000197 (F13), 7 December 2026: a take told as a plain
+    // one, of an end that declares itself no worker, is refused by
+    // the node in the node's words alone where the end isn't read
+    // as the maker: the word of the record follows a take the end
+    // held for that, and no other.
+    #[tokio::test]
+    async fn a_plain_take_its_node_refuses_is_answered_with_no_word_of_the_record() {
+        let lasting = (true, false, true);
+        let (reply, told) = a_take_answered_keeping(lasting, Kept::Nothing, &json!({})).await;
+        assert_eq!(
+            (reply, told),
+            (Err("it starts nothing".to_owned()), Some(false))
+        );
+    }
+
+    // Council 000197 (F3, F2, F1), 7 December 2026: three readings
+    // no test held. The mark alone decides a record that names the
+    // asker: removed with nothing else changed, the next take is
+    // its maker's. A record gone between two takes names none, and
+    // the take after is held. And an end whose word was read as
+    // unsaid as its link opened stays so weighed though the record
+    // names it by its next take.
+    #[tokio::test]
+    async fn the_mark_a_record_gone_and_a_record_mended_late_each_read_as_they_stand() {
+        let told = told_of_two_takes(Kept::Nothing, |state| {
+            std::fs::remove_file(state.join("said-made-by")).expect("its mark removed");
+        })
+        .await;
+        assert_eq!(
+            told,
+            [true, false],
+            "the mark removed, the record as it was"
+        );
+        let names_none = "that tern made it: skiff's record of which machine made it names none";
+        let before = said_times(names_none);
+        let told = told_of_two_takes(Kept::Laid("tern"), |state| {
+            std::fs::remove_file(state.join("made-by")).expect("its record removed");
+        })
+        .await;
+        assert_eq!(told, [false, true], "a record gone by the second take");
+        assert!(
+            said_times(names_none) > before,
+            "and skiff's log says its record names none"
+        );
+        let opened_so = "skiff's record of which machine made it named another as this link \
+                         opened, and its word is weighed by that until the link opens again";
+        let before = said_times(opened_so);
+        let told = told_of_two_takes(Kept::Laid("wren"), |state| {
+            std::fs::write(state.join("made-by"), "tern\n").expect("its maker's name written");
+        })
+        .await;
+        assert_eq!(
+            told,
+            [true, true],
+            "weighed as the link opened until it opens again"
+        );
+        assert!(
+            said_times(opened_so) > before,
+            "and skiff's log says it is weighed by that"
+        );
+    }
+
+    // Council 000197 (F10, F19), 7 December 2026: a node that shares
+    // nothing keeps no record, and an end that says its way in
+    // releases it is read as no maker at a take: held where it says
+    // it is passed on, refused where it says neither word, and the
+    // log says why.
+    #[tokio::test]
+    async fn a_take_of_a_node_that_shares_nothing_is_weighed_as_an_unsaid_ends() {
+        let shares_nothing = "skiff shares nothing, so it keeps no record of which machine \
+                              made it, and reads no end as that machine until its node shares";
+        let before = said_times(shares_nothing);
+        let skiff = (true, true, true);
+        let passed = json!({"passed": true});
+        let held = told_of_a_take_keeping(skiff, Kept::Unshared, &passed).await;
+        assert_eq!(held, Ok(true), "one passed on is held as any other end's");
+        let [(plain, refused), ..] = told_where_unsaid(true, true);
+        let refused = refused.expect_err("a room beside's plain take is refused");
+        let told = told_of_a_take_keeping(skiff, Kept::Unshared, &plain).await;
+        assert_eq!(
+            told,
+            Err(refused + UNREAD),
+            "and one that says neither refused"
+        );
+        assert!(
+            said_times(shares_nothing) > before,
+            "and skiff's log says it shares nothing"
+        );
+    }
+
+    // Council 000197 (F4, F22, F18, F3, F1), 7 December 2026: the
+    // sentence a refusal ends on sent its reader to the log of the
+    // machine that refused, where the line isn't: an end not read
+    // as the maker always dialled, and what the end it reached says
+    // is said on in the dialler's own log, behind the link's name.
+    // It gave the two acts of a mend in no order, where an end reads
+    // the mark at each take, so the name goes in first. And it said
+    // nothing of a record that named another as the link opened,
+    // which is read anew only once the link opens again.
+    #[tokio::test]
+    async fn a_refusal_says_whose_log_says_why_and_the_order_a_record_is_mended_in() {
+        let [(plain, refused), ..] = told_where_unsaid(true, true);
+        let refused = refused.expect_err("a room beside's plain take is refused");
+        let told = told_of_a_take_keeping((true, true, true), Kept::Unreadable, &plain).await;
+        let said = told.expect_err("refused as a room beside's");
+        assert_eq!(
+            said.strip_prefix(refused.as_str()),
+            Some(
+                ". tern says its way in releases skiff, which skiff doesn't read for itself, \
+                 as tern's own log says why behind this link's name: where skiff's record of \
+                 which machine made it is wrong, a hand that knows its maker writes that \
+                 machine's name to `made-by` in skiff's state where it isn't the name there, \
+                 and then removes the mark `said-made-by` beside it, with its node stopped; a \
+                 record that named another as this link opened is read anew once the link \
+                 opens again"
+            ),
+            "after why it was refused: {said}"
+        );
+        // And the log's own word of the mend, of a record kept on
+        // tern's first word, gives the order too.
+        let in_order = "where it isn't the name there, and then removes the mark \
+                        `said-made-by` beside it, with the node stopped; its take is weighed";
+        let before = said_times(in_order);
+        let passed = json!({"passed": true});
+        let first = told_of_a_take_keeping((true, false, true), Kept::Nothing, &passed).await;
+        assert_eq!(first, Ok(true), "a record kept on tern's first word");
+        assert!(
+            said_times(in_order) > before,
+            "skiff's log says the name is written, then the mark removed"
         );
     }
 

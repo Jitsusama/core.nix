@@ -655,7 +655,18 @@ fn each_feed_written_or_taken_away_is_said_by_name_and_never_its_token() {
         taken.len() == 1 && taken[0].contains("delta") && taken[0].contains("taken away"),
         "one says it taken away: {taken:?}"
     );
+    assert!(
+        taken[0].ends_with(", as a take-back fed this machine nothing"),
+        "and why, in the words PROTOCOL gives: {taken:?}"
+    );
     lines.extend(taken);
+    lines.extend(feeds::write(folder.path(), Hand::Feeds(&fed), NOW).lines());
+    let ran_out = feeds::write(folder.path(), Hand::Feeds(&[]), NOW + DAY).lines();
+    assert!(
+        ran_out.len() == 1 && ran_out[0].ends_with(", as its token ran out"),
+        "one written again and left past its end is said taken away as run out: {ran_out:?}"
+    );
+    lines.extend(ran_out);
     assert!(
         !lines.iter().any(|line| line.contains("secret-token")),
         "none says the token: {lines:?}"

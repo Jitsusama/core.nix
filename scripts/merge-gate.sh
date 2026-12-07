@@ -848,16 +848,21 @@ held_by() {
 # What the tree of `$2` holds of the folders beyond the tree of `$1`,
 # as git's id of that patch, left in `patch`, and nothing where they
 # hold the same there. `$3` says what is asked where git can't say.
+# Its id of the patch's letters alone, the spaces left out, is left
+# in `coarse`.
 patch=""
+coarse=""
 patch_of() {
   local diff
   if ! diff=$(git diff-tree -p "$1" "$2" -- "${suites_for[@]}") ||
-    ! patch=$(git patch-id --verbatim <<< "${diff}"); then
+    ! patch=$(git patch-id --verbatim <<< "${diff}") ||
+    ! coarse=$(git patch-id --stable <<< "${diff}"); then
     echo "merge-gate: git couldn't say what $3 changed in ${suites_for[*]}," \
       "failing as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
   patch=${patch%% *}
+  coarse=${coarse%% *}
 }
 # A commit of the gate's own that holds the folders alone, as commit
 # `$1` holds them, left in `alone`: what a merge of three is made of
@@ -867,8 +872,10 @@ patch_of() {
 # folders out other than as `$1` holds them and ends 0: git passes
 # over a name it won't keep in an index, as `.git`, saying so and
 # no more, and a folder short of that name would be judged as the
-# commit's own.
+# commit's own. The first commit laid out short so is left in
+# `unkept_at`, since asking again lays it out no fuller.
 alone=""
+unkept_at=""
 alone_of() {
   local index=${scratch}/alone tree made laid
   alone=""
@@ -880,7 +887,10 @@ alone_of() {
   folder_at "${tree}"
   laid=${folder}
   folder_at "$1"
-  [[ ${laid} == "${folder}" ]] || return 0
+  if [[ ${laid} != "${folder}" ]]; then
+    [[ -n ${unkept_at} ]] || unkept_at=$1
+    return 0
+  fi
   made=$(GIT_AUTHOR_NAME=merge-gate GIT_AUTHOR_EMAIL=merge-gate@localhost \
     GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_NAME=merge-gate \
     GIT_COMMITTER_EMAIL=merge-gate@localhost \
@@ -901,9 +911,12 @@ alone_of() {
 # merged by its lines whatever driver a seat names for files with
 # no attribute, so those change no answer; a `merge` attribute in
 # the repository's own `info/attributes` is still read, and so is
-# what a seat sets of how lines are paired or their ends read,
-# which changed no answer in any case tried. A git that fails
-# otherwise has said neither.
+# what a seat sets of how lines are paired or their ends read:
+# `merge.renormalize` with `core.autocrlf` made a clash a clean
+# merge in one case tried, so those may change an answer on the
+# seat that sets them. A git that fails otherwise has said neither,
+# and one that laid a commit's folders out short of a name it
+# keeps in no index is said as that, which no asking again mends.
 #
 # Until the seventh change after 7 December 2026 that reads those
 # words the change was taken out as a patch, which git lays
@@ -922,6 +935,13 @@ undoes() {
   ours=${alone}
   alone_of "$1"
   theirs=${alone}
+  if [[ -n ${unkept_at} ]]; then
+    echo "merge-gate: ${unkept_at:0:12} holds a name under ${suites_for[*]} that git" \
+      "keeps in no index, as .git, passing it over as it says above, so the gate" \
+      "couldn't lay out what ${2:0:12} changed there and judged nothing. Asking" \
+      "once more ends the same while a commit the head holds bears such a name." >&2
+    exit 4
+  fi
   if [[ -z ${base} || -z ${ours} || -z ${theirs} ]]; then
     echo "merge-gate: git couldn't lay out what ${2:0:12} changed in ${suites_for[*]}" \
       "to take it out of them as ${3:0:12} holds them, failing as it says above," \
@@ -1071,7 +1091,13 @@ takes_back() {
 # oldest did what `$1` did, the folders held those lines before any
 # commit here laid them: one taken out by hand, laid again, and
 # that laying taken back by git's own line took a break out, and
-# until the same change the laying spared it.
+# until the same change the laying spared it. What `$1` did is held
+# against a commit by the letters of the two alone, spaces left
+# out: from the seventh change after 7 December 2026 that reads
+# those words until the eighth it was held as the lines stand, so
+# where the line was laid again by hand after one two off was
+# spaced anew, the taking out no longer read as the same, and the
+# laying taken back was spared.
 #
 # A commit made on one that doesn't hold `$3` can't be told from a
 # twin of a change the folders were made of, or from main merged
@@ -1088,7 +1114,7 @@ its_own() {
   undone=${patch}
   [[ -n ${undone} ]] || return 0
   patch_of "${before}" "$1" "the taking back ${1:0:12}"
-  did=${patch}
+  did=${coarse}
   if ! lines=$(git rev-list --topo-order --parents "$1" "^$2"); then
     echo "merge-gate: git couldn't list what ${1:0:12} holds that ${2:0:12}" \
       "doesn't, failing as it says above, so the gate judged nothing. Ask once more." >&2
@@ -1100,7 +1126,7 @@ its_own() {
     if [[ ${patch} == "${undone}" ]]; then
       found=${at}
       found_on=${on}
-    elif [[ ${patch} == "${did}" ]]; then
+    elif [[ ${coarse} == "${did}" ]]; then
       found=""
     fi
   done <<< "${lines}"

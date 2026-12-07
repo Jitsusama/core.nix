@@ -17,6 +17,8 @@ mod draining;
 mod feeding;
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 mod kept;
+#[cfg(target_os = "linux")]
+mod moved_onto;
 mod noting;
 mod spending;
 

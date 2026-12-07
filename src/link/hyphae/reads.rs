@@ -32,8 +32,9 @@ type Named = Result<Option<String>, (io::ErrorKind, String)>;
 /// made for every quest and read each README and ledger over for
 /// each. Whether a machine was given a quest, a quest was begun by a
 /// worker or its share was stopped is never read through here: each
-/// is asked where it is weighed, so no judgement is made from a mark
-/// kept.
+/// is asked through the walk's marks ([`super::marks::Marks`]), which
+/// an end's own ask reads as it weighs each, so no answer to an ask
+/// is made from a mark kept.
 #[derive(Default)]
 pub(super) struct Reads {
     /// What each quest's ledger says, or why it couldn't be read.

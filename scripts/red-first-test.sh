@@ -2404,7 +2404,7 @@ mkdir "${work}/nowhere"
 told=$(cd "${work}/nowhere" && GIT_CEILING_DIRECTORIES="${work}" \
   GIT_DIR="${work}/elsewhere/.git" bash "${check}" main red 2>&1) || true
 words="the shell names a repository, ${work}/elsewhere/.git, which is set aside,"
-words+=" and this is asked in none."
+words+=" and git reads no repository's files from where this is asked, as it says above."
 if [[ ${told} != *"${words}"* ]]; then
   echo "FAIL a shell that names a repository and asks in none is told so" >&2
   failed=1
@@ -2427,6 +2427,232 @@ fi
 told=$(bash "${check}" main red 2>&1) || true
 if [[ ${told} == *"hands git settings"* ]]; then
   echo "FAIL a shell that hands git no setting is told nothing of one" >&2
+  failed=1
+fi
+
+# The word of a repository set aside comes before the commits asked
+# of are read, so it is said where one of them can't be; and a run
+# asked in no repository ends as git did, which is no verdict.
+code=0
+told=$(GIT_DIR="${work}/elsewhere/.git" bash "${check}" no-such-base red 2>&1) || code=$?
+words="the shell names a repository, ${work}/elsewhere/.git, which is set aside:"
+if ((code == 0)) || [[ ${told} != *"${words}"* ]]; then
+  echo "FAIL a shell that names a repository is told so where the base can't be read:" \
+    "it exited ${code}, saying: ${told}" >&2
+  failed=1
+fi
+code=0
+told=$(cd "${work}/nowhere" && GIT_CEILING_DIRECTORIES="${work}" \
+  GIT_DIR="${work}/elsewhere/.git" bash "${check}" main red 2>&1) || code=$?
+if ((code != 128)); then
+  echo "FAIL a run asked in no repository ends as git did: it exited ${code}" >&2
+  failed=1
+fi
+
+# A cargo config above the repository as well as the clone is the
+# writer's own surroundings, which any cargo run there reads, and
+# so is cargo's own home: neither stops a verdict.
+mkdir -p "${work}/.cargo" "${work}/tmp-own"
+touch "${work}/.cargo/config.toml"
+TMPDIR="${work}/tmp-own" expect 0 main red "red: holds" \
+  "a cargo config above the repository too stops no verdict"
+rm -r "${work}/.cargo"
+mkdir -p "${work}/tmp-home/.cargo"
+touch "${work}/tmp-home/.cargo/config.toml"
+CARGO_HOME="${work}/tmp-home/.cargo" TMPDIR="${work}/tmp-home" \
+  expect 0 main red "red: holds" "nor does cargo's own home above the clone"
+# Nor where that home goes unnamed and is the seat's own `.cargo`,
+# as most seats have it, nor does a `Cargo.toml` above the
+# repository too, which cargo reads from there as well.
+mkdir -p "${work}/tmp-seat/.cargo"
+touch "${work}/tmp-seat/.cargo/config.toml"
+CARGO_HOME="" HOME="${work}/tmp-seat" TMPDIR="${work}/tmp-seat" \
+  expect 0 main red "red: holds" "nor does a seat's own cargo home, unnamed"
+touch "${work}/Cargo.toml"
+TMPDIR="${work}/tmp-own" expect 0 main red "red: holds" \
+  "nor does a Cargo.toml above the repository too"
+rm "${work}/Cargo.toml"
+# A run git finds a repository for and reads no files of, as in one
+# with none checked out, ends as git did too, under git's own words,
+# which are asked for in the tongue this looks for them in.
+git init -q --bare "${work}/bare.git"
+code=0
+told=$(cd "${work}/bare.git" && GIT_DIR="${work}/elsewhere/.git" LC_ALL=C \
+  bash "${check}" main red 2>&1) || code=$?
+if ((code != 128)) || [[ ${told} != *"must be run in a work tree"*"which is set aside,"* ]]; then
+  echo "FAIL a run asked where no files are checked out ends as git did, under its words:" \
+    "it exited ${code}, saying: ${told}" >&2
+  failed=1
+fi
+
+# Cargo reads a config from every folder above the one it runs in,
+# and the clone lies under a folder for temporary files that others
+# may write: a config laid above the clone and not above the
+# repository may be another's, naming a program cargo would run, so
+# nothing is judged.
+mkdir -p "${work}/tmp-shared/.cargo"
+touch "${work}/tmp-shared/.cargo/config.toml"
+TMPDIR="${work}/tmp-shared" expect 2 main red \
+  "/tmp-shared/.cargo/config.toml, which lies above the folder this check clones into" \
+  "a cargo config above the clone alone is judged past by no run"
+mv "${work}/tmp-shared/.cargo/config.toml" "${work}/tmp-shared/.cargo/config"
+TMPDIR="${work}/tmp-shared" expect 2 main red \
+  "/tmp-shared/.cargo/config, which lies above the folder this check clones into" \
+  "nor one by the name cargo read before"
+mkdir "${work}/tmp-shared/inner"
+ln -s tmp-shared/inner "${work}/tmp-link"
+TMPDIR="${work}/tmp-link" expect 2 main red \
+  "/tmp-shared/.cargo/config, which lies above the folder this check clones into" \
+  "nor one folders above where a link for temporary files leads"
+# A folder for temporary files whose name is the beginning of the
+# repository's is no folder above it, and a config that is a link
+# to nothing is one cargo would follow once it led somewhere. The
+# look is made before the reverts are tried, so a run that can't
+# be judged for it ends before one that won't revert is found.
+mkdir -p "${work}/tr/.cargo" "${work}/tmp-dangling/.cargo"
+touch "${work}/tr/.cargo/config.toml"
+TMPDIR="${work}/tr" expect 2 main red \
+  "/tr/.cargo/config.toml, which lies above the folder this check clones into" \
+  "nor one in a folder whose name is the beginning of the repository's"
+TMPDIR="${work}/tr" expect 2 main tangled \
+  "/tr/.cargo/config.toml, which lies above the folder this check clones into" \
+  "and it is said before the reverts are tried"
+ln -s nowhere "${work}/tmp-dangling/.cargo/config.toml"
+TMPDIR="${work}/tmp-dangling" expect 2 main red \
+  "/tmp-dangling/.cargo/config.toml, which lies above the folder this check clones into" \
+  "nor one that is a link to nothing"
+
+# Cargo reads a `Cargo.toml` in each folder above the one it runs
+# in as well, looking for a workspace the crate is of, and one
+# that names it so sets what cargo builds and from where: laid
+# above the clone alone it is judged past by no run, in cargo's
+# home's own folder or not.
+mkdir "${work}/tmp-manifest"
+touch "${work}/tmp-manifest/Cargo.toml"
+TMPDIR="${work}/tmp-manifest" expect 2 main red \
+  "/tmp-manifest/Cargo.toml, which lies above the folder this check clones into" \
+  "a Cargo.toml above the clone alone is judged past by no run"
+touch "${work}/tmp-home/Cargo.toml"
+CARGO_HOME="${work}/tmp-home/.cargo" TMPDIR="${work}/tmp-home" expect 2 main red \
+  "/tmp-home/Cargo.toml, which lies above the folder this check clones into" \
+  "nor one beside cargo's own home"
+rm "${work}/tmp-home/Cargo.toml"
+# One laid after the clone is made and before cargo runs is looked
+# for again as cargo is about to: here it is laid as the pins are
+# told from the other tests, by the last program run before cargo
+# is, where until the change after 7 December 2026's sixth it was
+# laid as the tree of main's code is written, many runs of git
+# before.
+mkdir "${work}/late" "${work}/tmp-late"
+real_comm=$(command -v comm)
+printf '#!%s\n' "${BASH}" > "${work}/late/comm"
+cat >> "${work}/late/comm" << LATE
+if [[ \$1 == -23 ]]; then
+  mkdir -p "${work}/tmp-late/.cargo"
+  touch "${work}/tmp-late/.cargo/config.toml"
+fi
+exec "${real_comm}" "\$@"
+LATE
+chmod +x "${work}/late/comm"
+PATH="${work}/late:${PATH}" TMPDIR="${work}/tmp-late" expect 2 main red \
+  "/tmp-late/.cargo/config.toml, which lies above the folder this check clones into" \
+  "a config laid after the clone is made is looked for again before cargo runs"
+# Cargo's own home is its own where the seat's `.cargo` is a link
+# to it, as a seat that keeps it on another disk has it.
+mkdir -p "${work}/cargo-kept" "${work}/tmp-linked"
+touch "${work}/cargo-kept/config.toml"
+ln -s ../cargo-kept "${work}/tmp-linked/.cargo"
+CARGO_HOME="" HOME="${work}/tmp-linked" TMPDIR="${work}/tmp-linked" \
+  expect 0 main red "red: holds" "cargo's own home reached by a link stops no verdict"
+# Nor one named with a stroke after it, nor one in a folder the
+# seat names by a link.
+CARGO_HOME="${work}/tmp-linked/.cargo/" TMPDIR="${work}/tmp-linked" \
+  expect 0 main red "red: holds" "nor one named with a stroke after it"
+ln -s tmp-linked "${work}/home-by-a-link"
+CARGO_HOME="" HOME="${work}/home-by-a-link" TMPDIR="${work}/tmp-linked" \
+  expect 0 main red "red: holds" "nor one in a folder the seat names by a link"
+# A cargo home named otherwise than `.cargo` is found by no going
+# up, so a `.cargo` in it is no home's, and its config is another's.
+mkdir -p "${work}/tmp-named/.cargo"
+touch "${work}/tmp-named/.cargo/config.toml"
+CARGO_HOME="${work}/tmp-named" TMPDIR="${work}/tmp-named" expect 2 main red \
+  "/tmp-named/.cargo/config.toml, which lies above the folder this check clones into" \
+  "a config in a folder of cargo's home that is no home is judged past by no run"
+# A `.cargo` above the clone that only leads to cargo's home is a
+# link another may have laid there: cargo reads the config through
+# it as that folder's, and reads each path it names from there.
+mkdir "${work}/tmp-led"
+ln -s ../cargo-kept "${work}/tmp-led/.cargo"
+CARGO_HOME="" HOME="${work}/tmp-linked" TMPDIR="${work}/tmp-led" expect 2 main red \
+  "/tmp-led/.cargo/config.toml, which lies above the folder this check clones into" \
+  "a link to cargo's home laid above the clone has its config judged past by no run"
+# A cargo that is rustup's reads a toolchain file in each folder
+# above the one it runs in, and one may name a folder of programs.
+mkdir "${work}/tmp-chain" "${work}/tmp-chain-toml"
+touch "${work}/tmp-chain/rust-toolchain" "${work}/tmp-chain-toml/rust-toolchain.toml"
+TMPDIR="${work}/tmp-chain" expect 2 main red \
+  "/tmp-chain/rust-toolchain, which lies above the folder this check clones into" \
+  "a toolchain file above the clone alone is judged past by no run"
+TMPDIR="${work}/tmp-chain-toml" expect 2 main red \
+  "/tmp-chain-toml/rust-toolchain.toml, which lies above the folder this check clones" \
+  "nor one named as a toml file"
+touch "${work}/tmp-home/rust-toolchain"
+CARGO_HOME="${work}/tmp-home/.cargo" TMPDIR="${work}/tmp-home" expect 2 main red \
+  "/tmp-home/rust-toolchain, which lies above the folder this check clones into" \
+  "nor one beside cargo's own home"
+rm "${work}/tmp-home/rust-toolchain"
+# A cargo home named by no path from the root is one cargo reads
+# from the folder it runs in, which is the clone and not where
+# this is asked: a config found from here by that name is no
+# home's.
+mkdir -p "${work}/tmp-from-here/.cargo"
+touch "${work}/tmp-from-here/.cargo/config.toml"
+CARGO_HOME="../tmp-from-here/.cargo" TMPDIR="${work}/tmp-from-here" expect 2 main red \
+  "/tmp-from-here/.cargo/config.toml, which lies above the folder this check clones" \
+  "a cargo home named from where this is asked has its config judged past by no run"
+
+# Nor does a program a writer's own settings name to watch a
+# repository's files run in the check's clone: git runs it as a
+# hook wherever it reads an index, whatever folder of hooks is named.
+printf '#!%s\npwd >> %s\nexit 1\n' "${BASH}" "${work}/watch-ran" > "${work}/watch"
+chmod +x "${work}/watch"
+printf '[core]\n\tfsmonitor = %s\n' "${work}/watch" > "${work}/settings-watch"
+GIT_CONFIG_GLOBAL="${work}/settings-watch" expect 0 main red "red: holds" \
+  "a watch a writer's own settings name changes no verdict"
+if grep -q -v -x -F "${asked_in}" "${work}/watch-ran" 2> /dev/null; then
+  echo "FAIL nor does it run in the check's clone" >&2
+  failed=1
+fi
+# That holds only where git runs such a program at all: asked
+# where the writer stands, with those settings, it does.
+rm -f "${work}/watch-ran"
+GIT_CONFIG_GLOBAL="${work}/settings-watch" git status > /dev/null
+if ! grep -q -x -F "${asked_in}" "${work}/watch-ran" 2> /dev/null; then
+  echo "FAIL a watch a writer's settings name runs where the writer asks git" >&2
+  failed=1
+fi
+
+# A shell's CDPATH doesn't have the repository it names from where
+# it stands read as another, nor does a name that begins with a
+# dash: it is told nothing, as none was set aside.
+mkdir -p "${work}/cdpath/.git"
+told=$(CDPATH="${work}/cdpath" GIT_DIR=.git bash "${check}" main red 2>&1) || true
+if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
+  echo "FAIL a shell with a CDPATH that names the repository it asks in is told nothing" >&2
+  failed=1
+fi
+ln -s .git "${asked_in}/-P"
+told=$(GIT_DIR=-P bash "${check}" main red 2>&1) || true
+rm "${asked_in}/-P"
+if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
+  echo "FAIL nor one that names it by a name beginning with a dash" >&2
+  failed=1
+fi
+ln -s .git "${asked_in}/-"
+told=$(OLDPWD="${work}" GIT_DIR=- bash "${check}" main red 2>&1) || true
+rm "${asked_in}/-"
+if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
+  echo "FAIL nor one that names it by a dash alone" >&2
   failed=1
 fi
 

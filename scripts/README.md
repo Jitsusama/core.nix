@@ -127,11 +127,20 @@ Programs run beside the repository rather than built into the command:
   in a clone of its own, and a shell that named another is told
   which was read before anything is, as one that handed settings
   is told they were set aside. The clone takes no template and
-  names no folder of hooks, so no hook of the shell's or of a
-  writer's own settings runs in it, and no object is read in the
-  stead of one the repository has replaced. Not covered: a
-  merge driver or a `merge` attribute, which decides what a revert
-  leaves; a link under `src` to a file under `tests`; a shell
+  names no folder of hooks and no program to watch its files, so
+  no hook of the shell's or of a writer's own settings runs in
+  it, and no object is read in the stead of one the repository
+  has replaced. A cargo config, a `Cargo.toml` or a toolchain file
+  in a folder above the clone and not above the repository may be
+  another's, so the run ends 2 naming it; a config in cargo's own
+  home is the writer's, in the folder that home is named in and
+  no other. They are looked for as the clone is made and again as
+  cargo is about to run. Not covered: one laid between that look
+  and cargo's
+  read; a build cargo hands to another machine; a merge driver or
+  a `merge`
+  attribute, which decides what a revert leaves; a link under
+  `src` to a file under `tests`; a shell
   whose one way to have git trust the folder was a setting it
   handed, which git then refuses in its own words; and what else
   a writer's own settings have git run in the clone, as a filter.

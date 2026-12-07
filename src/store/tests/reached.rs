@@ -69,6 +69,34 @@ fn a_record_reached_again_says_no_word_of_its_nodes_until_said_again() {
     );
 }
 
+/// Which machine made it is its node's word alone too, and names it a
+/// room beside one the same machine made: put back as ready it says
+/// none, so no lane is asked of a node that stays silent on a word
+/// from before its link dropped, until that node says it again.
+#[test]
+fn a_record_reached_again_says_no_maker_until_its_node_says_it_again() {
+    let store = memory::Memory::default();
+    let made_by = |store: &memory::Memory| {
+        let tern = store.machines().into_iter().find(|one| one.name == "tern");
+        let said = serde_json::to_value(tern.expect("its record")).expect("it writes");
+        said.get("made_by").cloned()
+    };
+    let tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    let mut said = serde_json::to_value(&tern).expect("it writes");
+    said["made_by"] = serde_json::json!("kestrel");
+    let tern: crate::facts::Machine = serde_json::from_value(said).expect("it reads");
+    store.put_machine(&tern).expect("kept");
+    let kestrel = Some(serde_json::json!("kestrel"));
+    assert_eq!(made_by(&store), kestrel, "as its node said it");
+    let _ = reached(&store, "tern");
+    assert_eq!(made_by(&store), kestrel, "one that stood ready is left so");
+    out_of_reach(&store, "tern", 7, None);
+    let _ = reached(&store, "tern");
+    assert_eq!(made_by(&store), None, "back in reach it says none");
+    store.put_machine(&tern).expect("said again");
+    assert_eq!(made_by(&store), kestrel, "its node's next word stands");
+}
+
 /// Round 000057 (F1, F2): putting a record back said a line of the
 /// words it dropped, as its link was let in and before its node could
 /// say anything, so every link made again with a current node said

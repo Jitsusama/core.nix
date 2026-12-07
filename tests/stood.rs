@@ -27,6 +27,15 @@ const STOOD: &str = "{\"machine\":\"tern\",\"at\":\"2026-12-07T06:20:00Z\",\
 /// Why the node here refuses to say it for wren.
 const UNREACHED: &str = "no link reaches wren now";
 
+/// What a worker socket whose node is from before it said how a take
+/// went answers the ask.
+const OLDER: &str = "not an ask of the worker socket: unknown variant `Stood`, expected one \
+    of `Presence`, `Cells`";
+
+/// What a room chose to refuse in, said by the node here under that
+/// room's name.
+const CHOSEN: &str = "gull answered: not an ask of the worker socket: unknown variant `Stood`";
+
 // Z3U3FS 53ade50b, 7 December 2026: what moves `proved` reads each
 // room's own word of its take from a program, so the word is one
 // line of JSON with nothing around it, and a refusal is no line at
@@ -94,4 +103,81 @@ fn stood_prints_what_a_room_says_of_its_take_alone_and_fails_where_none_is_said(
     );
     let failed = String::from_utf8_lossy(&ended.stderr);
     assert!(failed.contains(UNREACHED), "and says why: {failed}");
+}
+
+// KP0L6A 4b166023, 7 December 2026: whoever judges a build good for
+// every room runs on any of them, where a session has no node socket
+// and asks the worker socket its node named to it. Council 000198
+// (F1, F5): nothing ran the command there, nor showed which refusal
+// it reads as a node from before the ask.
+#[test]
+fn stood_on_a_room_asks_the_worker_socket_its_session_was_told() {
+    let home = tempfile::tempdir().expect("a home");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.path().join("r"))
+        .expect("its runtime folder is made");
+    let worker = home.path().join("worker.sock");
+    let node = UnixListener::bind(&worker).expect("a worker socket");
+    let (heard, asked) = mpsc::channel();
+    std::thread::spawn(move || {
+        for stream in node.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut line = String::new();
+            let read = BufReader::new(&stream).read_line(&mut line);
+            let answer = if line.contains("\"tern\"") {
+                format!("{{\"Ok\":{{\"Stood\":{STOOD}}}}}\n")
+            } else if line.contains("\"wren\"") {
+                format!("{{\"Err\":\"{UNREACHED}\"}}\n")
+            } else if line.contains("\"gull\"") {
+                format!("{{\"Err\":\"{CHOSEN}\"}}\n")
+            } else {
+                format!("{{\"Err\":\"{OLDER}\"}}\n")
+            };
+            if read.is_err() || heard.send(line).is_err() {
+                return;
+            }
+            let _ = stream.write_all(answer.as_bytes());
+        }
+    });
+    // With no node socket under its home, as a session on a room.
+    let stood = |room: &str| {
+        let ended = mycelium(home.path(), &["stood", room])
+            .env("MYCELIUM_WORKER_SOCKET", &worker)
+            .env("MYCELIUM_REALM", "work")
+            .output()
+            .expect("the command runs");
+        assert_eq!(
+            asked.recv_timeout(PATIENCE),
+            Ok(format!("{{\"Stood\":{{\"machine\":\"{room}\"}}}}\n")),
+            "the worker socket is asked the line a node's own socket takes"
+        );
+        let failed = String::from_utf8_lossy(&ended.stderr).into_owned();
+        (ended.status.success(), ended.stdout, failed)
+    };
+    let (went, printed, failed) = stood("tern");
+    assert!(went, "it ends well, saying: {failed}");
+    assert_eq!(
+        String::from_utf8_lossy(&printed),
+        format!("{STOOD}\n"),
+        "the room's word is printed as the worker socket answered it, alone on one line"
+    );
+    let hint = "a hand restarts it on this build";
+    for (room, says, hinted) in [
+        ("wren", UNREACHED, false),
+        ("gull", CHOSEN, false),
+        ("heron", "unknown variant `Stood`", true),
+    ] {
+        let (went, printed, failed) = stood(room);
+        assert!(
+            !went && printed.is_empty() && failed.contains(says),
+            "asked of {room} it fails, prints no line and says why: {failed}"
+        );
+        assert_eq!(
+            failed.contains(hint),
+            hinted,
+            "only a node from before the ask is said to want a restart: {failed}"
+        );
+    }
 }
