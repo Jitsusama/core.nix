@@ -10,8 +10,8 @@
 // over, as the launcher says it as Shortcuts opens, puts its program's
 // layers first, its own chord opening on the first of them, until the
 // launcher closes; a program's desktop entry holds its own layer, one run
-// in the terminal, as Neovim or btop is, by its entry rather than its
-// window; a terminal the portal runs in leads with the portal's layer,
+// in the terminal, as Neovim, btop or the portal is, by its entry rather
+// than its window; a terminal the portal runs in leads with the portal's layer,
 // and Shortcuts kept shut is drawn again over one; and a key that sends
 // its own modifiers, as the Copilot key does, is said as the one key. It
 // exits 0 once every case holds, and otherwise 1, saying which case didn't.
@@ -257,11 +257,15 @@ ShellRoot {
             const btopKeys = map.layerOf("btop");
             expect("btop holds its own keys", btopKeys !== null && btopKeys.layer === "btop",
                 btopKeys ? btopKeys.layer : "nothing");
+            // The portal's row holds what the portal's own file of keys
+            // groups them as (modules/portal/keys.toml), by its entry, with
+            // no title read: Neovim's window is the one in front here.
             const portalKeys = map.layerOf("portal");
-            expect("portal holds the portal's keys, over no portal", portalKeys !== null
-                && portalKeys.layer === "portal" && portalKeys.name === "Portal"
-                && portalKeys.verbs().length > 0, portalKeys
-                ? `${portalKeys.layer} ${portalKeys.name}` : "nothing");
+            const portalHeld = portalKeys ? names(portalKeys.verbs()).join(", ") : "nothing";
+            expect("portal holds the portal's keys by its entry, in their groups",
+                portalKeys !== null && portalKeys.layer === "portal" && portalHeld
+                === "Cells, Moving, Scrolling, Searching, Selecting, Finder, Command Line",
+                portalHeld);
             over("kitty", "\u03C0 - core.nix");
             expect("over pi, Agents first", names(map.everything()).slice(0, 3).join(", ")
                 === "Agents, Terminal, Desktop", names(map.everything()).join(", "));
