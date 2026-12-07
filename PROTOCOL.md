@@ -2620,17 +2620,25 @@ The lines are:
     end's machine runs went, as a `"Stood"` request says it (The
     Socket), answered by `Started`, its reply `{"Stood": stood}` as
     that machine's node said it. The other end asks its node only
-    where its membership proved which machine asked, as a pinned link
-    key does, and then whatever that machine is to its own: the
-    machine that made it, a room beside it or any other, since the
-    answer names no session, holds nothing the asker chose and
-    changes nothing there. Any other end is refused, `HERE says how
-    its take went only when asked over a link its key proved, which
-    this one isn't`, which its log says with who asked; an ask
-    handed on is no line in a log, since it is asked often. It is
-    sent only to an end saying `stood`; of one that doesn't, the
-    asker hears `MACHINE's mycelium is too old to say how its take
-    went`.
+    where its link proved which machine asked, by the pinned key it
+    came in by or by that node's own dial of a line of its SSH
+    file: of two rooms only one dials, so the key alone would have
+    the room that dialled answer the other nothing. It asks then
+    whatever that machine is to its own: the machine that made it,
+    a room beside it or any other, since the answer names no
+    session, holds nothing the asker chose and changes nothing
+    there. Any other end is refused, `HERE says how its take went
+    only to a machine its link proved, by its key or by HERE's own
+    dial of it, which this one didn't`. An end has two such asks
+    with its node at once, and refuses one past them, `2 asks by
+    OTHER of how HERE's take went wait on its node already, as many
+    as this end hands on at once: ask again once one is answered`.
+    Its log says the first refusal over a link with who asked,
+    `OTHER asked HERE how its take went, refused: WHY; said once a
+    link`, and no refusal after it; an ask handed on is no line in
+    a log, since it is asked often. It is sent only to an end
+    saying `stood`; of one that doesn't, the asker hears `MACHINE's
+    mycelium is too old to say how its take went`.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -10680,11 +10688,13 @@ each room that takes it from there passes it no further.
 
 How a take went is each room's own to say, so that whether a build is
 good for every room is read from the rooms themselves. Any machine a
-key proves may ask it: `{"Stood": {"machine"}}` at a node's socket,
+link proves may ask it: `{"Stood": {"machine"}}` at a node's socket,
 which `mycelium stood MACHINE` asks, answers for the
 node's own machine from what it kept, and for another as that
 machine's node answers over the link reaching it (`Stood`, A Link),
-judging nothing of it. The answer is `{"Stood": stood}`, and `stood`
+judging nothing of it but its name: an answer that says another
+machine's is refused, `MACHINE answered how its take went under
+another machine's name, so nothing of what it said is passed on`. The answer is `{"Stood": stood}`, and `stood`
 holds every word below each time, null where the room can't vouch
 for it; none is left out, and none says nought for what isn't
 known:
@@ -10710,7 +10720,8 @@ known:
 - `went_back`: `{"from", "commit", "at", "why"}`, the build the room
   last took and went back from, the commit that build says, when its
   link was pointed back and why, where the room runs another build
-  now.
+  now. `why` holds what a health check printed, so it is kept as its
+  first 600 characters, a space for each control character.
 - `before`: how many sessions the room held as the take pointed its
   link.
 - `now`: how many it holds as it answers, parked ones too.
@@ -10733,11 +10744,17 @@ The room keeps the record in `links/mycelium.stood`, JSON, written
 whole beside it and moved into place as a take points the link, as
 the node starts, as the build's health passes and as the link is
 pointed back. It holds the ids of the sessions held before, which
-never leave the room. A record that can't be written fails no take:
-the log says `mycelium: how the take of PATH goes isn't kept in
-FILE: WHY`, and the room then answers null for what it didn't
-keep. It is read only where a plain file of at most 1 MiB stands,
+never leave the room, so it is written for the node's own account
+alone, mode 0600. A record that can't be written fails no take: the
+log says `mycelium: how the take of PATH goes isn't kept in FILE, so
+this room says less of it when asked: WHY`, and the room then
+answers null for what it didn't keep. It is read only where a plain file of at most 1 MiB stands,
 opened following no link, and believed only of the build it names.
+What it holds leaves the room, so it is believed only whole: a path
+of at most 4096 bytes with no control character in it, a commit of
+forty lowercase hex digits or none, each time shaped as
+`2026-12-07T05:00:00Z`, and a `why` within its bound. With one word
+of it out of shape the room answers as one that kept no record.
 
 The command prints `stood` alone on one line and ends well. Where
 the room or a link refuses, the room isn't reached (`no link reaches

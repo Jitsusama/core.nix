@@ -8,8 +8,8 @@
 //! room went back from. Until 7 December 2026 whoever judged that a
 //! main was good for every room read those from a log on the one
 //! machine that had made the rooms. Every room answers for itself
-//! now ([`answer`]), to its own socket and to any machine a link's
-//! key proved, so that judging runs on any of them.
+//! now ([`answer`]), to its own socket and to any machine a link
+//! proved, so that judging runs on any of them.
 //!
 //! What it answers of the take is read from one file beside the
 //! node's link, [`KEPT`], which the node alone writes:
@@ -29,13 +29,18 @@
 //! written is said in the node's log and fails no take: the room
 //! then vouches for less. Nothing the file holds is believed of any
 //! build but the one it names, so one left by another build, or by
-//! a hand, says nothing of the build the node runs.
+//! a hand, says nothing of the build the node runs. And none of it
+//! is believed unless all of it is shaped as the node writes it
+//! ([`Record::whole`]), since what it holds leaves the room: a
+//! health check's own words are in why a link was pointed back, so
+//! those are cut and cleaned as they are kept ([`bounded`]).
 //!
 //! The ids of the sessions stay in the file. An answer says how
 //! many there were and whether all are held still, to whoever asks.
 
 use std::collections::BTreeSet;
 use std::io::{self, Read as _, Write as _};
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -54,6 +59,18 @@ const NEXT: &str = ".mycelium.stood.new";
 /// The most bytes read of [`KEPT`]: a file past it is no node's
 /// record, and is read as none.
 const MOST: u64 = 1 << 20;
+
+/// The most characters kept, and so said, of why a link was pointed
+/// back: the node's own sentences are a few hundred with a store
+/// path in them, and a health check's words past that are cut.
+const WHY_MOST: usize = 600;
+
+/// The most bytes of a build's path a record is believed with.
+const PATH_MOST: usize = 4096;
+
+/// The shape of each time kept, as [`now`] writes it: a digit where
+/// this holds a nought, and its own byte elsewhere.
+const TIME: &[u8] = b"0000-00-00T00:00:00Z";
 
 /// The file a build says the commit it is built from in, as
 /// `nix/package.nix` writes it where the tree it built had one.
@@ -87,6 +104,49 @@ struct Record {
     kept: Option<bool>,
     /// When its link was pointed back from it, and why.
     back: Option<Back>,
+}
+
+impl Record {
+    /// Whether every word of it that an answer says is shaped as
+    /// the node writes it: a path of no more than [`PATH_MOST`]
+    /// bytes that is text with no control character in it, a commit
+    /// named in full, each time as [`now`] writes one, and a why
+    /// that [`bounded`] would leave as it is.
+    fn whole(&self) -> bool {
+        let path = (self.path.to_str())
+            .is_some_and(|path| path.len() <= PATH_MOST && !path.contains(char::is_control));
+        let commit = self.commit.as_deref().is_none_or(named);
+        let times = [self.took.as_deref(), self.proved.as_deref()];
+        let back = (self.back.as_ref())
+            .is_none_or(|back| timed(&back.at) && bounded(&back.why) == back.why);
+        path && commit && times.into_iter().flatten().all(timed) && back
+    }
+}
+
+/// Whether `said` names a commit in full: forty hex digits, lower.
+fn named(said: &str) -> bool {
+    said.len() == 40
+        && said
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Whether `said` is a time shaped as [`TIME`].
+fn timed(said: &str) -> bool {
+    said.len() == TIME.len()
+        && (said.bytes().zip(TIME)).all(|(byte, shape)| match shape {
+            b'0' => byte.is_ascii_digit(),
+            other => byte == *other,
+        })
+}
+
+/// `why` as it is kept and said: its first [`WHY_MOST`] characters,
+/// each control character among them a space, so no more of what a
+/// health check printed leaves the room than that, and none of it
+/// moves a reader's terminal.
+fn bounded(why: &str) -> String {
+    let clean = |one: char| if one.is_control() { ' ' } else { one };
+    why.chars().take(WHY_MOST).map(clean).collect()
 }
 
 /// A link pointed back.
@@ -195,11 +255,7 @@ fn commit_of(path: &Path) -> Option<String> {
     let file = std::fs::File::open(path.join(COMMIT)).ok()?;
     file.take(64).read_to_string(&mut said).ok()?;
     let said = said.trim_end();
-    let named = said.len() == 40
-        && said
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
-    named.then(|| said.to_owned())
+    named(said).then(|| said.to_owned())
 }
 
 /// The ids of the sessions held in `given`'s folder of them now, or
@@ -215,8 +271,9 @@ fn held(given: &Given) -> Option<BTreeSet<String>> {
 }
 
 /// What the file in `links` holds, if it is a plain file of no more
-/// than [`MOST`] bytes that reads as a record: never through a link,
-/// and never waiting on what is no file.
+/// than [`MOST`] bytes that reads as a record whole
+/// ([`Record::whole`]): never through a link, and never waiting on
+/// what is no file.
 fn read(links: &Path) -> Option<Record> {
     let file = links.join(KEPT);
     let plain = |found: &std::fs::Metadata| found.is_file() && found.len() <= MOST;
@@ -233,11 +290,12 @@ fn read(links: &Path) -> Option<Record> {
     if u64::try_from(said.len()).is_ok_and(|read| read > MOST) {
         return None;
     }
-    serde_json::from_slice(&said).ok()
+    (serde_json::from_slice(&said).ok()).filter(Record::whole)
 }
 
 /// Writes `record` as the file in `links`, whole: a sibling made new,
-/// through no link, then moved into its place.
+/// through no link and for the node's own account alone, since it
+/// holds the ids of sessions, then moved into its place.
 fn write(links: &Path, record: &Record) -> io::Result<()> {
     let next = links.join(NEXT);
     match std::fs::remove_file(&next) {
@@ -247,6 +305,7 @@ fn write(links: &Path, record: &Record) -> io::Result<()> {
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
+        .mode(0o600)
         .open(&next)?;
     file.write_all(&serde_json::to_vec(record)?)?;
     file.sync_all()?;
@@ -323,7 +382,7 @@ pub(super) fn proved(given: &Given, path: &Path) {
 pub(super) fn went_back(given: &Given, from: &Path, why: &str) {
     let back = Some(Back {
         at: now(),
-        why: why.to_owned(),
+        why: bounded(why),
     });
     let record = match read(&given.links).filter(|record| record.path == from) {
         Some(record) => Record { back, ..record },

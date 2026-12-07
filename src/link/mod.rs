@@ -1672,6 +1672,7 @@ async fn run_paced(
         answering,
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
         marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
+        stood: stood::Turns::default(),
         asks: HashMap::new(),
         runs,
         runless,
@@ -3816,6 +3817,9 @@ struct End<S: Store> {
     /// The places of the arrivals this end keeps in hand
     /// ([`MARKS_IN_HAND`]).
     marks_in_hand: Arc<tokio::sync::Semaphore>,
+    /// The asks of how this machine's take went it has with its node
+    /// at once, and whether it said that it refused one.
+    stood: stood::Turns,
     /// Starts asked of the other machine and not yet answered.
     asks: HashMap<u64, oneshot::Sender<Reply>>,
     /// The runs and lends this end carries, either way.

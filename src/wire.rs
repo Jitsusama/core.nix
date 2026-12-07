@@ -286,7 +286,7 @@ pub enum Request {
     /// did. It changes nothing. A node answers it of its own machine
     /// to whoever asks at its socket, and asks another machine over
     /// the link reaching it, whose end hands it to that machine's
-    /// node where the link's key proved who asks.
+    /// node where the link proved who asks.
     Stood {
         /// The machine asked.
         machine: String,

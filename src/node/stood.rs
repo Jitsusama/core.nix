@@ -10,10 +10,18 @@ impl<S: Store> Shared<S> {
     /// as its own record says it ([`crate::take::stood::answer`]), to
     /// whoever asks, since it names no session and changes nothing;
     /// and another's as that machine answers over the link reaching
-    /// it, which this node judges nothing of.
+    /// it, which this node judges nothing of but the name: an answer
+    /// that says another machine's is refused, since whoever gathers
+    /// the rooms' words tells them apart by the name each says.
     pub(super) async fn stood(&self, machine: &str) -> Reply {
         if machine != self.machine {
-            return self.asks.stood(machine).await;
+            return match self.asks.stood(machine).await {
+                Ok(Response::Stood(stood)) if stood.machine != machine => Err(format!(
+                    "{machine} answered how its take went under another machine's name, so \
+                     nothing of what it said is passed on"
+                )),
+                answered => answered,
+            };
         }
         let (builds, machine) = (self.builds.clone(), machine.to_owned());
         // Read apart from the node's own work: it looks at files.
