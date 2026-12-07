@@ -47,7 +47,8 @@ use crate::wire::{Ran, Reply, Request, Response, Run, Start};
 /// How long a link waits before asking its node again once it can't reach
 /// it, as while the node restarts: short, since until it asks again the
 /// node reads its machine ready with no link to ask it through, and a
-/// missing socket costs nothing to try.
+/// missing socket costs nothing to try. A node that refuses the link is
+/// asked again slower ([`asked_again_after`]).
 const ASKED_AGAIN_AFTER: Duration = Duration::from_millis(500);
 
 /// What a link answers its node for an ask the other machine never
@@ -63,6 +64,45 @@ const DROPPED: &str = "the link dropped before it answered";
 /// link's asks, before it hangs up and asks again: a node that took the
 /// call and never answers would otherwise hold the asks for good.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
+
+/// A node's own answer that it carries none of a link's asks, told
+/// apart from a node that can't be reached, never answers or hangs up:
+/// it answers the same until what it refused changes.
+#[derive(Debug)]
+struct Refused(String);
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+/// The longest a link waits before it asks again a node that refuses
+/// to let it carry: long enough that a link refused for good costs its
+/// node two judgements a minute, and short enough that one whose
+/// refusal is mended carries within the half minute.
+const REFUSED_AGAIN_WITHIN: Duration = Duration::from_secs(30);
+
+/// How long a link waits before it asks its node again, having waited
+/// `waited` before the asking that ended as `carried`: twice as long
+/// where the node refused it ([`Refused`]), up to
+/// [`REFUSED_AGAIN_WITHIN`], since a node that refuses answers the
+/// same until what it refused changes, and each asking costs it a
+/// connection and a judgement of the process that asks; and
+/// [`ASKED_AGAIN_AFTER`] after any other end, a node away, one that
+/// never answered and one that carried and hung up among them, since
+/// such a node is restarting.
+fn asked_again_after(waited: Duration, carried: &io::Result<()>) -> Duration {
+    let Err(error) = carried else {
+        return ASKED_AGAIN_AFTER;
+    };
+    match error.get_ref() {
+        Some(why) if why.is::<Refused>() => (waited * 2).min(REFUSED_AGAIN_WITHIN),
+        _ => ASKED_AGAIN_AFTER,
+    }
+}
 
 /// How many pieces of a lend's answer the node holds for a reader that
 /// has stopped taking them, before it lets the lend go. A streamed answer
@@ -726,6 +766,7 @@ pub(super) fn from_node(
     let task = tokio::spawn(async move {
         let mut said = None;
         let mut taken = Some(taken);
+        let mut wait = ASKED_AGAIN_AFTER;
         loop {
             // Each new reason is said once, so a node that stays away for
             // long fills no log.
@@ -733,6 +774,7 @@ pub(super) fn from_node(
             if let Some(taken) = taken.take() {
                 let _ = taken.send(());
             }
+            wait = asked_again_after(wait, &carried);
             if let Err(error) = carried {
                 let why = error.to_string();
                 if said.as_ref() != Some(&why) {
@@ -740,7 +782,7 @@ pub(super) fn from_node(
                     said = Some(why);
                 }
             }
-            tokio::time::sleep(ASKED_AGAIN_AFTER).await;
+            tokio::time::sleep(wait).await;
         }
     });
     (asked, Carrying(task), first_taken)
@@ -781,7 +823,7 @@ async fn carry(
                 let _ = taken.send(());
             }
         }
-        Ok(Err(why)) => return Err(io::Error::other(why)),
+        Ok(Err(why)) => return Err(io::Error::other(Refused(why))),
         _ => return Err(io::Error::other(format!("the node answered {first}"))),
     }
     let held = handed.borrow_and_update().clone();
@@ -2777,6 +2819,90 @@ mod tests {
                 "attach"
             ],
             "one it never dialled is reached over SSH by its name, joined again as it drops"
+        );
+    }
+
+    // A node that refuses a link's `Carry` answers the same until what
+    // it refused changes, and until 6 December 2026 a refused link
+    // asked it again twice a second for as long as it ran, a connection
+    // and a judgement of its process each time. Each refusal now waits
+    // twice as long as the last, thirty seconds at most; a node away,
+    // one that never answers and one that carried and hung up are asked
+    // again as soon as before, since such a node is restarting and
+    // reads its machine ready with no link to ask it through.
+    #[test]
+    fn a_link_its_node_refuses_waits_twice_as_long_each_time_and_thirty_seconds_at_most() {
+        let mut wait = ASKED_AGAIN_AFTER;
+        let mut waits = Vec::new();
+        for _ in 0..8 {
+            let refused = Err(io::Error::other(Refused("it carries none".to_owned())));
+            wait = asked_again_after(wait, &refused);
+            waits.push(wait.as_millis());
+        }
+        assert_eq!(
+            waits,
+            [1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000],
+            "twice the last wait after each refusal, and no longer than thirty seconds"
+        );
+        assert_eq!(
+            io::Error::other(Refused("it carries none".to_owned())).to_string(),
+            "it carries none",
+            "and a refusal reads in the link's log word for word as its node said it"
+        );
+        for (carried, how) in [
+            (Ok(()), "carried, then hung up on"),
+            (Err(io::ErrorKind::NotFound.into()), "away"),
+            (Err(io::ErrorKind::TimedOut.into()), "never answering"),
+            (Err(io::Error::other("the node hung up")), "hanging up"),
+            (
+                Err(io::Error::other("the node answered {}")),
+                "answering what is no answer",
+            ),
+        ] {
+            assert_eq!(
+                asked_again_after(Duration::from_secs(30), &carried),
+                ASKED_AGAIN_AFTER,
+                "a node {how} is asked again as soon as ever, however long the last wait"
+            );
+        }
+    }
+
+    // The same through the asking itself: a node that refuses three
+    // times is asked a second, two and four after each, and one that
+    // then carries and hangs up is asked again half a second on.
+    #[tokio::test(start_paused = true)]
+    async fn a_refused_link_asks_its_node_slower_each_time_and_as_soon_as_ever_once_carried() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (_handing, handed) = watch::channel(None);
+        let (_asked, _carrying, _taken) = from_node(path, "tern", handed);
+        let mut asked_at = Vec::new();
+        for nth in 0..5 {
+            let (stream, _) = listener.accept().await.expect("the link asks its node");
+            asked_at.push(tokio::time::Instant::now());
+            let (reading, mut writing) = stream.into_split();
+            let mut asked = BufReader::new(reading).lines();
+            let first = asked.next_line().await.expect("it asks").expect("a line");
+            assert!(first.contains("Carry"), "the link asks to carry: {first}");
+            let reply: Reply = if nth < 3 {
+                Err("the process that asked isn't proved the end of its link".to_owned())
+            } else {
+                Ok(Response::Carrying)
+            };
+            write(&mut writing, &reply).await.expect("the node answers");
+            // Dropped here, so the node hangs up once it has answered.
+        }
+        let waited: Vec<u128> = asked_at
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]).as_millis())
+            .collect();
+        assert!(
+            matches!(
+                waited[..],
+                [1000..=1100, 2000..=2100, 4000..=4100, 500..=600]
+            ),
+            "each refusal doubles the wait, and a link once carried starts over: {waited:?}"
         );
     }
 }

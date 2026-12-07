@@ -314,7 +314,7 @@ fn a_change_that_isnt_an_owned_one_by_number_is_refused_and_nothing_written() {
     );
     assert!(
         !said.status.success(),
-        "only GitHub's and Slack's receptors keep changes"
+        "only GitHub's, Slack's and the reviews receptor keep changes"
     );
     let refusal = String::from_utf8_lossy(&said.stderr);
     assert!(

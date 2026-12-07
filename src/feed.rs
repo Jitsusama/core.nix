@@ -4,12 +4,14 @@
 //! A receptor keeps what it read beside its counts, in a file of
 //! their own, `<state>/receptors/<source>.items.json`, written whole and
 //! renamed into place, its owner's alone, and never served or carried
-//! across a link: what reaches anyone of an item is the words this node
-//! makes of it, and only for the cell that claims it. An item points at
+//! across a link: what reaches a cell of an item is the words this node
+//! makes of it, and only for the cell that claims it. The reviews
+//! receptor's file the node feeds to nobody yet: it is kept for a
+//! reader on its own machine, which reads the file itself. An item points at
 //! one thing and says why it is there, a word from a short list:
-//! GitHub's and Slack's at a change, by its repository, as `owner/name`,
-//! and its number, and calls' at the calendar event a call was held for, by the
-//! event's id. Never a title, a body, a branch, a comment or a quote,
+//! GitHub's, Slack's and reviews' at a change, by its repository, as
+//! `owner/name`, and its number, and calls' at the calendar event a call
+//! was held for, by the event's id. Never a title, a body, a branch, a comment or a quote,
 //! and no person but the one a change of GitHub's may keep: the login
 //! GitHub gave as its author's, for the node alone, which no cell is
 //! told.
@@ -117,7 +119,7 @@ impl Named {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Item {
-    /// A change of GitHub's.
+    /// A change, named as GitHub names one.
     Change(Change),
     /// A calendar event a call was held for.
     Event(Event),
@@ -379,15 +381,20 @@ fn is_event(event: &str) -> bool {
 
 /// Whether `source`'s receptor may name `named` for `reason`, the one
 /// judgement of what an item may be, as it's written and as it's read:
-/// GitHub's or Slack's a change of a repository GitHub could name, by a
-/// positive number, as a review asked, since a review is asked in a
-/// Slack message as on GitHub; calls' a calendar event, by an id a
-/// calendar could give, as a summary written; any other, nothing.
+/// GitHub's, Slack's or reviews' a change of a repository GitHub could
+/// name, by a positive number, as a review asked, since a review is
+/// asked in a Slack message as on GitHub, and on the hosts of changes
+/// the reviews receptor reads as on GitHub, each naming a change by an
+/// owner, a name and a number and never by an address; calls' a
+/// calendar event, by an id a calendar could give, as a summary
+/// written; any other, nothing.
 fn may_name(source: Source, named: &Named, reason: Reason) -> bool {
     match (source, named, reason) {
-        (Source::Github | Source::Slack, Named::Change(repo, number), Reason::ReviewAsked) => {
-            *number > 0 && is_repo(repo)
-        }
+        (
+            Source::Github | Source::Slack | Source::Reviews,
+            Named::Change(repo, number),
+            Reason::ReviewAsked,
+        ) => *number > 0 && is_repo(repo),
         (Source::Calls, Named::Event(event), Reason::SummaryWritten) => is_event(event),
         _ => false,
     }
@@ -1302,6 +1309,150 @@ mod tests {
         assert_eq!(
             read(state.path(), Source::Slack, "work", now),
             Some(vec![item("jsama/tern", 12)])
+        );
+    }
+
+    #[test]
+    fn reviews_may_name_a_change_as_a_review_asked_and_nothing_more() {
+        let state = tempfile::tempdir().expect("a folder");
+        let now = at(NOW);
+        write(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &[asked("jsama/tern", 12)],
+            now,
+        )
+        .expect("kept");
+        let kept = Some(vec![item("jsama/tern", 12)]);
+        assert_eq!(read(state.path(), Source::Reviews, "work", now), kept);
+        // Anything but a change a host could name, as a review asked.
+        for named in [
+            summed(EVENT),
+            (
+                Named::Change("jsama/tern".to_owned(), 12),
+                Reason::SummaryWritten,
+            ),
+            asked("jsama/tern", 0),
+            asked("tern", 12),
+            asked("jsama/..", 12),
+            asked("https://elsewhere.example/tern", 12),
+        ] {
+            let refused = write(
+                state.path(),
+                Source::Reviews,
+                "work",
+                std::slice::from_ref(&named),
+                now,
+            )
+            .expect_err("refused")
+            .to_string();
+            assert!(
+                refused.starts_with("the reviews receptor may not name "),
+                "{named:?}: {refused}"
+            );
+        }
+        // Who wrote a change is GitHub's alone to say, as written.
+        let (named, reason) = asked("jsama/tern", 12);
+        let authored = write_by(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &[(named, reason, Some("osprey-dev".to_owned()))],
+            now,
+        )
+        .expect_err("an author said by the reviews receptor");
+        assert!(is_missaid(&authored), "{authored}");
+        assert!(
+            authored.to_string().contains("never the reviews receptor"),
+            "{authored}"
+        );
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now),
+            kept,
+            "what was refused left the file as it stood"
+        );
+        // And as read: a file of its holding an author is unsound.
+        let file = state.path().join("reviews.items.json");
+        let mut written: Value =
+            serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
+        written["items"][0]["by"] = "osprey-dev".into();
+        fs::write(&file, written.to_string()).expect("planted");
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now),
+            None,
+            "a reviews file holding an author was read"
+        );
+        // Nor one holding a call's event, or a change kept for another
+        // reason, where the same file with its change alone is read.
+        let since = now.to_string();
+        let sound = json!({"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+            "since": since});
+        written["items"] = json!([sound]);
+        fs::write(&file, written.to_string()).expect("planted");
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now).map(|items| items.len()),
+            Some(1),
+            "a reviews file holding its change alone wasn't read"
+        );
+        for planted in [
+            json!({"event": "abc123defghi", "reason": "summary-written", "since": since}),
+            json!({"repo": "jsama/tern", "number": 12, "reason": "summary-written",
+                "since": since}),
+        ] {
+            written["items"] = json!([sound, planted]);
+            fs::write(&file, written.to_string()).expect("planted");
+            assert_eq!(
+                read(state.path(), Source::Reviews, "work", now),
+                None,
+                "a reviews file holding {planted} was read"
+            );
+        }
+    }
+
+    #[test]
+    fn reviews_holds_a_name_to_a_hundred_and_keeps_a_review_past_its_month_as_new() {
+        let state = tempfile::tempdir().expect("a folder");
+        let now = at(NOW);
+        // A name longer than GitHub gives one, as another host may.
+        let longer = format!("jsama/{}", "a".repeat(LONGEST_NAME + 1));
+        let refused = write(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &[asked(&longer, 12)],
+            now,
+        )
+        .expect_err("a name past the longest was kept")
+        .to_string();
+        assert!(
+            refused.starts_with("the reviews receptor may not name "),
+            "{refused}"
+        );
+        // And one as long as a name may be is kept.
+        let longest = format!("jsama/{}", "a".repeat(LONGEST_NAME));
+        let both = [asked("jsama/tern", 12), asked(&longest, 3)];
+        write(state.path(), Source::Reviews, "work", &both, now).expect("kept");
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now).map(|items| items.len()),
+            Some(2),
+            "a name of the longest a name may be wasn't kept"
+        );
+        // A review still asked thirty days on leaves the file for one
+        // say, and the next keeps it as new.
+        let firsts = |at| {
+            read(state.path(), Source::Reviews, "work", at)
+                .map(|items| items.iter().map(Item::since).collect::<Vec<_>>())
+        };
+        let month = at("2026-12-18T06:00:01Z");
+        write(state.path(), Source::Reviews, "work", &both[..1], month).expect("written");
+        assert_eq!(firsts(month), Some(Vec::new()), "kept past thirty days");
+        let next = at("2026-12-18T06:01:01Z");
+        write(state.path(), Source::Reviews, "work", &both[..1], next).expect("written");
+        assert_eq!(
+            firsts(next),
+            Some(vec![next]),
+            "a review still asked wasn't kept as new by the say after it left"
         );
     }
 

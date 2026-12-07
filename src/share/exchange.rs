@@ -2689,7 +2689,7 @@ pub struct Exchange {
     /// Which machine reaches which quest, by this machine's marks
     /// ([`Self::judged_by`]); none where no link handed one in.
     judge: Option<Judge>,
-    /// Which machines a link of this node reaches now
+    /// Which machines a link of this node reaches now or did lately
     /// ([`Self::linked_by`]); none where no link handed one in, as
     /// where another process than the node carries the link.
     linked: Option<Linked>,
@@ -2720,8 +2720,8 @@ pub struct Exchange {
 /// second one.
 pub type Judge = fn(&Places, &str, &str) -> bool;
 
-/// Which machines a link of this machine's node reaches now, by
-/// name, as it is asked at each look: handed in by the link
+/// Which machines a link of this machine's node reaches now or did
+/// lately, by name, as it is asked at each look: handed in by the link
 /// ([`Exchange::linked_by`]), since the share keeps no link.
 pub type Linked = Box<dyn Fn() -> BTreeSet<String> + Send + Sync>;
 
@@ -2746,7 +2746,7 @@ const README: &str = "record/README.md";
 const JOURNEY: &str = "record/JOURNEY.md";
 
 /// How many machines an end names as given one quest: those a link
-/// of its node reaches now, then the first by name
+/// of its node reaches now or did lately, then the first by name
 /// ([`linked_first`]). And how many a machine keeps of one: the
 /// first by name of those it is told, which the sayer cut already.
 /// A quest's lanes sit on a few rooms, so a set past this is no
@@ -2754,29 +2754,10 @@ const JOURNEY: &str = "record/JOURNEY.md";
 /// disk and a machine it may come to answer.
 const MOST_SIBLINGS: usize = 32;
 
-/// How many looks a machine whose link went still counts as one a
-/// link of this node reaches ([`Exchange::linked_now`]): two
-/// minutes and a half, where a look is every second. A node dials
-/// a machine again after waits that double to a minute, so one
-/// down half a minute is dialled next a minute after its link
-/// went, and one whose link stands a moment each time is dialled
-/// every minute: this is past two such waits, with 28 looks over
-/// for the dials between them, which is enough where those fail
-/// fast. A room's node that starts again on a new build, or a
-/// link that drops and is dialled anew, is so back within it, and
-/// on every link that stood meanwhile its place among the
-/// machines named isn't given to one that answers nothing and
-/// then taken back; and a node that stops, its links going one by
-/// one, names to no room the fewer it had left. The count is each
-/// link's own and starts with the link: one made or dialled anew
-/// while another machine's link is gone knows nothing of that
-/// machine, and names it by name alone until it links again.
-const LINKED_STAYS: u32 = 150;
-
 /// The [`MOST_SIBLINGS`] of `names` an end says of one quest where
 /// they are more, how many of those said a link of its node reaches
-/// now, and how many more it reaches that weren't said: the machines
-/// among `linked` first, then the rest, each by name. Marks stand
+/// now or did lately, and how many more of those weren't said: the
+/// machines among `linked` first, then the rest, each by name. Marks stand
 /// for every machine ever given a quest, and a machine made later is
 /// named later, so the first by name alone are the oldest, stopped
 /// or gone as they may be, and the machines that answer today went
@@ -2796,16 +2777,19 @@ fn linked_first(
 }
 
 /// How the log says which [`MOST_SIBLINGS`] machines were named of
-/// more, `near` of them reached by a link of this node now and
-/// `past` more reached and not named.
+/// more, `near` of them reached by a link of this node now or
+/// lately and `past` more so reached and not named.
 fn which_named(near: usize, past: usize) -> String {
     if near == 0 {
         format!("the first {MOST_SIBLINGS} by name")
     } else if past == 0 {
-        format!("{MOST_SIBLINGS}: the {near} a link here reaches now, then the first by name")
+        format!(
+            "{MOST_SIBLINGS}: the {near} a link here reaches now or did lately, then the first \
+             by name"
+        )
     } else {
         format!(
-            "the first {MOST_SIBLINGS} by name of the {} a link here reaches now",
+            "the first {MOST_SIBLINGS} by name of the {} a link here reaches now or did lately",
             near + past
         )
     }
@@ -2816,11 +2800,8 @@ fn which_named(near: usize, past: usize) -> String {
 /// future holds whole, so that it grows by a pointer.
 #[derive(Default)]
 struct Cuts {
-    /// Each machine a link of this node reached within
-    /// [`LINKED_STAYS`] looks, by how many looks ago it last did
-    /// ([`Exchange::linked_now`]).
-    near: BTreeMap<String, u32>,
-    /// The machines a link reached as the sets found were last cut.
+    /// The machines a link reached, now or lately, as the sets found
+    /// were last cut.
     by: BTreeSet<String>,
     /// Each set past the most that the last look at the marks found,
     /// whole, by which cut it is of (the machines given a quest,
@@ -3655,13 +3636,14 @@ impl Exchange {
     }
 
     /// This end's talk where `linked` says which machines a link of
-    /// this machine's node reaches now. The end that made a machine
+    /// this machine's node reaches now or did lately, which is the
+    /// reader's to keep. The end that made a machine
     /// names those first among the machines given a quest or
     /// reaching it ([`Self::name_given`]), so a machine told at most
     /// [`MOST_SIBLINGS`] a quest is told the ones that answer today.
     /// It is asked on every look ([`Self::linked_now`]), so a
     /// machine linked since is named on the next, and one whose link
-    /// went gives its place back [`LINKED_STAYS`] looks on.
+    /// went gives its place back once the reader says it no longer.
     #[must_use]
     pub fn linked_by(mut self, linked: Linked) -> Self {
         self.linked = Some(linked);
@@ -3669,24 +3651,13 @@ impl Exchange {
         self
     }
 
-    /// The machines a link of this machine's node reaches now, as
-    /// the link's reader says ([`Self::linked_by`]), with each it
-    /// reached within [`LINKED_STAYS`] looks; none where no link
-    /// handed a reader in. Asked once a look: the reader's cost,
-    /// and no walk of any mark.
-    fn linked_now(&mut self) -> BTreeSet<String> {
-        let Some(linked) = &self.linked else {
-            return BTreeSet::new();
-        };
-        let near = &mut self.cuts.near;
-        for ago in near.values_mut() {
-            *ago = ago.saturating_add(1);
-        }
-        for machine in linked() {
-            near.insert(machine, 0);
-        }
-        near.retain(|_, ago| *ago <= LINKED_STAYS);
-        near.keys().cloned().collect()
+    /// The machines a link of this machine's node reaches now or
+    /// did lately, as the link's reader says ([`Self::linked_by`]),
+    /// which keeps how long a machine whose link went still counts;
+    /// none where no link handed a reader in. Asked once a look: the
+    /// reader's cost, and no walk of any mark.
+    fn linked_now(&self) -> BTreeSet<String> {
+        (self.linked.as_ref()).map_or_else(BTreeSet::new, |linked| linked())
     }
 
     /// This end's talk where the two hellos say which end `made` the
@@ -3753,7 +3724,8 @@ impl Exchange {
     /// given each quest, where this end made the other's machine and
     /// serves it as a worker, which is given its quests one by one:
     /// no more than [`MOST_SIBLINGS`] a quest, those a link here
-    /// reaches now and then the first by name ([`linked_first`]), a
+    /// reaches now or did lately and then the first by name
+    /// ([`linked_first`]), a
     /// cut logged once a link and again as the counts it says move
     /// ([`Cuts::cut`]). A machine made for the person is
     /// served every quest and named none. Who was given what is
