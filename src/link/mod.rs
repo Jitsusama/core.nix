@@ -50353,6 +50353,65 @@ mod tests {
         }
     }
 
+    // KP0L6A's read of the lost lines, 7 December 2026 (89b7acf9): a
+    // room that links its siblings keeps a seat of the room beside
+    // under that room's own word, so its home's link held back each
+    // line for that seat as one known to live elsewhere, and the
+    // rooms' own link was the line's only way. Where that link
+    // flapped, three lines of a watch's lay at their room forty
+    // minutes and more, at no machine that could pass them on, since
+    // home said no person worked there. The machine that made a room
+    // is sent each line the room's own sessions say, whatever it
+    // says of a person and before it says: here no link to wren
+    // stands at all, and the line is home's within two keeps.
+    #[tokio::test(start_paused = true)]
+    async fn a_rooms_own_word_for_a_room_beside_it_goes_once_to_the_machine_that_made_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let unattended = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        let untold = Far {
+            attended: None,
+            ..HOME
+        };
+        let ends = [("unattended", unattended), ("untold", untold)];
+        for (n, (case, far)) in ends.into_iter().enumerate() {
+            let room = dir.path().join(case);
+            let (skiff, own) = skiff_said_to_wrens(n);
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let heard = through_keeps(&mut lines, 2).await;
+            assert_eq!(
+                times(&heard, &own),
+                1,
+                "{case}: the machine that made a room heard the room's own word for a room \
+                 beside it other than once: {heard:?}"
+            );
+        }
+    }
+
+    // And the log says which rule such an end is sent by: one sent
+    // each line with no person there read as one that was not.
+    #[tokio::test(start_paused = true)]
+    async fn the_log_says_the_machine_that_made_a_room_is_sent_each_line_with_no_person_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, _own) = skiff_said_to_wrens(0);
+        let before = crate::lines::said().len();
+        let unattended = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), unattended).await;
+        let said = said_of_its_own(&mut lines, "tern", before, 1).await;
+        let wanted = "skiff sends tern each line its own sessions say, since tern made this \
+                      machine, and judges again the ";
+        assert!(
+            said.len() == 1 && said[0].starts_with(wanted),
+            "the log says tern is sent each line as the machine that made skiff: {said:?}"
+        );
+    }
+
     // The proof's hold: home was refused for twelve minutes, and what
     // the rooms' seats said meanwhile lay at home only once the rooms'
     // nodes were started again. Nothing starts again here: one store
@@ -50648,16 +50707,18 @@ mod tests {
     }
 
     /// The lines skiff's log holds past its first `before` that say
-    /// how it sends tern what its own sessions say, once there are
+    /// how it sends `far` what its own sessions say, once there are
     /// `many` of them, each keep of `lines` an hour of them at most.
-    async fn said_of_terns(
+    async fn said_of_its_own(
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far: &str,
         before: usize,
         many: usize,
     ) -> Vec<String> {
+        let sends = format!("skiff sends {far} ");
         let said = || -> Vec<String> {
             (crate::lines::said().into_iter().skip(before))
-                .filter(|line| line.starts_with("skiff sends tern "))
+                .filter(|line| line.starts_with(&sends))
                 .collect()
         };
         for _ in 0..60 {
@@ -50732,17 +50793,20 @@ mod tests {
             "skiff sends tern what its own sessions say as it sends any end, no longer each \
              line: skiff doesn't say it is a worker",
         ];
-        assert_eq!(said_of_terns(&mut lines, before, 2).await, wanted[..2]);
+        let said = said_of_its_own(&mut lines, "tern", before, 2).await;
+        assert_eq!(said, wanted[..2]);
         says_its_machine(&skiff, &mut writing, HOME).await;
         assert_eq!(
-            said_of_terns(&mut lines, before, 2).await,
+            said_of_its_own(&mut lines, "tern", before, 2).await,
             wanted[..2],
             "a word that came back between keeps was said before a keep"
         );
-        assert_eq!(said_of_terns(&mut lines, before, 3).await, wanted[..3]);
+        let said = said_of_its_own(&mut lines, "tern", before, 3).await;
+        assert_eq!(said, wanted[..3]);
         let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
         std::fs::write(room.join("declared.json"), declared).expect("it is written");
-        assert_eq!(said_of_terns(&mut lines, before, 4).await, wanted);
+        let said = said_of_its_own(&mut lines, "tern", before, 4).await;
+        assert_eq!(said, wanted);
     }
 
     // The same round (F6, F24): a room's node can be slow to say
