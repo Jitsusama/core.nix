@@ -256,11 +256,15 @@ that built what it named passed, from nix-offload's record of what passed
 at each commit. A head behind origin's main merges as it stands where
 main has moved none of its files since. Where main has moved one, or one
 in a crate the change's crates read or are read by, `ready` builds again,
-at what the head lands as, each check the earlier pass named, VM tests
-apart: one main's moves don't reach builds nothing, and nothing is taken
-in. A check main added since isn't among them, and the net runs it after
-the merge. On a machine that doesn't build the checks' system, or where
-the pass kept no names, such a head takes main in and is gated again. It
+at what the head lands as, each check the earlier pass's run named, VM
+tests apart: one main's moves don't reach builds nothing, and nothing is
+taken in. A check main added since, or one its nix files renamed or first
+made read the change's files, isn't among them, and the net runs it after
+the merge, as it does for a head whose files main left alone. Such a head
+takes main in and is gated again, and is told why, where the machine
+doesn't build its own checks (`nix-offload/builds-itself`), where `needs`
+named a VM test or wasn't heard, where main has moved a `Cargo.toml` or
+`Cargo.lock` since the pass, or where the run kept no names. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and

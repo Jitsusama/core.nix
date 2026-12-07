@@ -35,10 +35,15 @@
 //!
 //! Where an earlier pass speaks for the head and main has since moved
 //! what it read, the checks that pass named are built in the same
-//! build, in place of a run at a head that took main in (`overlap.rs`).
-//! They are what the change moves, so most build nothing, but one
-//! main's moves reach can take minutes: a build stopped at its limit
-//! keeps what it finished, and asking again goes on from there.
+//! build, in place of a run at a head that took main in (`overlap.rs`),
+//! on a machine that builds its own checks alone: there the store
+//! holds what the pass built, so a check main's moves left alone builds
+//! nothing. One they reach is built, a package or a machine's
+//! evaluation among them, which the list above never holds, and can
+//! take minutes. A build stopped at its limit keeps each check it
+//! finished, and asking again goes on from there; one check that
+//! alone outlasts the limit never ends here, and its refusal says the
+//! other way: a head that takes main in is gated where a gate builds.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -224,9 +229,17 @@ fn weighed_by(
                 mains.said
             )
         });
+        // The way round a named check that can't be built here: a
+        // head with a pass of its own is weighed without them.
+        let or_gated = if also.is_empty() {
+            ""
+        } else {
+            "; or take origin/main in and gate that head, which is weighed without what the \
+             earlier pass named"
+        };
         format!(
             "{} weren't built at what {what} lands as: {}{at_main}\n{} can't merge as it \
-             stands{}",
+             stands{}{or_gated}",
             which(also),
             unbuilt.said,
             short(commit),

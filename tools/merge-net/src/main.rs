@@ -526,14 +526,20 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }
-            // What main moved is weighed here, at the merge, where the
-            // pass kept the names of what it built and this machine
-            // builds them; else the head takes main in, as it did.
-            let named = ready::overlap::named(&ready::record(&checked));
-            if ready::merged::builds_here() && !named.is_empty() {
-                let said = ready::overlap::said(&stands, &checked, &shared, named.len());
-                let passes = [commit, checked.as_str()];
-                return Ok(may_merge_with(commit, main, &passes, &files, &named, &said));
+            // What main moved is weighed here, at the merge, where that
+            // weighs what a run at a head that took main in would
+            // (`ready/overlap.rs`); else the head takes main in, as it
+            // did, and is told why.
+            let passes = [commit, checked.as_str()];
+            let heard = needs_heard(commit, main, &passes, &files);
+            match ready::overlap::weighs_here(&checked, main, heard.as_ref()) {
+                Ok(named) => {
+                    let said = ready::overlap::said(&stands, &checked, &shared, named.len());
+                    return Ok(may_merge_with(commit, main, &passes, &files, &named, &said));
+                }
+                Err(why) => {
+                    eprintln!("merge-net: what main moved isn't weighed at the merge, as {why}");
+                }
             }
             ready::stale::settle(
                 behind,

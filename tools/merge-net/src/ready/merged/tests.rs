@@ -610,6 +610,23 @@ fn what_an_earlier_pass_named_is_built_at_the_merge_beside_the_rest_once_each() 
         ),
         "the refusal doesn't say whose checks weren't built: {said}"
     );
+    let gated = "; or take origin/main in and gate that head, which is weighed without what \
+                 the earlier pass named";
+    let plain = weighed_by(&repo, &head, &main, &[], &|_, _| {
+        Err(Unbuilt {
+            said: "one failed".to_owned(),
+            ended: Ended::Itself,
+        })
+    });
+    assert_eq!(
+        (
+            said.ends_with(gated),
+            plain.is_err_and(|said| said.contains(gated))
+        ),
+        (true, false),
+        "a head refused for what its earlier pass named isn't told the way round them as \
+         its last word, or one with no such pass is: {said}"
+    );
     fs::remove_dir_all(&repo).unwrap();
 }
 
