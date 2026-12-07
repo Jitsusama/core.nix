@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::led::Session;
-use super::{COSTS_THE_LEAD_AT, Line, Look, seconds, tail};
+use super::{COSTS_THE_LEAD_AT, Line, Look, elapsed, seconds, tail};
 
 /// How many reads running a room reads over before it is said.
 const READS_RUNNING: u32 = 2;
@@ -183,7 +183,7 @@ fn said(
     working: &[&Session],
 ) -> Vec<Line> {
     let lead = look.who.lead.as_str();
-    let minutes = (look.now - seconds(&spell.since).unwrap_or(look.now)) / 60;
+    let minutes = elapsed(look.now, seconds(&spell.since).unwrap_or(look.now)) / 60;
     let past = if machine.past.is_empty() {
         "nothing named".to_owned()
     } else {
