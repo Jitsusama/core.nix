@@ -454,6 +454,10 @@ mod tests {
                 .filter(|said| **said == "mycelium: skiff is handed no lend: a lend isn't JSON")
                 .count()
         };
+        assert!(
+            !lender.notes_anew("wren-1", "a lend isn't JSON"),
+            "a machine asked of again is said nothing new, and is the latest asked of"
+        );
         let mut here = Noted::of(lender.clone(), "skiff");
         here.note("a lend isn't JSON");
         here.note("a lend isn't JSON");
@@ -465,11 +469,12 @@ mod tests {
             "and not again at its next link, the lender having noted it"
         );
         assert!(
-            lender.notes_anew("wren-1", "a lend isn't JSON"),
-            "in place of the machine noted longest ago, which is said anew when next asked"
+            lender.notes_anew("wren-2", "a lend isn't JSON"),
+            "in place of the machine asked of longest ago, which is said anew when next asked"
         );
         assert!(
-            !lender.notes_anew("wren-0", no_budget)
+            !lender.notes_anew("wren-1", "a lend isn't JSON")
+                && !lender.notes_anew("wren-0", no_budget)
                 && !lender.notes_anew(&format!("wren-{}", most - 1), "a lend isn't JSON"),
             "while those noted later are kept, one whose reason changed among them"
         );
@@ -540,5 +545,54 @@ mod tests {
         let again = to_say(lender.looks_at("tern"), &mut noted, &mut said_last, every).await;
         assert!(again.is_none());
         assert_eq!(standing(), 2, "the fault that came back is said again");
+    }
+
+    // A look that found the budget standing within its pace forgot the
+    // reason the lender noted, though it had asked no key: so of two
+    // links to one machine, a key not had was said once by each.
+    #[tokio::test]
+    async fn a_key_not_had_is_said_once_though_another_link_finds_the_budget_standing() {
+        use super::super::tests::{handing_tern, rewritten};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Arc::new(handing_tern(dir.path()));
+        let (due, within) = (Duration::ZERO, Duration::from_secs(3600));
+        let (mut first, mut second) = (
+            (Noted::of(lender.clone(), "tern"), None),
+            (Noted::of(lender.clone(), "tern"), None),
+        );
+        let standing = || {
+            crate::lines::said()
+                .iter()
+                .filter(|said| {
+                    said.starts_with(
+                        "mycelium: tern is handed nothing new, and what it holds stands until \
+                         it lapses: ",
+                    )
+                })
+                .count()
+        };
+        for (noted, said_last) in [&mut first, &mut second] {
+            let handed = to_say(lender.looks_at("tern"), noted, said_last, within).await;
+            assert!(
+                handed.is_some_and(|hands| !hands.is_taken_back()),
+                "each link hands its budget"
+            );
+        }
+        rewritten(&dir.path().join("key.sh"), "exit 1\n");
+        // The first link's pace is out, so it asks the key; the second
+        // is within its own, so its look asks none.
+        let keyless = to_say(lender.looks_at("tern"), &mut first.0, &mut first.1, due).await;
+        assert!(keyless.is_none(), "a key not had sends nothing");
+        assert_eq!(standing(), 1, "and why is said");
+        let stands = to_say(lender.looks_at("tern"), &mut second.0, &mut second.1, within).await;
+        assert!(stands.is_none(), "a budget standing sends nothing");
+        let keyless = to_say(lender.looks_at("tern"), &mut second.0, &mut second.1, due).await;
+        assert!(keyless.is_none());
+        assert_eq!(
+            standing(),
+            1,
+            "the look that asked no key forgot no reason, so the lender says it once"
+        );
     }
 }
