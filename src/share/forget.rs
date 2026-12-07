@@ -52,9 +52,12 @@ impl Ledger {
     }
 
     /// Enters `entry` for file `key`, which carries anything forgotten of
-    /// the file from then on.
+    /// the file from then on, and what was kept of it as its folder was
+    /// taken away ([`Self::away`]): no copy is taken that has not seen
+    /// that ([`Self::kept_unseen`]).
     pub fn enter(&mut self, key: String, entry: Entry) {
         self.forgotten.remove(&key);
+        self.away.remove(&key);
         self.files.insert(key, entry);
     }
 

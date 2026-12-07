@@ -5837,7 +5837,7 @@ impl Exchange {
         else {
             return false;
         };
-        if ledger.forgotten_over(key, theirs).is_some() {
+        if ledger.forgotten_over(key, theirs).is_some() || ledger.kept_unseen(key, theirs) {
             return false;
         }
         match settle(&shared, &ledger.state_of(key), theirs) {
@@ -6335,6 +6335,8 @@ impl Exchange {
         if scan.is_new || clones_changed || dropped {
             held.keep()?;
         }
+        // Said once the ledger is kept without them.
+        says_held_no_longer(id, &scan.away);
         Ok(Some(Scanned {
             ledger: Arc::new(held.ledger),
             changed: scan.changed,
@@ -6992,6 +6994,41 @@ impl Exchange {
         self.owed.extend(wants);
     }
 
+    /// Holds no longer each file of the named scratch folder a file
+    /// of quest `id` is in, where that folder is not on the disk at
+    /// all, as a look that finds it so does ([`Ledger::scan_past`]),
+    /// keeping the ledger so and saying it. What is asked, said or
+    /// sent of a file of such a folder before that look comes then
+    /// meets a ledger that holds none of them: a file written there,
+    /// whole or beside another, makes the folder again, and each file
+    /// still held of it would be found gone at the next look and said
+    /// deleted to every machine.
+    fn holds_none_taken_away(
+        id: &str,
+        held: &mut Held,
+        (quest, shared): (&Quest, &Shared),
+    ) -> io::Result<()> {
+        let away = held.ledger.taken_away_with(quest, shared);
+        if !away.is_empty() {
+            held.keep()?;
+            says_held_no_longer(id, &away);
+        }
+        Ok(())
+    }
+
+    /// Looks at one file of quest `id` as [`Ledger::scan_one`] does,
+    /// once no file is held of a folder taken away whole that it is
+    /// in ([`Self::holds_none_taken_away`]).
+    fn looks_at(
+        &self,
+        id: &str,
+        held: &mut Held,
+        (quest, shared): (&Quest, &Shared),
+    ) -> io::Result<Sight> {
+        Self::holds_none_taken_away(id, held, (quest, shared))?;
+        held.ledger.scan_one(quest, shared, &self.machine)
+    }
+
     /// Looks at file `key` of quest `id`, which the other end holds as
     /// `theirs`, as [`Ledger::scan_one`] does, or answers none where
     /// this machine may not read it or reach it, as one under a folder
@@ -7010,6 +7047,9 @@ impl Exchange {
         if held.ledger.aside && shared.place == Place::Record {
             return Ok(Some(Sight::Same));
         }
+        // Apart from the look at the file: a ledger that can't be
+        // kept is no word that the file may not be read.
+        Self::holds_none_taken_away(id, held, (quest, shared))?;
         match held.ledger.scan_one(quest, shared, &self.machine) {
             Ok(sight) => Ok(Some(sight)),
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
@@ -9207,8 +9247,23 @@ impl Exchange {
         if !is_quest(id) || !self.places.ledgers().shares(id) {
             return Ok(());
         }
-        let held = self.places.ledgers().hold(id)?;
+        let mut held = self.places.ledgers().hold(id)?;
         let quest = self.quest(id, &held.ledger);
+        // A clone made in a named folder taken away whole makes the
+        // folder again, so what the ledger held of that folder is let
+        // go first ([`Self::holds_none_taken_away`]).
+        let mut away = Vec::new();
+        for path in clones.keys().filter(|path| quest.holds_clone(path)) {
+            let shared = Shared {
+                place: Place::Scratch,
+                path: path.clone(),
+            };
+            away.extend(held.ledger.taken_away_with(&quest, &shared));
+        }
+        if !away.is_empty() {
+            held.keep()?;
+            says_held_no_longer(id, &away);
+        }
         drop(held);
         for (path, clone) in clones {
             let shared = Shared {
@@ -9389,6 +9444,11 @@ impl Exchange {
                 }
                 continue;
             }
+            // Nor is one that hasn't seen what this machine held of a
+            // file before its folder was taken away, live or deleted.
+            if held.ledger.kept_unseen(&key, &theirs) {
+                continue;
+            }
             let ours = held.ledger.state_of(&key);
             match settle(&shared, &ours, &theirs) {
                 Settled::Keep if ours.hash.is_none() && theirs.hash.is_none() => {
@@ -9414,10 +9474,9 @@ impl Exchange {
                     // from a record waiting to move aside, which isn't the
                     // shared one, nothing is deleted.
                     if !(held.ledger.aside && shared.place == Place::Record) {
-                        // Counted by the disk, as the removal answers:
-                        // the ledger still holds each file of a scratch
-                        // folder taken away whole, and no word takes
-                        // those away.
+                        // Counted by the disk, as the removal answers,
+                        // and never by what the ledger held: no word
+                        // takes away a file the disk doesn't hold.
                         let root = self.places.state.join("before-share");
                         let keeps = (self.keeps(id, &key), root.as_path(), self.mover.as_ref());
                         let of = ((id, key.as_str()), (quest, &shared));
@@ -9837,7 +9896,7 @@ impl Exchange {
             self.refuse_whole(id, key, ("holds", len));
             return Ok(Vec::new());
         }
-        let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
+        let first = self.looks_at(id, &mut held, (&quest, &shared))?;
         let mut body = body_at(&quest, &shared, at)?;
         // Hashed again as it starts to cross, where a whole body read off
         // its hash or one crossing in pieces begins, so what is sent holds
@@ -9916,7 +9975,10 @@ impl Exchange {
             self.unsay(id, key);
         }
         let Some(entry) = held.ledger.files.get(key) else {
-            return Ok(Vec::new());
+            // One held no longer since its folder was taken away whole
+            // is answered as it was while it was held, with no body, so
+            // its ask gives its turn up at once and waits out no time.
+            return Ok(no_body_of(id, key, held.ledger.away.get(key)));
         };
         // One past the most only as it was read is no more sent whole
         // than one found so on disk: one that grew between the look at
@@ -10293,9 +10355,10 @@ impl Exchange {
 
     /// Takes the other end's answer that it has no body of file `key`
     /// of quest `id` under `hash`, the hash it says of it, as an end
-    /// answers whose ledger holds the file and whose disk doesn't: one
-    /// of a scratch folder taken away whole is held so for good, since
-    /// that is no word on another machine's copy. Asking at once can't
+    /// answers whose ledger holds the file, or last held it, and whose
+    /// disk doesn't: one of a scratch folder taken away whole is
+    /// answered so for good, since that is no word on another
+    /// machine's copy. Asking at once can't
     /// mend it, so it is asked no more under that hash on this link,
     /// even from a `Holds` naming it, for [`NO_BODY_UNASKED`]: then it
     /// is asked once more, since that end may hold it again under the
@@ -10580,7 +10643,7 @@ impl Exchange {
                 return Ok(Vec::new());
             }
         }
-        let sight = held.ledger.scan_one(&quest, &shared, &self.machine)?;
+        let sight = self.looks_at(id, &mut held, (&quest, &shared))?;
         if sight == Sight::Changed {
             self.unsay(id, key);
         }
@@ -10923,8 +10986,10 @@ impl Exchange {
         theirs: &State,
         (ledger, key): (&Ledger, &str),
     ) -> Settled {
-        // A copy as old as a deletion forgotten here is never taken.
-        if ledger.forgotten_over(key, theirs).is_some() {
+        // A copy as old as a deletion forgotten here is never taken,
+        // nor one that hasn't seen what was held of a file before its
+        // folder was taken away.
+        if ledger.forgotten_over(key, theirs).is_some() || ledger.kept_unseen(key, theirs) {
             return Settled::Keep;
         }
         // A worker beside this one is the one writer of its folder of
@@ -11757,6 +11822,54 @@ fn scans_for(ledger: &Ledger, found: &BTreeMap<String, Option<Clone>>, folder: &
             .any(|(_, entry)| entry.hash.is_some())
     };
     !found.contains_key(folder) || held()
+}
+
+/// The named scratch folders the files `keys` are in, each as its key
+/// and once, for a line in the log.
+fn folders_of(keys: &[String]) -> String {
+    let named = |key: &String| {
+        let path = key.strip_prefix("scratch/")?;
+        let folder = path.split('/').next()?;
+        Some(format!(
+            "scratch/{}",
+            crate::declared::controls_escaped(folder)
+        ))
+    };
+    let folders: BTreeSet<String> = keys.iter().filter_map(named).collect();
+    folders.into_iter().collect::<Vec<_>>().join(", ")
+}
+
+/// Says in the log that the files keyed `away` of quest `id` are held
+/// here no longer, the named scratch folder each was in having been
+/// taken away whole: how many they are and their folders, which is
+/// what a person counts a removal by. Nothing is said of none.
+fn says_held_no_longer(id: &str, away: &[String]) {
+    let (files, are) = match away.len() {
+        0 => return,
+        1 => ("file", "is"),
+        _ => ("files", "are"),
+    };
+    said!(
+        "{} {files} of {id} under {} {are} held here no longer: each shared scratch folder \
+         was taken away whole from this machine, so none is said deleted, and each comes \
+         back as a machine that holds it as it was held here, or newer, next says so",
+        away.len(),
+        folders_of(away),
+    );
+}
+
+/// The answer to an ask for file `key` of quest `id` that this end
+/// holds no longer and last held at `state`: the file under that hash
+/// with no body, or nothing where it held none.
+fn no_body_of(id: &str, key: &str, state: Option<&State>) -> Vec<Say> {
+    let said = |state: &State| Say::File {
+        quest: id.to_owned(),
+        file: key.to_owned(),
+        state: state.clone(),
+        body: None,
+        mode: None,
+    };
+    state.map(said).into_iter().collect()
 }
 
 /// The clones `ledger` holds once those `found` in the scratch folders

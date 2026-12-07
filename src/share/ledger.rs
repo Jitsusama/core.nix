@@ -99,6 +99,20 @@ pub struct Ledger {
     /// later is refused ([`Self::forgotten_over`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub forgotten: BTreeMap<String, Version>,
+    /// Each file held here no longer since the named scratch folder it
+    /// was in was taken away whole, by its key, at the state it was
+    /// last held at ([`Self::scan_past`]): neither held nor held
+    /// deleted, so none is said and none is found gone. An ask for one
+    /// is answered under that hash with no body, as it was while the
+    /// file was held; one seen here again is taken up from that state,
+    /// so the same file is no change and one written anew is newer
+    /// than the copies other machines kept; one entered again, as
+    /// one come back from another machine is, is kept here no longer
+    /// ([`Self::enter`]); and a copy that has not seen this state is
+    /// never taken ([`Self::kept_unseen`]), so none older comes back
+    /// over it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub away: BTreeMap<String, State>,
     /// The machines named in `theirs` whose link carries the quest's
     /// README alone, so no deletion of another file waits on them.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -174,6 +188,12 @@ pub fn key_of(shared: &Shared) -> String {
     format!("{place}/{}", shared.path)
 }
 
+/// The named scratch folder the file keyed `key` is in, or none for a
+/// file that is in none.
+fn named_folder(key: &str) -> Option<&str> {
+    key.strip_prefix("scratch/")?.split('/').next()
+}
+
 /// The shared file a key names, if it names one.
 #[must_use]
 pub fn shared_of(key: &str) -> Option<Shared> {
@@ -236,7 +256,8 @@ pub enum Sight {
     /// As it was.
     Same,
     /// The same content, its size and time now standing, which the ledger
-    /// keeps so the file isn't read again until they change.
+    /// keeps so the file isn't read again until they change; or the
+    /// same content of a file held no longer, taken up again.
     Settled,
     /// Its content changed, or it came or went.
     Changed,
@@ -257,6 +278,11 @@ pub struct Scan {
     pub changed: Vec<String>,
     /// Whether the ledger holds something new of any file, to be kept.
     pub is_new: bool,
+    /// The key of each file held here no longer, since the named
+    /// scratch folder it was in was taken away whole
+    /// ([`Ledger::away`]): it is neither held nor held deleted, so
+    /// none of them is said.
+    pub away: Vec<String>,
     /// The key of each path passed over, since this machine may not
     /// read it: a file whose content had to be read and couldn't be, and
     /// a folder that couldn't be listed, as itself and not as its files
@@ -306,6 +332,17 @@ impl Ledger {
     /// one never held is not entered, and no file under a folder that
     /// couldn't be listed is found gone, since whether it is there
     /// can't be told.
+    ///
+    /// A file of a named scratch folder that is not on the disk at all
+    /// is held no longer, and not held deleted ([`Scan::away`]): a
+    /// folder taken away whole is no word on another machine's copy.
+    /// Kept as held, each was found gone, so said deleted to every
+    /// machine, once the folder was there again. The state it was held
+    /// at is kept ([`Self::away`]), and it comes back from a machine
+    /// that holds it as that machine next says so, as one taken away
+    /// while its quest was unshared does ([`Self::resume`]). Whether a
+    /// folder is taken away is asked of the disk once a scan, so its
+    /// files are judged alike.
     pub fn scan_past(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
         let mut scan = Scan::default();
         let mut present = HashSet::new();
@@ -339,17 +376,31 @@ impl Ledger {
             }
             Ok(())
         })?;
+        let mut taken: BTreeMap<String, bool> = BTreeMap::new();
         for (key, entry) in &mut self.files {
-            if !present.contains(key)
-                && !shut.iter().any(|folder| lies_under(key, folder))
-                && shared_of(key)
-                    .is_some_and(|shared| quest.carries(&shared) && quest.may_be_removed(&shared))
-                && gone(entry, machine)
-            {
+            if present.contains(key) || shut.iter().any(|folder| lies_under(key, folder)) {
+                continue;
+            }
+            let Some(shared) = shared_of(key).filter(|shared| quest.carries(shared)) else {
+                continue;
+            };
+            let away = named_folder(key).is_some_and(|folder| {
+                let taken = taken.entry(folder.to_owned());
+                *taken.or_insert_with(|| quest.taken_away(&shared))
+            });
+            if away {
+                if entry.hash.is_some() {
+                    scan.away.push(key.clone());
+                }
+            } else if quest.may_be_removed(&shared) && gone(entry, machine) {
                 scan.changed.push(key.clone());
                 scan.is_new = true;
             }
         }
+        for key in &scan.away {
+            self.holds_no_longer(key);
+        }
+        scan.is_new |= !scan.away.is_empty();
         scan.unread.extend(shut);
         Ok(scan)
     }
@@ -416,10 +467,28 @@ impl Ledger {
         }
         let read_at = clock();
         let hash = quest.content_of(shared)?.hash;
-        let forgotten = &mut self.forgotten;
-        let entry = self.files.entry(key.to_owned()).or_insert_with(|| Entry {
-            version: forgotten.remove(key).unwrap_or_default(),
-            ..Entry::default()
+        let (forgotten, away) = (&mut self.forgotten, &mut self.away);
+        // One held no longer since its folder was taken away whole is
+        // taken up as it was held, so the same file there again is no
+        // change, and one written anew is newer than what it was.
+        let taken_up = !self.files.contains_key(key) && away.contains_key(key);
+        let entry = self.files.entry(key.to_owned()).or_insert_with(|| {
+            match (forgotten.remove(key), away.remove(key)) {
+                // One deleted since and forgotten has seen what was
+                // kept of it too.
+                (Some(version), kept) => Entry {
+                    version: kept
+                        .iter()
+                        .fold(version, |seen, state| seen.joined(&state.version)),
+                    ..Entry::default()
+                },
+                (None, Some(state)) => Entry {
+                    hash: state.hash,
+                    version: state.version,
+                    seen: None,
+                },
+                (None, None) => Entry::default(),
+            }
         });
         let changed = entry.hash.as_deref() != Some(hash.as_str());
         if changed {
@@ -429,13 +498,62 @@ impl Ledger {
         let seen = lasting(now, read_at);
         let settled = entry.seen != seen;
         entry.seen = seen;
+        // One taken up again is news to the ledger as it is kept,
+        // which holds it no longer, though the file is as it was.
         Ok(if changed {
             Sight::Changed
-        } else if settled {
+        } else if settled || taken_up {
             Sight::Settled
         } else {
             Sight::Same
         })
+    }
+
+    /// Holds file `key` no longer, keeping the state it was held at
+    /// ([`Self::away`]).
+    fn holds_no_longer(&mut self, key: &str) {
+        if let Some(entry) = self.files.remove(key) {
+            self.away.insert(key.to_owned(), entry.state());
+        }
+    }
+
+    /// Holds no longer each file of the named scratch folder `shared`
+    /// is in, where that folder is not on the disk at all, as a scan
+    /// that finds it so does ([`Self::scan_past`]), answering their
+    /// keys: what looking at one file of it calls for, before a scan
+    /// has. A file then written there, whole or beside another,
+    /// makes the folder again, and a file still held of it would be
+    /// found gone at the next scan and said deleted to every machine.
+    pub fn taken_away_with(&mut self, quest: &Quest, shared: &Shared) -> Vec<String> {
+        let key = key_of(shared);
+        let Some(folder) = named_folder(&key).filter(|_| quest.taken_away(shared)) else {
+            return Vec::new();
+        };
+        let under = format!("scratch/{folder}/");
+        let away: Vec<String> = (self.files.range(under.clone()..))
+            .take_while(|(key, _)| key.starts_with(&under))
+            .filter(|(_, entry)| entry.hash.is_some())
+            .map(|(key, _)| key.clone())
+            .collect();
+        for key in &away {
+            self.holds_no_longer(key);
+        }
+        away
+    }
+
+    /// Whether `theirs`, what another end holds of file `key`, has not
+    /// seen the state this machine last held the file at before its
+    /// folder was taken away ([`Self::away`]), being older than it or
+    /// written apart from it: such a copy is never taken, as none
+    /// older than a file held is. Taken, it would be entered below
+    /// the count this machine had reached for the file, and what is
+    /// written here next would stand no newer than the copies other
+    /// machines kept. The file comes back from a machine that holds
+    /// it as it was held here, or newer.
+    #[must_use]
+    pub fn kept_unseen(&self, key: &str, theirs: &State) -> bool {
+        let unseen = |kept: &State| !theirs.version.holds(&kept.version);
+        !self.files.contains_key(key) && self.away.get(key).is_some_and(unseen)
     }
 
     /// Takes up what `kept`, this quest's ledger as a person's stop of
@@ -445,7 +563,10 @@ impl Ledger {
     /// machine holds of it, where begun at nothing it would stand no
     /// newer and be written over; each deletion; the journey merges are
     /// taken against; and the scratch folders and clones shared, so none
-    /// is taken up as new and moved aside. A file `here` says is gone is
+    /// is taken up as new and moved aside; and the state each file of
+    /// a folder taken away whole was last held at ([`Self::away`]), so
+    /// one written anew while the quest was unshared is newer too. A
+    /// file `here` says is gone is
     /// left out, so one taken away while the quest was unshared is no
     /// deletion said to the machines sharing it, and comes back from one
     /// that holds it. What the other machines held isn't taken up: each
@@ -458,6 +579,11 @@ impl Ledger {
         }
         for (key, version) in kept.forgotten {
             self.forgotten.entry(key).or_insert(version);
+        }
+        for (key, state) in kept.away {
+            if !self.files.contains_key(&key) {
+                self.away.entry(key).or_insert(state);
+            }
         }
         for (path, clone) in kept.clones {
             self.clones.entry(path).or_insert(clone);

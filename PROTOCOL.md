@@ -5717,8 +5717,9 @@ A change found while hearing the other end is said at the next look:
   they are never told, since the worker picks its name, and it is only
   logged. It is still waited on, so a machine handing over isn't let
   go without it. One asked for and sent with no body under a hash, as
-  an end sends of a file its ledger holds and its disk doesn't, which
-  a file of a scratch folder taken away whole stays, isn't taken, nor
+  an end sends of a file its ledger holds or last held and its disk
+  doesn't, which a file of a scratch folder taken away whole stays,
+  isn't taken, nor
   asked again under that hash on this link for an hour, even from a
   `Holds` naming it: then it is asked once more, since that end says
   nothing anew of one it holds again under the same hash. Said under
@@ -5842,7 +5843,20 @@ settling node tells the quest's sessions of a copy put beside: a `finding` from
 A deletion gives way to a write. A scratch file is taken as deleted only
 while its named folder is there: a folder gone whole, as concluding a
 quest takes a machine's whole scratch, is no word on another machine's
-copy. Record text crosses with the home folder
+copy. The machine it went from holds its files no longer once it
+finds the folder not on its disk, at a look or as a file of it is
+asked for, said or sent: it says none of them, held or deleted, so
+the folder there again finds none of them gone. It keeps the state
+each was last held at. An ask for one is answered under that hash
+with no body, as before. One there again is taken up from that
+state, so the same file is no change and one written anew is newer
+than the copies other machines kept. Each comes back from a machine
+that holds it as it was held here, or newer, as that machine next
+says so, as it does when a link to it is next made; a copy that has
+not seen what was held here is not taken. A file
+deleted while the folder was there stays deleted,
+and a folder that can't be told to be there or not keeps its files
+as held. Record text crosses with the home folder
 marked, so a path under `/home/jitsusama` reads `/Users/jsama` on a
 Mac. Each write takes the quest's lock as the harness does and lands by
 rename, so a session never reads half a file.
