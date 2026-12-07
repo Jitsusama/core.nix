@@ -370,8 +370,14 @@ or launchd, and [`home.nix`][2] the account's.
   reads a begin's and an action's again to find what it began; the
   others are for a person reading the journal, and bytes out of
   shape name no path at all. The journal is read for what was begun
-  as its tail is, a byte that isn't UTF-8 costing its own line at
-  most, as a line a power cut tore can end inside a character. The
+  a line at a time, a byte that isn't UTF-8 costing its own line at
+  most, as a line a power cut tore can end inside a character. A
+  line holding such a byte says nothing even when it is whole: the
+  guard writes none, and read with U+FFFD there it began or ended
+  another folder's. A line written after one a power cut or a full
+  disk tore starts on a line of its own; joined to it the two said
+  nothing, and a `begin` so lost left what it moved aside for no
+  guard to find. The
   status file tells such a path as the text alone where nothing
   reads it back: a thing cleared, a disk, a frozen writer's disk. A
   holder is read back, by `disk-guard status` to mark what's kept
