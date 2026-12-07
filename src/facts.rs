@@ -697,7 +697,10 @@ pub enum Readiness {
     Stopped,
 }
 
-/// Since when, and on whose word, a machine reads [`Readiness::Stopped`].
+/// Since when, and on whose word, a machine reads [`Readiness::Stopped`]:
+/// its provider's, said by the way in to it, or, in what a node
+/// answers of a machine out of reach, that machine's own that it holds
+/// the node's off for a while ([`Stopped::holds_off`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stopped {
     /// When it was first said stopped, in whole seconds since the epoch,
@@ -712,8 +715,20 @@ pub struct Stopped {
     /// stale record, not a session set on faking a stop.
     #[serde(default)]
     pub said: i64,
-    /// What its way in said, as its provider's own words.
+    /// What its way in said, as its provider's own words, or the words
+    /// the machine refused the node's hello by where it holds it off.
     pub by: String,
+}
+
+impl Stopped {
+    /// Whether this is a machine that holds the node's own off for a
+    /// while, by the words that end such a refusal
+    /// ([`crate::link::membership::HOLD_OFF`]), not one its provider
+    /// says is stopped: it runs still, and comes back by itself.
+    #[must_use]
+    pub fn holds_off(&self) -> bool {
+        self.by.ends_with(crate::link::membership::HOLD_OFF)
+    }
 }
 
 /// A machine's processor.

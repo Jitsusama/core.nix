@@ -37,7 +37,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::STALE_SECONDS;
-use crate::facts::{Machine, Readiness};
+use crate::facts::{Machine, Readiness, Stopped};
 use crate::record::{Session, State};
 
 /// What the machines that cost money carry between them. Each part
@@ -91,10 +91,17 @@ pub(super) fn read(
         return None;
     }
     let standing = |state: Readiness| paid.iter().filter(|one| one.state == state).count();
+    // One that holds this machine off for a while reads stopped in
+    // what a node answers, and runs still, so it is counted as it was
+    // before it read so: among those out of reach.
+    let holding_off = |one: &&&Machine| {
+        let stopped = one.stopped.as_ref();
+        one.state == Readiness::Stopped && stopped.is_some_and(Stopped::holds_off)
+    };
     let mut carried = Paid {
         machines: paid.len(),
         ready: standing(Readiness::Ready),
-        stopped: standing(Readiness::Stopped),
+        stopped: standing(Readiness::Stopped) - paid.iter().filter(holding_off).count(),
         ..Paid::default()
     };
     for machine in paid.iter().filter(|one| one.state == Readiness::Ready) {
