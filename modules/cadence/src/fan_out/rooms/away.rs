@@ -198,13 +198,9 @@ fn back_said(look: &Look, machine: &Machine, before: &Sat) -> Vec<Line> {
     );
     let then = "any still a session nowhere at the next read is named to you then. Said once.";
     let sat_there = before.all();
-    let there: Vec<(&str, &str)> = sat_there
-        .iter()
-        .map(|(name, hub)| (name.as_str(), hub.as_str()))
-        .collect();
     let (mut due, top) = to_leads(
         look,
-        &heard_by(look, &there),
+        &hearing(look, &sat_there),
         |names| {
             format!(
                 "Cadence signal: {what}. {} of the sessions you lead sat there ({}); {then}",
@@ -241,13 +237,9 @@ fn lost_said(
     let cure = "The node doesn't tell one that ended from one lost when its room stopped. \
                 Cheapest cure: take what each was doing as unfinished, and start again \
                 whichever you still need. Said once.";
-    let there: Vec<(&str, &str)> = lost
-        .iter()
-        .map(|(name, hub)| (name.as_str(), hub.as_str()))
-        .collect();
     let (mut due, top) = to_leads(
         look,
-        &heard_by(look, &there),
+        &hearing(look, lost),
         |names| {
             format!(
                 "Cadence signal: {what}. {} of the sessions you lead that sat there are no \
@@ -265,6 +257,19 @@ fn lost_said(
     );
     due.extend(top);
     due
+}
+
+/// Those `held`, each with the session that led it, by the session
+/// that hears of each, as [`heard_by`] has it.
+fn hearing<'a>(
+    look: &'a Look,
+    held: &'a BTreeMap<String, String>,
+) -> BTreeMap<&'a str, Vec<&'a str>> {
+    let there: Vec<(&str, &str)> = held
+        .iter()
+        .map(|(name, hub)| (name.as_str(), hub.as_str()))
+        .collect();
+    heard_by(look, &there)
 }
 
 /// Those `there`, by the session that hears of each: the one that led
