@@ -1403,11 +1403,84 @@ if [[ ${said} != *"none of its 1 merges signed." ]]; then
   failed=1
 fi
 
+# Every lander sweeps the trains main has moved past, and deletes its
+# own once it has landed. Where a delete fails and the branch still
+# stands, git's words are said and that the train couldn't be deleted,
+# and the train made or landed goes on all the same.
+swept_at=${plain}
+mkdir "${work}/held-fast"
+printf '#!%s\n' "${BASH}" > "${work}/held-fast/git"
+cat >> "${work}/held-fast/git" << HELD
+if [[ \$1 == push && " \$* " == *" --delete train/"* ]]; then
+  echo "the remote hung up" >&2
+  exit 1
+fi
+exec "${real_git}" "\$@"
+HELD
+chmod +x "${work}/held-fast/git"
+lingering=$(stand_in "${afar}" lingers)
+staying=$(adds "${swept_at}" stays)
+PATH="${work}/held-fast:${PATH}" rode goes "riding ${staying:0:12}" \
+  "a train is made though one main moved past can't be deleted" make "${staying}"
+words="couldn't delete the spent train/${lingering:0:12}."
+if [[ ${said} != *"the remote hung up"*"${words}"* ]]; then
+  echo "FAIL and git's words are said, and that it couldn't be deleted: ${said}" >&2
+  failed=1
+fi
+# Neither is said where the tip is, which is the last line there.
+told=$(PATH="${work}/held-fast:${PATH}" bash "${train}" make "${staying}" 2> /dev/null) || true
+if [[ ${told} == *"couldn't delete"* || ${told} == *"hung up"* ]]; then
+  echo "FAIL and neither is said where the train's tip is: ${told}" >&2
+  failed=1
+fi
+points "refs/heads/train/${lingering:0:12}" "${lingering}" \
+  "and the train main moved past stands"
+git push -q origin --delete "train/${lingering:0:12}"
+stayed=$(made)
+pass "${stayed}"
+PATH="${work}/held-fast:${PATH}" RACE_FIRST=${swept_at} \
+  rode goes "main is now ${stayed:0:12}" \
+  "a train lands though its own branch can't be deleted after" land "${stayed}"
+words="couldn't delete train/${stayed:0:12}; it's spent."
+if [[ ${said} != *"the remote hung up"*"${words}"* ]]; then
+  echo "FAIL and git's words are said, and that it is spent: ${said}" >&2
+  failed=1
+fi
+points "refs/heads/train/${stayed:0:12}" "${stayed}" "and its branch stands"
+git push -q origin --delete "train/${stayed:0:12}"
+swept_at=${stayed}
+# Nor is a branch that can't be read after a failed delete taken as
+# gone: here git deletes it, says it failed, and won't say whether
+# the branch stands.
+unread_after=$(stand_in "${plain}" lingers-unread)
+mkdir "${work}/unread-after"
+printf '#!%s\n' "${BASH}" > "${work}/unread-after/git"
+cat >> "${work}/unread-after/git" << UNREAD
+if [[ \$1 == push && " \$* " == *" --delete train/"* ]]; then
+  "${real_git}" "\$@"
+  echo "the remote hung up" >&2
+  exit 1
+fi
+if [[ \$1 == ls-remote && \${!#} == refs/heads/train/${unread_after:0:12} ]]; then
+  echo "the remote hung up" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+UNREAD
+chmod +x "${work}/unread-after/git"
+unsure=$(adds "${swept_at}" unsure)
+PATH="${work}/unread-after:${PATH}" rode goes "riding ${unsure:0:12}" \
+  "a train is made though whether one was deleted can't be read" make "${unsure}"
+if [[ ${said} != *"couldn't delete the spent train/${unread_after:0:12}."* ]]; then
+  echo "FAIL a branch unread after a failed delete isn't taken as gone: ${said}" >&2
+  failed=1
+fi
+
 # Main carrying the gate itself, as mycelium's does, with no stand-in
 # around it: the train reads it off a pipe, and an end the gate didn't
 # choose is said as no verdict there too, where the cases above ran
 # the gate as a file under a stand-in.
-git checkout -q -b carried "${plain}"
+git checkout -q -b carried "${swept_at}"
 cp "${gate}" scripts/merge-gate.sh
 git add scripts/merge-gate.sh
 git commit -q -m "the gate itself"
