@@ -10185,8 +10185,11 @@ through a link; a line that doesn't read is passed over, and a stretch
 told a day or more from the node's clock, before it or after, is let
 go. Where that file can't be read so as the node starts, holds lines
 none of which reads, or can't be written as a notice is sent, the log
-says so, naming it, and the cells are told once more. The
-`idle-told.jsonl` an earlier node kept for every realm is left unread.
+says so, naming it, and the cells are told once more. Where its own
+file isn't there yet, the node reads in its place, the same way, the
+`idle-told.jsonl` an earlier node kept for every realm, and takes what
+it holds as told; it never writes that file, and reads it no more once
+its own is there, which the first notice sent makes it.
 A notice that can't be sent is tried again the next minute.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
