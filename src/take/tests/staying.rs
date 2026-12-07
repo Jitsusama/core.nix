@@ -34,7 +34,11 @@ async fn a_room_marked_to_stay_takes_no_build_passed_to_it() {
             mark.display()
         ))
     );
-    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "it restarts on none");
+    assert_eq!(
+        tern.restarts.load(Ordering::SeqCst),
+        0,
+        "it restarts on none"
+    );
     assert_eq!(tern.asked_of_nix(), asked, "nix is asked nothing of it");
     assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
 

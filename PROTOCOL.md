@@ -10112,8 +10112,9 @@ asks each, or by following its records (`mycelium follow`).
 
 The word asks a passing and decides nothing else. Whether a machine
 takes a build is its key's and its floor's to say, as of any take, and
-its `links/mycelium.alone` holds a build there whatever the take asked
-(below). A build goes on only as its proof ends, so a take answered with
+its `links/mycelium.alone` holds a build there whatever the take asked,
+as its `links/mycelium.stays` has it take none passed to it (below). A
+build goes on only as its proof ends, so a take answered with
 no restart, `took` of the build the node runs already, `kept its own`
 or `on trial`, passes nothing on, whatever it asked. Each node asked
 says the word in its log, `, to go onward` after the path, since such
@@ -10392,12 +10393,26 @@ can't be looked at, holds too. The mark holds a build from going out of
 the room it stands on and nothing from coming in: a marked room is still
 asked by a room beside it that passes a build on, and takes it and
 restarts on it. So whoever holds a build back from rooms that pass one
-on marks each room that takes it first, before its take. The mark stands
-in the node's own
-state: on a room, where the node runs as an account of its own whose
-state no session's account may write, only that account or root lays it
-or lifts it, so a session on a room can neither lay the mark nor lift
-it.
+on marks each room that takes it first, before its take. What comes in
+is held by a mark of its own: while `links/mycelium.stays` stands beside
+a node's link, the room takes no build a room beside it passes on. It is
+refused before anything is fetched, `PATH is passed on and not taken:
+MARK stands, and keeps this room on the build it runs until one is asked
+of it by name`, which the room that passed it reads as any refusal
+before a trial and so asks the next room, and which this room's log says
+as that take's end. A mark that is no file, or that can't be looked at,
+holds as it does for the other. The mark holds nothing asked of the room
+by name: a take of the machine that made it, or one asked at its own
+socket, is taken as ever, onward or not, and a build so taken and proved
+goes out as its take asked, since only the first mark holds that. One
+build passed on is still answered and not refused, the very build the
+room has on trial, which it says is `on trial` so that the room that
+passed it waits for how that ends. The mark is read at each such take,
+so one lifted lets the next build passed on in. Both marks stand in the
+node's own state: on a room, where the node runs as an account of its
+own whose
+state no session's account may write, only that account or root lays one
+or lifts it, so a session on a room can neither lay a mark nor lift it.
 
 A machine follows the builds signed for it with `mycelium follow
 --records DIR`, which a timer runs, so no session's turn and no hand
