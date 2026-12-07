@@ -609,6 +609,12 @@ whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A
 store that drops a connection mid-build says other
 words and fails as before.
+A round that fails before its tests run, as one does where main's checks
+can't be compared or main can't be fetched, blames no merge: it is said in the
+net's journal and tried again two minutes on. Three such rounds in a row over
+a quarter hour or more, or three whose tests no builder took, are a finding of
+kind `unwatched` for the net itself, written once for the head they stand at,
+since nothing watches main while they last.
 A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in

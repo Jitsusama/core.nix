@@ -39,8 +39,10 @@ use crate::subtests;
 
 mod settling;
 mod trailing;
+mod unwatched;
 use settling::Job;
 pub use settling::Settler;
+pub use unwatched::Unended;
 
 /// What `nix-offload` exits with when no builder took the build.
 pub const UNSENT: i32 = 75;

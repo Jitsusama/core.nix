@@ -210,6 +210,7 @@ fn rounds(
     settler: &watch::Settler,
     once: bool,
 ) -> Result<ExitCode, String> {
+    let mut unended = watch::Unended::default();
     loop {
         let round = watch::round_beside(world, state, start, settler);
         // A round another build replaced runs to its end, and what it
@@ -224,21 +225,9 @@ fn rounds(
             // kit's, so the code is the table's 0 as any other end is.
             return Ok(settler.leave(|| terminal_kit::Exit::Done.end_now()));
         }
-        let rest = match &round {
-            Ok(Round::Passed(_) | Round::Failed(_)) => 0,
-            Ok(Round::Idle) => 60,
-            Ok(Round::Unfinished(head)) => {
-                state.say(&format!(
-                    "{} isn't done: a test wasn't sent, so it runs again",
-                    short(head)
-                ));
-                60
-            }
-            Err(why) => {
-                state.say(why);
-                120
-            }
-        };
+        // A round that didn't end is said, and rounds that go on not
+        // ending are told as main unwatched (`watch/unwatched.rs`).
+        let rest = unended.heard(state, &round, state::now());
         if once {
             return Ok(if matches!(round, Ok(Round::Passed(_) | Round::Idle)) {
                 ExitCode::SUCCESS
