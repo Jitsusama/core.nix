@@ -3036,7 +3036,11 @@ mod tests {
         let mut older = serde_json::to_value(&newer).expect("a hello writes");
         assert_eq!(older["version"], json!(VERSION));
         let said = older.as_object_mut().expect("a hello's words");
-        assert_eq!(said.remove("stays"), Some(json!(true)), "this build says it");
+        assert_eq!(
+            said.remove("stays"),
+            Some(json!(true)),
+            "this build says it"
+        );
         let older = serde_json::from_value(older).expect("an older hello reads");
         for said in [json!({"Stays": {}}), json!({"Stays": {"lift": true}})] {
             assert_eq!(

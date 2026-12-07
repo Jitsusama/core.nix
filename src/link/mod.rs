@@ -5626,7 +5626,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
-            Frame::Stays { ask, .. } => Some(self.refused(*ask, "lays and lifts no mark for")),
+            Frame::Stays { ask, lift } => Some(self.brake_refused(*ask, *lift)),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
@@ -49191,7 +49191,11 @@ mod tests {
             );
             let said: Vec<_> = crate::lines::said().into_iter().skip(before).collect();
             let handed = said.iter().filter(|line| line.ends_with(" its mark"));
-            assert_eq!(handed.count(), 0, "{carrier:?}: and its log says none handed on");
+            assert_eq!(
+                handed.count(),
+                0,
+                "{carrier:?}: and its log says none handed on"
+            );
             // Council 000156: a room beside this one, refused as a
             // worker is, was answered and left no line anywhere.
             for word in ["lay", "lift"] {
@@ -49234,7 +49238,9 @@ mod tests {
             let asked = "{\"Stays\":{\"ask\":1,\"lift\":true}}\n";
             far.write_all(asked.as_bytes()).await.expect("it asks");
             let answer = started_for(&mut lines, &[1]).await.remove(&1);
-            let why = answer.expect("answered").expect_err("no mark was read back");
+            let why = answer
+                .expect("answered")
+                .expect_err("no mark was read back");
             assert!(
                 why.starts_with(opens),
                 "a node that read the ask ({goes_once_asked}) and went: {why}"

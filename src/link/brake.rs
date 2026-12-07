@@ -9,7 +9,7 @@
 //! them. So the machine that made a room lays the mark over its link,
 //! and lifts it the same way.
 
-use super::{End, Frame, starts};
+use super::{End, Frame, Refused, starts};
 use crate::store::Store;
 
 impl<S: Store> End<S> {
@@ -25,6 +25,21 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Refuses the brake an end weighed as a worker asked as `ask`,
+    /// a room beside this one among them, as all else such an end
+    /// asks is refused, and says so in this end's log as each brake
+    /// refused is: the node is asked nothing, so no other log holds
+    /// that a room tried to lay or lift this one's mark.
+    pub(super) fn brake_refused(&self, ask: u64, lift: bool) -> Refused {
+        let why = self.does_nothing("lays and lifts no mark for");
+        let (here, other) = (&self.here, &self.other);
+        said!("{other} asked {here} to {}, refused: {why}", word(lift));
+        Refused::Answered(Box::new(Frame::Started {
+            ask,
+            reply: Err(why),
+        }))
+    }
+
     /// Hands the other end's ask that this machine's mark be laid, or
     /// lifted where `lift` says so, to this machine's node, and
     /// answers what stands after. It is handed on only where the
@@ -36,11 +51,7 @@ impl<S: Store> End<S> {
     /// the word. Each refusal is said in this end's own words and
     /// names nothing the asker chose but its machine.
     pub(super) fn stays(&self, ask: u64, lift: bool) {
-        let word = if lift {
-            "lift its mark"
-        } else {
-            "lay its mark"
-        };
+        let word = word(lift);
         let (here, other) = (&self.here, &self.other);
         let refused = if !self.proven {
             Err(format!(
@@ -72,5 +83,14 @@ impl<S: Store> End<S> {
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
+    }
+}
+
+/// What a brake asks of a mark, as this end's log says it.
+const fn word(lift: bool) -> &'static str {
+    if lift {
+        "lift its mark"
+    } else {
+        "lay its mark"
     }
 }

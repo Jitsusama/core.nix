@@ -10326,10 +10326,21 @@ asker is never told a room is held that isn't. The node's log says
 each ask, `stay asked of MACHINE: to lay its mark, by ASKER` or `to
 lift its mark`, the asker as the kernel names it and as for a take,
 and how it ended, `stay of MACHINE ended: WHAT STANDS, asked by
-ASKER` or `ended: refused: WHY, asked by ASKER`; the end of a link
-that hands one on, or refuses it, says `OTHER asked MACHINE to lay
-its mark`, with `, refused: WHY` where it did. `mycelium stays
-MACHINE` asks it of this machine's node, and `--lift` lifts.
+ASKER` or `ended with no mark read back: WHY, asked by ASKER`; the
+end of a link that hands one on, or refuses it, says `OTHER asked
+MACHINE to lay its mark`, with `, refused: WHY` where it did, an end
+weighed as a worker among those refused. An ask that failed says
+what is known of the mark. A node that couldn't be reached did
+nothing, `its node couldn't be asked, so its mark is as it was`. One
+that was asked and went before it answered, as a node restarting on
+a build it took does, may have acted, `its node was asked and went
+before it answered, so its mark may be laid or lifted or as it was:
+ask again to read how it stands`; a machine that didn't answer in
+time, or whose link dropped, may have acted too. `mycelium stays
+MACHINE` asks it of this machine's node, and `--lift` lifts: it
+prints the answer and ends 0 only where the node answered how the
+mark stands, and otherwise prints nothing, says why on its standard
+error and fails.
 
 `"Take"` asks `machine` to take a build it is not remade for: `kind`
 is `mycelium`, the node itself, or `harness`, what its sessions start

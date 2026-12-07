@@ -13,7 +13,7 @@
 //! maker's ([`Shared::is_its_makers`]).
 
 use std::io::{self, Write as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::Shared;
 use super::asker::Processes;
@@ -53,8 +53,8 @@ impl<S: Store> Shared<S> {
         let named = told::plain(machine);
         said!("stay asked of {named}: to {word} its mark, by {asker}");
         let done = if machine == here {
-            match self.makers_word(from.as_deref()).await {
-                Ok(maker) => act(&self.builds.links, lift, maker),
+            match self.makers_word(from.as_deref(), lift).await {
+                Ok(maker) => acted(self.builds.links.clone(), lift, maker.to_owned()).await,
                 Err(why) => Err(why),
             }
         } else if from.is_some() {
@@ -76,7 +76,11 @@ impl<S: Store> Shared<S> {
                 let stands = stands.as_deref().unwrap_or("no mark stands");
                 said!("stay of {named} ended: {stands}, asked by {asker}");
             }
-            Err(why) => said!("stay of {named} ended: refused: {why}, asked by {asker}"),
+            // Not said as refused: an ask that crossed and went
+            // unanswered may have laid or lifted the mark there.
+            Err(why) => {
+                said!("stay of {named} ended with no mark read back: {why}, asked by {asker}");
+            }
         }
         done.map(|stands| Response::Stays {
             machine: machine.to_owned(),
@@ -93,13 +97,14 @@ impl<S: Store> Shared<S> {
     ///
     /// Why the word isn't that machine's, in words that name nothing
     /// the asker chose.
-    async fn makers_word<'a>(&self, from: Option<&'a str>) -> Result<&'a str, String> {
+    async fn makers_word<'a>(&self, from: Option<&'a str>, lift: bool) -> Result<&'a str, String> {
         let here = &self.machine;
         let Some(from) = from else {
+            let lifting = if lift { " --lift" } else { "" };
             return Err(format!(
                 "{here} lays and lifts its mark only at the word of the machine that made \
                  it, which the end of its link with that machine hands on: ask at that \
-                 machine, `mycelium stays {here}`"
+                 machine, `mycelium stays {here}{lifting}`"
             ));
         };
         let (by, claims) = self.judged().await.map_err(|why| {
@@ -121,6 +126,25 @@ impl<S: Store> Shared<S> {
              believed to hand on that machine's word"
         ))
     }
+}
+
+/// Lays or lifts the mark as [`act`] does, away from the node's one
+/// thread: it syncs a file and its folder, which a busy disk holds
+/// for seconds, and every other ask of this node would wait on it.
+///
+/// # Errors
+///
+/// As [`act`] fails, or that its work stopped, with nothing known of
+/// the mark.
+async fn acted(links: PathBuf, lift: bool, maker: String) -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(move || act(&links, lift, &maker))
+        .await
+        .unwrap_or_else(|error| {
+            Err(format!(
+                "the laying or lifting of its mark stopped, so it may be laid or lifted \
+                 or as it was: {error}"
+            ))
+        })
 }
 
 /// Lays the mark in `links` at `maker`'s word, or lifts it where
@@ -156,8 +180,9 @@ fn act(links: &Path, lift: bool, maker: &str) -> Result<Option<String>, String> 
 
 /// Lays the mark in `links`, saying in it that `maker` asked. One
 /// that stands already is left as it is, whoever laid it: it holds
-/// as this would. The file and its folder are synced, so a mark
-/// answered as standing stands after a power cut.
+/// as this would. The file and its folder are synced, one that stood
+/// already too where it is a file, so a mark answered as standing
+/// stands after a power cut.
 fn laid(links: &Path, maker: &str) -> io::Result<()> {
     std::fs::create_dir_all(links)?;
     let mark = links.join(passed::STAYS);
@@ -167,7 +192,14 @@ fn laid(links: &Path, maker: &str) -> io::Result<()> {
         .open(&mark);
     let mut file = match made {
         Ok(file) => file,
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            // Whoever laid it may not have synced it. What stands
+            // there as no file holds as it is, and is said so.
+            if let Ok(stood) = std::fs::File::open(&mark) {
+                let _ = stood.sync_all();
+            }
+            return std::fs::File::open(links)?.sync_all();
+        }
         Err(error) => return Err(error),
     };
     writeln!(

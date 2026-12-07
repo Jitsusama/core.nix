@@ -295,8 +295,8 @@ async fn a_brake_asked_of_another_machine_is_handed_only_to_a_link_that_says_it_
     assert!(
         said[0].starts_with("stay asked of tern: to lay its mark, by ")
             && said[1].starts_with(
-                "stay of tern ended: refused: tern's link here is too old to carry a brake's \
-                 word, asked by "
+                "stay of tern ended with no mark read back: tern's link here is too old to \
+                 carry a brake's word, asked by "
             )
             && said[4].starts_with("stay asked of wren: to lift its mark, by ")
             && said[5].starts_with("stay of wren ended: as wren read it, asked by "),

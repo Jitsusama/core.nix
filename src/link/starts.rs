@@ -1143,22 +1143,35 @@ pub(super) async fn stood(node: PathBuf, here: String) -> Reply {
 
 /// Hands the word of the machine that made `here`, `from`, that its
 /// mark be laid or lifted, to this machine's node at `node`, which
-/// judges for itself who hands it, and answers what stands after.
+/// judges for itself who hands it, and answers what stands after. A
+/// node that couldn't be reached did nothing. One that was asked and
+/// went before it answered may have laid or lifted the mark, as a
+/// node restarting on a build it took does, so that is said as
+/// unknown and never as a mark left as it was.
 pub(super) async fn stays(node: PathBuf, here: String, from: String, lift: bool) -> Reply {
     let asked = tokio::task::spawn_blocking(move || {
-        Client::connect(&node)?.ask(&Request::Stays(Stay {
+        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
+        let stay = Request::Stays(Stay {
             machine: here,
             lift,
             from: Some(from),
-        }))
+        });
+        client.ask(&stay).map_err(|error| (true, error))
     })
     .await;
     match asked {
         Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!(
+        Ok(Err((false, error))) => Err(format!(
             "its node couldn't be asked, so its mark is as it was: {error}"
         )),
-        Err(error) => Err(format!("the ask of its node stopped: {error}")),
+        Ok(Err((true, error))) => Err(format!(
+            "its node was asked and went before it answered, so its mark may be laid or \
+             lifted or as it was: ask again to read how it stands: {error}"
+        )),
+        Err(error) => Err(format!(
+            "the ask of its node stopped, so its mark may be laid or lifted or as it was: \
+             ask again to read how it stands: {error}"
+        )),
     }
 }
 
