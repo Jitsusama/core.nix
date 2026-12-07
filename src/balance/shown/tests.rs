@@ -1442,9 +1442,14 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
 }
 
 /// What ends a sentence where a machine doesn't say what its runs in
-/// hand take: what makes one say it.
-const RUNS_SAID: &str = "; a machine says what its runs in hand take only where its node reads \
-                         its queue's record, the file `--queue-record` names";
+/// hand take: each way they stay unsaid, as README says them. A
+/// council (2026-12-07) found the words before sent a reader to
+/// `--queue-record` alone, which names one of the three records a
+/// node reads them from and mends none of the passing causes.
+const RUNS_SAID: &str = "; runs in hand stay unsaid for good where a machine's node reads no \
+                         queue's record or is too old to pass them on, or its harness is too \
+                         old to say them, and otherwise until its room is heard again or a run \
+                         in hand that named no cores is done";
 
 /// A pack of `machines` weighed with no verdict, each of `unsaid`
 /// lacking what it is beside.
@@ -1467,7 +1472,7 @@ fn unsaid_of(machines: usize, unsaid: &[(&str, &[Lacks])]) -> Pack {
 // named every machine and what it lacked, one after the other, so 34
 // that lacked the same thing were one line of 2,634 characters with no
 // count. Those that lack the same are counted, three of them named,
-// and what makes a machine say its runs in hand is said once.
+// and each way runs in hand stay unsaid is said once.
 #[test]
 fn many_that_lack_the_same_are_counted_with_three_named() {
     use super::super::Lacks;
@@ -1507,8 +1512,7 @@ fn many_that_lack_the_same_are_counted_with_three_named() {
 // The same line: machines are counted together only where they lack
 // the very same things, the most of them first and those as many in
 // the order they were weighed; each thing lacked is said of them all,
-// and what makes a machine say its runs in hand only where one lacks
-// them.
+// and each way runs in hand stay unsaid only where one lacks them.
 #[test]
 fn machines_are_counted_by_what_they_lack_the_most_first() {
     use super::super::Lacks;
@@ -1534,6 +1538,92 @@ fn machines_are_counted_by_what_they_lack_the_most_first() {
     let odd = packing(unsaid_of(2, &[("te\x1b[31mrn", facts), ("wren", facts)]));
     assert!(
         odd.ends_with("since 2 don't say fresh facts, a room (\"te\\u{1b}[31mrn\" and wren)\n")
+            && !odd.contains('\x1b'),
+        "{odd}"
+    );
+}
+
+// Groups as many keep the order the first of each was weighed in,
+// whatever their names.
+#[test]
+fn groups_as_many_keep_the_order_they_were_weighed_in() {
+    use super::super::Lacks;
+    let facts: &[Lacks] = &[Lacks::FreshFacts, Lacks::Room];
+    let cores: &[Lacks] = &[Lacks::Cores];
+    let shown = packing(unsaid_of(
+        5,
+        &[
+            ("wren", facts),
+            ("kestrel", cores),
+            ("osprey", facts),
+            ("skiff", cores),
+        ],
+    ));
+    let tied = "since 2 don't say fresh facts, a room (wren and osprey); 2 don't say their cores \
+                (kestrel and skiff)\n";
+    assert!(shown.ends_with(tied), "{shown}");
+}
+
+// A row whose way in said no more than that it is stopped stands
+// `stopped` too, and a row that takes work stands by its load,
+// whatever it says of being stopped.
+#[test]
+fn a_stopped_row_with_no_words_stands_stopped_and_one_that_takes_work_never() {
+    let with = |name: &str, ready: bool, words: &str| {
+        let mut said = serde_json::to_value(machine(name, 0.3, 0, 0.0)).expect("a load");
+        said["ready"] = ready.into();
+        said["stopped"] = words.into();
+        serde_json::from_value::<Load>(said).expect("a load")
+    };
+    let shown = whole(
+        vec![with("osprey", false, ""), with("tern", true, "TERMINATED")],
+        vec![],
+    );
+    assert!(
+        row(&shown, "osprey").starts_with("  osprey  stopped  "),
+        "{shown}"
+    );
+    assert!(!row(&shown, "tern").contains("stopped"), "{shown}");
+}
+
+// Machines that cost money and refuse work aren't weighed, and the
+// pack's sentence ends by saying so: one by name, more counted with
+// three named, after a verdict and after none.
+#[test]
+fn machines_that_refuse_are_said_as_not_weighed() {
+    let refusing = |pack: Pack, names: &[&str]| {
+        let mut said = serde_json::to_value(pack).expect("a pack");
+        said["refusing"] = names.into();
+        let pack: Pack = serde_json::from_value(said).expect("a pack");
+        packing(pack)
+    };
+    let plain = packing(three_packing());
+    let one = refusing(three_packing(), &["wren"]);
+    assert_eq!(
+        one.trim_end(),
+        format!("{}; wren refuses work and isn't weighed", plain.trim_end())
+    );
+    let four = refusing(three_packing(), &["harbour", "osprey", "skiff", "wren"]);
+    assert_eq!(
+        four.trim_end(),
+        format!(
+            "{}; 4 refuse work and aren't weighed (harbour, osprey, skiff and 1 more)",
+            plain.trim_end()
+        )
+    );
+    // With no verdict it follows what the machines weighed lack.
+    let runs: &[Lacks] = &[Lacks::RunsInHand];
+    let unsaid = refusing(unsaid_of(3, &[("kestrel", runs)]), &["tern", "wren"]);
+    let after = format!(
+        "since kestrel doesn't say what its runs in hand take{RUNS_SAID}; 2 refuse work and \
+         aren't weighed (tern and wren)\n"
+    );
+    assert!(unsaid.ends_with(&after), "{unsaid}");
+    // A name that couldn't be a machine's is quoted.
+    let odd = refusing(three_packing(), &["wr\x1b[31men"]);
+    assert!(
+        odd.trim_end()
+            .ends_with("; \"wr\\u{1b}[31men\" refuses work and isn't weighed")
             && !odd.contains('\x1b'),
         "{odd}"
     );

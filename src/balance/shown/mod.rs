@@ -261,7 +261,8 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
 /// figures the pack holds for it, then what a follower's watch holds
 /// of it, since a verdict is of its minute alone; or, with no verdict,
 /// the machines that don't say their figures and what they lack
-/// ([`lacking`]). None where none is weighed. No reason is made up: one more wanted for
+/// ([`lacking`]); and last, those that refuse work and so aren't
+/// weighed ([`unweighed`]). None where none is weighed. No reason is made up: one more wanted for
 /// neither reason the pack shows is said plainly, and figures it
 /// doesn't hold aren't said as none.
 fn packs(pack: &Pack) -> Option<String> {
@@ -283,6 +284,7 @@ fn packs(pack: &Pack) -> Option<String> {
         if !lacking.is_empty() {
             let _ = write!(said, ", since {lacking}");
         }
+        said.push_str(&unweighed(pack));
         return Some(said);
     };
     let their = if alone { "its" } else { "their" };
@@ -340,7 +342,26 @@ fn packs(pack: &Pack) -> Option<String> {
     if let Some(held) = &pack.held {
         said.push_str(&watched(held));
     }
+    said.push_str(&unweighed(pack));
     Some(said)
+}
+
+/// What ends the pack's sentence where machines that cost money refuse
+/// work, so aren't weighed: one by name, more counted and [`listed`].
+/// Nothing where none does.
+fn unweighed(pack: &Pack) -> String {
+    let refusing: Vec<&str> = pack.refusing.iter().map(String::as_str).collect();
+    match refusing.as_slice() {
+        [] => String::new(),
+        [one] => format!("; {} refuses work and isn't weighed", named(one)),
+        many => {
+            let count = many.len();
+            format!(
+                "; {count} refuse work and aren't weighed ({})",
+                listed(many)
+            )
+        }
+    }
 }
 
 /// A machine's name as the pack's sentence and a cordon's say it: its own word
@@ -453,18 +474,25 @@ fn watched(held: &VerdictHeld) -> String {
     }
 }
 
-/// What makes a machine say what its runs in hand take, said once
-/// where any weighed doesn't: its room says them only from the queue's
-/// record its node reads, so one whose node reads none never does.
-const RUNS_SAID: &str = "a machine says what its runs in hand take only where its node reads its \
-                         queue's record, the file `--queue-record` names";
+/// Each way a machine's runs in hand stay unsaid, said once where any
+/// weighed doesn't say them, since the reading can't tell which holds
+/// ([`Lacks::RunsInHand`]): for good where its node reads no queue's
+/// record, its own login's, one it is told of or one found in its
+/// data home, or where node or harness is too old; and for a while
+/// where its room wasn't heard lately or a run said no cores that
+/// nothing covers ([`crate::placement::cores_taken`]). No flag is
+/// named: a record told of silences the node's own.
+const RUNS_SAID: &str = "runs in hand stay unsaid for good where a machine's node reads no \
+                         queue's record or is too old to pass them on, or its harness is too old \
+                         to say them, and otherwise until its room is heard again or a run in \
+                         hand that named no cores is done";
 
 /// The machines weighed that don't say their figures, as the pack's
 /// sentence says them: those that lack the very same things counted
 /// together, the most first and those as many in the order they were
 /// weighed, [`listed`] so that a few are named and the rest counted;
 /// one alone named with what it lacks; and, where any lacks its runs
-/// in hand, what makes a machine say them. Nothing where none is.
+/// in hand, each way they stay unsaid. Nothing where none is.
 fn lacking(unsaid: &[Unsaid]) -> String {
     let mut alike: Vec<(&[Lacks], Vec<&str>)> = Vec::new();
     for one in unsaid {

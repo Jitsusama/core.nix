@@ -1299,7 +1299,47 @@ mod tests {
         assert!(older.get("stopped").is_none(), "{older}");
         older["machine"] = "osprey".into();
         let older: Load = serde_json::from_value(older).expect("an older row");
-        assert_eq!(older.machine, "osprey");
+        assert_eq!((older.machine.as_str(), &older.stopped), ("osprey", &None));
+    }
+
+    // The row's word and the head's count are one rule written twice,
+    // in a row's load and in what the machines that cost money carry:
+    // read of the same machines, the two agree.
+    #[test]
+    fn the_rows_that_stand_stopped_are_those_the_head_counts_stopped() {
+        use crate::facts::Stopped;
+        let paid = |name: &str, state: Readiness, by: Option<&str>| {
+            let mut one = machine(name, 12, 48, 40, 0.0, 30);
+            let declared = one.declared.get_or_insert_with(Default::default);
+            declared.costs_money = true;
+            one.state = state;
+            one.stopped = by.map(|by| Stopped {
+                since: 1,
+                said: 2,
+                by: by.to_owned(),
+            });
+            one
+        };
+        let holding = format!(
+            "skiff holds kestrel off {}",
+            crate::link::membership::HOLD_OFF
+        );
+        let realm = [
+            paid("kestrel", Readiness::Ready, None),
+            paid("osprey", Readiness::Stopped, Some("TERMINATED")),
+            paid("skiff", Readiness::Stopped, Some(&holding)),
+            paid("tern", Readiness::Stopped, None),
+            paid("wren", Readiness::Unreachable, None),
+        ];
+        let reading = read(&realm, &[], now());
+        let mut stopped: Vec<&str> = (reading.machines.iter())
+            .filter(|one| one.stopped.is_some())
+            .map(|one| one.machine.as_str())
+            .collect();
+        stopped.sort_unstable();
+        assert_eq!(stopped, ["osprey", "tern"]);
+        let head = reading.paid.as_ref().expect("machines that cost money");
+        assert_eq!(head.stopped, stopped.len(), "{head:?}");
     }
 
     #[test]
