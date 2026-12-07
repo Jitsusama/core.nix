@@ -1,7 +1,7 @@
 # The portal: one terminal window into the mycelium. `portal CELL` opens
 # a cell's own terminal the full width of the terminal it's typed in, with
 # one line under it saying how many cells need Joel anywhere and, once he
-# takes the keys from the cell, which cell this is and how it stands, and
+# takes the keys from the cell, the mode they're in, and
 # nothing ever beside the cell (src/lib.rs says what the window is, and
 # docs/design.md's Surfaces holds its row).
 # It joins a cell with the account's `mycelium`, which the role that

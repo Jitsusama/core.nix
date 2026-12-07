@@ -17,6 +17,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
@@ -89,6 +90,10 @@ pub struct Joined {
     /// and the end.
     told: EventLoopSender,
     size: Size,
+    /// Whether a key has moved the window's own cursor since the keys
+    /// became the window's: until one has, it goes where the cell's
+    /// own goes.
+    moved: AtomicBool,
 }
 
 impl Joined {
@@ -131,7 +136,12 @@ impl Joined {
         // The thread is left to itself: it ends when it's told to, or
         // with the process.
         drop(reading.spawn());
-        Ok(Self { screen, told, size })
+        Ok(Self {
+            screen,
+            told,
+            size,
+            moved: AtomicBool::new(false),
+        })
     }
 
     /// Sends bytes to the cell, as its terminal would send what's typed.
@@ -166,11 +176,19 @@ impl Joined {
     /// Gives the screen a cursor of the window's own while the keys
     /// are the window's, where the cell's own cursor stands, or at the
     /// top of what's shown where that one is scrolled out of sight;
-    /// and takes it away as the keys go back to the cell.
+    /// and takes it away as the keys go back to the cell. Asked again
+    /// while it has it, it brings the cursor to where the cell's own
+    /// now stands until a key has moved it: a cell opened with the
+    /// keys the window's has drawn nothing yet, and its cursor comes
+    /// to rest only as it draws.
     pub fn stand(&self, on: bool) {
         let mut screen = self.screen.lock();
         if screen.mode().contains(TermMode::VI) != on {
             screen.toggle_vi_mode();
+            self.moved.store(false, Ordering::Relaxed);
+        }
+        if on && !self.moved.load(Ordering::Relaxed) {
+            screen.vi_mode_cursor.point = screen.grid().cursor.point;
         }
     }
 
@@ -181,6 +199,8 @@ impl Joined {
     /// this cursor only while they're the window's.
     pub fn go(&self, motion: Motion, times: u32) {
         let mut screen = self.screen.lock();
+        seat(&mut screen);
+        self.moved.store(true, Ordering::Relaxed);
         let (motion, times) = match motion {
             Motion::Left => (ViMotion::Left, times),
             Motion::Down => (ViMotion::Down, times),
@@ -221,6 +241,7 @@ impl Joined {
     /// it.
     pub fn scroll(&self, by: Move) {
         let mut screen = self.screen.lock();
+        self.moved.store(true, Ordering::Relaxed);
         let rows = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
         let paged = |screen: &mut Term<Listener>, lines: i32| {
             screen.vi_mode_cursor = screen.vi_mode_cursor.scroll(screen, lines);
@@ -237,6 +258,7 @@ impl Joined {
                 screen.scroll_display(Scroll::Top);
                 screen.vi_mode_cursor.point.line = screen.topmost_line();
                 screen.vi_motion(ViMotion::FirstOccupied);
+                rest(&mut screen);
             }
             Move::Bottom => {
                 screen.scroll_display(Scroll::Bottom);
@@ -245,6 +267,7 @@ impl Joined {
                 // start of, and not the start of its last row.
                 screen.vi_motion(ViMotion::FirstOccupied);
                 screen.vi_motion(ViMotion::FirstOccupied);
+                rest(&mut screen);
             }
         }
     }
@@ -321,7 +344,8 @@ impl Joined {
     /// Draws the cell's screen on the frame's first rows, and says where
     /// its cursor stands, where it shows one.
     pub fn draw(&self, frame: &mut Frame) -> Option<Caret> {
-        let screen = self.screen.lock();
+        let mut screen = self.screen.lock();
+        seat(&mut screen);
         let content = screen.renderable_content();
         let back = i32::try_from(content.display_offset).unwrap_or(i32::MAX);
         let place = |line: i32, column: usize| {
@@ -352,6 +376,26 @@ impl Joined {
             shape,
             blinks: !stands && screen.cursor_style().blinking,
         })
+    }
+}
+
+/// Keeps the window's own cursor on a line the screen holds. A cell
+/// that takes the other screen, as a full-screen program does, leaves
+/// what scrolled off behind, and the screen doesn't bring this cursor
+/// along: read where it was left, it's on no line at all.
+fn seat(screen: &mut Term<Listener>) {
+    let (top, bottom) = (screen.topmost_line(), screen.bottommost_line());
+    let point = &mut screen.vi_mode_cursor.point;
+    point.line = point.line.clamp(top, bottom);
+}
+
+/// Brings the window's own cursor to its row's first square where the
+/// row holds nothing: the screen's own key to a row's first letter
+/// goes to the last square of one with none, and Vim's to the first.
+fn rest(screen: &mut Term<Listener>) {
+    let point = screen.vi_mode_cursor.point;
+    if screen.grid()[point.line][point.column].c == ' ' {
+        screen.vi_mode_cursor.point.column = Column(0);
     }
 }
 
@@ -851,6 +895,95 @@ mod tests {
         joined.scroll(Move::Top);
         joined.scroll(Move::Bottom);
         assert_eq!((stood(&joined), joined.back()), (((0, 5), "end".into()), 0));
+    }
+
+    /// What a row of the cell's screen reads now.
+    fn row(joined: &Joined, row: u16) -> String {
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        joined.draw(&mut frame);
+        frame.row_text(row)
+    }
+
+    #[test]
+    fn the_window_s_own_cursor_goes_where_the_cell_s_goes_until_a_key_moves_it() {
+        // A cell opened with the keys the window's has drawn nothing
+        // when the window first stands on it.
+        let script = "stty -echo; printf go; read -r go; printf '\\none\\ntwo'; \
+                      read -r go; printf '\\nthree'; read -r go; printf '\\nfour'; sleep 30";
+        let (joined, _, _) = shown(script, "go");
+        joined.stand(true);
+        assert_eq!(stood(&joined).0, (2, 0));
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell's words", |joined| {
+            row(joined, 2) == "two"
+        });
+        joined.stand(true);
+        assert_eq!(
+            stood(&joined),
+            ((3, 2), "two".into()),
+            "the block was left where the cell's cursor first stood"
+        );
+        // Once a key has moved it, it's his, wherever the cell's goes.
+        joined.go(Motion::Up, 1);
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell's next words", |joined| {
+            row(joined, 3) == "three"
+        });
+        joined.stand(true);
+        assert_eq!(stood(&joined), ((3, 1), "one".into()));
+        // And the cell's again once the keys have been the cell's.
+        joined.stand(false);
+        joined.stand(true);
+        assert_eq!(stood(&joined), ((5, 3), "three".into()));
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell's last words", |joined| {
+            row(joined, 4) == "four"
+        });
+        joined.stand(true);
+        assert_eq!(stood(&joined), ((4, 4), "four".into()));
+    }
+
+    #[test]
+    fn an_end_of_the_screen_that_holds_nothing_is_gone_to_at_its_first_square() {
+        let (joined, _, _) = shown("printf '\\nmiddle\\n'; sleep 30", "middle");
+        joined.stand(true);
+        joined.scroll(Move::Top);
+        // It's his there, as after any key that moved it.
+        joined.stand(true);
+        assert_eq!(stood(&joined), ((0, 0), String::new()));
+        joined.scroll(Move::Bottom);
+        assert_eq!(stood(&joined), ((0, 5), String::new()));
+    }
+
+    #[test]
+    fn the_window_s_own_cursor_stays_on_a_screen_the_cell_takes_in_place_of_its_own() {
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf end; read -r go; printf '\\033[?1049h\\033[Hother'; sleep 30";
+        // Whatever reads the cursor first once the screen is taken:
+        // a key that moves it, one that pages, or the next frame.
+        let firsts: [fn(&Joined); 3] = [
+            |joined| joined.go(Motion::LineEnd, 1),
+            |joined| joined.scroll(Move::Half { back: true }),
+            |joined| drop(row(joined, 0)),
+        ];
+        for first in firsts {
+            let (joined, _, _) = shown(script, "end");
+            joined.stand(true);
+            joined.scroll(Move::Top);
+            assert_eq!(joined.back(), 25, "the view isn't at the oldest line");
+            // The screen a full-screen program takes holds nothing
+            // that scrolled off: the line the cursor stood on is gone.
+            joined.write(b"\n".to_vec());
+            awaits(&joined, "the cell's other screen", |joined| {
+                joined.mode().contains(TermMode::ALT_SCREEN)
+            });
+            first(&joined);
+            awaits(&joined, "the other screen's words", |joined| {
+                row(joined, 0) == "other"
+            });
+            joined.go(Motion::LineEnd, 1);
+            assert_eq!(stood(&joined), ((4, 0), "other".into()));
+        }
     }
 
     #[test]
