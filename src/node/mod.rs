@@ -4824,18 +4824,19 @@ struct Shared<S> {
     /// folder it names under; none where it is the node's own account or
     /// the records name no home, and then the node's own home is used.
     launches_home: Option<PathBuf>,
-    /// The ids of the signals this node said as its receptors this run,
-    /// the only messages from a receptor's name it takes (`signals`).
-    spoken: Arc<Mutex<HashSet<String>>>,
-    /// The ids of messages from a receptor's name it didn't say, refused
-    /// once and never opened again when the store is read whole. It is
-    /// kept for the node's life and never trimmed: it grows by one id for
-    /// each such file the store has held this run, which is this node's
-    /// own signals from earlier runs, still in the store until it lets
-    /// them go, and whatever something writing the account's own files
-    /// planted. Nothing else can add one, and it empties when the node
-    /// starts again.
-    refused: Arc<Mutex<HashSet<String>>>,
+    /// What this node said this run as its receptors and as itself, the
+    /// only messages from a receptor's name it takes, and from its own
+    /// but a finding that answers nothing (`signals`).
+    spoken: Arc<Mutex<signals::Spoken>>,
+    /// The ids of messages from a receptor's name or its own it didn't
+    /// say, refused once and never opened again when the store is read
+    /// whole. It is kept for the node's life and never trimmed: it grows
+    /// by one id for each such file the store has held this run, which
+    /// is what this node said in earlier runs, still in the store until
+    /// it lets them go, and whatever something writing the account's own
+    /// files planted. Nothing else can add one, and it empties when the
+    /// node starts again.
+    refused: Arc<Mutex<signals::Refused>>,
     /// The lanes whose owners were told they sat idle (`idle`).
     idle_told: Arc<idle::Told>,
     /// The harness's job notes the log was told are unread, so it says
@@ -7459,7 +7460,7 @@ impl<S: Store> Shared<S> {
             realm: None,
             proposes: false,
         });
-        if let Err(error) = draft.and_then(|draft| self.send(&draft)) {
+        if let Err(error) = draft.and_then(|draft| self.say(&draft)) {
             said!(
                 "{}'s session can't be told where its trees stay: {error}",
                 address.escape_debug()
@@ -7498,7 +7499,7 @@ impl<S: Store> Shared<S> {
                 realm: None,
                 proposes: false,
             });
-            match draft.and_then(|draft| self.send(&draft)) {
+            match draft.and_then(|draft| self.say(&draft)) {
                 Ok(_) => {
                     self.idle_told.sent(&notice, now);
                     said!(
@@ -8631,8 +8632,16 @@ impl<S: Store> Shared<S> {
     }
 
     /// Sends a message on the mesh; the store's change brings it back to
-    /// every watch, as any session's message comes.
+    /// every watch, as any session's message comes. What the node says
+    /// under its own name goes by [`Self::say`] instead.
     fn send(&self, draft: &Draft) -> Result<Message, String> {
+        let (id, body) = self.drafted(draft)?;
+        self.put(&id, &body)
+    }
+
+    /// A draft the node may send, written as a message: its id, and its
+    /// file's contents.
+    fn drafted(&self, draft: &Draft) -> Result<(String, serde_json::Value), String> {
         if draft
             .realm
             .as_ref()
@@ -8649,11 +8658,16 @@ impl<S: Store> Shared<S> {
             );
         }
         store::folders::safe(&draft.from).map_err(|error| format!("from: {error}"))?;
-        let (id, body) = mesh::written(draft, std::process::id());
+        Ok(mesh::written(draft, std::process::id()))
+    }
+
+    /// Puts a message written as `body` in the store as `id`, and reads
+    /// it back as the store's change will bring it.
+    fn put(&self, id: &str, body: &serde_json::Value) -> Result<Message, String> {
         self.store
-            .put_message(&id, &body)
+            .put_message(id, body)
             .map_err(|error| format!("the store refused the message: {error}"))?;
-        mesh::message(&body).ok_or_else(|| "the message didn't read back".to_owned())
+        mesh::message(body).ok_or_else(|| "the message didn't read back".to_owned())
     }
 
     /// The words that join `session` from a terminal here, when it is held,
@@ -20086,6 +20100,8 @@ mod tests {
     mod treeless;
     // And a machine no way in names any more.
     mod unnamed;
+    // And what the node takes under its own name.
+    mod vouched;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

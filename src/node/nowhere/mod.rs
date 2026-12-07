@@ -873,7 +873,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             return;
         };
         let (id, body) = mesh::written(&draft, std::process::id());
-        if let Err(error) = self.store.put_message(&id, &body) {
+        // Vouched for first, as all the node says under its own name is.
+        let put = (self.vouch(&body).map_err(std::io::Error::other))
+            .and_then(|_| self.store.put_message(&id, &body));
+        if let Err(error) = put {
             let ids: Vec<&str> = lines.iter().map(|one| one.line.id.as_str()).collect();
             said!(
                 "mycelium: {from} couldn't be told of its lines {} and {more} more: {error}",

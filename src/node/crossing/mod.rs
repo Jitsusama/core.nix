@@ -271,7 +271,7 @@ impl<S: Store> Shared<S> {
             realm: None,
             proposes: false,
         };
-        if let Err(error) = self.send(&draft) {
+        if let Err(error) = self.say(&draft) {
             said!(
                 "{} didn't cross into the {realm} realm, and its sender wasn't told: {error}",
                 message.id
