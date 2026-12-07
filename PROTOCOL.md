@@ -11218,7 +11218,10 @@ be read, or that names two lends for the machine, says nothing of
 whether it is handed, so it leaves what was handed standing until it
 lapses, and a bad edit on the lender never stops every borrower at
 once; a key that can't be had does the same. Each says why in the
-lender's log, once for each reason.
+lender's log, once for each reason, as a take-back does: that the
+machine is cut off, that no lend names it, or that its lend names no
+budget to hand it. A lender that reads no lend file hands no machine
+anything, and says nothing of it.
 
 Spend-watch is weighed as for the lender's own lends (see What a
 Model's Lend May Spend): one past an allowance takes the budget back,

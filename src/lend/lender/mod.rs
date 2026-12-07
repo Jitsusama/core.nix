@@ -1101,6 +1101,33 @@ impl Lender {
         self.to_hand(machine).map(|to_hand| to_hand.is_some())
     }
 
+    /// Why this machine hands `machine` no budget, where [`Self::hands_to`]
+    /// says it hands none: `machine` is cut off here, its file names
+    /// no lend for it, or the lend it names hands it nothing. None where
+    /// this machine reads no lend file, so hands no machine anything,
+    /// and where its file hands one or can't say ([`Unhanded`]).
+    #[must_use]
+    pub fn hands_nothing_why(&self, machine: &str) -> Option<String> {
+        let Source::File(file, declarers) = &self.source else {
+            return None;
+        };
+        if let Some(why) = self.cut_off_why(machine) {
+            return Some(why);
+        }
+        let written: Written = serde_json::from_value(raw(file, declarers).ok()?).ok()?;
+        let mut matching = written
+            .vms
+            .iter()
+            .filter(|vm| machine.starts_with(vm.prefix.as_str()));
+        match (matching.next(), matching.next()) {
+            (None, _) => Some(format!("{LENDS_NOTHING_TO}{machine}")),
+            (Some(vm), None) if vm.hands.is_none() => Some(format!(
+                "its lend here names no budget to hand it, so {machine} borrows each here"
+            )),
+            _ => None,
+        }
+    }
+
     /// Whether `machine` is fed what this machine feeds, beside its hand:
     /// only while the lend file reads and names one lend for it, and it
     /// isn't cut off here, so a cut stops its tokens as it stops its

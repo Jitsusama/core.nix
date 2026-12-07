@@ -28820,6 +28820,25 @@ mod tests {
             handed_next(&mut said).await.is_taken_back(),
             "hands dropped from a lend that reads takes it back"
         );
+        // Each take-back says why in the lender's log, or the machine
+        // reads as handed a lend it never was.
+        let noted = |why: &str| {
+            let line = format!("mycelium: tern is handed no lend: {why}");
+            crate::lines::said()
+                .iter()
+                .filter(|said| **said == line)
+                .count()
+        };
+        assert_eq!(
+            noted("its lend here names no budget to hand it, so tern borrows each here"),
+            1,
+            "hands dropped is said once"
+        );
+        assert_eq!(
+            noted("tern is cut off from this machine's lend"),
+            3,
+            "and a cut each time it comes"
+        );
     }
 
     /// Writes `text` to `file` whole, beside it and then in its place, so
