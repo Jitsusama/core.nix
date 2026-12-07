@@ -16253,7 +16253,8 @@ only the word whole and as written asks for the view: `Open`,
 `open.md`, `open/` and `plans/open` each name a document and are held
 to every term a document is. The answer is
 `{"Ok": {"Hypha": {"record", "document": {"Open": view}}}}`, the
-quest's record as ever and a view of these fields:
+quest's record, whole but of a quest kept home as the bounds below
+say, and a view of these fields:
 
 - `summary`: the first paragraph under the README's `## Summary`
   heading, on one line and cut to 600 letters; null where it has
@@ -16301,9 +16302,16 @@ every way one is asked (HBZALA, 7 December 2026):
   written around it.
 - A quest that keeps its documents home (`documents: home` in its
   README's front matter) has none of them opened or named: its view
-  says `home`, its holders and nothing else, and the record beside
-  it lists no document. A quest whose open items
-  carry words not meant for every cell of the realm is marked so.
+  says `home` and nothing else, naming no holder, and the record
+  beside it says the quest's id alone, with the `key` and `kind`
+  that say no more than the id does: no title, status, priority or
+  parent, and no document. A session's own row says its quest's
+  title, so naming who works on such a quest would name it. The
+  node that answers cuts it so, and so does the link's end that
+  writes it on, of any view that says `home`, whatever its node
+  said: a node of a build from before this bound says the title
+  and the holders. A quest whose title or open items carry words
+  not meant for every cell of the realm is marked so.
 - A view holds at most 96 KiB of items, each counted with its
   heading. The document that reaches the bound counts its remaining
   items in `dropped`, no document after it is read, and `more` is
@@ -16326,11 +16334,11 @@ kept, has that refused at the link, as what a node of a build from
 before the view gives, and never written to the end. The quest's
 record rides
 with its view, as it rides with a document, so such an end learns of
-any quest what a record says: its id, title, status, priority and
-parent, and the names and sizes of its documents. Of a quest kept
-home the record that rides with a view names no document, since a
-record that names them is answered only to an end the quest was
-given ([A Link](#a-link)). On a room's
+any quest that keeps nothing home what a record says: its id, title,
+status, priority and parent, and the names and sizes of its
+documents. Of a quest kept home it learns the id alone, as the
+bounds above say, since a record that says more is answered only to
+an end the quest was given ([A Link](#a-link)). On a room's
 worker socket a view is asked by a session in a hold, as every read
 is, so a strict hold reads none ([The Worker
 Socket](#the-worker-socket)). What a session is handed is said as the
