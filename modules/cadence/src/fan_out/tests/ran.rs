@@ -5,7 +5,7 @@ use std::fs;
 
 use super::*;
 use crate::fan_out::copies::{self, table};
-use crate::fan_out::runs::{lines, record, untimed};
+use crate::fan_out::runs::{lines, record, unjudged_of};
 
 const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\tasked\tstate\t\
                       room\tsince\ttold\thop\tdone\twhy";
@@ -188,9 +188,98 @@ fn a_refusal_a_day_old_is_left_and_a_row_whose_time_doesnt_read_is_counted_not_s
         due[0].text
     );
     assert_eq!(
-        untimed(&road),
-        2,
-        "the rows that cost someone and give no time weren't counted as they are"
+        unjudged_of(&road),
+        3,
+        "the rows that wait or were refused with a time unread weren't counted as they are"
+    );
+}
+
+// Every part of it read, a refusal a day old is kept as said no more:
+// only a part unread holds what was said.
+#[test]
+fn a_refusal_read_whole_is_let_go_once_it_is_a_day_old() {
+    let scene = Scene::new();
+    let road = asked(&[ask("big", "WORK02", "refused", 700, "-")]);
+    let mut state = State::default();
+    let first = lines(&scene.look(NOW), &road, &mut state);
+    assert!(
+        told(&first) == ["HUBAAA"] && state.runs.len() == 1,
+        "a refusal went unsaid or unkept: {first:?}"
+    );
+    let later = lines(&scene.look(NOW + 86_400), &road, &mut state);
+    assert!(
+        later.is_empty() && state.runs.is_empty(),
+        "a refusal a day old, every part of it read, stayed kept: {:?}",
+        state.runs
+    );
+}
+
+// An ask's state, or the name it is kept by, unread for one read: a
+// row with no state holds both of its ask's keys, and one that names
+// no ask may be any of them. Each is counted for the run's own line.
+#[test]
+fn an_ask_said_stays_said_while_its_state_or_its_name_goes_unread() {
+    let scene = Scene::new();
+    let road = asked(&[
+        ask("make", "WORK01", "waiting", 700, "-"),
+        ask("huge", "WORK02", "refused", 700, "-"),
+    ]);
+    let mut state = State::default();
+    let first = lines(&scene.look(NOW), &road, &mut state);
+    assert!(
+        told(&first) == ["HUBAAA"] && state.runs.len() == 2,
+        "the ask that waits and the one refused weren't both said to the hub: {first:?}"
+    );
+    let stateless = asked(&[
+        ask("make", "WORK01", "-", 700, "-"),
+        ask("huge", "WORK02", "-", 700, "-"),
+    ]);
+    let nameless = asked(&[
+        ask("make", "WORK01", "waiting", 700, "-").replace("ask-000001-make", "-"),
+        ask("huge", "WORK02", "refused", 700, "-").replace("ask-000001-huge", "-"),
+    ]);
+    assert_eq!(
+        (
+            unjudged_of(&road),
+            unjudged_of(&stateless),
+            unjudged_of(&nameless)
+        ),
+        (0, 2, 2),
+        "the rows with a state or a name unread weren't counted as they are"
+    );
+    let blind = lines(&scene.look(NOW + 600), &stateless, &mut state);
+    let dark = lines(&scene.look(NOW + 1200), &nameless, &mut state);
+    let seen = lines(&scene.look(NOW + 1800), &road, &mut state);
+    assert_eq!(
+        (blind, dark, seen),
+        (Vec::new(), Vec::new(), Vec::new()),
+        "an ask said before was said again once its state or its name read anew"
+    );
+}
+
+// What the run says of its own read on stderr counts the rows a part
+// of which went unread.
+#[test]
+fn the_runs_own_line_counts_the_asks_with_a_part_unread() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("ask-runs.state.tsv");
+    let asks = [
+        ask("build", "WORK01", "waiting", 700, "-"),
+        row("big", "WORK02", "refused", &at(700), "-", "-"),
+    ];
+    fs::write(&path, format!("{HEADER}\n{}\n", asks.join("\n"))).expect("the road's table");
+    let unit = Asked {
+        runs: Some(path),
+        ..Asked::default()
+    };
+    let scene = Scene::new();
+    let mut state = State::default();
+    let (_, read_as) = further(&unit, &scene.look(NOW), &mut state, Err("unasked"));
+    assert!(
+        read_as
+            .iter()
+            .any(|read| read == "2 runs asked for read, 1 of them with a part unread"),
+        "the run's line didn't count the ask with a part unread: {read_as:?}"
     );
 }
 
@@ -251,11 +340,12 @@ fn an_ask_said_stays_said_while_its_asker_or_a_refusals_since_goes_unread() {
     );
 }
 
-// A row whose time never reads holds the lead's spell open a day and
-// no longer; one asked from outside the lead's sessions, or refused,
+// A spell over a day old isn't ended by one read gone blind: rows
+// unread hold it a day from the first read that left it to them, and
+// no longer. One asked from outside the lead's sessions, or refused,
 // holds none.
 #[test]
-fn a_row_that_never_reads_holds_the_spell_of_three_waiting_a_day_and_no_longer() {
+fn rows_unread_alone_hold_the_spell_of_three_waiting_a_day_and_no_longer() {
     let scene = Scene::new();
     let waits = |tag: &str, asker: &str| ask(tag, asker, "waiting", 700, "every room is full");
     let three = asked(&[
@@ -271,17 +361,27 @@ fn a_row_that_never_reads_holds_the_spell_of_three_waiting_a_day_and_no_longer()
     let mut state = State::default();
     let due = lines(&scene.look(NOW), &three, &mut state);
     assert_eq!(told(&due), ["HUBAAA", "LEAD01", "LEAD01"], "{due:?}");
-    let held = lines(&scene.look(NOW + 86_000), &stuck, &mut state);
+    // Two days into the spell, one read gone blind, then all three read.
+    let blind = lines(&scene.look(NOW + 172_800), &stuck, &mut state);
+    let seen = lines(&scene.look(NOW + 173_400), &three, &mut state);
     assert!(
-        held.is_empty() && state.runs_waited.is_some(),
-        "a spell under a day old ended on a row unread, or a line was due: {held:?}"
+        blind.is_empty() && seen.is_empty() && state.runs_unproven.is_none(),
+        "a spell over a day old was said again after one read gone blind, or the hold \
+         outlived that read: {blind:?} {seen:?}"
     );
-    let ended = lines(&scene.look(NOW + 86_400), &stuck, &mut state);
+    let base = NOW + 174_000;
+    let held = lines(&scene.look(base), &stuck, &mut state);
+    let still = lines(&scene.look(base + 86_399), &stuck, &mut state);
     assert!(
-        ended.is_empty() && state.runs_waited.is_none(),
+        held.is_empty() && still.is_empty() && state.runs_waited.is_some(),
+        "a row unread under a day ended the spell, or a line was due: {held:?} {still:?}"
+    );
+    let ended = lines(&scene.look(base + 86_400), &stuck, &mut state);
+    assert!(
+        ended.is_empty() && state.runs_waited.is_none() && state.runs_unproven.is_none(),
         "a row that never reads held the spell past a day: {ended:?}"
     );
-    let anew = lines(&scene.look(NOW + 86_460), &three, &mut state);
+    let anew = lines(&scene.look(base + 86_460), &three, &mut state);
     assert_eq!(
         told(&anew),
         ["LEAD01"],
@@ -293,10 +393,41 @@ fn a_row_that_never_reads_holds_the_spell_of_three_waiting_a_day_and_no_longer()
         row("c", "OUTSID", "waiting", "-", "-", "-"),
         row("d", "WORK04", "refused", "-", "-", "-"),
     ]);
-    let fewer = lines(&scene.look(NOW + 86_520), &apart, &mut state);
+    let fewer = lines(&scene.look(base + 86_520), &apart, &mut state);
     assert!(
         fewer.is_empty() && state.runs_waited.is_none(),
         "a row from outside the lead's sessions, or one refused, held the spell: {fewer:?}"
+    );
+}
+
+// A waiting ask whose asker went unread may be one of the lead's three:
+// it holds the spell, where one asked five minutes ago doesn't.
+#[test]
+fn a_waiting_ask_with_its_asker_unread_holds_the_spell_unless_asked_lately() {
+    let scene = Scene::new();
+    let waits = |tag: &str, asker: &str| ask(tag, asker, "waiting", 700, "every room is full");
+    let with = |third: String| asked(&[waits("a", "WORK01"), waits("b", "WORK02"), third]);
+    let three = with(waits("c", "WORK04"));
+    let mut state = State::default();
+    let due = lines(&scene.look(NOW), &three, &mut state);
+    assert_eq!(told(&due), ["HUBAAA", "LEAD01", "LEAD01"], "{due:?}");
+    let blind = lines(&scene.look(NOW + 600), &with(waits("c", "-")), &mut state);
+    assert!(
+        blind.is_empty() && state.runs_waited.is_some(),
+        "an ask that waits with its asker unread ended the spell: {blind:?}"
+    );
+    let seen = lines(&scene.look(NOW + 1200), &three, &mut state);
+    assert_eq!(
+        seen,
+        Vec::new(),
+        "the spell was said again once the asker read anew"
+    );
+    // Asked five minutes before this read, it can't have waited ten.
+    let lately = with(ask("d", "-", "waiting", -1500, "-"));
+    let fewer = lines(&scene.look(NOW + 1800), &lately, &mut state);
+    assert!(
+        fewer.is_empty() && state.runs_waited.is_none(),
+        "an ask five minutes old, its asker unread, held the spell: {fewer:?}"
     );
 }
 

@@ -536,10 +536,11 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
     };
     let asked = asking(
         words(&[
+            // Padded, as a unit's line can be: each kept trimmed.
             "--lead",
-            "L",
+            " L",
             "--rooms-owner",
-            "R",
+            "R ",
             "--realm",
             "work",
             "--no-room",
@@ -555,8 +556,9 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             "--runs",
             "/kept/ask-runs.state.tsv",
             "--keeper",
-            // Padded, as a unit's line can be: kept trimmed.
             " bookings = B ",
+            "--keeper",
+            "runs=ROAD",
             "--show",
         ])
         .into_iter(),
@@ -573,6 +575,14 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             && asked.who.keeper("bookings", "the sheet's keeper") == "the sheet's keeper (B)"
             && asked.who.keeper("heads", "the readers' hub") == "the readers' hub",
         "{asked:?}"
+    );
+    assert_eq!(
+        asked.who.keepers,
+        BTreeMap::from([
+            ("bookings".to_owned(), "B".to_owned()),
+            ("runs".to_owned(), "ROAD".to_owned())
+        ]),
+        "a keeper's record or address was kept padded, or a plain one misread"
     );
     for wrong in [
         &["--lead", "L"][..],

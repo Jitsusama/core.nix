@@ -8288,10 +8288,11 @@ mod tests {
         }
         .exits("k", "vm-a", &[1, 1])
         .exits("n", "vm-a", &[1, 1]);
-        let (at_n, hold) = owed_at_k_then_handed_n(&state, &world);
+        let owed_at_k = || !owed(&state).is_empty();
+        let (handed, at_n, hold) = handed_k_then_n(&state, &world, &owed_at_k);
         assert_eq!(
-            (at_n, hold.map(|hold| hold["fails_at"].clone())),
-            (0, Some(json!("k"))),
+            (handed, at_n, hold.map(|hold| hold["fails_at"].clone())),
+            (true, 0, Some(json!("k"))),
             "a held test owed at k ran again at n, which builds it as k does, while the \
              settle wrote: {}",
             said(&state)
@@ -8311,10 +8312,11 @@ mod tests {
         }
         .exits("k", "vm-a", &[1, 1])
         .exits("n", "vm-a", &[0]);
-        let (at_n, hold) = owed_at_k_then_handed_n(&state, &world);
+        let owed_at_k = || !owed(&state).is_empty();
+        let (handed, at_n, hold) = handed_k_then_n(&state, &world, &owed_at_k);
         assert_eq!(
-            (at_n, hold),
-            (1, None),
+            (handed, at_n, hold),
+            (true, 1, None),
             "a fix forward at n, landed while a settle wrote, wasn't run, or didn't clear \
              the hold once the write was free: {}",
             said(&state)
@@ -8341,12 +8343,146 @@ mod tests {
         );
     }
 
-    /// Runs vm-a at k while a settle writes, where it fails; hands its
-    /// run at n once the failure is owed and k's job is gone; and lets
-    /// the settle's write go once n's job is gone, or n is built, whose
-    /// pass waits on the write. Gives how often n was built, and the
-    /// hold once a write has landed what is owed.
-    fn owed_at_k_then_handed_n(state: &State, world: &Stand) -> (usize, Option<Value>) {
+    #[test]
+    fn a_run_let_go_unrun_keeps_no_job_behind_a_settles_write() {
+        // A run at the head its hold says the test last failed at is
+        // let go with nothing to write. Its job waited on the hold's
+        // write all the same, half an hour or more behind a settle,
+        // and the run handed at the next head, a fix forward's, was
+        // dropped behind it, with nothing to hand it again that round.
+        let state = state("forward-unrun-frees-its-job");
+        let hold = json!({
+            "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "k",
+        });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "n".into(),
+            merges: names("m k n"),
+            ..Stand::default()
+        }
+        .exits("n", "vm-a", &[0]);
+        let unrun_at_k = || said(&state).contains("as k is where it last failed");
+        let (handed, at_n, hold) = handed_k_then_n(&state, &world, &unrun_at_k);
+        assert_eq!(
+            (handed, at_n, hold),
+            (true, 1, None),
+            "a fix forward at n wasn't run while a settle wrote, behind the job of a run \
+             at k that was let go unrun, or didn't clear the hold once the write was free: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn each_run_that_ends_with_nothing_to_write_lets_its_job_go_as_a_settle_writes() {
+        let hold = |fails_at: Option<&str>| {
+            let mut hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+            if let Some(at) = fails_at {
+                hold["fails_at"] = json!(at);
+            }
+            Some(hold)
+        };
+        // Its name, its hold, the head that builds vm-a as k does, the
+        // commit git can't place, the head run, the head owed, and
+        // some of what is said.
+        let ends = [
+            (
+                "no-hold",
+                None,
+                "",
+                "",
+                "k",
+                None,
+                "as no hold on it stands now",
+            ),
+            (
+                "past",
+                hold(Some("n")),
+                "",
+                "",
+                "k",
+                None,
+                "it failed at n since",
+            ),
+            (
+                "unplaced",
+                hold(Some("x")),
+                "",
+                "x",
+                "k",
+                None,
+                "bad revision 'x'",
+            ),
+            (
+                "owed-past",
+                hold(None),
+                "",
+                "",
+                "k",
+                Some("n"),
+                "at n is owed to its hold",
+            ),
+            (
+                "as-it-failed",
+                hold(Some("k")),
+                "n",
+                "",
+                "n",
+                None,
+                "n builds it as k does",
+            ),
+            (
+                "neither",
+                hold(Some("k")),
+                "",
+                "",
+                "n",
+                None,
+                "neither a pass nor a failure",
+            ),
+        ];
+        for (name, hold, same, unplaced, newest, owed, line) in ends {
+            let state = state(&format!("forward-unwritten-{name}"));
+            if let Some(hold) = &hold {
+                state.set_hold(hold).unwrap();
+            }
+            let world = Stand {
+                head: "n".into(),
+                merges: names("m k n"),
+                same: names(same),
+                unplaced: names(unplaced),
+                ..Stand::default()
+            }
+            .exits("n", "vm-a", &[1, 0]);
+            let settler = Settler::new(&world, &state);
+            // The run is over before the settle's write is: a job
+            // that waited on it would end only once it was let go.
+            let (written, kept) = while_a_settle_writes(&settler, || {
+                if let Some(head) = owed {
+                    settler.owe("vm-a", head);
+                }
+                handed(&settler, "m", newest);
+                let written = settler.write_unless_busy(|| ()).is_some();
+                (written, settler.keeps("vm-a"))
+            });
+            assert!(
+                !written && !kept && said(&state).contains(line),
+                "{name}: a run with nothing to write kept its job to the hold's write, or \
+                 ended otherwise: {}",
+                said(&state)
+            );
+        }
+    }
+
+    /// Runs vm-a at k while a settle writes; hands its run at n once
+    /// `after` holds and k's job is gone; and lets the settle's write
+    /// go once n's job is gone, or n is built, whose pass waits on the
+    /// write. Gives whether n was handed, how often it was built, and
+    /// the hold once a write has landed what is owed.
+    fn handed_k_then_n(
+        state: &State,
+        world: &Stand,
+        after: &(dyn Fn() -> bool + Sync),
+    ) -> (bool, usize, Option<Value>) {
         let settler = Settler::new(world, state);
         let run_at = |newest: &str| Job::Forward {
             head: "m".into(),
@@ -8368,7 +8504,7 @@ mod tests {
                 return done;
             }
             // Handed while k's job is held, n's would be dropped.
-            if !owed(state).is_empty() && !settler.keeps("vm-a") {
+            if after() && !settler.keeps("vm-a") {
                 settler.hand(run_at("n"));
                 handed.store(true, Ordering::SeqCst);
             }
@@ -8385,7 +8521,7 @@ mod tests {
             });
         });
         settler.write(|| ());
-        (at_n(), state.hold())
+        (handed.load(Ordering::SeqCst), at_n(), state.hold())
     }
 
     /// A hold on vm-a whose test first failed at `m`, a main of `m k n`
@@ -8644,6 +8780,9 @@ mod tests {
             "a run let go for what is owed its hold said nothing: {}",
             said(&state)
         );
+        // The run let go waits on no write, so the hold's next write
+        // is what lands the failure owed.
+        settler.write(|| ());
         assert_eq!(
             state.hold().map(|hold| hold["fails_at"].clone()),
             Some(json!("n")),
