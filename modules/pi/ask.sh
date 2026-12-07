@@ -21,14 +21,15 @@
 # machine names ($ASK_PATH, one per line)
 # go ahead of the PATH it was started with, in the order named.
 #
-# Which pi answers is the machine's to name by its path ($ASK_PI): the one
-# its sessions run. A work machine's PATH led with another, a toolchain's
-# own and a version ahead of its sessions', which lays the links of its
-# managed extensions afresh each time it starts; started here by its bare
-# name at every start of the shell, it moved them under every session
-# running (2026-12-07). Where the machine names none, pi is the one on the
-# PATH this was started with, found before the folders go ahead of it,
-# which are for what an extension runs and never for which pi answers.
+# Which pi answers is the machine's to name by its path ($ASK_PI, its
+# jitsusama.pi.program): the one its sessions run. A work machine's PATH
+# led with another, a toolchain's own and a version ahead of its
+# sessions', which lays the links of its managed extensions afresh each
+# time it starts; started here by its bare name at every start of the
+# shell, it moved them under every session running (2026-12-07). Where the
+# machine names none, pi is the one on the PATH this was started with,
+# found before the folders go ahead of it, which are for what an extension
+# runs and never for which pi answers.
 #
 # A device whose pi extensions are managed centrally has a pi that refuses
 # --no-extensions, since it delivers the managed ones itself. pi is asked once

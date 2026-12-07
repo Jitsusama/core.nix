@@ -19,12 +19,14 @@
 # usage: pi-ask-answers-on-the-machines-plan.sh <pi-ask on pi's plan>
 #          <pi-ask on the Claude plan> <the stand-in pi-claude>
 #          <the machine's first folder, holding a pi> <pi-ask with a pi named>
+#          <the pi-ask of an account whose machine names /a/machines/pi>
 set -euo pipefail
 
 on_pi=$1
 on_claude=$2
 folder=$4
 on_named=$5
+of_account=$6
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
@@ -151,6 +153,16 @@ has "started the named pi"
 lacks "started pi"
 lacks "started the folder's pi"
 follows --mode rpc
+
+# An account's pi-ask starts the pi its machine names: there's none at
+# that path here, so it fails naming it, the pi beside it left unstarted.
+: > "$said"
+if "$of_account" 2> "$work/missing"; then
+  fail "an account's pi-ask started without the pi its machine names"
+fi
+grep -q '/a/machines/pi' "$work/missing" ||
+  fail "an account's pi-ask didn't start the pi its machine names"
+lacks "started pi"
 
 # With no pi named and none beside it, it says so and starts nothing.
 : > "$said"

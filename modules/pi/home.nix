@@ -323,17 +323,19 @@ in
         is never the one started.
       '';
     };
-    pi = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "/run/current-system/sw/bin/pi";
-      description = ''
-        The pi the Ask row starts, by its path: the one the machine's
-        sessions run, where its PATH leads with another. Null is the one
-        on the PATH the launcher starts pi-ask with, before the folders
-        `path` names go ahead of it.
-      '';
-    };
+  };
+
+  options.jitsusama.pi.program = lib.mkOption {
+    type = lib.types.nullOr lib.types.str;
+    default = null;
+    example = "/run/current-system/sw/bin/pi";
+    description = ''
+      The machine's pi, by its path: the one its sessions run. A machine
+      whose PATH leads with another pi names it here, so that what core
+      starts by itself is never that other. The Ask row's pi-ask starts it;
+      null is the pi on the PATH pi-ask is started with, found before the
+      folders `jitsusama.pi.ask.path` names go ahead of it.
+    '';
   };
 
   config = {
@@ -381,7 +383,7 @@ in
       ++ [
         (import ./ask.nix {
           inherit pkgs lib piClaude;
-          inherit (config.jitsusama.pi) ask;
+          inherit (config.jitsusama.pi) ask program;
         })
       ]
       ++ [ piCarry ]

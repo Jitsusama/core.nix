@@ -469,6 +469,15 @@ import ./host-checks.nix args
   pi-ask-answers-on-the-machines-plan =
     let
       home = account workstation;
+      # The pi-ask of an account on a machine that names its pi.
+      naming = account (
+        workstation.extendModules {
+          modules = [ { home-manager.users.someone.jitsusama.pi.program = "/a/machines/pi"; } ];
+        }
+      );
+      ofAccount = lib.getExe (
+        lib.findFirst (package: lib.getName package == "pi-ask") null naming.home.packages
+      );
       # pi-claude as pi-ask starts it, writing down how.
       piClaude = pkgs.writeShellScriptBin "pi-claude" ''
         { echo "started pi-claude"; printf 'arg %s\n' "$@"; } > "$SAID"
@@ -505,7 +514,13 @@ import ./host-checks.nix args
         ];
       };
       onPi = asking machines;
-      onNamed = asking (machines // { pi = lib.getExe named; });
+      onNamed = lib.getExe (
+        import ./ask.nix {
+          inherit pkgs lib piClaude;
+          ask = machines;
+          program = lib.getExe named;
+        }
+      );
       onClaude = asking {
         plan = "claude";
         model = "claude-code/claude-haiku-4-5-20251001";
@@ -522,7 +537,8 @@ import ./host-checks.nix args
     ) "pi-ask's plan isn't pi's own by default.";
     pkgs.runCommandLocal "pi-ask-answers-on-the-machines-plan" { } ''
       ${lib.getExe pkgs.bash} ${./tests/pi-ask-answers-on-the-machines-plan.sh} \
-        ${onPi} ${onClaude} ${lib.getExe piClaude} ${inFolder}/bin ${onNamed}
+        ${onPi} ${onClaude} ${lib.getExe piClaude} ${inFolder}/bin ${onNamed} \
+        ${ofAccount}
       touch $out
     '';
 
