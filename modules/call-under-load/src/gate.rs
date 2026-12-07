@@ -1,8 +1,8 @@
 //! Whether the hour's call may run: no call of Joel's on, as `a-call-is-on`
 //! says, no meeting of his within ten minutes of it, as the google
 //! daemon's calendar says, and Joel away from the keys but for every other
-//! hour, so his apps' figures never go unread for it. The test call takes
-//! no camera of his, but it loads the machine, and a meeting may start a
+//! hour, so cadence still has an hour to read. The test call takes no
+//! camera of his, but it loads the machine, and a meeting may start a
 //! call any moment.
 
 use serde_json::Value;
@@ -165,12 +165,16 @@ pub fn kept_clear(calendar: &Calendar, now: u64, run: u64) -> Option<String> {
 pub const AT_THE_KEYS: u64 = 15 * 60;
 
 /// How old the last hour measured may be while Joel is at the keys and
-/// the call still keeps off. Cadence reads an hour for two hours, and an
-/// hour is stamped a few minutes after its tick, as the call ends, so the
-/// tick after one finds it under an hour old and the next nearly two: the
-/// call runs every other hour while he works, at half the load, and his
-/// apps' figures never go unread for it.
-pub const MEASURED_WITHIN: u64 = 90 * 60;
+/// the call still keeps off. An hour is stamped after its tick, as its
+/// call ends, so the tick after it finds it under an hour old and every
+/// later tick finds it older, however late the timer or a hand ran it:
+/// the call keeps off one hour in two while he works, at half the load,
+/// and cadence, which reads an hour for two, still has one. What that
+/// costs: cadence judges his apps over the hour before each call, so it
+/// judges every other hour of them while he works, though lag-watch
+/// keeps every minute; and a meeting or a call of his on the tick that
+/// runs leaves cadence an hour with none, unless the calendar shows it.
+pub const MEASURED_WITHIN: u64 = 60 * 60;
 
 /// Why the call keeps off for Joel at the keys at `now`, in seconds, if it
 /// does, from the watcher's mark in `runtime` and rhythm's minutes and the
@@ -298,6 +302,16 @@ mod tests {
     #[test]
     fn the_call_runs_with_joel_away_or_an_hour_gone_unmeasured() {
         let tick = 1_000_000;
+        let by_hand = format!("{{\"at\": {}}}", tick - 29 * 60);
+        assert!(
+            at_the_keys(true, "", &by_hand, tick).is_some(),
+            "an hour run by hand 29 min before a tick didn't keep that tick off"
+        );
+        assert_eq!(
+            at_the_keys(true, "", &by_hand, tick + 3600),
+            None,
+            "an hour run by hand kept off the two ticks after it, leaving cadence none"
+        );
         let last = stamped(tick, 1);
         let gone = format!("{}\n{}\n", tick - 14 * 60, tick - 15 * 60);
         assert_eq!(

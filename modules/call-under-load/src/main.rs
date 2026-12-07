@@ -19,8 +19,8 @@
 //! a call on this machine by its microphone, before it starts and every five seconds after,
 //! and the calendar, keeping ten minutes clear of any meeting there. It
 //! keeps off while Joel is at the keys too, since its Chromiums load his
-//! apps' own slice, but for every other hour, so cadence still reads one
-//! (src/gate.rs says how). A run stopped or skipped writes nothing.
+//! apps' own slice, but for every other hour, so cadence still has one to
+//! read (src/gate.rs says how, and what it costs). A run stopped or skipped writes nothing.
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -62,6 +62,9 @@ const SECONDS: u64 = 150;
 /// take minutes before the call's own 150 s.
 const LONGEST: u64 = 10 * 60;
 
+/// How far apart the timer's ticks are, in seconds.
+const HOUR: u64 = 60 * 60;
+
 fn env_dir(var: &str, fallback: &str) -> PathBuf {
     std::env::var_os(var).map_or_else(
         || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(fallback),
@@ -92,7 +95,7 @@ fn help() -> Help {
             Help::new("run", "the hour's test call, as its timer runs it")
                 .example(
                     "call-under-load run",
-                    "measures the hour, unless Joel is in a call or at the keys",
+                    "measures the hour, unless Joel is in a call; every other hour at the keys",
                 )
                 .exit(
                     Exit::Done,
@@ -457,9 +460,6 @@ fn run(context: &Context) -> Result<(), Failure> {
             );
         }
     }
-    if let Some(why) = gate::keeps_off(&runtime, &state(), seconds_now()) {
-        return skip(why);
-    }
     let socket = runtime.join("daemons/google.sock");
     let calendar = gate::ask(&socket).and_then(|answer| gate::calendar(&answer));
     let calendar = calendar.map_err(|why| {
@@ -469,6 +469,15 @@ fn run(context: &Context) -> Result<(), Failure> {
     })?;
     let started = seconds_now();
     if let Some(why) = gate::kept_clear(&calendar, started * 1000, LONGEST * 1000) {
+        return skip(why);
+    }
+    // A meeting by the next tick keeps that one off too, which with this
+    // one kept off for Joel at the keys leaves cadence two hours with none,
+    // so the call runs now while he works rather than at neither.
+    let next = (started + HOUR) * 1000;
+    if gate::kept_clear(&calendar, next, LONGEST * 1000).is_none()
+        && let Some(why) = gate::keeps_off(&runtime, &state(), started)
+    {
         return skip(why);
     }
     // Chromium, never Google Chrome, which a managed machine enrols with
