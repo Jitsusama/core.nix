@@ -6809,7 +6809,12 @@ whether one that named another session has mended, and one that can't
 be read yet is read again at the next look. One naming another session
 than its file stops the carry, but for one changed within those two
 seconds before that says a time before the carry began, which is an
-earlier carry's whoever it names. Each session it carried starts with
+earlier carry's whoever it names. It is read as a done file is: never
+through a link nor waiting on a pipe, so anything at its name that is
+no file is as nothing there, and one longer than a done file may be
+stops the carry unread, as one naming another session does, which it
+quotes in 120 characters at most, escaped. Each session it carried
+starts with
 `pi-carry
 arrive ... --by=<address> --why=<reason>` after the person's arrival
 words, each value joined to its option so a reason opening with a dash

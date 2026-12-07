@@ -1013,7 +1013,8 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
 /// written still gives its reason once whole, though the harness writes
 /// each whole, beside it and renamed into place. Any other that names
 /// another session than its file stops the carry, since it can't be
-/// told whose it is.
+/// told whose it is, and so does one too long to read; what stands at
+/// a refusal's name and is no file is passed over ([`changed`]).
 fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
@@ -1042,10 +1043,10 @@ fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, Str
 /// `since`, as [`refusals`] reads each: nothing when it changed before,
 /// can't be read yet or says a time before.
 fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<String>, String> {
-    let Some(changed) = changed(path, since) else {
+    let Some((stands, changed)) = changed(path, since) else {
         return Ok(None);
     };
-    match weighed(path, session, (changed, since)) {
+    match weighed(stands, path, session, (changed, since)) {
         Weighed::Own(one) => Ok((one.at >= since).then_some(one.why)),
         Weighed::Anothers(error) => Err(error),
         Weighed::Unread | Weighed::Earlier => Ok(None),
@@ -1067,23 +1068,33 @@ enum Changed {
 /// or two.
 const STAMPED_BEHIND: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
 
-/// Whether the file at `path` is there and changed since `since`, or
-/// within [`STAMPED_BEHIND`] before it, and which: a refusal written
+/// The file at `path`, where one is there and changed since `since`,
+/// or within [`STAMPED_BEHIND`] before it, and which: a refusal written
 /// as its carry began may be stamped before that start, and read as
 /// changed before it would be passed over at every look. So the
 /// change time only spares reading what an earlier carry left, and the
 /// time a refusal says is what tells whose it is.
-fn changed(path: &Path, since: jiff::Timestamp) -> Option<Changed> {
-    let changed = fs::metadata(path)
-        .and_then(|file| file.modified())
+///
+/// It is opened as a done file is ([`plain`]), and its change time is
+/// that of what was opened, so what is weighed is what was stamped.
+/// Anything else at a refusal's name, a link, a pipe or a folder, is
+/// as nothing there: a harness writes each refusal as a file, whole,
+/// and until 7 December 2026 a pipe left there held whoever read it,
+/// the hands at every look and the node at every judgement.
+fn changed(path: &Path, since: jiff::Timestamp) -> Option<(Plain, Changed)> {
+    let stands = plain(path).ok()?;
+    let changed = stands
+        .kind
+        .modified()
         .ok()
         .and_then(|changed| jiff::Timestamp::try_from(changed).ok())?;
     let behind = since.duration_since(changed);
-    if behind <= jiff::SignedDuration::ZERO {
-        Some(Changed::Since)
+    let changed = if behind <= jiff::SignedDuration::ZERO {
+        Changed::Since
     } else {
-        (behind <= STAMPED_BEHIND).then_some(Changed::Behind)
-    }
+        (behind <= STAMPED_BEHIND).then_some(Changed::Behind)?
+    };
+    Some((stands, changed))
 }
 
 /// What a carry makes of the refusal at its session's name, as both
@@ -1097,20 +1108,29 @@ enum Weighed {
     /// by its time: it stops this carry no more than one changed long
     /// before, and is no less another's for that.
     Earlier,
-    /// Another session's, so whose it is can't be told, with why.
+    /// Another session's, or longer than is read of one, so whose it
+    /// is can't be told, with why.
     Anothers(String),
 }
 
-/// The refusal at `path`, named for `session`, as a carry begun at
-/// `since` weighs one `changed` so: its own, another's, or, where it
+/// The refusal that `stands` at `path`, named for `session`, as a
+/// carry begun at `since` weighs one `changed` so: its own, another's,
+/// one too long to read ([`said`]), or, where it
 /// was stamped behind the start and says a time before it, an earlier
 /// carry's though it names another. Its change time doesn't place such
 /// a file in this carry, so only the time it says can, and until 7
 /// December 2026 what an earlier carry left naming another session
 /// stopped a carry ordered within two seconds of it.
-fn weighed(path: &Path, session: &str, (changed, since): (Changed, jiff::Timestamp)) -> Weighed {
-    let Some(one) = said(path) else {
-        return Weighed::Unread;
+fn weighed(
+    stands: Plain,
+    path: &Path,
+    session: &str,
+    (changed, since): (Changed, jiff::Timestamp),
+) -> Weighed {
+    let one = match said(stands, path) {
+        Ok(Some(one)) => one,
+        Ok(None) => return Weighed::Unread,
+        Err(error) => return Weighed::Anothers(error),
     };
     let earlier = changed == Changed::Behind && one.at < since;
     match own(one, path, session) {
@@ -1120,27 +1140,44 @@ fn weighed(path: &Path, session: &str, (changed, since): (Changed, jiff::Timesta
     }
 }
 
-/// The refusal at `path`, named for `session`: nothing while it can't be
-/// read yet, and an error when it names another session.
+/// The refusal at `path`, named for `session`: nothing while no file
+/// is there or it can't be read yet, and an error when it names
+/// another session or is too long to read ([`said`]).
 fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
-    said(path).map(|one| own(one, path, session)).transpose()
+    let Ok(stands) = plain(path) else {
+        return Ok(None);
+    };
+    said(stands, path)?
+        .map(|one| own(one, path, session))
+        .transpose()
 }
 
-/// What the refusal at `path` says, or nothing while it can't be read.
-fn said(path: &Path) -> Option<Refusal> {
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|read| serde_json::from_str::<Refusal>(&read).ok())
+/// What the refusal that `stands` at `path` says, or nothing while it
+/// isn't whole. One longer than is read of a done file
+/// ([`DONE_LARGEST`]), or that can't be read once opened, is an error:
+/// a session meant something by it that can't be told, so it stops
+/// the carry as one naming another session does, and nothing of it is
+/// kept or quoted.
+fn said(stands: Plain, path: &Path) -> Result<Option<Refusal>, String> {
+    match stands.whole() {
+        Ok(read) => Ok(serde_json::from_slice::<Refusal>(&read).ok()),
+        Err(why) => Err(format!(
+            "{} is read as no session's refusal, since {why}",
+            path.display()
+        )),
+    }
 }
 
 /// The refusal `one` read at `path` as `session`'s own, or an error
-/// when it names another session.
+/// when it names another session. The name it says is its writer's
+/// words, so it is escaped and cut as a done file's is
+/// ([`escaped_and_cut`]).
 fn own(one: Refusal, path: &Path, session: &str) -> Result<Refusal, String> {
     if one.session != session {
         return Err(format!(
             "{} names {}, not its own session, so whose refusal it is can't be told",
             path.display(),
-            one.session
+            escaped_and_cut(&one.session, STRAY_NAMED)
         ));
     }
     Ok(one)
@@ -1162,7 +1199,9 @@ pub const UNREADABLE_REFUSAL: &str = "its refusal couldn't be read";
 /// did: [`UNREADABLE_REFUSAL`] when its refusal there can't be told as
 /// its own, since its session meant one, handing `say` the reader's
 /// error, path and all, so it can still be found, once until it reads
-/// again, as `unreadable` keeps it.
+/// again, as `unreadable` keeps it. What is kept is the error's words,
+/// so a refusal written again naming the same other session is the
+/// outage already said, and is said no more while that is held.
 pub fn refused(
     handover: &Path,
     session: &str,
@@ -1173,7 +1212,7 @@ pub fn refused(
     let path = handover.join(format!("{session}{REFUSED}"));
     // Each error names the file first.
     let about = path.display().to_string();
-    let Some(changed) = changed(&path, since) else {
+    let Some((stands, changed)) = changed(&path, since) else {
         // Passed over, it's read only while an outage of it is held, to
         // learn whether that outage ended, whoever asks: it has once the
         // file is gone, unfinished or its own.
@@ -1182,7 +1221,7 @@ pub fn refused(
         }
         return None;
     };
-    match weighed(&path, session, (changed, since)) {
+    match weighed(stands, &path, session, (changed, since)) {
         Weighed::Unread => {
             // Not another's now, so a later outage is said again.
             unreadable.read_again(&about);
@@ -1356,12 +1395,29 @@ const DONE_LARGEST: u64 = 1 << 20;
 
 /// What the done file at `path` holds, or why it can't be read. It is
 /// opened never through a link and without waiting on a writer, what
-/// was opened is what is judged, and a file of more than
+/// was opened is what is judged ([`plain`]), and a file of more than
 /// [`DONE_LARGEST`] bytes isn't read, nor more than that of one that
-/// grows as it is read, so nothing left at a done file's name, a pipe
-/// or a link to what never ends included, holds a carry or floods it.
+/// grows as it is read ([`Plain::whole`]), so nothing left at a done
+/// file's name, a pipe or a link to what never ends included, holds a
+/// carry or floods it.
 fn done_read(path: &Path) -> Result<String, String> {
-    use io::Read;
+    let read = plain(path)?.whole()?;
+    String::from_utf8(read).map_err(|_| "it holds no carry's done file".to_owned())
+}
+
+/// A file a session left in a handover, opened by its name ([`plain`])
+/// with what it was found to be once open.
+struct Plain {
+    /// The file, open for reading.
+    file: fs::File,
+    /// What it is, as asked of what was opened.
+    kind: fs::Metadata,
+}
+
+/// The file at `path`, or why it can't be read: opened never through a
+/// link and without waiting on a writer, and a file, as what was
+/// opened says of itself.
+fn plain(path: &Path) -> Result<Plain, String> {
     use rustix::fs::OFlags;
     let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let opened = rustix::fs::open(path, flags, rustix::fs::Mode::empty())
@@ -1373,18 +1429,29 @@ fn done_read(path: &Path) -> Result<String, String> {
     if !kind.is_file() {
         return Err("it is no file".to_owned());
     }
-    let long = || format!("it is longer than the {DONE_LARGEST} bytes read of one");
-    if kind.len() > DONE_LARGEST {
-        return Err(long());
+    Ok(Plain { file, kind })
+}
+
+impl Plain {
+    /// All it holds, or why that isn't read: more than
+    /// [`DONE_LARGEST`] bytes, as it stood when opened or as it grew
+    /// while it was read.
+    fn whole(self) -> Result<Vec<u8>, String> {
+        use io::Read;
+        let long = || format!("it is longer than the {DONE_LARGEST} bytes read of one");
+        if self.kind.len() > DONE_LARGEST {
+            return Err(long());
+        }
+        let mut read = Vec::new();
+        self.file
+            .take(DONE_LARGEST + 1)
+            .read_to_end(&mut read)
+            .map_err(|error| format!("it can't be read ({error})"))?;
+        if u64::try_from(read.len()).is_ok_and(|length| length > DONE_LARGEST) {
+            return Err(long());
+        }
+        Ok(read)
     }
-    let mut read = Vec::new();
-    file.take(DONE_LARGEST + 1)
-        .read_to_end(&mut read)
-        .map_err(|error| format!("it can't be read ({error})"))?;
-    if u64::try_from(read.len()).is_ok_and(|length| length > DONE_LARGEST) {
-        return Err(long());
-    }
-    String::from_utf8(read).map_err(|_| "it holds no carry's done file".to_owned())
 }
 
 /// What the done file at `path` in `handover`, filed as `session`'s,
@@ -4137,6 +4204,248 @@ mod tests {
             None,
             "as whoever asks how the carry stands finds it"
         );
+    }
+
+    /// Stamps the file at `path` as changed when a carry begun at 16:00
+    /// on 15 November began.
+    fn stamped_at_the_start(path: &Path) {
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(SystemTime::from(began)))
+            .expect("stamped at the start");
+    }
+
+    // The round on saying an earlier carry's refusal once (7 December):
+    // a refusal was read by its name, through a link, waiting on a pipe
+    // and however long, where the done file beside it is opened so that
+    // nothing left at its name holds a carry or floods it. The handover
+    // is the sessions' to write, so a pipe at a refusal's name held the
+    // hands at every look and the node at every judgement.
+    #[test]
+    fn a_pipe_at_a_refusals_name_holds_no_carry() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let at = handover.path().to_path_buf();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let pipe = at.join("s-pipe.refused.json");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        let (saying, said) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let hands = refusals(&at, began);
+            let node = refused(&at, "s-pipe", began, &Unreadable::default(), |_| {});
+            let _ = saying.send((hands, node));
+        });
+        let read = said.recv_timeout(Duration::from_secs(20));
+        // A reader held opening the pipe is let go, so a failure here
+        // leaves no thread waiting behind it.
+        let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
+        drop(rustix::fs::open(&pipe, flags, rustix::fs::Mode::empty()));
+        assert_eq!(
+            read,
+            Ok((Ok(Vec::new()), None)),
+            "neither reader waits on it, and it stops no carry"
+        );
+    }
+
+    // The same round: a link at a refusal's name was read through, so
+    // a file anywhere the reader may read could stand as a refusal.
+    #[test]
+    fn a_link_at_a_refusals_name_is_not_read_through() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let handover = dir.path().join("handover");
+        fs::create_dir(&handover).expect("a handover");
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let elsewhere = dir.path().join("elsewhere.json");
+        let since = r#"{"session": "s-odd", "why": "a lease", "at": "2026-11-15T16:00:01Z"}"#;
+        fs::write(&elsewhere, since).expect("a refusal elsewhere");
+        stamped_at_the_start(&elsewhere);
+        std::os::unix::fs::symlink(&elsewhere, handover.join("s-odd.refused.json"))
+            .expect("linked");
+        assert_eq!(
+            refusals(&handover, began),
+            Ok(Vec::new()),
+            "the hands read nothing through it"
+        );
+        assert_eq!(
+            refused(&handover, "s-odd", began, &Unreadable::default(), |error| {
+                panic!("it was read: {error}")
+            }),
+            None,
+            "nor does whoever asks how the carry stands"
+        );
+    }
+
+    // The same round: nothing bounded what was read of a refusal. One
+    // longer than is read of a done file is a session's all the same,
+    // which meant something by it, so it stops the carry and is said.
+    #[test]
+    fn a_refusal_longer_than_is_read_of_one_stops_the_carry_unread() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let why = "x".repeat(usize::try_from(super::DONE_LARGEST).expect("it fits"));
+        let long = handover.join("s-long.refused.json");
+        fs::write(
+            &long,
+            format!(r#"{{"session": "s-long", "why": "{why}", "at": "2026-11-15T16:00:01Z"}}"#),
+        )
+        .expect("a long refusal");
+        stamped_at_the_start(&long);
+        let stopped = refusals(handover, began).expect_err("it is read by nobody");
+        assert!(
+            stopped.starts_with(&long.display().to_string()) && stopped.len() < 400,
+            "it names the file, and quotes nothing of it: {}",
+            stopped.len()
+        );
+        let mut heard = None;
+        assert_eq!(
+            refused(handover, "s-long", began, &Unreadable::default(), |error| {
+                heard = Some(error.to_owned());
+            })
+            .as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "and the carry stands refused"
+        );
+        assert_eq!(heard, Some(stopped), "the reader's error handed on");
+    }
+
+    // The same round: the session a refusal names is its writer's
+    // words, and was quoted whole and as it stood, where what a done
+    // file says of its session is escaped and cut.
+    #[test]
+    fn the_session_a_refusal_names_is_quoted_escaped_and_cut() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        // As JSON writes an escape character, then a name of 4,096.
+        let names = format!(r"s\u001b[2J{}", "x".repeat(4096));
+        let said_since = (names.as_str(), "2026-11-15T16:00:01Z");
+        refusal_stamped(handover, "s-odd", said_since, Duration::ZERO);
+        let stopped = refusals(handover, began).expect_err("whose it is can't be told");
+        assert!(
+            stopped.contains("names s") && !stopped.contains('\u{1b}'),
+            "it says whom it names, with no character a terminal obeys: {stopped:?}"
+        );
+        assert!(
+            stopped.len() < 400,
+            "and no more of the name than a session's id is long: {}",
+            stopped.len()
+        );
+    }
+
+    // The same round, and a hand mutant that lived: no refusal said a
+    // time equal to its carry's start, so nothing held which side of
+    // it the start itself falls on.
+    #[test]
+    fn a_refusal_saying_the_very_start_is_this_carrys() {
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let (at_the_start, behind) = ("2026-11-15T16:00:00Z", Duration::from_millis(1));
+        let anothers = tempfile::tempdir().expect("a handover");
+        let anothers = anothers.path();
+        refusal_stamped(anothers, "s-odd", ("s-other", at_the_start), behind);
+        let stopped = refusals(anothers, began).expect_err("whose it is can't be told");
+        assert!(stopped.contains("names s-other"), "it says why: {stopped}");
+        assert_eq!(
+            refused(anothers, "s-odd", began, &Unreadable::default(), |_| {}).as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "one naming another session stops the carry, stamped behind though it is"
+        );
+        let own = tempfile::tempdir().expect("a handover");
+        let own = own.path();
+        refusal_stamped(own, "s-own", ("s-own", at_the_start), behind);
+        assert_eq!(
+            refusals(own, began),
+            Ok(vec![Refused {
+                session: "s-own".to_owned(),
+                why: "a lease".to_owned()
+            }]),
+            "and its session's own gives its reason"
+        );
+        assert_eq!(
+            refused(own, "s-own", began, &Unreadable::default(), |error| {
+                panic!("it was read as another's: {error}")
+            })
+            .as_deref(),
+            Some("a lease"),
+            "to whoever asks how the carry stands too"
+        );
+    }
+
+    // The same round: nothing held that a refusal caught unfinished, or
+    // read as its session's own though an earlier carry's, lets go of
+    // what was said of it, so an outage after it is said again.
+    #[test]
+    fn a_refusal_read_unfinished_or_as_its_own_is_let_go_so_a_later_outage_is_said() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let path = handover.join("s-odd.refused.json");
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || {
+            refused(handover, "s-odd", began, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        let anothers = || {
+            let said_since = ("s-other", "2026-11-15T16:00:01Z");
+            refusal_stamped(handover, "s-odd", said_since, Duration::ZERO);
+            assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL), "it stops it");
+        };
+        anothers();
+        fs::write(&path, "{").expect("caught half written");
+        stamped_at_the_start(&path);
+        assert_eq!(read(), None, "unfinished, it stops nothing");
+        anothers();
+        assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
+        // Its own, stamped behind and saying a time before the start.
+        let said_before = ("s-odd", "2026-11-15T15:59:59Z");
+        refusal_stamped(handover, "s-odd", said_before, Duration::from_secs(1));
+        assert_eq!(read(), None, "its own of an earlier carry stops nothing");
+        anothers();
+        assert_eq!(heard.borrow().len(), 3, "and again: {heard:?}");
+    }
+
+    // The same round: what is held of a refusal is its error's words,
+    // so one written again naming the same other session is the outage
+    // already said, though a later carry is the one it now stops.
+    #[test]
+    fn a_refusal_written_again_naming_the_same_session_is_said_no_more_while_held() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let first: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let second = first + jiff::SignedDuration::from_secs(1);
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = |since| {
+            refused(handover, "s-odd", since, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        let said_between = ("s-other", "2026-11-15T16:00:00.5Z");
+        refusal_stamped(handover, "s-odd", said_between, Duration::ZERO);
+        assert_eq!(read(first).as_deref(), Some(UNREADABLE_REFUSAL));
+        assert_eq!(read(second), None, "an earlier carry's to the second");
+        // Written again as the second carry began, saying a time since.
+        let path = handover.join("s-odd.refused.json");
+        let again = r#"{"session": "s-other", "why": "a lease", "at": "2026-11-15T16:00:01.5Z"}"#;
+        fs::write(&path, again).expect("written again");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::from(second)))
+            .expect("stamped as the second began");
+        assert_eq!(
+            read(second).as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "it stops the second"
+        );
+        assert_eq!(heard.borrow().len(), 1, "in words said already: {heard:?}");
     }
 
     #[test]
