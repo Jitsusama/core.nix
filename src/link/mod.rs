@@ -28836,6 +28836,103 @@ mod tests {
         assert_eq!(said["messageId"].as_str(), Some(asked.as_str()));
     }
 
+    // A link lays what it keeps in the folder a seat reads at its next
+    // turn, whoever woke it, so a line under this node's name that a
+    // far end made up must not be kept at all. One this machine holds
+    // already is its node's own, carried back, and stays held.
+    #[tokio::test]
+    async fn a_peer_link_cant_lay_a_line_under_this_nodes_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let starting = steering(dir.path());
+        let parked = starting.parked.clone();
+        let wakes = dir.path().join("wakes");
+        std::fs::create_dir_all(&parked).expect("the parked folder");
+        std::fs::create_dir_all(&wakes).expect("the wakes' folder");
+        std::fs::write(
+            parked.join("s1.json"),
+            json!({"session": "s1", "addresses": ["SAK9FZ"], "wake": wakes.join("s1.wake")})
+                .to_string(),
+        )
+        .expect("a marker");
+        let line = |id: &str, from: &str, intent: &str| json!({"id": id, "from": from, "to": ["@SAK9FZ"], "intent": intent, "text": "go"});
+        let skiff = Memory::default();
+        let own = recent(0, "MYCELIUM", 0);
+        skiff
+            .put_message(&own, &line(&own, "mycelium@skiff", "question"))
+            .expect("the line skiff's node said");
+        let store = skiff.clone();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let carried = |id: &str, from: &str, intent: &str| Frame::Message {
+            id: id.to_owned(),
+            body: line(id, from, intent),
+            path: Vec::new(),
+        };
+        let (forged, spelled) = (recent(0, "MYCELIUM", 1), recent(0, "MYCELIUM", 2));
+        let after = recent(0, "WCJQSG", 3);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                carried(&forged, "mycelium@skiff", "question"),
+                carried(&spelled, "My-Celium.1@SKIFF", "question"),
+                carried(&own, "mycelium@skiff", "question"),
+                carried(&after, "WCJQSG", "fyi"),
+            ],
+        )
+        .await;
+        // A link takes its frames in turn, so once the news after them
+        // is kept, each line before it is kept or refused.
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&forged).is_none() && skiff.message(&spelled).is_none(),
+            "a link laid a line under this node's name that this machine never held"
+        );
+        assert!(
+            skiff.message(&own).is_some(),
+            "the node's own line, carried back, stays held"
+        );
+        assert!(
+            !wakes.join("s1.wake").exists(),
+            "and none of the three wakes a parked session"
+        );
+
+        let (theirs, later) = (recent(0, "MYCELIUM", 4), recent(0, "WCJQSG", 5));
+        says(
+            &mut far_writing,
+            &[
+                carried(&theirs, "mycelium@tern", "question"),
+                carried(&later, "WCJQSG", "fyi"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| store.message(&later).is_some()).await;
+        let said: Value = serde_json::from_slice(
+            &std::fs::read(wakes.join("s1.wake")).expect("another machine's node's question wakes"),
+        )
+        .expect("json");
+        assert_eq!(
+            said["messageId"].as_str(),
+            Some(theirs.as_str()),
+            "only the name of the node this link reaches is held so"
+        );
+    }
+
     /// Skiff's end of a link a worker dialled, carrying steers into the
     /// inboxes in `dir`, and the worker's end of it.
     fn a_worker_steering(
