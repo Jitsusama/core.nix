@@ -1512,6 +1512,60 @@ mod tests {
         );
     }
 
+    // The same of two builds of one minute on a day earlier this week,
+    // and of two that go into a pipe, where each time is a whole stamp
+    // to the minute: the hand mutants of the mend found neither held.
+    #[test]
+    fn builds_of_one_minute_earlier_this_week_are_said_to_the_second() {
+        let machines = [
+            built(&kestrel(), "2026-11-11T09:30:40Z"),
+            built(&room("tern", &[]), "2026-11-11T09:30:05Z"),
+        ];
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed Wed 09:30:40: 1 of \
+                 2. Older: tern (Wed 09:30:05)."
+            )
+        );
+    }
+
+    #[test]
+    fn piped_builds_of_one_minute_are_said_to_the_second_in_their_whole_stamps() {
+        let machines = [
+            built(&kestrel(), "2026-11-12T15:10:59Z"),
+            built(&room("tern", &[]), "2026-11-12T15:10:51Z"),
+        ];
+        let drawn = table(&machines, &[], &look(crate::swarm::WHOLE));
+        let line = drawn.lines().find(|line| line.contains("newest build"));
+        assert_eq!(
+            line,
+            Some(
+                "Machines in reach that run the newest build said, committed Thu 12 Nov 2026 \
+                 15:10:59 UTC (+00:00): 1 of 2. Older: tern (Thu 12 Nov 2026 15:10:51 UTC \
+                 (+00:00))."
+            ),
+            "{drawn}"
+        );
+    }
+
+    // One machine counted apart is named as two are.
+    #[test]
+    fn one_machine_that_says_a_build_from_too_far_ahead_is_named() {
+        let machines = [
+            built(&kestrel(), "2026-11-12T15:10:00Z"),
+            built(&room("tern", &[]), "2026-11-12T15:10:00Z"),
+            built(&room("wren", &[]), "2026-11-15T09:30:00Z"),
+        ];
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed 15:10: 2 of 3. 1 \
+                 says one from more than a day after now: wren."
+            )
+        );
+    }
+
     // Past six days a time is said by its day alone, so two builds of one
     // day read alike, and one of a year before read as this year's.
     #[test]
