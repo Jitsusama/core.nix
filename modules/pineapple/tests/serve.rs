@@ -388,13 +388,29 @@ fn a_tend_that_fails_at_each_look_is_journalled_once() {
     until("a tend that failed whole was never journalled", || {
         !told().is_empty()
     });
-    // Long enough for a dozen looks, each of which fails the same way.
-    std::thread::sleep(std::time::Duration::from_millis(600));
+    // Each stop is written down at a look after the one that found it
+    // written, so the second is written down two looks on at the least,
+    // each of which tended first and failed the same way.
+    for id in ["slack:C8:1.0", "slack:C9:1.0"] {
+        let record = json!({"id": id, "shadow": true, "reaches": ["pr:example/shop#12"],
+            "fell_back": false, "heard_at": 10, "by_joel": false, "said_by": "U0OTHER001",
+            "where": "https://example.slack.com/archives/C8/p1", "words": "pineapple override",
+            "resumed": null});
+        let file = format!("pineapple/stops/{}.json", &id[6..8]);
+        fs::write(dir.join(file), record.to_string()).expect("a stop is written");
+        until(
+            "a stop written after the first look was never written down",
+            || {
+                fs::read_to_string(dir.join("pineapple/would-tell.jsonl"))
+                    .is_ok_and(|text| text.contains(id))
+            },
+        );
+    }
     let told = told();
     assert!(
         told.len() == 1 && told[0].ends_with("line 1 of at most 4 in the last hour"),
-        "the daemon journals what its tending says, so a tend that fails at each look \
-         costs the journal one line: {told:?}"
+        "the daemon journals what its tending says and keeps it from look to look, so a \
+         tend that fails at each costs the journal one line: {told:?}"
     );
     drop(daemon);
 }
