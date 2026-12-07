@@ -415,7 +415,11 @@ impl Guard {
     /// Mac's snapshot thinning names the whole disk, which holds every
     /// keep. podman's prunes take images and build cache and never a
     /// volume, so a keep inside its storage's `volumes` holds neither: a
-    /// database's volume is the likeliest keep there.
+    /// database's volume is the likeliest keep there. Each is told by
+    /// what its offer is, a producer's or podman's, and not by its
+    /// name: podman's second prune goes by its source's name with
+    /// `:unused` after it, and a producer so named that leaves its
+    /// files alone freed that prune from every keep.
     ///
     /// The commands held join `unoffered`, by name with which keep, the
     /// first by name that holds each and how many more, for the
@@ -425,15 +429,19 @@ impl Guard {
             crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
         let mut held = BTreeMap::new();
         offers.retain(|offer| {
+            let class = offer.candidate.class;
             let (path, command) = match &offer.action {
-                Action::Run { source, .. } if self.config.leaves_files(source) => return true,
+                Action::Run { source, .. }
+                    if matches!(class, Class::Producer { .. })
+                        && self.config.leaves_files(source) =>
+                {
+                    return true;
+                }
                 Action::Run { root, source, .. } => (root, Some(source)),
                 _ => (&offer.candidate.path, None),
             };
             let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-            let volumes = command
-                .filter(|source| self.config.prunes_images(source))
-                .map(|_| resolved.join("volumes"));
+            let volumes = matches!(class, Class::Podman { .. }).then(|| resolved.join("volumes"));
             let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
             let mut holding = crate::keeps::touching(&keeps, &resolved).filter(|kept| !left(kept));
             let Some(kept) = holding.next() else {

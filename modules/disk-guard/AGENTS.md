@@ -480,7 +480,12 @@ or launchd, and [`home.nix`][2] the account's.
   any keep beneath it until it sets `leaves_files` or names the folder
   it clears. podman's prunes take images and build cache and never a
   volume, so a keep inside its storage's `volumes` holds neither, and
-  one anywhere else in the storage, on it or around it holds both. The
+  one anywhere else in the storage, on it or around it holds both.
+  Which keeps hold a command is told by what its offer is, a
+  producer's or podman's, never by its name: podman's second prune
+  goes by its source's name with `:unused` after it, so a
+  configuration that names another source so is refused, the two
+  sharing when each last ran and what is said of each. The
   guard's log says a rest, naming its path and why as the survey found
   it, the keep that held it or what its folder was, and again when
   why changes, and `unrun_why` in its memory keeps what it last said.

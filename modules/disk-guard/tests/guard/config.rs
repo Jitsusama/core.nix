@@ -53,6 +53,33 @@ fn a_producer_says_whether_its_command_leaves_its_folders_files() {
     );
 }
 
+/// podman's second prune goes by its source's name with `:unused` after
+/// it, among the names the configuration gives, so a source named that
+/// is refused: the two would share when each last ran and what is said
+/// of each. A podman source whose own name ends so is no such clash,
+/// and both its prunes are commands the configuration names: its first
+/// was read as the second of a source that isn't there, and what the
+/// guard remembered of it was forgotten each minute.
+#[test]
+fn a_source_named_as_podmans_second_prune_is_refused() {
+    let clash = r#""podman:unused": { "kind": "producer", "command": ["/bin/thin"],
+        "path": "/home/u", "from": "nearly-full", "timeout": "1m" },
+        "podman": {"#;
+    let error = Config::parse(&with(USER, r#""podman": {"#, clash)).unwrap_err();
+    assert_eq!(
+        error,
+        "source podman:unused: podman's second prune goes by that name"
+    );
+    let named = with(USER, r#""podman": {"#, r#""old:unused": {"#);
+    let named = Config::parse(&named).unwrap();
+    let commands = ["old:unused", "old:unused:unused", "old", "podman"];
+    assert_eq!(
+        commands.map(|name| named.names_command(name)),
+        [true, true, false, false],
+        "a podman source whose name ends in :unused has prunes by other names"
+    );
+}
+
 #[test]
 fn a_user_config_is_read() {
     let config = Config::parse(USER).unwrap();
