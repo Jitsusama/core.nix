@@ -57,18 +57,18 @@ impl Handing {
     /// to the link's loop, now and every [`EVERY`] after, looking every
     /// [`LOOKED_EVERY`] whether it still does, until the loop is gone or
     /// this is dropped. Where `feeding`, as it is for a worker alone,
-    /// each hand carries what the lender feeds. Whether something
-    /// `proved` the machine's name or its link only said it is the
+    /// each hand carries what the lender feeds. Whether a make
+    /// `booked` the machine's name or its link only said it is the
     /// lender's to weigh ([`Lender::looks_at_named`]).
     pub(super) fn start(
         lender: Arc<Lender>,
-        (machine, proved): (String, bool),
+        (machine, booked): (String, bool),
         saying: mpsc::UnboundedSender<RunSaid>,
         feeding: bool,
     ) -> Self {
         Self::start_paced(
             lender,
-            (machine, proved),
+            (machine, booked),
             saying,
             feeding,
             (LOOKED_EVERY, EVERY),
@@ -93,13 +93,13 @@ impl Handing {
     /// lender forgot, past the most it notes, is said once a link-up,
     /// never once a look.
     /// Each look reads the cuts and the file once
-    /// ([`Lender::looks_at`]), and its hand, its reason and whether it
+    /// ([`Lender::looks_at_named`]), and its hand, its reason and whether it
     /// is fed all come of that reading.
     /// A lender that reads no lend file hands no machine anything, and
     /// says nothing of it.
     pub(super) fn start_paced(
         lender: Arc<Lender>,
-        (machine, proved): (String, bool),
+        (machine, booked): (String, bool),
         saying: mpsc::UnboundedSender<RunSaid>,
         feeding: bool,
         (looked, every): (Duration, Duration),
@@ -114,7 +114,7 @@ impl Handing {
             let mut noted = Noted::of(lender.clone(), &machine);
             loop {
                 looking.tick().await;
-                let looked = lender.looks_at_named(&machine, proved).over_a_link(feeding);
+                let looked = lender.looks_at_named(&machine, booked).over_a_link(feeding);
                 let fed = looked.is_fed();
                 let said = to_say(looked, &mut noted, &mut said_last, every).await;
                 if let Some(mut said) = said {

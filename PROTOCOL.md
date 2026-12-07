@@ -12806,17 +12806,22 @@ link is known by, and a `prefix` trusts no more narrowly than that
 name was pinned: a machine a make dials is held to the name booked
 for it, and one first reached another way is known by what it said.
 An entry that says a `name` is the lend of no machine whose link
-only said that name: where no key the link came in by proved it and
-no make of the lender's booked it, a lend is refused 403, as `this
-machine lends nothing to NAME by the lend that names it whole, as
-its link only said that name`, and nothing is handed, so a hand an
-older link gave is taken back at the next look. The first name said
-over a way in is held to that way after and is only said all the
-same, as any machine the way let in first could have said it. No
-`prefix` that starts the name stands in for that entry, which may
-hold less than the prefix's does; the machine is lent again once a
-key proves its name or a make books it, or the entry is written as
-a `prefix`. A
+only said that name: where no make of the lender's booked it, a lend
+is refused 403, as `this machine lends nothing to NAME by the lend
+that names it whole, as its link only said that name: no make of
+this machine's booked it`, and nothing is handed or fed, so a hand
+an older link gave is taken back at the next look. A key a link
+came in by proves no name for a lend, since no link that lends is
+keyed. The first name said over a way in is held to that way after
+and is only said all the same, as any machine the way let in first
+could have said it. No `prefix` that starts the name stands in for
+that entry, which may hold less than the prefix's does; the machine
+is lent again once a make books its name, or the entry is written
+as a `prefix`, which then lends to every name it starts. The
+take-back only asks a machine to drop a key, and one that kept it
+holds it until the key itself is changed. And a `name` caps only
+the machine a make booked: a `prefix` beside it still lends to any
+other name the far end of a way in chooses to say. A
 file whose entries overlap, or that says a `name`, is written only
 once every lender that reads it runs a build that knows this rule:
 an older one refuses the machines two entries start, or the whole
@@ -13049,11 +13054,13 @@ that isn't cut off, a budget or a take-back alike, carries `"feeds":
 [{"name", "token", "until"}]`, `until` when the token stands to,
 as above. One to a
 machine cut off, or one the lend file doesn't name, carries none, so
-a cut stops its tokens as it stops its calls. A feed follows being
+a cut stops its tokens as it stops its calls. Nor does one to a
+machine an entry names whole whose link only said that name: it is
+fed as it is handed, nothing. A feed follows being
 named, by one entry alone, whatever that entry lends: a machine
 whose entry lends it no requests a day is fed all the same, and
-only a cut stops both. None is carried either to an end
-that isn't a worker, and an end of an older build reads none. Feeds
+only a cut, or a name only said, stops both. None is carried either
+to an end that isn't a worker, and an end of an older build reads none. Feeds
 ride a hand said, so while none can be made, its key not had or its
 lend file unread, none is fed. A token is minted as a hand is made,
 when none is held or the one held runs out within two hours, or half

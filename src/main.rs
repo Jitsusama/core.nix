@@ -5300,7 +5300,7 @@ fn serve_link(
             releases: false,
             worker: false,
             named: None,
-            booked: false,
+            booked: None,
             way: None,
             reached: None,
             hello_within: Some(link::dial::HELLO_WITHIN),

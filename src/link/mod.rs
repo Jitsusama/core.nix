@@ -1562,12 +1562,12 @@ async fn run_paced(
     // first name said over it and holds it to that after.
     let name_pinned = membership.proves() || named.is_some();
     // Whether a lend that names the other end whole follows its name:
-    // a key its link came in by proved it, or a make of this node's
-    // booked it, so the dial held the name before the machine linked
-    // and no other was let say hello above. The first name said over
-    // a way is held to that way after, and was only said all the
-    // same.
-    let name_booked = membership.proves() || (booked && named.is_some());
+    // a make of this node's booked that very name, so the dial knew
+    // it before the machine linked. The first name said over a way
+    // is held to that way after, and was only said all the same; and
+    // no link that comes in by a key is one this machine lends over,
+    // so a key proves no name here.
+    let name_booked = booked.as_deref() == Some(other.machine.as_str());
     let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases, &other.machine);
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
@@ -3418,10 +3418,9 @@ async fn sensed_by_node(
 /// neither.
 enum Lending {
     /// Through its lender, and whether a lend that names the other
-    /// end whole follows its name: a key its link came in by proved
-    /// it or a make of this machine's booked it, where a name only
-    /// said is lent and handed nothing by such a lend
-    /// ([`lender::answer_named`]).
+    /// end whole follows its name: a make of this machine's booked
+    /// it, where a name only said is lent and handed nothing by such
+    /// a lend ([`lender::answer_named`]).
     By(Arc<Lender>, bool),
     Nothing,
     NotToIt,
@@ -7174,8 +7173,9 @@ impl<S: Store> End<S> {
     /// when the other end is a worker of this machine or a machine its
     /// node made, such as one made for the person, and this machine lends.
     /// The lender knows the machine by this link's other end, and holds it
-    /// to the same budgets as a worker; an end whose name nothing proved
-    /// is lent by no lend that names it whole. A room beside this one that
+    /// to the same budgets as a worker; an end whose name no make of
+    /// this node's booked is lent by no lend that names it whole, a
+    /// key its link came in by or not. A room beside this one that
     /// something proved is lent what this machine was handed instead
     /// ([`Self::lend_beside`]).
     fn lend_here(&mut self, ask: u64, lend: Lend) {
@@ -13892,7 +13892,7 @@ mod tests {
             worker: false,
             hello_within: Some(dial::HELLO_WITHIN),
             named: None,
-            booked: false,
+            booked: None,
             way: None,
             reached: None,
         }
@@ -35312,9 +35312,13 @@ mod tests {
     }
 
     /// What skiff says to tern as [`said_to_tern_lent_by`] says, its lend
-    /// naming tern whole, over a way in that pins `named` and whose
-    /// make `booked` that name or didn't.
-    async fn said_to_tern_alone(named: Option<OnceLock<String>>, booked: bool) -> Vec<Frame> {
+    /// naming tern whole, over a way in that pins `named` and for
+    /// whose machine a make `booked` a name or none.
+    async fn said_to_tern_alone(
+        named: Option<OnceLock<String>>,
+        booked: Option<&str>,
+    ) -> Vec<Frame> {
+        let booked = booked.map(str::to_owned);
         said_to_tern_lent_by(handing_tern_alone, move |connection| Connection {
             releases: true,
             named: named.map(Arc::new),
@@ -35323,6 +35327,12 @@ mod tests {
         })
         .await
     }
+
+    /// What a machine is refused whose link only said the name a
+    /// lend names whole.
+    const ONLY_SAID: &str = "this machine lends nothing to tern by the lend that names it \
+                             whole, as its link only said that name: no make of this \
+                             machine's booked it";
 
     /// How the first lend among `said` was answered.
     fn lent_among(said: &[Frame]) -> Option<Lent> {
@@ -35349,20 +35359,21 @@ mod tests {
     async fn a_lend_naming_a_machine_whole_is_no_machines_whose_link_only_said_its_name() {
         let tern = || OnceLock::from("tern".to_owned());
         // A name no way pins, the first said over a way that pins it
-        // from then, one a way held before that no make booked, and a
-        // make said to book a name over a way that pins none.
+        // from then, one a way held before that no make booked, and
+        // one said over a way a make booked another name for, its
+        // pin left for the hello to fill.
         for (named, booked, how) in [
-            (None, false, "a name only said"),
+            (None, None, "a name only said"),
             (
                 Some(OnceLock::new()),
-                false,
+                None,
                 "the first name said over a way",
             ),
-            (Some(tern()), false, "a name a way held that no make booked"),
+            (Some(tern()), None, "a name a way held that no make booked"),
             (
-                None,
-                true,
-                "a name said to be booked over a way that pins none",
+                Some(OnceLock::new()),
+                Some("osprey"),
+                "a name said where a make booked another",
             ),
         ] {
             let said = said_to_tern_alone(named, booked).await;
@@ -35370,10 +35381,7 @@ mod tests {
                 lent_among(&said),
                 Some(Lent::Refused {
                     status: 403,
-                    why: "this machine lends nothing to tern by the lend that names it whole, \
-                          as its link only said that name: no key the link came in by proved \
-                          it, and no make of this machine's booked it"
-                        .to_owned(),
+                    why: ONLY_SAID.to_owned(),
                 }),
                 "{how} is lent nothing by the lend that names it whole"
             );
@@ -35384,11 +35392,12 @@ mod tests {
         }
     }
 
-    // Where a make of this node's booked the name before the machine
-    // linked, or the key the link came in by proved it, the lend that
-    // names the machine whole is its own.
+    // No link that comes in by a key is one this machine lends over
+    // today, so a key proves no name to a lend: were such a link ever
+    // a worker's, the lend that names it whole would wait for a make
+    // all the same.
     #[tokio::test]
-    async fn a_lend_naming_a_machine_whole_follows_a_name_a_key_proved_or_a_make_booked() {
+    async fn a_lend_naming_a_machine_whole_follows_no_name_a_key_alone_proved() {
         let proven = Proven {
             by: realm("skiff"),
             far: "tern".to_owned(),
@@ -35397,24 +35406,37 @@ mod tests {
             worker: true,
             ..connection
         };
-        let keyed = said_to_tern_let_in_by(proven, handing_tern_alone, working).await;
-        let booked = said_to_tern_alone(Some(OnceLock::from("tern".to_owned())), true).await;
-        for (said, how) in [
-            (keyed, "the key its link came in by proved"),
-            (booked, "its make booked"),
-        ] {
-            assert_eq!(
-                lent_among(&said),
-                Some(Lent::Refused {
-                    status: 403,
-                    why: "tern may not ask for /elsewhere".to_owned(),
-                }),
-                "a name {how} is lent by its own lend, which refuses only the path"
-            );
-            let hands = handed_among(&said).expect("skiff hands tern its lend");
-            assert_eq!(hands.key, crate::lend::Key("Bearer room-key".to_owned()));
-            assert_eq!(hands.lend["vms"][0]["budget"], "room", "a name {how}");
-        }
+        let said = said_to_tern_let_in_by(proven, handing_tern_alone, working).await;
+        assert_eq!(
+            lent_among(&said),
+            Some(Lent::Refused {
+                status: 403,
+                why: ONLY_SAID.to_owned(),
+            }),
+            "a name a key alone proved is lent nothing by the lend that names it whole"
+        );
+        assert!(
+            handed_among(&said).is_some_and(|hands| hands.is_taken_back()),
+            "and is handed none of it, the key the entry guards least of all: {said:?}"
+        );
+    }
+
+    // Where a make of this node's booked the name before the machine
+    // linked, the lend that names the machine whole is its own.
+    #[tokio::test]
+    async fn a_lend_naming_a_machine_whole_follows_the_name_a_make_booked() {
+        let said = said_to_tern_alone(Some(OnceLock::from("tern".to_owned())), Some("tern")).await;
+        assert_eq!(
+            lent_among(&said),
+            Some(Lent::Refused {
+                status: 403,
+                why: "tern may not ask for /elsewhere".to_owned(),
+            }),
+            "a name its make booked is lent by its own lend, which refuses only the path"
+        );
+        let hands = handed_among(&said).expect("skiff hands tern its lend");
+        assert_eq!(hands.key, crate::lend::Key("Bearer room-key".to_owned()));
+        assert_eq!(hands.lend["vms"][0]["budget"], "room");
     }
 
     // Round 2's F3 and F9: an older end's link was read only as far as

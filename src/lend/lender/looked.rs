@@ -45,7 +45,7 @@ enum ToHand {
 }
 
 /// What one look at a lender's cuts and lend file found for one machine
-/// ([`Lender::looks_at`]).
+/// ([`Lender::looks_at_named`]).
 pub struct Looked {
     /// What it is handed, or why that can't be told.
     found: Result<ToHand, Unhanded>,
@@ -125,29 +125,32 @@ impl Looked {
 }
 
 impl Lender {
-    /// Looks once at what this machine hands `machine`, a machine it
-    /// lends to: its cuts, then its lend file, each read once, cheap
-    /// enough to ask each minute since no key is had. A machine cut off
-    /// here is handed nothing whatever the lend file says or fails to,
-    /// so a cut holds even while the file can't be read. A lender that
-    /// reads no lend file hands no machine anything. The machine is
-    /// taken to be the one its name says: one whose link only said it
-    /// is looked at by [`Self::looks_at_named`].
+    /// Looks as [`Self::looks_at_named`] does, the machine taken to be
+    /// the one its name says, which only a test may: a link's handing
+    /// says whether a make booked the name.
+    #[cfg(test)]
     #[must_use]
     pub fn looks_at(&self, machine: &str) -> Looked {
         self.looks_at_named(machine, true)
     }
 
-    /// Looks as [`Self::looks_at`] does, at a machine whose name
-    /// something `proved`, a key its link came in by or a make of this
-    /// machine's that booked it, or whose link only said it. A name
-    /// only said is handed nothing by a lend that names it whole, and
-    /// nothing by a prefix in its place, so what an older word handed
-    /// it is taken back: the budget's key is for the one machine the
-    /// lend names, and a link's word alone doesn't say which machine
-    /// it reaches.
+    /// Looks once at what this machine hands `machine`, a machine it
+    /// lends to: its cuts, then its lend file, each read once, cheap
+    /// enough to ask each minute since no key is had. A machine cut off
+    /// here is handed nothing whatever the lend file says or fails to,
+    /// so a cut holds even while the file can't be read. A lender that
+    /// reads no lend file hands no machine anything.
+    ///
+    /// The machine's name is one a make of this machine's `booked`, or
+    /// one its link only said. A name only said is handed nothing by a
+    /// lend that names it whole, fed nothing, and handed nothing by a
+    /// prefix in its place, so what an older word handed it is taken
+    /// back: the budget's key is for the one machine the lend names,
+    /// and a link's word alone doesn't say which machine it reaches.
+    /// The take-back asks the machine to drop the key; one that kept
+    /// it holds it until the key itself is changed.
     #[must_use]
-    pub fn looks_at_named(&self, machine: &str, proved: bool) -> Looked {
+    pub fn looks_at_named(&self, machine: &str, booked: bool) -> Looked {
         let Source::File(file, declarers) = &self.source else {
             return Looked::unfed(Ok(ToHand::Nothing(None)));
         };
@@ -167,7 +170,7 @@ impl Lender {
                 "{LENDS_NOTHING_TO}{machine}"
             ))))),
             Named::BySeveral(doubled) => Looked::unfed(Err(Unhanded::Unread(doubled.why(machine)))),
-            Named::By(vm) if !proved && matches!(vm.whom, Whom::Name(_)) => {
+            Named::By(vm) if !booked && matches!(vm.whom, Whom::Name(_)) => {
                 Looked::unfed(Ok(ToHand::Nothing(Some(name_only_said(machine)))))
             }
             Named::By(vm) => Looked {

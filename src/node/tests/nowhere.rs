@@ -2020,7 +2020,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
             } else {
                 std::sync::OnceLock::new()
             }),
-            booked: named,
+            booked: named.then(|| room(number)),
             worker: true,
         })
         .collect();

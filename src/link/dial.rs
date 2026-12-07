@@ -45,12 +45,14 @@ pub struct Connection {
     /// that way. None for a way whose ends prove their own names, as
     /// SSH's known hosts and the realm's keys do.
     pub named: Option<Arc<OnceLock<String>>>,
-    /// Whether `named` held the machine's name before any link said
-    /// it, as a made machine's does, which its provider said as it made
-    /// it ([`Program::booked`]). The first name said over a way is held
-    /// to that way after and was still only said: any machine the way
-    /// let in first could have said it.
-    pub booked: bool,
+    /// The name a make booked for the machine this way reaches, known
+    /// before any link said it, which its provider said as it made it
+    /// ([`Program::booked`]); none for any other way. The first name
+    /// said over a way is held to that way after and was still only
+    /// said: any machine the way let in first could have said it. The
+    /// name itself is carried, never a mark beside `named`, which a
+    /// first hello fills alike.
+    pub booked: Option<String>,
     /// What names the way in past its node ([`Dial::lasting`]), where it
     /// pins a name: the first said over it is kept by this in the store,
     /// so a node started again knows the machine before any link says it.
@@ -293,11 +295,11 @@ pub struct Program {
     /// provider said it made, or else the first it says, kept across
     /// redials so a machine can't come back as another.
     pub named: Arc<OnceLock<String>>,
-    /// Whether `named` was given with the way, the name a provider said
-    /// of the machine it made, rather than left for the machine's first
+    /// The name a provider said of the machine it made, where the way
+    /// was made with one, rather than left for the machine's first
     /// hello to fill. A lend that names one machine whole follows such
     /// a name, and none a hello alone said ([`Connection::booked`]).
-    pub booked: bool,
+    pub booked: Option<String>,
     /// Whether the machine it reaches is a worker ([`Connection::worker`]),
     /// as every one is but a machine the node made for the person, which
     /// is theirs as any machine of the realm is.
@@ -317,7 +319,7 @@ impl Program {
                 program: program.to_owned(),
                 place: place.to_owned(),
                 named: Arc::default(),
-                booked: false,
+                booked: None,
                 worker: true,
             }),
             _ => Err(format!(
@@ -370,8 +372,7 @@ impl Dial for Program {
             releases: true,
             worker: self.worker,
             named: Some(self.named.clone()),
-            // A way said to book a name that names none books nothing.
-            booked: self.booked && self.named.get().is_some(),
+            booked: self.booked.clone(),
             way: self.lasting(),
             hello_within,
             ..connection
@@ -557,7 +558,7 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
         releases: false,
         worker: false,
         named: None,
-        booked: false,
+        booked: None,
         way: None,
         reached: None,
         hello_within: Some(HELLO_WITHIN),
@@ -779,7 +780,7 @@ mod tests {
                 program: "aquifer-link".to_owned(),
                 place: "sandbox-1:2".to_owned(),
                 named: Arc::default(),
-                booked: false,
+                booked: None,
                 worker: true,
             }),
             "the place is everything after the first colon"
@@ -894,7 +895,7 @@ mod tests {
             program,
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
-            booked: false,
+            booked: None,
             worker: true,
         });
 
@@ -962,7 +963,7 @@ mod tests {
             program,
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
-            booked: false,
+            booked: None,
             worker: true,
         });
 
@@ -983,34 +984,40 @@ mod tests {
         assert!(ssh.release().await.is_none(), "SSH releases nothing");
     }
 
-    // A way says a make booked its name only where one did and the
-    // name is held: a name first heard over it is held to it after,
-    // and was only said.
+    // A way says the name a make booked only where one did, however
+    // often it is dialled: a name its first hello filled in is held
+    // to the way after, and was only said.
     #[tokio::test]
     async fn a_way_is_booked_only_where_a_make_booked_the_name_it_holds() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let way = |booked: bool, named: Option<&str>| Program {
+        let way = |booked: Option<&str>| Program {
             program: provider(dir.path(), "exec cat\n"),
             place: "sandbox-1".to_owned(),
             named: Arc::new(
-                named.map_or_else(OnceLock::new, |name| OnceLock::from(name.to_owned())),
+                booked.map_or_else(OnceLock::new, |name| OnceLock::from(name.to_owned())),
             ),
-            booked,
+            booked: booked.map(str::to_owned),
             worker: true,
         };
-        for (booked, named, is, how) in [
-            (true, Some("skiff"), true, "a name a make booked"),
-            (
-                false,
-                Some("skiff"),
-                false,
-                "a name first heard over the way",
-            ),
-            (true, None, false, "a way that holds no name yet"),
-        ] {
-            let dialled = way(booked, named).dial("work").await;
-            assert_eq!(dialled.expect("the program starts").booked, is, "{how}");
-        }
+        let made = way(Some("skiff"));
+        let dialled = made.dial("work").await.expect("the program starts");
+        assert_eq!(
+            dialled.booked.as_deref(),
+            Some("skiff"),
+            "a name a make booked"
+        );
+        let heard = way(None);
+        let first = heard.dial("work").await.expect("the program starts");
+        assert_eq!(first.booked, None, "a way that holds no name yet");
+        heard
+            .named
+            .set("skiff".to_owned())
+            .expect("its first hello names it");
+        let again = heard.dial("work").await.expect("the program starts");
+        assert_eq!(
+            again.booked, None,
+            "the name its first hello said is held to the way since, and is no make's"
+        );
     }
 
     #[tokio::test]
@@ -1020,7 +1027,7 @@ mod tests {
             program: provider(dir.path(), "exec cat\n"),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
-            booked: false,
+            booked: None,
             worker: true,
         };
 
@@ -1048,7 +1055,7 @@ mod tests {
             program: provider(dir.path(), "echo 'no such sandbox' >&2\nexit 3\n"),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
-            booked: false,
+            booked: None,
             worker: true,
         });
 
@@ -1070,7 +1077,7 @@ mod tests {
             program: provider(dir.path(), &child_saying_once_let_go(&go, "after")),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
-            booked: false,
+            booked: None,
             worker: true,
         };
 
@@ -1101,7 +1108,7 @@ mod tests {
             program: provider(dir.path(), &child_saying_once_let_go(&go, "after")),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
-            booked: false,
+            booked: None,
             worker: true,
         };
 
@@ -1192,7 +1199,7 @@ mod tests {
             ),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
-            booked: false,
+            booked: None,
             worker: true,
         };
 
@@ -1245,7 +1252,7 @@ mod tests {
             ),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
-            booked: false,
+            booked: None,
             worker: true,
         });
 

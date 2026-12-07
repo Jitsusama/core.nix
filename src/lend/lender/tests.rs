@@ -619,11 +619,11 @@ async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
     );
 }
 
-// A link's word of its far end's name is all a lender has where no key
-// the link came in by proved it and no make of its own booked it, and any
-// machine that link lets in may say any name. So the lend that names
-// one machine whole is no such machine's, and no prefix stands in for
-// it: the prefix's lend may hold more than the lend written for one.
+// A link's word of its far end's name is all a lender has where no
+// make of its own booked it, and any machine that link lets in may
+// say any name. So the lend that names one machine whole is no such
+// machine's, and no prefix stands in for it: the prefix's lend holds
+// more here than the lend written for one.
 #[tokio::test]
 async fn a_name_only_said_is_lent_and_handed_nothing_by_the_lend_that_names_it_whole() {
     let mut lending = lending_to(&json!([
@@ -631,8 +631,7 @@ async fn a_name_only_said_is_lent_and_handed_nothing_by_the_lend_that_names_it_w
         {"prefix": "agents-", "budget": "models", "requests_a_day": 3, "hands": "models"},
     ]));
     let why = "this machine lends nothing to agents-b1 by the lend that names it whole, as its \
-               link only said that name: no key the link came in by proved it, and no make of \
-               this machine's booked it";
+               link only said that name: no make of this machine's booked it";
     let mut answers = answer_named(&lending.lender, ("agents-b1", false), lend("/v1/messages"));
     assert_eq!(
         refusal_and_why(&mut answers).await,

@@ -438,7 +438,7 @@ mod tests {
             worker: false,
             hello_within: None,
             named: None,
-            booked: false,
+            booked: None,
             way: None,
             reached: None,
         };
