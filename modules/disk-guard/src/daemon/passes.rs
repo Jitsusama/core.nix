@@ -542,8 +542,15 @@ impl Guard {
                 // minute or two. Nor has one that ran out while Nix's
                 // garbage is listed again, here or by the system daemon it
                 // asked, which that listing may yet name: on 7 December
-                // two such passes rested a disk six hours.
-                let exhausted = matches!(end, End::Exhausted) && !unheard && !relisting;
+                // two such passes rested a disk six hours. Only while its
+                // rests still double, though: a failed listing rests hours
+                // with its ask standing, any account can keep one asked
+                // for, and a nearly full disk surveys at every pass.
+                let doubling = watched
+                    .rest
+                    .is_none_or(|rest| rest.seconds < longest_rest(band));
+                let exhausted =
+                    matches!(end, End::Exhausted) && !unheard && !(relisting && doubling);
                 // Filling or nearly full only: a healthy disk's rest goes at
                 // its next measure, so a long rest promised there would never
                 // hold, and a critically full one can't wait. Nor a

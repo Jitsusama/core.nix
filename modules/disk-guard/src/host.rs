@@ -584,9 +584,9 @@ impl<'a> Reclaim<'a> {
     /// Asks the system daemon at `socket` to collect the garbage of the
     /// store at `root`. Its deletes waiting, for its rest or a writer, keep
     /// the garbage and have this pass wait with it, rather than take what
-    /// costs more to lose while the store's garbage stays. Garbage it
-    /// lists again is kept too, but waits on nothing, so the pass goes on
-    /// and its scan is told.
+    /// costs more to lose while the store's garbage stays. One that ran
+    /// out while its garbage is listed again reads as any other end, as
+    /// a user daemon from before reads it, and this pass's scan is told.
     fn ask(&mut self, root: PathBuf, socket: PathBuf) -> Outcome {
         let collect = socket::Request::Collect {
             path: root,
@@ -597,11 +597,10 @@ impl<'a> Reclaim<'a> {
                 self.system_waits = true;
                 Outcome::Kept("the system daemon's deletes wait".to_owned())
             }
-            Ok(Ok(socket::Reply::Collected(end))) if end == crate::pass::RELISTING => {
-                self.scan.relisting = true;
-                Outcome::Kept("the system daemon lists its garbage again".to_owned())
+            Ok(Ok(socket::Reply::Collected(end))) => {
+                self.scan.relisting |= end == crate::pass::RELISTING;
+                Outcome::Reclaimed
             }
-            Ok(Ok(socket::Reply::Collected(_))) => Outcome::Reclaimed,
             Ok(Ok(other)) => Outcome::Failed(format!("the system daemon answered {other:?}")),
             Ok(Err(error)) => Outcome::Failed(format!("asking the system daemon: {error}")),
             Err(Stopped) => stopped(),

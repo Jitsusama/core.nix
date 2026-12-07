@@ -1647,7 +1647,9 @@ fn a_collect_that_runs_out_while_the_store_is_to_be_listed_again_says_so() {
     let mut guard = store.guard(store.config("100%", "0%"));
     let asking = store.spoken_for(&mut guard, Duration::ZERO);
     store.step_until(&mut guard, |store| kept(store).is_some());
-    let asked = |guard: &mut Guard| {
+    fs::write(store.root.join("listing-slow"), "").unwrap();
+    // Asked on a told clock, the listing's rest long out by the second.
+    let asked = |guard: &mut Guard, seconds: f64| {
         let (mut ours, theirs) = UnixStream::pair().unwrap();
         let ask = (
             store.root.join("store"),
@@ -1655,21 +1657,38 @@ fn a_collect_that_runs_out_while_the_store_is_to_be_listed_again_says_so() {
             Responder::new(theirs),
         );
         asking.send(ask).unwrap();
-        guard.step(&tick(), &CALM).unwrap();
+        let at = Tick {
+            wall: later(seconds),
+            ..tick()
+        };
+        guard.step(&at, &CALM).unwrap();
         let mut reply = String::new();
         ours.read_to_string(&mut reply).unwrap();
-        reply
+        reply.trim().to_owned()
     };
-    let expiring = asked(&mut guard);
+    // The first expires generations with no listing under way, so one
+    // is asked for; the second meets that listing begun and not kept,
+    // the asker's pass a minute on as it was on 7 December.
+    let expiring = asked(&mut guard, 0.0);
+    step_later_until(&store, &mut guard, 7200.0, &CALM, |store, _| {
+        lists(store) == 2
+    });
+    let listing = asked(&mut guard, 7200.0);
     // Once that listing is kept nothing is left to expire, and a collect
     // that runs out has left nothing a listing would name.
-    store.step_until(&mut guard, |store| lists(store) == 2);
-    heard_later(&mut guard, 0.0, &CALM);
-    let listed = asked(&mut guard);
-    assert!(
-        expiring.contains(disk_guard::pass::RELISTING) && listed.contains("exhausted"),
-        "a collect that expired generations didn't say the store is listed again, or one \
-         after that listing still did: {expiring} then {listed}: {:?}",
+    fs::remove_file(store.root.join("listing-slow")).unwrap();
+    heard_later(&mut guard, 7200.0, &CALM);
+    let listed = asked(&mut guard, 7200.0);
+    // The words as they cross the socket, which two versions must agree on.
+    assert_eq!(
+        [expiring.as_str(), listing.as_str(), listed.as_str()],
+        [
+            r#"{"collected":"relisting"}"#,
+            r#"{"collected":"relisting"}"#,
+            r#"{"collected":"exhausted"}"#
+        ],
+        "a collect that ran out with a listing asked for or under way didn't say the \
+         store is listed again, or one after that listing still did: {:?}",
         store.log()
     );
 }
@@ -1685,7 +1704,9 @@ fn a_store_left_with_nothing_while_it_is_listed_again_rests_no_six_hours() {
     fs::write(store.root.join("listing-slow"), "").unwrap();
     let mut guard = store.guard(store.config("100%", "0%"));
     let mut seen = Vec::new();
-    for at in [3600.0, 3670.0, 3800.0] {
+    // Each minutes past the rest before it, of one minute and of two, so
+    // a loaded builder's slow step still finds that rest over.
+    for at in [3600.0, 4000.0, 4600.0] {
         guard.step(&crate::daemon::tick_at(at), &CALM).unwrap();
         seen.push(store.passes().len());
     }

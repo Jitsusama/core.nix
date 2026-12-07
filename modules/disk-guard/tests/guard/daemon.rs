@@ -1529,13 +1529,15 @@ fn a_nearly_full_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_si
 }
 
 #[test]
-fn a_disk_left_with_nothing_while_the_store_is_listed_again_rests_no_six_hours() {
+fn a_disk_left_with_nothing_while_the_store_is_listed_again_rests_as_its_rests_double() {
     // On 7 December the system daemon's collect expired generations its
     // listing still called alive, and the account's next pass came before
     // another listing was kept: twice left with nothing, the disk rested
     // six hours with that garbage unlisted. Told the store is listed
     // again, a pass that ran out doesn't count as leaving nothing, and
-    // the disk looks again as after any pass that fell short.
+    // the disk looks again as after any pass that fell short, though only
+    // while its rests double: a listing that can't begin for hours, or an
+    // account keeping one asked for, would have it surveyed without end.
     let home = Home::new();
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     let sockets = socket_dir();
@@ -1551,20 +1553,21 @@ fn a_disk_left_with_nothing_while_the_store_is_listed_again_rests_no_six_hours()
     };
     let mut guard = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
     let mut seen = Vec::new();
-    for at in [3600.0, 3670.0, 3800.0] {
+    // Each well past the rest before it, of 1, 2, 4, 8 and 15 minutes,
+    // then 15 again once a pass counts, and within 15 of its end.
+    for at in [3600.0, 4000.0, 4600.0, 5200.0, 6000.0, 7000.0, 8000.0] {
         guard.step(&tick_at(at), &CALM).unwrap();
         let journal = home.journal();
-        seen.push(
-            journal
-                .iter()
-                .filter(|line| line["event"] == "pass")
-                .count(),
-        );
+        let passes = journal.iter().filter(|line| line["event"] == "pass");
+        seen.push((passes.count(), rests(&home)));
     }
+    let doubling = (1..=6).map(|passes| (passes, Vec::new()));
+    let emptied = (7, vec![(21_600.0, false)]);
     assert_eq!(
-        (seen, rests(&home)),
-        (vec![1, 2, 3], Vec::new()),
-        "a disk whose store was listed again rested as one left with nothing twice"
+        seen,
+        doubling.chain([emptied]).collect::<Vec<_>>(),
+        "a disk whose store was listed again rested as one left with nothing twice, or \
+         never did once its rests had doubled to the band's longest"
     );
 }
 

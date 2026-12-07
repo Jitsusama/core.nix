@@ -508,8 +508,7 @@ fn a_folder_offered_as_a_cache_entry_is_refused_untouched() {
 
 /// What a reaching pass makes of the store's garbage, asked of a system
 /// daemon whose collect ends as `ended`: the ask's outcome, whether the
-/// pass waits with it, and whether its scan was told the garbage is
-/// listed again.
+/// pass waits with it, and whether its scan was told of a listing.
 fn garbage_asked_of_a_system_ending(ended: &'static str) -> (Outcome, bool, bool) {
     let proc = tempfile::tempdir().unwrap();
     let sockets = crate::daemon::socket_dir();
@@ -549,16 +548,18 @@ fn a_reaching_pass_waits_with_a_system_daemon_whose_deletes_wait() {
 }
 
 #[test]
-fn a_reaching_pass_goes_on_past_a_system_daemon_listing_its_garbage_again() {
-    // The system daemon's collect ran out while its store was listed
-    // again, so the garbage isn't taken and nothing holds it: the pass
-    // goes on to the account's own files, and its scan says what it was
-    // told, so the guard doesn't take the disk for emptied.
-    let (outcome, waits, relisting) = garbage_asked_of_a_system_ending(disk_guard::pass::RELISTING);
+fn a_reaching_pass_notes_a_system_daemon_listing_its_garbage_again() {
+    // A collect that ran out while its store is listed again is read as
+    // the running out was, and as a user daemon from before reads the
+    // word: the pass goes on. Only its scan is told, of that word alone.
+    let read = |ended| {
+        let (outcome, waits, relisting) = garbage_asked_of_a_system_ending(ended);
+        (outcome == Outcome::Reclaimed, waits, relisting)
+    };
     assert_eq!(
-        (matches!(outcome, Outcome::Kept(_)), waits, relisting),
-        (true, false, true),
-        "garbage listed again was counted taken, ended the pass or went unsaid: {outcome:?}"
+        [read("relisting"), read("exhausted")],
+        [(true, false, true), (true, false, false)],
+        "garbage listed again read other than as run out, or the scan was told wrongly"
     );
 }
 

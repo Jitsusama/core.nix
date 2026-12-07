@@ -287,9 +287,12 @@ or launchd, and [`home.nix`][2] the account's.
   one that ran out while Nix's garbage is listed again or is to be, by this
   guard or by the system daemon it asked, whose collect answers `relisting`
   rather than `exhausted` then: that listing may name garbage the pass
-  couldn't take, so the pass goes on to the account's own files and rests as
-  any that fell short. On 7 December two passes a minute apart, made before
-  the next listing was kept, rested a disk six hours. Its status
+  couldn't take, so it rests as any that fell short. On 7 December two
+  passes a minute apart, made before the next listing was kept, rested a
+  disk six hours. Only while its rests still double, though: once they
+  reach the band's longest the next pass counts, since a failed listing
+  rests for hours with its ask standing, any account can keep one asked
+  for, and a nearly full disk surveys at every pass. Its status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the
@@ -808,8 +811,8 @@ or launchd, and [`home.nix`][2] the account's.
   that expire while the second runs wait out its rest, the guard saying
   so, since any account may ask for a pass that expires and each listing
   could otherwise bring the next without end. Nearly full no listing owes
-  a rest, so none is held to one, nothing is said, and one begun there
-  ends the row. A listing
+  a rest, so nothing is said of one and a listing begun there ends the
+  row, though an ask given there skips no rest short of it. A listing
   that failed rests the same however full the store, since it freed
   nothing, and Nix's locked one held the lock all along. A failed
   listing is saved nowhere, so a restart forgets its rest. It lists without
