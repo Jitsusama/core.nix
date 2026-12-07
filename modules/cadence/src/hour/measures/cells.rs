@@ -17,6 +17,10 @@ use crate::axes::plans::{field, front};
 use crate::idle::{dated, resting, routes, step_due};
 use crate::mesh::led_by;
 
+mod classes;
+
+pub use classes::BY_CLASS;
+
 /// How long a cell may sit idle with a step it could take: a peer silent
 /// this long is one the orchestrator is told of, by its overnight rule of
 /// 16 November.
@@ -270,7 +274,8 @@ fn judged(
     }
 }
 
-/// The five measures of the cells, from each realm's `mycelium sessions`
+/// The five measures of the cells, and the count of every session by how
+/// it stands (see `classes`), from each realm's `mycelium sessions`
 /// answer, by the realm's name, and the quests' READMEs, at `now`; the
 /// quests are none where their store couldn't be read. A cell no
 /// orchestrator or parent owns goes to `fallback`, and each line to whom
@@ -383,6 +388,9 @@ pub fn cells_since(
     ]
     .into_iter()
     .map(|(key, says, behind)| judged(key, says, behind, unread, fallback))
+    .chain([classes::by_class(
+        &all, &readme, here, now, unread, fallback,
+    )])
     .collect()
 }
 
@@ -2975,8 +2983,8 @@ pub(super) mod tests {
         let judged = read(None);
         assert_eq!(
             judged.len(),
-            LISTED.len() + 1,
-            "cells gave other measures than LISTED"
+            LISTED.len() + 2,
+            "cells gave other measures than LISTED and the count by class"
         );
         // At 08:10 on 20 November the hour read a minute after the
         // background host restarted, and counted 51 quests no cell had
@@ -3059,7 +3067,7 @@ pub(super) mod tests {
             NOW,
             "F",
         );
-        assert_eq!(all.len(), 5, "a measure went unsaid: {all:?}");
+        assert_eq!(all.len(), 6, "a measure went unsaid: {all:?}");
         assert!(
             all.iter()
                 .all(|m| m.target.is_none() && m.class == Class::Cells),
