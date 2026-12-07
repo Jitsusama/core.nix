@@ -499,7 +499,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Measures: `open-work-unread`
 - Target: 0 hours whose count of open work nobody carries said nothing: its file missing,
   torn, undated, more than two hours old, dated ahead, no plain file, far past its size, or
-  naming no such count. Shown each hour a file is named, so the hour it is read again says so.
+  naming no such count. Shown each hour a file is named, so the hour it is read again says so
+  and closes its ask, with no fix to name: the sweep writing again is the fix. Each stop is
+  asked of once, by when its counts were last written. It never leads the hour's drag.
 - Joel, 6 Dec 19:00: "we have to not drop any balls"
 - Over costs him: the sweep that counts dropped work has itself stopped, and the two lines
   above say unread, which asks no one.
