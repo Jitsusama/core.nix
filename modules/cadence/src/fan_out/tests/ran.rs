@@ -10,15 +10,26 @@ use crate::fan_out::runs::{lines, record, untimed};
 const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\tasked\tstate\t\
                       room\tsince\ttold\thop\tdone\twhy";
 
-/// An ask of `asker` for 8 cores and 16 of memory, named by `tag`, taken
-/// `ago` seconds before [`NOW`] and in `state` since, with the road's
-/// `why`.
-fn ask(tag: &str, asker: &str, state: &str, ago: i64, why: &str) -> String {
-    let taken = jiff::Timestamp::from_second(NOW - ago).expect("a time");
+/// The time `ago` seconds before [`NOW`], as the road writes one.
+fn at(ago: i64) -> String {
+    jiff::Timestamp::from_second(NOW - ago)
+        .expect("a time")
+        .to_string()
+}
+
+/// An ask of `asker` for 8 cores and 16 of memory, named by `tag`,
+/// with `asked` and `since` as the table holds them, in `state`, with
+/// the road's `why`.
+fn row(tag: &str, asker: &str, state: &str, asked: &str, since: &str, why: &str) -> String {
     format!(
-        "ask-000001-{tag}\t000001\t{tag}\t{asker}\t8\t16\t0\t0\t1\t{taken}\t{state}\t-\t\
-         {taken}\t0\t0\t0\t{why}"
+        "ask-000001-{tag}\t000001\t{tag}\t{asker}\t8\t16\t0\t0\t1\t{asked}\t{state}\t-\t\
+         {since}\t0\t0\t0\t{why}"
     )
+}
+
+/// An ask taken `ago` seconds before [`NOW`] and in `state` since.
+fn ask(tag: &str, asker: &str, state: &str, ago: i64, why: &str) -> String {
+    row(tag, asker, state, &at(ago), &at(ago), why)
 }
 
 fn asked(asks: &[String]) -> Vec<copies::Row> {
@@ -157,15 +168,19 @@ fn a_run_refused_is_said_once_with_its_why_though_its_wait_was_said_before() {
 #[test]
 fn a_refusal_a_day_old_is_left_and_a_row_whose_time_doesnt_read_is_counted_not_said() {
     let scene = Scene::new();
-    let taken = jiff::Timestamp::from_second(NOW - 700)
-        .expect("a time")
-        .to_string();
+    let secs = (NOW - 700).to_string();
     let road = asked(&[
         ask("old", "WORK01", "refused", 90_000, "no such bundle"),
-        // A time written as a count of seconds reads as one.
-        ask("secs", "WORK02", "waiting", 700, "-").replace(&taken, &(NOW - 700).to_string()),
-        ask("odd", "WORK01", "refused", 700, "-").replace(&taken, "yesterday"),
-        ask("going", "WORK01", "running", 700, "-").replace(&taken, "yesterday"),
+        // Refused by when it came to be so, not by when it was asked.
+        row("late", "WORK01", "refused", &at(90_000), &at(700), "-"),
+        row("stale", "WORK01", "refused", &at(700), &at(90_000), "-"),
+        // With no time since, by when it was asked.
+        row("bare", "WORK02", "refused", &at(700), "-", "-"),
+        row("ahead", "WORK01", "refused", &at(-600), &at(-600), "-"),
+        // A count of seconds is no time the road writes.
+        row("secs", "WORK02", "waiting", &secs, &secs, "-"),
+        row("odd", "WORK01", "refused", "yesterday", "yesterday", "-"),
+        row("going", "WORK01", "running", "yesterday", "yesterday", "-"),
     ]);
     let mut state = State::default();
     let due = lines(&scene.look(NOW), &road, &mut state);
@@ -173,14 +188,39 @@ fn a_refusal_a_day_old_is_left_and_a_row_whose_time_doesnt_read_is_counted_not_s
     assert!(
         due[0]
             .text
-            .contains("now, 1: ask-000001-secs, asked by WORK02"),
-        "a refusal a day old, or a row with no time that reads, was said: {}",
+            .contains("now, 2: ask-000001-late, asked by WORK01")
+            && due[0].text.contains("; ask-000001-bare, asked by WORK02"),
+        "a refusal a day old or yet to come, or a row with no time that reads, was said, or \
+         one refused within the day went unsaid: {}",
         due[0].text
     );
     assert_eq!(
         untimed(&road),
-        1,
+        2,
         "the rows that cost someone and give no time weren't counted as they are"
+    );
+}
+
+#[test]
+fn a_row_whose_time_went_unread_for_one_read_keeps_what_was_said_of_it() {
+    let scene = Scene::new();
+    let road = asked(&[
+        ask("build", "WORK01", "waiting", 700, "-"),
+        ask("big", "WORK02", "refused", 700, "-"),
+    ]);
+    let mut state = State::default();
+    let first = lines(&scene.look(NOW), &road, &mut state);
+    assert_eq!(told(&first), ["HUBAAA"], "{first:?}");
+    let unread = asked(&[
+        row("build", "WORK01", "waiting", "-", "-", "-"),
+        row("big", "WORK02", "refused", "-", "-", "-"),
+    ]);
+    let blind = lines(&scene.look(NOW + 600), &unread, &mut state);
+    let seen = lines(&scene.look(NOW + 1200), &road, &mut state);
+    assert_eq!(
+        (blind, seen),
+        (Vec::new(), Vec::new()),
+        "an ask said before was said again once its time read anew"
     );
 }
 
@@ -218,6 +258,20 @@ fn three_runs_waiting_under_the_lead_are_said_to_it_once_while_three_wait() {
         again,
         Vec::new(),
         "the spell of three waiting was said twice"
+    );
+    // One's time unread for a read: it may wait still, so the spell
+    // holds and isn't said again once it reads anew.
+    let unread = asked(&[
+        ask("a", "WORK01", "waiting", 700, "every room is full"),
+        ask("b", "WORK02", "waiting", 700, "every room is full"),
+        row("c", "WORK04", "waiting", "-", "-", "-"),
+    ]);
+    let blind = lines(&scene.look(NOW + 660), &unread, &mut state);
+    let seen = lines(&scene.look(NOW + 720), &three, &mut state);
+    assert_eq!(
+        (blind, seen),
+        (Vec::new(), Vec::new()),
+        "a spell said was said again after a read that left one's time unread"
     );
     let two = waiting(&[("a", "WORK01"), ("b", "WORK02")]);
     let fewer = lines(&scene.look(NOW + 1200), &two, &mut state);
