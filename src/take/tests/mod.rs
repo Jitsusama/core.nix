@@ -159,7 +159,7 @@ fn stood() -> Stood {
              build it\" >&2; exit 1;; \
              *mycelium.before*unheld*|*mycelium.taken*unrooted*) \
              echo \"error: path '$last' can't be held\" >&2; exit 1;; \
-             *mycelium.fetched*slow*) cat '{held}' > /dev/null;; esac\n\
+             *mycelium.fetched*slow*|*mycelium.taken*tardy*) cat '{held}' > /dev/null;; esac\n\
              case \"$1\" in --add-root) ln -sfn \"$last\" \"$2\";; esac\n\
              case \"$1 $last\" in '--query /run/current-system') \
              cat '{system}' 2> /dev/null || {{ \

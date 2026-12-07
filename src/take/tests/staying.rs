@@ -204,11 +204,12 @@ fn a_stay_that_cant_be_read_for_what_it_is_holds_too() {
     assert!(held.starts_with(&opens), "it says why: {held}");
 }
 
-/// Waits until the nix of the take `taking` is fetching: its stand-in
-/// reads the fifo at `held`, which opens to write only once something
-/// reads it. Answers the fifo, opened, whose letting go lets the fetch
-/// end. A take that ends before it fetches fails here, where waiting
-/// on the fifo alone would hang.
+/// Waits until the nix of the take `taking` is at work on a path it
+/// is slow over, fetching one that names `slow` or holding one that
+/// names `tardy`: its stand-in reads the fifo at `held`, which opens
+/// to write only once something reads it. Answers the fifo, opened,
+/// whose letting go lets nix end. A take that ends before its nix
+/// gets there fails here, where waiting on the fifo alone would hang.
 async fn fetching<T>(held: &Path, taking: &tokio::task::JoinHandle<T>) -> rustix::fd::OwnedFd {
     use rustix::fs::{Mode, OFlags};
     loop {
@@ -258,8 +259,8 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
             taking.await.expect("the take ends"),
             Err(format!(
                 "{} is passed on and not taken: {} stands, and keeps this room on the build \
-                 it runs until one is asked of it by name; it was laid while the build was \
-                 fetched",
+                 it runs until one is asked of it by name; nothing held the build before it \
+                 was fetched",
                 path.display(),
                 mark.display()
             )),
@@ -293,6 +294,94 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
         };
         assert_eq!(said["ended"], ended, "at revision {revision:?}");
     }
+}
+
+// Our council 000135, 7 December 2026: the mark's last read came ahead
+// of nix holding the build, two calls each allowed a quarter of an
+// hour, so one laid in them lost to the restart. And the refusal of a
+// read after the first said a mark `was laid`, which nobody knows of
+// one that only can't be looked at now.
+#[tokio::test]
+async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
+    let mut tern = stood();
+    let ran = tern.build_at("aaa-running", true, Some("2000\n"));
+    let older = tern.build_at("aaa-older", true, Some("1999\n"));
+    let stood_as = taken_before(&mut tern, &ran, &older);
+    let held = tern.dir.path().join("held");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&held)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "a fifo is made");
+    let path = tern.build_at("tardy-mycelium", true, Some("2001\n"));
+    let (given, take) = (tern.given.clone(), mycelium_at(&path));
+    let taking = tokio::spawn(async move { passed_here(&given, &take).await });
+
+    let holding = fetching(&held, &taking).await;
+    // No file, so the words are those of a hold that can't be read.
+    let mark = tern.links().join("mycelium.stays");
+    std::fs::create_dir(&mark).expect("the mark is laid");
+    drop(holding);
+    assert_eq!(
+        taking.await.expect("the take ends"),
+        Err(format!(
+            "{} is passed on and not taken: {} stands, as no file: a hold that can't be read \
+             for what it is holds; nothing held the build before nix was asked to keep it",
+            path.display(),
+            mark.display()
+        ))
+    );
+    assert_eq!(names(&tern), stood_as, "its link and roots are put back");
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
+    assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
+    assert!(
+        std::fs::symlink_metadata(tern.links().join(pointed::FETCHED)).is_err(),
+        "nix holds nothing apart for a build held off"
+    );
+}
+
+// The same council: there is always a last read, and a room that
+// restarted with the mark standing said nothing of it, so whoever laid
+// it couldn't tell a mark laid too late from one not read.
+#[tokio::test]
+async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
+    let mut tern = stood();
+    let path = tern.build("kkk-mycelium", true);
+    let mark = tern.links().join("mycelium.stays");
+    let laid = mark.clone();
+    // Asked between the last read and the pointing of the link.
+    tern.given.linked = Arc::new(move |_| {
+        std::fs::write(&laid, "").expect("the mark is laid");
+        false
+    });
+
+    let said = passed_here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken");
+    assert_eq!(said["ended"], "restarting");
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 1);
+    let line = format!(
+        "mycelium: took {}, and restarts on it, though {} stands, and keeps this room on the \
+         build it runs until one is asked of it by name: that came after the last read of \
+         the mark, so it holds the next build passed on and not this one",
+        path.display(),
+        mark.display()
+    );
+    assert!(
+        crate::lines::said().contains(&line),
+        "the log says the mark came too late: {:?}",
+        crate::lines::said()
+    );
+
+    // And a take by name says nothing of a mark it never reads.
+    let gull = stood();
+    let other = gull.build("lll-mycelium", true);
+    marked(&gull.given);
+    here(&gull.given, &mycelium_at(&other))
+        .await
+        .expect("it is taken");
+    let plain = format!("mycelium: took {}, and restarts on it", other.display());
+    assert!(crate::lines::said().contains(&plain), "as it always did");
 }
 
 // Our council 000132: a passed build the room runs already was refused
