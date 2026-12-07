@@ -760,6 +760,44 @@ mod tests {
         );
     }
 
+    // KP0L6A's de799426, 7 December 2026: how far cells stand, for a
+    // person or a program on a room. Each word is another machine's,
+    // and what its node couldn't say is left out, never a nought.
+    #[test]
+    fn a_cells_view_is_drawn_a_line_a_cell_with_only_what_its_node_could_say() {
+        let cells = json!({"machine": "kestrel", "more": true, "cells": [
+            {"id": "01a1", "addresses": ["7WRKR1", "4UHC5Q"], "machine": "kestrel",
+             "state": "busy", "since": "2026-12-07T00:59:00Z",
+             "last_turn": "2026-12-07T00:58:30Z", "title": "Teach\u{1b} kestrel",
+             "process": true, "memory": 1_572_864},
+            {"id": "01b2", "addresses": ["OTHER1"], "machine": "tern", "state": "ended",
+             "since": null, "last_turn": null, "title": null, "process": false,
+             "memory": null},
+            {"id": "01c3", "addresses": ["FAR001"], "machine": "tern", "state": "idle",
+             "since": null, "last_turn": null, "title": null, "process": null,
+             "memory": null},
+        ]});
+        let answer = json!({"record": null, "document": {"Cells": cells}, "from": "kestrel"});
+        assert_eq!(
+            shown(&answer, Some("cells")).expect("cells drawn"),
+            "read from kestrel\ncells as kestrel's node says them\n  01a1  7WRKR1,4UHC5Q  on \
+             kestrel, busy  since 2026-12-07T00:59:00Z  last turn 2026-12-07T00:58:30Z  holds \
+             a process  1.5 MiB resident  Teach\\u{1b} kestrel\n  01b2  OTHER1  on tern, \
+             ended  holds no process\n  01c3  FAR001  on tern, idle\nthat node holds more \
+             cells than one answer says\n"
+        );
+        let own = json!({"record": null, "document": {"Cells": {"machine": "skiff"}}});
+        assert_eq!(
+            shown(&own, Some("cell")).expect("cells drawn"),
+            "cells as skiff's node says them\n"
+        );
+        let none = json!({"record": null, "document": "Otherwise", "from": "tern"});
+        assert_eq!(
+            shown(&none, Some("cell")).expect_err("no view"),
+            "the node answered no view of a cell as read from tern"
+        );
+    }
+
     // A view is another machine's words and a document's, so none of
     // it steers a terminal, and whose copy it is comes first.
     #[test]

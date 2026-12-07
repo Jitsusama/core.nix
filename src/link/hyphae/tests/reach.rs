@@ -552,3 +552,125 @@ async fn a_view_is_answered_of_a_quest_the_end_doesnt_reach_and_no_other_name_is
         );
     }
 }
+
+/// What skiff's link refuses its node's answer to a cell's view with
+/// where that is none.
+const NO_CELL: &str = "skiff's node gave no view of a cell, as one of a build from before the \
+                       view gives none";
+
+/// A node serving `socket` that answers every ask with the quest's
+/// answer `answer`, whatever was asked.
+fn saying(socket: &Path, answer: &Value) -> mpsc::UnboundedReceiver<Request> {
+    let (_opened, open) = watch::channel(true);
+    let answer = json!({"Hypha": answer});
+    node(socket, open, move |_asked| {
+        Ok(serde_json::from_value(answer.clone()).expect("an answer the wire says"))
+    })
+}
+
+// KP0L6A's de799426, 7 December 2026: a room reads how a far cell
+// stands of the machine it hangs from. A cell's view is of no quest,
+// so the record that rides with a quest's view rides with none of
+// it, and a machine beside this one, which hangs from the same
+// machine, asks that one and not this.
+#[tokio::test]
+async fn a_cells_view_crosses_only_as_its_own_answer_and_to_no_machine_beside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let cells = json!({"machine": "skiff", "cells": [], "more": false});
+    let own = json!({"record": null, "document": {"Cells": cells}});
+    let mut asks = saying(&socket, &own);
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    let hands = Ok((socket.as_path(), &places));
+
+    for (name, word) in [("skiff", "cells"), ("7WRKR1", "cell")] {
+        ask(&answering, hands, (name, Some(word), "5e551011"), &replies);
+        assert_eq!(
+            json!(written(&answering, &mut answers).await),
+            json!({"Ok": {"Hypha": own}}),
+            "{word} of {name} is the node's to answer, with no mark asked"
+        );
+        assert_eq!(
+            json!(asks.recv().await),
+            handed(name, Some(word)),
+            "the node hears the view's word, of what, and who asked"
+        );
+    }
+    let said = told();
+    assert_eq!(
+        said.first().map(String::as_str),
+        Some(
+            "mycelium: tern asked skiff for the view of a machine's cells, for \"5e551011\", \
+             which its node answered"
+        ),
+        "the log says which view was asked and by whom, never of what: {said:?}"
+    );
+
+    // Nothing else crosses for the word: a cell's view beside a
+    // record, a quest's open view, why a document is kept, or a
+    // record alone.
+    let others = [
+        json!({"record": {"id": "skiff"}, "document": {"Cells": cells}}),
+        json!({"record": null, "document": {"Open": {"home": true}}}),
+        json!({"record": {"id": "skiff"}, "document": {"Kept": "Home"}}),
+        json!({"record": {"id": "skiff"}}),
+    ];
+    for (at, other) in others.iter().enumerate() {
+        let older = dir.path().join(format!("other-{at}.sock"));
+        let _asks = saying(&older, other);
+        let hands = Ok((older.as_path(), &places));
+        ask(
+            &answering,
+            hands,
+            ("skiff", Some("cells"), "5e551011"),
+            &replies,
+        );
+        assert_eq!(
+            next(&mut answers).await,
+            Err(NO_CELL.to_owned()),
+            "only a cell's view beside no record crosses for one: {other}"
+        );
+    }
+
+    // One past what a link writes in one line crosses as nothing,
+    // in words of its own.
+    let long = dir.path().join("long.sock");
+    let title = "t".repeat(MOST_WRITTEN);
+    let cell = json!({"id": "01a1", "machine": "skiff", "state": "idle", "title": title});
+    let cells = json!({"machine": "skiff", "cells": [cell], "more": false});
+    let _asks = saying(
+        &long,
+        &json!({"record": null, "document": {"Cells": cells}}),
+    );
+    let hands = Ok((long.as_path(), &places));
+    ask(
+        &answering,
+        hands,
+        ("skiff", Some("cells"), "5e551011"),
+        &replies,
+    );
+    assert_eq!(
+        next(&mut answers).await,
+        Err("the view of cells is past what a link answers in one line".to_owned()),
+    );
+
+    // A machine beside this one is refused before the node is asked.
+    let beside = dir.path().join("beside.sock");
+    let mut unasked = saying(&beside, &own);
+    ask_beside(
+        &answering,
+        (beside.as_path(), &places),
+        ("skiff", "cells"),
+        &replies,
+    );
+    assert_eq!(
+        next(&mut answers).await,
+        Err(
+            "skiff says how cells stand to its own workers and the machines it made, never to \
+             a machine beside it, as dove is"
+                .to_owned()
+        ),
+    );
+    assert!(unasked.try_recv().is_err(), "and its node is asked nothing");
+}

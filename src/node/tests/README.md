@@ -88,7 +88,8 @@ module of its `tests` that shares its helpers:
   lines a minute for each machine, the log saying why where it leaves
   them out, and the answer is the same with them and without. A
   quest's open view asked on the node's own socket names who works
-  on the quest.
+  on the quest, and how a machine's cells stand is said there beside
+  no record, the log naming the view and never of what.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

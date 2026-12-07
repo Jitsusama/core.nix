@@ -11,6 +11,12 @@ that a node answered a view's word with refused at the link: a
 document's words, a record alone, and a record beside why a document
 is kept.
 
+It holds too how cells stand, asked over a link by a view's word:
+answered to a machine this one made or lends to with no mark asked,
+the log naming which view and never of what; refused a machine
+beside this one before the node is asked; and anything but a cell's
+view beside no record refused at the link.
+
 `unread.rs` holds what the log says of a quest this machine can't
 say an end reaches, since a ledger or a README of its own on the way
 couldn't be read, or a worker's mark of a quest it began couldn't be
