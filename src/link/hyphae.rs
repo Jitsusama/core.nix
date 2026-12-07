@@ -722,6 +722,8 @@ pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), U
             return false;
         }
         let mut under = vec![quest.to_owned()];
+        #[cfg(test)]
+        counted::read(format!("above {quest}"));
         let (above, ended) = places.above_read(quest);
         for above in above {
             if given(&above) && !begun(&above) {
@@ -774,6 +776,8 @@ fn wrote_readme(ledger: &Ledger) -> bool {
     (ledger.written.values()).any(|written| written.contains_key("README.md"))
 }
 
+#[cfg(test)]
+mod counted;
 mod crosses;
 #[cfg(test)]
 mod tests;

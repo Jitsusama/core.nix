@@ -9,3 +9,7 @@ beside it so the file that says which quests an end reaches stays
 short: what a link answers through its node and refuses before it,
 how many at once, how long a line, and what its log says. `tests/`
 holds which quests an end reaches by this machine's marks.
+
+`counted.rs` notes, in tests alone, each read that walk makes of
+this machine's quests, for the test that holds a look to reading
+each once.

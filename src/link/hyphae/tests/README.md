@@ -25,3 +25,6 @@ whoever asks, and on a count apart from the refused asks'.
 
 `unsaid.rs` holds what the log says of one ask gone unsaid: that it
 is one, past a minute's most and as the link ends.
+
+`once.rs` holds that one look reads each of this machine's quests
+once, however many machines it judges.
