@@ -8,5 +8,7 @@
   switch says who holds it, when WARP always on comes back, and a switch held or refused; and
   each command's worked example with a fixed answer says the headline it gives; and a
   session's row is listed among the open launcher's rows or those a terminal's show saw, a
-  shut launcher's rows left unread
+  shut launcher's rows left unread; and a tell too wide for the foot's room is cut at whole
+  words behind an ellipsis, its name first and then its words, neither past its first word,
+  no key's mark or word cut with it
 ''

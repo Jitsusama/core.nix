@@ -4272,16 +4272,18 @@ def answers_written(key: str, clock: str, events: list[Json]) -> None:
 
 @pytest.mark.usefixtures("said_over")
 def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_from_it(
-    shell: Shell,
+    shell: Shell, shoot: Callable[[str], None]
 ) -> None:
-    """Ctrl+] in an open thread puts the line away and goes to the cell the void began for it.
+    """Ctrl+] in an open thread goes to the cell the void began for it, or says why it didn't.
 
     Joel: "things that spawn from the void that i can track and then dive into" (2026-12-05
     16:11). The foot offers it while typing as Esc Ctrl+], and once out of typing as Ctrl+],
     going to the cell by its session's own title, never the void's words. The cell runs in
-    no window the sandbox can reach, so Go To says so, which shows the key went to it;
-    raising a window is the desktop VM tests'.
-    The launcher opens to say it by itself, which it does only once the line is down.
+    no window the sandbox can reach, so Go To refuses, which shows the key went to it;
+    raising a window is the desktop VM tests'. A press refused stays in the thread and says
+    why on its foot, inside the card and clear of the keys, the launcher left shut: the
+    line used to go and the launcher open on Agents to say it. The next key takes the why
+    off again.
     """
     # Minutes before the cases either side of it, so its thread holds its own events alone.
     at = datetime.now().astimezone() - timedelta(minutes=7)
@@ -4350,6 +4352,7 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
         shell.launcher_until(
             lambda shown: shown["line"]["mode"] == "normal" and goes_to(shown["line"], "Ctrl+]")
         )
+        shoot("follows-offered")
         # Another session comes while the thread is open: the shell sorts its sessions anew,
         # and the thread as drawn, held by what it says, isn't made again (councils 000422
         # over #8439 and 000001 over #8470: its description said so and no case did).
@@ -4375,24 +4378,7 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
                 and (shown["line"]["follows"] or {}).get("finished") is True
             )
         )
-        since = shell.mark()
-        shell.send_key("ctrl-bracketright")
-        shell.launcher_until(lambda shown: not shown["line"]["up"])
-        # Go To's why it couldn't go, said as the launcher opens by itself, by the session's
-        # name; with the line still up as Go To answered, it would wait unsaid.
-        shell.launcher_ready()
-        shell.launcher_until(
-            lambda shown: any(
-                "Listening Quest not opened" in said.replace("\xa0", " ")
-                for said in shown["saying"]
-            )
-        )
-        # The journal says the key went nowhere, by the address alone.
-        deadline = time.monotonic() + 10
-        journal = "talk line: couldn't go from a thread to LISTEN"
-        while journal not in launcher_on_niri.logged_since(shell, since):
-            assert time.monotonic() < deadline, launcher_on_niri.logged_since(shell, since)
-            time.sleep(0.1)
+        refused_in_its_thread(shell, key, shoot)
     finally:
         # Taken away first, so a shell that answers nothing leaves no session for later cases.
         (PRESENCE / "beside.json").unlink(missing_ok=True)
@@ -4400,6 +4386,102 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
             shell.as_account(line)
         shell.close_launcher()
         left_the_node("s-beside")
+
+
+@pytest.mark.usefixtures("said_over")
+def test_the_voids_drawer_names_its_acts_and_nothing_said_to_it(
+    shell: Shell, shoot: Callable[[str], None]
+) -> None:
+    """The Void's drawer names its own acts on their line, and none of what Joel said to it.
+
+    A row that steps into rows has its drawer name what's inside it, and inside the Void are
+    its acts and then every line he said to it, so its line of acts ran on into twenty of
+    them with no gap, reading as the drawer's own words (WCJQSG's ruling [d769b455]). What
+    he said is inside, a step in, and the line names its acts alone.
+    """
+    said = "is the drawer's gap there?"
+    # At a minute no other case lays a line at, so no other's answers stand under it.
+    laid = talk_laid(datetime.now().astimezone() - timedelta(minutes=5), said)
+
+    def on_the_void() -> None:
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(lambda shown: "The Void" in shown["rows"])
+        shell.down_to("The Void")
+
+    try:
+        # Something he said is inside first, his line here or an earlier case's, or a
+        # drawer read before the daemon served any would name none whatever the drawer did.
+        on_the_void()
+        shell.step_in("ctrl-bracketright")
+        inside = {"Talk", "Go To", "Map", "Pause", "Close"}
+        shell.launcher_until(lambda shown: set(shown["rows"]) > inside)
+        shell.close_launcher()
+        on_the_void()
+        shell.launcher_until(lambda shown: shown["drawer"]["shown"] and shown["drawer"]["acts"])
+        acts = shell.showing()["drawer"]["acts"]
+        assert acts == ["\u21b5 Talk", "Go To", "Pause", "Close"], (
+            f"the Void's drawer names more than its acts, or other than them: {acts}"
+        )
+        shoot("void-drawer")
+        shell.close_launcher()
+    finally:
+        # The cases after this one count and pick the lines they lay themselves.
+        laid.unlink(missing_ok=True)
+
+
+def refused_in_its_thread(shell: Shell, key: str, shoot: Callable[[str], None]) -> None:
+    """Press Ctrl+] in the open thread `key`, and hold that its refusal is said where he is.
+
+    Go To's why it couldn't go stands on the thread's own foot, without the session's name,
+    which the step pinned above it says; the thread stays open with its keys, the launcher
+    shut; the next key takes the why off; and the journal says the key went nowhere.
+    """
+    since = shell.mark()
+    waiting = shell.showing()["toldWaiting"]
+    shell.send_key("ctrl-bracketright")
+    shell.launcher_until(
+        lambda shown: (
+            shown["line"]["refused"].startswith("not opened")
+            and shown["line"]["about"] == shown["line"]["refused"]
+        )
+    )
+    refused = shell.showing()
+    stayed = refused["line"]
+    assert stayed["up"], f"a press refused put the line away: {stayed}"
+    assert stayed["keys"], f"a press refused took the keys from the line: {stayed}"
+    assert (stayed["thread"] or {}).get("key") == key, f"a press refused left the thread: {stayed}"
+    assert not refused["open"], "a press refused from a thread opened the launcher to say so"
+    assert not refused["opening"], "a press refused from a thread began opening the launcher"
+    # Said here, it's kept for no opening of the launcher, which would say it a second time
+    # over whatever he opened it for.
+    assert refused["toldWaiting"] == waiting, (
+        f"a press refused from a thread left its why for the launcher's next opening: "
+        f"{refused['toldWaiting']} waiting there, where {waiting} waited before"
+    )
+    # The why is said whole, none of it cut to fit, and where it's painted ends before the
+    # keys begin, none drawn over.
+    assert not stayed["footCut"], f"the why was cut to fit its foot: {stayed['about']!r}"
+    assert 0 < stayed["footEnds"] <= stayed["footKeysAt"], (
+        f"the why ends at {stayed['footEnds']}, the keys begin at {stayed['footKeysAt']}"
+    )
+    assert stayed["hintsInside"], f"the keys left the card to make room for the why: {stayed}"
+    shoot("follows-refused")
+    # The next key that does anything takes the why off, and the thread stays open.
+    shell.send_key("j")
+    shell.launcher_until(
+        lambda shown: (
+            shown["line"]["refused"] == ""
+            and shown["line"]["up"]
+            and (shown["line"]["thread"] or {}).get("key") == key
+        )
+    )
+    # The journal says the key went nowhere, by the address alone.
+    deadline = time.monotonic() + 10
+    journal = "talk line: couldn't go from a thread to LISTEN"
+    while journal not in launcher_on_niri.logged_since(shell, since):
+        assert time.monotonic() < deadline, launcher_on_niri.logged_since(shell, since)
+        time.sleep(0.1)
 
 
 @pytest.mark.usefixtures("said_over")
@@ -4500,6 +4582,195 @@ def test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes(
             shell.as_account(line)
         shell.close_launcher()
         left_the_node("s-parked")
+
+
+@pytest.mark.usefixtures("said_over")
+def test_super_s_line_waits_on_a_cell_named_by_an_address_its_session_only_goes_by(
+    shell: Shell,
+) -> None:
+    """A cell the void names by an address its session goes by, not its first, is still here.
+
+    The void names a cell by the address its owner's reply gave, which needn't be its
+    session's first (8GYNJ6 [fe9ee10c]); read by the first alone, the line said the cell had
+    ended while it ran. So a session is found by any address it goes by, and no case gave
+    one a second (council 000006 over #8517). A session whose own address it is answers
+    before one that only goes by it, so listing another's address never stands in for it.
+    """
+    # After every line any case lays, so it's the list's newest and its thread holds its own
+    # events alone.
+    at = datetime.now().astimezone() + timedelta(minutes=20)
+    clock = at.strftime("%H:%M")
+    key = f"{at.strftime('%Y-%m-%d')} {clock}"
+    asked = "is the twice named one on it?"
+    routed = {"msg": "t1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"}
+    begun = {"event": "spawned", "cell": "later2", "who": "The twice named", "by": "WCJQSG"}
+    listening = {"state": "listening", "busy": False}
+
+    def on_it(who: str) -> Callable[[dict[str, Any]], bool]:
+        """Give whether the open thread says `who` is on it now, the key going to LATER2."""
+        going = {"address": "LATER2", "who": who, "parked": False, "finished": False}
+        return lambda shown: (
+            (shown["line"]["thread"] or {}).get("key") == key
+            and shown["line"]["onIt"] == [f"{who} is on it now"]
+            and (shown["line"]["follows"] or {}) == going
+        )
+
+    line = shell.ipc("line")
+    laid: list[Path] = []
+    try:
+        arrived_shut(
+            shell,
+            lambda: lay("FIRST1", "Twice Quest", listening | {"addresses": ["FIRST1", "LATER2"]}),
+        )
+        laid.append(talk_laid(at, asked))
+        answers_written(key, clock, [routed, begun])
+        shell.as_account(line)
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["keys"]
+                and [asked, "waiting on The twice named"]
+                in [[one["line"], one["waiting"]] for one in shown["line"]["talks"]]
+            )
+        )
+        at_line = [one["line"] for one in shell.showing()["line"]["talks"]].index(asked)
+        # A key of another keymap first, as the cases before do, so the first Tab isn't lost.
+        shell.send_key("F24")
+        pick_by_tab(shell, at_line)
+        shell.send_key("ret")
+        shell.launcher_until(on_it("Twice Quest"))
+        # A session whose own address it is comes: the key and the step are its, from then.
+        arrived_shut(shell, lambda: lay("LATER2", "Own Quest", listening))
+        shell.launcher_until(on_it("Own Quest"))
+    finally:
+        # Taken away first, so a shell that answers nothing leaves no session for later cases,
+        # and the line with them, which would else lead every later case's list.
+        (PRESENCE / "first1.json").unlink(missing_ok=True)
+        (PRESENCE / "later2.json").unlink(missing_ok=True)
+        for one in laid:
+            one.unlink(missing_ok=True)
+        if shell.showing()["line"]["up"]:
+            shell.as_account(line)
+        shell.close_launcher()
+        left_the_node("s-first1")
+        left_the_node("s-later2")
+
+
+@pytest.mark.usefixtures("said_over")
+def test_super_s_line_keeps_its_pick_and_its_thread_as_the_void_keeps_what_was_just_said(
+    shell: Shell,
+) -> None:
+    """A line just said keeps its pick, and its open thread, as the void's copy takes its place.
+
+    A line said here is this shell's until the void keeps it, a moment after and under
+    another time; the list then shows the void's in its place. The pick went with the
+    shell's own, so a Return on its way sent what was typed as a new line, and `-` out of
+    its thread came back to no pick (councils 000004 and 000005 over #8517). Every other
+    case lays its lines as the void's already, so none saw a line change hands (council
+    000006). Holding the pick is done once the list is made, never while it's told of, which
+    Qt said as a binding loop at each pick; the journal is read for it.
+    """
+    kept = "waiting on your orchestrator"
+
+    def kept_by_the_void(sent: str) -> None:
+        """Lay the void's copy of what was sent, a second after it was said here.
+
+        It stays, as the void keeps it, and as the lines of the case of two lines do.
+        """
+        talk_laid(datetime.now().astimezone() + timedelta(seconds=1), sent)
+
+    def standing(shown: dict[str, Any], words: str) -> list[str]:
+        """Give how each line of these words stands: whom it waits on, or how it ended."""
+        return [one["waiting"] or one["stands"] for one in shown["line"]["talks"]
+                if one["line"] == words]  # fmt: skip
+
+    def picked(shown: dict[str, Any]) -> str:
+        """Give the words of the line picked, or none."""
+        at, talks = shown["line"]["picked"], shown["line"]["talks"]
+        return talks[at]["line"] if 0 <= at < len(talks) else ""
+
+    line = shell.ipc("line")
+    since = shell.mark()
+    try:
+        shell.as_account(line)
+        shell.launcher_until(
+            lambda shown: shown["line"]["keys"] and shown["line"]["mode"] == "insert"
+        )
+        # A key of another keymap first, as the cases before do, so the first letter isn't lost.
+        shell.send_key("F24")
+        # Its thread open as the void's copy comes: the thread stays, and - comes back to it.
+        opened = "does an open thread go with its line?"
+        sent = said_here(shell, opened)
+        assert standing(shell.showing(), opened) != [kept], "the void had kept it already"
+        pick_by_tab(shell, 0)
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["line"]["thread"] is not None)
+        kept_by_the_void(sent)
+        shell.launcher_until(
+            lambda shown: standing(shown, opened) == [kept] and shown["line"]["thread"] is not None
+        )
+        comes_back_picked(shell, opened)
+        # Put away and opened again, to type; then only picked, the pick goes with its line.
+        shell.as_account(line)
+        shell.launcher_until(lambda shown: not shown["line"]["up"])
+        shell.as_account(line)
+        shell.launcher_until(
+            lambda shown: shown["line"]["keys"] and shown["line"]["mode"] == "insert"
+        )
+        shell.send_key("F24")
+        only_picked = "does a pick go with its line?"
+        sent = said_here(shell, only_picked)
+        assert standing(shell.showing(), only_picked) != [kept], "the void had kept it already"
+        pick_by_tab(shell, 0)
+        kept_by_the_void(sent)
+        shell.launcher_until(
+            lambda shown: (
+                standing(shown, only_picked) == [kept]
+                and picked(shown) == only_picked
+                and shown["line"]["footKeys"][:1] == [["\u21b5", "opens it"]]
+            )
+        )
+        journal = launcher_on_niri.logged_since(shell, since)
+        # Any loop the line made, not only the one over its talks that this began with.
+        looped = [one for one in journal.splitlines() if "Binding loop" in one]
+        assert not looped, (
+            f"holding the pick told the list of itself while it was being made: {looped}"
+        )
+    finally:
+        if shell.showing()["line"]["up"]:
+            shell.as_account(line)
+        shell.close_launcher()
+
+
+def answered_minutes() -> set[str]:
+    """Give the minutes the cases before wrote the void's answers under."""
+    answers = STATE / "void" / "answers.jsonl"
+    written = answers.read_text().splitlines() if answers.exists() else []
+    return {str(json.loads(one).get("line", "")) for one in written}
+
+
+def said_here(shell: Shell, words: str) -> str:
+    """Say the words on Super+S's line, and give them as they reached the void's inbox.
+
+    The void's answers go by the minute a line was said in, so a line said in a minute a
+    case before wrote answers under would stand answered by them: it waits that minute
+    out, and the moments after in which the void's copy is laid.
+    """
+    taken = answered_minutes()
+    while {
+        (datetime.now().astimezone() + timedelta(seconds=ahead)).strftime("%Y-%m-%d %H:%M")
+        for ahead in (0, 5)
+    } & taken:
+        time.sleep(1)
+    shell.send_chars(words)
+    shell.launcher_until(lambda shown: shown["line"]["typed"] == words)
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: (
+            shown["line"]["typed"] == ""
+            and [one["line"] for one in shown["line"]["talks"]][:1] == [words]
+        )
+    )
+    return reached(STEER / "VOID", words)[0]
 
 
 def pick_by_tab(shell: Shell, at_line: int) -> None:
@@ -5016,13 +5287,17 @@ def left_the_node(session: str) -> None:
         time.sleep(0.1)
 
 
-def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(shell: Shell) -> None:
+def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
+    shell: Shell, shoot: Callable[[str], None]
+) -> None:
     """A session asking Joel a question is gone to, where it asks, on one Return.
 
     Its Return is Go To, marked so in its drawer, and what it asked is its row's note, in sight
     before he presses it, so he knows what he's going to answer. This one runs in no window the
     sandbox can reach, so Go To says so on the next opening, which shows Return did go to it;
-    raising a window is the desktop VM tests'.
+    raising a window is the desktop VM tests'. What it says is drawn inside the room the
+    foot has for it: by a long name it ran over the facts at its left and past the card's
+    edge, unreadable (WCJQSG's ruling [d769b455]).
     """
     wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
     lay("ASKING", "Asking Quest", {"state": "listening", "busy": False, "wants": wants})
@@ -5064,6 +5339,17 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(shell: 
                 and not any("ASKING" in said for said in shown["saying"])
             )
         )
+        told = shell.showing()
+        room = told["keysRoom"]
+        # Told whole it's wider than its room, or this case would hold with nothing cut.
+        assert room["told"] > room["left"], f"what it says fits whole, so nothing is cut: {room}"
+        assert 0 < room["drawn"] <= room["left"], f"what it says runs past its room: {room}"
+        # Cut at whole words behind an ellipsis, its name down to its first word at the least.
+        drawn = [said.replace("\xa0", " ") for said in told["hints"]]
+        assert len(drawn) == 1, f"the tell isn't alone on the foot: {drawn}"
+        assert drawn[0].startswith("Asking"), f"the tell lost its name's first word: {drawn}"
+        assert drawn[0].endswith("\u2026"), f"the tell was fitted without an ellipsis: {drawn}"
+        shoot("tell-fits")
     finally:
         (PRESENCE / "asking.json").unlink(missing_ok=True)
         shell.close_launcher()

@@ -176,6 +176,22 @@ function openedOf(talks, held) {
     return (talks ?? []).find(one => one.since === held.since) ?? keptOf(talks, held);
 }
 
+// A line held, picked or with its thread open, by when he said it and its words, as text,
+// which is the same while they are, so holding the same line again tells nothing that
+// reads it: held as two values, the second written told the list while it was still being
+// made from the first, a binding loop at each pick (council 000006 over #8517). "" for
+// none; and that text read back as `{ since, sent }`, or null.
+function heldSaid(line) {
+    return (line ?? null) === null ? "" : JSON.stringify([line.since, String(line.sent ?? "")]);
+}
+function heldOf(said) {
+    if (said === "") {
+        return null;
+    }
+    const [since, sent] = JSON.parse(said);
+    return { since, sent };
+}
+
 // The keys the foot offers, each a key and what it does as KeyHints takes them: in an open
 // thread, how to come back to the lines and where Ctrl+] goes; where Return opens a line
 // (`opens`, as opening answers, so the two never disagree), that it does; with lines
@@ -243,10 +259,13 @@ function reachedBy(agents, address) {
 // whether the launcher says the session is gone, as Go To's own refusal does. Gone is a
 // guard: the key is offered over the same sessions Go To asks, remade as one leaves, so
 // a press meets one gone only where the two ever come to differ (round -000410's F76).
-function wentFor(going, address) {
+// `refused` is what the thread's foot says of a press that didn't go, never bare: Go To's
+// why without the name, else with it, else `gone`'s words, a notice's Go To's.
+function wentFor(going, address, gone) {
     const went = going?.went === true;
+    const why = going?.said || going?.why || gone?.gone || gone?.why || "";
     return { said: `talk line: ${went ? "went" : "couldn't go"} from a thread to ${address}`,
-        gone: (going ?? null) === null };
+        gone: (going ?? null) === null, went, refused: went ? "" : why };
 }
 
 // Where Ctrl+] goes from the thread `key`, as Vim follows a tag (QueryKeys.js's follow):
@@ -255,12 +274,16 @@ function wentFor(going, address) {
 // is on it that's still here; else nowhere. A cell begun is the line's work past a let-go
 // or a taking back, which end only who has it. A cell named may have ended since, and
 // the void writes no line saying so (8GYNJ6 [d7c2c7b0]), so the thread's last step says
-// which session the key goes to, by its own title (onItOf).
+// which session the key goes to, by its own title (onItOf). Where whoever has the line
+// isn't here the key still goes to the cell, `passed` then true: the file's last word gave
+// the line to someone else, so the step says the cell only hasn't ended, never that it's
+// on it (council 000006 over #8517).
 // `reach` gives the name Go To would go to an address by, the session's own title, or null
 // where it can't (the void, or nobody still here; reachedBy), so the key is offered only
 // where it goes somewhere. With no thread, `key` "", nothing is read; with one,
 // `reach` is asked once an address, since each asking walks every session, however often
-// the line was routed (0AC8C136 [804bd9fc]). Gives `{ address, who }`, or null.
+// the line was routed (0AC8C136 [804bd9fc]). Gives `{ address, who }`, with `passed` where
+// it's true, or null.
 function followed(key, events, reach) {
     if (key === "") {
         return null;
@@ -282,20 +305,25 @@ function followed(key, events, reach) {
     }, null);
     // Whichever has it, as the list reads it (TalkHeld.js); whoever was named, only if here.
     const has = Held.hasIt(own, cell?.index ?? -1);
-    const holder = has >= 0 && has !== cell?.index ? at(addressOf(own[has].owner)) : null;
-    return holder ?? cell?.to ?? null;
+    const named = has >= 0 && has !== cell?.index;
+    const holder = named ? at(addressOf(own[has].owner)) : null;
+    if (holder !== null || (cell ?? null) === null) {
+        return holder;
+    }
+    return named ? Object.assign({}, cell.to, { passed: true }) : cell.to;
 }
 
-// Whether a line's events, `own`, finish it: of those saying who has it or answering it,
-// the last is an answer or a landing, or the end of the only cells begun for it (`ended`,
-// as listedOf writes it). A letting go or a taking back since leaves it finished, as a
-// landing let go is (council 000002 over #8517). A cell's beginning is a pointer, never
-// the line's state, and the void may write one after the line's last word (8GYNJ6
-// [ccf26d10]), so it's read without them.
-const STATING = ["routed", "taken", "replied", "answered", "landed", "ended"];
+// Whether a line's events, `own`, finish it: it was answered or landed, or the only cells
+// begun for it ended (`ended`, as listedOf writes it), and nobody named has it now
+// (TalkHeld.js's heldSince). A letting go or a taking back leaves it finished, as a landing
+// let go is (council 000002 over #8517), and so does one after his thanks or a later
+// routing, which once read the line as unfinished and gave it back to a cell begun before
+// its answer (council 000006). A line let go with no answer isn't finished: it waits on a
+// cell begun for it. A cell's beginning is a pointer, never the line's state, and the void
+// may write one after the line's last word (8GYNJ6 [ccf26d10]), so it's read without them.
+const SETTLING = ["answered", "landed", "ended"];
 function finishedBy(own) {
-    const stated = own.filter(event => STATING.includes(event.event));
-    return stated.length > 0 && !HOLDING.includes(stated[stated.length - 1].event);
+    return own.some(event => SETTLING.includes(event.event)) && Held.heldSince(own) < 0;
 }
 
 // Whether the thread `key` is finished, among the events as the list reads them (`listed`,
@@ -310,10 +338,16 @@ function finished(key, listed) {
 // The cells the void began for any line whose session isn't here any more, running or
 // parked (`held`, an address to its session or null, as Agents' heldAt), each once and in
 // order, as text, which is the same while they are, so the list holding it by value is made
-// again only when one goes or comes back, never at each change of the sessions.
-function goneSaid(events, held) {
+// again only when one goes or comes back, never at each change of the sessions. None is
+// gone until the node's sessions were `heard` once, since "ended" is then said on no
+// evidence (council 000005 over #8517), and "" says so. A beginning that names no cell
+// can be shown neither here nor gone, so it's never among them (council 000006).
+function goneSaid(events, held, heard) {
+    if (heard !== true) {
+        return "";
+    }
     const cells = (events ?? []).filter(event => event.event === "spawned")
-        .map(event => addressOf(event.cell));
+        .map(event => addressOf(event.cell)).filter(address => address !== "");
     return JSON.stringify(Array.from(new Set(cells)).sort()
         .filter(address => (held(address) ?? null) === null));
 }
@@ -328,7 +362,8 @@ function goneSaid(events, held) {
 // is the one sign its work ended that the void doesn't write (Joel, 2026-11-13 23:39:
 // "tons of things still waiting even though they were done hours ago"). The list says the
 // end by the cell's name (TalkLine.js's ended). A finished line's beginnings are left out,
-// being pointers (finishedBy), so past reads it as it was. The thread's steps are the
+// being pointers (finishedBy), so past reads it as it was, and so is one naming no cell,
+// which points nowhere and so holds nothing (council 000006). The thread's steps are the
 // events as written. With nothing to change they're the same events, not a copy.
 function listedOf(events, gone) {
     const all = events ?? [];
@@ -336,7 +371,8 @@ function listedOf(events, gone) {
         return all;
     }
     const cells = gone === "" ? [] : JSON.parse(gone);
-    const left = event => cells.includes(addressOf(event.cell));
+    const nowhere = event => addressOf(event.cell) === "";
+    const left = event => nowhere(event) || cells.includes(addressOf(event.cell));
     // Each line a cell was begun for, asked once: whether it's finished, and whether a
     // cell begun for it is here. The events are gone through once for all such lines.
     const lines = new Map();
@@ -357,7 +393,7 @@ function listedOf(events, gone) {
         const line = event.event === "spawned" ? of(event.line) : null;
         if (line === null || !(line.finished || left(event))) {
             listed.push(event);
-        } else if (!(line.finished || line.here)) {
+        } else if (!(line.finished || line.here || nowhere(event))) {
             listed.push(Object.assign({}, event, { event: "ended" }));
         }
     }
@@ -366,13 +402,15 @@ function listedOf(events, gone) {
 }
 
 // Where Ctrl+] goes (`going`, as followed gives it), whether that session is parked and
-// whether the line is finished (`done`, as finished says), as text, which is the same
+// whether the line is finished (`done`, as finished says) or passed to someone who isn't
+// here (followed's `passed`), which the step says alike, as text, which is the same
 // while they are, so the view holding it by value is made again only when it changes, never
 // at each change of the sessions (round -000418's F92); and that text read back as
 // `{ address, who, parked, finished }`, or null for "", nowhere.
 function goingSaid(going, parked, done) {
     return (going ?? null) === null ? ""
-        : JSON.stringify([going.address, going.who, parked === true, done === true]);
+        : JSON.stringify([going.address, going.who, parked === true,
+            done === true || going.passed === true]);
 }
 function goingOf(said) {
     if (said === "") {

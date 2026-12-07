@@ -442,7 +442,9 @@ function takesBack(refused) {
 // takesBack takes it, with `actName` the act's name and `called` what the
 // foot names the session by. It gives the foot's `[name, words]` it told,
 // so a Go To asked from outside answers with them (Agents' goToFor), or
-// null for a row taken back, which told the foot nothing.
+// null for a row taken back, which told the foot nothing. A `refused.quiet`
+// one was asked from the void's line's thread, which says the words on its
+// own foot, so they're given and the launcher's foot is told nothing.
 function unsteered(launcher, said, refused, alert) {
     const back = takesBack(refused);
     if (back !== null) {
@@ -451,7 +453,9 @@ function unsteered(launcher, said, refused, alert) {
     }
     const [name, words] = refusal(said, { act: refused.actName, why: refused.why,
         address: refused.address, name: refused.called });
-    launcher?.tellOnOpen?.([[name, words, alert]]);
+    if (refused.quiet !== true) {
+        launcher?.tellOnOpen?.([[name, words, alert]]);
+    }
     return [name, words];
 }
 
