@@ -760,23 +760,32 @@ impl Held {
     /// When the ledger can't be written, or whether a person stopped
     /// sharing its quest can't be read, so nothing is written on a guess.
     pub fn keep(&self) -> io::Result<()> {
-        if !self.ledger.above {
-            match self.path.with_extension("unshared").try_exists() {
-                Ok(false) => {}
-                Ok(true) => return Ok(()),
-                Err(error) => {
-                    return Err(io::Error::new(
-                        error.kind(),
-                        format!(
-                            "whether a person stopped sharing the quest of {} can't be \
-                             read, so it isn't kept: {error}",
-                            self.path.display()
-                        ),
-                    ));
-                }
-            }
+        if self.stopped()? {
+            return Ok(());
         }
         self.keep_anew()
+    }
+
+    /// Whether a person stopped sharing this ledger's quest here, so
+    /// that it isn't written ([`Self::keep`]): never one shared only
+    /// as a quest above another's.
+    fn stopped(&self) -> io::Result<bool> {
+        if self.ledger.above {
+            return Ok(false);
+        }
+        self.path
+            .with_extension("unshared")
+            .try_exists()
+            .map_err(|error| {
+                io::Error::new(
+                    error.kind(),
+                    format!(
+                        "whether a person stopped sharing the quest of {} can't be read, so \
+                         it isn't kept: {error}",
+                        self.path.display()
+                    ),
+                )
+            })
     }
 
     /// Writes the ledger back as [`Self::keep`] does, though a person's
@@ -793,13 +802,40 @@ impl Held {
 
     /// Keeps the ledger as [`Self::keep`] does, for a change made only
     /// of what a worker was sent or says it holds, which comes once a
-    /// file a worker.
+    /// file a worker: it is kept as read at once, so this process
+    /// reads it from then on, and its file is written soon and not
+    /// now. On 7 December a node wrote one quest's ledger of 4.9 MB
+    /// whole for each such change, 80 MB a second to a person's disk,
+    /// forty rooms each asking for 900 files. It is written by the
+    /// next keep of any kind, by whoever holds it once it has stood
+    /// unwritten [`UNWRITTEN_FOR`] ([`write_held_back`]), and as a
+    /// node stops ([`Ledgers::write_unwritten`]). A process that dies
+    /// between loses only what a worker says again at its next look,
+    /// and the hash of a copy sent it, without which a worker's late
+    /// word of that copy reads as the worker's own writing. Another
+    /// process sees it only once written. One with no file yet is
+    /// written now, since nothing would say it is there.
     ///
     /// # Errors
     ///
     /// As [`Self::keep`].
     pub fn keep_soon(&self) -> io::Result<()> {
-        self.keep()
+        if self.stopped()? {
+            return Ok(());
+        }
+        let since = (unwritten().get(&self.path)).map(|(since, _)| *since);
+        let due = since.is_some_and(|since| since.elapsed() >= unwritten_for());
+        let Some(metadata) = fs::metadata(&self.path).ok().filter(|_| !due) else {
+            return self.keep_anew();
+        };
+        let ledger = Arc::new(self.ledger.clone());
+        read_before().insert(
+            self.path.clone(),
+            (Stamp::of(&metadata), Arc::clone(&ledger)),
+        );
+        let since = since.unwrap_or_else(Instant::now);
+        unwritten().insert(self.path.clone(), (since, ledger));
+        Ok(())
     }
 }
 
@@ -967,7 +1003,8 @@ impl Stamp {
 }
 
 /// The ledgers this process last read or wrote, by path, each with the
-/// stamp of the file it came from. Each link looks at every shared quest
+/// stamp of the file it came from, or of the file it stands unwritten
+/// beside ([`Held::keep_soon`]). Each link looks at every shared quest
 /// once a second, and parsing all of them each time read 28.7 MB of JSON a
 /// second per link on a machine sharing 71 quests, with nothing changed.
 /// Each is shared, so the lock is held only to find it, and copied
