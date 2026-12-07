@@ -17,6 +17,7 @@ mod keeping;
 mod lending;
 mod obtaining;
 mod pinning;
+mod probing;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -50,7 +51,10 @@ fn starting() -> MutexGuard<'static, ()> {
 /// `flake.lock` is `lock.<commit>`, once a test writes it. The commit a
 /// clean tree is holds what the tree does: the change to it is `diff`
 /// too, a folder is in it where the tree has one, and its lock is the
-/// tree's. Each change asked for is kept in `diffs`, from and to.
+/// tree's. Each change asked for is kept in `diffs`, from and to. It
+/// says a folder a commit lacks on its standard error, as git does, and
+/// once a test writes `probe-fails` it fails to say whether a commit
+/// holds one, as for a commit it doesn't have.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -86,6 +90,9 @@ case "$1" in
           cat "$STAND_IN/diff.between" 2>/dev/null
         else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
       cat-file)
+        if [ -e "$STAND_IN/probe-fails" ]; then
+          echo "fatal: not a valid object name ${5%%:*}" >&2; exit 128
+        fi
         case "$5" in
           fedcba9876543210fedc:*) [ -d "$STAND_IN/repo/${5#*:}" ] ;;
           *) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
@@ -126,8 +133,7 @@ esac
 /// leaves `tree-began` and waits for the base to fail, the base's first
 /// is killed once a second is under way, leaving `base-failed`, and that
 /// second goes on a second and a half more. Each chunk begun is kept in
-/// `chunks`, a line naming its side. Its git says a folder a commit
-/// lacks on its standard error, as git does. Once a test
+/// `chunks`, a line naming its side. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,

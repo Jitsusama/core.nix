@@ -215,7 +215,7 @@ fn a_keep_whose_trace_fails_keeps_the_base_its_vm_tests_evaluated_from_git() {
 
 /// A stand-in whose base has been kept, with what its VM test read, and
 /// whose working tree changes `diff`'s files.
-fn kept_with_reads(test: &str, diff: &str) -> StandIn {
+pub(super) fn kept_with_reads(test: &str, diff: &str) -> StandIn {
     let stand_in = StandIn::new(test);
     stand_in.checks("base", BASE);
     fs::write(stand_in.path("trace"), TRACE).expect("written");
