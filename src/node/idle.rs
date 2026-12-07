@@ -244,6 +244,34 @@ impl Told {
         })
     }
 
+    /// The stretches `file` keeps as told ([`Self::kept_in`]), or,
+    /// where nothing stands at `file` yet, those `earlier` keeps, read
+    /// the same way, and kept in `file` from here on: `earlier` is
+    /// what a node kept before each realm's node kept a file of its
+    /// own, so the first start after tells no cell again of what that
+    /// node told. It is never written, and is read no more once
+    /// `file` is there, which the first notice sent makes it. Where
+    /// two realms' nodes shared it, each takes all it holds as told,
+    /// the other realm's lines too: a stretch names its session, so
+    /// those hold back no notice of this realm's lanes, and go within
+    /// the day.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::kept_in`], of whichever file was read, naming it.
+    pub fn kept_in_after(file: PathBuf, earlier: &Path) -> io::Result<Self> {
+        let none_yet = matches!(
+            fs::symlink_metadata(&file),
+            Err(error) if error.kind() == io::ErrorKind::NotFound
+        );
+        if !none_yet {
+            return Self::kept_in(file);
+        }
+        let mut told = Self::kept_in(earlier.to_path_buf())?;
+        told.kept = Some(file);
+        Ok(told)
+    }
+
     /// None told yet, kept in `file` from here on.
     #[must_use]
     pub fn keeping_in(file: PathBuf) -> Self {

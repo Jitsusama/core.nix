@@ -2452,12 +2452,19 @@ pub const MESSAGES_EACH: usize = 100;
 /// (`idle-told-<realm>.jsonl`), kept there from here on: each realm's
 /// node keeps its state in the machine's one folder, and until 7
 /// December 2026 they shared one file, which each wrote whole from
-/// what it alone had told, undoing what the other kept. One that can't
-/// be read is said, and none is taken as told, so each cell is told
-/// once more of what still sits idle.
+/// what it alone had told, undoing what the other kept. Where its own
+/// isn't there yet, that shared file (`idle-told.jsonl`) is read in
+/// its place, once and never written, so the first start of a node
+/// that keeps its own tells no cell again of what an earlier node
+/// told ([`idle::Told::kept_in_after`]). One that can't be read is
+/// said, and none is taken as told, so each cell is told once more of
+/// what still sits idle. The realm goes into the file's name as it
+/// is, which leans on the command holding a realm to letters, digits,
+/// `-` and `_` before a node is started for it.
 fn idle_told_beside(runs: &Path, realm: &str) -> idle::Told {
     let file = runs.with_file_name(format!("idle-told-{realm}.jsonl"));
-    idle::Told::kept_in(file.clone()).unwrap_or_else(|error| {
+    let earlier = runs.with_file_name("idle-told.jsonl");
+    idle::Told::kept_in_after(file.clone(), &earlier).unwrap_or_else(|error| {
         said!(
             "what this node told of idle lanes can't be read, so each is told once more: {error}"
         );
