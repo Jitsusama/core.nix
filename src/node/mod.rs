@@ -12662,14 +12662,37 @@ impl<S: Store> Shared<S> {
             .map(|known| known.address.as_str())
     }
 
-    /// The address the session `asker` goes by here now, where that is
-    /// another than `by`, the address its orchestration was claimed by:
-    /// the claim's address is its quest's, and the session asking may go
-    /// by another since.
-    fn asked_as(&self, sessions: &[Session], asker: &str, by: &str) -> Option<String> {
-        self.known_address(sessions, asker)
-            .filter(|own| !own.eq_ignore_ascii_case(by))
-            .map(str::to_owned)
+    /// The address the session `asker` goes by here as this is asked,
+    /// where that is another than `by`, the address its orchestration
+    /// was claimed by, and one the node may speak at: the claim's
+    /// address is its quest's, which the quests' record and the mesh's
+    /// groups agree on, while this one is only what the session's own
+    /// presence lists first, its own word of itself. So it is read from
+    /// the presence kept under that session's id, never from one that
+    /// only says the id, and taken only where no other session the node
+    /// knows, here or elsewhere, goes by it or lists it: a session names
+    /// nobody else's address for the node to speak at. Until the change
+    /// after 7 December 2026's it was read as a carry was ordered, from
+    /// whichever presence said the id, and held to nothing.
+    fn asked_as(&self, asker: &str, by: &str) -> Option<String> {
+        let standing = self.standing();
+        let own = standing.iter().find(|presence| presence.session == asker)?;
+        let address = address_told(own.body.get("addresses")?.get(0)?.as_str()?)?;
+        if address.eq_ignore_ascii_case(by) {
+            return None;
+        }
+        let listed = standing
+            .iter()
+            .filter(|presence| presence.session != asker)
+            .filter_map(|presence| presence.body.get("addresses")?.as_array())
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .any(|other| other.eq_ignore_ascii_case(&address));
+        let gone_by = self.lock().state.sessions().iter().any(|other| {
+            other.address.eq_ignore_ascii_case(&address)
+                && !(other.machine == self.machine && other.id == asker)
+        });
+        (!listed && !gone_by).then_some(address)
     }
 
     /// This machine's sessions that run or wait parked, each with the
@@ -13107,7 +13130,6 @@ impl<S: Store> Shared<S> {
                 .map(|told| told.began)
                 .min()
                 .unwrap_or(began);
-            let asked_as = self.asked_as(&sessions, &asker, &order.by);
             let ordered = crate::carry::Ordered {
                 by: order.by.clone(),
                 why: said_of("why"),
@@ -13115,7 +13137,7 @@ impl<S: Store> Shared<S> {
             self.carry_on(
                 (carried, true, since),
                 (order.quest.clone(), to, shares),
-                (ordered, asked_as),
+                (ordered, Some(asker)),
                 vouched,
                 None,
             );
@@ -13274,17 +13296,20 @@ impl<S: Store> Shared<S> {
     /// them while they ran: a session's of itself, or an orchestrator's of
     /// a quest's only sessions here. Each line goes to the node's log, since
     /// no command waits for it. How it ended is told to `ordered.by` and,
-    /// where the session that asked goes by another address now,
-    /// `asked_as`, to that one too: an order is proved by the address its
-    /// orchestration was claimed by, which the session asking may have
-    /// left since, and a finding sent there alone is read by whoever
-    /// stands there now, or nobody. What `going` holds is let go once
-    /// the carry has ended and its orderer was told how.
+    /// where `asker`, the session that asked, goes by another address as
+    /// it is told that the node may speak at ([`Self::asked_as`]), to
+    /// that one too: an order is proved by the address its orchestration
+    /// was claimed by, which the session asking may have left since, and
+    /// a finding sent there alone is read by whoever stands there now,
+    /// or nobody. It is read as the carry ends, hours after the order it
+    /// may be, so a session renamed while it was carried on is told
+    /// where it listens then. What `going` holds is let go once the
+    /// carry has ended and its orderer was told how.
     fn carry_on(
         &self,
         (sessions, whole, began): (Vec<Session>, bool, jiff::Timestamp),
         (quest, to, places): (String, String, Arc<Places>),
-        (ordered, asked_as): (crate::carry::Ordered, Option<String>),
+        (ordered, asker): (crate::carry::Ordered, Option<String>),
         vouched: Vouched,
         going: Option<Box<dyn Send>>,
     ) {
@@ -13342,6 +13367,7 @@ impl<S: Store> Shared<S> {
             // Its orderer hears how it ended from this node, since the
             // command that told it is long done and no session reads
             // this log; one carried itself knows it arrived.
+            let asked_as = asker.and_then(|asker| telling.asked_as(&asker, &by));
             for address in std::iter::once(&by).chain(&asked_as) {
                 let among = sessions
                     .iter()
@@ -20475,6 +20501,8 @@ mod tests {
     mod runs_beside;
     // And a start that names a zone where the cut of a tree fails.
     mod treeless;
+    // And whom a node tells how a carry it carried on ended.
+    mod told_ordered;
     // And a machine no way in names any more.
     mod unnamed;
     // And what the node takes under its own name.

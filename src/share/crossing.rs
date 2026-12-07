@@ -32,7 +32,19 @@ pub struct Crossing {
     /// When `asked` last grew or began again: a piece asked for again
     /// moves nothing, but the first of a file crossing again.
     pub at: Instant,
+    /// How often it began again at this length ([`AGAIN_AT_MOST`]).
+    pub again: u8,
 }
+
+/// How often a file as long as it was begins again from its start: a
+/// link that dropped asks it from its start once it is back, and may
+/// drop again. Past that a first piece asked short of where the file
+/// had got moves nothing, so an end that asks its start over and over
+/// moves a quest at rest only so far: each file three times its own
+/// length at most. Our round on #1444 (2026-12-07, F19): with every
+/// such ask beginning it again, two asks in turn read as movement for
+/// as long as a carry waits at all.
+const AGAIN_AT_MOST: u8 = 2;
 
 /// The most files kept at once, past any quest's files in flight on a
 /// machine's links. One more puts out the one that grew longest ago.
@@ -56,7 +68,8 @@ impl Kept {
     /// and each piece after reads as further. Until 7 December 2026
     /// it read as still until it passed where it was, and a carry
     /// waiting on it saw nothing move. A piece from anywhere else
-    /// asked twice moves nothing.
+    /// asked twice moves nothing, and nor does its first once it has
+    /// begun again [`AGAIN_AT_MOST`] times at one length.
     fn asked(
         &mut self,
         (machine, quest, file): (&str, &str, &str),
@@ -66,7 +79,12 @@ impl Kept {
         let key = (machine.to_owned(), quest.to_owned(), file.to_owned());
         let asked = asked.min(len);
         if let Some(kept) = self.0.get_mut(&key) {
-            let again = from == 0 && asked < kept.asked;
+            let again = from == 0 && asked < kept.asked && kept.again < AGAIN_AT_MOST;
+            if kept.len != len {
+                kept.again = 0;
+            } else if again {
+                kept.again += 1;
+            }
             if kept.len != len || asked > kept.asked || again {
                 kept.asked = asked;
                 kept.at = now;
@@ -86,6 +104,7 @@ impl Kept {
             asked,
             len,
             at: now,
+            again: 0,
         };
         self.0.insert(key, kept);
     }
@@ -218,7 +237,8 @@ mod tests {
                 Crossing {
                     asked: 196_608,
                     len: 1_000_000,
-                    at: later
+                    at: later,
+                    again: 0
                 }
             )],
             "the furthest it was asked, and when that grew"
@@ -299,22 +319,78 @@ mod tests {
     // the first crossing had got.
     #[test]
     fn a_file_asked_again_from_its_start_at_the_same_length_begins_again() {
-        // A name of its own, as every test in this process shares it.
-        let quest = "QEST-20261115-AGAIN1";
-        let file = ("tern", quest, "scratch/handover/skiff/s.jsonl");
-        let far = || crossing("tern", quest)[file.2];
+        let mut kept = Kept::default();
+        let began = Instant::now();
+        let file = ("tern", QUEST, "scratch/handover/skiff/s.jsonl");
+        let of = |kept: &Kept| {
+            let one = kept.crossing("tern", QUEST)[file.2];
+            (one.asked, one.at)
+        };
         for at in [0, 65_536, 131_072] {
-            asked(file, at, 65_536, 1_000_000);
+            kept.asked(file, (at, at + 65_536, 1_000_000), began);
         }
-        let first = far();
-        assert_eq!(first.asked, 196_608, "as far as its pieces went");
+        assert_eq!(of(&kept), (196_608, began), "as far as its pieces went");
 
-        asked(file, 0, 65_536, 1_000_000);
-        let again = far();
-        assert_eq!(again.asked, 65_536, "its first piece again begins it again");
-        assert!(again.at >= first.at, "and that is when it last moved");
-        asked(file, 65_536, 65_536, 1_000_000);
-        assert_eq!(far().asked, 131_072, "so the next piece reads as further");
+        let later = began + Duration::from_secs(30);
+        kept.asked(file, (0, 65_536, 1_000_000), later);
+        assert_eq!(
+            of(&kept),
+            (65_536, later),
+            "its first piece again begins it again, and that is when it last moved"
+        );
+        let after = later + Duration::from_secs(30);
+        kept.asked(file, (65_536, 131_072, 1_000_000), after);
+        assert_eq!(of(&kept), (131_072, after), "so the next piece is further");
+    }
+
+    // Our round on #1444 (2026-12-07, F19): an end may ask a file from
+    // its start as often as it likes, and each such ask began it again,
+    // so two asks in turn read as movement without end.
+    #[test]
+    fn a_file_begins_again_only_so_often_at_one_length() {
+        let mut kept = Kept::default();
+        let began = Instant::now();
+        let file = ("tern", QUEST, "scratch/handover/skiff/s.jsonl");
+        let of = |kept: &Kept| {
+            let one = kept.crossing("tern", QUEST)[file.2];
+            (one.asked, one.at)
+        };
+        let mut now = began;
+        let mut pieces = |kept: &mut Kept, len: u64| {
+            for at in [0, 65_536] {
+                now += Duration::from_secs(1);
+                kept.asked(file, (at, at + 65_536, len), now);
+            }
+            now
+        };
+        let first = pieces(&mut kept, 1_000_000);
+        // Its first piece twice, with nothing between, is no crossing
+        // again: it ends where the file had got.
+        let mut alone = Kept::default();
+        alone.asked(file, (0, 65_536, 1_000_000), began);
+        alone.asked(file, (0, 65_536, 1_000_000), first);
+        assert_eq!(of(&alone), (65_536, began), "asked twice, it moved once");
+
+        let mut last = first;
+        // A link that dropped asks it from its start, and may drop again.
+        for again in 1..=2 {
+            last = pieces(&mut kept, 1_000_000);
+            assert_eq!(of(&kept), (131_072, last), "begun again, time {again}");
+        }
+        pieces(&mut kept, 1_000_000);
+        assert_eq!(
+            of(&kept),
+            (131_072, last),
+            "asked from its start once more, it moves nothing: a file going nowhere is still"
+        );
+        // Changed here, it is another file's worth to cross.
+        pieces(&mut kept, 1_200_000);
+        let once_more = pieces(&mut kept, 1_200_000);
+        assert_eq!(
+            of(&kept),
+            (131_072, once_more),
+            "and begins again as before"
+        );
     }
 
     fn put(at: &Path, text: &str) {
