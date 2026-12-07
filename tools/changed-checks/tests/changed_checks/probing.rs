@@ -145,6 +145,31 @@ fn a_tree_git_cant_be_asked_of_is_taken_as_moved_and_said() {
 }
 
 #[test]
+fn a_list_of_changes_that_doesnt_read_is_said_with_what_it_costs() {
+    // A list git gave that isn't a list of changes, as a rename is none
+    // it was asked for, evaluated every VM test with no word of why.
+    let stand_in = kept_with_reads("probe-list-unread", "R100\ttests/y.nix\ttests/z.nix\n");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert!(
+        text(&ran.stdout).contains("changed  vm-x"),
+        "a list of changes that doesn't read spared a VM test: {said}"
+    );
+    assert_eq!(
+        said.matches(
+            "changed-checks: what git said changed from 0123456789ab to the working tree \
+             doesn't read, so every VM test is evaluated: R100 is no change it was asked for"
+        )
+        .count(),
+        1,
+        "a list of changes that doesn't read wasn't said once, with why: {said}"
+    );
+}
+
+#[test]
 fn a_probe_git_fails_is_said_once_with_what_it_is_taken_as() {
     // Git's own line names no folder and nothing of what its failure
     // cost, came once for each asker, and a git that never started or

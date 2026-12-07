@@ -256,9 +256,81 @@ fn a_folder_is_asked_of_from_the_commits_root_wherever_git_is_run() {
 }
 
 #[test]
+fn a_folder_is_still_there_by_a_tracked_file_the_disk_has_and_a_failed_ask_is_kept() {
+    let files = |named: &[&str]| named.iter().map(|file| (*file).to_owned()).collect();
+    let asked = std::cell::RefCell::new(Vec::new());
+    let by = |kept: &[&str], gone: Result<&[&str], &str>| {
+        still_there(&|which| {
+            asked.borrow_mut().push(which.join(" "));
+            if which.is_empty() {
+                Ok(files(kept))
+            } else {
+                gone.map(files).map_err(str::to_owned)
+            }
+        })
+    };
+    assert_eq!(
+        (
+            by(&["f/a", "f/b"], Ok(&["f/a"])),
+            by(&["f/a", "f/b"], Ok(&["f/a", "f/b"])),
+            by(&["f/a"], Ok(&[])),
+            by(&["f/a"], Err("git ended with a signal")),
+        ),
+        (
+            Ok(true),
+            Ok(false),
+            Ok(true),
+            Err("git ended with a signal".to_owned())
+        ),
+        "a folder that lost some of its files, all of them, none, and one git couldn't \
+         say what it lost of"
+    );
+    asked.borrow_mut().clear();
+    assert_eq!(
+        by(&[], Err("unasked")),
+        Ok(false),
+        "a folder git tracks nothing in"
+    );
+    assert_eq!(
+        *asked.borrow(),
+        [""],
+        "what the disk lost was asked of a folder git tracks nothing in"
+    );
+}
+
+#[test]
+fn a_folder_whose_name_holds_a_newline_is_said_on_the_one_line() {
+    let said = unasked("the working tree", "a\nchanged-checks: forged", "why");
+    assert!(
+        said.contains(" holds a\\nchanged-checks: forged, so it is taken as")
+            && !said.contains('\n'),
+        "a folder's name began a line of its own: {said}"
+    );
+}
+
+#[test]
+fn a_word_of_gits_that_doesnt_read_is_said_short_and_on_one_line() {
+    assert_eq!(
+        touched("a\nline of its own\0x\0"),
+        Err("a\\nline of its own is no change it was asked for".to_owned()),
+        "a status with a newline in it wasn't kept to the line"
+    );
+    assert_eq!(
+        touched(&format!("{}\0x\0", "R".repeat(40))),
+        Err(format!("{} is no change it was asked for", "R".repeat(20))),
+        "a long word that is no status was said whole"
+    );
+}
+
+/// What `touched` reads of what git `said`, where it reads.
+fn read(said: &str) -> Option<Files> {
+    touched(said).ok()
+}
+
+#[test]
 fn only_what_git_diff_says_of_a_file_is_read_as_its_change() {
     assert_eq!(
-        touched("A\0new.nix\0M\0some/old.nix\0D\0gone.nix\0T\0link\0"),
+        read("A\0new.nix\0M\0some/old.nix\0D\0gone.nix\0T\0link\0"),
         Some(vec![
             ("new.nix".to_owned(), Added),
             ("some/old.nix".to_owned(), Changed),
@@ -267,22 +339,35 @@ fn only_what_git_diff_says_of_a_file_is_read_as_its_change() {
         ]),
         "a change of kind takes away the entry a listing gave"
     );
-    assert_eq!(touched(""), Some(Vec::new()), "no change touches nothing");
-    assert_eq!(touched("R100\0a\0b\0"), None, "a rename went unsaid");
+    assert_eq!(read(""), Some(Vec::new()), "no change touches nothing");
+    assert_eq!(read("R100\0a\0b\0"), None, "a rename went unsaid");
+    assert_eq!(read("U\0both.nix\0"), None, "an unmerged file went unsaid");
+    assert_eq!(read("M\0a\0A\0"), None, "a status with no name went unsaid");
     assert_eq!(
-        touched("U\0both.nix\0"),
-        None,
-        "an unmerged file went unsaid"
-    );
-    assert_eq!(
-        touched("M\0a\0A\0"),
-        None,
-        "a status with no name went unsaid"
-    );
-    assert_eq!(
-        touched("A\tnew.nix\n"),
+        read("A\tnew.nix\n"),
         None,
         "a list whose names end with no NUL, which git may have quoted, was read"
+    );
+    assert_eq!(
+        (read("M\0a"), read("M\0a\0A\0b")),
+        (None, None),
+        "a last name no NUL ends, as a list cut short leaves one, was read as a file"
+    );
+    assert_eq!(read("M\0\0"), None, "a name of nothing was read as a file");
+    assert_eq!(
+        (
+            touched("M\0a").err().as_deref(),
+            touched("M\0a\0A\0").err().as_deref(),
+            touched("M\0\0").err().as_deref(),
+            touched("R100\0a\0b\0").err().as_deref(),
+        ),
+        (
+            Some("its last name is ended by no NUL"),
+            Some("A has no name after it"),
+            Some("M is followed by a name of nothing"),
+            Some("R100 is no change it was asked for"),
+        ),
+        "a list that doesn't read doesn't say what of it didn't"
     );
 }
 
