@@ -19254,6 +19254,55 @@ mod tests {
         );
     }
 
+    // A word that isn't written still says which machines the room
+    // links, and the stubs told on its link are chosen of those: a
+    // room that says it links a machine no longer is told that
+    // machine's sessions again, though its record waits for the keep.
+    #[tokio::test]
+    async fn a_word_that_is_not_written_still_moves_the_stubs_its_link_is_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff.mark_worker("tern", true);
+        let seat = json!({"session": "tern01", "addresses": [], "groups": []});
+        skiff
+            .put_presence("tern01", "tern", &seat)
+            .expect("tern's session kept");
+        let (_skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir.path());
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await;
+        // One measure said twice, as an end says its machine again
+        // when only the machines it links moved.
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let linking = |links: &[&str]| {
+            let mut machine = kestrel.clone();
+            machine.links = links.iter().map(|&one| one.to_owned()).collect();
+            Frame::Machine(Box::new(machine))
+        };
+        let ended =
+            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "tern01");
+        says(&mut far_writing, &[linking(&["tern"])]).await;
+        heard_until(&mut lines, ended).await;
+        let mut changes = skiff.changes().expect("a memory store tells its changes");
+        says(&mut far_writing, &[linking(&[])]).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await;
+        let mut written = 0;
+        while let Ok(change) = changes.changes.try_recv() {
+            written += u32::from(change == Change::Machine("kestrel".to_owned()));
+        }
+        assert_eq!(written, 0, "the word that linked fewer was not written");
+    }
+
     #[tokio::test]
     async fn a_home_end_keeps_only_so_many_of_the_machines_a_room_says_it_links() {
         // Proves the end hearing which machines a room links bounds
@@ -31894,6 +31943,11 @@ mod tests {
         }
         says(&mut far_writing, &frames).await;
         let last = said.last().map(|last| last.measured_at.clone());
+        assert_ne!(
+            last.as_ref(),
+            Some(&first.measured_at),
+            "the last is measured anew, or nothing here waits for it"
+        );
         until(&skiff, |store| {
             kept(store).map(|tern| tern.measured_at) == last
         })
@@ -31973,6 +32027,57 @@ mod tests {
             written, 2,
             "the word that links wren too is written, and the one measured anew"
         );
+    }
+
+    // A record the store refused is no record: the word is put again
+    // as it is said again, though it says no more than it did.
+    #[tokio::test]
+    async fn a_machine_the_store_refused_is_put_again_as_it_is_said_again() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let tern = tern_undeclared();
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Machine(Box::new(tern.clone())),
+            ],
+        )
+        .await;
+        let kept = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|machine| machine.name == "tern")
+        };
+        until(&skiff, |store| kept(store).is_some()).await;
+        let mut anew = tern.clone();
+        anew.measured_at = "2026-12-07T09:00:00Z".to_owned();
+        skiff.fail_machines(true);
+        says(&mut far_writing, &[Frame::Machine(Box::new(anew.clone()))]).await;
+        let refused = tokio::time::timeout(PATIENCE, async {
+            let told = |line: &String| line.starts_with("refused tern from tern");
+            while !crate::lines::said().iter().any(told) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        assert!(refused.await.is_ok(), "the log says the store refused it");
+        assert_eq!(
+            kept(&skiff).map(|tern| tern.measured_at),
+            Some(tern.measured_at),
+            "and the record stands as it was"
+        );
+        skiff.fail_machines(false);
+        says(&mut far_writing, &[Frame::Machine(Box::new(anew.clone()))]).await;
+        until(&skiff, |store| {
+            kept(store).is_some_and(|tern| tern.measured_at == anew.measured_at)
+        })
+        .await;
     }
 
     /// A leaving the node let go of as it made a machine of that name

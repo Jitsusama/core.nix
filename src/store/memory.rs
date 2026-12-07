@@ -71,6 +71,9 @@ struct Held {
     /// How asking for a machine's claim fails, while it does, as a
     /// folder of claims the account can't read does.
     claims_fail: Option<io::ErrorKind>,
+    /// How writing a machine's record fails, while it does, as a
+    /// folder of claims the account can't write does.
+    machines_fail: Option<io::ErrorKind>,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
     /// Whether reading when a claim was last asked for fails, as a mark
@@ -497,6 +500,12 @@ impl Memory {
     /// as `failing` says.
     pub fn fail_removes(&self, failing: bool) {
         self.held().removes_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// Has every write of a machine's record fail, or work again, as
+    /// `failing` says.
+    pub fn fail_machines(&self, failing: bool) {
+        self.held().machines_fail = failing.then_some(io::ErrorKind::PermissionDenied);
     }
 
     /// Has every ask for a machine's claim fail, or work again, as
@@ -1408,6 +1417,9 @@ impl Store for Memory {
 
     fn put_machine(&self, machine: &Machine) -> io::Result<()> {
         let mut held = self.held();
+        if let Some(kind) = held.machines_fail {
+            return Err(kind.into());
+        }
         // As the folders store does, the put tells its change once, the
         // mark and the record both moved, so no watch it wakes reads the
         // one without the other.
