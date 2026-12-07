@@ -21907,7 +21907,14 @@ mod tests {
         // As long as it may be held back has passed, and the link's
         // next look finds nothing changed and holds no ledger.
         super::super::ledger::unwritten_for_here(Duration::ZERO);
-        near.look().expect("skiff looks again");
+        // A look leaves a ledger it finds held to the next, and a
+        // lock let go a moment before may read as held still, while
+        // a child another test starts stands between its fork and
+        // its exec: so it looks until the file holds it.
+        let until = Instant::now() + Duration::from_secs(10);
+        while !in_the_file() && Instant::now() < until {
+            near.look().expect("skiff looks again");
+        }
         assert!(
             in_the_file(),
             "a look with nothing to say writes what tern last said it holds"

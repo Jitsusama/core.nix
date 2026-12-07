@@ -2050,6 +2050,23 @@ mod tests {
         serde_json::from_slice(&fs::read(file).expect("its file")).expect("a ledger")
     }
 
+    /// Has `write` write what is held back until `quest`'s file
+    /// under `dir` names `folders` of its scratch, or ten seconds
+    /// pass. A write that waits on no lock leaves a ledger it finds
+    /// held to the next look, and a lock is its open file's, which a
+    /// child that any test starts shares from its fork to its exec:
+    /// so a lock let go a moment before may read as held still.
+    fn written_soon(dir: &Path, quest: &str, folders: usize, write: impl Fn()) {
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            write();
+            if on_disk(dir, quest).scratch.len() == folders || Instant::now() >= until {
+                return;
+            }
+            std::thread::yield_now();
+        }
+    }
+
     /// Holds `quest`'s ledger, adds `folder` to it and keeps it soon.
     fn kept_soon(ledgers: &Ledgers, quest: &str, folder: &str) {
         let mut held = ledgers.hold(quest).expect("held");
@@ -2165,7 +2182,7 @@ mod tests {
         assert!(came.is_ok(), "the look waited on a ledger another held");
         assert!(unwritten, "which it left for a later look");
         unwritten_for_here(Duration::ZERO);
-        ledgers.write_due();
+        written_soon(dir.path(), quest_id, 1, || ledgers.write_due());
         assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
     }
 
@@ -2183,7 +2200,7 @@ mod tests {
         first.keep().expect("kept, so its file is there");
         drop(first);
         kept_soon(&ledgers, quest_id, "one");
-        ledgers.write_as_a_link_ends();
+        written_soon(dir.path(), quest_id, 1, || ledgers.write_as_a_link_ends());
         assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
     }
 
