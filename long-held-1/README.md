@@ -10,6 +10,9 @@ than the 10,000 lines the screen keeps before a key is pressed. Told
 to by a file, it goes on with more lines three times: twelve, eight
 and six.
 
+The same run from the branch's later heads `547f5d3ed0ed` and
+`dceb10f25d16` gave the same five pictures byte for byte.
+
 The keys are those of `holds-1`, and so is what each picture should
 show. Before this change the second picture would have shown the
 twelve new lines, with line 10169 on the top row and all he was
@@ -36,5 +39,6 @@ closes the window.
 - A selection, or a search being typed, on the newest screen of so
   long a talk while the cell goes on. Tests only.
 - A cell that clears its talk and draws more than 10,000 lines of it
-  again: he's left at its newest, the block on the row it was on, and
-  held from there. Tests only.
+  again: he's left at its newest, the block on the row it was on,
+  for three seconds, and held from his next key after them. Tests
+  only.
