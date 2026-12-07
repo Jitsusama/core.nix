@@ -2713,6 +2713,28 @@ Three seams shape a link:
   and one whose name no link has said since the node started reads as
   it last did. Either way its next link's word of it stands. A machine
   gone is said over one stopped.
+  A machine's record outlives the node, and its way in may be taken
+  out while no node runs to say it left, so it would read out of
+  reach on every run after. A node a minute into its run, by when it
+  has read the ways files it can read, leaves such a machine out of
+  the realm's machines, in health, the machines and placement alike:
+  one a way in once kept the name of, that no way the node keeps now
+  names, that no link has reached since the node began, that its
+  book holds no make of and names no room, and that no session is
+  kept on. The log says so once, and once more should it be listed
+  again. Its record and the name its way kept stay as they lay, so a
+  line put back, or a link let in, lists it at the next read. A way
+  names the machines whose names it kept and the one that said its
+  name over it this run. None is left out while a file's line, or a
+  way that keeps names, has yet to reach a machine; while a ways
+  file the node was given can't be read, which names nothing without
+  its lines being taken out; or while the names a way keeps can't be
+  read. Nor is one its book may have lost a make of. One no way in
+  ever kept the name of, as a machine `--ssh` alone ever reached or
+  one that dialled in, is never left out so. One a provider's way
+  once named that only the node's own `--ssh` reaches now is left
+  out until a link reaches it, since that way keeps no name to tell
+  its machine by.
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
