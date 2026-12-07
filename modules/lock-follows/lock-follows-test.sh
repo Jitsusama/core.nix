@@ -236,6 +236,13 @@ needs)
   mkdir -p $here/net-state
   jq -c --arg head "\$head" '{asked: "gate", head: \$head} + .' $here/needs-names \
     >>$here/net-state/needs.jsonl
+  # While its flag stands, another head's line follows its own, and
+  # after that a line a crash cut short.
+  if [ -e $here/needs-cut-short ]; then
+    echo '{"asked": "gate", "head": "another", "tests": ["vm-of-another-head"], "subtests": []}' \
+      >>$here/net-state/needs.jsonl
+    echo '{"asked": "gate", "head": "cut sho' >>$here/net-state/needs.jsonl
+  fi
   ;;
 *)
   echo "merge-net stand-in: asked \$*" >&2
@@ -1204,13 +1211,13 @@ if [ "$count" != "14 5" ] || [ "$gates" != 4 ] ||
   fail "merge, needs names nothing: it didn't wait on #14, saying no line names its tests: $count $gates $line"
 fi
 
-# Needs names one VM test to run whole first, a line that isn't JSON
-# stands in what needs kept, and ready refuses for what no gate cures:
+# Needs names one VM test to run whole first, another head's line and
+# one that isn't JSON end what needs kept from here on, and ready refuses
+# for what no gate cures:
 # its gate, passed already, isn't run again, the VM test is, and
 # nothing is merged.
 echo '{"tests": ["vm-desktop-moves-keep-their-window"], "subtests": []}' >"$here/needs-names"
-echo '{"asked": "gate", "head": "cut sho' >>"$here/net-state/needs.jsonl"
-touch "$here/ready-refuses"
+touch "$here/needs-cut-short" "$here/ready-refuses"
 : >"$here/net-said"
 
 # How many times the VM tests needs named were run at HEAD, each as the
