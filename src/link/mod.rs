@@ -4796,37 +4796,35 @@ impl<S: Store> End<S> {
     /// id or it speaks as a receptor, which only its own machine's node
     /// does, and says whether this kept it: a line held already, as one
     /// that came first by another way, is no line this frame kept. One
-    /// under this machine's node's own name is kept and wakes nobody:
-    /// only that node says such a line, so it is the node's to refuse
-    /// as it reads it, and no seat's to be woken for before then.
+    /// under this machine's node's own name is refused as a receptor's
+    /// is, unless this machine holds its id already: only that node
+    /// says such a line, and it says it here, so one new to this
+    /// machine is none it said, and kept it would lie where a seat
+    /// reads at its next turn. One held already wakes nobody.
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
         self.has.insert(id.to_owned());
         // Noted before it is kept, so the node, which looks a minute
         // after it keeps a line, finds where it came from.
         self.store.note_far_has(&self.other, id, false);
         self.fared(id, Fare::There);
-        let as_receptor = body
-            .get("from")
-            .and_then(Value::as_str)
-            .is_some_and(stimuli::speaks_as_receptor);
-        let refused = if as_receptor {
+        let from = body.get("from").and_then(Value::as_str);
+        let as_this_node = from.is_some_and(|from| stimuli::speaks_as_node(from, &self.here));
+        let refused = if from.is_some_and(stimuli::speaks_as_receptor) {
             "only its own machine's node speaks as a receptor"
-        } else if body.get("id").and_then(Value::as_str) == Some(id) {
+        } else if body.get("id").and_then(Value::as_str) != Some(id) {
+            "its body names another id"
+        } else if as_this_node && self.store.message(id).is_none() {
+            "only this machine's node speaks under its name, and this machine holds no such line"
+        } else {
             let kept = self.store.put_message(id, body);
             // A message carried again, as after a link drops, woke its
             // sessions when it first came.
             let new = matches!(kept, Ok(true));
-            let as_this_node = body
-                .get("from")
-                .and_then(Value::as_str)
-                .is_some_and(|from| stimuli::speaks_as_node(from, &self.here));
-            if new && !as_this_node {
+            if new {
                 self.wake_parked(id, body).await;
             }
             self.kept(id, kept.map(drop));
             return new;
-        } else {
-            "its body names another id"
         };
         self.kept(id, Err(io::Error::new(io::ErrorKind::InvalidData, refused)));
         false
@@ -28754,8 +28752,8 @@ mod tests {
 
     // A line under the name of the node a link reaches is one only
     // that node says, so one carried in from another machine is none
-    // it said. The node refuses it as it reads it; a link that woke a
-    // parked session for it first gave a forged question a turn.
+    // it said. A link that woke a parked session for it gave a forged
+    // question a turn, and one that kept it left it for the next.
     #[tokio::test]
     async fn a_message_carried_in_under_this_nodes_name_wakes_no_parked_session() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -28811,8 +28809,8 @@ mod tests {
         // is kept, each line before it has woken whom it would.
         until(&skiff, |store| store.message(&after).is_some()).await;
         assert!(
-            skiff.message(&plain).is_some() && skiff.message(&spelled).is_some(),
-            "each is kept, as any line carried in is, for the node to judge"
+            skiff.message(&plain).is_none() && skiff.message(&spelled).is_none(),
+            "neither is kept: this machine held no such line of its node's"
         );
         assert!(
             !wakes.join("s1.wake").exists(),

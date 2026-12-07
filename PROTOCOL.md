@@ -14804,9 +14804,11 @@ node's name starts no cell's turn on this machine through the node.
 A link asks the node nothing of a line: it carries what the messages
 folder holds, a line under this node's name among them, and the node
 at the other end takes it, as it holds only its own machine's name
-so. A link handed a line under the name of the node it reaches keeps
-it, as it keeps any, and wakes no parked seat for it: that node
-refuses the line as it reads it, as one it never said. One kind is
+so. A link handed a line under the name of the node it reaches
+refuses it, as it refuses a receptor's, unless its machine holds a
+line of that id already, as it does one its node said that a far end
+carries back: so no link lays in the messages folder, where a seat
+reads at its next turn, a line under its own node's name. One kind is
 taken unsaid, since a link and a share tell a sender of a refusal so by
 paths of their own: a finding that answers nothing, replaces nothing,
 ends no hold, crosses no realm and invites nobody, which wakes no
