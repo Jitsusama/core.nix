@@ -510,6 +510,7 @@ remade() {
   local meant=$1 old=$2 new=$3 words=$4 why=$5 said code=0
   said=$(bash "${gate}" --remade "${old}" "${new}" 2>&1) || code=$?
   said_last=${said}
+  ended_last=${code}
   local did=merges
   ((code == 0)) || did=refuses
   if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
@@ -517,8 +518,16 @@ remade() {
     failed=1
   fi
 }
-# What the gate said when last asked so.
+# What the gate said when last asked so, and how it ended.
 said_last=""
+ended_last=""
+# Whether the gate, last asked so, ended `$1`, as `$2` says it should.
+ended() {
+  if [[ ${ended_last} != "$1" ]]; then
+    echo "FAIL $2: it ended ${ended_last}, saying: ${said_last}" >&2
+    failed=1
+  fi
+}
 was=$(git rev-parse HEAD)
 carried=$(adds "${was}" carried)
 beside=$(adds "${was}" beside)
@@ -551,6 +560,7 @@ remade merges "${old}" "${new}" "No Mac built it" \
   "a Mac's build of the tip it was is no Mac's build of the tip made again"
 remade refuses "${old}" "${old}" "doesn't hold main as it is now" \
   "a tip named as itself made again still has to hold main"
+ended 1 "a tip that doesn't hold main ends as any refusal does, no build at it being asked for"
 # The pass carries only while it is fresh, as the keeper's record is dated.
 touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${old}"
 remade refuses "${old}" "${new}" "more than the fifteen minutes a pass carries for" \
@@ -708,6 +718,7 @@ listed_again=$(laid "${onward}" "${listing}")
 remade refuses "${listed_at}" "${listed_again}" \
   "with main's own reader: fix the code the line names rather than listing it" \
   "a tip made again raising a count under main's own reader is refused outright"
+ended 1 "and ends as a refusal no build would change"
 if [[ ${said_last} == *"build the checks"* ]]; then
   echo "FAIL and isn't sent to build checks that would only be refused" \
     "the same: ${said_last}" >&2
