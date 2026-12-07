@@ -635,6 +635,51 @@ mod tests {
         );
     }
 
+    // A view is another machine's words and a document's, so none of
+    // it steers a terminal, and whose copy it is comes first.
+    #[test]
+    fn an_open_view_is_drawn_by_document_with_each_item_and_who_works_on_it() {
+        let record = json!({"id": "QEST-A", "title": "Dives", "status": "active"});
+        let view = json!({
+            "summary": "Dive\u{1b} deep.",
+            "documents": [
+                {"name": "README.md", "stage": null, "kept": null, "dropped": 2, "items": [
+                    {"line": 12, "heading": "Steps", "text": "- [ ] dive", "cut": true},
+                    {"line": 14, "heading": null, "text": "- [ ] rise", "cut": false},
+                ]},
+                {"name": "plans/a.md", "stage": "build", "kept": "Token", "dropped": 0,
+                 "items": []},
+            ],
+            "holders": [{"address": "7WRKR1", "machine": "tern", "state": "busy",
+                         "since": "2026-12-07T00:59:00Z", "last_turn": null}],
+            "home": false, "more": true,
+        });
+        let answer = json!({"record": record, "document": {"Open": view}, "from": "kestrel"});
+        assert_eq!(
+            shown(&answer, Some("open")).expect("a view drawn"),
+            "read from kestrel\nQEST-A  Dives\nstatus active\nsummary: Dive\\u{1b} deep.\n\
+             README.md\n     12  Steps: - [ ] dive (cut)\n     14  - [ ] rise\n  and 2 more \
+             unticked that aren't said\nplans/a.md  (build)\n  kept: it holds something shaped \
+             like a token\nworked on by\n  7WRKR1 on tern, busy  since 2026-12-07T00:59:00Z\n\
+             more stands open than one answer says\n"
+        );
+        let home = json!({"record": record, "document": {"Open": {"home": true}}});
+        assert_eq!(
+            shown(&home, Some("open")).expect("a view drawn"),
+            "QEST-A  Dives\nstatus active\nit keeps its documents home, so none of them is \
+             said\n"
+        );
+        let long = json!({"record": record, "document": {"Kept": "Long"}, "from": "tern"});
+        assert_eq!(
+            shown(&long, Some("open")).expect_err("no view"),
+            "QEST-A's open view as read from tern is longer than an answer may be"
+        );
+        assert_eq!(
+            shown(&json!({"record": record}), Some("open")).expect_err("no view"),
+            "the node answered QEST-A and nothing of its open view"
+        );
+    }
+
     // PROTOCOL.md, The Worker Socket: "A reader waits on such an ask
     // longer than on one its own node answers: past the ten seconds
     // and the ninety the node waits." The command gave every read
