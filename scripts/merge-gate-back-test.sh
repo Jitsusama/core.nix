@@ -562,7 +562,7 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "a git that fails reading what a commit brought is no yes and no refusal"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" rev-list ${both}..${alone} "* ]]; then
+if [[ " \$* " == *" rev-list "*"${both}..${alone} "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
@@ -637,9 +637,9 @@ echo "a slip" >> src/share/ledger.rs
 git add src/share/ledger.rs
 slip=$(commit "a slip")
 git revert --no-edit "${slip}" > /dev/null
+commit "This reverts commit 0123456789012345678901234567890123456789." > /dev/null
 echo "and what was meant" >> src/share/exchange.rs
 git add src/share/exchange.rs
-commit "This reverts commit 0123456789012345678901234567890123456789." > /dev/null
 wobble=$(commit "what was meant")
 wobbled=$(lands "${plinthed}" "${wobble}")
 steady=$(taken_back "${wobbled}" "${wobbled}")
@@ -706,6 +706,11 @@ git checkout -q -B back "${braced}"
 git revert --no-commit "${cased}^..${snag}" > /dev/null
 git commit -q --no-edit
 unsnag=$(git rev-parse HEAD)
+words=$(git log -1 --format=%B "${unsnag}")
+if [[ ${words} != *"This reverts commit ${cased}"* || ${words} == *"${snag}"* ]]; then
+  echo "FAIL the taking back of the case below names the oldest of its commits alone" >&2
+  failed=1
+fi
 tests_kept "${unsnag}"
 unsnagged=$(lands "${braced}" "${unsnag}")
 resnag=$(taken_back "${unsnagged}" "${unsnagged}")
@@ -719,6 +724,11 @@ expect refuses "${resnag_tip}" \
 git checkout -q -B back "${both}"
 git -c revert.reference=true revert --no-edit -m 1 "${cracked}" > /dev/null
 brief=$(git rev-parse HEAD)
+words=$(git log -1 --format=%B "${brief}")
+if [[ ${words} != *"This reverts commit ${cracked:0:7}"* || ${words} == *"${cracked}"* ]]; then
+  echo "FAIL the taking back of the case below names its commit by a short sha" >&2
+  failed=1
+fi
 tests_kept "${brief}"
 briefed=$(lands "${both}" "${brief}")
 rebrief=$(taken_back "${briefed}" "${briefed}")
@@ -785,6 +795,23 @@ EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${level_tip}" \
   "git couldn't say whether ${hush:0:12}, which ${asided:0:12}" \
   "a git that fails saying whether what was taken back changed the folder is no yes"
+# Made as one commit, though, that head counts: the gate can't tell
+# a change there beside other code's taking back from a taking back
+# of the folder's own, so the way back from it pays the tests.
+git checkout -q -B head "${plinthed}"
+git revert --no-commit "${hush}" > /dev/null
+echo "and more" >> src/share/ledger.rs
+git add src/share/ledger.rs
+git commit -q --no-edit
+meld=$(git rev-parse HEAD)
+tests_kept "${meld}"
+melded=$(lands "${plinthed}" "${meld}")
+unmeld=$(taken_back "${melded}" "${melded}")
+unmeld_tip=$(laid "${melded}" "${unmeld}")
+pass "${unmeld_tip}"
+expect refuses "${unmeld_tip}" \
+  "${unmeld:0:12} says it takes back ${melded:0:12}, ${other} ${plinthed:0:12}" \
+  "other code taken back and the folder changed in one commit count as a going back"
 # A taking back of the very change that brought main to the folder,
 # another change there beside it, is a going back from it.
 git checkout -q -B head "${plinthed}"
