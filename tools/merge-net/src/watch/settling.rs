@@ -599,11 +599,17 @@ impl<'a> Settler<'a> {
         let Some(hold) = self.state.hold_of(test) else {
             return;
         };
+        // Each such line points its reader at a run to come, a round's
+        // or the job's in hand, so that run's end is said whatever was
+        // said of the test's run before. Until 7 December only the line
+        // for a job in hand forgot, and a round's run that ended as the
+        // one before did ended with no word.
         let unasked_until = |why: &str, then: &str| {
             self.state.say(&format!(
                 "the hold on {test} isn't asked of again now, though what was owed to it is \
                  given up, as {why}; {then}"
             ));
+            self.forget(test);
         };
         let unasked = |why: &str| unasked_until(why, ROUND_HANDS);
         // Main's head as it was last fetched. This runs inside the
@@ -628,9 +634,6 @@ impl<'a> Settler<'a> {
             return unasked("its hold names no head its test failed at");
         };
         if self.holds(test) {
-            // The line points at that job, so its end is said whatever
-            // was said of the test's run before.
-            self.forget(test);
             return unasked("a job for the test is in hand already");
         }
         self.announce(
@@ -1016,17 +1019,24 @@ impl<'a> Settler<'a> {
         self.let_go(test, || Ok(()))
     }
 
-    /// Keep that `test`, held, failed at `newest`, and let its job go.
-    /// The failure is written to the hold, or owed where the write is
-    /// taken or the net leaves, as a round's is (`failed_while_held`).
-    /// Until 7 December the run waited for the write, half an hour or
-    /// more behind a settle, with its failure kept nowhere but its job:
-    /// a round's pass at an older head could take the write first and
-    /// clear the hold, and a net that left meanwhile owed nothing. One
+    /// Keep that `test`, held, failed at `newest`, and let its job go
+    /// with the hold's next write. The failure is written to the hold,
+    /// or owed at once where the write is taken or the net leaves, as a
+    /// round's is (`failed_while_held`). Until 7 December the run
+    /// waited for the write, half an hour or more behind a settle, with
+    /// its failure kept nowhere but its job: a round's pass at an older
+    /// head could take the write first and clear the hold, and a net
+    /// that left meanwhile owed nothing.
+    ///
+    /// The job still waits for the write, which writes what is owed
+    /// first (`let_go`). Let go the moment its failure was owed, it no
+    /// longer stood in the way of the next head's run: each head of
+    /// main that built the test otherwise ran it again while the settle
+    /// wrote, two VM runs a head, to hear what the one before said. One
     /// whose write fails keeps its job, to be taken up again.
     fn failed_at_newest(&self, test: &str, newest: &str) -> Result<(), String> {
         failed_while_held(self.state, self, test, newest)?;
-        self.state.settled(test)
+        self.let_go(test, || Ok(()))
     }
 
     /// Clear the hold on `test`, whose run at `newest` passed, as the

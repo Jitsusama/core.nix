@@ -1556,9 +1556,7 @@ pub fn round_beside(
             // heard, and the holds the round began with missed it.
             Outcome::Failed => {
                 failed = true;
-                if state.hold_of(test).is_some() {
-                    failed_while_held(state, settler, test, &head)?;
-                }
+                failed_while_held(state, settler, test, &head)?;
             }
             Outcome::Unsent => unfinished = true,
             // A test that stalls twice at the head is held like one that
@@ -1687,9 +1685,7 @@ pub fn quick_beside(
             // ends the look, and the hold is read as it stands now,
             // since a settle can make one after its check was heard.
             Outcome::Failed => {
-                if state.hold_of(check).is_some() {
-                    failed_while_held(state, settler, check, &head)?;
-                }
+                failed_while_held(state, settler, check, &head)?;
                 continue;
             }
             _ => continue,
@@ -1796,9 +1792,6 @@ impl<'a, 's, F: Fn(&str) -> bool> Breaking<'a, 's, F> {
     /// counts. The round meets the failure again as it ends, and is the
     /// one a failed write ends; here it is said.
     fn keep_while_held(&self, test: &str) {
-        if self.state.hold_of(test).is_none() {
-            return;
-        }
         if let Err(why) = failed_while_held(self.state, self.settler, test, self.head) {
             self.state.say(&format!(
                 "that {test} failed again at {} couldn't be written to its hold: {why}",
@@ -2095,25 +2088,31 @@ fn clear_what_mended(
     Ok(state.holds())
 }
 
-/// Write down that `test`, held, failed again at a round's `head`. The
-/// round waits on no settle's write for this, half an hour or more at
-/// most heads a hold stands at. It guards every clear of the hold, so
-/// where the write is taken it is owed, which is said the once, and
-/// whatever writes the hold next writes it first.
+/// Write down that `test` failed again at a round's `head`, where a
+/// hold stands on it. The round waits on no settle's write for this,
+/// half an hour or more at most heads a hold stands at. It guards
+/// every clear of the hold, so where the write is taken it is owed,
+/// which is said the once, and whatever writes the hold next writes it
+/// first.
+///
+/// The hold is read here, as it stands now, and not by what calls
+/// this: a run at main's newest head read its hold as it began, and one
+/// a round cleared while the run went was owed a failure all the same,
+/// said as kept and then dropped with a second line by the next write.
 fn failed_while_held(
     state: &State,
     settler: &Settler,
     test: &str,
     head: &str,
 ) -> Result<(), String> {
+    let Some(hold) = state.hold_of(test) else {
+        return Ok(());
+    };
     // The hold says already that its test last failed here: heard
     // before, as the test ended or in its run before the rest, and
     // written then, or the hold was made at this head. Nothing is owed
     // for it.
-    if state
-        .hold_of(test)
-        .is_some_and(|hold| last_failed(&hold) == Some(head))
-    {
+    if last_failed(&hold) == Some(head) {
         return Ok(());
     }
     let wrote = settler.write_unless_busy(|| settler.failed_again(test, head));
@@ -8088,28 +8087,91 @@ mod tests {
         let (state, world) = held_since_m("forward-fails-busy");
         let world = world.exits("k", "vm-a", &[1, 1]);
         let settler = Settler::new(&world, &state);
-        while_a_settle_writes(&settler, || handed(&settler, "m", "k"));
+        let fails_at = || state.hold().map(|hold| hold["fails_at"].clone());
+        // What stands once the failure is owed, as the settle writes
+        // still: only then does it let the write go.
+        let owing = std::sync::OnceLock::new();
+        let seen = || {
+            let owes = owed(&state);
+            if owes.is_empty() {
+                return false;
+            }
+            let _ = owing.set((owes, fails_at(), state.keeps_settling("vm-a")));
+            true
+        };
+        while_a_settle_writes_until(&settler, &seen, || handed(&settler, "m", "k"));
+        assert_eq!(
+            owing.get(),
+            Some(&(
+                vec![("vm-a".to_owned(), "k".to_owned())],
+                Some(Value::Null),
+                true
+            )),
+            "a run at main's newest head waited on a settle's write to keep its failure, or \
+             let its job go before that write: {}",
+            said(&state)
+        );
+        // The job's own write, once the settle's is done, writes what
+        // was owed and lets the job go.
+        assert_eq!(
+            (fails_at(), state.keeps_settling("vm-a"), owed(&state)),
+            (Some(json!("k")), false, Vec::new()),
+            "a failure owed by a run at main's newest head wasn't written by the run's own \
+             write, or its job was kept past it: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_held_tests_failure_heard_as_the_net_leaves_is_owed() {
+        // A net told to leave takes the write to end with, and what
+        // hears a held test fail meanwhile finds it taken as a settle's
+        // is: the failure is kept for the build after this one.
+        let (state, world) = held_since_m("leaving-owes");
+        let settler = Settler::new(&world, &state);
+        settler
+            .leave(|| failed_while_held(&state, &settler, "vm-a", "k"))
+            .unwrap();
         assert_eq!(
             (
                 owed(&state),
-                state.hold().map(|hold| hold["fails_at"].clone()),
-                state.keeps_settling("vm-a")
+                state.hold().map(|hold| hold["fails_at"].clone())
             ),
-            (
-                vec![("vm-a".to_owned(), "k".to_owned())],
-                Some(Value::Null),
-                false
-            ),
-            "a run at main's newest head waited on a settle's write to keep its failure, or \
-             kept its job once the failure was owed: {}",
+            (vec![("vm-a".to_owned(), "k".to_owned())], Some(Value::Null)),
+            "a held test's failure heard as the net left wasn't owed: {}",
             said(&state)
         );
-        // The net started next writes what this one owed.
-        Settler::new(&world, &state).write(|| ());
+    }
+
+    #[test]
+    fn a_hold_left_unasked_for_naming_no_head_has_its_next_runs_end_said() {
+        // Each line that leaves a hold unasked sends its reader to a
+        // run to come, and only the one for a job in hand forgot what
+        // was last said of the test: a round's run that then ended as
+        // the one before did ended with no word.
+        let state = state("forward-unasked-no-mark");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s" });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m h k"),
+            newest_builds_as: Some("h".into()),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        handed(&settler, "h", "k");
+        settler.owe_since("vm-a", "n", 5);
+        handed(&settler, "h", "k");
+        let log = said(&state);
         assert_eq!(
-            state.hold().map(|hold| hold["fails_at"].clone()),
-            Some(json!("k")),
-            "a failure owed by a run at main's newest head wasn't written by the next write"
+            (
+                log.matches("its hold names no head its test failed at")
+                    .count(),
+                log.matches("vm-a's run at k is let go unrun, as k builds it as h does")
+                    .count()
+            ),
+            (1, 2),
+            "a hold left unasked for naming no head didn't have its next run's end said: {log}"
         );
     }
 
