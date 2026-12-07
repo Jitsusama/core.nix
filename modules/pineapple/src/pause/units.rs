@@ -63,7 +63,12 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 ///
 /// # Errors
 ///
-/// Why systemd couldn't list them.
+/// Why systemd couldn't list them. They are listed in two asks: the
+/// names of every running service and scope, agents' or not, and then
+/// one show of them all for their slices. A show that got no answer
+/// after a list that did is worded as the show's, since a systemd too
+/// slow to show them all isn't one that would answer nothing, and a
+/// caller holding a few names again is asking far less of it.
 pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, String> {
     let listed = user(
         &[
@@ -82,7 +87,15 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Strin
     if units.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(show(plan, runs, &units)?
+    let shown = show(plan, runs, &units).map_err(|why| {
+        if unanswered(&why) {
+            let running = units.len();
+            format!("systemd named {running} running units, and showing them all got {why}")
+        } else {
+            why
+        }
+    })?;
+    Ok(shown
         .into_iter()
         .filter(|unit| {
             [JOBS, TIMED, SHARED].contains(&unit.slice.as_str()) || unit.slice.starts_with(WORK)

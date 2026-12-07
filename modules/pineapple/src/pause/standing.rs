@@ -48,7 +48,9 @@ pub(super) struct Held {
 /// work or the timers, those the record names are held again too, and
 /// any started since run on; but where it gave the list no answer they
 /// aren't, since it would answer a hold no sooner, and each wait holds
-/// up the look and a resume waiting on the stop's folder. Each of
+/// up the look and a resume waiting on the stop's folder. A systemd
+/// that named what runs and gave the show of it all no answer did
+/// answer, so the work the record names is frozen again. Each of
 /// those, and each timer systemd couldn't stop or unit it couldn't
 /// freeze, is answered as what couldn't be held and not as paused, each
 /// way of failing as a thing of its own, so that the journal rations

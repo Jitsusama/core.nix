@@ -354,6 +354,46 @@ fn systemd_that_gives_no_answer_is_asked_to_hold_nothing_it_didnt_list() {
 }
 
 #[test]
+fn a_show_of_all_that_runs_given_no_answer_still_has_the_records_work_frozen_again() {
+    let state = scratch("show-unanswering");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    // The jobs sorter thaws one the stop froze, and work starts beside
+    // it, under a load that has a show of every running unit run out.
+    here.unit("work-1-2.scope")
+        .expect("frozen at the stop")
+        .frozen = false;
+    here.units.push(running("work-9-9.scope", "jobs.slice"));
+    here.refusal = Some("no answer in 6 s");
+    here.refusing = Some("--user show");
+    here.asked.clear();
+    let look = tended(&plan(), &state, 2, &mut here);
+    let frozen = |unit: &str, here: &mut Machine| here.unit(unit).is_some_and(|unit| unit.frozen);
+    assert_eq!(
+        (
+            whys(&look),
+            asked_with(&here, "systemctl --user freeze"),
+            frozen("work-1-2.scope", &mut here),
+            frozen("work-9-9.scope", &mut here),
+        ),
+        (
+            vec![
+                "couldn't list agents' work: systemd named 14 running units, and showing \
+                 them all got no answer in 6 s, so any started since the stop runs on; it \
+                 is listed again at each look"
+            ],
+            vec![format!("systemctl --user freeze -- {FROZEN}")],
+            true,
+            false,
+        ),
+        "a systemd that named what runs and gave the show of it all no answer is still \
+         asked to freeze what the record names, a far smaller ask, and Joel is told \
+         only that work started since runs on"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn systemd_that_refuses_every_ask_has_each_told_and_nothing_said_paused() {
     let state = scratch("systemd-refusing");
     let mut here = machine();
