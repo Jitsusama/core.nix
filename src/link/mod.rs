@@ -42626,6 +42626,46 @@ mod tests {
         assert!(marked, "and its handover is marked as taken from tern");
     }
 
+    // The taking back is told a room only where all else would have
+    // let its seat arrive: one its maker gave nothing, or whose quest
+    // skiff only reaches, hears that no carry was told and no more,
+    // since the rest is what this machine keeps. And a time that
+    // can't be read refuses a seat's own as it does a told carry.
+    #[tokio::test]
+    async fn a_taking_back_is_told_a_room_only_where_all_else_let_its_seat_arrive() {
+        let made = || MadeBy::Kept("kestrel");
+        let keyed = (Proof::Key, false);
+        let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
+        let back = Seats {
+            took: Took::Back,
+            ..Seats::GIVEN
+        };
+        let ungiven = Seats { given: &[], ..back };
+        let reaches = Seats {
+            own: Own::Reaches,
+            ..back
+        };
+        for kept in [ungiven, reaches] {
+            let (answers, handed, marked) =
+                arrivals_asked_seated(made(), true, &[], keyed, (asked(), kept)).await;
+            assert_eq!(answers, vec![nothing_started(UNTOLD)], "{kept:?}");
+            assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+        }
+        let unread = Seats {
+            took: Took::Unread,
+            ..Seats::GIVEN
+        };
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &[], keyed, (asked(), unread)).await;
+        let why = "nothing started: skiff starts no arrival for tern: when skiff last took \
+                   QEST-20261124-SKIFF1 back from tern can't be read: ";
+        assert!(
+            matches!(answers.as_slice(), [Err(said)] if said.starts_with(why)),
+            "a time that can't be read starts no seat's own: {answers:?}"
+        );
+        assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+    }
+
     // A council on this change, 6 December 2026: the mark's own
     // failure was never reached on the word that lets a seat's own.
     #[tokio::test]
