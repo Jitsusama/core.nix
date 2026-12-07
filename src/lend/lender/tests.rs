@@ -621,20 +621,20 @@ async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
     );
 }
 
-// A link's word of its far end's name is all a lender has where no key
-// the link came in by proved it and no make of its own booked it, and any
-// machine that link lets in may say any name. So the lend that names
-// one machine whole is no such machine's, and no prefix stands in for
-// it: the prefix's lend may hold more than the lend written for one.
+// A link's word of its far end's name is all a lender has where no
+// make of its own booked it, and any machine that link lets in may
+// say any name. So the lend that names one machine whole is no such
+// machine's, and no prefix stands in for it: the prefix's lend holds
+// more here than the lend written for one.
 #[tokio::test]
 async fn a_name_only_said_is_lent_and_handed_nothing_by_the_lend_that_names_it_whole() {
     let mut lending = lending_to(&json!([
-        {"name": "agents-b1", "budget": "models", "requests_a_day": 3, "hands": "models"},
+        {"name": "agents-b1", "budget": "models", "requests_a_day": 1, "hands": "models"},
         {"prefix": "agents-", "budget": "models", "requests_a_day": 3, "hands": "models"},
     ]));
     let why = "this machine lends nothing to agents-b1 by the lend that names it whole, as its \
-               link only said that name: no key the link came in by proved it, and no make of \
-               this machine's booked it";
+               link only said that name: no make of this machine's booked it for the way its \
+               link came by";
     let mut answers = answer_named(&lending.lender, ("agents-b1", false), lend("/v1/messages"));
     assert_eq!(
         refusal_and_why(&mut answers).await,
@@ -664,10 +664,23 @@ async fn a_name_only_said_is_lent_and_handed_nothing_by_the_lend_that_names_it_w
     );
     let _answers = answer_named(&lending.lender, ("agents-b1", true), lend("/v1/messages"));
     lending.relay.asked().await;
+    let handed = lending
+        .lender
+        .looks_at_named("agents-b1", true)
+        .handing()
+        .await;
+    let Ok(Handed::Budget(hands)) = handed else {
+        panic!("the machine named whole, its name booked, is handed its budget: {handed:?}");
+    };
     assert_eq!(
-        lending.lender.looks_at_named("agents-b1", true).hand(),
-        Ok(Hand::Budget),
-        "and the machine named whole, its name proved, is lent and handed by its own lend"
+        hands.lend["vms"][0]["requests_a_day"], 1,
+        "by the lend that names it, with that lend's day, and not the prefix's"
+    );
+    let mut second = answer_named(&lending.lender, ("agents-b1", true), lend("/v1/messages"));
+    assert_eq!(
+        refusal_and_why(&mut second).await.0,
+        429,
+        "and it is lent by that lend too: its one request a day is made"
     );
 }
 
