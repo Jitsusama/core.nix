@@ -15,7 +15,7 @@ mod steps;
 mod surveying;
 
 use crate::band::{Band, Space};
-use crate::config::{Config, Source};
+use crate::config::{Config, GARBAGE, Source};
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::Walked;
 use crate::finished::{Answers, Predicate};
@@ -92,9 +92,6 @@ struct Rest {
 
 /// How far back writes are weighed when choosing what to freeze.
 const WRITING_WINDOW: f64 = 60.0;
-
-/// What the garbage's commands and candidates are named for.
-const GARBAGE: &str = "garbage";
 
 type DedupeOut = (f64, Arc<AtomicBool>, Receiver<Result<Option<u64>, String>>);
 

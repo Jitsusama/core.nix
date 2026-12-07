@@ -89,7 +89,8 @@ const INSET: usize = 2;
 
 /// One guard's status in words, as blocks: its name and when it was
 /// heard from; what it says; each disk and its last pass, as facts; what
-/// it cleared lately, by when; and what holds the most. Every block sits
+/// it cleared lately, by when; each cleanup command it won't run, and
+/// why; and what holds the most. Every block sits
 /// two cells in, is set at the reading measure into a terminal, and
 /// wraps under itself, so nothing folds at the terminal's edge; into a
 /// pipe each line stays whole.
@@ -152,6 +153,17 @@ pub(super) fn said_status(
         .collect();
     if !cleared.is_empty() {
         blocks.push(set(&cleared));
+    }
+    let unrun: Vec<(String, String)> = status["unrun"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, why)| (name.clone(), why.as_str().unwrap_or("?").to_owned()))
+        .collect();
+    if !unrun.is_empty() {
+        let mut block = vec![format!("{}{}", " ".repeat(INSET), pen.label("won't run"))];
+        block.extend(set(&unrun));
+        blocks.push(block);
     }
     let holders: Vec<&str> = status["holders"]
         .as_array()
