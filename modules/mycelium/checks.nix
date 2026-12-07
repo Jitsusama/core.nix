@@ -6233,17 +6233,24 @@ onLinux {
   # comment read again at main's lock then, since it may have changed on
   # its way. That move, or a lock taken from a letBeAt, waits until each
   # lock main's could come to hold reaches the act. One road needs no
-  # coming: an act named in the very change that moves the lock to the
-  # one that first brings it, as a lock cut by hand is. Its name and its
-  # lock land as one merge and a revert of that merge takes both back, so
-  # no lock main's could come to hold meets the name without the act; a
-  # lock-follows lock can't take that road, as it changes the lock alone.
-  # Which locks an open round could revert to is held by reading alone,
-  # as the build can't see the net. Each way of straying is shown to fail
-  # first, beside the list against itself, which must pass, the coming
-  # acts' selection over a stand-in, as the real list may be empty. That
-  # the real call reads the coming acts at the locked rev is held by
-  # reading, as a second lock can't be replayed.
+  # coming: an act named in the one change that cuts the lock by hand to a
+  # main that brings it, so name and lock land as one merge. It holds
+  # where lock-follows only moves the lock forward from there, as it does
+  # following a ref of passed mains and doesn't following the newest with
+  # none, and it is taken only once any round of the net still open over
+  # the lock before it has passed. Taking the lock back is then a hand's:
+  # since 7 December 2026 the net reverts nothing. A revert of that merge
+  # takes name and lock back together while nothing since has rewritten
+  # the lock's lines; once a later lock has, the hand that edits the lock
+  # back takes the name out in the same change. One that doesn't fails
+  # here, named and no longer reached, so the road never lets an act be
+  # reached unnamed. A lock-follows lock can't take it, as it changes the
+  # lock alone. Which locks an open round could revert to is held by
+  # reading alone, as the build can't see the net. Each way of straying is
+  # shown to fail first, beside the list against itself, which must pass,
+  # the coming acts' selection over a stand-in, as the real list may be
+  # empty. That the real call reads the coming acts at the locked rev is
+  # held by reading, as a second lock can't be replayed.
   # The acts are listed with the realm and action every key line a
   # machine's system writes runs mycelium with, its --from and the machine
   # named dropped for --acts. Every such line, one for each machine linked,
@@ -6532,8 +6539,9 @@ onLinux {
         echo "  an act reached, never named: name it in coming on main, let be at each lock"
         echo "  main's could come to hold that doesn't reach it (its own, each lock-follows"
         echo "  could open and each an open net round could revert it to), and the lock"
-        echo "  that brings it follows; or in named, once each of those reaches it,"
-        echo "  or in the same change as a lock cut by hand that first brings it"
+        echo "  that brings it follows; or in named: once each of those reaches it, or in"
+        echo "  the one change that cuts the lock by hand to a main that brings it (never"
+        echo "  pushed onto a lock-follows pull, which is closed for the hand-cut one)"
         echo "  an act named, no longer reached: take it out of named in the same change as the"
         echo "  lock, or out of coming where mycelium no longer brings it; a coming act at a"
         echo "  lock an open net round reverted main's to: add that lock to its letBeAt"

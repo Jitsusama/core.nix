@@ -1,12 +1,19 @@
 # The other end of mycelium's links, on a machine's system: the link keys of
 # the machines that link to it, each pinned in its account's authorized keys
 # to `mycelium ssh --from NAME`, so a key runs only its machine's end of a
-# link or an attach, as that machine, and never a shell or any other
-# command. An attach joins a session held here; for the machine that made
-# this one, and for no other, it may also join, through this machine, a
-# session held on another that this machine's node links to. A machine
-# names each by realm and by the linking machine's name, as its links know
-# it:
+# link or an attach, as that machine, and never a shell or a command of
+# its choosing. An attach joins a session held here. The key filed under
+# the name this machine's node keeps as the machine that made it, and no
+# other, may also join, through this machine, a session held on another
+# that the node links to: the node's own words for joining it run, as the
+# account, and the key's words only pick which. It is the name a key is
+# filed under that is matched, so a key filed under that name has that
+# reach whichever machine holds it. And it works both ways: where a
+# machine's key is filed here, an attach that key makes may be carrying
+# the machine that made that one. Read at mycelium 067520f6, the lock
+# that brought the ask; checks.nix names it, `ask attach-on`, and says
+# more. A machine names each key by realm and by the linking machine's
+# name, as its links know it:
 #
 #   jitsusama.mycelium = {
 #     account = "someone";
@@ -59,9 +66,12 @@ in
         The link key of each machine that links to this one, by realm and
         by that machine's name, each pinned to its end of a link or an
         attach in that realm, as that machine. An attach joins a session
-        held here; the key of the machine that made this one may also join,
-        through this machine, a session held on another that this machine's
-        node links to.
+        held here. A key filed under the name this machine's node keeps as
+        the machine that made it may also join, through this machine, a
+        session held on another machine the node links to. So a name here
+        is a grant to whatever key is filed under it, and a machine whose
+        key is filed here may carry, in an attach, the machine that made
+        it.
       '';
     };
   };
