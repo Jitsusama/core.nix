@@ -203,7 +203,13 @@ function run(failures) {
         [Standing.endingKey("d", "clear", { lasts: true }),
             Standing.endingKey("d", "clear", { ends: "clear" }),
             Standing.endingKey("d", "clear", { lasts: "yes" })],
-        [["d", "clear", true], ["d", "clear"], ["d", "clear"]]);
+        [["d", "clear", undefined, undefined, true], ["d", "clear"], ["d", "clear"]]);
+    // The mark stands past a key's colours, which KeyHints.qml reads third
+    // and fourth: stood third, it was taken for the key's colour and the d
+    // drawn in none (2026-12-07).
+    machine("and a d that lasts names no colour for its key or its word",
+        Standing.endingKey("d", "clear", { lasts: true }).slice(2, 4)
+            .map(hue => hue === undefined), [true, true]);
     machine("a d that lasts gives way after y and the colon",
         Standing.restYielding("in", dAndY("clear", { lasts: true }), "commands"),
         ["in", "copy", "commands", "clear"]);
