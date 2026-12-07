@@ -251,6 +251,11 @@ ShellRoot {
         expect("its quest's title and its folder as its record says them, not its label",
             other.title === "Lighthouse - Keep It Lit" && other.folder === "lamp",
             `${other.title} ${other.folder}`);
+        // A record's folder is named at once however many slashes run
+        // inside its path: walked from its end (Viewers.js's unslashed).
+        const slashed = Sessions.named({ cwd: `/tmp${"/".repeat(2000000)}lamp//` });
+        expect("a folder is named past a long run of slashes inside its path",
+            slashed.folder === "lamp", slashed.folder);
         expect("of a kitty's several windows, the one opened with its app id",
             other.window.id === 21, other.window.id);
         expect("its kitty from its record's terminal",

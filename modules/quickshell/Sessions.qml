@@ -4948,7 +4948,7 @@ Singleton {
     function named(presence) {
         const label = labelled(typeof presence.title === "string" ? presence.title : "");
         const title = presence.questInfo?.title;
-        const cwd = typeof presence.cwd === "string" ? presence.cwd.replace(/\/+$/, "") : "";
+        const cwd = typeof presence.cwd === "string" ? Viewers.unslashed(presence.cwd) : "";
         return {
             title: typeof title === "string" && title !== "" ? title : label.cut,
             folder: cwd !== "" ? cwd.slice(cwd.lastIndexOf("/") + 1) : label.folder

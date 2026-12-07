@@ -1824,6 +1824,18 @@ QtObject {
         expect("a record's title that isn't pi's is no viewer's",
             Viewers.viewerTitle("mycelium", "Reef", "/home/skiff/harbour"),
             "\u03c0 - Reef - harbour");
+        // The slashes a path ends in name no folder, and are walked from
+        // its end: a run of two million inside a path, or ending it, is
+        // read at once, where a pattern tried from each slash of the run
+        // inside would outlast this check.
+        const run = "/".repeat(2000000);
+        expect("only the slashes a path ends in are taken off",
+            ["/home/skiff/harbour///", "/home//harbour", "///", ""].map(Viewers.unslashed),
+            ["/home/skiff/harbour", "/home//harbour", "", ""]);
+        expect("a long run of slashes inside a path or ending it is walked once",
+            [Viewers.viewerTitle("", "Reef", `/home/skiff${run}harbour`),
+                Viewers.viewerTitle("", "Reef", `/home/skiff/harbour${run}`)],
+            ["\u03c0 - Reef - harbour", "\u03c0 - Reef - harbour"]);
         expect("words titled first, the title one word, said to nothing but the title",
             Viewers.titled("\u03c0 - Reef\u001b]2;x\u0007\u007f\u009b\u00a0",
                 ["mycelium", "attach"]),
