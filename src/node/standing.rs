@@ -100,14 +100,23 @@ pub fn parked(dir: &Path) -> HashSet<String> {
 }
 
 /// How `session` stands: `running` while its process does, here or on a
-/// machine heard of this boot; `parked` here, its process ended for its
-/// holder to start again; `closed` here, ended this boot unparked; and
-/// nothing for one passed over, ended elsewhere or before this boot.
+/// machine heard of this boot; `parked`, its process ended for its
+/// holder to start again, here or on a machine heard of this boot;
+/// `closed` here, ended this boot unparked; and nothing for one passed
+/// over, ended elsewhere unparked or before this boot.
 /// `parked` names the sessions parked here: those the harness marked
 /// ([`parked()`]) and, on a node whose seats run as an account of their
-/// own, those whose presence it keeps for a parked hold.
+/// own, those whose presence it keeps for a parked hold. One parked
+/// elsewhere is parked by its presence's own word: a link's end tells
+/// a park only while its machine's boot holds it, and takes the
+/// presence back once it doesn't, so what is held of it is that
+/// machine's word of this park; no marker of it is here to read, and
+/// whether its holder is still there to wake it only that machine
+/// knows, which a wake asked of it says. One whose machine has gone
+/// out of reach is parked by the last it said, as one that ran there
+/// is still said to run.
 /// Where the boot's start isn't known, nothing ended is closed, and a
-/// session elsewhere runs however long ago it was heard.
+/// session elsewhere runs, or is parked, however long ago it was heard.
 pub fn standing(
     session: &Session,
     here: bool,
@@ -121,6 +130,12 @@ pub fn standing(
     match session.state {
         State::Ended if here && parks(session, parked, boot) => Some("parked"),
         State::Ended if here && this_boot() => Some("closed"),
+        State::Ended if here => None,
+        State::Ended | State::Unreachable
+            if !here && says_parked(session) && (boot.began.is_none() || this_boot()) =>
+        {
+            Some("parked")
+        }
         State::Ended => None,
         _ if here || boot.began.is_none() || this_boot() => Some("running"),
         _ => None,
@@ -135,6 +150,11 @@ fn changed(session: &Session) -> Option<i64> {
         .parse::<jiff::Timestamp>()
         .ok()
         .map(jiff::Timestamp::as_millisecond)
+}
+
+/// Whether a session's presence says it parked.
+fn says_parked(session: &Session) -> bool {
+    session.presence.get("state").and_then(Value::as_str) == Some("parked")
 }
 
 /// Whether a presence is parked: it says so, its marker is there, and it
@@ -159,7 +179,7 @@ fn parks(session: &Session, parked: &HashSet<String>, boot: &Boot) -> bool {
             .is_none_or(|began| changed(session).is_none_or(|at| at >= began)),
     };
     this_boot
-        && presence.get("state").and_then(Value::as_str) == Some("parked")
+        && says_parked(session)
         && presence
             .get("session")
             .and_then(Value::as_str)
@@ -373,6 +393,70 @@ mod tests {
             standing(&ended, true, &none, &unknown),
             None,
             "none is closed where the boot's start isn't known"
+        );
+    }
+
+    // The rooms' read of a wake on a proof room, 7 December 2026: a
+    // seat parked on a room stood as nothing at home, which hears its
+    // presence over a link for as long as the room's boot holds the
+    // park, so home's launcher showed a sleeping seat as one gone.
+    #[test]
+    fn a_session_parked_on_another_machine_is_parked_where_heard_this_boot() {
+        let none = HashSet::new();
+        let asleep = session(State::Ended, SINCE, napping("boot-there"));
+        assert_eq!(
+            standing(&asleep, false, &none, &boot()),
+            Some("parked"),
+            "parked there, by its presence's word, whatever is marked here"
+        );
+        let long_ago = session(State::Ended, BEFORE, napping("boot-there"));
+        assert_eq!(
+            standing(&long_ago, false, &none, &boot()),
+            None,
+            "one last heard before this boot is passed over, as one running there is"
+        );
+        let unknown = Boot {
+            began: None,
+            ..boot()
+        };
+        assert_eq!(
+            standing(&long_ago, false, &none, &unknown),
+            Some("parked"),
+            "however long ago, where the boot's start isn't known"
+        );
+        let quit = json!({"session": "s-one", "state": "idle"});
+        let quit = session(State::Ended, SINCE, quit);
+        assert_eq!(
+            standing(&quit, false, &none, &boot()),
+            None,
+            "one that ended there saying no park is passed over still"
+        );
+    }
+
+    // The gate's own run of the watch's test, 7 December 2026: a look
+    // made once the room's link was found down said the sleeping seat
+    // ran, as every session out of reach is said to.
+    #[test]
+    fn a_session_parked_on_a_machine_out_of_reach_is_parked_still() {
+        let none = HashSet::new();
+        let asleep = session(State::Unreachable, SINCE, napping("boot-there"));
+        assert_eq!(
+            standing(&asleep, false, &none, &boot()),
+            Some("parked"),
+            "parked there by the last it said, its machine out of reach or not"
+        );
+        let long_ago = session(State::Unreachable, BEFORE, napping("boot-there"));
+        assert_eq!(
+            standing(&long_ago, false, &none, &boot()),
+            None,
+            "one last heard before this boot is passed over, as one that ran is"
+        );
+        let awake = json!({"session": "s-one", "state": "idle"});
+        let awake = session(State::Unreachable, SINCE, awake);
+        assert_eq!(
+            standing(&awake, false, &none, &boot()),
+            Some("running"),
+            "one out of reach that said no park runs, as before"
         );
     }
 

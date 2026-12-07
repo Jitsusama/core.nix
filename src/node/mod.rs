@@ -34184,6 +34184,35 @@ esac
         );
     }
 
+    // The rooms' read of a wake on a proof room, 7 December 2026: home
+    // heard a room's parked seat over its link and said nothing of how
+    // it stood, so a launcher there showed no sleeping seat to wake.
+    #[tokio::test]
+    async fn a_watch_of_sessions_says_one_parked_on_another_machine_is_parked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let now = jiff::Timestamp::now().to_string();
+        let there = json!({
+            "session": "napper", "addresses": ["NAPPER"], "groups": [],
+            "busy": false, "state": "parked", "at": now, "owner": {"bootId": "boot-there"},
+        });
+        store.start_elsewhere("napper", "tern", there);
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let mut client = Speaking::greeted(&socket).await;
+
+        client
+            .ask(json!({"id": 2, "ask": "watch", "kind": "session"}))
+            .await;
+        let records = client.next().await;
+        let napper = &records["records"][0];
+        assert_eq!(
+            (&napper["key"], &napper["here"], &napper["standing"]),
+            (&json!("session:napper"), &json!(false), &json!("parked")),
+            "parked there, and not here: {records}"
+        );
+    }
+
     #[tokio::test]
     async fn a_cell_here_is_dormant_only_once_its_park_is_marked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
