@@ -2298,6 +2298,16 @@ def test_a_cell_that_needs_you_leads_with_its_question_whole_and_go_to_it(
     breaks = [paragraph.count("\n") for paragraph in ASKED_WHOLE]
     kept = ["pre-wrap"] * len(ASKED_WHOLE)
     assert shape == [True, breaks, kept], f"after Go to It, its breaks and spaces were {shape}"
+    # A picture for a person, only where a run asks for one (SHOTS), at 1440x900.
+    if os.environ.get("SHOTS"):
+        was = page.viewport_size
+        Path(os.environ["SHOTS"]).mkdir(exist_ok=True)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        the_map_stands(page, "live")
+        page.wait_for_timeout(3000)
+        page.screenshot(path=str(Path(os.environ["SHOTS"]) / "1-the-map-and-go-to-it.png"))
+        if was:
+            page.set_viewport_size(was)
     # g goes there as the link does, and t still talks rather than goes.
     page.evaluate(TALK_HELD)
     page.locator("#map-view").focus()
