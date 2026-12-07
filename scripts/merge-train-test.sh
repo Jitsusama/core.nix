@@ -1475,6 +1475,42 @@ if [[ ${said} != *"couldn't delete the spent train/${unread_after:0:12}."* ]]; t
   echo "FAIL a branch unread after a failed delete isn't taken as gone: ${said}" >&2
   failed=1
 fi
+# Two landers race to delete one branch, and the one git refuses has
+# lost nothing: where the branch is gone after a delete that failed,
+# nothing is said of it. Until the change after 7 December 2026 the
+# loser said git's refusal, and that it couldn't delete the train.
+# Here git deletes the branch and says another held its lock.
+mkdir "${work}/outrun"
+printf '#!%s\n' "${BASH}" > "${work}/outrun/git"
+cat >> "${work}/outrun/git" << OUTRUN
+if [[ \$1 == push && " \$* " == *" --delete train/"* ]]; then
+  "${real_git}" "\$@"
+  echo "error: cannot lock ref 'refs/heads/\${!#}'" >&2
+  exit 1
+fi
+exec "${real_git}" "\$@"
+OUTRUN
+chmod +x "${work}/outrun/git"
+outrun=$(stand_in "${plain}" outrun-by)
+swept_too=$(adds "${swept_at}" swept-too)
+PATH="${work}/outrun:${PATH}" rode goes "riding ${swept_too:0:12}" \
+  "a train is made while another lander sweeps too" make "${swept_too}"
+if [[ ${said} == *"couldn't delete"* || ${said} == *"cannot lock ref"* ]]; then
+  echo "FAIL and nothing is said of a train another lander deleted first: ${said}" >&2
+  failed=1
+fi
+points "refs/heads/train/${outrun:0:12}" "" "which is gone"
+both=$(made)
+pass "${both}"
+PATH="${work}/outrun:${PATH}" RACE_FIRST=${swept_at} \
+  rode goes "main is now ${both:0:12}" \
+  "a train lands while another lander sweeps it" land "${both}"
+if [[ ${said} == *"couldn't delete"* || ${said} == *"cannot lock ref"* ]]; then
+  echo "FAIL and nothing is said of its own branch another deleted first: ${said}" >&2
+  failed=1
+fi
+points "refs/heads/train/${both:0:12}" "" "which is gone"
+swept_at=${both}
 
 # Main carrying the gate itself, as mycelium's does, with no stand-in
 # around it: the train reads it off a pipe, and an end the gate didn't
