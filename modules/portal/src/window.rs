@@ -1585,6 +1585,47 @@ mod tests {
         assert_eq!(opened.rows(), was);
     }
 
+    #[test]
+    fn lines_he_reads_on_the_cell_s_newest_stay_shown_while_it_goes_on_and_the_line_says_so() {
+        let mut opened = opened_in(
+            "stty -echo; seq 30; echo ready; read -r go; seq 31 40; echo done; sleep 30",
+            (60, 14),
+        );
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("kk");
+        let was = opened.rows();
+        assert_eq!(
+            at_left(&was[13]),
+            " NOR",
+            "the view isn't on the newest: {was:?}"
+        );
+        opened.window.joined.write(b"\n".to_vec());
+        let started = Timed::start();
+        let newest = |opened: &Opened| opened.window.joined.lines(1);
+        while !newest(&opened).iter().any(|line| line.trim_end() == "done") {
+            assert!(
+                started.within(PATIENCE),
+                "the cell never went on: it {}",
+                started.said(PATIENCE)
+            );
+            opened.hears_for(Duration::from_millis(50));
+        }
+        opened
+            .window
+            .hear(Told::Woke(Instant::now()))
+            .expect("it hears");
+        let now = opened.rows();
+        assert_eq!(now[..12], was[..12], "the lines he was reading moved");
+        // The row the cell's cursor was on has what it wrote there.
+        assert_eq!((was[12].as_str(), now[12].as_str()), ("", "31"));
+        assert_eq!(at_left(&now[13]), " NOR 11 lines back");
+        // And G is the cell's newest.
+        opened.press(KeyCode::Char('G'), KeyModifiers::SHIFT);
+        let now = opened.rows();
+        assert_eq!((now[11].as_str(), at_left(&now[13])), ("done", " NOR"));
+    }
+
     // Linux alone lists a process where this looks for the join left.
     #[cfg(target_os = "linux")]
     #[test]
@@ -4044,7 +4085,9 @@ mod tests {
         // The screen shows what the cell drew a moment before the
         // window hears that it did, so the line's word is waited for.
         opened.until("changed under");
-        assert_eq!(opened.rows()[0], "new");
+        // He's still shown the lines he was selecting on, which the
+        // cell's clearing put above what it shows now.
+        assert_eq!(opened.rows()[..2], ["one two", "three"]);
         let line = opened.rows().swap_remove(7);
         assert_eq!(at_left(&line), " NOR", "it's named selecting still");
         let changed = "the screen changed under what was selected";
