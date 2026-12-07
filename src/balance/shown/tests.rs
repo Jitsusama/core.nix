@@ -1037,6 +1037,31 @@ fn a_quoted_name_stays_inside_its_quotes_and_ends() {
     );
 }
 
+// The same reading: what turns a name bare or quoted was held only at
+// its two ends, a plain word and marks alone. Digits alone are a
+// machine's name, an underscore alone is marks, a word may mix its
+// letters with a dash, a dot and a digit, a quote that closes nothing
+// is said as itself, and a quoted name of exactly as many characters
+// as are drawn isn't cut.
+#[test]
+fn a_names_wording_is_held_at_each_edge() {
+    for (machine, said) in [
+        ("42", "42"),
+        ("_", r#""_""#),
+        ("te-rn.2", "te-rn.2"),
+        ("-9", "-9"),
+        ("te'rn", r#""te'rn""#),
+    ] {
+        assert_eq!(going_first(machine), said, "{machine:?}");
+    }
+    let whole = format!("{};", "a".repeat(63));
+    assert_eq!(
+        going_first(&whole),
+        format!("\"{whole}\""),
+        "one of exactly as many is said whole"
+    );
+}
+
 // The same reading: one more for no room is drawn with the memory in
 // use, as a reading makes it; the memory alone is no figure to say
 // where the cores aren't held; and a part of a core taken is said to
