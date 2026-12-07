@@ -54,7 +54,8 @@ fn starting() -> MutexGuard<'static, ()> {
 /// tree's. Each change asked for is kept in `diffs`, from and to. Asked
 /// with `ls-tree -d` whether a commit holds a folder, it names the
 /// folder or says nothing, and once a test writes `probe-fails` it
-/// fails to say, as for a commit it doesn't have.
+/// fails to say, in git's words for a tree it can't read: of every
+/// commit where the file is empty, else of the commit it names.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -64,6 +65,9 @@ case "$1" in
   branch) if [ -e "$STAND_IN/pushed" ]; then echo "  origin/topic"; fi ;;
   remote) echo https://github.com/someone/thing.git ;;
   -C)
+    if [ "$3" = --literal-pathspecs ]; then
+      root="$2"; shift 3; set -- -C "$root" "$@"
+    fi
     case "$3" in
       merge-base)
         case "$4 $5" in
@@ -76,16 +80,18 @@ case "$1" in
         esac ;;
       ls-files) ;;
       ls-tree)
-        if [ "$4" = -d ]; then
+        if [ "$4 $5" = "-d --full-tree" ]; then
           if [ -e "$STAND_IN/probe-fails" ]; then
-            echo "fatal: not a valid object name $5" >&2; exit 128
+            if [ ! -s "$STAND_IN/probe-fails" ] || grep -qxF "$6" "$STAND_IN/probe-fails"; then
+              echo "fatal: not a tree object" >&2; exit 128
+            fi
           fi
           held=no
-          case "$5" in
-            fedcba9876543210fedc) if [ -d "$STAND_IN/repo/$7" ]; then held=yes; fi ;;
-            *) if grep -qxF "$7" "$STAND_IN/based" 2>/dev/null; then held=yes; fi ;;
+          case "$6" in
+            fedcba9876543210fedc) if [ -d "$STAND_IN/repo/$8" ]; then held=yes; fi ;;
+            *) if grep -qxF "$8" "$STAND_IN/based" 2>/dev/null; then held=yes; fi ;;
           esac
-          if [ "$held" = yes ]; then printf '040000 tree 0000\t%s\n' "$7"; fi
+          if [ "$held" = yes ]; then printf '040000 tree 0000\t%s\n' "$8"; fi
         elif [ -e "$STAND_IN/quarantine.json" ]; then
           printf 'tools/merge-net/quarantine.json\0'
         fi ;;

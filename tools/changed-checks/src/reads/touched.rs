@@ -39,25 +39,78 @@ pub fn untouched(at: &Path, root: &str, base: &str, to: Option<&str>) -> bool {
 /// commit or, when none, the working tree at `root`: it's on one side, not
 /// both. Where git can't say whether a commit holds it, it is taken as
 /// having moved, which evaluates a check where sparing it could miss
-/// what the change did to it.
+/// what the change did to it, and that is said (`say_unasked`).
 pub fn came_or_went(root: &str, base: &str, to: Option<&str>, folder: &str) -> bool {
-    // `ls-tree -d` names the folder where the commit holds it and says
-    // nothing where it doesn't, ending 0 either way, so a failure is git
-    // failing to say, and its word for why is let through. Asked with
-    // `cat-file -e`, a commit lacking the folder was a failure too: its
-    // "fatal: path ... exists on disk, but not in ..." was said by each
-    // run that passed until it was dropped, and then every failure read
-    // as the commit lacking the folder, unsaid.
     let at = |commit: &str| {
-        crate::run("git", &["-C", root, "ls-tree", "-d", commit, "--", folder])
+        held(root, commit, folder)
+            .inspect_err(|why| say_unasked(commit, folder, why))
             .ok()
-            .map(|named| !named.is_empty())
     };
-    let before = at(base);
+    // A base git couldn't be asked of settles it, so the other side
+    // isn't asked.
+    let Some(before) = at(base) else {
+        return true;
+    };
     let after = to.map_or_else(|| Some(Path::new(root).join(folder).is_dir()), at);
-    before
-        .zip(after)
-        .is_none_or(|(before, after)| before != after)
+    after != Some(before)
+}
+
+/// Whether `commit` holds `folder`, as git says at `root`, or why it
+/// couldn't say.
+///
+/// `ls-tree -d` names the folder where the commit holds it and says
+/// nothing where it doesn't, ending 0 either way, so a failure is git
+/// failing to say. Asked with `cat-file -e`, a commit lacking the folder
+/// was a failure too: its "fatal: path ... exists on disk, but not in
+/// ..." was said by each run that passed until it was dropped, and then
+/// every failure read as the commit lacking the folder, unsaid.
+///
+/// Saying nothing is an answer, then, so the ask leaves git no other
+/// reading of it. The folder is asked of by its name alone
+/// (`--literal-pathspecs`), since git reads a path opening with a colon
+/// as more than a name, and asked `:held` of as `held`. And it is asked
+/// from the commit's root (`--full-tree`), since git otherwise lists
+/// from the folder it is run in, and says nothing of one not under it.
+fn held(root: &str, commit: &str, folder: &str) -> Result<bool, String> {
+    let asked = [
+        "-C",
+        root,
+        "--literal-pathspecs",
+        "ls-tree",
+        "-d",
+        "--full-tree",
+        commit,
+        "--",
+        folder,
+    ];
+    crate::run("git", &asked).map(|named| !named.is_empty())
+}
+
+/// Say that git couldn't say whether `commit` holds `folder`, why, and
+/// what that is taken as. Git's own line, where it leaves one, names no
+/// folder and nothing of what its failure cost, and a git that never
+/// started or was killed leaves none, so a gate that evaluated every VM
+/// test for it had nothing to be traced by. Several ask of one folder
+/// in a run, so each commit and folder is said once.
+fn say_unasked(commit: &str, folder: &str, why: &str) {
+    static SAID: Mutex<BTreeSet<(String, String)>> = Mutex::new(BTreeSet::new());
+    // A thread that panicked holding the set left it whole: it only adds.
+    let first = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert((commit.to_owned(), folder.to_owned()));
+    if first {
+        eprintln!(
+            "changed-checks: git couldn't say whether {} holds {folder}, so it is taken as \
+             having come or gone, and what looked it up is evaluated: {why}",
+            short(commit)
+        );
+    }
+}
+
+/// The first twelve characters of a commit, as a run's lines name one.
+fn short(commit: &str) -> String {
+    commit.chars().take(12).collect()
 }
 
 /// Each file the change from `base` to `to`, a commit or, when none, the
@@ -113,7 +166,6 @@ fn say_whole(base: &str, to: Option<&str>, why: &str) {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(span);
     if first {
-        let short = |commit: &str| commit.chars().take(12).collect::<String>();
         let to = to.map_or_else(|| "the working tree".to_owned(), short);
         eprintln!(
             "changed-checks: {LOCK}'s change from {} to {to} reaches every check, since {why}",
