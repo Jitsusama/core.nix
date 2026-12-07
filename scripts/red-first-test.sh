@@ -40,7 +40,8 @@ failed=0
 # have panicked as libtest says it: after every result, under
 # `failures:`, its name over the panic and thirteen lines more, or
 # the panic alone where `brief` lists it, with thirteen said before
-# the panic where `chatty` does; then the failed are named again
+# the panic where `chatty` does, and an `Error:` for the panic where
+# `erring` does; then the failed are named again
 # under a second `failures:`. It runs under the shell running this,
 # as a build's sandbox has no /usr/bin/env.
 printf '#!%s\n' "${BASH}" > "${work}/cargo"
@@ -85,7 +86,11 @@ for name in "$@"; do
         blocks+="  said ${step}"$'\n'
       done
     fi
-    blocks+="thread '${said%% *}' panicked: it held nothing here"$'\n'
+    if [[ -e erring ]] && grep -qx "${name}" erring; then
+      blocks+="Error: it held nothing here"$'\n'
+    else
+      blocks+="thread '${said%% *}' panicked: it held nothing here"$'\n'
+    fi
     if [[ ! -e brief ]] || ! grep -qx "${name}" brief; then
       for step in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
         blocks+="  at step ${step}"$'\n'
@@ -1481,5 +1486,150 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 1 main named-under "touches UNDER.md, which isn't a test's alone" \
   "a file named two lines under the macro sets every pin aside"
+
+# What a council of 7 December 2026 found the check passed by. A
+# file a commit reverted here had moved is under another name in
+# main's code, where nobody judged what a `test` commit did to it:
+git checkout -q -b engulfed-moved wide-base
+git mv src/wide.rs src/wider.rs
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '// one' '// two' '// three' '// four' \
+  'fn helper() -> u8 { 1 }' '// five' '// six' '// seven' '// eight' '    use super::*;' '}' \
+  > src/wider.rs
+commit 'refactor(wide): the helper is for tests now, and wider'
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '// one' '// two' '// three' '// four' \
+  'fn helper() -> u8 { 2 }' '// five' '// six' '// seven' '// eight' '    use super::*;' '}' \
+  > src/wider.rs
+commit 'test(wide): the helper says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 wide-base engulfed-moved \
+  "touches src/wider.rs, which isn't a test's alone, so every pin is judged" \
+  "code under a name a reverted commit gave it is code where the pin runs"
+expect 1 wide-base engulfed-moved "or the name it goes by, isn't there." \
+  "and the check says the file is read as main's code holds it"
+# A character outside ASCII in quotes opens no string under an awk
+# that counts bytes, whatever its length:
+wide=0
+for char in $'\303\251' $'\342\202\254' $'\360\237\230\200'; do
+  wide=$((wide + 1))
+  git checkout -q -b "wide-${wide}" main
+  unit '    use super::*;' "    m!('${char}','\"');" '    #[test]' '    fn plain() {}'
+  printf '%s\n' 'fn sneaked() {}' '// "' 'struct After;' 'impl After {' '}' >> src/unit.rs
+  commit 'test(unit): pin that the unit is plain'
+  LC_ALL=C expect 1 main "wide-${wide}" "says it pins, but touches src/unit.rs" \
+    "code after a module holding a character of $((wide + 1)) bytes is seen by an awk of bytes"
+done
+# A file code names for the compiler is code wherever it lies: under
+# a `tests` folder, as Rust or not, and where another line declares
+# it for tests alone:
+git checkout -q -b borrowed-base main
+mkdir tests
+echo 'pub fn kit() {}' > tests/kit.rs
+echo 'rows' > tests/rows.txt
+printf '%s\n' 'const ROWS: &str = include_str!("../tests/rows.txt");' '#[path = "../tests/kit.rs"]' \
+  'mod kit;' '#[path = "link/stand_in.rs"]' 'mod borrowed;' >> src/bare.rs
+commit 'feat(bare): the bare one borrows what the tests hold'
+git checkout -q -b borrowed-rows borrowed-base
+echo 'more rows' > tests/rows.txt
+commit 'test(rows): more rows'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 borrowed-base borrowed-rows "touches tests/rows.txt, which isn't a test's alone" \
+  "a file under tests that code reads sets every pin aside"
+git checkout -q -b borrowed-kit borrowed-base
+echo 'pub fn kit() { let _ = 1; }' > tests/kit.rs
+commit 'test(kit): the kit says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 borrowed-base borrowed-kit "touches tests/kit.rs, which isn't a test's alone" \
+  "a file of Rust under tests that code builds sets every pin aside"
+git checkout -q -b borrowed-stand-in borrowed-base
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 borrowed-base borrowed-stand-in \
+  "touches src/link/stand_in.rs, which isn't a test's alone" \
+  "a stand-in that code builds under another name sets every pin aside"
+# An attribute whose string wraps is the pin's words whole, past a
+# `;` at a line's end inside it and past a blank line:
+git checkout -q -b pin-wrapped-ended pin-wrapped
+printf '%s\n' '// tests' '#[should_panic(expected = "other;' '' 'second")]' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): it says another thing'
+expect 1 main pin-wrapped-ended "isn't as that commit left it" \
+  "a pin whose wrapped attribute changed above a line's end in its string is seen rewritten"
+git checkout -q -b pin-wrapped-blank main
+printf '%s\n' '// tests' '#[should_panic(expected = "first' '' 'second")]' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[should_panic(expected = "other' '' 'second")]' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): it says another thing'
+expect 1 main pin-wrapped-blank "isn't as that commit left it" \
+  "a pin whose wrapped attribute changed above a blank line in its string is seen rewritten"
+# A name with no string within its three lines names a file nobody
+# can say, so every pin is set aside and the line is said:
+git checkout -q -b named-far-base main
+printf '%s\n' 'const FAR: &str = include_str!(' '    // one' '    // two' '    // three' \
+  '    "far.txt"' ');' >> src/bare.rs
+echo 'words' > src/far.txt
+commit 'feat(bare): read what is far'
+git checkout -q -b named-far named-far-base
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 named-far-base named-far \
+  "src/bare.rs line 2 of main's code here names a file for the compiler with no string" \
+  "a name whose string stands too far under it sets every pin aside"
+# A git that can't show a file that names others stops the run,
+# whichever of them it is:
+git checkout -q -b unshown example-base
+echo 'words' > NOTE.md
+echo 'const NOTE: &str = include_str!("../NOTE.md");' >> src/tests.rs
+commit 'test(src): read the note'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+mkdir "${work}/bin-show"
+printf '#!%s\n' "${BASH}" > "${work}/bin-show/git"
+cat >> "${work}/bin-show/git" << EOF
+if [[ " \$* " == *" show "*":examples/show.rs "* ]]; then
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-show/git"
+PATH="${work}/bin-show:${PATH}" expect 2 example-base unshown \
+  "git couldn't read examples/show.rs as main's code holds it" \
+  "a naming file git can't show, though not the last, can't be judged"
+# What the run said of a failed pin is cut to twelve lines and says
+# so: from the line it panicked on, the last twelve where fewer
+# stand from there, and the first twelve where it never panicked:
+expect 1 main pin-red \
+  "  (From the one it panicked on, 12 of the 14 lines the run said under it.)" \
+  "a failed pin is told how much of the run's words was cut"
+git checkout -q -b pin-red-chatty pin-red
+echo holds > chatty
+commit 'test(src): it says much first'
+expect 1 main pin-red-chatty \
+  "  (From the one it panicked on, 12 of the 27 lines the run said under it.)" \
+  "a failed pin that said much first is told from its panic"
+expect 1 main pin-red-chatty "    at step 11" "eleven lines under the panic among them"
+silent main pin-red-chatty "    said 12" "and none of what it said before"
+git checkout -q -b pin-red-late pin-red-chatty
+echo holds > brief
+commit 'test(src): and little after'
+expect 1 main pin-red-late "  (The last 12 of the 14 lines the run said under it.)" \
+  "a failed pin whose panic is its last line is told the last twelve"
+expect 1 main pin-red-late "    said 3" "from the third"
+silent main pin-red-late "    said 2" "and not the second"
+expect 1 main pin-red-late "  thread 'tests::holds' panicked: it held nothing here" \
+  "to the panic"
+git checkout -q -b pin-red-erring pin-red-chatty
+echo holds > erring
+commit 'test(src): and it never panics'
+expect 1 main pin-red-erring "  (The first 12 of the 27 lines the run said under it.)" \
+  "a failed pin that never panicked is told the first twelve"
+expect 1 main pin-red-erring "    said 12" "to the twelfth"
+silent main pin-red-erring "    said 13" "and no further"
 
 exit "${failed}"
