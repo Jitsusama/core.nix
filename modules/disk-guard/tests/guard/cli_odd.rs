@@ -166,13 +166,14 @@ fn a_folder_whose_name_isnt_utf8_is_kept_cleared_and_let_go_by_its_name() {
 // shell with no `$'…'`, which then ran the rest of the name as
 // commands. And the kit draws it, which it wouldn't with two blanks
 // together, so a refused clear on such a folder said nothing to try.
-// A name that is UTF-8 is said the same way when it holds a backslash,
-// which fish reads as an escape inside the kit's quotes, or what the
-// kit won't draw; any other keeps the kit's quoting.
+// A name that is UTF-8 is said the same way only when it holds what
+// the kit won't draw; any other keeps the kit's quoting, one with a
+// backslash too, which the kit writes outside its quotes so fish
+// reads it as bash does: in `$'…'` fish read no folder kept.
 #[test]
 fn what_a_refused_clear_says_to_try_reads_back_to_the_folder_kept() {
     let machine = Machine::new();
-    let names: [&[u8]; 12] = [
+    let names: [&[u8]; 13] = [
         b"x';id;'\xe9",
         b"a\\b\\\xe9",
         b"wow!\xe9",
@@ -185,6 +186,7 @@ fn what_a_refused_clear_says_to_try_reads_back_to_the_folder_kept() {
         b"a\tb",
         "caf\u{e9}  x".as_bytes(),
         b"it's",
+        b"a\\b c",
     ];
     let (mut said, mut drawn, mut read) = (Vec::new(), Vec::new(), Vec::new());
     for name in names {
@@ -223,11 +225,12 @@ fn what_a_refused_clear_says_to_try_reads_back_to_the_folder_kept() {
                 r"a\x09b\x0a\x7f\xe9",
                 r"caf\xe9abc09",
                 r"a \x20\x20b\xe9 c ",
-                r"a\x5c\x27;id;#",
+                r"a'\\''\'';id;#",
                 r"two \x20blanks",
                 r"a\x09b",
                 r"caf\xc3\xa9 \x20x",
                 r"it'\''s",
+                r"a'\\'b c",
             ]
             .map(str::to_owned)
             .to_vec(),

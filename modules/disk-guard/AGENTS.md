@@ -1067,9 +1067,9 @@ or launchd, and [`home.nix`][2] the account's.
   a backslash and a `!` in such a name go as their `\xNN` too, so
   pasted into a shell with no `$'...'` the line names a folder nobody
   keeps and runs nothing of the name. A name that is UTF-8 is said
-  so too when it holds a backslash, which fish reads as an escape
-  inside single quotes, or two blanks together, a tab or a line
-  break, with which the kit draws no line to type. `disk-guard
+  so too when it holds two blanks together, a tab or a line break,
+  with which the kit draws no line to type; one holding a backslash
+  keeps the kit's quoting, which fish reads as well. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's
