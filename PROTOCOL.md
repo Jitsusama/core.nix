@@ -3386,7 +3386,9 @@ Three seams shape a link:
   <machine>`), to read, to write or as a seat. That command
   keeps that it did, as `given-since` beside the time, once its
   gift is made, and says on stderr that the taking back holds
-  against that room's seats no longer. The file holds the time
+  against that room's seats no longer, and in its answer, as
+  `lifted_taking_back`, when that taking back was made (A Shared
+  Quest, below). The file holds the time
   it answers, and lifts that taking back alone: it is kept only
   where the time is still the one the command read before it
   made its gift, the next taking back takes it away before the
@@ -5678,6 +5680,18 @@ it waited says `writing`, `given`, and no `attachments`, and stderr
 says that writing as it does for any `--read`. One that shared the
 quest and couldn't write the mark is refused, saying that the quest
 is shared and its attachments weren't given.
+
+Either line says as `lifted_taking_back` when the quest was last
+taken back from the machine, as that taking back kept it, where this
+share is the gift by hand that lifts it for the machine's own seats
+(A Link, above), and says no `lifted_taking_back` otherwise:
+of a machine the quest was never taken back from, of a share after
+the one that lifted it, and where the time can't be read, which
+lifts nothing. It is said of a share refused or held up after its
+gift as of one that went through. Whoever runs a share for another,
+as a harness's spawn does for a cell, reads the answer where it may
+drop stderr, so the person can be shown that a taking back of theirs
+was lifted, from which machine, of which quest, and when it was made.
 
 ## Carrying a Quest
 

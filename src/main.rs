@@ -2090,7 +2090,12 @@ enum Gift {
 /// of the machine's writing as the share answers, where there is any to
 /// speak of ([`writing_left`]), `seat` of one given a seat and `given`
 /// of one given the quest whole, and as `attachments`, `given` where its
-/// mark says then that it is given the quest's attachments whole.
+/// mark says then that it is given the quest's attachments whole. As
+/// `lifted_taking_back` it says when the quest was last taken back
+/// from the machine, where this share is the gift by hand that lifts
+/// that taking back for the machine's own seats ([`kept_as_given`]):
+/// whoever runs a share for another reads the answer and may drop
+/// stderr, as a harness's spawn does, and the person is owed the word.
 #[derive(serde::Serialize)]
 struct Shared<'a> {
     #[serde(flatten)]
@@ -2099,6 +2104,8 @@ struct Shared<'a> {
     writing: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     attachments: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lifted_taking_back: Option<String>,
 }
 
 #[derive(clap::Args)]
@@ -6500,9 +6507,9 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     };
     let machine = membership.machine;
     let marks = shares.clone();
-    let (reached, writing) = if to == machine {
+    let (reached, writing, lifted) = if to == machine {
         let why = format!("{to} is this machine, so {quest} is there already");
-        (Ok(Reached::refused(&quest, &to, why)), None)
+        (Ok(Reached::refused(&quest, &to, why)), None, None)
     } else {
         let within = std::time::Duration::from_secs(within);
         let what = (quest.clone(), scratch, gift);
@@ -6515,6 +6522,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         reached,
         writing,
         attachments,
+        lifted_taking_back: lifted.map(|at| at.to_string()),
     })?;
     scratch_left(reached, writing, socket);
     match &reached.why {
@@ -6729,7 +6737,10 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
 /// that it writes the quest, whoever gave it; `taken-back` where this
 /// share took it back and none gave it since; and nothing where it
 /// only reads it, with what stderr is told of a `--read` that leaves
-/// it writing ([`writing_left`]). Each of
+/// it writing ([`writing_left`]); and, last, when the quest was taken
+/// back from the machine where this share's gift lifted that taking
+/// back ([`kept_as_given`]), said of a share held up past it as of
+/// one that went through. Each of
 /// the offer and the wait waits for whoever on
 /// this machine holds the quest's ledger, as the node's link does while
 /// it reads a handover's bundles, so they run apart from the wait for
@@ -6747,12 +6758,17 @@ fn shared_within(
     (machine, to): (String, String),
     within: std::time::Duration,
     socket: &Path,
-) -> (io::Result<Reached>, Option<&'static str>) {
+) -> (
+    io::Result<Reached>,
+    Option<&'static str>,
+    Option<jiff::Timestamp>,
+) {
     use std::sync::mpsc::RecvTimeoutError;
     let began = std::time::Instant::now();
-    // Whether the quest was offered and given, and whether a writing
-    // that --read found could be taken back.
-    let done = Arc::new((AtomicBool::new(false), OnceLock::new()));
+    // Whether the quest was offered and given, whether a writing
+    // that --read found could be taken back, and the taking back
+    // the gift lifted.
+    let done = Arc::new((AtomicBool::new(false), OnceLock::new(), OnceLock::new()));
     let (tell, told) = std::sync::mpsc::channel();
     let run = (quest.clone(), to.clone(), Arc::clone(&done));
     let (marks, socket) = (shares.clone(), socket.to_owned());
@@ -6764,7 +6780,14 @@ fn shared_within(
         let before = shares.taken_back(&to, &quest);
         let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
         done.0.store(given.is_ok(), Ordering::Relaxed);
-        let given = given.and_then(|()| kept_as_given(&shares, (&to, &quest), before));
+        let given = given
+            .and_then(|()| kept_as_given(&shares, (&to, &quest), before))
+            .map(|lifted| {
+                if let Some(at) = lifted {
+                    // Set here alone, and once a share.
+                    let _ = done.2.set(at);
+                }
+            });
         let left = within.saturating_sub(began.elapsed());
         let reached = given.and_then(|()| {
             let mut node = reached::Node::new(socket);
@@ -6801,7 +6824,8 @@ fn shared_within(
             })
         });
     let took = done.1.get().copied();
-    (reached, writing_left(&marks, (&to, &quest), (read, took)))
+    let writing = writing_left(&marks, (&to, &quest), (read, took));
+    (reached, writing, done.2.get().copied())
 }
 
 /// Keeps that a person gave the machine `to` the quest `quest` by
@@ -6811,9 +6835,10 @@ fn shared_within(
 /// when it was last taken back as this share read it before its gift.
 /// Where this gift lifts a taking back, stderr says so with what
 /// takes it back again, since a share that narrows a gift lifts it
-/// as any does. A time that can't be read lifts nothing and fails no
-/// share, the gift standing as it was asked: stderr says what writes
-/// the time anew.
+/// as any does, and the time it was taken back is answered, for the
+/// share's own answer to say. A time that can't be read lifts
+/// nothing and fails no share, the gift standing as it was asked:
+/// stderr says what writes the time anew.
 ///
 /// # Errors
 ///
@@ -6822,27 +6847,32 @@ fn kept_as_given(
     shares: &Places,
     (to, quest): (&str, &str),
     before: io::Result<Option<jiff::Timestamp>>,
-) -> io::Result<()> {
+) -> io::Result<Option<jiff::Timestamp>> {
     let unread = |error: io::Error| io::Error::new(io::ErrorKind::InvalidData, error.to_string());
     let kept = before
         .map_err(unread)
         .and_then(|before| shares.keep_given_by_hand(to, quest, before));
     match kept {
-        Ok(Some(at)) => tell!(
-            "mycelium: {quest} was taken back from {to} here at {at}; given by hand now, \
-             that taking back holds against {to}'s own seats no longer. `mycelium unshare \
-             {quest} --from {to}` takes it back again"
-        ),
-        Ok(None) => {}
-        Err(error) if error.kind() == io::ErrorKind::InvalidData => tell!(
-            "mycelium: {quest} is given to {to}, but when it was taken back from {to} here \
-             can't be read, so a seat arriving from {to} of itself still starts none of \
-             it: `mycelium unshare {quest} --from {to}` writes that time anew and takes \
-             this gift back, so share it again after ({error})"
-        ),
-        Err(error) => return Err(error),
+        Ok(Some(at)) => {
+            tell!(
+                "mycelium: {quest} was taken back from {to} here at {at}; given by hand \
+                 now, that taking back holds against {to}'s own seats no longer. \
+                 `mycelium unshare {quest} --from {to}` takes it back again"
+            );
+            Ok(Some(at))
+        }
+        Ok(None) => Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+            tell!(
+                "mycelium: {quest} is given to {to}, but when it was taken back from {to} \
+                 here can't be read, so a seat arriving from {to} of itself still starts \
+                 none of it: `mycelium unshare {quest} --from {to}` writes that time anew \
+                 and takes this gift back, so share it again after ({error})"
+            );
+            Ok(None)
+        }
+        Err(error) => Err(error),
     }
-    Ok(())
 }
 
 /// What stands of the machine `to`'s writing of `quest` as a share
