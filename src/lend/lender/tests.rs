@@ -653,11 +653,36 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
         "nothing refused reaches the relay"
     );
     // A lend says a prefix or a name: one saying both, or neither, or
-    // a name that is empty, is no lend, so the file isn't taken.
-    for entry in [
-        json!({"prefix": "agents-", "name": "agents-b1", "budget": "models", "requests_a_day": 3}),
-        json!({"budget": "models", "requests_a_day": 3}),
-        json!({"name": "", "budget": "models", "requests_a_day": 3}),
+    // a name that is empty, or either as null, is no lend, so the file
+    // isn't taken, and why says which entry and what it says wrong.
+    let null = "says a prefix or a name that is null, where each is a string or left out";
+    for (entry, wrong) in [
+        (
+            json!({"prefix": "agents-", "name": "agents-b1", "budget": "models",
+                   "requests_a_day": 3}),
+            "says a prefix and a name, where a lend says one of them",
+        ),
+        (
+            json!({"budget": "models", "requests_a_day": 3}),
+            "says neither a prefix nor a name, so it is for no machine",
+        ),
+        (
+            json!({"name": "", "budget": "models", "requests_a_day": 3}),
+            "says a name that is empty, where a name is a machine's whole name",
+        ),
+        (
+            json!({"prefix": null, "name": "agents-b1", "budget": "models",
+                   "requests_a_day": 3}),
+            null,
+        ),
+        (
+            json!({"prefix": "agents-", "name": null, "budget": "models", "requests_a_day": 3}),
+            null,
+        ),
+        (
+            json!({"name": null, "budget": "models", "requests_a_day": 3}),
+            null,
+        ),
     ] {
         let lending = lending_to(&json!([
             {"prefix": "agents-", "budget": "models", "requests_a_day": 3},
@@ -669,11 +694,11 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
             503,
             "{entry}: the file isn't taken"
         );
-        assert!(
-            matches!(
-                lending.lender.looks_at("agents-b1").hand(),
-                Err(Unhanded::Unread(why)) if why.starts_with("it isn't a lend at ")
-            ),
+        assert_eq!(
+            lending.lender.looks_at("agents-b1").hand(),
+            Err(Unhanded::Unread(format!(
+                "it isn't a lend: of its vms, entry 2 counting from 1 {wrong}"
+            ))),
             "{entry}: and the hand can't read it, so what was handed stands"
         );
     }
@@ -1124,6 +1149,18 @@ async fn a_lend_file_that_cant_be_read_lends_nothing() {
     assert!(
         logged.starts_with("it isn't a lend at line 1") && !logged.contains("sk-pasted"),
         "the lender's own log says where, never what: {logged}"
+    );
+    // As the log itself holds it: where in the file, though a lend is
+    // read of JSON parsed already, which has no place of its own.
+    let said = said_of("isn't taken: ");
+    assert!(
+        said.iter()
+            .any(|line| line.contains("isn't taken: it isn't a lend at line 1, column 2")),
+        "{said:?}"
+    );
+    assert!(
+        said.iter().all(|line| !line.contains("sk-pasted")),
+        "{said:?}"
     );
 }
 
@@ -1650,6 +1687,28 @@ fn a_hand_answers_what_it_changed_of_what_stood() {
     assert!(
         matches!(handed.heard(no_lend()), Heard::NoLend { stood: false, .. }),
         "what is no lend, where none stood, changes nothing"
+    );
+    // What was handed is read of JSON parsed already, so why names no
+    // place in a text, and says which of its lends is none.
+    let unread = |said: serde_json::Value| match handed.heard(Hands {
+        lend: said,
+        ..lend()
+    }) {
+        Heard::NoLend { why, .. } => why,
+        other => panic!("it is no lend, not {other:?}"),
+    };
+    assert_eq!(
+        unread(json!({"vms": "none", "budgets": {}})),
+        "what was handed isn't a lend"
+    );
+    assert_eq!(
+        unread(json!({
+            "vms": [{"prefix": "skiff-", "name": "skiff-1", "budget": "room",
+                     "requests_a_day": 3}],
+            "budgets": {},
+        })),
+        "what was handed isn't a lend: of its vms, entry 1 counting from 1 says a prefix and \
+         a name, where a lend says one of them"
     );
     assert_eq!(
         taken_back(),

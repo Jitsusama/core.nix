@@ -189,6 +189,70 @@ mod tests {
     }
 
     #[test]
+    fn a_lend_two_of_whose_lends_say_one_thing_says_which_with_nothing_asked() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let lender = Lender::new(
+            file.clone(),
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            folder.path().join("state"),
+            Some(folder.path().to_owned()),
+        );
+        let entry = |whom: &str, said: &str| {
+            let mut entry = taken()["vms"][0].clone();
+            let keys = entry.as_object_mut().expect("an entry");
+            keys.remove("prefix");
+            keys.insert(whom.to_owned(), json!(said));
+            entry
+        };
+        let why = |vms: serde_json::Value| {
+            let mut lend = taken();
+            lend["vms"] = vms;
+            fs::write(&file, lend.to_string()).expect("the lend is written");
+            let health = lender.health();
+            (health["state"].clone(), health["why"].clone())
+        };
+        assert_eq!(
+            why(json!([
+                entry("name", "agents-b1"),
+                entry("prefix", "agents-"),
+                entry("name", "agents-b1"),
+            ])),
+            (
+                json!("refused"),
+                json!("2 lends here name agents-b1 whole, so it is lent by none")
+            ),
+            "a machine named whole twice is refused every ask, so it is said unasked"
+        );
+        assert_eq!(
+            why(json!([
+                entry("prefix", "agents-"),
+                entry("name", "agents-b1"),
+                entry("prefix", "agents-"),
+                entry("prefix", "agents-"),
+            ])),
+            (
+                json!("refused"),
+                json!(
+                    "3 lends here say the prefix \"agents-\", so a machine it is the longest \
+                     for is lent by none"
+                )
+            ),
+            "as is a prefix said more than once"
+        );
+        assert_eq!(
+            why(json!([
+                entry("prefix", "agents-"),
+                entry("name", "agents-"),
+                entry("prefix", "agents-b"),
+                entry("name", "agents-b"),
+            ])),
+            (json!("answering"), serde_json::Value::Null),
+            "a name and a prefix spelt alike are two things said, each once"
+        );
+    }
+
+    #[test]
     fn a_lend_cut_off_from_every_machine_says_so() {
         let folder = tempfile::tempdir().expect("a folder");
         let file = folder.path().join("lend.json");

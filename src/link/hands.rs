@@ -308,7 +308,11 @@ mod tests {
         let noted = || {
             crate::lines::said()
                 .iter()
-                .filter(|said| **said == "mycelium: skiff is handed no lend: a lend isn't JSON")
+                .filter(|said| {
+                    **said
+                        == "mycelium: skiff is handed nothing new, and what it holds stands \
+                            until it lapses: a lend isn't JSON"
+                })
                 .count()
         };
         let mut said_last = Some(Said::now(true));
@@ -336,6 +340,11 @@ mod tests {
         assert!(
             said_last.as_ref().is_some_and(|said| !said.handed),
             "and that is what was said last"
+        );
+        assert!(
+            crate::lines::said().iter().any(|said| said
+                == "mycelium: skiff is handed no lend: spend-watch won't let room be spent"),
+            "said as a hand taken back, which it is"
         );
         assert!(unhanded(&mut here, unread(), &mut said_last, every).is_none());
         assert_eq!(
