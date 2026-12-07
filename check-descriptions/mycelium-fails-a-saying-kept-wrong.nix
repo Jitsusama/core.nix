@@ -2,5 +2,7 @@
   the script that holds the locked mycelium to each receptor's saying is itself held, against a
   stand-in mycelium: one that keeps who put each change up whole passes, for a login and for an
   address; one that keeps none, an address's host or name alone, a letter more at either end, or
-  another letter where a dot stands, fails naming the item; and a table that asks nothing fails
+  another letter where a dot stands, fails naming the item; one that refuses an address's item
+  or keeps another state than was said fails naming the saying; only a failed address's line
+  says where else to look; and a table that asks nothing fails saying so
 ''
