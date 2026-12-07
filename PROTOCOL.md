@@ -4998,12 +4998,21 @@ lands. One said another way is a mark kept. Only a mark said counts,
 on either side, and the two are read apart where a README is cut
 short. This machine's says the mark wherever a whole line read after
 its front matter opens says it, as one cut short after its mark
-does, or one that holds a byte of nothing below it; and where it
+does; and where it
 runs past what an answer reads with nothing certain in that, since
-what lies past can't be known to hold no mark. One that holds
-nothing, isn't there or is cut short before any mark says none, so
-a worker's whole one mends it as ever, though an answer keeps such a
-quest home. What would land
+what lies past can't be known to hold no mark. One that holds a byte
+of nothing is no text, and no line of it is trusted to open or close
+a front matter: it is read with each such byte taken out, and says
+the mark wherever a whole line of it does, so neither a byte on or
+above the opening line, nor a line that reads as closing the front
+matter above the mark, nor a README written two bytes a letter
+hides one. One that isn't there
+says none. One that holds nothing, is cut short before any mark, or
+is no text with no line that says one
+says nothing certain and holds none to take off, so a worker's whole
+one mends it as ever, though an answer keeps such a quest home, and
+the node's log says each such mend, with whether the
+README taken says the mark. What would land
 keeps the mark only in a front matter that closes with the mark
 inside it: one cut short would take the mark off in two steps, and
 one left open would lose it to whoever closes it. While this
@@ -5765,7 +5774,18 @@ A change found while hearing the other end is said at the next look:
   A quest's own record moves only once the first of the sharing end's
   files comes to be written in its place; until then it stays where it
   was, neither read nor said, so a link that drops first leaves it
-  there.
+  there. It moves for no worker's copy, this machine's or one beside
+  it. No worker's word takes a quest up here. Of a record that waits
+  for a lasting machine's copy no file of a worker's is asked, and one
+  that comes unasked is let be: what a worker given the quest to
+  write says it holds is kept, said in the node's log once a wait,
+  counted as waited on so a worker leaving isn't let go with it, and
+  heard again at the first look that finds the record moved and that
+  copy's README here. The record moves at the copy's first file, a
+  journey before a README, so the wait runs on until the README has
+  come. What a worker writes is weighed against this machine's, file
+  by file, and a record moved aside first, or one moved whose README
+  is yet to come, would leave it nothing to be weighed against.
   A scratch folder named moves aside as it is named. It is said
   before the files, so a folder's files are carried once heard of.
   An ended quest's record still crosses, so the README saying it ended

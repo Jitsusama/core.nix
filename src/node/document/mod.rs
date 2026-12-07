@@ -532,36 +532,59 @@ pub(crate) fn text_says_home(readme: &[u8]) -> bool {
     matches!(mark_in(&readme[..readme.len().min(most)]), Marked::Said)
 }
 
-/// Whether the README of the quest `quest` in `store` says the mark,
+/// What the README of a quest on this machine's disk says of the
+/// mark that keeps the quest's documents home ([`readme_says_home`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OnDisk {
+    /// The mark, or a README of which it can't be known that it
+    /// holds none.
+    Marked,
+    /// No mark: its front matter closes without one, it is text
+    /// with no front matter, or no README is there.
+    Unmarked,
+    /// Nothing certain, and no mark read: it holds nothing, is cut
+    /// short before any mark, or is no text with no whole line that
+    /// says one.
+    Unsure,
+}
+
+/// What the README of the quest `quest` in `store` says of the mark,
 /// opened as an answer opens it ([`opened`]) and read as far in. One
 /// whose front matter is left open, or that holds a byte of nothing,
 /// says it where a whole line read does, as one cut short after its
 /// mark: the mark is plainly on the disk. So does one that runs past
 /// what is read with nothing certain in it, as a front matter longer
 /// than that: what lies past can't be known to hold no mark. One
-/// that isn't there, is a link, holds nothing or is cut short before
-/// any mark says none, though an answer keeps its quest home: none
-/// is there to take off.
+/// that holds nothing, is cut short before any mark, or is no text
+/// with no whole line that says it, says nothing
+/// certain, though an answer keeps its quest home: none is there to
+/// take off, and what is written over it mends it. One that isn't
+/// there or is a link says none.
 ///
 /// # Errors
 ///
 /// A store that can't be read now says neither, and is its error.
-pub(crate) fn readme_says_home(store: &Path, quest: &str) -> std::io::Result<bool> {
-    let said = || -> Result<bool, Missing> {
+pub(crate) fn readme_says_home(store: &Path, quest: &str) -> std::io::Result<OnDisk> {
+    // What is no quest's id is opened nowhere.
+    if !forage::is_quest_id(quest) {
+        return Ok(OnDisk::Unmarked);
+    }
+    let said = || -> Result<OnDisk, Missing> {
         let mut front = Vec::new();
         let readme = opened(store, quest)?.1;
         readme.take(README_READ).read_to_end(&mut front)?;
         let past = u64::try_from(front.len()).is_ok_and(|read| read >= README_READ);
         Ok(match mark_in(&front) {
-            Marked::Said => true,
-            Marked::Unknown { line } => line || past,
-            Marked::Unsaid => false,
+            Marked::Said => OnDisk::Marked,
+            Marked::Unknown { line } if line || past => OnDisk::Marked,
+            Marked::Unknown { .. } => OnDisk::Unsure,
+            Marked::Unsaid => OnDisk::Unmarked,
         })
     };
     match said() {
-        Ok(said) => Ok(forage::is_quest_id(quest) && said),
+        Ok(said) => Ok(said),
         Err(Missing::Store(error)) => Err(error.into()),
-        Err(_) => Ok(false),
+        Err(_) => Ok(OnDisk::Unmarked),
     }
 }
 
@@ -710,13 +733,21 @@ enum Marked {
 /// as [`keeps_home`] reads one. Of a front matter that doesn't close
 /// within what was read the last line may be cut short, and says
 /// nothing. One that holds a byte of nothing is no text, so nothing
-/// is certain of it, but its lines are read all the same for what
-/// they say. The lines are walked once from the last, each with the
-/// next that isn't blank, so a README of blank lines costs no more
-/// than its length.
+/// is certain of it, and no line of it is trusted to open or close a
+/// front matter: with each such byte taken out, every whole line is
+/// read for what it says, so a byte on the opening line, a line that
+/// reads as closing the front matter above the mark, an unseen
+/// letter above the opening, and a README written two bytes a
+/// letter each hide no line that says the mark.
 fn mark_in(readme: &[u8]) -> Marked {
     let text = !readme.contains(&0);
     let readme = String::from_utf8_lossy(readme);
+    if !text {
+        let readme = readme.replace('\0', "");
+        let lines: Vec<&str> = readme.split(['\n', '\r']).collect();
+        let line = says(&lines[..lines.len().saturating_sub(1)]);
+        return Marked::Unknown { line };
+    }
     // A line ends as any writer ends one.
     let mut lines = readme.split(['\n', '\r']).peekable();
     let blank = |line: &&str| line.trim_matches(['\u{feff}', ' ', '\t']).is_empty();
@@ -724,25 +755,33 @@ fn mark_in(readme: &[u8]) -> Marked {
     let opens = |line: &&str| line.trim_start_matches('\u{feff}').trim_end() == "---";
     if lines.next_if(opens).is_none() {
         return match lines.peek() {
-            Some(_) if text => Marked::Unsaid,
-            _ => Marked::Unknown { line: false },
+            Some(_) => Marked::Unsaid,
+            None => Marked::Unknown { line: false },
         };
     }
     let rest: Vec<&str> = lines.collect();
     let closes = rest.iter().position(|line| line.trim_end() == "---");
-    let front = &rest[..closes.unwrap_or(rest.len().saturating_sub(1))];
+    let said = says(&rest[..closes.unwrap_or(rest.len().saturating_sub(1))]);
+    match closes {
+        Some(_) if said => Marked::Said,
+        Some(_) => Marked::Unsaid,
+        None => Marked::Unknown { line: said },
+    }
+}
+
+/// Whether a line of `lines` says a word for `documents` ([`marks`]).
+/// The lines are walked once from the last, each with the next that
+/// isn't blank, so a README of blank lines costs no more than its
+/// length.
+fn says(lines: &[&str]) -> bool {
     let (mut said, mut after) = (false, None);
-    for line in front.iter().rev() {
+    for line in lines.iter().rev() {
         said = said || marks(line, after);
         if !line.trim().is_empty() {
             after = Some(*line);
         }
     }
-    match closes {
-        Some(_) if text && said => Marked::Said,
-        Some(_) if text => Marked::Unsaid,
-        _ => Marked::Unknown { line: said },
-    }
+    said
 }
 
 /// Whether `line` of a front matter says a word for `documents`, the
