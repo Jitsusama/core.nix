@@ -8386,6 +8386,94 @@ mod tests {
     }
 
     #[test]
+    fn a_run_handed_in_place_of_one_that_waits_is_kept_and_said_once() {
+        // The job kept on disk is what a net that leaves takes up
+        // again, so it names the head handed last too.
+        let state = state("forward-in-place-kept");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let world = Stand::default();
+        let settler = Settler::new(&world, &state);
+        let run_of = |test: &str, newest: &str| Job::Forward {
+            head: "m".into(),
+            newest: newest.into(),
+            test: test.into(),
+        };
+        let search_of = |test: &str| Job::Search {
+            base: "s".into(),
+            head: "n".into(),
+            test: test.into(),
+        };
+        settler.hand(run_of("vm-a", "k"));
+        // Another test's run takes no test's place, the same run
+        // handed again changes nothing, a search takes no run's place
+        // and a run takes no search's.
+        settler.hand(run_of("vm-b", "k"));
+        settler.hand(run_of("vm-a", "k"));
+        settler.hand(search_of("vm-a"));
+        settler.hand(search_of("vm-c"));
+        settler.hand(run_of("vm-c", "n"));
+        let newest_kept = || -> Vec<(String, String)> {
+            let mut kept: Vec<_> = state
+                .settling()
+                .iter()
+                .map(|job| {
+                    let said = |key: &str| job[key].as_str().unwrap_or_default().to_owned();
+                    (said("test"), said("newest"))
+                })
+                .collect();
+            kept.sort();
+            kept
+        };
+        let pair = |test: &str, newest: &str| (test.to_owned(), newest.to_owned());
+        assert_eq!(
+            (newest_kept(), said(&state)),
+            (
+                vec![pair("vm-a", "k"), pair("vm-b", "k"), pair("vm-c", "")],
+                String::new()
+            ),
+            "a job that took no run's place was kept or said as one that did"
+        );
+        settler.hand(run_of("vm-a", "n"));
+        assert_eq!(
+            newest_kept(),
+            [pair("vm-a", "n"), pair("vm-b", "k"), pair("vm-c", "")],
+            "the job kept for a run handed in another's place names the older head"
+        );
+        assert!(
+            said(&state).ends_with("vm-a's run, which waits its turn, goes at n, handed since\n"),
+            "a run handed in the place of one that waits wasn't said: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_run_handed_takes_the_place_of_its_own_tests_run_alone() {
+        // No hold stands, so each run that has its turn says the head
+        // it was let go at, and one whose place was taken says none.
+        let state = state("forward-in-place-own");
+        let world = Stand::default();
+        let settler = Settler::new(&world, &state);
+        for (test, newest) in [("vm-b", "k"), ("vm-a", "k"), ("vm-a", "n")] {
+            settler.hand(Job::Forward {
+                head: "m".into(),
+                newest: newest.into(),
+                test: test.into(),
+            });
+        }
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.close();
+        });
+        let said = said(&state);
+        let let_go = |run: &str| said.contains(&format!("{run} is let go unrun"));
+        assert!(
+            let_go("vm-b's run at k") && let_go("vm-a's run at n") && !let_go("vm-a's run at k"),
+            "a run handed for one test took the place of another's, or of none: {said}"
+        );
+    }
+
+    #[test]
     fn a_run_let_go_unrun_keeps_no_job_behind_a_settles_write() {
         // A run at the head its hold says the test last failed at is
         // let go with nothing to write. Its job waited on the hold's
