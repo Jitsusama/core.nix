@@ -108,7 +108,7 @@ use crate::link::NO_QUEST_ASKED;
 use crate::link::starts::{Asks, QUEST_ANSWERED_WITHIN, Unsent};
 use crate::share::ledger;
 use crate::store::Store;
-use crate::wire::{Document, Hypha, Kept, OPEN, Response, View};
+use crate::wire::{Document, Hypha, OPEN, Response, View};
 
 /// The most records one page lists, the first by id.
 pub(super) const MOST_LISTED: usize = 1024;
@@ -486,13 +486,9 @@ async fn elsewhere<S: Store>(
         far(&shared.asks, (lender, &beside), asked, BESIDE_AFTER).await
     };
     let read = read.map_err(|why| unheld(&why))?;
-    // The lender's own link may say a view too long to write; nothing
-    // else answered for a view's word is one.
-    let a_view = matches!(
-        read.1.document,
-        Some(Document::Open(_) | Document::Kept(Kept::Long))
-    );
-    if viewed && !a_view {
+    // Nothing else answered for a view's word is one: no view comes to
+    // more than a link writes, so none is said too long to.
+    if viewed && !matches!(read.1.document, Some(Document::Open(_))) {
         return Err(unheld(&format!("{} answered no view of the quest", read.0)));
     }
     Ok(read_from(shared, &by, (quest, document), read))
