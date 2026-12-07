@@ -19446,6 +19446,51 @@ mod tests {
         );
     }
 
+    // Our council on the first mend (000121): with nothing forgetting
+    // a refusal at its session's end, what a link remembers it told
+    // wants a bound, and one that forgets all it told at the bound
+    // says every refusal again at each pass once more stand than it:
+    // a link puts each refused presence again at every change. Past
+    // what it remembers, a refusal is left unsaid and counted.
+    #[tokio::test]
+    async fn a_link_says_no_more_refusals_than_it_remembers_and_counts_the_rest() {
+        const REMEMBERED: usize = 1024;
+        const OVER: usize = 6;
+        let skiff = Memory::default();
+        let named = |n: usize| format!("tern{n:04}");
+        for n in 0..REMEMBERED + OVER {
+            let relayed = json!({
+                "session": named(n), "addresses": [], "groups": [], "relayedFrom": "osprey",
+            });
+            skiff
+                .put_presence(&named(n), "tern", &relayed)
+                .expect("tern's word of it, as another machine's");
+        }
+        let (skiff_end, far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let stubs = || (0..REMEMBERED + OVER).map(|n| stub_of_terns(&named(n)));
+        let twice: Vec<Frame> = stubs().chain(stubs()).chain([present("kest01")]).collect();
+        says(&mut far_writing, &opens_saying("kestrel", twice)).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        assert_eq!(
+            said_times("refused tern"),
+            REMEMBERED,
+            "each it remembers is said once, and those past them not at all"
+        );
+
+        far_writing.shutdown().await.expect("shut");
+        drop((far_writing, far_reading));
+        let _ended = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("skiff's end ends");
+        let ended = said_holding("link ended having said").await;
+        let unsaid = REMEMBERED + 2 * OVER;
+        assert!(
+            ended.contains(&format!("said {unsaid} more presences")),
+            "those past what it remembers, and each said again, are counted: {ended}"
+        );
+    }
+
     // Held back behind tern's own word, kestrel's stub of tern's session
     // is the one way left to it once tern's word is let go: it lands
     // then, and nothing was said of its wait.
