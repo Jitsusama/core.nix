@@ -2949,9 +2949,8 @@ async fn taking_a_turn(
 /// handover `kept` says keeps it, as a room made for agents while cells
 /// may still come, isn't released as it hands over but dialled again, so
 /// what keeps it lets it go once it has stood empty. A way to a room
-/// beside this one isn't dialled while a link here carries that room,
-/// where its name sorts first or a newer link with it took this way's
-/// last over ([`resting_on_its_dial`]). A way whose dial
+/// beside this one whose name sorts first isn't dialled while a link
+/// here carries that room ([`resting_on_its_dial`]). A way whose dial
 /// starts a provider's program is dialled in its turn
 /// ([`taking_a_turn`]).
 async fn linking(
@@ -2964,7 +2963,7 @@ async fn linking(
 ) -> Linked {
     let words = dial.there(&[]);
     turned_away_before(&*dial, &refusals, &words).await;
-    let (mut wait, mut ever_up, mut carrying, mut taken) = (REDIAL_FIRST, false, None, false);
+    let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
     let here = membership.hello().machine;
     loop {
         // Held from before the dial, so no other way of this node's to
@@ -2973,7 +2972,7 @@ async fn linking(
         // machine goes on carrying it across a drop.
         carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let beside = |room: &str| beside(room, &store, shares.as_ref(), &starting, whose);
-        resting_on_its_dial(&*dial, &store, (&here, taken), beside).await;
+        resting_on_its_dial(&*dial, &store, &here, beside).await;
         let turn = taking_a_turn(&dial, &store, &refusals.bringing).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
@@ -2983,7 +2982,8 @@ async fn linking(
         let dialled = dialling.is_ok();
         let (ended, said) = match dialling {
             Ok(mut connection) => {
-                let (said, starting) = (connection.said.take(), Some(starting.clone()));
+                let said = connection.said.take();
+                let starting = Some(starting.clone());
                 let ended = link::run(
                     store.clone(),
                     &membership,
@@ -2997,9 +2997,6 @@ async fn linking(
             Err(error) => (Err(error), None),
         };
         drop(turn);
-        // Whether a newer link with its machine took this one over,
-        // which a room beside this one rests on before the next dial.
-        taken = ended.as_ref().is_err_and(link::taken_over);
         let noted = (said.as_ref(), refused_here(&ended));
         hold_noted(&*dial, &refusals.holds, &here, noted);
         // A dial that can't even start fails at once, here, so it keeps
@@ -3105,16 +3102,6 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 /// rule both hold, and the other rests on that link, looking each
 /// [`REDIAL_LOOKED_EVERY`] and dialling once the claim here is free.
 ///
-/// The name that sorts first rests the same way where this way's last
-/// link was `taken_over` by a newer one with the room: a room that
-/// dials whatever its name, as one whose build holds no such rule or
-/// whose node just started, took the link over at each dial of its
-/// own, and this room's next dial took it back: about 80 times in
-/// twelve minutes on each of three rooms, over the seven rooms beside
-/// them, on 7 December. Its dial has the link once it has taken it,
-/// and this room dials again as that link ends. A link that ended any other way is dialled again by the
-/// name that sorts first whoever carries the room, as before.
-///
 /// This node's other ways that keep the machine's name gave way
 /// before ([`carrying_alone`]), and a link of this way's that ended
 /// let its claim go, so one held is the far machine's own dial, which
@@ -3136,11 +3123,10 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 async fn resting_on_its_dial(
     dial: &impl Dial,
     store: &impl Store,
-    (here, taken_over): (&str, bool),
+    here: &str,
     beside: impl Fn(&str) -> bool,
 ) {
-    let rests = |room: &String| taken_over || here > room.as_str();
-    let Some(room) = dial.machine().filter(rests) else {
+    let Some(room) = dial.machine().filter(|room| here > room.as_str()) else {
         return;
     };
     if !beside(&room) {
@@ -21981,8 +21967,6 @@ mod tests {
         /// Wren's claim here, held as the end serving wren's own dial
         /// holds it, for as long as that dial stands.
         theirs: Option<store::Claim>,
-        /// The room's way to wren.
-        way: Arc<WayToWren>,
     }
 
     impl RoomBeside {
@@ -22078,14 +22062,13 @@ mod tests {
             name: "work".to_owned(),
             machine: here.to_owned(),
         };
-        let way = Arc::new(WayToWren::over(
-            dir,
-            &far,
-            ("the way", wren != Wren::Unnamed),
-            &dialled,
-        ));
         let keeping = tokio::spawn(keep_linked(
-            Arc::clone(&way),
+            Arc::new(WayToWren::over(
+                dir,
+                &far,
+                ("the way", wren != Wren::Unnamed),
+                &dialled,
+            )),
             near.clone(),
             membership,
             (
@@ -22101,7 +22084,6 @@ mod tests {
             dials,
             near,
             theirs,
-            way,
         }
     }
 
@@ -22286,84 +22268,6 @@ mod tests {
             room.dialled_within(Duration::from_millis(1500)).await,
             1,
             "and dials within a second of wren's link dropping again"
-        );
-    }
-
-    // On 7 December each of three rooms lost its link with the seven
-    // rooms beside it once a minute. Those dialled whatever their
-    // names, as a build from before the rule does; each dial took this
-    // room's link over, and this room, its name sorting first, dialled
-    // again and took it back. A room whose link the other's own dial
-    // took over rests on that dial, as the name that sorts after does.
-    #[tokio::test(start_paused = true)]
-    async fn a_room_whose_name_sorts_first_rests_once_the_other_s_dial_took_its_link_over() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut room = room_beside(dir.path(), "skiff", Wren::Beside);
-        // Wren's own dial isn't up as skiff's node starts.
-        room.theirs = None;
-        assert_eq!(
-            room.dialled_within(Duration::from_secs(60)).await,
-            1,
-            "skiff sorts before wren, so it dials, and its link stands"
-        );
-        room.theirs_comes_again().await;
-        assert_eq!(
-            room.dialled_within(Duration::from_secs(600)).await,
-            0,
-            "wren's own dial took skiff's link over, so skiff rests on it and dials no more"
-        );
-        // It rests and hasn't stopped: wren's dial drops.
-        room.theirs = None;
-        assert_eq!(
-            room.dialled_within(Duration::from_millis(1500)).await,
-            1,
-            "and skiff dials within a second of wren's link dropping"
-        );
-        assert!(
-            room.near.claimed_here().contains("wren"),
-            "skiff's own link carries wren again"
-        );
-    }
-
-    // The rest after a link was taken over is for that link alone: one
-    // that ended any other way is dialled again by the name that sorts
-    // first, whoever carries the room, as its first is.
-    #[tokio::test(start_paused = true)]
-    async fn a_link_that_ended_any_other_way_is_dialled_again_by_the_name_that_sorts_first() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut room = room_beside(dir.path(), "skiff", Wren::Beside);
-        room.theirs = None;
-        assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 1);
-        // Wren's own dial takes skiff's link over, stands and drops,
-        // and skiff's next link stands a while.
-        room.theirs_comes_again().await;
-        room.dialled_within(Duration::from_secs(600)).await;
-        room.theirs = None;
-        room.dialled_within(Duration::from_secs(600)).await;
-        assert!(
-            room.near.claimed_here().contains("wren"),
-            "skiff's own link carries wren"
-        );
-        // That link ends as wren's end goes, taken over by none, and
-        // wren's own dial is up before skiff's next.
-        room.way.drops();
-        let near = room.near.clone();
-        let theirs = tokio::time::timeout(PATIENCE, async move {
-            loop {
-                if let Some(claim) = near.claim("wren").expect("a memory store claims") {
-                    break claim;
-                }
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-        });
-        room.theirs = Some(
-            theirs
-                .await
-                .expect("skiff's link ended and let wren's claim go"),
-        );
-        assert!(
-            room.dialled_within(Duration::from_secs(600)).await > 0,
-            "no newer link took this one over, so skiff dials though wren's own link stands"
         );
     }
 
