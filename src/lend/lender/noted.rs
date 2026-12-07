@@ -78,7 +78,7 @@ impl Reasons {
     }
 
     /// Counts an asking of `machine` whose reason stands as a link
-    /// last said it, so a machine a link looks at keeps its place
+    /// last found it, so a machine a link looks at keeps its place
     /// ahead of those no link asks of. One forgotten stays so.
     pub(super) fn still(&mut self, machine: &str) {
         if let Some(kept) = self.of.get_mut(machine) {
