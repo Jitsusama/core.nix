@@ -51,9 +51,12 @@ Programs run beside the repository rather than built into the command:
   sees. A tip made again whose head owes the tests a change under
   `src/share` waits for ends 1 too, told to build them at the head and
   make the train again. A head that only takes back one merge of
-  main's own line, leaving `src/share` as main held it before and as
-  the remote's branch `green` holds it, owes none. A check counts as
-  passed only as built from
+  main's own line owes none where it leaves `src/share` as main held
+  it before and as main came to hold it on its own line since the
+  remote's branch `green`, the tests having run on exactly that
+  folder, and hasn't gone back from since. Tests kept at a tip answer
+  for the merges under it that hold the folder as it does. A check
+  counts as passed only as built from
   the flake at the commit's root. However it is asked, an end the gate
   didn't choose is no
   answer: a command that failed under it, or a copy of it cut short,
