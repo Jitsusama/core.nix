@@ -5012,6 +5012,26 @@ onLinux {
             "        Self {"
             "            source: Source::File(file, declarers),"
           ];
+          # The one place a lender is made of what it is handed, from its
+          # function's first line: it takes no lender, so none made of a
+          # file is made again as handed there.
+          handedMade = [
+            "    fn handed_keeping("
+            "        folder: PathBuf,"
+            "        cut_beside: PathBuf,"
+            "        runtime: Option<PathBuf>,"
+            "        keeps: bool,"
+            "    ) -> Self {"
+            "        let kept = runtime"
+            "            .as_deref()"
+            "            .filter(|_| keeps)"
+            "            .map(kept::Keeps::within);"
+            "        let held = kept"
+            "            .as_ref()"
+            "            .and_then(|kept| held_again(kept, runtime.as_deref()));"
+            "        Self {"
+            "            source: Source::Handed(Mutex::new(held)),"
+          ];
           # The look takes the function that reads a lend's file from
           # the main file, by name.
           borrows = [
@@ -5023,6 +5043,7 @@ onLinux {
           parses =
             runsIn "mod.rs" lines (sourced ++ [ "" ] ++ cuts)
             && runsIn "mod.rs" lines made
+            && runsIn "mod.rs" lines handedMade
             && runsIn "looked.rs" looking borrows
             && runsIn "mod.rs" lines [
               "fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {"
@@ -5037,13 +5058,19 @@ onLinux {
             # spelling, where it stands, in `read`, and in the look's run
             # and the line that takes it; the one that reads its text
             # where it stands, in a comment under it and in that
-            # function; each line but the comment in a run read here.
+            # function; each line but the comment in a run read here,
+            # and the comment held by what it says.
             && reading (countScan "mod.rs" lines "lend_of" 2)
             && reading (countScan "looked.rs" looking "lend_of" 2)
             && reading (countScan "named.rs" saying "lend_of" 0)
             && reading (countScan "mod.rs" lines "of_text" 1)
             && reading (countScan "looked.rs" looking "of_text" 0)
             && reading (countScan "named.rs" saying "of_text" 2)
+            && reading (
+              countScan "named.rs" saying
+                "    /// a prefix or a name; why otherwise, as [`Self::of_text`] says it"
+                1
+            )
             # Each function read whole is so spelled once in the main
             # file and nowhere in the look's or the function's own, and
             # no line of conditional compiling is added to the three:

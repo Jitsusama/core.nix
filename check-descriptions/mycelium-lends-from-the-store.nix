@@ -37,10 +37,11 @@
   none of those three files gaining a line of conditional compiling, the one place a lender is
   made of a file holding that file as given, and each line of those three files that says a
   lender's source held by what it says, sixteen in all, so that none sets it but that place and
-  the one where a lender is made of what it is handed, the function that
+  the one where a lender is made of what it is handed, in a function that takes no lender, read
+  from its first line to that one, the function that
   reads a lend's file named, in any spelling, only where it stands, in those lines, and in the
   look's lines and the line that takes it from the main file, and the one
-  that reads its text only where it stands, in a comment and in that function; the function's own file names it once and says the
+  that reads its text only where it stands, in a comment held by what it says and in that function; the function's own file names it once and says the
   lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
   in a run or a struct read, and the first says that word in one line, the field that holds
   them, and the second in one, writing what it hands, and takes a part of the file's JSON
