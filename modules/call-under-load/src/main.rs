@@ -17,8 +17,10 @@
 //!
 //! It keeps out of Joel's calls: it asks `a-call-is-on --here`, which hears
 //! a call on this machine by its microphone, before it starts and every five seconds after,
-//! and the calendar, keeping ten minutes clear of any meeting there. A run
-//! stopped or skipped writes nothing.
+//! and the calendar, keeping ten minutes clear of any meeting there. It
+//! keeps off while Joel is at the keys too, since its Chromiums load his
+//! apps' own slice, but for every other hour, so cadence still has one to
+//! read (src/gate.rs says how, and what it costs). A run stopped or skipped writes nothing.
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -90,9 +92,12 @@ fn help() -> Help {
             Help::new("run", "the hour's test call, as its timer runs it")
                 .example(
                     "call-under-load run",
-                    "measures the hour, unless Joel is in a call",
+                    "measures the hour, unless Joel is in a call; every other hour at the keys",
                 )
-                .exit(Exit::Done, "measured, or skipped for a call or a meeting")
+                .exit(
+                    Exit::Done,
+                    "measured, or skipped for a call, a meeting or Joel at the keys",
+                )
                 .exit(
                     Exit::Unavailable,
                     "Chromium, the calendar or the call check isn't there",
@@ -461,6 +466,9 @@ fn run(context: &Context) -> Result<(), Failure> {
     })?;
     let started = seconds_now();
     if let Some(why) = gate::kept_clear(&calendar, started * 1000, LONGEST * 1000) {
+        return skip(why);
+    }
+    if let Some(why) = gate::kept_off(&calendar, &runtime, &state(), started, LONGEST * 1000) {
         return skip(why);
     }
     // Chromium, never Google Chrome, which a managed machine enrols with
