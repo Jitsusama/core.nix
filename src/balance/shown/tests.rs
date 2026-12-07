@@ -758,7 +758,7 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
     });
     let shown = packing(one_held);
     assert!(
-        shown.contains(", \"te [31mrn\" going first with its 1 session;")
+        shown.contains(r#", "te\u{1b}[31mrn" going first with its 1 session;"#)
             && !shown.contains('\x1b'),
         "{shown}"
     );
@@ -833,6 +833,11 @@ fn what_a_watch_holds_of_the_pack_is_said_after_its_verdict() {
             "with 96 kept free; not held: the watch couldn't tell when this was read, \
              so it counts none and its count begins again",
         ),
+        // No watch says so, and one that did would hold its verdict.
+        (
+            watched(Some(Verdict::OneFewer), 0, None),
+            "with 96 kept free; held: the watch counts 0 of its last readings saying the same",
+        ),
     ] {
         assert!(
             shown.contains("pack: this minute") && shown.trim_end().ends_with(after),
@@ -887,7 +892,8 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
     };
     let shown = packing(marked);
     assert!(
-        shown.contains("since \"te [31mrn\" doesn't say its cores") && !shown.contains('\x1b'),
+        shown.contains(r#"since "te\u{1b}[31mrn" doesn't say its cores"#)
+            && !shown.contains('\x1b'),
         "{shown}"
     );
     let none = said(
@@ -1006,9 +1012,8 @@ fn going_first(machine: &str) -> String {
 // December 2026 no case named a machine holding a quote or a
 // backslash, so the escaping that keeps one from closing its own
 // quotes could go with every test green; one of only dots or dashes
-// was said bare, as the sentence's own marks; one that cleans to a
-// machine's name wasn't held to be judged before it is cleaned; and
-// a long one ran on with no end.
+// was said bare, as the sentence's own marks; and a long one ran on
+// with no end.
 #[test]
 fn a_quoted_name_stays_inside_its_quotes_and_ends() {
     for (machine, said) in [
@@ -1016,9 +1021,6 @@ fn a_quoted_name_stays_inside_its_quotes_and_ends() {
         ("te\"rn\\", r#""te\"rn\\""#),
         ("...", r#""...""#),
         ("-", r#""-""#),
-        ("tern\u{7}", r#""tern""#),
-        (" tern", r#""tern""#),
-        ("térn", r#""térn""#),
         ("", r#""""#),
     ] {
         assert_eq!(going_first(machine), said, "{machine:?}");
@@ -1030,10 +1032,56 @@ fn a_quoted_name_stays_inside_its_quotes_and_ends() {
         format!("\"{long}\" (cut short)"),
         "one longer is cut to as many"
     );
+}
+
+// The same reading: a quoted name was cleaned before it was quoted,
+// so its quotes said it was odd and hid how: one with a space before
+// it, or a bell after, read as the machine's own name in quotes. A
+// quote that only looks like the sentence's was drawn as itself, so
+// a name could look as if it closed its quotes. And the cut counted
+// characters before their escapes, so a name "cut to 64" could be
+// drawn several times as long, and one cut at a backslash is safe
+// only while the cut is made before the escaping. So a quoted name
+// is drawn as it was said, in plain ASCII, every other character as
+// its escape, and cut by what is drawn, never through an escape.
+#[test]
+fn a_quoted_name_is_drawn_plain_as_it_was_said_and_cut_as_drawn() {
+    for (machine, said) in [
+        ("tern\u{7}", r#""tern\u{7}""#),
+        (" tern", r#"" tern""#),
+        ("tern ", r#""tern ""#),
+        ("te\nrn", r#""te\nrn""#),
+        ("te\x1b[31mrn", r#""te\u{1b}[31mrn""#),
+        ("t\u{e9}rn", r#""t\u{e9}rn""#),
+        ("te\u{201d}rn", r#""te\u{201d}rn""#),
+        ("te\u{202e}rn", r#""te\u{202e}rn""#),
+        ("te\u{ffff}rn", r#""te\u{ffff}rn""#),
+    ] {
+        let drawn = going_first(machine);
+        assert_eq!(drawn, said, "{machine:?}");
+        assert!(drawn.is_ascii(), "{machine:?} is drawn plain");
+    }
+    let most = "a".repeat(63);
+    for (last, which) in [
+        ('"', "a quote"),
+        ('\\', "a backslash"),
+        ('\u{e9}', "a letter"),
+    ] {
+        assert_eq!(
+            going_first(&format!("{most}{last}b")),
+            format!("\"{most}\" (cut short)"),
+            "{which} whose escape would pass the cut is left out whole"
+        );
+    }
     assert_eq!(
-        going_first(&format!("{}; held", "é".repeat(70))),
-        format!("\"{}\" (cut short)", "é".repeat(64)),
-        "by its characters, never through one"
+        going_first(&"\u{e9}".repeat(70)),
+        format!("\"{}\" (cut short)", r"\u{e9}".repeat(10)),
+        "as many escapes as fit whole"
+    );
+    assert_eq!(
+        going_first(&format!("{}\"", "a".repeat(62))),
+        format!("\"{}\\\"\"", "a".repeat(62)),
+        "an escape that ends at the cut is drawn whole and nothing is cut"
     );
 }
 
