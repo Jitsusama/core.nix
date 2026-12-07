@@ -672,19 +672,14 @@ fn held_until_return(running: &Running, said: &str) -> Option<i32> {
     // else typed, which a busy host can keep the first from being, so
     // it is pressed again, with as long between. Three is all a slow
     // start explains: a hold that loses keys must not pass by the
-    // one in many it happens to hear.
-    let mut pressed = 0;
-    loop {
+    // one in many it happens to hear. After the third the portal has
+    // as long to go as any step has: a loaded host is slow to end
+    // it, and no slower to hear the key.
+    for _ in 0..3 {
         running.press(KeyCode::Enter, KeyModifiers::NONE);
         if running.read() {
             break;
         }
-        pressed += 1;
-        assert!(
-            pressed < 3,
-            "a held end wasn't closed by Return: {:#?}",
-            running.rows()
-        );
     }
     let code = running.ended();
     assert!(
