@@ -16276,20 +16276,188 @@ mod tests {
             "---\ndocuments: home\nstatus: active\n---\n# Row\n",
         )
         .expect("the quest marked");
-        // Two minutes on, tern's own word of a session is taken only
-        // after all that time brought, and what skiff says of one
-        // started then comes after what the mark took back.
-        passes(&skiff, &mut far_writing, Duration::from_secs(120), "after").await;
-        skiff.start_here("zed", json!({"session": "zed"}), true);
-        let heard = heard_until(&mut lines, |frame| presence_of(frame, "zed")).await;
-        let taken_back = heard.iter().any(|frame| {
-            matches!(frame, Frame::Presence { session, body, .. }
-                if session == "late" && *body == kept_row("late", KEPT_OPEN))
-        });
+        // Nothing of presence moves from here on. A minute and a
+        // half brings the link's own keep, half a minute after which
+        // at the latest a reading of the mark stands no longer, and
+        // what that took back is all there is left to hear.
+        time_passes(Duration::from_secs(90)).await;
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "late")).await;
         assert!(
-            taken_back,
-            "the words of a quest marked stood two minutes on: {heard:?}"
+            matches!(heard.last(), Some(Frame::Presence { body, .. })
+                if *body == kept_row("late", KEPT_OPEN)),
+            "the words of a quest marked weren't taken back a minute and a half on, \
+             with nothing moving: {heard:?}"
         );
+    }
+
+    /// Moves the clock on by `long`, a look at a time as a running
+    /// clock brings them, with nothing said and nothing started.
+    async fn time_passes(long: Duration) {
+        let mut left = long;
+        while !left.is_zero() {
+            let step = left.min(LOOK_EVERY);
+            tokio::time::advance(step).await;
+            tokio::task::yield_now().await;
+            left -= step;
+        }
+    }
+
+    /// What skiff, a machine that declares what `declared` says,
+    /// whose `record` names who made it and whether a key lets tern
+    /// in ([`skiff_kept_by`]), and that keeps [`KEPT_HOME`] home,
+    /// says to an end that is no worker by its way in and opens with
+    /// `said`: all of it, from the link's first word until a session
+    /// started once that end's machine is kept, so in a pass made
+    /// knowing what the end said of itself.
+    async fn heard_by_an_end_let_in_as_no_worker(
+        declared: &crate::declared::Declared,
+        record: (Option<&str>, bool),
+        said: &[Frame],
+    ) -> Vec<Frame> {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let _places = places_keeping_home(dir.path());
+        store.start_here("kept", row_on("kept", KEPT_HOME, "A Title Kept Home"), true);
+        let (mut lines, mut far, _ended) = skiff_kept_by(&store, dir.path(), declared, record);
+        says(&mut far, said).await;
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "kept")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+        store.start_here("zed", json!({"session": "zed"}), true);
+        heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "zed")).await);
+        heard
+    }
+
+    // A room shares no quest with an end beside it whose node answers
+    // that it declares nothing, as a room's does whose declaration
+    // isn't laid as its link opens: such an end read a session on a
+    // quest kept home whole all the same, and nothing in the log
+    // said what it was told as.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_that_declares_nothing_reads_no_name_of_a_quest_a_room_keeps_home() {
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring_nothing());
+        let before = crate::lines::said().len();
+        let heard =
+            heard_by_an_end_let_in_as_no_worker(&declares(true), (None, false), &said).await;
+        let crossed = crossed(&heard);
+        assert!(
+            !crossed.contains("Title Kept Home"),
+            "an end that declares nothing was told by a room the name of a quest kept home: \
+             {crossed}"
+        );
+        let told = crate::lines::said()[before..].join("\n");
+        assert!(
+            told.contains("tern") && told.contains("as a room is"),
+            "the log never said tern is told as a room is: {told}"
+        );
+    }
+
+    // Any end a key lets in can say in its hello that it made this
+    // machine. A lasting machine is made by none, and shares with an
+    // end that says so and declares itself a worker as with a worker:
+    // such an end read a session on a quest kept home whole.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_that_says_it_made_a_lasting_machine_reads_no_name_of_a_quest_kept_home() {
+        let said = a_room_saying_it_made_skiff();
+        let heard =
+            heard_by_an_end_let_in_as_no_worker(&declares(false), (None, false), &said).await;
+        let crossed = crossed(&heard);
+        assert!(
+            !crossed.contains("Title Kept Home"),
+            "a room that says it made a lasting machine was told the name of a quest kept \
+             home: {crossed}"
+        );
+    }
+
+    /// Skiff as [`home_keeping`] runs it, linked with an end that is
+    /// no worker by its way in and is the test's own to speak: what
+    /// skiff says to it, and where it answers.
+    fn home_keeping_heard(skiff: &Memory, dir: &std::path::Path) -> SkiffEnding {
+        let (store, starting) = (skiff.clone(), relaying(dir));
+        let shares = places_keeping_home(dir);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let skiff_end = tokio::spawn(async move {
+            let connection = connection(reading, writing);
+            run(
+                store,
+                &member("skiff"),
+                connection,
+                Some(shares),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, far_writing) = tokio::io::split(far);
+        (BufReader::new(far_reading).lines(), far_writing, skiff_end)
+    }
+
+    // A home node's stub of a session living through another link
+    // went whole, its title and its fence with it, to every end that
+    // is no worker by its way in: a room that dialled the node among
+    // them, which says itself that it is one.
+    #[tokio::test]
+    async fn a_room_that_dialled_a_home_node_is_told_a_stub_as_a_worker_is() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, wren) = (Memory::default(), Memory::default());
+        let mut row = row_on("wren01", KEPT_HOME, "A Title Kept Home");
+        row["fence"] = json!("strict");
+        wren.start_here("wren01", row, true);
+        let _to_wren = home_keeping(&skiff, &wren, "wren", true, dir.path());
+        until(&skiff, |store| standing(store, "wren01")).await;
+        let (mut lines, mut far, _ended) = home_keeping_heard(&skiff, dir.path());
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        says(&mut far, &said).await;
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
+        until(&skiff, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+        skiff.start_here("zed", json!({"session": "zed"}), true);
+        heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "zed")).await);
+        let crossed = crossed(&heard);
+        assert!(
+            !crossed.contains("Title Kept Home") && !crossed.contains("strict"),
+            "a room that dialled a home node was told a stub as no worker is: {crossed}"
+        );
+    }
+
+    // A home node's stubs of one reading are made once, and whether a
+    // quest is kept home is no part of a reading: a mark laid with
+    // nothing of presence moving left the title in every room's stub
+    // of another machine's session for as long as nothing moved.
+    #[tokio::test(start_paused = true)]
+    async fn a_mark_laid_takes_the_title_from_a_stub_with_nothing_moving() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+        let readme = dir.path().join("quests").join(KEPT_OPEN).join("README.md");
+        tern.start_here(
+            "tern01",
+            row_on("tern01", KEPT_OPEN, "A Title Marked Late"),
+            true,
+        );
+        let _to_kestrel = home_keeping(&skiff, &kestrel, "kestrel", true, dir.path());
+        let _to_tern = home_keeping(&skiff, &tern, "tern", false, dir.path());
+        until(&kestrel, |store| {
+            title_held(store, "tern01") == Some(json!("A Title Marked Late"))
+        })
+        .await;
+        assert!(
+            readme.exists(),
+            "the quest's README, where the test looks for it"
+        );
+
+        std::fs::write(
+            &readme,
+            "---\ndocuments: home\nstatus: active\n---\n# Row\n",
+        )
+        .expect("the quest marked");
+        time_passes(Duration::from_secs(90)).await;
+        until(&kestrel, |store| title_held(store, "tern01").is_none()).await;
     }
 
     #[tokio::test(start_paused = true)]
