@@ -1816,9 +1816,15 @@ async fn run_paced(
     end.keep_held_back();
     // What this process held back of the ledgers is written as the
     // link ends: no look of this link's comes after, and a link that
-    // is a process of its own takes what it held back with it.
-    if let Some(ledgers) = &ledgers {
-        ledgers.write_as_a_link_ends();
+    // is a process of its own takes what it held back with it. Each
+    // is written whole, megabytes of a large quest's, so on a thread
+    // that may block: a node's links share one thread, and written
+    // there every link would wait out each write.
+    if let Some(ledgers) = ledgers {
+        let written = tokio::task::spawn_blocking(move || ledgers.write_as_a_link_ends());
+        if let Err(stopped) = written.await {
+            said!("what a link held back of its ledgers isn't written as it ends: {stopped}");
+        }
     }
     end.say_paths();
     let waited = end.leave_waiting();

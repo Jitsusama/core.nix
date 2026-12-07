@@ -1583,7 +1583,8 @@ impl Ledgers {
     /// link does as it ends: no look of its own comes after, and a
     /// link that is a process of its own takes what it held back
     /// with it. One another holds is left to a later look or to the
-    /// node's stop.
+    /// node's stop, which the log says. Each is written whole, so it
+    /// is for a thread that may block.
     pub fn write_as_a_link_ends(&self) {
         self.write_held(true, false);
     }
@@ -1622,8 +1623,17 @@ impl Ledgers {
                 let file = fs::File::open(path.with_extension("lock"))?;
                 let held = rustix::fs::flock(&file, lock);
                 // Whoever holds it wrote it if it was due as they
-                // took it, and a later look writes it otherwise.
+                // took it, and a later look writes it otherwise. A
+                // link's end has no later look of its own, so it
+                // says what it leaves.
                 if held == Err(rustix::io::Errno::WOULDBLOCK) {
+                    if whenever {
+                        said!(
+                            "{} is held by another as a link ends, so what is held back \
+                             of it is written by a later look or as the node stops",
+                            path.display()
+                        );
+                    }
                     return Ok(());
                 }
                 held?;
