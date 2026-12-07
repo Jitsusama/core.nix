@@ -37160,9 +37160,10 @@ exec sleep 30 >/dev/null 2>&1
             matches!(&taken, Ok(Response::Taken(taken)) if taken["ended"] == "restarting"),
             "skiff takes what tern, a room beside it, passed on: {taken:?}"
         );
-        assert!(
-            builds.links.join("mycelium.onward").exists(),
-            "and keeps beside its link that the build goes onward once it is proved"
+        assert_eq!(
+            fs::read_link(builds.links.join("mycelium.onward")).ok(),
+            Some(build),
+            "and keeps beside its link that this build goes onward once it is proved"
         );
     }
 

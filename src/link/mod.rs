@@ -39283,6 +39283,17 @@ mod tests {
         kept: &std::path::Path,
         shaped: fn(Connection) -> Connection,
     ) -> (FarLines, WriteHalf<DuplexStream>, starts::Asks) {
+        skiff_a_room_let_in_asking_tern(kept, member("skiff"), shaped).await
+    }
+
+    /// Skiff asking tern as [`skiff_a_room_asking_tern`] has it, its
+    /// link let in as `membership` says: by the realm alone, which
+    /// proves no name, or by a key that proves the far end is tern.
+    async fn skiff_a_room_let_in_asking_tern(
+        kept: &std::path::Path,
+        membership: impl Membership + 'static,
+        shaped: fn(Connection) -> Connection,
+    ) -> (FarLines, WriteHalf<DuplexStream>, starts::Asks) {
         std::fs::create_dir_all(kept).expect("skiff's folder");
         let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
         std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
@@ -39299,7 +39310,7 @@ mod tests {
             let way = shaped(connection(reading, writing));
             run(
                 Memory::default(),
-                &member("skiff"),
+                &membership,
                 way,
                 Some(here),
                 Some(starting),
@@ -39502,6 +39513,37 @@ mod tests {
             written["Take"].get("passed"),
             None,
             "and the first take to cross is the client's: {heard:?}"
+        );
+    }
+
+    // Our council 000131, F6, 7 December 2026: every passing tested
+    // crossed a line this node dialled, so nothing held the other half
+    // of what proves an end. Of two rooms only one dials; the room
+    // that was dialled passes a build to the room that dialled it by
+    // the key that room's link came in by, which proves its name.
+    #[tokio::test]
+    async fn a_build_is_passed_on_to_an_end_a_key_alone_proved() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let keyed = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let (mut lines, _far_writing, asks) =
+            skiff_a_room_let_in_asking_tern(dir.path(), keyed, |end| end).await;
+        let said = json!({"kind": "mycelium", "path": a_build()});
+        let take = serde_json::from_value::<crate::take::Take>(said).expect("a take reads");
+        let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
+        let mut asking = std::pin::pin!(asks.pass("tern", take));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, takes) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        let written = serde_json::to_value(heard.last().expect("a frame")).expect("it writes");
+        assert_eq!(
+            written["Take"].get("passed"),
+            Some(&json!(true)),
+            "the build crosses, said as passed on, though no line was dialled: {heard:?}"
         );
     }
 
