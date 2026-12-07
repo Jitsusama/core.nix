@@ -2925,10 +2925,6 @@ pub struct Exchange {
     /// The quests the log said keep spent files from the other end
     /// ([`Self::withholds_spent`]), which it says once a quest.
     spent_told: BTreeSet<String>,
-    /// What is kept of each README a worker sent that would have
-    /// taken the mark that keeps a quest's documents home off
-    /// ([`Self::keeping_mark`]).
-    mark_kept: MarkKept,
     /// The files of each quest that stay home from the other end, a
     /// worker given the quest only to read ([`Self::leaves_home`]), so
     /// the log says once how many do for as long as this link says the
@@ -3993,29 +3989,29 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
+        // Boxed, so the talk a link holds is no larger for it.
+        let no_body = Box::new(SentNoBody::by(&other));
+        // Unread, none is known to be staged, so each is asked from its
+        // start, which drops what was staged of it.
+        let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
+            said!("couldn't read what an earlier link to {other} left staged: {error}");
+            BTreeMap::new()
+        });
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
-            // Boxed, so the talk a link holds is no larger for it.
-            no_body: Box::new(SentNoBody::by(&other)),
-            // Unread, none is known to be staged, so each is asked from its
-            // start, which drops what was staged of it.
-            left: pieces.left(STAGED_FOR).unwrap_or_else(|error| {
-                said!("couldn't read what an earlier link to {other} left staged: {error}");
-                BTreeMap::new()
-            }),
             machine,
             deleted_whole: SentDeleted::at_the_word_of(&other),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
             pieces,
+            left,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
             handed: BTreeMap::new(),
             spent_owed: BTreeMap::new(),
             spent_told: BTreeSet::new(),
-            mark_kept: MarkKept::default(),
             home: BTreeMap::new(),
             sent_here: BTreeMap::new(),
             by_name: BTreeMap::new(),
@@ -4058,6 +4054,7 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
+            no_body,
             living_there: BTreeSet::new(),
             above_again: true,
             named: BTreeSet::new(),
@@ -10833,7 +10830,7 @@ impl Exchange {
         if kept {
             return Ok(whole);
         }
-        if self.mark_kept.said.insert(id.to_owned()) {
+        if self.untaken.mark.said.insert(id.to_owned()) {
             said!(
                 "{}, a worker, sent a README of {} without the mark that keeps its documents \
                  home, which this machine's holds, so it isn't taken and is put beside",
@@ -10841,7 +10838,7 @@ impl Exchange {
                 crate::declared::controls_escaped(id),
             );
         }
-        self.mark_kept.beside = Some(id.to_owned());
+        self.untaken.mark.beside = Some(id.to_owned());
         Ok(Whole::As(Settled::Beside))
     }
 
@@ -11059,7 +11056,7 @@ impl Exchange {
         theirs: &State,
         (body, mode): (&[u8], Option<u32>),
     ) -> io::Result<String> {
-        let unmarked = (self.mark_kept.beside.take()).is_some_and(|quest| quest == id);
+        let unmarked = (self.untaken.mark.beside.take()).is_some_and(|quest| quest == id);
         let beside = quest.put_beside(shared, &self.other, body, mode)?;
         match &beside.put {
             Put::Held | Put::Over | Put::Anew => {}
@@ -12657,6 +12654,9 @@ struct Untaken {
     /// Each way the worker spoke of an id shaped as no quest's that it
     /// said: once a link for each, whatever the ids.
     unshaped: BTreeSet<Spoke>,
+    /// The READMEs of the worker's not taken for the mark that keeps a
+    /// quest's documents home, each put beside this end's.
+    mark: MarkKept,
 }
 
 impl Untaken {
