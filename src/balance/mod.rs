@@ -916,6 +916,37 @@ mod tests {
         }
     }
 
+    // Council 000124: a machine kept off by the cordon's key that
+    // also refuses by another says the refusal alone, by its key: it
+    // takes no new work, so saying it kept off while another fits
+    // would understate it. The case that held `cordoned` beside
+    // another key's refusal was taken away and none said the new way.
+    #[test]
+    fn a_cordoned_machine_that_refuses_by_another_key_says_the_refusal_alone() {
+        use crate::declared::{Effect, Taint};
+        let taint = |key: &str, effect: Effect, why: &str| Taint {
+            key: key.to_owned(),
+            effect,
+            why: why.to_owned(),
+        };
+        let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+        own.declared.get_or_insert_with(Default::default).taints = vec![
+            taint(
+                placement::CORDONED,
+                Effect::PreferNot,
+                "its person is at it",
+            ),
+            taint("key-held", Effect::Never, "it holds a key"),
+        ];
+        let reading = read(&[own], &[], now());
+        let tern = of(&reading, "tern");
+        assert_eq!(tern.cordoned, None);
+        assert_eq!(
+            (tern.refuses.as_deref(), tern.refuses_by.as_deref()),
+            (Some("it holds a key"), Some("key-held"))
+        );
+    }
+
     /// What the row of tern in `reading` says of why it refuses, as a
     /// line kept of it holds it: null where it says none.
     fn refuses(reading: &Reading) -> serde_json::Value {
@@ -927,7 +958,7 @@ mod tests {
     // leans to the one machine that takes none of it, so the row says
     // that it refuses, and why, by whatever key it does.
     #[test]
-    fn a_machine_that_refuses_by_the_cordons_key_says_so_in_its_row() {
+    fn a_machine_that_refuses_by_any_key_keeps_its_why_as_a_cordons_is() {
         use crate::declared::{Effect, Taint};
         let row = |key: &str, effect: Effect| {
             let mut own = machine("tern", 16, 64, 40, 4.6, 20);
