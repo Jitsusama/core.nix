@@ -95,6 +95,7 @@ mod keep;
 mod pressure;
 mod quarantine;
 mod reads;
+mod refusing;
 mod runs;
 #[cfg(test)]
 mod scratch;
@@ -111,7 +112,7 @@ use std::thread;
 
 use building::{built, clean_commit, passed_at, unpassed};
 use checks::Derivations;
-use evaluating::{derivations, evaluated_unbuilt, names, pure};
+use evaluating::{derivations, evaluated, evaluated_refusing, names, pure};
 use quarantine::Held;
 use runs::Run;
 use sent::Went;
@@ -131,11 +132,6 @@ const UNANSWERED: u8 = 69;
 
 /// Set on the far side's run, which runs there and never sends itself on.
 const HERE: &str = "CHANGED_CHECKS_HERE";
-
-/// The first of main's commits none of whose checks reads a built path as
-/// it is evaluated: core's #8689, which mended the second of two such
-/// reads, #8685 (117f15b8) having mended the first.
-const UNBUILT_SINCE: &str = "473d44188c0e4e4b9a1c2fc1813e82a75c0da8f5";
 
 /// What a run was asked for.
 #[expect(
@@ -270,48 +266,6 @@ fn broke(why: String) -> Failure {
     Failure::new(Exit::Failed, why)
 }
 
-/// A comparison that couldn't go on, as it said why. One Nix refused for
-/// a check's read of a built path says whose read it is likely to be: a
-/// base from before main's own were mended still holds them, and one
-/// since holds none, so the change brought it.
-fn stopped(root: &str, base: &str, why: String) -> Failure {
-    if !why.contains(evaluating::READS_BUILT) {
-        return broke(why);
-    }
-    // Asked quietly: a clone that lacks the commit is from before it too.
-    let mended = Command::new("git")
-        .args(["-C", root, "merge-base", "--is-ancestor", UNBUILT_SINCE, base])
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|ended| ended.success());
-    reads_built(mended)
-}
-
-/// What is said of a check's read of a built path, by whether the base
-/// has main's own such reads `mended`.
-fn reads_built(mended: bool) -> Failure {
-    let seen = "Nix's trace, above, names the file and line that read it";
-    if mended {
-        Failure::new(
-            Exit::Failed,
-            "this change has a check read a built path while it is evaluated, which builds \
-             the path inside every evaluation",
-        )
-        .because(format!(
-            "look at the built file in the check's build instead; {seen}"
-        ))
-    } else {
-        Failure::new(
-            Exit::Failed,
-            "a check reads a built path while it is evaluated, as two of main's did before \
-             this branch's base",
-        )
-        .because(format!(
-            "take main in, where 117f15b8 and 473d4418 mended them; {seen}"
-        ))
-    }
-}
-
 /// Name the checks the working tree's change touches, and build them if asked.
 fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     let root = run("git", &["rev-parse", "--show-toplevel"]).map_err(broke)?;
@@ -394,7 +348,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     if let Err(why) = noted.record(&log) {
         eprintln!("changed-checks: couldn't log the run: {why}");
     }
-    match compared.map_err(|why| stopped(&root, &base, why))? {
+    match compared.map_err(refusing::stopped)? {
         Compared::Passed => Ok(()),
         Compared::Broken => Err(Failure::new(
             Exit::Failed,
@@ -498,7 +452,10 @@ fn compare(
     // nothing.
     let commit = clean_commit()?;
     let compared = commit.as_deref();
-    let tree = &Working::of(flake, root, compared);
+    // Only a run that builds refuses a check's read of a built path, and
+    // asks the base of one it meets (`refusing.rs`).
+    let refusing = options.build.then(|| format!("{flake}?rev={base}"));
+    let tree = &Working::of(flake, root, compared, refusing);
     // What each check read at the newest head of main recorded, the base or
     // one it came after, spares evaluating at the base and in the tree each
     // check neither change reaches (`alone.rs`).
@@ -558,10 +515,17 @@ fn compare(
             noted.evaluated(evaluation);
             Ok(after)
         };
+        // A commit kept by a run that refused no read of a built path is
+        // evaluated again by one that does, and noted once it has been.
+        let refuses = tree.refusing.is_some();
         let after = match &commit {
+            Some(commit) if refuses && refusing::unproved(root, commit, system) => evaluate(),
             Some(commit) => by_tree::kept(root, commit, system, evaluate),
             None => evaluate(),
         };
+        if let (Some(commit), true, Ok(_)) = (&commit, refuses, &after) {
+            refusing::prove(root, commit, system);
+        }
         // The tree's phase ends here, before the build beside it is waited
         // for, which the run says as the build's own.
         let took = began.elapsed();
@@ -626,11 +590,16 @@ struct Working<'a> {
     root: &'a str,
     commit: Option<&'a str>,
     flake: String,
+    /// The base's flake, where the tree's checks are evaluated with each
+    /// read of a built path refused (`refusing.rs`).
+    refusing: Option<String>,
 }
 
 impl<'a> Working<'a> {
-    /// The tree at `root`, which `flake` names as it stands, at `commit`.
-    fn of(flake: &str, root: &'a str, commit: Option<&'a str>) -> Self {
+    /// The tree at `root`, which `flake` names as it stands, at `commit`,
+    /// its checks' reads of built paths refused where `refusing` names
+    /// the base's flake.
+    fn of(flake: &str, root: &'a str, commit: Option<&'a str>, refusing: Option<String>) -> Self {
         let flake = commit.map_or_else(
             || flake.to_owned(),
             |commit| {
@@ -647,6 +616,20 @@ impl<'a> Working<'a> {
             root,
             commit,
             flake,
+            refusing,
+        }
+    }
+
+    /// Evaluate these of the tree's checks to their derivations.
+    fn evaluated(
+        &self,
+        system: &str,
+        names: &[String],
+        evaluation: &mut runs::Evaluation,
+    ) -> Result<Derivations, String> {
+        match &self.refusing {
+            Some(base) => evaluated_refusing((&self.flake, base), system, names, evaluation),
+            None => evaluated(&self.flake, system, names, evaluation),
         }
     }
 }
@@ -676,7 +659,7 @@ fn ordinarily(
     let mut after = if ordinary.is_empty() {
         Derivations::new()
     } else {
-        evaluated_unbuilt(flake, system, &ordinary, evaluation)?
+        tree.evaluated(system, &ordinary, evaluation)?
     };
     let asked: std::collections::BTreeSet<&String> = ordinary.iter().collect();
     after.retain(|name, _| asked.contains(name));
@@ -694,13 +677,13 @@ fn vm_tests(
     vm: Vec<String>,
     evaluation: &mut runs::Evaluation,
 ) -> Result<Derivations, String> {
-    let (flake, root) = (tree.flake.as_str(), tree.root);
+    let root = tree.root;
     if let Some(unread) = unread(tree, base, system, judged, &vm) {
         return Ok(unread);
     }
     let (mut after, left) = alone::unreached(root, judged.1, tree.commit, system, (vm, "VM tests"));
     if !left.is_empty() {
-        let mut tree = evaluated_unbuilt(flake, system, &left, evaluation)?;
+        let mut tree = tree.evaluated(system, &left, evaluation)?;
         let asked: std::collections::BTreeSet<&String> = left.iter().collect();
         tree.retain(|name, _| asked.contains(name));
         after.extend(tree);

@@ -22,15 +22,17 @@ removed, or no longer evaluates. A check whose derivation is the same
 proves what it proved before, so only the others need building, and it
 builds them, all but the VM tests, which `run-subtests` takes a piece of
 and `merge-net needs` names where one runs whole before a merge.
-It evaluates the tree with every read of a built path refused, since a
-check that asks a package's output anything while it is evaluated, as
-`builtins.pathExists` of a file in it does, has Nix build that package
-inside each evaluation, before anything is compared: one round of the net
-waited 22 minutes on such a build on 7 December. A run that meets one
-fails, with Nix's trace of the file and line that read it, and says
-whether to take main in, where the two reads main held were mended, or
-that the change brought it; the check looks at the built file in its own
-build instead.
+A run that builds evaluates the tree with every read of a built path
+refused, since a check that asks a package's output anything while it is
+evaluated, as `builtins.pathExists` of a file in it does, has Nix build
+that package inside each evaluation, before anything is compared: with
+two such checks one round of the net spent 1343.6 s evaluating on 7
+December. A read the base holds among the same checks is said and left,
+as it is no part of the change; any other fails the run, with Nix's trace
+of the file and line that read it, and the check looks at the built file
+in its own build instead. A run that only names what moved, as the net's
+is, refuses nothing, so a read that reached main costs a round time and
+never stops it.
 `--build` adds every VM test the change moved, which no gate asks for, so
 it says how many before it sends them: on 6 November one run for a change
 to the shell alone held every VM builder for 66 minutes. A named check

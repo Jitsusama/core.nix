@@ -59,8 +59,7 @@ fn starting() -> MutexGuard<'static, ()> {
 /// with `ls-files -z` what the tree tracks under a folder, it names a
 /// file where the tree has the folder, and fails once that file names
 /// `tree`. A test writes `diff` a change a line, and it is given as
-/// git gives it with `-z`. The base comes after the main whose checks
-/// read no built path once a test writes `mended`.
+/// git gives it with `-z`.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -81,8 +80,6 @@ case "$1" in
           "HEAD unpushed") echo abcdef0123456789abcd ;;
           "--is-ancestor 0123456789abcdef0123"|"--is-ancestor 1a96207100000000000a") ;;
           "--is-ancestor 9876543210fedcba9876") ;;
-          "--is-ancestor 473d44188c0e4e4b9a1c2fc1813e82a75c0da8f5")
-            [ -e "$STAND_IN/mended" ] || exit 1 ;;
           *) exit 1 ;;
         esac ;;
       ls-files)
@@ -182,11 +179,15 @@ esac
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
-/// A base's derivations asked for with reads of built paths refused fail,
-/// since a base may hold main's own from before they were mended. Once a
-/// test writes `reads-built`, a tree's asked for so fail in the words Nix
-/// 2.35.6 said of such a read on 7 December, after a line of its trace
-/// where that is asked for.
+/// Each evaluation asked with reads of built paths refused is named in
+/// `refusing` by its side. A base's fails unless a test wrote
+/// `reads-built`, since a base is asked so only of a read its tree was
+/// refused. Once a test writes `reads-built`, a tree's chunk asked so
+/// that holds the words the file gives, or any chunk where it gives
+/// none, fails in the words Nix 2.35.6 said of such a read on 7
+/// December, after a line of its trace where that is asked for; a base's
+/// does once a test writes `base-reads-built`. A tree's chunk fails
+/// otherwise once a test writes `tree-chunk-fails`.
 /// The flake's source is `source`, and evaluated from it as a plain path
 /// it gives the base's checks.
 const NIX: &str = r#"#!/bin/sh
@@ -326,10 +327,17 @@ case "$5" in
     echo "$side" >> "$STAND_IN/chunks"
     case " $* " in
       *" --option allow-import-from-derivation false "*)
-        if [ "$side" = base ]; then
-          echo "refused the base's reads of built paths" >&2; exit 1
+        if [ "$side" = base ] && [ ! -e "$STAND_IN/reads-built" ]; then
+          echo "asked the base with reads of built paths refused" >&2; exit 1
         fi
-        if [ -e "$STAND_IN/reads-built" ]; then
+        echo "$side" >> "$STAND_IN/refusing"
+        reads=
+        if [ "$side" = base ]; then
+          if [ -e "$STAND_IN/base-reads-built" ]; then reads=1; fi
+        elif [ -e "$STAND_IN/reads-built" ]; then
+          case "$5" in *"$(cat "$STAND_IN/reads-built")"*) reads=1 ;; esac
+        fi
+        if [ -n "$reads" ]; then
           case " $* " in
             *" --show-trace "*) echo "while calling the 'pathExists' builtin" >&2 ;;
           esac
@@ -338,6 +346,9 @@ case "$5" in
           exit 1
         fi ;;
     esac
+    if [ -e "$STAND_IN/tree-chunk-fails" ] && [ "$side" = working ]; then
+      echo "the tree's chunk was killed" >&2; exit 1
+    fi
     if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = working ]; then
       : > "$STAND_IN/tree-began"; awaited base-failed; sleep 0.3
     elif [ -e "$STAND_IN/base-chunk-fails" ] && mkdir "$STAND_IN/base-chunk-began"; then

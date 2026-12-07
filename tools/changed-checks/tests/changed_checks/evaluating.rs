@@ -446,55 +446,164 @@ fn a_check_that_stops_evaluating_fails_the_run_and_nothing_is_built() {
     assert_eq!(stand_in.built(), "");
 }
 
-// On 7 December one round of the after-merge net waited 22 minutes while
-// Nix built a package inside the evaluation, for a check that asked
-// whether the package held a file. Two of main's checks read so, and a
-// branch cut before both were mended still holds them.
-#[test]
-fn a_check_reading_a_built_path_on_an_older_base_fails_saying_to_take_main_in() {
-    let stand_in = StandIn::new("reads-built");
+/// A stand-in whose tree's checks read a built path as they are
+/// evaluated: every chunk of them where `held` is empty, and else the
+/// chunk naming the check `held` gives in quotes.
+fn reading_built(test: &str, held: &str) -> StandIn {
+    let stand_in = StandIn::new(test);
     stand_in.checks("base", BASE);
     stand_in.checks("working", WORKING);
-    fs::write(stand_in.path("reads-built"), "").expect("written");
-
-    let ran = stand_in.run(&["--system", "x86_64-linux", "--build"]);
-
-    assert_eq!(ran.status.code(), Some(1), "{}", text(&ran.stderr));
-    let said = text(&ran.stderr);
-    assert!(
-        said.contains("as two of main's did before this branch's base")
-            && said.contains("take main in, where 117f15b8 and 473d4418 mended them"),
-        "a base from before the mends wasn't told to take main in: {said}"
-    );
-    assert!(
-        said.contains("while calling the 'pathExists' builtin"),
-        "the trace that names the read wasn't asked for: {said}"
-    );
-    assert_eq!(stand_in.built(), "", "a tree that couldn't be read was built");
+    fs::write(stand_in.path("reads-built"), held).expect("written");
+    stand_in
 }
 
+/// The sides asked with reads of built paths refused, in order.
+fn refused(stand_in: &StandIn) -> String {
+    fs::read_to_string(stand_in.path("refusing")).unwrap_or_default()
+}
+
+const ITS_OWN: &str = "this change has a check read a built path while it is evaluated";
+const THE_TRACE: &str = "while calling the 'pathExists' builtin";
+
+// On 7 December one round of the after-merge net spent 1343.6 s
+// evaluating while Nix built packages inside the evaluation, for two
+// checks that asked whether a package held a file.
 #[test]
-fn a_check_reading_a_built_path_on_a_base_since_the_mends_is_the_changes_own() {
-    let stand_in = StandIn::new("reads-built-since");
-    stand_in.checks("base", BASE);
-    stand_in.checks("working", WORKING);
-    fs::write(stand_in.path("reads-built"), "").expect("written");
-    fs::write(stand_in.path("mended"), "").expect("written");
+fn a_change_whose_check_reads_a_built_path_fails_with_nixs_trace_of_it() {
+    let stand_in = reading_built("reads-built", "");
 
     let ran = stand_in.run(&["--system", "x86_64-linux", "--build"]);
 
     assert_eq!(ran.status.code(), Some(1), "{}", text(&ran.stderr));
     let said = text(&ran.stderr);
     assert!(
-        said.contains("this change has a check read a built path while it is evaluated")
+        said.contains(ITS_OWN)
             && said.contains("look at the built file in the check's build instead"),
         "a change that brought the read wasn't told it is its own: {said}"
     );
-    assert!(
-        !said.contains("take main in"),
-        "a base that holds the mends was told to take main in: {said}"
+    assert_eq!(
+        said.matches(THE_TRACE).count(),
+        1,
+        "the trace that names the read wasn't asked for once: {said}"
     );
-    assert_eq!(stand_in.built(), "", "a tree that couldn't be read was built");
+    assert_eq!(
+        stand_in.built(),
+        "",
+        "a tree that couldn't be read was built"
+    );
+}
+
+#[test]
+fn a_vm_tests_read_of_a_built_path_fails_the_run_as_any_checks_does() {
+    let stand_in = reading_built("reads-built-vm", "\"vm-x\"");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+    assert_eq!(ran.status.code(), Some(1), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains(ITS_OWN) && said.contains(THE_TRACE),
+        "a VM test's read of a built path wasn't refused: {said}"
+    );
+}
+
+// A branch cut before main mended such a read still holds it, and so
+// would every branch once one reached main: neither is the change's.
+#[test]
+fn a_read_the_base_holds_too_is_said_and_its_checks_evaluated_as_before() {
+    let stand_in = reading_built("reads-built-at-base", "");
+    fs::write(stand_in.path("base-reads-built"), "").expect("written");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("does at the base, so it isn't taken as this change's")
+            && said.contains("Take main in if it has mended the read since this base"),
+        "a read the base holds wasn't said to be the base's: {said}"
+    );
+    assert!(
+        !said.contains(ITS_OWN) && !said.contains(THE_TRACE),
+        "a read the base holds was taken as the change's: {said}"
+    );
+    assert_ne!(stand_in.built(), "", "what the change moved wasn't built");
+}
+
+// The after-merge net names what moved with main's head as its tree: a
+// read refused there would stop every round until main was mended.
+#[test]
+fn a_run_that_only_names_what_moved_refuses_no_read_of_a_built_path() {
+    let stand_in = reading_built("reads-built-named", "");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        refused(&stand_in),
+        "",
+        "a run that builds nothing asked with reads refused"
+    );
+}
+
+#[test]
+fn an_evaluation_refusing_reads_that_fails_otherwise_fails_in_nixs_own_words() {
+    let stand_in = StandIn::new("refusing-fails-otherwise");
+    stand_in.checks("base", BASE);
+    stand_in.checks("working", WORKING);
+    fs::write(stand_in.path("tree-chunk-fails"), "").expect("written");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build"]);
+
+    assert_eq!(ran.status.code(), Some(1), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("the tree's chunk was killed") && said.contains("failed: exit status: 1"),
+        "what Nix said of an evaluation that failed wasn't passed on: {said}"
+    );
+    assert!(
+        !said.contains(ITS_OWN) && refused(&stand_in) == "working\n",
+        "a failure that was no read of a built path was asked of the base: {said}"
+    );
+}
+
+// A commit's derivations are kept by whichever run evaluated it first,
+// and `merge-net needs`, which refuses nothing, is often that run.
+#[test]
+fn a_commit_kept_by_a_run_that_refused_nothing_is_evaluated_again_before_a_merge() {
+    let stand_in = reading_built("reads-built-kept", "");
+    fs::write(stand_in.path("clean"), "").expect("written");
+    let named = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+    assert!(named.status.success(), "{}", text(&named.stderr));
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build"]);
+
+    assert_eq!(ran.status.code(), Some(1), "{}", text(&ran.stderr));
+    assert!(
+        text(&ran.stderr).contains(ITS_OWN),
+        "a commit kept by a run that refused nothing wasn't evaluated again: {}",
+        text(&ran.stderr)
+    );
+}
+
+#[test]
+fn a_commit_evaluated_with_reads_refused_is_not_evaluated_again() {
+    let stand_in = StandIn::new("refused-once");
+    stand_in.checks("base", BASE);
+    stand_in.checks("working", WORKING);
+    fs::write(stand_in.path("clean"), "").expect("written");
+    let first = stand_in.run(&["--system", "x86_64-linux", "--build"]);
+    assert!(first.status.success(), "{}", text(&first.stderr));
+    let once = refused(&stand_in);
+
+    let again = stand_in.run(&["--system", "x86_64-linux", "--build"]);
+
+    assert!(again.status.success(), "{}", text(&again.stderr));
+    assert_eq!(
+        refused(&stand_in),
+        once,
+        "a commit evaluated with reads refused was evaluated so again"
+    );
 }
 
 #[test]
