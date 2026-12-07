@@ -8745,6 +8745,9 @@ impl<S: Store> Shared<S> {
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
         here.holds = Some(hold::running(&self.held));
+        // Which build this node is, by what that build says of itself,
+        // so a person's view of the machines shows which run which.
+        here.revision = crate::take::revision_run_by(&self.builds);
         // What it runs for the rooms beside it, so the machine the
         // person works on can say where a build a door turned away
         // went.
@@ -19955,6 +19958,8 @@ mod tests {
     // beside to a machine that keeps which one made it.
     mod beside;
     pub(in crate::node) mod carried;
+    // And the build a node says it runs.
+    mod built;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
     // And a desk fed what no cell here claims.

@@ -293,6 +293,17 @@ pub struct Machine {
     /// where it has taken none, or its node is too old to say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken: Option<serde_json::Value>,
+    /// The revision of the build of mycelium its node runs, as that
+    /// build says it of itself ([`crate::take::revision_run_by`]): the
+    /// time of the commit it was made from, in whole seconds. It says
+    /// which commit's time and no commit: two builds of one commit say
+    /// the same, on any system. Unknown where its node runs no build
+    /// of its store or one that says none, or is too old to say.
+    /// Measuring leaves it unknown: only a node knows which build it
+    /// is, and a link's end that measures in its place may be another
+    /// program.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
     /// How it stands, as its own health daemon says ([`own_health`]):
     /// unknown where its node asks none, none answers, or the node is too
     /// old to say. Measuring leaves it unknown; the node and its links set
@@ -988,6 +999,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         links: Vec::new(),
         updated: update::last(&sources.updated),
         taken: crate::take::last(&sources.taken),
+        // Only a node says it, of the build it runs.
+        revision: None,
         health: None,
         kit: None,
         worker: false,
@@ -1710,6 +1723,24 @@ mod tests {
         if cfg!(any(target_os = "linux", target_os = "macos")) {
             assert!(boot_id().is_some(), "this boot is named");
         }
+    }
+
+    #[test]
+    fn a_machine_keeps_the_revision_its_node_said_and_one_that_said_none_says_none() {
+        let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
+        let mut heard = said(&measure("kestrel", &Sources::nowhere()));
+        assert_eq!(
+            heard.get("revision"),
+            None,
+            "measuring says no build: only a node knows which it runs"
+        );
+        heard["revision"] = serde_json::json!(1_796_605_410_u64);
+        let kept: Machine = serde_json::from_value(heard).expect("a machine");
+        assert_eq!(
+            said(&kept)["revision"],
+            serde_json::json!(1_796_605_410_u64),
+            "what its node said of its build is kept and said on"
+        );
     }
 
     #[test]

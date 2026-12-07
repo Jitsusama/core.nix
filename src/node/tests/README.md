@@ -8,6 +8,8 @@ module of its `tests` that shares its helpers:
   day's count, said in the log once and not each lend. A link back
   ends it at its time, and a take-back then says what was lent
   meanwhile.
+- `built.rs`: the build a node says it runs. Its machine's facts say
+  the revision that build says of itself.
 - `carried.rs`: what a node hands the link another machine dialled,
   by what that link said it carries as it connected.
 - `cordoned.rs`: a node given a cordon file. New work goes to the
