@@ -235,6 +235,13 @@ impl Way {
         }
     }
 
+    /// Whether agents' cap holds what arrives: its filter stands on an IFB
+    /// what arrives is turned to, since on one it isn't turned to the
+    /// filter stops nothing.
+    pub fn holds_cap(self) -> bool {
+        self.capped && self.turned
+    }
+
     /// This way with agents' cap off: what goes straight in while nothing
     /// limits it does again, and the rest goes through the CAKE alone.
     pub fn uncapped(self) -> Self {

@@ -67,7 +67,10 @@
 # whole beside agents held to their cap: VM tests' lines by 310 for its
 # own, and duplicated lines by 18 for its machines' opening lines, router
 # and server, the same as the call's test's: folding them into a shared
-# file would change the call's test while a case of it is quarantined.
+# file would change the call's test while a case of it is quarantined,
+# and VM tests' lines by 5 more for the call's test telling a second
+# held in Joel's CAKE from one passed by it, since the cap keeps the
+# download turned with nothing limiting it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -84,7 +87,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46330;
+    vm-test-lines = 46335;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

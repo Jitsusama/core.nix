@@ -260,7 +260,7 @@ fn agents_download_cap_is_said_as_it_stands() {
         "a cap that wouldn't go on was said to be switched off"
     );
     assert!(
-        said_of(None, false).is_empty(),
+        said_of(None, None).is_empty(),
         "a shaper from before the cap was said to hold one or not"
     );
 }

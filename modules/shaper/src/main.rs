@@ -387,8 +387,10 @@ struct Shaped {
     told_at: Option<Instant>,
     /// Whether a limit holds what the link receives.
     download: Download,
-    /// How what the link receives goes, as last moved.
+    /// How what the link receives goes, as last moved, and when a move
+    /// last failed, so the next waits its turn (`steer_when_due`).
     way: qdisc::Way,
+    steer_failed: Option<Instant>,
     /// Whether its download is held under the line for a call.
     room: room::Room,
     /// The line its download is held under for a call, its own or its
@@ -782,6 +784,7 @@ fn start(
         told_at: None,
         download: Download::Turned,
         way,
+        steer_failed: None,
         room: room::Room::default(),
         line: None,
         line_told: (false, None),
@@ -848,13 +851,15 @@ fn install(
         false
     };
     // Taking the IFB back took its filters off with the rest.
-    Some(steer(link, ifb, qdisc::Way::installed(turned), way))
+    Some(steer(link, ifb, qdisc::Way::installed(turned), way, true))
 }
 
-/// Where an administrator switches agents' download cap off until it's
-/// removed or the machine boots, read each step, so it takes without a
-/// switch or a restart: what arrives goes then as it did before the cap
-/// (`qdisc::Way`).
+/// Where agents' download cap is switched off until it's removed or the
+/// machine boots, read each step, so it takes without a switch or a
+/// restart: what arrives goes then as it did before the cap
+/// (`qdisc::Way`). Agents in wheel can write it, as they can already
+/// stop the shaper when a call's bar trips, so keeping it root's alone
+/// would hold back no agent; status says when it's there.
 const UNCAPPED: &str = "/run/shaper-held/agents-download-uncapped";
 
 /// Whether tc's `error` taking something away says it wasn't there.
@@ -877,16 +882,48 @@ fn capped() -> bool {
 /// arrives goes the way it would with the cap off, so a cap that fails
 /// never keeps a limit's CAKE from Joel's download nor lets what passes
 /// stand alone. Gives the way it reached, `now` when every move took.
-fn steer(dev: &str, ifb: &str, was: qdisc::Way, now: qdisc::Way) -> qdisc::Way {
-    let reached = steer_to(dev, ifb, was, now);
-    if reached == now || !now.capped || reached.capped {
+/// A failing command's words go to the journal only when `tell`.
+fn steer(dev: &str, ifb: &str, was: qdisc::Way, now: qdisc::Way, tell: bool) -> qdisc::Way {
+    let reached = steer_to(dev, ifb, (was, now), tell);
+    if reached == now || !now.holds_cap() || reached.holds_cap() {
         return reached;
     }
-    steer_to(dev, ifb, reached, now.uncapped())
+    steer_to(dev, ifb, (reached, now.uncapped()), tell)
+}
+
+/// How long a move that failed waits before it's tried again, so a tc
+/// that keeps refusing runs once a second rather than at each step, as
+/// the journal and the status say.
+const STEER_AGAIN: Duration = Duration::from_secs(1);
+
+/// `steer`, unless a move `failed` less than `STEER_AGAIN` ago, when what
+/// arrives stays as it `was`; notes when a move fails, and tells the
+/// journal only the first failure in a row, so a fault that lasts says
+/// itself once rather than every second.
+fn steer_when_due(
+    (dev, ifb): (&str, &str),
+    was: qdisc::Way,
+    now: qdisc::Way,
+    failed: &mut Option<Instant>,
+) -> qdisc::Way {
+    if was == now {
+        *failed = None;
+        return was;
+    }
+    if failed.is_some_and(|at| at.elapsed() < STEER_AGAIN) {
+        return was;
+    }
+    let reached = steer(dev, ifb, was, now, failed.is_none());
+    if reached == now {
+        *failed = None;
+    } else {
+        *failed = Some(Instant::now());
+    }
+    reached
 }
 
 /// `steer`'s moves alone, giving where the last whole step left it.
-fn steer_to(dev: &str, ifb: &str, was: qdisc::Way, now: qdisc::Way) -> qdisc::Way {
+fn steer_to(dev: &str, ifb: &str, (was, now): (qdisc::Way, qdisc::Way), tell: bool) -> qdisc::Way {
     let mut reached = was;
     for (way, commands) in qdisc::steps(dev, ifb, was, now) {
         for command in commands {
@@ -894,7 +931,9 @@ fn steer_to(dev: &str, ifb: &str, was: qdisc::Way, now: qdisc::Way) -> qdisc::Wa
             match sh(&command) {
                 Err(e) if taking_away && gone_already(&e) => {}
                 Err(e) => {
-                    eprintln!("{e}");
+                    if tell {
+                        eprintln!("{e}");
+                    }
                     return reached;
                 }
                 Ok(_) => {}
@@ -1855,6 +1894,7 @@ struct Vpn {
     down: u64,
     ifb: String,
     way: qdisc::Way,
+    steer_failed: Option<Instant>,
     mark: Option<String>,
 }
 
@@ -2073,6 +2113,7 @@ fn follow_vpns(
                     turned,
                     ..v.way
                 }),
+            steer_failed: was.filter(|_| same_ifb).and_then(|v| v.steer_failed),
             mark: vpn_mark(name),
         };
         if !qdisc::vpn_ours(&json) || moved(was_up, up) {
@@ -2130,7 +2171,7 @@ fn follow_vpn_back(
     }
     // An IFB that couldn't be made is no place to turn to.
     if built || !way.turned {
-        kept.way = steer(name, &ifb, kept.way, way);
+        kept.way = steer_when_due((name, &ifb), kept.way, way, &mut kept.steer_failed);
     }
 }
 
@@ -2940,9 +2981,12 @@ fn go_straight(s: &mut Shaped, straight: bool) {
         return;
     }
     let name = s.uplink.name.clone();
-    let reached = steer(&name, &s.ifb, s.way, way);
-    if reached.capped != s.way.capped {
-        eprintln!("{name}: {}", said_of_the_cap(reached.capped, way.capped));
+    let reached = steer_when_due((&name, &s.ifb), s.way, way, &mut s.steer_failed);
+    if reached.holds_cap() != s.way.holds_cap() {
+        eprintln!(
+            "{name}: {}",
+            said_of_the_cap(reached.holds_cap(), way.capped)
+        );
     }
     s.way = reached;
     // A turn that failed leaves the download as it was, tried again next
@@ -3102,8 +3146,8 @@ fn write_status(
             live: s.real_time.flowing() != realtime::Flowing::Nothing,
             live_typed: s.real_time.flowing() == realtime::Flowing::Typed,
             straight: !s.way.turned || s.way.passing,
-            capped: Some(s.way.capped),
-            uncapped: match (s.way.capped, capped()) {
+            capped: Some(s.way.holds_cap()),
+            uncapped: match (s.way.holds_cap(), capped()) {
                 (true, _) => None,
                 (false, false) => Some(Uncapped::SwitchedOff),
                 (false, true) => Some(Uncapped::Failed),

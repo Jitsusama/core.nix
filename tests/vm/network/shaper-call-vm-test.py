@@ -244,13 +244,18 @@ class Rig:
     def watch(self) -> None:
         """Note once a second in WATCHED, until watched, how eth1's download is held.
 
-        Each second's line is whether the download is turned through the IFB, the IFB's queues,
-        and the shaper's status, so a hold is seen standing through the calls rather than once
+        Each second's line is whether the download goes through the IFB's CAKE, turned with no
+        filter passing it by to 1:40 since agents' cap keeps it turned, the IFB's queues, and
+        the shaper's status, so a hold is seen standing through the calls rather than once
         after them, and the shaper's room is told from the controller's own cut.
         """
-        turned = "tc filter show dev eth1 ingress | grep -c mirred"
+        ifb = self.ifb()
+        caked = (
+            "tc filter show dev eth1 ingress | grep -q mirred"
+            f" && ! tc filter show dev {ifb} parent 1: | grep -qw 1:40 && echo 1 || echo 0"
+        )
         each = (
-            f'printf "%s\\t%s\\t%s\\n" "$({turned})" "$(tc -j qdisc show dev {self.ifb()})"'
+            f'printf "%s\\t%s\\t%s\\n" "$({caked})" "$(tc -j qdisc show dev {ifb})"'
             ' "$(cat /run/shaper/status.json)"'
         )
         self.client.succeed(
@@ -261,7 +266,7 @@ class Rig:
     def watched(self) -> list[tuple[bool, int | None, int | None]]:
         """Stop the watch, and give what it noted of each second.
 
-        Whether the download was turned through the IFB, the IFB's CAKE's rate, and the room
+        Whether the download went through the IFB's CAKE, the CAKE's rate, and the room
         the shaper said held eth1, both in kbit/s, None where there was none. A line the stop
         cut short, or a status read as it was written, is passed over.
         """
@@ -269,7 +274,7 @@ class Rig:
         _, text = self.client.execute(f"cat {WATCHED}")
         seconds = []
         for line in text.splitlines():
-            turned, _, rest = line.partition("\t")
+            caked, _, rest = line.partition("\t")
             ifb, _, status = rest.partition("\t")
             try:
                 queues: list[Json] = json.loads(ifb)
@@ -280,7 +285,7 @@ class Rig:
             rate = cake.get("options", {}).get("bandwidth")
             room = next((link.get("room") for link in links if link["name"] == "eth1"), None)
             kbit = int(rate) * 8 // 1000 if isinstance(rate, int) else None
-            seconds.append((turned.strip() not in {"", "0"}, kbit, room))
+            seconds.append((caked.strip() not in {"", "0"}, kbit, room))
         return seconds
 
     def router_drops(self) -> int:
@@ -822,7 +827,7 @@ def under_load(
             )
             let_go = [second for second in seconds if not held_for_a_call(*second)]
             assert not let_go, (
-                f"the download wasn't held for the calls throughout, its seconds turned, at,"
+                f"the download wasn't held for the calls throughout, its seconds caked, at,"
                 f" and room said: {let_go} of {len(seconds)}\n{rig.trace()}"
             )
     finally:
@@ -870,15 +875,15 @@ def under_load(
     return lost
 
 
-def held_for_a_call(turned: bool, kbit: int | None, room: int | None) -> bool:
+def held_for_a_call(caked: bool, kbit: int | None, room: int | None) -> bool:
     """Give whether a watched second held the download for a call.
 
-    Turned through the IFB, its CAKE at the room or under, and the shaper saying its room
-    held it, so a cut of the controller's own under the room can't stand in for it. The
-    shaper leaves CAKE at a rate it already set while the one it would set is within a
-    hundredth of it (src/main.rs's `apply`), so CAKE may read up to ROOM_KBIT / 0.99.
+    Through the IFB's CAKE, not past it, the CAKE at the room or under, and the shaper
+    saying its room held it, so a cut of the controller's own under the room can't stand in
+    for it. The shaper leaves CAKE at a rate it already set while the one it would set is
+    within a hundredth of it (src/main.rs's `apply`), so CAKE may read up to ROOM_KBIT / 0.99.
     """
-    return turned and kbit is not None and kbit * 99 <= ROOM_KBIT * 100 and room == ROOM_KBIT
+    return caked and kbit is not None and kbit * 99 <= ROOM_KBIT * 100 and room == ROOM_KBIT
 
 
 def unanswered(result: Json) -> bool:

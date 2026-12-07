@@ -331,6 +331,15 @@ fn each_step_says_the_way_it_leaves() {
         (off, Way::installed(true)),
         "the cap's ways without it"
     );
+    assert_eq!(
+        reached
+            .iter()
+            .copied()
+            .map(Way::holds_cap)
+            .collect::<Vec<_>>(),
+        [false, false, true],
+        "the cap was said to hold before what arrives was turned to it"
+    );
 }
 
 #[test]
