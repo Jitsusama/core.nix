@@ -274,7 +274,7 @@ the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
 rules main has left; the refusal gives the `nix build` that builds
-main's. Last, it builds the checks `tools/merge-net/at-the-merge.txt` names
+main's. It then builds the checks `tools/merge-net/at-the-merge.txt` names
 at what the head lands as, the head itself where it holds main and else
 the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
@@ -282,9 +282,14 @@ other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
 and for at most fifteen minutes; a machine that isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
-passed over. Two heads asked of at the same main still pass each
-other, and the net after the merge is what sees those. And it refuses
-a head until each VM test `needs` named for it
+passed over, which lets a change rename or drop one; the check
+`every-check-weighed-at-the-merge-exists` holds each name on the list
+to a check the flake has, so a rename can't leave one unweighed. Where
+they fail, ready builds them at main too: a main that fails them as well
+refuses every head behind it until it is mended, and the refusal says the
+fault isn't the head's alone. Two heads asked of at the same main still
+pass each other, and the net after the merge is what sees those. Last, it
+refuses a head until each VM test `needs` named for it
 has a pass kept at the commit being merged: one kept at an earlier
 commit of the same change ran another tree, and doesn't count. A test
 named to run whole is passed by
