@@ -1647,6 +1647,115 @@ fn a_lend_that_lapses_with_a_link_says_so_once() {
     assert_eq!(lapsed().len(), before + 2, "and says so again");
 }
 
+// Pins of what the log's last word is where a lend ends a day apart,
+// or as its link comes back just before that day.
+#[test]
+fn a_lend_ended_a_day_apart_or_as_its_link_came_back_leaves_a_take_back_no_word() {
+    let ended = || said_of("has ended, a day on with no link reaching osprey").len();
+    let lapsed = || said_of("has lapsed, with no word of it from osprey since").len();
+    let before = (ended(), lapsed());
+    let day = Seen::new(false);
+    assert!(
+        !day.stands(HANDED_APART_MOST),
+        "a day on with no link it ends"
+    );
+    assert_eq!(
+        (ended(), lapsed()),
+        (before.0 + 1, before.1),
+        "said as ended, not as lapsed"
+    );
+    assert_eq!(
+        day.lender.heard(Hands::taken_back()),
+        Heard::NoneAgain,
+        "which says it holds none, so a take-back after adds no word"
+    );
+    let late = Seen::new(false);
+    assert!(late.stands(nearly(HANDED_APART_MOST)));
+    late.link(true);
+    assert!(
+        !late.stands(HANDED_APART_MOST),
+        "a link back just before its day doesn't carry it past"
+    );
+    assert_eq!(
+        (ended(), lapsed()),
+        (before.0 + 1, before.1 + 1),
+        "which, a link reaching osprey, is said as lapsed"
+    );
+    assert_eq!(
+        late.lender.heard(Hands::taken_back()),
+        Heard::NoneAgain,
+        "and a take-back after that adds none either"
+    );
+}
+
+// A pin of the turn each hand has: of hands that take back a lend
+// that stands, all at once, one finds it standing and the rest find
+// what that one left.
+#[test]
+fn of_hands_taking_back_a_standing_lend_together_one_says_so() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    );
+    for round in 0..16 {
+        assert_eq!(
+            handed.heard(hands(&relay, "Bearer handed-key")),
+            Heard::Lend
+        );
+        let together = std::sync::Barrier::new(8);
+        let answers: Vec<Heard> = std::thread::scope(|scope| {
+            let taking: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        together.wait();
+                        handed.heard(Hands::taken_back())
+                    })
+                })
+                .collect();
+            taking
+                .into_iter()
+                .map(|taken| taken.join().expect("a hand is taken"))
+                .collect()
+        });
+        let count = |heard: &Heard| answers.iter().filter(|answer| *answer == heard).count();
+        assert_eq!(
+            (count(&Heard::TakenBack), count(&Heard::NoneAgain)),
+            (1, 7),
+            "round {round}: {answers:?}"
+        );
+    }
+}
+
+// A pin: what is no lend, where none stood, says nothing, so it doesn't
+// stand in for the word that this machine holds none.
+#[test]
+fn what_is_no_lend_where_none_stood_leaves_the_first_take_back_to_say_so() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    );
+    let no_lend = Hands {
+        key: Key(String::new()),
+        ..hands(&relay, "Bearer handed-key")
+    };
+    assert!(
+        matches!(handed.heard(no_lend), Heard::NoLend { stood: false, .. }),
+        "what is no lend, where none stood, changes nothing"
+    );
+    assert_eq!(
+        handed.heard(Hands::taken_back()),
+        Heard::NoneAnew,
+        "and said nothing, so a take-back after is the first word of it"
+    );
+    assert_eq!(handed.heard(Hands::taken_back()), Heard::NoneAgain);
+}
+
 #[tokio::test]
 async fn a_handed_lend_past_its_days_count_or_asked_an_unpriced_model_is_refused_here() {
     let mut lending = Lending::new();
