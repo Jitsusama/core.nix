@@ -460,36 +460,53 @@ pub fn net_round(state: &str) -> Option<(String, bool)> {
     }
 }
 
+/// How the revert of the merge a hold blames stands, by the hold's own
+/// words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Revert {
+    /// The hold says no word of a revert: its net reverts nothing, and
+    /// tells the break to whoever merged since, to fix forward.
+    Nothing,
+    /// The net's first try at one is still landing: it writes
+    /// `revert_again` only once that try ends, merged or not.
+    Landing,
+    /// Its try ended unmerged.
+    Unmerged,
+    /// It merged, and the hold stands until the test passes with it.
+    Merged,
+}
+
 /// The net's hold on switching, from its `hold.json`: the test a merge
-/// broke, the merge's pull request when it found one, whether its revert
-/// merged, and whether its first try at one is still landing: the net
-/// writes `revert_again` only once that try ends, merged or not.
+/// broke, the merge's pull request when it found one, and how its
+/// revert stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetHold {
     pub at: i64,
     pub test: String,
     pub bad_pr: Option<u64>,
-    pub reverting: bool,
-    pub landing: bool,
+    pub revert: Revert,
 }
 
+/// The hold `hold` says, the text of the net's `hold.json`. A net that
+/// reverts writes `revert_commit` from the start, null until its revert
+/// merges; one that reverts nothing writes no such word, and read as a
+/// revert still landing its break waited four times as long to be said
+/// and was said to have a revert that hadn't landed.
 #[must_use]
 pub fn net_hold(hold: &str) -> Option<NetHold> {
-    #[derive(Deserialize)]
-    struct Hold {
-        at: i64,
-        test: String,
-        bad_pr: Option<u64>,
-        revert_commit: Option<String>,
-        revert_again: Option<bool>,
-    }
-    let hold = serde_json::from_str::<Hold>(hold).ok()?;
+    let hold = serde_json::from_str::<serde_json::Value>(hold).ok()?;
+    let again = hold.get("revert_again").filter(|again| !again.is_null());
+    let revert = match (hold.get("revert_commit"), again) {
+        (None, None) => Revert::Nothing,
+        (Some(commit), _) if commit.is_string() => Revert::Merged,
+        (Some(_), None) => Revert::Landing,
+        (_, Some(_)) => Revert::Unmerged,
+    };
     Some(NetHold {
-        at: hold.at,
-        test: hold.test,
-        bad_pr: hold.bad_pr,
-        reverting: hold.revert_commit.is_some(),
-        landing: hold.revert_commit.is_none() && hold.revert_again.is_none(),
+        at: hold.get("at")?.as_i64()?,
+        test: hold.get("test")?.as_str()?.to_owned(),
+        bad_pr: hold.get("bad_pr").and_then(serde_json::Value::as_u64),
+        revert,
     })
 }
 
@@ -515,23 +532,43 @@ mod tests {
                 at: 1_794_024_062,
                 test: "vm-a".into(),
                 bad_pr: Some(2059),
-                reverting: false,
-                landing: true,
-            })
+                revert: Revert::Landing,
+            }),
+            "a hold whose revert had not ended wasn't read as one still landing"
         );
         let failed_to = "{\"at\":1,\"bad_pr\":7,\"revert_commit\":null,\"revert_again\":false,\
                          \"test\":\"vm-a\"}";
         assert!(
-            net_hold(failed_to).is_some_and(|h| !h.landing && !h.reverting),
+            net_hold(failed_to).is_some_and(|h| h.revert == Revert::Unmerged),
             "a revert that ended unmerged was read as still landing"
+        );
+        // The net that reverts nothing: no word of a revert in its hold,
+        // and more holds nested behind it.
+        let no_revert = "{\"at\":1,\"test\":\"vm-a\",\"bad\":\"c210\",\"bad_pr\":7,\
+                         \"since\":\"ab12\",\"failed_at\":\"cd34\",\"already_runs\":false,\
+                         \"behind\":[{\"at\":2,\"test\":\"vm-b\"}]}";
+        assert_eq!(
+            net_hold(no_revert),
+            Some(NetHold {
+                at: 1,
+                test: "vm-a".into(),
+                bad_pr: Some(7),
+                revert: Revert::Nothing,
+            }),
+            "a hold that says no word of a revert was read as one whose revert is landing"
         );
         let reverting = "{\"at\":1,\"bad_pr\":7,\"revert_commit\":\"ab\",\"test\":\"vm-a\"}";
         let held = net_hold(reverting);
         assert!(
-            held.as_ref().is_some_and(|h| h.reverting),
+            held.as_ref().is_some_and(|h| h.revert == Revert::Merged),
             "a revert commit read as no revert: {held:?}"
         );
-        assert_eq!(net_hold(""), None);
+        assert_eq!(net_hold(""), None, "no hold was read as one");
+        assert_eq!(
+            net_hold("{\"at\":1,\"bad_pr\":7}"),
+            None,
+            "a hold naming no test was read as one"
+        );
         assert_eq!(
             net_held("{\"at\":1794602830,\"why\":\"a reboot\"}"),
             Some(1_794_602_830),

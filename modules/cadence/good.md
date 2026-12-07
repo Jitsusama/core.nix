@@ -155,7 +155,7 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: set where it's read: the median the tick's card names for merge to on.
 - Joel, 14 Nov: "ship more and faster"
 - Over costs him: fixes merged but kept off his machine on purpose, asked of whoever holds them
-  rather than of the train that merged them on time.
+  rather than of the sessions that merged them on time.
 
 ## Commit to Merge
 
@@ -245,14 +245,6 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 20 Nov: "what is better than a queue is when work just works without one. when a queue
   is still needed, the best queue is self regulating and allows maximal flow."
 - Over costs him: a change's VM tests wait for a lent builder rather than running.
-
-## Core's Merge Train
-
-- Measures: `queue:trains`
-- Target: 1200 seconds for the day's p90 wait, from boarding to landed.
-- Joel, 20 Nov: "what is better than a queue is when work just works without one. when a queue
-  is still needed, the best queue is self regulating and allows maximal flow."
-- Over costs him: a change ready to land rides for over 20 minutes before it does.
 
 ## Misses
 

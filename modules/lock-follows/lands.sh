@@ -13,11 +13,18 @@
 # refuses, it runs the gate once for that head, as merge-net's run again
 # does, waiting its turn where the machine builds for itself, then
 # `merge-net needs`, then each VM test the line needs kept names to run
-# whole first, and asks ready again. The head is marked in MARKS before
-# its gate starts, so a gate that failed isn't run again each quarter
-# hour: removing the mark runs it again. A gate or a VM test that found
-# nowhere to run, ending 75, failed nothing: its mark is removed, and the
-# next run tries again.
+# whole first, and asks ready again. The head is marked in MARKS once its
+# gate has judged it, with how: `passed`, so the gate isn't run again each
+# quarter hour while ready refuses for what no gate cures, though needs,
+# the VM tests and ready are asked again each run, as a newer merge-net
+# needs; or `failed` and what failed, so nothing is run again until the
+# mark is removed, which the line it says names. Until 7 December the
+# mark was written before the gate began and removed only where the gate
+# found nowhere to run, so a gate no builder answered, or one killed
+# midway, held its head as failed for good. A gate or a VM test that
+# judged nothing (nowhere to run, no builder answering, a command not
+# found, a signal) leaves the mark as it was, and the next run tries
+# again.
 #
 # It ends 0 once merged, and 1 where something kept it, said in one line
 # on stdout. Everything the tools it runs say goes to stderr. Its help
@@ -68,13 +75,25 @@ kept() {
   exit 1
 }
 
-# Says WHAT, ended with CODE, kept it: one that found nowhere to run
-# failed nothing, so the head's mark goes and the next run tries again.
+# Marks the head with HOW its gate or a VM test ended.
+mark() {
+  mkdir -p -- "$marks"
+  echo "$1" >"$marks/$head"
+}
+
+# Says WHAT, ended with CODE, kept it. One that found nowhere to run, 75,
+# that no builder answered, 69, whose command couldn't be run, 126 and
+# 127, or that a signal ended, judged nothing: the head's mark stays as
+# it was and the next run tries again. Any other failed, and marks it.
 ended() {
-  if [ "$2" = 75 ]; then
-    rm -f -- "$marks/$head"
-    kept "$1 found nowhere to run at $short, so it's tried next run"
-  fi
+  case $2 in
+  75) kept "$1 found nowhere to run at $short, so it's tried next run" ;;
+  69 | 126 | 127 | 12[89] | 1[3-9][0-9] | 2[0-9][0-9])
+    kept "$1 ended $2 at $short, judging nothing, so it's tried next run"
+    ;;
+  *) ;;
+  esac
+  mark "failed $1"
   kept "$1 failed at $short"
 }
 
@@ -86,26 +105,44 @@ passed=true
 said=$(merge-net ready "$head" 2>&1) || passed=false
 if [ "$passed" = false ]; then
   echo "$said" >&2
+  # A mark with no words is one written before 7 December, as its gate
+  # began: it says nothing of how that gate ended, so the gate runs.
+  how=''
   if [ -e "$marks/$head" ]; then
-    kept "merge-net ready refused $short: ${said##*$'\n'}"
+    how=$(<"$marks/$head")
   fi
-  mkdir -p -- "$marks"
-  : >"$marks/$head"
-  # No session reads this gate's words to take it elsewhere, so it waits
-  # its turn, as merge-net's run again does.
-  NIX_OFFLOAD_WAITS_HERE=1 nix-offload there --lent-only --changed >&2 || ended "its gate" "$?"
+  case $how in
+  failed\ *)
+    kept "${how#failed } failed at $short before, and runs again once $marks/$head is removed"
+    ;;
+  passed) ;;
+  *)
+    # No session reads this gate's words to take it elsewhere, so it
+    # waits its turn, as merge-net's run again does.
+    NIX_OFFLOAD_WAITS_HERE=1 nix-offload there --lent-only --changed >&2 </dev/null ||
+      ended "its gate" "$?"
+    mark passed
+    ;;
+  esac
   merge-net needs >&2 || kept "merge-net needs failed at $short"
   # What needs named to run first is read from the line it kept, the
-  # head's newest: its words are for a person.
+  # head's newest: its words are for a person. A line that isn't JSON,
+  # as one a crash cut short, is passed over as merge-net passes it.
   state=${MERGE_NET_STATE:-$HOME/.local/state/net}
   named=''
   if [ -e "$state/needs.jsonl" ]; then
-    lines=$(jq -c --arg head "$head" 'select(.head == $head)
-      | {tests: (.tests // []), subtests: (.subtests // [])}' "$state/needs.jsonl") || lines=''
+    lines=$(jq -c -R --arg head "$head" \
+      'fromjson? | select(type == "object" and .head == $head)' "$state/needs.jsonl") || lines=''
     named=${lines##*$'\n'}
   fi
   if [ -z "$named" ]; then
     kept "merge-net needs kept no line for $short in $state/needs.jsonl"
+  fi
+  # A line naming no list of tests says nothing of what runs first, which
+  # isn't that nothing does.
+  lists=$(jq -r '"\(.tests | type) \(.subtests | type)"' <<<"$named")
+  if [ "$lists" != "array array" ]; then
+    kept "merge-net needs kept no line naming its tests for $short in $state/needs.jsonl"
   fi
   # Subtests and patterns name no one check to build, so a hand runs them.
   subtests=$(jq -r '.subtests | length' <<<"$named")
@@ -113,7 +150,6 @@ if [ "$passed" = false ]; then
     kept "merge-net needs names subtests to run first at $short, which a hand runs"
   fi
   tests=$(jq -r '.tests[]' <<<"$named")
-  machine=$(uname -m)
   while read -r test; do
     if [ -z "$test" ]; then
       continue
@@ -121,7 +157,10 @@ if [ "$passed" = false ]; then
     if ! [[ $test =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
       kept "merge-net needs names $test to run first at $short, a pattern a hand runs"
     fi
-    nix-offload there . "checks.$machine-linux.$test" >&2 || ended "$test" "$?"
+    # The check ready holds a pass of, whatever this machine is; and
+    # nothing of the list is left for the build to read in the test's
+    # place.
+    nix-offload there . "checks.x86_64-linux.$test" >&2 </dev/null || ended "$test" "$?"
   done <<<"$tests"
   passed=true
   said=$(merge-net ready "$head" 2>&1) || passed=false

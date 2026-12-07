@@ -234,13 +234,15 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
 /// Why the node refused, in the words Joel reads in the window held:
 /// its message, as the daemons' interface gives an error one
 /// (docs/daemons.md), or an error that is only words, else its code,
-/// and never the error's JSON.
+/// and never the error's JSON. Words that say nothing are passed
+/// over for the next that do, so the window never reads "it
+/// answered:" with nothing after it.
 fn reason(refused: &Value) -> &str {
-    refused
-        .get("message")
-        .and_then(Value::as_str)
-        .or_else(|| refused.as_str())
-        .or_else(|| refused.get("code").and_then(Value::as_str))
+    [refused.get("message"), Some(refused), refused.get("code")]
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find(|words| !words.trim().is_empty())
         .unwrap_or("no reason")
 }
 
@@ -269,6 +271,10 @@ mod tests {
             (json!("the node is starting"), "the node is starting"),
             (json!({"code": "unknown-kind"}), "unknown-kind"),
             (json!({"detail": [1, 2]}), "no reason"),
+            // Words that say nothing aren't the reason.
+            (json!({"code": "refused", "message": ""}), "refused"),
+            (json!({"code": " ", "message": " "}), "no reason"),
+            (json!(""), "no reason"),
         ] {
             assert_eq!(reason(&refused), said, "the reason for {refused}");
         }
