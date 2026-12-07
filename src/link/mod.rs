@@ -196,6 +196,16 @@ const LIVING_LARGEST: usize = 8 << 20;
 /// peer that comes there within the hour still gets its messages.
 const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 
+/// How far back a machine reads the lines its own sessions said for
+/// the machine that made it, once a link that tells that one each
+/// ([`End::read_its_own_back`]): a day. A line held back longer than
+/// [`HELD_FOR`] before its link ended is in no record kept for the
+/// next, and before any later link's reach. A day and no longer,
+/// since an older line reaching a session through that machine alone
+/// is a question whose use is gone, and a week of a busy machine's
+/// lines is a burst at the one node every room's link ends at.
+const READ_BACK: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// How often this end says again that the sessions it carried here still
 /// stand, so a copy nothing keeps saying so can be judged gone, and says
 /// again what its machine is, whose room changes by the minute.
@@ -3888,6 +3898,15 @@ fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Optio
     let at = now();
     if before.is_none() {
         store.mark_linked(machine, at)?;
+        // A first link reaches back to nothing, so no line this
+        // machine's sessions said before it is owed that machine by
+        // any link after: what one reads back starts here
+        // ([`End::read_its_own_back`]).
+        if let Err(error) = store.mark_told_whole(machine, at) {
+            said!(
+                "couldn't keep that {machine} is owed no line from before its first link: {error}"
+            );
+        }
     }
     store.mark_admitted(machine, at)?;
     if let Err(error) = store.link_admitted(machine) {
@@ -4651,6 +4670,38 @@ struct Whole {
     /// Whether this link has read again what it held back, so a
     /// later reading waits for a keep.
     read: bool,
+    /// Where this link stands with reading back what this machine's
+    /// own sessions said before it ([`End::read_its_own_back`]).
+    read_back: ReadBack,
+}
+
+/// Where a link stands with reading back, for the machine that made
+/// this one, the lines this machine's own sessions said before the
+/// link's reach ([`End::read_its_own_back`]), and with marking that
+/// machine as sent each ([`End::mark_told_whole`]).
+#[derive(Debug, Clone, Copy, Default)]
+enum ReadBack {
+    /// Not yet read: this end has yet to tell the other each line, or
+    /// a send of the reading failed, which ends the link.
+    #[default]
+    Owed,
+    /// None is read on this link: the other end isn't read as the
+    /// machine that made this one.
+    Never,
+    /// Read, and each line sent, `keeps` of this link's keeps ago.
+    Done {
+        /// How many keeps came since.
+        keeps: u8,
+        /// Whether a frame of the other end's was taken since the
+        /// last of them, or since the reading where none came.
+        heard: bool,
+    },
+    /// Marked since, at each keep, and whether the last mark was
+    /// `kept`: one that wasn't is said once.
+    Marked {
+        /// Whether the last mark was kept.
+        kept: bool,
+    },
 }
 
 /// What a link holds back from the other end, and what it let go or set
@@ -5721,6 +5772,9 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         self.hearing.heard = now();
+        if let ReadBack::Done { heard, .. } = &mut self.whole.read_back {
+            *heard = true;
+        }
         let frame = self.counted(frame);
         let spoke = self.hears_a_worker() && self.spoke(&frame);
         self.held_back.judged = false;
@@ -5763,6 +5817,11 @@ impl<S: Store> End<S> {
             self.fared(id, Fare::There);
         }
         self.has.extend(messages);
+        // Where its hello already said it made this machine, what the
+        // last link held back is judged, and counted for the log,
+        // before the catch-up sends it uncounted. What this `Have`
+        // names of it is held there, and not counted.
+        self.send_its_own_held(false, writing).await?;
         self.catch_up(writing).await
     }
 
@@ -10641,6 +10700,7 @@ impl<S: Store> End<S> {
         self.send_its_own_held(true, writing).await?;
         self.catch_up(writing).await?;
         self.keep_carried()?;
+        self.mark_told_whole();
         self.keep_held_back(false);
         self.say_unkept();
         self.say_paths();
@@ -11005,6 +11065,9 @@ impl<S: Store> End<S> {
         let ids = self.reached_or_held();
         self.send_messages(ids, writing, true).await?;
         self.hearing.caught_up.get_or_insert_with(now);
+        // What its own sessions said before this link's reach goes
+        // behind what is within it, once.
+        self.read_its_own_back(writing).await?;
         // A watch may have missed this node's carries changing too.
         if self.arrivals == Arrivals::Tells {
             self.tell_arriving(writing).await?;
@@ -11287,9 +11350,174 @@ impl<S: Store> End<S> {
              the {} it held back",
             self.here,
             self.other,
-            held.len()
+            held.iter().filter(|id| !self.has.contains(*id)).count()
         );
         self.send_messages(held, writing, true).await
+    }
+
+    /// Reads back, once a link, the lines this machine's own sessions
+    /// said before this link's reach, [`READ_BACK`] at most and no
+    /// further than a link last marked the other end as sent each
+    /// ([`Self::mark_told_whole`]), and sends those it isn't known to
+    /// hold, at the first catch-up after this end comes to tell the
+    /// machine that made it each line, behind what that catch-up
+    /// sends. An earlier link that held such a line back kept it for
+    /// the next an hour from its sending ([`HELD_FOR`]), and a link
+    /// reaches back ten minutes before the last word the last one
+    /// heard: on 7 December 2026 rooms held their own lines back
+    /// from their home for hours, as one that no person worked at,
+    /// and what was older than the hour as those links ended reached
+    /// home by no link after.
+    ///
+    /// Only the machine that made this one is read back for, which
+    /// holds every machine's sessions, and only one this end reads
+    /// as that for itself, by the record laid as this machine was
+    /// made, over a link a pinned key proved, as a take is weighed
+    /// ([`Self::unread_as_its_maker`]): any end a pinned key lets in
+    /// can say it made this machine, and that word alone buys no day
+    /// of what this machine's sessions said (council 000106, F17).
+    /// The log says why of one that said so and isn't read so. A
+    /// machine a person works at is told what a link holds and no
+    /// more.
+    ///
+    /// Each goes as a frame of its own, as a catch-up's do, and the
+    /// log says how many were read and went, and how many messages
+    /// of that time couldn't be read and so are left out. The other
+    /// end keeps each as any line of this machine's and sends it on
+    /// where it can be used: a session the line never reached takes
+    /// it up to a day late. A send that fails ends the link with the
+    /// reading still owed, so the next reads again.
+    async fn read_its_own_back(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if !self.whole.told || !matches!(self.whole.read_back, ReadBack::Owed) {
+            return Ok(());
+        }
+        // One no key proved is read back for no more than one that
+        // never said the word, and buys no line of the log by it.
+        if !(self.homed.made && self.proven) {
+            self.whole.read_back = ReadBack::Never;
+            return Ok(());
+        }
+        if let Some(why) = self.unread_as_its_maker() {
+            said!(
+                "{} reads back none of its own sessions' lines for {}, which says it made \
+                 this machine: {why}",
+                self.here,
+                self.other
+            );
+            self.whole.read_back = ReadBack::Never;
+            return Ok(());
+        }
+        let day = now() - millis(READ_BACK);
+        let told = self.store.told_whole_until(&self.other);
+        let from = told.map_or(day, |until| until.max(day));
+        if from < self.reach {
+            let (own, unread) = self.its_own_between(from, self.reach);
+            let lacked: Vec<String> = (own.iter())
+                .filter(|id| !self.has.contains(*id))
+                .cloned()
+                .collect();
+            self.send_messages(lacked.clone(), writing, true).await?;
+            let left_out = match unread {
+                0 => String::new(),
+                unread => format!("; {unread} more of that time couldn't be read and are left out"),
+            };
+            said!(
+                "{} read back {} of its own sessions' lines from before this link's reach, a \
+                 day back at most, and sent {} the {} of them it isn't known to hold{left_out}",
+                self.here,
+                own.len(),
+                self.other,
+                lacked.iter().filter(|id| self.has.contains(*id)).count()
+            );
+        }
+        self.whole.read_back = ReadBack::Done {
+            keeps: 0,
+            heard: false,
+        };
+        Ok(())
+    }
+
+    /// The lines this machine's own sessions said from `from` to
+    /// before `reach` that don't stay here, by id, and how many
+    /// messages of that time couldn't be read to tell.
+    fn its_own_between(&self, from: i64, reach: i64) -> (Vec<String>, usize) {
+        let store = &self.store;
+        let (mut own, mut unread) = (Vec::new(), 0);
+        for id in store.message_ids(from) {
+            if store::folders::sent_at(&id).is_none_or(|at| at >= reach) {
+                continue;
+            }
+            match store.message(&id) {
+                None => unread += 1,
+                Some(body) if heard_over_a_link(&body) => {}
+                Some(body) if mesh::stays_here(&body, |earlier| store.message(earlier)) => {}
+                Some(_) => own.push(id),
+            }
+        }
+        (own, unread)
+    }
+
+    /// Marks the machine that made this one as sent every line this
+    /// machine's own sessions said until the last word heard from
+    /// it, at a keep, where this link tells it each and has read its
+    /// own back: the link after reads back no further
+    /// ([`Self::read_its_own_back`]).
+    ///
+    /// A line written is no line arrived, and a reading goes out as
+    /// a link opens, when one that flaps is likeliest to drop
+    /// (council 000106, F1): so the first mark waits until two keeps
+    /// have passed the reading, for a keep at which a frame of the
+    /// other end's was taken since the keep before, when the link
+    /// has stood a minute past it as [`Hearing::linked_until`] asks
+    /// of a catch-up. That is asked of what this end took and not
+    /// of the clock: a frame taken moves the last word heard before
+    /// any keep reads it, so the two times never told one keep from
+    /// the next (council 000108, F27), and a mark was laid only
+    /// where a frame sat untaken as a keep began. A link that
+    /// ends before leaves the mark where it was, and the next reads
+    /// again what the other end then keeps once. From then on each
+    /// keep marks the last word heard: a line said since is within
+    /// the next link's reach, which starts ten minutes before it.
+    /// The log says the first mark of a link, and once a mark that
+    /// couldn't be kept.
+    fn mark_told_whole(&mut self) {
+        if !self.whole.told {
+            return;
+        }
+        let first = match &mut self.whole.read_back {
+            ReadBack::Owed | ReadBack::Never => return,
+            ReadBack::Marked { .. } => false,
+            ReadBack::Done { keeps, heard } => {
+                let stood = *keeps >= 2 && *heard;
+                *keeps = keeps.saturating_add(1);
+                *heard = false;
+                if !stood {
+                    return;
+                }
+                true
+            }
+        };
+        let unkept = matches!(self.whole.read_back, ReadBack::Marked { kept: false });
+        let marked = (self.store).mark_told_whole(&self.other, self.hearing.heard);
+        match &marked {
+            Ok(()) if first => said!(
+                "{} marks {} as sent each line its own sessions said until the last word it \
+                 heard: the link after this reads back no further",
+                self.here,
+                self.other
+            ),
+            Err(error) if !unkept => said!(
+                "couldn't keep that {} was sent each line this machine's sessions said: {error}",
+                self.other
+            ),
+            _ => {}
+        }
+        self.whole.read_back = ReadBack::Marked {
+            kept: marked.is_ok(),
+        };
     }
 
     /// Why this end doesn't tell its own sessions' words whole
@@ -43478,6 +43706,19 @@ mod tests {
     fn end_shaped(
         (store, machine): (&Memory, &'static str),
         pipe: DuplexStream,
+        declaring: (&std::path::Path, bool),
+        shares: (
+            Places,
+            impl FnOnce(Connection) -> Connection + Send + 'static,
+        ),
+    ) -> tokio::task::JoinHandle<io::Result<Ending>> {
+        end_admitting((store, member(machine)), pipe, declaring, shares)
+    }
+
+    /// [`end_shaped`] of an end that admits `by`.
+    fn end_admitting(
+        (store, by): (&Memory, impl Membership + 'static),
+        pipe: DuplexStream,
         (dir, costs): (&std::path::Path, bool),
         (shares, shaped): (
             Places,
@@ -43494,7 +43735,7 @@ mod tests {
         let (reading, writing) = tokio::io::split(pipe);
         tokio::spawn(async move {
             let end = shaped(connection(reading, writing));
-            run(store, &member(machine), end, Some(shares), Some(starting)).await
+            run(store, &by, end, Some(shares), Some(starting)).await
         })
     }
 
@@ -51531,7 +51772,8 @@ mod tests {
 
     /// The far end of a link skiff runs: its machine, whether it made
     /// skiff, as its hello says, whether skiff reached it as a worker
-    /// by its way in, whether it declares that it costs money, as
+    /// by its way in, whether the key its link came in by `proved` it
+    /// that machine, whether it declares that it costs money, as
     /// a room does, or nothing through a silence, and whether it says
     /// a person works at it, or says neither.
     #[derive(Clone, Copy)]
@@ -51539,6 +51781,7 @@ mod tests {
         machine: &'static str,
         made: bool,
         reached_as_a_worker: bool,
+        proved: bool,
         costs: Option<bool>,
         attended: Option<bool>,
     }
@@ -51549,8 +51792,16 @@ mod tests {
         machine: "tern",
         made: true,
         reached_as_a_worker: false,
+        proved: false,
         costs: Some(false),
         attended: Some(true),
+    };
+
+    /// Tern as the key its link came in by proved it, as a room's
+    /// link with its home does.
+    const MAKER: Far = Far {
+        proved: true,
+        ..HOME
     };
 
     /// Osprey as a machine a person works at that made nobody here.
@@ -51566,6 +51817,7 @@ mod tests {
         machine: "wren",
         made: false,
         reached_as_a_worker: false,
+        proved: false,
         costs: Some(true),
         attended: Some(false),
     };
@@ -51623,7 +51875,15 @@ mod tests {
             ..connection
         };
         let shares = (places_in(kept), shaped);
-        let end = end_shaped((skiff, "skiff"), near, (kept, costs), shares);
+        let end = if far.proved {
+            let by = Proven {
+                by: member("skiff"),
+                far: far.machine.to_owned(),
+            };
+            end_admitting((skiff, by), near, (kept, costs), shares)
+        } else {
+            end_shaped((skiff, "skiff"), near, (kept, costs), shares)
+        };
         let (reading, mut writing) = tokio::io::split(pipe);
         let lines = BufReader::new(reading).lines();
         let mark = format!("link-{}", LINKS.fetch_add(1, Ordering::Relaxed));
@@ -51633,6 +51893,17 @@ mod tests {
         })
         .await;
         (end, lines, writing)
+    }
+
+    /// Says a session of the far end's own, `mark`, over `writing`,
+    /// and waits until skiff holds it: skiff has taken a frame of
+    /// that end's by then, whatever the link's loop was at.
+    async fn heard_saying(skiff: &Memory, writing: &mut WriteHalf<DuplexStream>, mark: &str) {
+        says(writing, &[reached_by(mark, &[])]).await;
+        until(skiff, |store| {
+            store.presences().iter().any(|one| one.session == mark)
+        })
+        .await;
     }
 
     /// What skiff says over `lines` through `minutes` of its keeps, each
@@ -51693,10 +51964,10 @@ mod tests {
         heard
     }
 
-    /// A skiff among rooms, linked a minute ago with each machine it
-    /// comes to link: its own session answers to TIDE01, and it holds
-    /// a session of wren's, which answers to WREN09.
-    fn skiff_among_rooms() -> Memory {
+    /// A skiff that has linked no machine yet: its own session
+    /// answers to TIDE01, and it holds a session of wren's, which
+    /// answers to WREN09.
+    fn skiff_never_linked() -> Memory {
         let skiff = Memory::default();
         let tide = json!({"session": "tide01", "addresses": ["TIDE01"]});
         skiff.start_here("tide01", tide, true);
@@ -51704,6 +51975,14 @@ mod tests {
         skiff
             .put_presence("lane-9", "wren", &lane)
             .expect("a memory store puts");
+        skiff
+    }
+
+    /// A skiff among rooms, linked a minute ago with each machine it
+    /// comes to link: its own session answers to TIDE01, and it holds
+    /// a session of wren's, which answers to WREN09.
+    fn skiff_among_rooms() -> Memory {
+        let skiff = skiff_never_linked();
         for machine in ["tern", "wren", "osprey"] {
             skiff
                 .mark_linked(machine, now() - 60_000)
@@ -51998,6 +52277,218 @@ mod tests {
                  beside it other than once: {heard:?}"
             );
         }
+    }
+
+    /// A line skiff's own session said to wren's `ms_ago`, the `n`th.
+    fn own_said_ago(skiff: &Memory, ms_ago: i64, n: usize) -> String {
+        let own = recent(ms_ago, "TIDE01", n);
+        said(skiff, &own, "@WREN09");
+        own
+    }
+
+    /// The lines skiff's log holds past its first `before` that say
+    /// what it read back of its own.
+    fn said_read_back(before: usize) -> Vec<String> {
+        (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.starts_with("skiff read back "))
+            .collect()
+    }
+
+    const HOUR: i64 = 60 * 60 * 1_000;
+
+    /// Lays the record that tern made the machine kept in `kept`, as
+    /// a machine's making does.
+    fn made_by_tern(kept: &std::path::Path) {
+        let state = places_in(kept).state;
+        std::fs::create_dir_all(&state).expect("its state");
+        std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
+    }
+
+    // KP0L6A's ruling (877ba9e2), 7 December 2026, on K205V7's read
+    // of a cured room (2637c125): a line a room's own session said
+    // that an earlier link held back from its home went by a later
+    // link only from the record the earlier one kept, which holds a
+    // line an hour from its sending, and a link reaches back ten
+    // minutes before the last word the last one heard. So a line
+    // held back more than an hour before that link ended reached
+    // home by no link after it, whatever the home then said. A room
+    // that comes to tell the machine that made it each line reads
+    // its own back a day, and once its link has stood, its home
+    // heard a keep past the reading, the link after reads back
+    // nothing the first one sent.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_reads_its_own_lines_a_day_back_once_for_the_machine_that_made_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let old = own_said_ago(&skiff, 3 * HOUR, 0);
+        let older = own_said_ago(&skiff, 25 * HOUR, 1);
+        let overheard = recent(3 * HOUR, "GU11ED", 2);
+        let body = json!({"id": overheard, "from": "GU11ED", "to": ["@WREN09"], "text": "a line"});
+        skiff.send_here(&overheard, said_on_worker(body, "gull"));
+        let before = crate::lines::said().len();
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        // A machine is said apart from a keep too, so no count of
+        // them says the keep that reads back has run: the log does.
+        let read = |_: &[Frame]| !said_read_back(before).is_empty();
+        let mut heard = keeps_until(&mut lines, read).await;
+        assert_eq!(
+            times(&heard, &older) + times(&heard, &overheard),
+            0,
+            "one over a day old went, or one it heard over a link: {heard:?}"
+        );
+        let wanted = "skiff read back 1 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 1 of them it isn't known to \
+                      hold";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says the reading once"
+        );
+        // A line written is no line arrived: a keep its home was
+        // heard before, then one it wasn't, marks nothing.
+        let marked = || {
+            let line = "skiff marks tern as sent each line its own sessions said until the \
+                        last word it heard: the link after this reads back no further";
+            (crate::lines::said().iter().skip(before)).any(|said| said == line)
+        };
+        heard_saying(&skiff, &mut writing, "heard-0").await;
+        heard.extend(through_keeps(&mut lines, 2).await);
+        assert!(
+            !marked(),
+            "a keep its home wasn't heard since the one before marked the reading"
+        );
+        // The link stands on, its home heard after each keep, until
+        // the room's log says the reading is marked.
+        for keep in 1..60 {
+            if marked() {
+                break;
+            }
+            heard_saying(&skiff, &mut writing, &format!("heard-{keep}")).await;
+            heard.extend(through_keeps(&mut lines, 1).await);
+        }
+        assert!(
+            marked(),
+            "the reading was never marked, its home heard after each of sixty keeps"
+        );
+        assert_eq!(
+            times(&heard, &old),
+            1,
+            "a line of its own from before the link's reach went to its maker other than \
+             once: {heard:?}"
+        );
+
+        end.abort();
+        let _ = end.await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let heard = through_keeps(&mut lines, 4).await;
+        assert_eq!(
+            times(&heard, &old),
+            0,
+            "the link after read back what the one before it had sent: {heard:?}"
+        );
+        assert_eq!(
+            said_read_back(before).len(),
+            1,
+            "and said a reading where it read nothing"
+        );
+    }
+
+    // Council 000106 (F1, F8, F16 and F20), the same day: a line
+    // written is no line arrived, and a reading goes out as a link
+    // opens, when a link that flaps is likeliest to drop. A reading
+    // whose link ended before its home was heard a keep past it is
+    // read again by the next, and what that sends twice is kept
+    // once.
+    #[tokio::test(start_paused = true)]
+    async fn a_reading_its_link_stood_no_keep_past_is_read_again_by_the_next() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let old = own_said_ago(&skiff, 3 * HOUR, 0);
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let went = |heard: &[Frame]| times(heard, &old) > 0;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
+
+        end.abort();
+        let _ = end.await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(
+            times(&heard, &old),
+            1,
+            "a reading its home was never heard after wasn't read again: {heard:?}"
+        );
+    }
+
+    // The same ruling bounds the reading: it is for the machine that
+    // made this one, on a link after one with it. A machine this one
+    // never linked is reached back to nothing, so no link with it
+    // sends a line from before the first, though that one ended
+    // before it kept a thing (council 000106, F4). One that says it
+    // made this machine is read as that by the record laid as the
+    // machine was made, never by its word (F17): a room beside this
+    // one says the word as readily, and one no key proved is read as
+    // nothing by it. And a machine a person works at that made
+    // nobody here is sent what a link holds and no more.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_reads_nothing_back_for_one_never_linked_nor_read_as_its_maker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (name, skiff, far, laid) in [
+            ("never", skiff_never_linked(), MAKER, true),
+            ("its word alone", skiff_among_rooms(), MAKER, false),
+            ("no key proved it", skiff_among_rooms(), HOME, true),
+            ("a desk", skiff_among_rooms(), DESK, true),
+        ] {
+            let room = dir.path().join(name);
+            if laid {
+                made_by_tern(&room);
+            }
+            let old = own_said_ago(&skiff, 3 * HOUR, 0);
+            let before = crate::lines::said().len();
+            let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let first = through_keeps(&mut lines, 1).await;
+            end.abort();
+            let _ = end.await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let second = through_keeps(&mut lines, 4).await;
+            assert_eq!(
+                times(&first, &old) + times(&second, &old),
+                0,
+                "{name}: a line from before the links' reach went: {first:?} {second:?}"
+            );
+            assert_eq!(
+                said_read_back(before),
+                [""; 0],
+                "{name}: and a reading was said"
+            );
+        }
+    }
+
+    // The same read: the cured room's log said it judged again the 0
+    // it held back as 32 of its lines went in that second. Where the
+    // hello already says the far end made this machine, the opening
+    // sent each line the last link kept as held before the log
+    // counted them, so the count was of what was left.
+    #[tokio::test(start_paused = true)]
+    async fn the_log_counts_what_the_last_link_held_back_from_the_machine_that_made_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, own) = skiff_said_to_wrens(0);
+        skiff
+            .keep_held_back("tern", &BTreeSet::from([own.clone()]), 0)
+            .expect("a memory store keeps");
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let said = said_of_its_own(&mut lines, "tern", before, 1).await;
+        let wanted = "skiff sends tern each line its own sessions say, since tern made this \
+                      machine, and judges again the 1 it held back";
+        assert_eq!(said, [wanted], "the count is of what the last link held");
+        let heard = keeps_until(&mut lines, |heard| times(heard, &own) > 0).await;
+        assert_eq!(times(&heard, &own), 1, "and it went once: {heard:?}");
     }
 
     // And the log says which rule such an end is sent by: one sent

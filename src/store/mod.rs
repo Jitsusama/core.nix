@@ -609,6 +609,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Records that this store is linked with `machine` as of `at`.
     fn mark_linked(&self, machine: &str, at: i64) -> io::Result<()>;
 
+    /// Until when every line this machine's own sessions said was sent
+    /// to `machine`, which made this one, in milliseconds since the
+    /// epoch, if a link ever marked so: where one after it reads its
+    /// own back from ([`crate::link`]'s `read_its_own_back`).
+    fn told_whole_until(&self, machine: &str) -> Option<i64>;
+
+    /// Records that every line this machine's own sessions said was
+    /// sent to `machine` as of `at`.
+    fn mark_told_whole(&self, machine: &str, at: i64) -> io::Result<()>;
+
     /// When a link with `machine` was last let in, in milliseconds since
     /// the epoch, if one ever was.
     fn admitted_at(&self, machine: &str) -> Option<i64>;

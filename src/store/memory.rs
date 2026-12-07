@@ -99,6 +99,8 @@ struct Held {
     /// How many removals of a machine's presence have failed so.
     removes_failed: usize,
     linked: BTreeMap<String, i64>,
+    /// Until when each machine was sent every line of this one's own.
+    told_whole: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
     /// Until when a link apart from this machine's node last stood,
@@ -957,6 +959,15 @@ impl Store for Memory {
 
     fn mark_linked(&self, machine: &str, at: i64) -> io::Result<()> {
         self.held().linked.insert(machine.to_owned(), at);
+        Ok(())
+    }
+
+    fn told_whole_until(&self, machine: &str) -> Option<i64> {
+        self.held().told_whole.get(machine).copied()
+    }
+
+    fn mark_told_whole(&self, machine: &str, at: i64) -> io::Result<()> {
+        self.held().told_whole.insert(machine.to_owned(), at);
         Ok(())
     }
 

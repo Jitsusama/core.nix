@@ -1840,6 +1840,16 @@ impl Store for Folders {
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
+    fn told_whole_until(&self, machine: &str) -> Option<i64> {
+        let file = self.claims.join(format!("{}.whole", safe(machine).ok()?));
+        mark_in(&file)
+    }
+
+    fn mark_told_whole(&self, machine: &str, at: i64) -> io::Result<()> {
+        let file = format!("{}.whole", safe(machine)?);
+        write_whole(&self.claims, &file, &Value::from(at))
+    }
+
     fn admitted_at(&self, machine: &str) -> Option<i64> {
         let file = self
             .claims
@@ -1864,14 +1874,27 @@ impl Store for Folders {
         let Ok(name) = safe(machine) else {
             return BTreeSet::new();
         };
-        let Ok(text) = read_plain(&self.claims.join(format!("{name}.held"))) else {
-            return BTreeSet::new();
+        // One never written holds none and says nothing. One that
+        // can't be read holds none either, and says so: the link that
+        // opens on it judges again nothing the last one held back.
+        let read = match read_plain(&self.claims.join(format!("{name}.held"))) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return BTreeSet::new(),
+            Err(error) => Err(error.to_string()),
+            Ok(text) => serde_json::from_slice::<BTreeSet<String>>(&text)
+                .map_err(|error| format!("it is no list of ids: {error}")),
         };
-        serde_json::from_slice::<BTreeSet<String>>(&text)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|id| sent_since(id, since))
-            .collect()
+        match read {
+            Ok(ids) => (ids.into_iter())
+                .filter(|id| sent_since(id, since))
+                .collect(),
+            Err(why) => {
+                said!(
+                    "the record of what was held back from {name} can't be read, so it is \
+                     taken as empty and none of it is judged again: {why}"
+                );
+                BTreeSet::new()
+            }
+        }
     }
 
     fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()> {
@@ -7573,6 +7596,33 @@ mod tests {
         assert!(
             store.held_back("tern", since).is_empty(),
             "nothing is kept for a machine nothing was held back from"
+        );
+    }
+
+    // KP0L6A (877ba9e2), 7 December 2026: a record of what was held
+    // back that didn't read as one was taken as empty with nothing
+    // said, so the link after it judged none of it again and no log
+    // showed why. One never written says nothing, as ever.
+    #[test]
+    fn a_record_of_what_was_held_back_that_cant_be_read_is_said() {
+        let (dir, store) = store();
+        let held = dir.path().join("claims").join("kestrel.held");
+        fs::write(held, b"{no list").expect("it is written");
+        let before = crate::lines::said().len();
+        assert!(
+            store.held_back("kestrel", 0).is_empty(),
+            "a record that can't be read holds none"
+        );
+        assert!(
+            store.held_back("tern", 0).is_empty(),
+            "nor does one never written"
+        );
+        let said: Vec<String> = crate::lines::said().into_iter().skip(before).collect();
+        let wanted = "the record of what was held back from kestrel can't be read, so it is \
+                      taken as empty and none of it is judged again: ";
+        assert!(
+            said.len() == 1 && said[0].starts_with(wanted),
+            "the log says the one that can't be read, and nothing of the other: {said:?}"
         );
     }
 

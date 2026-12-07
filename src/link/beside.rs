@@ -225,7 +225,7 @@ impl<S: Store> End<S> {
     /// bears none, and reads as laid here as it does there. Which
     /// machine a record names is said in no reason, since each is
     /// said on to the end refused ([`no_maker`]).
-    fn unread_as_its_maker(&self) -> Option<String> {
+    pub(super) fn unread_as_its_maker(&self) -> Option<String> {
         let here = &self.here;
         let record = format!("{here}'s record of which machine made it");
         let mend = format!(
