@@ -90,6 +90,10 @@ pub enum Heard {
     StartsMoved,
     /// How agents' starts stand, as the node says (`starts_stopped.rs`).
     Starts(Stood),
+    /// Joel asked something of the daemon that it passes to the node, a
+    /// line told, a want answered or a row's act, which moves nothing here
+    /// until the node says what came of it.
+    Asked,
 }
 
 /// Where the files the rows are made from are kept.
@@ -148,6 +152,26 @@ impl Heard {
         matches!(
             self,
             Self::Sessions(_) | Self::Windows(_) | Self::Workspaces(_) | Self::Screens(_)
+        )
+    }
+
+    /// Whether the fleet says it of itself, through the node's watches,
+    /// with nothing Joel did behind it that this daemon can see: those are
+    /// made at most once in the floor (floor.rs). Everything else is his,
+    /// or is as rare as his: the windows, his to-dos, a file, an inbox,
+    /// and each ask of the daemon's own.
+    pub fn of_the_fleet(&self) -> bool {
+        matches!(
+            self,
+            Self::Sessions(_)
+                | Self::Jobs(_)
+                | Self::Landings(_)
+                | Self::Quests(_)
+                | Self::Talks(_)
+                | Self::Teams(_)
+                | Self::Networks(_)
+                | Self::Carries(_)
+                | Self::Starts(_)
         )
     }
 }
@@ -358,6 +382,7 @@ impl Inputs {
                 }
             }
             Heard::StartsMoved => {}
+            Heard::Asked => return false,
         }
         true
     }
@@ -804,6 +829,53 @@ mod tests {
             "nothing due, a try failing as it did, a try that wrote them"
         );
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    // The floor between makings holds only what the fleet says of itself
+    // (floor.rs): held for anything of Joel's, what he does would show late.
+    #[test]
+    fn only_what_the_nodes_watches_say_is_the_fleets() {
+        let said = json!({});
+        let fleets = [
+            Heard::Sessions(said.clone()),
+            Heard::Jobs(said.clone()),
+            Heard::Landings(said.clone()),
+            Heard::Quests(said.clone()),
+            Heard::Talks(said.clone()),
+            Heard::Teams(said.clone()),
+            Heard::Networks(said.clone()),
+            Heard::Carries(said.clone()),
+        ];
+        let his = [
+            Heard::Windows(said.clone()),
+            Heard::Workspaces(said.clone()),
+            Heard::Screens(said.clone()),
+            Heard::ToDos(said.clone()),
+            Heard::Files(Vec::new()),
+            Heard::Inboxes(HashMap::new()),
+            Heard::Sharing(true),
+            Heard::PutOff,
+            Heard::Forget(String::new()),
+            Heard::Read(Vec::new(), 0),
+            Heard::Opened(String::new(), 0),
+            Heard::FedBack(said),
+            Heard::PutOffWant(String::new(), 0),
+            Heard::StartsMoved,
+            Heard::Asked,
+        ];
+        assert_eq!(
+            (
+                fleets.iter().filter(|one| one.of_the_fleet()).count(),
+                his.iter().filter(|one| one.of_the_fleet()).count()
+            ),
+            (fleets.len(), 0),
+            "each of the node's watches, and none of what Joel or his desktop says"
+        );
+        let paths = paths_in(&std::env::temp_dir().join("agents-asked"));
+        assert!(
+            !Inputs::default().hear(Heard::Asked, &paths),
+            "that he asked moves nothing by itself"
+        );
     }
 
     #[test]

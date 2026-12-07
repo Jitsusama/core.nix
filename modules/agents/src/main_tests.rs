@@ -3,6 +3,31 @@ use std::os::unix::net::{UnixListener, UnixStream};
 
 use super::*;
 
+/// A making the floor holds is owed within the floor, so the loop wakes
+/// for it though nothing more is said: left to its minute, a session's
+/// step heard just after a making would show a minute late.
+#[test]
+fn the_loop_wakes_for_a_making_the_floor_holds() {
+    let start = Instant::now();
+    let (still, inputs) = (Still::default(), Inputs::default());
+    let mut floor = Floor::default();
+    let idle = wait((&still, &floor), &inputs, start);
+    floor.makes(true, false, start);
+    floor.made(start);
+    let held = floor.makes(true, false, start + Duration::from_millis(100));
+    let owed = wait(
+        (&still, &floor),
+        &inputs,
+        start + Duration::from_millis(100),
+    );
+    assert_eq!(
+        (idle >= Duration::from_secs(1), held, owed),
+        (true, false, Duration::from_millis(900)),
+        "a second or more with nothing owed, the second move held, and woken when the floor \
+         is up"
+    );
+}
+
 /// The daemon's own socket, served as `serve` serves it, refuses a
 /// sprout from a process that isn't the shell's, this test's, asks
 /// the node nothing, and keeps nothing of a start it names, nor takes

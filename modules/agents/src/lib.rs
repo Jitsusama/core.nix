@@ -21,6 +21,7 @@
 //! - `inputs`: what every source last said, and every record made of it.
 //! - `sources`: each source followed on its own thread, heard in one loop.
 //! - `makings`: what making the rows takes of its thread, said each hour.
+//! - `floor`: the least time between makings that only the fleet asks.
 //! - `acts`: a session's acts, done by asking the node as the shell asks.
 //! - `sprout`: Start New Work, asked of the node as the shell asks.
 //! - `places`: where Start New Work can begin, as the node lists them.
@@ -62,6 +63,7 @@ pub mod drawer;
 pub mod feedback;
 pub mod figures;
 pub mod file;
+pub mod floor;
 pub mod inboxes;
 pub mod inputs;
 pub mod joels;

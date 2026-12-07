@@ -43,7 +43,7 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, mpsc};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::{Exit, Failure, Help};
 
@@ -53,6 +53,7 @@ use agents::asker;
 use agents::cells;
 use agents::clock;
 use agents::feedback::{self, Landings};
+use agents::floor::Floor;
 use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
@@ -280,7 +281,11 @@ fn own(
             let _ = told.send(Heard::Opened(address.to_owned(), now));
             return Some(json!({"heard": address}));
         }
+        // What a line told, a want answered or a row's act changes comes
+        // back through the node's watches, so the loop is told he asked,
+        // and makes the rows at once for a moment after (floor.rs).
         if said["ask"] == "tell" {
+            let _ = told.send(Heard::Asked);
             return Some(tell::answer(said, &routes, node.as_deref(), now));
         }
         // Joel's words on a landing, sent to whoever landed it, and the
@@ -306,12 +311,16 @@ fn own(
             });
         }
         if let Some(answered) = wants.answer(said, node.as_deref(), now) {
+            let _ = told.send(Heard::Asked);
             return Some(answered);
         }
-        acts::steer_of(said, now).map(|steer| match &node {
-            Some(node) => acts::done(steer, node),
-            None => json!({"error": {"code": "unsteered",
-                "message": "this machine runs no node to steer it through"}}),
+        acts::steer_of(said, now).map(|steer| {
+            let _ = told.send(Heard::Asked);
+            match &node {
+                Some(node) => acts::done(steer, node),
+                None => json!({"error": {"code": "unsteered",
+                    "message": "this machine runs no node to steer it through"}}),
+            }
         })
     })
 }
@@ -448,26 +457,31 @@ fn follow_windows(windows: &Path, to: &mpsc::Sender<Heard>) {
     );
 }
 
-/// Everything said, waiting at most a minute for it, or less where
-/// places are to be kept once the windows are still, or a want's hour, a
-/// landing's day or Joel's day ends ([`clock::wait_for`]); none once
-/// that wait ends, and an error once nothing can be said any more.
-fn hear(
-    heard: &mpsc::Receiver<Heard>,
-    still: &Still,
-    inputs: &Inputs,
-) -> Result<Vec<Heard>, RecvTimeoutError> {
+/// How long the loop waits at `at` for something to be said: a minute at
+/// most, or less where places are to be kept once the windows are still,
+/// a making owed is held by the floor between them (floor.rs), or a
+/// want's hour, a landing's day or Joel's day ends ([`clock::wait_for`]).
+fn wait((still, floor): (&Still, &Floor), inputs: &Inputs, at: Instant) -> Duration {
     let now = clock::now_ms();
     let ms = i64::try_from(now).unwrap_or(i64::MAX);
-    let wait = clock::wait_for(
-        still.wait(Instant::now()),
+    clock::wait_for(
+        [still.wait(at), floor.wait(at)].into_iter().flatten().min(),
         &[
             inputs.put_off.wait(now),
             inputs.landed_due(ms),
             clock::day_ends_in(ms),
         ],
-    );
-    let first = match heard.recv_timeout(wait) {
+    )
+}
+
+/// Everything said, waiting for it as long as [`wait`] says; none once
+/// that wait ends, and an error once nothing can be said any more.
+fn hear(
+    heard: &mpsc::Receiver<Heard>,
+    waits: (&Still, &Floor),
+    inputs: &Inputs,
+) -> Result<Vec<Heard>, RecvTimeoutError> {
+    let first = match heard.recv_timeout(wait(waits, inputs, Instant::now())) {
         Ok(first) => Some(first),
         Err(RecvTimeoutError::Timeout) => None,
         Err(gone) => return Err(gone),
@@ -613,7 +627,8 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut held_landed = Rc::clone(served.landed());
     let mut still = Still::default();
     let mut makings = Makings::from(Instant::now());
-    while let Ok(said) = hear(&heard, &still, &inputs) {
+    let mut floor = Floor::default();
+    while let Ok(said) = hear(&heard, (&still, &floor), &inputs) {
         // The rows are made again only once something they read may have
         // moved, or a time came due, as a want put off needs Joel again:
         // the node says each live session again as its presence is
@@ -621,7 +636,11 @@ fn serve(args: Args) -> Result<(), Failure> {
         // of a core (perf, 2026-12-02).
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
         let began = Instant::now();
-        if !inputs.heard_all(said, &mut still, &paths, (began, ms)) {
+        // What the fleet says of itself is made at most once a second;
+        // what Joel does, and all that's heard just after, at once.
+        let his = said.iter().any(|one| !one.of_the_fleet());
+        let moved = inputs.heard_all(said, &mut still, &paths, (began, ms));
+        if !floor.makes(moved, his, began) {
             continue;
         }
         let moved = served.take(inputs.made());
@@ -649,6 +668,7 @@ fn serve(args: Args) -> Result<(), Failure> {
             inputs.quests.records().map(|(_, one)| one),
             served.but_landed(),
         );
+        floor.made(Instant::now());
         makings.made(began.elapsed(), any_moved);
         if let Some(line) = makings.said(Instant::now()) {
             eprintln!("{line}");
