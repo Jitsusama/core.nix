@@ -434,10 +434,12 @@ fn answered(
     let Between { here, other } = between;
     match read {
         // No mark was asked whether the end reaches the quest a view
-        // is asked of, so only a view crosses for one, or why it has
-        // none: never a document's words, nor a record alone.
+        // is asked of, so only a view crosses for one: never a
+        // document's words, nor a record alone or beside why a
+        // document is kept, which is how a node from before the view
+        // answers its word of a quest kept home, naming its documents.
         Ok(Ok(Ok(Ok(Response::Hypha(hypha)))))
-            if viewed && !matches!(hypha.document, Some(Document::Open(_) | Document::Kept(_))) =>
+            if viewed && !matches!(hypha.document, Some(Document::Open(_))) =>
         {
             (
                 Err(format!(
