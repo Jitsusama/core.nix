@@ -887,12 +887,15 @@ fn a_put_back_the_kernel_didnt_keep_either_says_how_the_folder_is_left() {
         "set 2770, it was kept 0770, and is left 0500, since 0700 wasn't kept either"
     );
     assert_eq!(open_to(&below), 0o500, "left as the kernel kept it");
-    // One that can't be put back says so, and how it is left.
+    // One that can't be put back says so, and how it is left: the
+    // mode read after the put-back, which here is neither how it was
+    // kept nor how it stood.
     keep(&below, 0o700);
     let stuck = |mode: Mode| {
         if mode == SHARED {
             rustix::fs::fchmod(&folder, mode.difference(Mode::SGID))
         } else {
+            rustix::fs::fchmod(&folder, Mode::from_raw_mode(0o750))?;
             Err(Errno::PERM)
         }
     };
@@ -900,11 +903,11 @@ fn a_put_back_the_kernel_didnt_keep_either_says_how_the_folder_is_left() {
     assert_eq!(
         why,
         format!(
-            "set 2770, it was kept 0770, and is left 0770, since it couldn't be put back: {}",
+            "set 2770, it was kept 0770, and is left 0750, since it couldn't be put back: {}",
             Errno::PERM
         )
     );
-    assert_eq!(open_to(&below), 0o770, "left as the kernel kept it");
+    assert_eq!(open_to(&below), 0o750, "left as the kernel left it");
     // A mode that can't be set at all is refused with the kernel's word.
     keep(&below, 0o700);
     let unset = |_: Mode| Err(Errno::PERM);
@@ -964,6 +967,88 @@ fn an_account_is_of_its_own_groups_and_of_no_other() {
     }
     for group in [0, 1, 1000, 1002, 1499, 1501, u32::MAX] {
         assert!(!account.of(group), "of {group}, none of its own");
+    }
+}
+
+// The same: the account the guards are asked of is read once, from
+// the kernel, and until 7 December 2026 the one case of it built what
+// it expected from the calls the reading makes. It is held here to
+// two other words: the owner of a folder this account makes, and what
+// the kernel says of this process where it says it in words.
+#[test]
+fn the_account_read_is_the_one_the_kernel_and_a_folder_made_say() {
+    use std::os::unix::fs::MetadataExt;
+    let account = Account::this();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let made = fs::metadata(dir.path()).expect("it is there");
+    assert_eq!(account.id, made.uid(), "the owner of what it makes");
+    #[cfg(target_os = "linux")]
+    {
+        let status = fs::read_to_string("/proc/self/status").expect("its own status");
+        let said = |name: &str| -> Vec<u32> {
+            let line = status.lines().find_map(|line| line.strip_prefix(name));
+            let ids = line.expect("its line").split_whitespace();
+            ids.map(|id| id.parse().expect("an id")).collect()
+        };
+        assert_eq!(said("Uid:").get(1), Some(&account.id), "the one it acts as");
+        assert_eq!(said("Gid:").get(1), Some(&account.acts_as), "its group");
+        let (mut read, mut others) = (account.others.clone(), said("Groups:"));
+        read.sort_unstable();
+        others.sort_unstable();
+        assert_eq!(read, others, "and its others, each of them");
+    }
+}
+
+// The same: the two folders of a quest are opened as the account
+// handed in, and until 7 December 2026 no case stood a scratch for
+// any but this account, so its own word swapped in one call up
+// passed them all. An account that doesn't own them, and one outside
+// the group the scratch is shared with, leave both closed, made all
+// the same; this account's own opens both.
+#[test]
+fn a_scratch_is_opened_only_as_the_account_handed_in() {
+    use rustix::fs::Mode;
+    use std::os::fd::OwnedFd;
+    use std::os::unix::fs::MetadataExt;
+    if !a_group_is_handed_down_here() {
+        return;
+    }
+    let set = |folder: &OwnedFd, mode: Mode| rustix::fs::fchmod(folder, mode);
+    let this = Account::this();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let group = fs::metadata(dir.path()).expect("it is there").gid();
+    let another = Account {
+        id: this.id + 1,
+        ..this.clone()
+    };
+    let outside = Account {
+        id: this.id,
+        acts_as: group + 1,
+        others: vec![group + 2],
+    };
+    for (account, opened, which) in [
+        (&another, false, "another account"),
+        (&outside, false, "an account outside its group"),
+        (&this, true, "this account"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = a_scratch_kept(dir.path(), 0o2770);
+        let tmp = scratch.join(QUEST).join("tmp");
+        assert_eq!(
+            temporary_as(&scratch, QUEST, account, set),
+            Ok(tmp.clone()),
+            "as {which} it is made"
+        );
+        for made in [scratch.join(QUEST), tmp] {
+            let kept = open_to(&made);
+            let (whole, alone) = (kept == 0o2770, kept & 0o777 == 0o700);
+            assert_eq!(
+                (whole, alone),
+                (opened, !opened),
+                "as {which}, {} is kept {kept:o}",
+                made.display()
+            );
+        }
     }
 }
 
