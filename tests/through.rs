@@ -242,7 +242,8 @@ fn mycelium(dir: &Path, socket: &Path) -> Command {
         .env_remove("MYCELIUM_REALM")
         .env_remove("MYCELIUM_GONE")
         .env_remove("MYCELIUM_REACHED")
-        // Set at all, every key here would be a way's.
+        // Set at all, every key asking a session on another machine
+        // here would be a way's, and its maker's none.
         .env_remove("MYCELIUM_FROM_A_WAY")
         .stdin(Stdio::null());
     command
@@ -854,6 +855,63 @@ fn a_room_tells_a_key_that_isnt_its_makers_only_that_and_asks_its_node_of_no_ses
         [],
         "kept beside the record its node keeps, not in the login's own folder"
     );
+}
+
+// Machine security's row
+// R-a-ways-key-under-the-makers-name-attaches-to-a-session (HBZALA
+// fee457a0, 7 December 2026) and councils 000172 (F12) and 000174
+// (F1, F7, F14, F20): a key pinned from a way passed on is the word
+// of whichever machine passed the way on, under whatever name it
+// chose, so a room beside could say a way under the maker's name
+// and be opened a session on a third machine as the maker. A room
+// reads its maker only over a key a hand pinned: the line saying a
+// way, in any word or in none, is told what any key not the maker's
+// is, its node is asked of no session, nothing is run, and why is
+// kept beside the record for the room's own person.
+#[test]
+fn a_room_opens_no_session_on_another_for_a_ways_key_under_its_makers_name() {
+    for word in ["1", "", "0"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (socket, asked) = stood(dir.path(), SKIFF);
+        fs::write(dir.path().join("state").join("made-by"), "kestrel\n").expect("laid");
+
+        let (ran, said) = served(
+            mycelium(dir.path(), &socket)
+                .args(["ssh", "--from", "kestrel"])
+                .env("MYCELIUM_FROM_A_WAY", word),
+            TERNS,
+        );
+
+        assert_eq!(
+            ran.status.code(),
+            Some(1),
+            "its line saying {word:?}: it is refused: {said}"
+        );
+        assert_eq!(
+            said,
+            unread_as_maker("kestrel"),
+            "its line saying {word:?}: told what any key not the maker's is"
+        );
+        assert!(
+            asked_only_what_it_keeps(&asked),
+            "its line saying {word:?}: no session is read: {asked:?}"
+        );
+        assert_eq!(
+            ssh_runs(dir.path()),
+            [""; 0],
+            "its line saying {word:?}: and nothing is run"
+        );
+        let why = format!(
+            "{ONLY}, and kestrel's key here was pinned from a way passed on to this machine, \
+             which is the word of whichever machine passed it on: it is read as that one \
+             only over a key a hand pinned"
+        );
+        assert_eq!(
+            refused(dir.path()),
+            [("kestrel".to_owned(), why)],
+            "its line saying {word:?}: why is kept for the room's own person"
+        );
+    }
 }
 
 #[test]
