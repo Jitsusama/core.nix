@@ -196,8 +196,9 @@ fn carried(paid: &Paid) -> String {
 
 /// The sentences under the table, each as its word and the rest: what
 /// each flag means, or that nothing is wrong, why each machine that
-/// stands lively is over, then the flags held most of the last ten
-/// minutes, and last whether the machines that cost money pack.
+/// stands lively is over, each machine new work is kept off and why,
+/// then the flags held most of the last ten minutes, and last whether
+/// the machines that cost money pack.
 fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
     let mut sentences: Vec<(&str, String)> = if reading.flags.is_empty() {
         vec![(
@@ -222,6 +223,19 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
             format!(
                 "{} is over though its queue names no limit it is past, since {}",
                 unmarked(&one.machine),
+                unmarked(why),
+            ),
+        ))
+    }));
+    // A machine the node asked cordons is named with why, or its row,
+    // idle and with room, reads as one that should be taking the work.
+    sentences.extend(reading.machines.iter().filter_map(|one| {
+        let why = one.cordoned.as_deref()?;
+        Some((
+            "cordoned",
+            format!(
+                "new work is kept off {} while another machine fits, since {}",
+                named(&one.machine),
                 unmarked(why),
             ),
         ))
@@ -331,7 +345,7 @@ fn packs(pack: &Pack) -> Option<String> {
     Some(said)
 }
 
-/// A machine's name as the pack's sentence says it: its own word
+/// A machine's name as the pack's sentence and a cordon's say it: its own word
 /// where it could be a machine's ([`names_a_machine`]) and holds a
 /// letter or a digit, so one of dots and dashes alone isn't read as
 /// the sentence's own marks. Any other is quoted as it was said,
