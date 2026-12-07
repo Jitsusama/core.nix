@@ -56,6 +56,9 @@ pub struct Snapshot {
     /// The net's holds on switching, one for each test a merge broke
     /// that is unmended, the one a switch reads first.
     pub net_holds: Vec<NetHold>,
+    /// Why the net's holds couldn't be read, so none is known: whether
+    /// main is held or not, this tick can't say.
+    pub net_unread: Option<String>,
     /// When the net last found a hold on the machine starting nothing,
     /// which stops switches too.
     pub net_held: Option<i64>,
