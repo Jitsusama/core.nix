@@ -533,7 +533,8 @@ mod tests {
         std::fs::write(at("counts.json"), counts("2026-12-07T00:59:00Z")).expect("the counts");
         std::fs::write(at("vast.json"), " ".repeat(64 * 1024 + 1)).expect("a vast file");
         // The keeper's counts padded to the bound, to the byte.
-        let whole = format!("{:<65536}", counts("2026-12-07T00:59:00Z"));
+        let mut whole = counts("2026-12-07T00:59:00Z");
+        whole.push_str(&" ".repeat(64 * 1024 - whole.len()));
         std::fs::write(at("bound.json"), &whole).expect("a file at the bound");
         let kept = super::read(Some(&at("counts.json")), NOW, "ORCH");
         assert!(
