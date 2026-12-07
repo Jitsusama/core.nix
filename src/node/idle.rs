@@ -248,13 +248,20 @@ impl Told {
     /// where nothing stands at `file` yet, those `earlier` keeps, read
     /// the same way, and kept in `file` from here on: `earlier` is
     /// what a node kept before each realm's node kept a file of its
-    /// own, so the first start after tells no cell again of what that
-    /// node told. It is never written, and is read no more once
-    /// `file` is there, which the first notice sent makes it. Where
-    /// two realms' nodes shared it, each takes all it holds as told,
-    /// the other realm's lines too: a stretch names its session, so
-    /// those hold back no notice of this realm's lanes, and go within
-    /// the day.
+    /// own, so a start after tells no cell again of what that file
+    /// still holds. It is never written, and is read at each start
+    /// until `file` is there, which the first notice sent makes it,
+    /// and no more after. Where two realms' nodes shared it, each
+    /// takes all it holds as told, the other realm's lines too: a
+    /// line holds back only the notice of the stretch it names to the
+    /// cell it names, which that cell was sent, and each goes a day
+    /// after it was told, however late it was read here.
+    ///
+    /// Which file is read rests on `file` standing alone, so anything
+    /// there, a link or a folder too, leaves `earlier` unread. A node
+    /// from before each realm kept its own, run again after this one,
+    /// reads and writes `earlier` only, and this one after it reads
+    /// `file` only, so each such step tells its cells once more.
     ///
     /// # Errors
     ///

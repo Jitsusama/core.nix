@@ -122,34 +122,6 @@ async fn each_realms_node_keeps_what_it_told_in_a_file_of_its_own() {
     );
 }
 
-// The same round: nothing held that a node whose file can't be read
-// takes none as told and keeps what it tells from there on.
-#[tokio::test]
-async fn a_file_that_cant_be_read_is_none_told_and_is_kept_afresh() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let store = a_lane_to_tell_of(dir.path());
-    let file = dir.path().join("idle-told-work.jsonl");
-    let another = dir.path().join("anothers");
-    fs::write(&another, "its own").expect("written");
-    std::os::unix::fs::symlink(&another, &file).expect("linked");
-
-    let _work = started(dir.path(), &store);
-    assert_eq!(told_idle(&store), 1, "none is taken as told, so it is told");
-    assert!(
-        fs::symlink_metadata(&file).expect("kept").is_file(),
-        "what it tells is kept in a file of its own, in the link's place"
-    );
-    assert_eq!(
-        fs::read_to_string(&another).expect("read"),
-        "its own",
-        "and what the link named is as it was"
-    );
-    assert!(
-        fs::read_to_string(&file).expect("read").contains("0e51"),
-        "which a node started again reads"
-    );
-}
-
 // The round on each realm's node keeping its own file (7 December
 // 2026): the one an earlier node kept for every realm was left unread,
 // so the take of that change told each cell once more of every lane
@@ -215,9 +187,9 @@ async fn once_a_realms_node_keeps_its_own_file_the_earlier_one_is_read_no_more()
 }
 
 // The round on that change, of its case of a file that can't be
-// read: its link named a file holding no stretch, so it passed whether
-// the link was read through or not. This one's names the very stretch
-// told.
+// read, since taken away: its link named a file holding no stretch, so
+// it passed whether the link was read through or not. This one's names
+// the very stretch told.
 #[tokio::test]
 async fn a_link_where_what_was_told_is_kept_is_never_read_through() {
     let dir = tempfile::tempdir().expect("a temporary folder");

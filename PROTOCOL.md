@@ -10193,8 +10193,13 @@ none of which reads, or can't be written as a notice is sent, the log
 says so, naming it, and the cells are told once more. Where its own
 file isn't there yet, the node reads in its place, the same way, the
 `idle-told.jsonl` an earlier node kept for every realm, and takes what
-it holds as told; it never writes that file, and reads it no more once
-its own is there, which the first notice sent makes it.
+it holds as told; it never writes that file, and reads it at each
+start until its own is there, which the first notice sent makes it,
+and no more after. Anything at its own file's name, a link or a folder
+too, leaves the earlier file unread. Two realms' nodes each wrote the
+earlier file whole, so it holds what the last of them told, and the
+other's cells are told once more. Taking both files away has a node
+tell every cell afresh.
 A notice that can't be sent is tried again the next minute.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held

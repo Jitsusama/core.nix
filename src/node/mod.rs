@@ -2454,11 +2454,16 @@ pub const MESSAGES_EACH: usize = 100;
 /// December 2026 they shared one file, which each wrote whole from
 /// what it alone had told, undoing what the other kept. Where its own
 /// isn't there yet, that shared file (`idle-told.jsonl`) is read in
-/// its place, once and never written, so the first start of a node
-/// that keeps its own tells no cell again of what an earlier node
-/// told ([`idle::Told::kept_in_after`]). One that can't be read is
-/// said, and none is taken as told, so each cell is told once more of
-/// what still sits idle. The realm goes into the file's name as it
+/// its place, at each start until a notice sent makes its own, and
+/// never written, so a node that keeps its own tells no cell again of
+/// what the shared file still holds of an earlier node's telling
+/// ([`idle::Told::kept_in_after`]): where two realms' nodes wrote it,
+/// that is what the last to write it told, and the other's cells are
+/// told once more. One that can't be read is said, at each start
+/// that reads it, and none is taken as told, so each cell is told
+/// once more of what still sits idle. To have a node tell every cell
+/// afresh, both files are taken away. The realm goes into the file's
+/// name as it
 /// is, which leans on the command holding a realm to letters, digits,
 /// `-` and `_` before a node is started for it.
 fn idle_told_beside(runs: &Path, realm: &str) -> idle::Told {
