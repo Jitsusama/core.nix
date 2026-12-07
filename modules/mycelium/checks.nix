@@ -6538,6 +6538,14 @@ onLinux {
       "--item"
       "someone/thing#1@Some-one7"
     ];
+    # The longest login GitHub gives, 39 characters, opening with a digit:
+    # the edge where repos' shape for a login and mycelium's could part.
+    edged = [
+      "--owner"
+      "someone"
+      "--item"
+      "someone/thing#1@1bcdefghij-lmnopqrst0vwxyz-BCDEFGHIJKLM"
+    ];
     # What call-transcripts adds: the calendar's event, in its test's form.
     evented = [
       "--event"
@@ -6602,6 +6610,7 @@ onLinux {
           (saying "slack" "reading" owned)
           (saying "github" "reading" owned)
           (saying "github" "reading" authored)
+          (saying "github" "reading" edged)
           (saying "calls" "quiet" evented)
         ]
       )
