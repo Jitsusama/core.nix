@@ -3,7 +3,8 @@
 # what it did, with Chrome's, Slack's and the launcher's figures, for
 # cadence to judge (src/main.rs says how). It never runs into a call of
 # Joel's or within ten minutes of a meeting, and while he's at the keys
-# it runs only every other hour. `call-under-load` says
+# it runs only every other hour, or the hour before a meeting takes the
+# next. `call-under-load` says
 # the last hour's figures.
 {
   config,

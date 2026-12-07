@@ -192,8 +192,8 @@ pub const MEASURED_WITHIN: u64 = HOUR;
 /// Why the call starting at `now`, in seconds, and lasting `run` ms keeps
 /// off for Joel at the keys, if it does: as `keeps_off` says, unless a
 /// meeting near the next tick keeps that one off too, which would leave
-/// cadence two hours with none, so the call runs now rather than at
-/// neither. The calendar's age is `kept_clear`'s to judge, for this tick.
+/// two ticks unmeasured and cadence an hour with none, so the call runs
+/// now rather than at neither. The calendar's age is `kept_clear`'s to judge, for this tick.
 pub fn kept_off(
     calendar: &Calendar,
     runtime: &Path,
@@ -404,10 +404,26 @@ mod tests {
             }],
         };
         let next_taken = kept_off(&busy, &runtime, &state, tick, run);
+        // One meeting between the ticks and one past the next tick's call:
+        // neither is near the next tick, so this one still keeps off.
+        let meeting = |title: &str, from: u64, to: u64| Meeting {
+            title: title.into(),
+            start: (tick + from * 60) * 1000,
+            end: (tick + to * 60) * 1000,
+        };
+        let around = Calendar {
+            read: tick * 1000 - MIN,
+            meetings: vec![meeting("Review", 25, 45), meeting("Planning", 85, 110)],
+        };
+        let around_kept = kept_off(&around, &runtime, &state, tick, run);
         let _ = std::fs::remove_dir_all(&root);
         assert!(
             kept.is_some(),
             "a calendar read a minute ago with nothing on it ran the call at the keys"
+        );
+        assert!(
+            around_kept.is_some(),
+            "meetings clear of the next tick's call ran this one at the keys"
         );
         assert_eq!(
             next_taken, None,
