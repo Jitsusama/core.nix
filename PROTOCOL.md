@@ -10588,22 +10588,30 @@ keep theirs.
 state folder, which its unit resolves as it starts the node. The
 build runs as the node, so every key nix trusts is too many for it: a
 public cache's is among them, for what a build needs. The build
-itself must carry a signature of the one key the node was started
-with, `mycelium node --take-key NAME:KEY`, as nix writes a key it
-trusts, with no space in it. The node asks nix of the path alone with
-that key alone trusted (`nix store verify --sigs-needed 1 --option
-trusted-public-keys NAME:KEY --option secret-key-files ''`, the last
-since nix also trusts what the machine's own signing keys would
-sign), after it has fetched it and before
+itself must carry a signature of a key the node was started with,
+`mycelium node --take-key NAME:KEY`, as nix writes a key it trusts,
+with no space in it. The flag given again for each key, a build any
+one of them signed is taken, as while one key takes over from
+another; whoever holds any one of them decides what the node runs
+as, so the node says in its log the names it takes builds by. The
+node asks nix of the path alone with those keys alone trusted (`nix
+store verify --sigs-needed 1 --option trusted-public-keys 'NAME:KEY
+...' --option secret-key-files ''`, the last since nix also trusts
+what the machine's own signing keys would sign), after it has
+fetched it and before
 the check of all it needs above, and a node started with no such key
 refuses every take of mycelium before nix runs. A unit starts
 whichever build its link names, and a build from before takes refuses
 a flag it doesn't know, so a unit gives the key as `MYCELIUM_TAKE_KEY`
 in the node's environment instead, which such a build ignores, and
-which set to nothing gives no key. What is no key as nix writes one,
-by the flag or the variable, gives none either: the node says so in
-its log and starts, since a node kept down could be mended by no
-take. A node given it there, or
+which set to nothing gives no key. Keys beside that one are the
+words of `MYCELIUM_TAKE_KEY_ALSO` there: a build that knows one key
+alone reads `MYCELIUM_TAKE_KEY` whole as that key, so given two in
+it would take no build, and never the one that reads both. What is
+no key as nix writes one, by the flag or a word of either variable,
+leaves the node none at all: it says which in its log and starts,
+since a node kept down could be mended by no take. A node given
+either there, or
 `MYCELIUM_START_COUNTED` or `MYCELIUM_OWN_BUILD` below, starts
 itself again with each as its flag (`--take-key`, `--start-counted`,
 `--own-build`) and with none of them in its environment, so nothing
@@ -11210,7 +11218,7 @@ nowhere but in the node that proved it.
 Who passed a build on decides nothing where it is heard, but for a build
 of the very revision the room runs, which a room keeps its own over
 (below). The room asked
-fetches it, holds it to its own node's key (`--take-key`) and to its own
+fetches it, holds it to its own node's keys (`--take-key`) and to its own
 floor, proves it by its own health and points back by itself, as it does
 a build the machine that made it asks it to take. No word of the build
 the passing room ran before goes with it: a room running a newer build

@@ -206,7 +206,7 @@ fn stood() -> Stood {
         kept: at("taken.json"),
         // Its image's own mycelium, which is no build of its store.
         runs: at("mycelium"),
-        key: Some(signing::KEY.to_owned()),
+        keys: vec![signing::KEY.to_owned()],
         realm: Some("work".to_owned()),
         linked: Arc::new(|_| false),
         own: None,
@@ -701,7 +701,7 @@ async fn a_take_of_the_build_a_node_runs_by_its_link_took_already() {
     );
 
     // A node given no key takes no mycelium, the build it runs included.
-    tern.given.key = None;
+    tern.given.keys = Vec::new();
     let refused = here(&tern.given, &mycelium_at(&path)).await;
     let refused = refused.expect_err("a node given no key answered a take of mycelium");
     assert!(refused.contains("was given no key"), "{refused}");

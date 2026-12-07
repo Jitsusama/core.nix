@@ -1320,18 +1320,22 @@ struct Node {
     /// `health`; PROTOCOL.md says what is asked.
     #[arg(long)]
     health_socket: Option<PathBuf>,
-    /// The one key a build of mycelium this machine takes must be
-    /// signed by (`mycelium take`), as nix writes a key it trusts: its
-    /// name, a colon and the key. A unit that may start a build from
-    /// before takes gives it as `MYCELIUM_TAKE_KEY` in the node's
-    /// environment instead, which such a build ignores; the node then
-    /// starts itself again without it there, so nothing it starts is
-    /// given it. Unnamed both ways, or named as nothing there, the node
-    /// takes no build of mycelium; nor does one given what is no key,
-    /// which starts all the same and says so, since a node kept down
-    /// could be mended by no take.
+    /// A key a build of mycelium this machine takes must be signed by
+    /// (`mycelium take`), as nix writes a key it trusts: its name, a
+    /// colon and the key. Given again for each key, a build signed by
+    /// any one of them is taken, as while one key takes over from
+    /// another. A unit that may start a build from before takes gives
+    /// one as `MYCELIUM_TAKE_KEY` in the node's environment instead,
+    /// which such a build ignores, and any more as the words of
+    /// `MYCELIUM_TAKE_KEY_ALSO`, which a build that knows one key
+    /// alone ignores; the node then starts itself again without them
+    /// there, so nothing it starts is given them. Unnamed every way,
+    /// or named as nothing there, the node takes no build of mycelium;
+    /// nor does one given what is no key among them, which starts all
+    /// the same and says so, since a node kept down could be mended
+    /// by no take.
     #[arg(long, value_name = "NAME:KEY")]
-    take_key: Option<String>,
+    take_key: Vec<String>,
     /// That what started this node counted its start on a build of
     /// mycelium on trial, so the node counts none itself. A unit says
     /// so as `MYCELIUM_START_COUNTED` in the node's environment, which
@@ -4579,23 +4583,39 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
 }
 
 /// What the node `node` asks for takes builds with, its records kept in
-/// `state`: by the key it was given, its start counted or not as it was
+/// `state`: by the keys it was given, its start counted or not as it was
 /// told, its unit's own build where it was told one, and linked with no
 /// machine until its store says with which.
 fn builds_given(node: &Node, state: &Path, realm: &str) -> mycelium::take::Given {
     let mut builds = mycelium::take::Given::here(state, Arc::new(restart_as_stopped));
     builds.realm = Some(realm.to_owned());
-    builds.key = match node.take_key.as_deref().map(mycelium::take::key) {
-        Some(Ok(key)) => Some(key),
-        Some(Err(why)) => {
-            tell!("mycelium: this node takes no build of mycelium: {why}");
-            None
-        }
-        None => None,
-    };
+    builds.keys = keys_given(&node.take_key);
     builds.counted = node.start_counted;
     builds.own.clone_from(&node.own_build);
     builds
+}
+
+/// The keys a node takes a build of mycelium by, of those it was
+/// `said`: all of them where each is a key as nix writes one, the
+/// node's log naming them, since whoever holds any one of them decides
+/// what the node runs as; and none where any isn't, the log saying
+/// which, so a list written wrongly widens nothing.
+fn keys_given(said: &[String]) -> Vec<String> {
+    let read: Result<Vec<String>, String> =
+        said.iter().map(|key| mycelium::take::key(key)).collect();
+    match read {
+        Ok(keys) => {
+            if !keys.is_empty() {
+                let signers = mycelium::take::signers(&keys);
+                tell!("mycelium: this node takes a build of mycelium signed by {signers}");
+            }
+            keys
+        }
+        Err(why) => {
+            tell!("mycelium: this node takes no build of mycelium: {why}");
+            Vec::new()
+        }
+    }
 }
 
 /// Whether a link of `machine`'s with another has stood since a time, as
@@ -4646,6 +4666,8 @@ const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
 /// said as its flag instead, unless `node` was given that flag too, and
 /// with none of it in its environment: the key it takes mycelium by
 /// ([`mycelium::take::KEY_GIVEN`]), which said as nothing is no key,
+/// and each word of the keys it takes it by as well
+/// ([`mycelium::take::KEYS_ALSO`]),
 /// that its start was counted ([`mycelium::take::START_COUNTED`]), and
 /// its unit's own build ([`mycelium::take::started::OWN_BUILD`]), which
 /// said as nothing is none, and the queue's record another account
@@ -4662,20 +4684,23 @@ const QUEUE_RECORD_SAID: &str = "MYCELIUM_QUEUE_RECORD";
 /// When the node can't be started again.
 fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
     use mycelium::take::started::OWN_BUILD;
-    use mycelium::take::{KEY_GIVEN, START_COUNTED};
+    use mycelium::take::{KEY_GIVEN, KEYS_ALSO, START_COUNTED};
     use std::os::unix::process::CommandExt as _;
     let (key, counted) = (std::env::var_os(KEY_GIVEN), std::env::var_os(START_COUNTED));
+    let also = std::env::var_os(KEYS_ALSO);
     let (own, record) = (
         std::env::var_os(OWN_BUILD),
         std::env::var_os(QUEUE_RECORD_SAID),
     );
-    if key.is_none() && counted.is_none() && own.is_none() && record.is_none() {
+    let unsaid = key.is_none() && also.is_none() && counted.is_none();
+    if unsaid && own.is_none() && record.is_none() {
         return Ok(());
     }
     let mut again = std::process::Command::new(std::env::current_exe()?);
     again
         .args(std::env::args_os().skip(1))
         .env_remove(KEY_GIVEN)
+        .env_remove(KEYS_ALSO)
         .env_remove(START_COUNTED)
         .env_remove(OWN_BUILD)
         .env_remove(QUEUE_RECORD_SAID);
@@ -4702,10 +4727,15 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
         said.push(own);
         again.arg(said);
     }
-    if let Some(key) = key.filter(|key| !key.is_empty() && node.take_key.is_none()) {
-        let mut said = std::ffi::OsString::from("--take-key=");
-        said.push(key);
-        again.arg(said);
+    // The flag given, the unit's words of a key are left unread.
+    let keys = [key, also].map(Option::unwrap_or_default);
+    let keys = keys.map(|said| said.to_string_lossy().into_owned());
+    let (one, more) = (keys[0].as_str(), keys[1].split_whitespace());
+    let keys = std::iter::once(one)
+        .filter(|one| !one.is_empty())
+        .chain(more);
+    for key in keys.filter(|_| node.take_key.is_empty()) {
+        again.arg(format!("--take-key={key}"));
     }
     if counted.is_some() && !node.start_counted {
         again.arg("--start-counted");

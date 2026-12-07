@@ -14,8 +14,8 @@
 //! A build of mycelium runs as the node, so nix's whole trust is too
 //! wide for it: that holds a public cache's key, for what a build
 //! needs, and may hold a cache many hands fill. The build itself must
-//! be signed by the one key the node was given ([`Given::key`]), asked
-//! of nix with that key alone trusted, and a node given none takes no
+//! be signed by a key the node was given ([`Given::keys`]), asked of
+//! nix with those keys alone trusted, and a node given none takes no
 //! mycelium. A harness is held to the keys nix trusts, and its unit
 //! takes it only by the hash nix's record of the path holds, which
 //! the signature checked here is over ([`harness::hash_said`]).
@@ -73,6 +73,7 @@ pub mod asked;
 mod floored;
 pub mod harness;
 mod kept;
+mod keys;
 mod needed;
 pub mod passed;
 pub mod pointed;
@@ -87,6 +88,7 @@ pub mod word;
 pub use floored::{AHEAD, revision_run_by};
 use floored::{build_of, revision_of};
 pub use kept::{keep, last};
+pub use keys::{KEY_GIVEN, KEYS_ALSO, key, signers};
 pub use word::Onward;
 
 /// How a take that restarts its node is answered: the node goes on to
@@ -129,12 +131,6 @@ const REALM_NAMED: &str = "MYCELIUM_REALM";
 /// where that was the second, as `mycelium node --start-counted` says
 /// it too.
 pub const START_COUNTED: &str = "MYCELIUM_START_COUNTED";
-
-/// The variable a unit gives a node the one key it takes mycelium by
-/// in, as `mycelium node --take-key` does. A unit starts whichever build
-/// its link names, and a build from before takes refuses a flag it
-/// doesn't know and ignores a variable. Set to nothing, it gives no key.
-pub const KEY_GIVEN: &str = "MYCELIUM_TAKE_KEY";
 
 /// The most of nix's words a refusal carries, its last lines.
 const MOST_WORDS: usize = 8;
@@ -263,10 +259,10 @@ pub struct Given {
     /// link at only where what starts the node starts what the link
     /// names.
     pub runs: PathBuf,
-    /// The one key a build of mycelium must be signed by, as nix writes
-    /// a key it trusts ([`key`]), or none where the node was given
-    /// none and so takes no mycelium.
-    pub key: Option<String>,
+    /// The keys a build of mycelium must be signed by one of, each as
+    /// nix writes a key it trusts ([`key`]), or none where the node
+    /// was given none and so takes no mycelium.
+    pub keys: Vec<String>,
     /// The node's realm, named to a build as it is asked what it knows,
     /// or none where the node said none.
     pub realm: Option<String>,
@@ -312,7 +308,7 @@ impl Given {
             kept: kept_in(state),
             // Unknown, it is no build's, and a take then points back.
             runs: std::env::current_exe().unwrap_or_default(),
-            key: None,
+            keys: Vec::new(),
             realm: None,
             // Until the node says what its store marks of its links.
             linked: Arc::new(|_| false),
@@ -338,30 +334,6 @@ pub fn links_in(state: &Path) -> PathBuf {
 #[must_use]
 pub fn kept_in(state: &Path) -> PathBuf {
     state.join("taken.json")
-}
-
-/// `said` as the one key a build of mycelium must be signed by, where
-/// it is one as nix writes a key it trusts: a name, a colon and the
-/// key itself in base64. Nix reads each word of what it is given as a
-/// key and trusts them all, so a key holding a space would be several.
-///
-/// # Errors
-///
-/// When it is anything else.
-pub fn key(said: &str) -> Result<String, String> {
-    let of = |part: &str, marks: &str| {
-        !part.is_empty()
-            && part
-                .chars()
-                .all(|letter| letter.is_ascii_alphanumeric() || marks.contains(letter))
-    };
-    match said.split_once(':') {
-        Some((label, encoded)) if of(label, "-._") && of(encoded, "+/=") => Ok(said.to_owned()),
-        _ => Err(format!(
-            "{said:?} is no key as nix writes one: a name, a colon and the key itself, and \
-             nothing else"
-        )),
-    }
 }
 
 /// The letters nix writes a store path's hash in.
@@ -527,12 +499,12 @@ async fn taking(given: &Given, take: &Take, passed: bool) -> Result<Value, Strin
 /// it `passed` on another build of the revision it runs.
 async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, String> {
     let path = take.path.display();
-    let Some(key) = given.key.as_deref() else {
+    if given.keys.is_empty() {
         return Err(format!(
             "this node was given no key a build of mycelium must be signed by, as `mycelium \
              node --take-key` gives it one, so {path} isn't taken"
         ));
-    };
+    }
     let ran = build_of(&given.store, &given.runs);
     if pointed::stands(&given.links, &given.kept, &take.path, ran.as_deref()) {
         // Answered and not kept: nothing here changed, and the fact
@@ -549,7 +521,7 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
     // Held apart while it is checked, so a build refused moves no root
     // of the node's, and is held by nothing once it is.
     let apart = given.links.join(pointed::FETCHED);
-    let checked = passes(given, &take.path, (&apart, key), ran.as_deref()).await;
+    let checked = passes(given, &take.path, &apart, ran.as_deref()).await;
     // Read again now, before any root moves: the fetch took minutes,
     // and whoever heard a build was going round laid the mark in them.
     let held_since = |before| passed::held_since(&given.links, take, passed, before);
@@ -598,16 +570,16 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
 
 /// Fetches the build of mycelium at `path`, held by the root `apart`
 /// while it is looked at, and says why it isn't one to take, if it
-/// isn't: nix doesn't find it signed by `key`, or all it needs signed;
-/// its revision is below the floor the build `ran` sets, or too far
-/// ahead; or it doesn't say it takes builds.
+/// isn't: nix doesn't find it signed by a key the node was given, or
+/// all it needs signed; its revision is below the floor the build
+/// `ran` sets, or too far ahead; or it doesn't say it takes builds.
 async fn passes(
     given: &Given,
     path: &Path,
-    (apart, key): (&Path, &str),
+    apart: &Path,
     ran: Option<&Path>,
 ) -> Result<(), String> {
-    fetched(given, path, Some(apart), Some(key)).await?;
+    fetched(given, path, Some(apart), Some(&given.keys)).await?;
     // Before its own program is asked anything: the floor only reads.
     floored::MYCELIUM.passes(path, ran, floored::now())?;
     takes_builds(path, given.realm.as_deref()).await
@@ -670,28 +642,30 @@ fn names_take(said: &[u8]) -> bool {
 /// and all it needs beyond the running system are signed by a key nix
 /// trusts ([`needed::found_signed`]), and that it is no
 /// content-addressed path itself, of which nix asks none. Where it must
-/// be signed by the one `key`, nix is first asked of the path alone
-/// with that key alone trusted. Answers what nix described it as.
+/// be signed by one of `keys`, nix is first asked of the path alone
+/// with those keys alone trusted. Answers what nix described it as.
 async fn fetched(
     given: &Given,
     path: &Path,
     root: Option<&Path>,
-    key: Option<&str>,
+    keys: Option<&[String]>,
 ) -> Result<Vec<u8>, String> {
     let realise: Vec<&OsStr> = match root {
         Some(root) => rooted::held_by(root).to_vec(),
         None => vec![OsStr::new("--realise")],
     };
     said(&given.realise, &realise, path, "fetch").await?;
-    if let Some(key) = key {
-        // Nix also trusts what the machine's own signing keys would
-        // sign, so it is told it has none: the one key alone counts.
+    if let Some(keys) = keys {
+        // Nix reads each word of what it is given as a key and trusts
+        // them all. It also trusts what the machine's own signing
+        // keys would sign, so it is told it has none: the keys the
+        // node was given alone count.
+        let trusted = keys.join(" ");
         let by_key = ["store", "verify", "--sigs-needed", "1", "--option"];
-        let by_key = by_key.into_iter().chain(["trusted-public-keys", key]);
+        let by_key = by_key.into_iter().chain(["trusted-public-keys", &trusted]);
         let by_key = by_key.chain(["--option", "secret-key-files", ""]);
         let by_key: Vec<&OsStr> = by_key.map(OsStr::new).collect();
-        let name = key.split_once(':').map_or(key, |(name, _)| name);
-        let could = format!("find a signature of {name} on");
+        let could = format!("find a signature of {} on", signers(keys));
         said(&given.verify, &by_key, path, &could).await?;
     }
     needed::found_signed(given, path).await?;
