@@ -351,7 +351,9 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
 }
 
 /// Say `ready` of `commit`, whose checks passed at `passes`, once each
-/// step of its own is done (`ready/own.rs`) and no round holds it.
+/// step of its own is done (`ready/own.rs`), no round holds it and the
+/// checks that judge the whole tree pass at what it lands as
+/// (`ready/merged.rs`).
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
     let own = ready::own::At {
         commit,
@@ -362,7 +364,11 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
     if !ready::own::done(&own) {
         return ExitCode::FAILURE;
     }
-    if let Err(said) = round_beside(commit, main, files) {
+    if let Err(said) = round_beside(commit, main, files).and_then(|()| {
+        // Last, as the one step that builds: a head refused above is
+        // refused without it.
+        ready::merged::weighed(commit, main)
+    }) {
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;
     }
@@ -436,8 +442,8 @@ impl ready::stale::Asks for Stale<'_> {
         ready::passes::behind(self.commit, self.main, self.checked, self.shared)
     }
 
-    fn own_steps(&self) -> bool {
-        ready::own::done(&ready::own::At {
+    fn own_steps(&self) -> ready::own::Stands {
+        ready::own::standing(&ready::own::At {
             commit: self.commit,
             main: self.main,
             passes: &[self.commit, self.checked],
@@ -708,6 +714,11 @@ mod tests {
             .env("GIT_AUTHOR_EMAIL", "t@t")
             .env("GIT_COMMITTER_NAME", "t")
             .env("GIT_COMMITTER_EMAIL", "t@t")
+            // Run under a hook, git names its own repository in these,
+            // and the cases would make their commits there.
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
             .output()
             .unwrap();
         assert!(ran.status.success(), "git {arguments:?}: {ran:?}");

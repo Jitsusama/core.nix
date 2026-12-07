@@ -19,7 +19,7 @@
 //! share one lock and one record on disk, so a job's rest, hold or end
 //! can't be read apart from the queue that takes it up.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::thread::Scope;
@@ -29,11 +29,22 @@ use serde_json::{Value, json};
 
 use super::{
     Bad, Confirming, Marked, Outcome, SPLITS, World, ask_before_settling, attempt,
-    attempt_confirming, breaks_at, clear_hold_of, failed_again, fixed_forward, last_failed,
+    attempt_confirming, breaks_at, clear_hold_of, fixed_forward, last_failed,
     list_flaky_unless_mended, listed_on_main, lock, mark_failed_again, mark_of, pr_of, same_drv,
     search, searches_in, settle, tell, unplaced,
 };
 use crate::state::{Owed, Ran, State, now, short};
+
+/// What came of offering a failure owed to its hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Offered {
+    /// It stays on the list, to be offered at the hold's next write.
+    Stays,
+    /// It is written to its hold, or is no hold's any longer.
+    Settled,
+    /// It is given up, a day after it was first owed.
+    GivenUp,
+}
 
 /// Something a round found that takes longer than its tests to settle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,12 +159,39 @@ const UNRUN: u64 = 24 * 60 * 60;
 /// reached main's line, as one of a branch since rewritten, won't.
 const OWED_FOR: u64 = 24 * 60 * 60;
 
+/// What next hands a held test's run at main's head, said where one
+/// came to nothing: a round does at each test's end where main's head
+/// isn't the one it began at, and not for a move it saw as it began.
+const ROUND_HANDS: &str = "a round whose head isn't main's newest hands its run";
+
 /// How long a Mac's comparison that compared nothing rests before it's
 /// taken up again: as long as it has waited, from ten minutes to an hour.
 /// A round can come a minute after the last, and each comparison holds a
 /// lent builder for many minutes, so one rerun each round would spend
 /// the builders on a Mac whose network is out all day.
 const RESTS: (u64, u64) = (10 * 60, 60 * 60);
+
+/// A failure owed to a test's hold that a head waits on.
+struct Past {
+    /// Where the test failed.
+    head: String,
+    /// Why git couldn't say whether the head comes before it, where it
+    /// couldn't.
+    unplaced: Option<String>,
+}
+
+impl Past {
+    /// What is said of the head that waits on it.
+    fn said(&self) -> String {
+        let owed = format!("a failure at {} is owed to its hold", short(&self.head));
+        match &self.unplaced {
+            Some(why) => {
+                format!("{owed}, and git doesn't say whether that comes before it: {why}")
+            }
+            None => owed,
+        }
+    }
+}
 
 /// How often a net leaving looks again whether the write it waits on only
 /// builds or has ended.
@@ -259,6 +297,13 @@ pub struct Settler<'a> {
     first_error: Mutex<Option<String>>,
     /// Each failure of a held test owed to its hold (`owe`).
     unwritten: Mutex<Vec<Owed>>,
+    /// Each failure owed that this build has said git can't place, a
+    /// test and a head, so it is said once and not at every write.
+    unplaced: Mutex<Vec<(String, String)>>,
+    /// The line this build last said of each held test's run that came
+    /// to nothing (`forward`), so the same one isn't said each time its
+    /// head is handed again.
+    came_to_nothing: Mutex<BTreeMap<String, String>>,
 }
 
 impl<'a> Settler<'a> {
@@ -272,6 +317,8 @@ impl<'a> Settler<'a> {
             leaving: AtomicBool::new(false),
             first_error: Mutex::new(None),
             unwritten: Mutex::new(state.unwritten()),
+            unplaced: Mutex::default(),
+            came_to_nothing: Mutex::default(),
         }
     }
 
@@ -412,43 +459,223 @@ impl<'a> Settler<'a> {
         self.keep_owed(&unwritten);
     }
 
-    /// Offer each failure owed to its hold, as the hold's one writer,
-    /// and keep those that stay owed (`stays_owed`).
-    fn pay(&self) {
-        let mut unwritten = lock(&self.unwritten);
-        if unwritten.is_empty() {
-            return;
+    /// Write down that `test`, held, failed again at `head`, as the
+    /// hold's writer (`mark_failed_again`). One whose head git can't
+    /// place against the hold's mark is owed, wherever it was heard:
+    /// until 7 December it stayed owed only where a settle held the
+    /// write as a round or look heard it, and was written off where the
+    /// write was free.
+    ///
+    /// One whose write fails is owed too, and tried by the hold's next
+    /// write: heard while a settle wrote it stayed owed through such a
+    /// failure, and heard with the write free it was kept nowhere.
+    pub fn failed_again(&self, test: &str, head: &str) -> Result<(), String> {
+        match mark_failed_again(self.world, self.state, test, head) {
+            Ok(Marked::Written | Marked::Settled) => Ok(()),
+            Ok(Marked::Unplaced(why)) => {
+                self.owe(test, head);
+                self.say_unplaced(test, head, &why);
+                Ok(())
+            }
+            Err(why) => {
+                self.owe(test, head);
+                Err(why)
+            }
         }
-        unwritten.retain(|owed| self.stays_owed(owed));
-        self.keep_owed(&unwritten);
     }
 
-    /// Whether `owed` stays owed once offered to its hold. It does where
+    /// Clear the hold on `test` at `head` (`clear_hold_of`), as the
+    /// hold's writer, unless a failure owed to it waits there
+    /// (`owed_past`), which is said. What is owed guards every clear as
+    /// what is written does: until 7 December only a run taken up late
+    /// asked of it, so a round taken up again at an older head cleared
+    /// the hold with its pass while the failure waited on git.
+    pub fn clear(&self, test: &str, head: &str, how: &str) -> Result<(), String> {
+        if let Some(past) = self.owed_past(test, head) {
+            self.state.say(&format!(
+                "the hold on {test} stands at {}, as {}",
+                short(head),
+                past.said()
+            ));
+            return Ok(());
+        }
+        clear_hold_of(self.world, self.state, test, head, how)
+    }
+
+    /// Say that `test`'s failure at `head` stays owed while git can't
+    /// place it, and `why`, once in this build: said at every write,
+    /// it would fill the log for the day it is kept.
+    fn say_unplaced(&self, test: &str, head: &str, why: &str) {
+        let mut said = lock(&self.unplaced);
+        let owed = (test.to_owned(), head.to_owned());
+        if said.contains(&owed) {
+            return;
+        }
+        said.push(owed);
+        self.state.say(&format!(
+            "that {test} failed again at {} stays owed to its hold, since git doesn't say \
+             whether that comes before where it last failed: {why}; each write of the hold \
+             tries it again, for a day",
+            short(head)
+        ));
+    }
+
+    /// A failure owed to `test`'s hold that the head `at` comes before,
+    /// or that git can't place it against: a run there would be spent,
+    /// and a pass there clears nothing, once what is owed is written.
+    fn owed_past(&self, test: &str, at: &str) -> Option<Past> {
+        // The list is let go before git is asked.
+        let heads: Vec<String> = lock(&self.unwritten)
+            .iter()
+            .filter(|owed| owed.test == test)
+            .map(|owed| owed.head.clone())
+            .collect();
+        heads
+            .into_iter()
+            .find_map(|head| match self.world.before(at, &head) {
+                Ok(true) => Some(Past {
+                    head,
+                    unplaced: None,
+                }),
+                Ok(false) => None,
+                Err(why) => Some(Past {
+                    head,
+                    unplaced: Some(why),
+                }),
+            })
+    }
+
+    /// Offer each failure owed to its hold, as the hold's one writer,
+    /// and keep those that stay owed (`offer`). The list is let go
+    /// while each is offered: an offer asks git and writes the hold,
+    /// and `owe` and a late run's ask waited on the list through each.
+    /// The hold of one given up is asked of again (`ask_again`).
+    fn pay(&self) {
+        let offered: Vec<Owed> = lock(&self.unwritten).clone();
+        let left: Vec<(&Owed, Offered)> = offered
+            .iter()
+            .map(|owed| (owed, self.offer(owed)))
+            .filter(|(_, offered)| *offered != Offered::Stays)
+            .collect();
+        if left.is_empty() {
+            return;
+        }
+        let mut unwritten = lock(&self.unwritten);
+        unwritten.retain(|owed| !left.iter().any(|(left, _)| *left == owed));
+        self.keep_owed(&unwritten);
+        drop(unwritten);
+        let mut asked: Vec<&str> = Vec::new();
+        for (owed, offered) in &left {
+            if *offered == Offered::GivenUp && !asked.contains(&owed.test.as_str()) {
+                asked.push(&owed.test);
+                self.ask_again(&owed.test);
+            }
+        }
+    }
+
+    /// Ask again whether `test`'s hold may clear, by a run at main's
+    /// newest head, now that a failure owed to it was given up. While
+    /// it was owed it held back every clear (`clear`), each answered as
+    /// done: the round went on to its next head and the look to its
+    /// next base, and the hold stood, on a test that passes, until a
+    /// round next saw main move. One written to the hold needs no ask:
+    /// it says where the test fails since, as a round's own write does.
+    ///
+    /// Where no run can be handed that is said, with why: a line that
+    /// said the test runs, for a run then dropped, sent its reader to
+    /// look for one.
+    fn ask_again(&self, test: &str) {
+        let Some(hold) = self.state.hold_of(test) else {
+            return;
+        };
+        let unasked_until = |why: &str, then: &str| {
+            self.state.say(&format!(
+                "the hold on {test} isn't asked of again now, though what was owed to it is \
+                 given up, as {why}; {then}"
+            ));
+        };
+        let unasked = |why: &str| unasked_until(why, ROUND_HANDS);
+        // Main's head as it was last fetched. This runs inside the
+        // hold's write, and asked of the remote, a fetch that hung held
+        // that write and every write waiting behind it.
+        let Some(newest) = self.world.fetched() else {
+            return unasked("main's head isn't known here yet");
+        };
+        // A round's run is let go by the failure still owed as this
+        // one would be, so the reader isn't sent to wait for it.
+        if let Some(past) = self.owed_past(test, &newest) {
+            return unasked_until(
+                &past.said(),
+                "it is asked of again once that failure is written or given up",
+            );
+        }
+        // The run is let go where it builds what the test last failed
+        // as, so a hold naming no head it failed at gives it nothing
+        // to be told from.
+        let Some(head) = last_failed(&hold) else {
+            return unasked("its hold names no head its test failed at");
+        };
+        if self.holds(test) {
+            return unasked("a job for the test is in hand already");
+        }
+        self.state.say(&format!(
+            "{test} runs at main's newest head, {}, as what was owed to its hold and held \
+             back its clear is given up",
+            short(&newest)
+        ));
+        self.hand(Job::Forward {
+            head: head.to_owned(),
+            newest,
+            test: test.to_owned(),
+        });
+    }
+
+    /// What came of offering `owed` to its hold. It stays owed where
     /// its write failed, which is said, and where git couldn't place its
     /// head against the hold's mark, which says nothing of whether the
     /// failure is the hold's: written off then, it left the mark where
-    /// it was for good. One git hasn't placed in `OWED_FOR` is given up,
-    /// and that is said.
-    fn stays_owed(&self, owed: &Owed) -> bool {
+    /// it was for good. One neither written nor placed in `OWED_FOR` is
+    /// given up. Each is said as it leaves the list, written or not:
+    /// kept with a line, it left with none.
+    fn offer(&self, owed: &Owed) -> Offered {
         let Owed { test, head, at } = owed;
+        let aged = now().saturating_sub(*at) >= OWED_FOR;
+        let failed = format!("that {test} failed again at {}", short(head));
+        let leaves = |how: &str, left: Offered| {
+            self.state.say(&format!("{failed}{how}"));
+            left
+        };
         match mark_failed_again(self.world, self.state, test, head) {
-            Ok(Marked::Settled) => false,
-            Ok(Marked::Unplaced(why)) if now().saturating_sub(*at) >= OWED_FOR => {
-                self.state.say(&format!(
-                    "that {test} failed again at {} is given up as owed to its hold, since \
-                     git placed it against where the test last failed at no write in a day: \
-                     {why}",
-                    short(head)
-                ));
-                false
+            Ok(Marked::Written) => {
+                leaves(", owed to its hold, is written to it now", Offered::Settled)
             }
-            Ok(Marked::Unplaced(_)) => true,
+            Ok(Marked::Settled) => leaves(
+                " is owed to no hold now: none stands for the test, or its hold names that \
+                 head or a later one",
+                Offered::Settled,
+            ),
+            Ok(Marked::Unplaced(why)) if aged => leaves(
+                &format!(
+                    " is given up as owed to its hold, since git placed it against where \
+                     the test last failed at no write in a day: {why}"
+                ),
+                Offered::GivenUp,
+            ),
+            Ok(Marked::Unplaced(why)) => {
+                self.say_unplaced(test, head, &why);
+                Offered::Stays
+            }
+            Err(why) if aged => leaves(
+                &format!(
+                    " is given up as owed to its hold, since its write still fails a day \
+                     after it was first owed: {why}"
+                ),
+                Offered::GivenUp,
+            ),
             Err(why) => {
-                self.state.say(&format!(
-                    "that {test} failed again at {} stays unwritten to its hold: {why}",
-                    short(head)
-                ));
-                true
+                self.state
+                    .say(&format!("{failed} stays unwritten to its hold: {why}"));
+                Offered::Stays
             }
         }
     }
@@ -700,18 +927,75 @@ impl<'a> Settler<'a> {
                 return self.let_go(test, || Ok(()));
             }
         }
-        let failed_at = last_failed(&hold).unwrap_or(head);
-        if same_drv(world, newest, failed_at, test) {
+        // What is owed the hold and couldn't be paid above, a settle
+        // writing, is kept in memory all the same.
+        if let Some(past) = self.owed_past(test, newest) {
+            state.say(&format!(
+                "{test}'s run at {} is let go unrun, as {}",
+                short(newest),
+                past.said()
+            ));
             return self.let_go(test, || Ok(()));
         }
-        match attempt(world, state, newest, test) {
+        // Each way the run ends without a pass or a failure is said: a
+        // hold asked of again (`ask_again`) is said to run, and a run
+        // let go with no word sent its reader to look for one. Each is
+        // said once for a head: a hold that stands is handed its run by
+        // every round whose head isn't main's, one taken up again among
+        // them, and most heads build a test as the one before did.
+        let failed_at = last_failed(&hold).unwrap_or(head);
+        let at = short(newest);
+        if newest == failed_at {
+            self.say_came_to_nothing(
+                test,
+                format!("{test}'s run at {at} is let go unrun, as {at} is where it last failed"),
+            );
+            return self.let_go(test, || Ok(()));
+        }
+        if same_drv(world, newest, failed_at, test) {
+            self.say_came_to_nothing(
+                test,
+                format!(
+                    "{test}'s run at {at} is let go unrun, as {at} builds it as {} does, \
+                     where it last failed",
+                    short(failed_at)
+                ),
+            );
+            return self.let_go(test, || Ok(()));
+        }
+        let unsettled = match attempt(world, state, newest, test) {
             Outcome::Passed => {
                 let passes = format!("passes at main's newest head {}", short(newest));
-                self.let_go(test, || clear_hold_of(world, state, test, newest, &passes))
+                return self.let_go(test, || self.clear(test, newest, &passes));
             }
-            Outcome::Failed => self.let_go(test, || failed_again(world, state, test, newest)),
-            _ => self.let_go(test, || Ok(())),
+            Outcome::Failed => return self.let_go(test, || self.failed_again(test, newest)),
+            Outcome::Flaky => "it failed there and then passed",
+            Outcome::Unsent => "no builder took it",
+            Outcome::Stalled => "it was stopped twice before it ended",
+        };
+        // A stall or a failure and a pass is read back from the record
+        // when the head is handed again, with nothing run. The line
+        // speaks for this run alone: a round may have cleared the hold
+        // while it waited.
+        self.say_came_to_nothing(
+            test,
+            format!(
+                "{test}'s run at {at} came to neither a pass nor a failure, as {unsettled}, \
+                 so it changes nothing of its hold; {ROUND_HANDS} again"
+            ),
+        );
+        self.let_go(test, || Ok(()))
+    }
+
+    /// Say `line` of `test`'s run, unless it is what this build last
+    /// said of a run of that test that came to nothing.
+    fn say_came_to_nothing(&self, test: &str, line: String) {
+        let mut said = lock(&self.came_to_nothing);
+        if said.get(test) == Some(&line) {
+            return;
         }
+        self.state.say(&line);
+        said.insert(test.to_owned(), line);
     }
 
     /// Compare a Mac's checks at `merge` as `check`, and tell the merge's

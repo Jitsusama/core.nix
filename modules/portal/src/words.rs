@@ -197,20 +197,9 @@ pub fn end<T>(screen: &Term<T>, from: Point, word: Word) -> Point {
 #[cfg(test)]
 mod tests {
     use alacritty_terminal::event::VoidListener;
-    use alacritty_terminal::term::Config;
-    use alacritty_terminal::term::test::TermSize;
-    use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
 
     use super::*;
-
-    /// A screen twenty squares wide and six rows high that was written
-    /// `said`, as a cell's program writes it.
-    fn screen(said: &str) -> Term<VoidListener> {
-        let mut screen = Term::new(Config::default(), &TermSize::new(20, 6), VoidListener);
-        let mut reads: Processor<StdSyncHandler> = Processor::new();
-        reads.advance(&mut screen, said.as_bytes());
-        screen
-    }
+    use crate::written::screen;
 
     /// The squares a key visits pressed over and over from the
     /// screen's first, each as its row and column, until it moves no

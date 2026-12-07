@@ -25,6 +25,7 @@ rustPlatform.buildRustPackage rec {
     fileset = lib.fileset.unions [
       ./Cargo.toml
       ./Cargo.lock
+      ./at-the-merge.txt
       ./build.rs
       ./lock-after.txt
       ./must-run.txt
