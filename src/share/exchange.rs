@@ -32294,6 +32294,67 @@ mod tests {
         );
     }
 
+    // Our council on the head before this: a byte of nothing on or
+    // above the line that opens the front matter, or a README written
+    // two bytes a letter, hid that opening from the reading of this
+    // machine's README, which then said no mark while an answer kept
+    // its quest home. A worker may write such a README of a quest
+    // that keeps nothing home; once the person lays the mark in the
+    // front matter they see, the worker's next README, whole and
+    // without the mark, isn't taken over it.
+    #[test]
+    fn a_workers_readme_is_not_taken_over_a_mark_below_a_byte_of_nothing() {
+        let marked = readme_marked("documents: home\n", "");
+        let wide: String = marked.chars().flat_map(|letter| [letter, '\0']).collect();
+        for hidden in [
+            format!("\0\n{marked}"),
+            format!("\0{marked}"),
+            marked.replacen("---", "---\0", 1),
+            marked.replacen("documents", "docu\0ments", 1),
+            wide,
+        ] {
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&hidden);
+            kestrel.write("README.md", &readme_marked("", "more\n"));
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md").as_deref(),
+                Some(hidden.as_str()),
+                "the README that says the mark stands"
+            );
+            assert!(
+                skiff.read(&theirs_beside("README.md", "kestrel")).is_some(),
+                "and the worker's is beside it: {hidden:?}"
+            );
+        }
+    }
+
+    // One that is no text and holds no line that says the mark says
+    // nothing certain, and none a worker could take off: the worker's
+    // whole README mends it, and the log says that mend.
+    #[test]
+    fn a_workers_whole_readme_mends_one_that_is_no_text_and_says_no_mark() {
+        let whole = readme_marked("", "more\n");
+        let plain = readme_marked("", "");
+        let wide: String = plain.chars().flat_map(|letter| [letter, '\0']).collect();
+        for unsure in [format!("\0{plain}"), "\0".repeat(64), wide] {
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&unsure);
+            let before = crate::lines::said().len();
+            kestrel.write("README.md", &whole);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                (skiff.read("README.md"), kestrel.read("README.md")),
+                (Some(whole.clone()), Some(whole.clone())),
+                "the worker's whole README mends {unsure:?}"
+            );
+            let said = said_since(before, "nothing certain");
+            assert_eq!(said.len(), 1, "and the log says the mend: {said:?}");
+            assert!(
+                !said[0].contains("  "),
+                "in words with one space between them: {said:?}"
+            );
+        }
+    }
+
     // A README here whose front matter runs past what an answer
     // reads, a megabyte, may hold its mark past it: an answer keeps
     // such a quest home, and what lies past can't be known to hold

@@ -99,6 +99,57 @@ fn a_home_mark_below_its_key_is_read_from_the_next_line_alone() {
     }
 }
 
+// What this machine's README says of the mark on its disk, to the
+// weighing of a worker's README against it, read beside the reader:
+// the mark wherever a line says it or it can't be known that none
+// does, none where the front matter closes without it, and nothing
+// certain where it holds nothing, is cut short before any mark, or is
+// no text with no line that says it. A byte of nothing hides no line,
+// wherever it lies.
+#[test]
+fn this_machines_readme_says_the_mark_none_or_nothing_certain() {
+    let on_disk = |readme: &[u8]| {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        write(dir.path(), &format!("{KESTRL}/README.md"), readme);
+        format!("{:?}", readme_says_home(dir.path(), KESTRL))
+    };
+    let marked = "---\nid: a\ndocuments: home\n---\n# A Quest\n";
+    let plain = "---\nid: a\n---\n# A Quest\n";
+    let long = format!("---\npad: {}\n---\n", "x".repeat(1 << 20));
+    for (readme, says) in [
+        (marked.as_bytes().to_vec(), "Ok(Marked)"),
+        (b"---\nid: a\ndocuments: home\n".to_vec(), "Ok(Marked)"),
+        (format!("{marked}a\0b\n").into_bytes(), "Ok(Marked)"),
+        (format!("\0\n{marked}").into_bytes(), "Ok(Marked)"),
+        (format!("\0{marked}").into_bytes(), "Ok(Marked)"),
+        (
+            marked.replacen("---", "---\0", 1).into_bytes(),
+            "Ok(Marked)",
+        ),
+        (wide(marked), "Ok(Marked)"),
+        (long.into_bytes(), "Ok(Marked)"),
+        (plain.as_bytes().to_vec(), "Ok(Unmarked)"),
+        (b"# A Quest\ndocuments: home\n".to_vec(), "Ok(Unmarked)"),
+        (Vec::new(), "Ok(Unsure)"),
+        (b"\n \n".to_vec(), "Ok(Unsure)"),
+        (b"---\nid: a\n".to_vec(), "Ok(Unsure)"),
+        (b"---\nid: a\ndocuments: ho".to_vec(), "Ok(Unsure)"),
+        (format!("{plain}a\0b\n").into_bytes(), "Ok(Unsure)"),
+        (format!("\0{plain}").into_bytes(), "Ok(Unsure)"),
+        (wide(plain), "Ok(Unsure)"),
+        (vec![0; 64], "Ok(Unsure)"),
+    ] {
+        let shown = String::from_utf8_lossy(&readme[..readme.len().min(48)]).into_owned();
+        assert_eq!(on_disk(&readme), says, "a README that begins {shown:?}");
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let none = format!("{:?}", readme_says_home(dir.path(), KESTRL));
+    assert_eq!(none, "Ok(Unmarked)", "no README holds no mark");
+    write(dir.path(), "beside/README.md", marked);
+    let no_id = format!("{:?}", readme_says_home(dir.path(), "beside"));
+    assert_eq!(no_id, "Ok(Unmarked)", "nor does what is no quest's");
+}
+
 // A worker's README is weighed against the mark this machine's README
 // holds on its disk. A store that can't be read now says neither that
 // the mark is there nor that it isn't, so the reading fails, and the
