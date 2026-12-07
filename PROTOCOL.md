@@ -10157,23 +10157,32 @@ record says it left the realm, which no feed reaches, and the
 refusal says that alone: `osprey was started again, but was stopped
 as its room waited to be handed what it lacks, and is kept as it
 stands`, or that it `left the realm as its room waited to be handed
-what it lacks`. One stopped so is started again for the next start
-it would take, however lately its provider was asked. The node's
+what it lacks`. One stopped so, or at any time after it linked, is
+started again for the next start it would take, however lately its
+provider was asked. The node's
 log is told as the wait begins, with what the room lacks, and as it
 ends: `osprey's room no longer says a session there would lack
 delta, 70s on`, `osprey wasn't handed what its room lacks within
-900s`, that it was stopped or left, or that it was out of reach as
-its time ran out. Whoever asked is told nothing
+900s`, that it was stopped or left, or that it was out of reach or
+its record couldn't be read as its time ran out; and once where
+the wait goes on with no record of the machine, `osprey's record
+can't be read 40s into the wait`. Whoever asked is told nothing
 meanwhile and has most often stopped waiting for an answer by then.
 A refusal after the time ran out says `its room was given 900s to be
 handed what it lacks`, and where the machine was out of reach then,
-`and it was out of reach as they ran out`: nothing is kept of that
-one, which may have been fed since. A room given its time and left
-unfed is not waited for again within the hour while it lacks the
-same, in whatever order it says them: the next start it links for is
-judged at once, and its refusal
+`and it was out of reach as they ran out`, or where its record
+couldn't be read, `its record can't be read` and `nothing says
+whether it was`: nothing is kept of either, which may have been
+fed since. A room given its time and left
+unfed is not waited for again within the hour while it lacks all it
+lacked then, in whatever order it says them and whatever it lacks
+beside: the next start it links for that minds a thing it lacked
+then is judged at once, and its refusal
 says `its room was given 900s before to be handed what it lacks, and
-lacks the same still`, naming the time it was given. The hour ends
+lacks the same still`, naming the time it was given, or of one that
+lacks more beside, `and lacks delta still`, naming what it was
+given that time for. A start that minds only what the room lacks
+beside waits, since no time was given for that. The hour ends
 sooner where the room, up still, is seen to say no longer a thing
 it lacked: handed any of it, its feed works and was late, so the
 next start it links for waits again. One that lacks more beside was
@@ -10196,9 +10205,12 @@ it costs, that its provider is no longer asked, or its provider's
 words. Starts the machine would take meanwhile share the one asking:
 its provider is asked once, apart from the start that began it, so an
 asker that gives up ends nothing, each start waits for the one answer
-and then for the link, and none has it asked again until the time a
-link is waited for has passed since it ended well, or the machine is
-seen stopped as a start waits for its room to be fed. A machine started
+and then for the link, and none has it asked again until a start
+that waited on it has seen the machine link, after which one stopped
+is asked for anew; or, where every asker gave up before the link,
+until the time a link is waited for has passed since it ended well.
+A machine that reads up by the time a start would ask, started for
+another since that start was judged, is asked for by none. A machine started
 so that a start then doesn't begin on is not let go for want of that
 start: it stands as any machine the node keeps does, let go once it
 stands empty or its time is up.
