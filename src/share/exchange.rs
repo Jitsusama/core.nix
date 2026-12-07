@@ -2926,6 +2926,35 @@ pub struct Exchange {
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
     unanswered: BTreeSet<(String, String)>,
+    /// How many asks this link gave a place in the order they left,
+    /// each taking its place from it.
+    asks: u64,
+    /// The files asked in their quest's turn whose ask left and is
+    /// not yet answered at all, by quest and file, each with its
+    /// ask's place in the order asks left ([`Self::passes_over_asks`]).
+    unbegun: BTreeMap<(String, String), u64>,
+    /// The files asked in their quest's turn whose ask has yet to
+    /// leave, each to take its place as it does ([`Self::leaves`]).
+    unplaced: BTreeSet<(String, String)>,
+    /// How many asks of each file left for the other end with no file
+    /// or piece of it heard for them yet, by quest and file: one more
+    /// for each ask that leaves ([`Self::leaves`]), one fewer for each
+    /// file or piece of it heard ([`Self::first_answer`]). An end that
+    /// keeps a file asked twice once answers fewer than were asked,
+    /// and one refused is never answered, so a file may stay here
+    /// with no ask of it still to be answered. An ask of one kept
+    /// here takes no place in the order asks left. One is kept
+    /// though its quest is asked no longer: the other end may keep
+    /// the ask yet, and answer it once the quest is asked again.
+    /// None once it filled ([`OUT_MOST`]), from when no ask on this
+    /// link is counted or takes a place.
+    out: Option<BTreeMap<(String, String), u32>>,
+    /// By quest, when the log last said its asks were passed over,
+    /// and how many were given up unsaid since
+    /// ([`PASSED_SAID_APART`]). Kept while the link stands, so an
+    /// end that names a quest no longer and then again brings the
+    /// line no sooner.
+    passed_said: BTreeMap<String, (Instant, usize)>,
     /// When the other end last answered an ask of this end's, with a file
     /// or a piece of one: no ask gives its turn up until
     /// [`ANSWERED_WITHIN`] after it.
@@ -3598,6 +3627,19 @@ const ASKED_AT_ONCE: usize = 8;
 /// slowly, each ask behind others, keeps its turns.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 
+/// How long after the log says a quest's asks were passed over
+/// ([`Exchange::passes_over_asks`]) it says so of that quest again on
+/// the same link, with how many were since: an end refused in bulk
+/// would else say a line for each file as fast as answers come.
+const PASSED_SAID_APART: Duration = Duration::from_secs(15 * 60);
+
+/// The most files a link counts as asked and not yet answered
+/// ([`Exchange::out`]). An end keeps no more asks than this to read,
+/// so past it the count holds names never to be answered; from then
+/// no ask on the link takes a place in the order asked, and each
+/// waits out [`ANSWERED_WITHIN`] as before.
+const OUT_MOST: usize = 65_536;
+
 /// How long a file sent in pieces, hashed again as its first piece was
 /// asked, is sent under that hash before an ask from its start hashes it
 /// again: each hash reads the whole file, under its quest's ledger lock.
@@ -3936,6 +3978,11 @@ impl Exchange {
             to_want: BTreeMap::new(),
             ahead: BTreeMap::new(),
             unanswered: BTreeSet::new(),
+            asks: 0,
+            unbegun: BTreeMap::new(),
+            unplaced: BTreeSet::new(),
+            out: Some(BTreeMap::new()),
+            passed_said: BTreeMap::new(),
             answered: None,
             said_again: BTreeSet::new(),
             untrue: BTreeMap::new(),
@@ -6662,7 +6709,7 @@ impl Exchange {
                 quest: quest.clone(),
                 files: files.clone(),
             };
-            match self.hear(holds) {
+            match self.heard(holds) {
                 Ok(said) => wants.extend(said),
                 Err(error) => {
                     said!("hearing what {} holds of {quest}: {error}", self.other);
@@ -6698,7 +6745,7 @@ impl Exchange {
                 quest: quest.clone(),
                 files: files.clone(),
             };
-            match self.hear(holds) {
+            match self.heard(holds) {
                 Ok(said) => wants.extend(said),
                 // Kept on, so it is heard at the next look.
                 Err(error) => {
@@ -7680,6 +7727,7 @@ impl Exchange {
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
+        self.forgets_places(id);
         self.untrue.retain(|(quest, _), _| quest != id);
         self.no_body.unasked.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
@@ -7786,6 +7834,14 @@ impl Exchange {
     ///
     /// As [`Self::answer`] fails.
     pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
+        let says = self.heard(say)?;
+        Ok(self.outbound(says))
+    }
+
+    /// Takes what the other end said as [`Self::hear`] does, returning
+    /// what this end says back before any of it leaves
+    /// ([`Self::outbound`]), for a look that says it with the rest.
+    fn heard(&mut self, say: Say) -> io::Result<Vec<Say>> {
         let say = if self.sibling() {
             match self.heard_of_sibling(say) {
                 Some(say) => say,
@@ -7794,20 +7850,109 @@ impl Exchange {
         } else {
             say
         };
-        let says = self.answer(say)?;
-        Ok(self.outbound(says))
+        let first = self.first_answer(&say);
+        let mut says = self.answer(say)?;
+        if let Some((file, place)) = first {
+            says.extend(self.passes_over_asks(&file, place));
+        }
+        Ok(says)
     }
 
     /// What of `says` leaves for the other end: to a worker each over
     /// what it said ([`Self::over_theirs`]), and to a worker beside
     /// this one only a carry's handover ([`Self::said_to_sibling`]).
-    fn outbound(&self, says: Vec<Say>) -> Vec<Say> {
+    /// Each ask that leaves is counted, and takes its place in the
+    /// order they leave ([`Self::leaves`]), so `says` goes through
+    /// this once, as it leaves.
+    fn outbound(&mut self, says: Vec<Say>) -> Vec<Say> {
         let says = self.over_theirs(says);
-        if self.sibling() {
+        let says = if self.sibling() {
             self.said_to_sibling(says)
         } else {
             says
+        };
+        for say in &says {
+            if let Say::Want { quest, file, .. } = say {
+                self.leaves((quest.clone(), file.clone()));
+            }
         }
+        // One asked in its turn and let go of before it left takes
+        // no place.
+        let wanted = &self.wanted;
+        self.unplaced.retain(|file| wanted.contains_key(file));
+        says
+    }
+
+    /// Counts an ask of `file` as one that left and is still to be
+    /// answered ([`Self::out`]). One made in its quest's turn
+    /// ([`Self::ask_more`]) takes its place in the order asks leave,
+    /// which is the order the other end hears them in, unless an
+    /// earlier ask of the file may still be answered: that answer
+    /// would come where the earlier ask was made, so the file then
+    /// has no place ([`Self::passes_over_asks`]). An ask made again
+    /// in the turn its file holds takes the file's place away too:
+    /// its answer may come where either ask was made.
+    fn leaves(&mut self, file: (String, String)) {
+        let Some(out) = self.out.as_mut() else {
+            return;
+        };
+        let before = out.get(&file).copied();
+        if before.is_none() && out.len() >= OUT_MOST {
+            self.out = None;
+            self.unbegun.clear();
+            self.unplaced.clear();
+            said!(
+                "sharing quests with {}: {OUT_MOST} files were asked of it on this link \
+                 more often than it answered them, so no ask of it gives its turn up as a \
+                 later one is answered until the link is made again",
+                self.other
+            );
+            return;
+        }
+        out.insert(
+            file.clone(),
+            before.map_or(1, |left| left.saturating_add(1)),
+        );
+        let turn = self.unplaced.remove(&file);
+        if turn && before.is_none() && self.wanted.contains_key(&file) {
+            self.asks += 1;
+            self.unbegun.insert(file, self.asks);
+        } else {
+            self.unbegun.remove(&file);
+        }
+    }
+
+    /// Counts `say`, a file or a piece of one, as the answer to one ask
+    /// of that file, and where it is the first answer to a file whose
+    /// ask holds a place in the order asks left, answers the file and
+    /// that place ([`Self::passes_over_asks`]). It is counted whether
+    /// or not it is then taken: the other end answered it in its turn
+    /// all the same.
+    fn first_answer(&mut self, say: &Say) -> Option<((String, String), u64)> {
+        let (Say::File { quest, file, .. } | Say::Piece { quest, file, .. }) = say else {
+            return None;
+        };
+        let file = (quest.clone(), file.clone());
+        if let Some(out) = self.out.as_mut() {
+            let left = out.get(&file).map_or(0, |left| left.saturating_sub(1));
+            if left == 0 {
+                out.remove(&file);
+            } else {
+                out.insert(file.clone(), left);
+            }
+        }
+        let place = self.unbegun.remove(&file)?;
+        Some((file, place))
+    }
+
+    /// Forgets the places the asks of quest `id` hold, as all this
+    /// link asked of the quest is forgotten. The asks that left are
+    /// counted still ([`Self::out`]): the other end may keep one
+    /// yet, so a file of the quest asked again takes no place while
+    /// that one may be answered.
+    fn forgets_places(&mut self, id: &str) {
+        self.unbegun.retain(|(quest, _), _| quest != id);
+        self.unplaced.retain(|(quest, _)| quest != id);
     }
 
     /// What of `say`, from a worker beside this one, this end hears,
@@ -8863,6 +9008,8 @@ impl Exchange {
             self.to_want.retain(|quest, _| named.contains(quest));
             self.wanted.retain(|(quest, _), _| named.contains(quest));
             self.unanswered.retain(|(quest, _)| named.contains(quest));
+            self.unbegun.retain(|(quest, _), _| named.contains(quest));
+            self.unplaced.retain(|(quest, _)| named.contains(quest));
         }
     }
 
@@ -9364,6 +9511,7 @@ impl Exchange {
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
+        self.forgets_places(id);
     }
 
     /// How many files of quest `id`'s handover are asked of the other
@@ -9426,6 +9574,12 @@ impl Exchange {
             } else {
                 self.ahead.insert(file.clone(), 0);
             }
+            // Asked in its quest's turn, it takes its place in the
+            // order asked as the ask leaves ([`Self::leaves`]), and
+            // holds none until then: one left of an ask let go
+            // would be judged before this ask left.
+            self.unbegun.remove(&file);
+            self.unplaced.insert(file.clone());
             self.wanted.insert(file, now);
             wants.push(Say::Want {
                 quest: id.to_owned(),
@@ -9476,18 +9630,7 @@ impl Exchange {
                 quests.into_iter().collect::<Vec<_>>().join(", "),
             );
         }
-        let mut again = Vec::new();
-        for file in gone {
-            self.wanted.remove(&file);
-            self.ahead.remove(&file);
-            if self.said_again.contains(&file) {
-                again.push(file);
-            } else {
-                self.unanswered.insert(file);
-            }
-        }
-        let wanted = &self.wanted;
-        self.said_again.retain(|file| wanted.contains_key(file));
+        let again = self.gives_up(gone);
         let mut asks = self.ask_each_more();
         // One a worker said again since it was asked waits its turn again,
         // as the answer that never came was of what it was, but behind
@@ -9500,6 +9643,119 @@ impl Exchange {
             asks.extend(self.ask_each_more());
         }
         asks
+    }
+
+    /// Takes the turn from each of `gone`, files asked of the other
+    /// end and not answered, which is waited on still, and answers
+    /// those a worker said again since each was asked, which are asked
+    /// again in their turn rather than waited on.
+    fn gives_up(&mut self, gone: Vec<(String, String)>) -> Vec<(String, String)> {
+        let mut again = Vec::new();
+        for file in gone {
+            self.wanted.remove(&file);
+            self.ahead.remove(&file);
+            self.unbegun.remove(&file);
+            if self.said_again.contains(&file) {
+                again.push(file);
+            } else {
+                self.unanswered.insert(file);
+            }
+        }
+        let wanted = &self.wanted;
+        self.said_again.retain(|file| wanted.contains_key(file));
+        again
+    }
+
+    /// Gives up the turn of each ask the other end passed over, as its
+    /// first answer to `file` comes, whose ask left at `place` in the
+    /// order asks left: each file of the same quest whose ask left
+    /// before it and is not yet answered at all. An end answers a
+    /// quest's asks in the order it hears them, and answers one it
+    /// refuses with nothing, so such an ask was refused, or lost with
+    /// an answer that will not come: it held a turn until the link
+    /// had been quiet for [`ANSWERED_WITHIN`], which a busy link never
+    /// is. It is waited on still, and taken if it comes late, as one
+    /// given up for the time is ([`Self::ask_in_turn`]). The quest's
+    /// next are asked in the turns given up and said back here,
+    /// unless the quest is withheld from the other end, which is
+    /// asked nothing, or that can't be told, where they wait for the
+    /// link's next look.
+    ///
+    /// Another quest's asks may be answered out of the order asked,
+    /// as a carry sends its quest's shares ahead, so none of those is
+    /// judged by this. Nor is one a worker said again since it was
+    /// asked, which waits out the time as it did, nor one asked again
+    /// while an earlier ask of it may still be answered, which has no
+    /// place: its answer may come where the earlier ask was made. So
+    /// a file passed over once and asked again holds its turn as it
+    /// did before, the earlier ask never counted as answered.
+    fn passes_over_asks(&mut self, file: &(String, String), place: u64) -> Vec<Say> {
+        let from = (file.0.clone(), String::new());
+        let unbegun = self.unbegun.range(from..);
+        let before = |(asked, at): (&(String, String), &u64)| {
+            let passed = *at < place && self.wanted.contains_key(asked);
+            (passed && !self.said_again.contains(asked)).then(|| asked.clone())
+        };
+        let gone: Vec<(String, String)> = unbegun
+            .take_while(|(asked, _)| asked.0 == file.0)
+            .filter_map(before)
+            .collect();
+        if gone.is_empty() {
+            return Vec::new();
+        }
+        self.says_passed_over(file, &gone);
+        let again = self.gives_up(gone);
+        // The answer is taken already, so a ledger that can't be read
+        // here costs what was said back nothing.
+        let next = if matches!(self.withholds_quest(&file.0), Ok(false)) {
+            self.ask_more(&file.0)
+        } else {
+            Vec::new()
+        };
+        // None was said again, as none such is judged; were one, it
+        // would wait behind those asked just now, as one lapsed does.
+        for (quest, file) in again {
+            self.to_want.entry(quest).or_default().insert(file);
+        }
+        next
+    }
+
+    /// Says in the log that the asks `gone` were passed over as the
+    /// other end answered `file`, once a quest in
+    /// [`PASSED_SAID_APART`] on this link, with how many were given up
+    /// unsaid since the last.
+    fn says_passed_over(&mut self, file: &(String, String), gone: &[(String, String)]) {
+        let Some((_, first)) = gone.first() else {
+            return;
+        };
+        let now = Instant::now();
+        let unsaid = match self.passed_said.get_mut(&file.0) {
+            Some((said, unsaid)) if now.duration_since(*said) < PASSED_SAID_APART => {
+                *unsaid += gone.len();
+                return;
+            }
+            Some((_, unsaid)) => *unsaid,
+            None => 0,
+        };
+        self.passed_said.insert(file.0.clone(), (now, 0));
+        let since = if unsaid == 0 {
+            String::new()
+        } else {
+            format!(", as {unsaid} more did since that was last said")
+        };
+        let (files, named, them, each) = match gone.len() {
+            1 => ("file", "", "it", "it"),
+            _ => ("files", "first ", "them", "each"),
+        };
+        said!(
+            "{} {files} of {} asked of {}, {named}{}, went unanswered as it answered {}, \
+             asked after {them}, so {each} gives its turn up{since}",
+            gone.len(),
+            file.0,
+            self.other,
+            crate::declared::controls_escaped(first),
+            crate::declared::controls_escaped(&file.1),
+        );
     }
 
     /// Asks for the next files of each quest with a turn free
