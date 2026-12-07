@@ -312,9 +312,9 @@ pub trait Hands {
         Vec::new()
     }
     /// The sessions whose refusals [`Hands::refused`] last found in
-    /// the handover and couldn't read, each with why: nothing is known
-    /// of what such a session meant, so it refuses nothing and its
-    /// file is read again at the next look.
+    /// the handover and couldn't open or read, each with why: nothing
+    /// is known of what such a session meant, so it refuses nothing
+    /// and its file is read again at the next look.
     fn refusals_unread(&mut self) -> Vec<(String, String)> {
         Vec::new()
     }
@@ -1528,7 +1528,12 @@ fn gathered(
 /// And of one whose refusal the last look couldn't read
 /// ([`Hands::refusals_unread`]), that and why: it may have refused,
 /// and until the change after 7 December 2026's a carry that waited
-/// such a file out said only that its session was late.
+/// such a file out said only that its session was late. It says
+/// what is known and no more: something stands at the refusal's
+/// name, and whether its session refused isn't known. Until the
+/// change after that one it said the session `left a refusal nobody
+/// could read`, which nothing had shown, ahead of a reason that said
+/// it couldn't be read again.
 fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> String {
     let unread = hands.unread();
     let refusals = hands.refusals_unread();
@@ -1550,7 +1555,8 @@ fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> S
         .chain(late.iter().filter_map(|(one, id)| {
             let (_, why) = refusals.iter().find(|(filed, _)| filed == id)?;
             Some(format!(
-                "; {} left a refusal nobody could read, since {why}",
+                "; whether {} refused isn't known: something stands at its refusal's \
+                 name, and {why}",
                 one.address
             ))
         }))

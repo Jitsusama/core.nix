@@ -2598,6 +2598,57 @@ mod tests {
         assert!(found.is_ok(), "{} never appeared", path.display());
     }
 
+    /// Opens the pipe at `path` to read, which lets a shell waiting to
+    /// write to it go on, and reads it on a thread of its own,
+    /// answering what the read came to: nothing read, once no process
+    /// holds the pipe open to write. The system's plain read says so
+    /// wherever this runs. Both cases that wait on it read the pipe
+    /// through the runtime until a Mac had each wait its patience out
+    /// (7 December 2026), with nothing to say whether the group ran on
+    /// there or the pipe's end went untold. A thread a failure leaves
+    /// reading ends with the tests, where a task would keep the runtime
+    /// from ending.
+    fn read_to_its_end(path: PathBuf) -> oneshot::Receiver<io::Result<usize>> {
+        let (read, reading) = oneshot::channel();
+        std::thread::spawn(move || {
+            let ended = fs::File::open(path).and_then(|mut pipe| {
+                let mut buffer = [0u8; 8];
+                io::Read::read(&mut pipe, &mut buffer)
+            });
+            let _ = read.send(ended);
+        });
+        reading
+    }
+
+    /// What the pipe `reading` waits on read as within [`PATIENCE`],
+    /// which is nothing once the group `pid` leads has gone. Where it
+    /// didn't end, this says whether any of the group was still there,
+    /// run on or ended and not yet waited on, so a failure tells a
+    /// group the guard missed from a pipe whose end went untold; and
+    /// the group is ended here, so a failure leaves none behind.
+    async fn ended_with_its_holder(
+        reading: oneshot::Receiver<io::Result<usize>>,
+        pid: u32,
+    ) -> Result<usize, String> {
+        let group = i32::try_from(pid).ok().and_then(Pid::from_raw);
+        match tokio::time::timeout(PATIENCE, reading).await {
+            Ok(Ok(Ok(read))) => Ok(read),
+            Ok(unread) => Err(format!("the pipe wasn't read: {unread:?}")),
+            Err(_) => {
+                let there = group
+                    .is_some_and(|group| rustix::process::test_kill_process_group(group).is_ok());
+                if let Some(group) = group {
+                    let _ = kill_process_group(group, Signal::KILL);
+                }
+                Err(if there {
+                    "some of its group was still there".to_owned()
+                } else {
+                    "none of its group was there, and the pipe never read as ended".to_owned()
+                })
+            }
+        }
+    }
+
     /// The day file `root`'s timings keep today.
     fn kept_today(root: &Path) -> PathBuf {
         root.join(timings::FOLDER)
@@ -2969,25 +3020,16 @@ mod tests {
         let alive = root.path().join("alive");
         appears_within(&alive, PATIENCE).await;
         // The shell goes on once its pipe has a reader.
-        let mut alive = tokio::net::unix::pipe::OpenOptions::new()
-            .open_receiver(&alive)
-            .expect("the pipe is read");
+        let alive = read_to_its_end(alive);
         window.sees("42 set").await;
 
         // A test's end drops its holder where it stands, as this does.
         holder.abort();
         let _ = holder.await;
-        let mut buffer = [0u8; 8];
-        let ended = tokio::time::timeout(PATIENCE, alive.read(&mut buffer)).await;
-        // One left running is ended here, so a failure leaves none behind.
-        if ended.is_err()
-            && let Some(group) = i32::try_from(held.pid).ok().and_then(Pid::from_raw)
-        {
-            let _ = kill_process_group(group, Signal::KILL);
-        }
-        assert!(
-            matches!(ended, Ok(Ok(0))),
-            "the tests' guard ends a program and its group as its holder goes: {ended:?}"
+        assert_eq!(
+            ended_with_its_holder(alive, held.pid).await,
+            Ok(0),
+            "the tests' guard ends a program and its group as its holder goes"
         );
     }
 
@@ -3021,24 +3063,15 @@ mod tests {
         window.types("go\n").await;
         let alive = root.path().join("alive");
         appears_within(&alive, PATIENCE).await;
-        let mut alive = tokio::net::unix::pipe::OpenOptions::new()
-            .open_receiver(&alive)
-            .expect("the pipe is read");
+        let alive = read_to_its_end(alive);
         window.sees("42 set").await;
 
         holder.abort();
         let _ = holder.await;
-        let mut buffer = [0u8; 8];
-        let ended = tokio::time::timeout(PATIENCE, alive.read(&mut buffer)).await;
-        // One left running is ended here, so a failure leaves none behind.
-        if ended.is_err()
-            && let Some(group) = i32::try_from(again.pid).ok().and_then(Pid::from_raw)
-        {
-            let _ = kill_process_group(group, Signal::KILL);
-        }
-        assert!(
-            matches!(ended, Ok(Ok(0))),
-            "the tests' guard ends the run a key started as its holder goes: {ended:?}"
+        assert_eq!(
+            ended_with_its_holder(alive, again.pid).await,
+            Ok(0),
+            "the tests' guard ends the run a key started as its holder goes"
         );
     }
 
