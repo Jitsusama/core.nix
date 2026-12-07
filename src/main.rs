@@ -1746,6 +1746,12 @@ struct Attaching {
     /// while no link of this node's reaches the machine that holds it.
     #[arg(long, conflicts_with_all = ["on", "host"])]
     through: Option<String>,
+    /// With `--on` and a hold's id, joins it by the words this
+    /// machine's node says join it over its own link, as a machine
+    /// that reaches this one by its provider's program asks it to
+    /// for `attach --through`.
+    #[arg(long, requires = "on", conflicts_with_all = ["words", "host", "first_wait"])]
+    through_here: bool,
 }
 
 /// What is asked of the sessions held on this machine, by the words after
@@ -5352,30 +5358,42 @@ fn opened_through(
         );
         return Err(Unopened::Refused { said, kept });
     }
-    let unread = || {
-        Unopened::Missed(format!(
-            "this machine's node reads no session held as {id} on {machine}"
-        ))
+    let Some(stands) = stands else {
+        return Err(Unopened::Missed(unread_as_held(machine, id)));
     };
-    let stands = stands.ok_or_else(unread)?;
+    said_to_join(stands, (realm, machine, id)).map_err(Unopened::Missed)
+}
+
+/// That this machine's node reads no session held as `id` on `machine`.
+fn unread_as_held(machine: &str, id: &str) -> String {
+    format!("this machine's node reads no session held as {id} on {machine}")
+}
+
+/// The words this machine's node says join, in `realm`, the session
+/// held as `id` on `machine`, among what it `stands` as, made ready to
+/// run for a terminal that came here to be joined on ([`opened_through`]
+/// says how); or what of them is missing. Whoever may ask is judged
+/// before this, and is no matter of it.
+fn said_to_join(
+    stands: &Stands,
+    (realm, machine, id): (&str, &str, &str),
+) -> Result<Vec<String>, String> {
     if machine == stands.here {
-        return Err(Unopened::Missed(format!(
+        return Err(format!(
             "{machine} is this machine, which opens a session only on another"
-        )));
+        ));
     }
     let session = stands
         .sessions
         .iter()
         .find(|session| session.machine == machine && session.held.as_deref() == Some(id))
-        .ok_or_else(unread)?;
+        .ok_or_else(|| unread_as_held(machine, id))?;
     let words = session
         .attach
         .as_deref()
         .filter(|words| !words.is_empty())
         .ok_or_else(|| {
-            Unopened::Missed(format!(
-                "{id} is held on {machine}, which no link of this machine's node reaches now"
-            ))
+            format!("{id} is held on {machine}, which no link of this machine's node reaches now")
         })?;
     let wrap = rejoin::served(machine, &hold::start::attach_here(realm, id), Vec::new());
     match words.strip_prefix(wrap.as_slice()) {
@@ -5386,15 +5404,38 @@ fn opened_through(
         // would wait here to join again, on a terminal held raw, by
         // SSH that asks a terminal (round
         // council-20261206T224446246-000069, F2, F18, F23).
-        _ if words.first().is_some_and(|program| program == "mycelium") => {
-            Err(Unopened::Missed(format!(
-                "`{}`, which this machine's node says joins it, is no join over a link as \
-                 this build reads one, so it isn't run",
-                words.join(" ")
-            )))
-        }
+        _ if words.first().is_some_and(|program| program == "mycelium") => Err(format!(
+            "`{}`, which this machine's node says joins it, is no join over a link as this \
+             build reads one, so it isn't run",
+            words.join(" ")
+        )),
         _ => Ok(asking_no_terminal(words)),
     }
+}
+
+/// Joins, from this terminal, the session held as `id` on `machine` by
+/// the words the node at `socket` says join it in `realm`, as a pinned
+/// key's ask is served ([`through_here`]), for a plain command: what
+/// `attach --through` asks of a room its node reaches by a provider's
+/// program, which runs it as this machine's own login. No maker is
+/// looked for, since no key asked: whoever runs a command here may
+/// read those words of the node and run them already, so this gives
+/// the login nothing it lacks. `machine` and `id` only pick among what
+/// the node says, as there, so they are held to no shape.
+fn attach_through_here(
+    realm: &str,
+    socket: &Path,
+    machine: &str,
+    id: &str,
+) -> io::Result<ExitCode> {
+    let stands = stands(socket).map_err(|(what, why)| {
+        not_found(format!(
+            "this machine's node didn't say {what} ({why}), so no session on {machine} is \
+             opened through it now"
+        ))
+    })?;
+    let words = said_to_join(&stands, (realm, machine, id)).map_err(not_found)?;
+    join_through(&words)
 }
 
 /// `words` as this machine runs them for a key's client: where they
@@ -8061,20 +8102,7 @@ fn joined_through(
              machine's name"
         ));
     }
-    let way = way_to(realm, room, &stands.sessions);
-    // Round council-20261206T224446246-000069 (F16, F22): a room a
-    // program reaches takes the ask as a plain command, under no
-    // pinned key, so it would dial the machine by its bare name with
-    // a wait of its own and none of what its node says.
-    if let Some(program) = way.as_ref().and_then(|(way, _)| way.first())
-        && program != "ssh"
-    {
-        return Err(format!(
-            "this machine's node reaches {room} by `{program}`, and a session is opened only \
-             through a room SSH reaches, for now"
-        ));
-    }
-    let Some((way, asks)) = way else {
+    let Some((way, asks)) = way_to(realm, room, &stands.sessions) else {
         // Round council-20261206T214342956-000066 (F37): which of the
         // two it is, since only one is a link that is down.
         let stands_there = stands.sessions.iter().any(|each| each.machine == room);
@@ -8091,7 +8119,17 @@ fn joined_through(
             )
         });
     };
-    let on = ["--on", machine.as_str(), held.as_str()].map(str::to_owned);
+    // Round council-20261206T224446246-000069 (F16, F22): a room a
+    // program reaches takes the ask as a plain command, under no
+    // pinned key, where `attach --on` alone dials the machine by its
+    // bare name with a wait of its own and none of what its node
+    // says. So such a room is asked in a word of its own, which it
+    // serves as it serves a pinned key's ask.
+    let plainly = way.first().is_some_and(|program| program != "ssh");
+    let on = ["--on", machine.as_str(), held.as_str()]
+        .into_iter()
+        .chain(plainly.then_some("--through-here"))
+        .map(str::to_owned);
     let title = title.unwrap_or("untitled");
     Ok(Opened {
         said: format!("{name} ({title}) on {machine}, held as {held}, through {room}"),
@@ -8350,8 +8388,17 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         words,
         first_wait,
         through,
+        through_here,
     } = asked;
     let id = (!id.is_empty()).then(|| id.join(" "));
+    if through_here {
+        return match (on, id) {
+            (Some(machine), Some(id)) => attach_through_here(realm, socket, &machine, &id),
+            _ => Err(asked_wrongly_by(
+                "attach --through-here takes --on, a machine, and a hold's id",
+            )),
+        };
+    }
     if let Some(room) = through {
         return match id {
             Some(asked) => attach_through(realm, socket, &room, &asked),
@@ -11222,6 +11269,34 @@ mod tests {
             }
         }
 
+        // Round council-20261206T224446246-000069 (F16, F22): a room
+        // a program reaches takes the ask as a plain command, under no
+        // pinned key, so `attach --on` alone would dial tern by its
+        // bare name, with a wait of its own and none of what its node
+        // says: it is asked in a word of its own.
+        #[test]
+        fn a_room_a_program_reaches_is_asked_in_the_word_a_plain_command_serves() {
+            let program = Program::parse("aquifer-link:sandbox-1").expect("a program and a place");
+
+            let opened = through(&stands(Some(joins_over(&program))), "s-tern");
+
+            assert_eq!(
+                opened.map(|opened| opened.words),
+                Ok(words(
+                    "aquifer-link run sandbox-1 -- mycelium --realm work attach --on tern \
+                     7bf12940 --through-here"
+                )),
+                "by the program its node reaches skiff by, run from this terminal"
+            );
+            let asked = Command::try_parse_from(words(
+                "mycelium --realm work attach --on tern 7bf12940 --through-here",
+            ));
+            assert!(
+                asked.is_ok(),
+                "which skiff's own command line reads as an ask"
+            );
+        }
+
         /// The words kestrel's node says join skiff's held session over
         /// `way`.
         fn joins_over(way: &impl mycelium::link::dial::Dial) -> Vec<String> {
@@ -11264,27 +11339,6 @@ mod tests {
                     id: "7bf12940".to_owned(),
                 }),
                 "which skiff reads, under this machine's pinned key, as that ask"
-            );
-        }
-
-        // Round council-20261206T224446246-000069 (F16, F22): a room
-        // a program reaches takes the ask as a plain command, under no
-        // pinned key, so it would dial tern by its bare name, with a
-        // wait of its own and none of what its node says.
-        #[test]
-        fn a_room_a_program_reaches_is_one_no_session_is_opened_through_yet() {
-            let program = Program::parse("aquifer-link:sandbox-1").expect("a program and a place");
-
-            let opened = through(&stands(Some(joins_over(&program))), "s-tern");
-
-            assert_eq!(
-                opened,
-                Err(
-                    "this machine's node reaches skiff by `aquifer-link`, and a session is \
-                     opened only through a room SSH reaches, for now"
-                        .to_owned()
-                ),
-                "said here, where the person asked, and nothing is run"
             );
         }
 
