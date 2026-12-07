@@ -34,7 +34,17 @@
 //! as a sum is, a spot a level inside a thing, what's found by meaning,
 //! what the first row lists under it, nor the row that ends a search,
 //! which only an open list makes, and nothing a place withholds from a
-//! walk from outside, as Passwords does. Finding nothing, it exits 66.
+//! walk from outside, as Passwords does. No answer is asked for, so a
+//! place the words name is listed even where the open list gives it way
+//! to their answer. A row's `id` in `--json` is the row's own, which
+//! `show` and `do` walk only for a row at home, as they walk from there.
+//! It asks again for a few seconds while a collection's answer is
+//! coming. An option it doesn't take is refused, so a word starting with
+//! a hyphen goes after `--`. The launcher open, nothing is asked of it, since asking would
+//! search its list again under the cursor: it waits those seconds for it
+//! to shut, then exits 69. A collection that still hasn't answered by
+//! then is named on stderr beside what was found, or, nothing found, it
+//! exits 69 too, never as a miss. Finding nothing, it exits 66.
 //!
 //! For the shell: `launcher completion zsh` writes zsh's completion, and
 //! `launcher names [step ...]` the rows a place holds as it offers them.
@@ -44,7 +54,7 @@
 //! launcher's words.json, whose `terminal` section holds what it says of
 //! its own. It inks with the terminal kit's pen, from the account's theme
 //! (look.rs). Its help, its failures and its exits take the terminal kit's
-//! shape (`help()`), `--json` among the kit's flags: a step that names
+//! shape (asked.rs's `help()`), `--json` among the kit's flags: a step that names
 //! nothing exits 66; a desktop that doesn't answer 69; an act asked
 //! about and answered no, or with no terminal to ask on and no `--yes`,
 //! or a place the launcher didn't get into, as Passwords refuses a walk
@@ -53,6 +63,7 @@
 //! no answer to give 69 too; an act the desktop failed at 1; an answer it
 //! doesn't know, never done, 70.
 
+mod asked;
 mod asking;
 mod layout;
 mod look;
@@ -64,201 +75,13 @@ use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
 use serde_json::Value;
-use terminal_kit::{Exit, Failure, Help};
+use terminal_kit::{Exit, Failure};
 
+use crate::asked::{Asked, asked, help};
 use crate::asking::Answer;
 use crate::layout::Room;
 use crate::look::Look;
 use crate::words::Words;
-
-/// What a command line asked for.
-#[derive(Debug, PartialEq, Eq)]
-enum Asked {
-    /// A place or a row, by its steps, as text or JSON, and with every
-    /// row's drawer or only its own.
-    Show { steps: Vec<String>, drawers: bool },
-    /// What a row does, or an act a place offers, by its steps, with the
-    /// words it asks for and whether it's done unasked.
-    Do {
-        steps: Vec<String>,
-        words: String,
-        yes: bool,
-    },
-    /// What typing these words at the top finds, the launcher left shut.
-    Find { words: String },
-    /// The rows a place holds, as zsh's completion offers them.
-    Names { steps: Vec<String> },
-    /// zsh's completion itself.
-    Completion,
-    /// `completion` with no shell named.
-    NoShell,
-    /// Something it doesn't take, said back.
-    Unknown(String),
-}
-
-/// The flag `show` takes of its own, anywhere among its steps; `--json`
-/// is the kit's.
-const SHOW_FLAGS: [&str; 1] = ["--drawers"];
-
-/// What `launcher --help` says, and each command's own.
-fn help() -> Help {
-    let step = "a row's name, a hyphen for a space, or its start";
-    Help::new("launcher", "the launcher's places, in a terminal")
-        .example("launcher", "home, as the launcher opens on it")
-        .example(
-            "launcher show machine disk",
-            "the disk's row and what it holds",
-        )
-        .example(
-            "launcher do programs kitty",
-            "what Return does on kitty's row",
-        )
-        .subcommand(
-            Help::new("show", "a place or a row, as the launcher shows it")
-                .example(
-                    "launcher show machine disk",
-                    "the disk's row and what it holds",
-                )
-                .example("launcher show --drawers", "home, with every row's drawer")
-                .example(
-                    "launcher show --json network",
-                    "what the desktop says, as JSON",
-                )
-                .argument("<step>...", step)
-                .option("--drawers", "every row's drawer, after the rows")
-                .exit(Exit::NotFound, "a step named nothing")
-                .exit(Exit::Unavailable, "the desktop isn't answering"),
-        )
-        .subcommand(
-            Help::new("do", "what a row does, or an act a place offers")
-                .example(
-                    "launcher do programs kitty",
-                    "what Return does on kitty's row",
-                )
-                .example(
-                    "launcher do machine power reboot --yes",
-                    "unasked, with no one to answer",
-                )
-                .argument("<step>...", step)
-                .option("--yes", "does an act that asks first, unasked")
-                .exit(Exit::Failed, "the desktop failed at it")
-                .exit(Exit::NotFound, "a step named nothing")
-                .exit(
-                    Exit::Unavailable,
-                    "the desktop isn't answering, or the act's daemon had no answer",
-                )
-                .exit(
-                    Exit::Bug,
-                    "the desktop asked again once told yes, or answered oddly",
-                )
-                .exit(
-                    Exit::Refused,
-                    "answered no, no one to ask, or the desktop refused it",
-                ),
-        )
-        .subcommand(
-            Help::new("find", "what typing words in the launcher finds")
-                .example(
-                    "launcher find reviews",
-                    "the rows typing reviews lists, the launcher left shut",
-                )
-                .argument("<word>...", "the words to type")
-                .exit(Exit::NotFound, "the words found nothing")
-                .exit(Exit::Unavailable, "the desktop isn't answering"),
-        )
-        .subcommand(
-            Help::new("completion", "writes a shell's completion")
-                .example("launcher completion zsh", "offers each place's rows")
-                .argument("<shell>", "zsh, the one it writes")
-                .exit(Exit::Done, "it always writes it"),
-        )
-        .subcommand(
-            Help::new("names", "the rows a place holds, for completion")
-                .example("launcher names machine", "Machine's rows, one a line")
-                .argument("<step>...", step)
-                .exit(Exit::NotFound, "a step named nothing")
-                .exit(Exit::Unavailable, "the desktop isn't answering")
-                .unlisted(),
-        )
-        .exit(Exit::NotFound, "a step named nothing")
-        .exit(Exit::Unavailable, "the desktop isn't answering")
-}
-
-/// Reads the arguments after the program's name, the kit's flags taken.
-fn asked(arguments: &[String]) -> Asked {
-    let rest = arguments.get(1..).unwrap_or_default();
-    match arguments.first().map(String::as_str) {
-        // Bare, it shows what's true now, home, as docs/commands.md says.
-        None => Asked::Show {
-            steps: Vec::new(),
-            drawers: false,
-        },
-        Some("show") => {
-            // After `--`, every argument is a step, so one starting with a
-            // hyphen can be named too.
-            let ends = rest.iter().position(|one| one == "--");
-            let (flagged, named) = match ends {
-                Some(at) => (&rest[..at], &rest[at + 1..]),
-                None => (rest, &rest[rest.len()..]),
-            };
-            if let Some(flag) = flagged
-                .iter()
-                .find(|one| one.starts_with('-') && !SHOW_FLAGS.contains(&one.as_str()))
-            {
-                return Asked::Unknown(flag.clone());
-            }
-            Asked::Show {
-                steps: flagged
-                    .iter()
-                    .filter(|one| !SHOW_FLAGS.contains(&one.as_str()))
-                    .chain(named)
-                    .cloned()
-                    .collect(),
-                drawers: flagged.iter().any(|one| one == "--drawers"),
-            }
-        }
-        Some("do") => {
-            let (before, after) = match rest.iter().position(|one| one == "--") {
-                Some(at) => (&rest[..at], &rest[at + 1..]),
-                None => (rest, &rest[rest.len()..]),
-            };
-            if let Some(flag) = before
-                .iter()
-                .find(|one| one.starts_with('-') && *one != "--yes")
-            {
-                return Asked::Unknown(flag.clone());
-            }
-            Asked::Do {
-                steps: before
-                    .iter()
-                    .filter(|one| *one != "--yes")
-                    .cloned()
-                    .collect(),
-                words: after.join(" "),
-                yes: before.iter().any(|one| one == "--yes"),
-            }
-        }
-        // Every word after it is typed, a space between, one starting
-        // with a hyphen too, since it takes no flag of its own.
-        Some("find") => Asked::Find {
-            words: rest
-                .iter()
-                .filter(|one| *one != "--")
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(" "),
-        },
-        Some("names") => Asked::Names {
-            steps: rest.to_vec(),
-        },
-        Some("completion") => match rest {
-            [shell] if shell == "zsh" => Asked::Completion,
-            [shell, ..] => Asked::Unknown(shell.clone()),
-            [] => Asked::NoShell,
-        },
-        Some(other) => Asked::Unknown(other.to_string()),
-    }
-}
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
@@ -305,6 +128,11 @@ fn run(asked: Asked, json: bool, words: &Words, look: &Look) -> Result<(), Failu
         }
         Asked::Find { words: typed } => {
             let shown = found(&qs(), &typed, words)?;
+            // Said beside the rows, on stderr, so a list that may be short
+            // never reads as whole and a script's stdout holds rows alone.
+            if let Some(said) = awaited(&shown, &typed, words) {
+                let _ = writeln!(io::stderr(), "{said}");
+            }
             let out = if json {
                 format!(
                     "{}\n",
@@ -349,14 +177,34 @@ fn found(qs: &str, typed: &str, words: &Words) -> Result<Value, Failure> {
         return Err(misused(words.nothing_to_find()));
     }
     let shown = heard(asking::found(qs, typed), words)?;
-    let none = shown
-        .get("rows")
-        .and_then(Value::as_array)
-        .is_none_or(Vec::is_empty);
-    if none {
-        return Err(Failure::new(Exit::NotFound, words.unfound(typed)));
+    // Still open once it was waited for, the launcher was asked nothing,
+    // which is no miss: the words may find rows once it's shut.
+    if shown.get("open").and_then(Value::as_bool) == Some(true) {
+        return Err(Failure::new(Exit::Unavailable, words.launcher_open()));
+    }
+    // Only an answer listing rows says what was found: one this program
+    // doesn't know, as a failure's or a newer desktop's word, read as no
+    // rows would tell a script nothing waits where the desktop said no
+    // such thing, as `done` reads only a done as done.
+    let Some(rows) = shown.get("rows").and_then(Value::as_array) else {
+        return Err(Failure::new(Exit::Bug, words.strange_found()));
+    };
+    // Nothing found while a collection's answer still hadn't come is no
+    // miss either: its rows may be the ones the words find.
+    if rows.is_empty() {
+        return Err(match awaited(&shown, typed, words) {
+            Some(said) => Failure::new(Exit::Unavailable, said),
+            None => Failure::new(Exit::NotFound, words.unfound(typed)),
+        });
     }
     Ok(shown)
+}
+
+/// What to say of the collections whose answer hadn't come once `find`
+/// had waited for it (the desktop's `awaits`), or nothing where each had.
+fn awaited(shown: &Value, typed: &str, words: &Words) -> Option<String> {
+    let names = asking::strings(shown.get("awaits"));
+    (!names.is_empty()).then(|| words.find_awaits(&names.join(", "), typed))
 }
 
 /// Does what the steps name: asked once unsure, and where the desktop asks
@@ -520,42 +368,6 @@ mod tests {
     }
 
     #[test]
-    fn its_help_reads_as_the_commands_page_shows_it() {
-        // docs/commands.md's Help section shows this text as what the kit
-        // draws, so the page is wrong the day this case is.
-        let lines = [
-            "Usage:  launcher [OPTIONS] [COMMAND]",
-            "",
-            "The launcher's places, in a terminal",
-            "",
-            "Commands:",
-            "  show        A place or a row, as the launcher shows it",
-            "  do          What a row does, or an act a place offers",
-            "  find        What typing words in the launcher finds",
-            "  completion  Writes a shell's completion",
-            "",
-            "Examples:",
-            "  launcher                    Home, as the launcher opens on it",
-            "  launcher show machine disk  The disk's row and what it holds",
-            "  launcher do programs kitty  What Return does on kitty's row",
-            "",
-            "Global Options:",
-            "      --json           Print JSON instead of text",
-            "      --format FORMAT  Print as text, json or jsonl (default text)",
-            "      --color WHEN     Colour the output: auto, always or never (default auto)",
-            "  -v, --verbose        Say more, as a failure's causes",
-            "  -h, --help           Show help",
-            "      --version        Show the version",
-            "",
-            "Run 'launcher COMMAND --help' for more on a command.",
-        ];
-        assert_eq!(
-            help().text(&terminal_kit::Pen::plain(), terminal_kit::Room::Cells(80)),
-            format!("{}\n", lines.join("\n"))
-        );
-    }
-
-    #[test]
     fn a_do_the_desktop_failed_at_exits_failed() {
         let said = Words::from_value(&serde_json::json!({"terminal": {
             "failed": "{name} not done \u{b7} the desktop failed at it"}}));
@@ -665,22 +477,6 @@ mod tests {
     }
 
     #[test]
-    fn find_types_every_word_after_it_a_space_between() {
-        assert_eq!(
-            asked(&words(&["find", "review", "tern"])),
-            Asked::Find {
-                words: "review tern".to_string()
-            }
-        );
-        assert_eq!(
-            asked(&words(&["find", "--", "-5", "dB"])),
-            Asked::Find {
-                words: "-5 dB".to_string()
-            }
-        );
-    }
-
-    #[test]
     fn what_the_words_find_is_given_and_a_miss_is_an_exit_of_its_own() {
         let said = Words::from_value(&serde_json::json!({"terminal": {
             "unfound": "typing {words} finds nothing",
@@ -702,99 +498,53 @@ mod tests {
     }
 
     #[test]
-    fn nothing_asked_shows_home() {
+    fn find_asks_qs_for_what_its_words_find_each_as_typed() {
+        let said = Words::from_value(&serde_json::json!({"terminal": {}}));
+        found(&asking::stand_in::qs("found-asked"), "-5 tern", &said)
+            .expect("the stand-in found a row");
         assert_eq!(
-            asked(&[]),
-            Asked::Show {
-                steps: vec![],
-                drawers: false,
-            }
+            asking::stand_in::asked("found-asked"),
+            "ipc|call|--|launcher|found|-5 tern|"
         );
     }
 
     #[test]
-    fn show_takes_its_steps_and_flags_anywhere() {
-        assert_eq!(
-            asked(&words(&["show", "machine", "--drawers", "disk"])),
-            Asked::Show {
-                steps: words(&["machine", "disk"]),
-                drawers: true,
-            }
-        );
-        assert_eq!(
-            asked(&words(&["show", "--drawers", "machine"])),
-            Asked::Show {
-                steps: words(&["machine"]),
-                drawers: true,
-            }
-        );
-        assert_eq!(
-            asked(&words(&["show"])),
-            Asked::Show {
-                steps: vec![],
-                drawers: false,
-            }
-        );
+    fn an_open_launcher_or_an_odd_answer_is_never_said_as_a_miss() {
+        let said = Words::from_value(&serde_json::json!({"terminal": {
+            "launcherOpen": "the launcher is open",
+            "strangeFound": "an answer it doesn't know"}}));
+        let open = found(&asking::stand_in::qs("found-open"), "reviews", &said)
+            .expect_err("an open launcher was asked nothing");
+        assert_eq!(open.exit, Exit::Unavailable);
+        assert_eq!(open.what, "the launcher is open");
+        for odd in ["failed", "strange"] {
+            let strange = found(&asking::stand_in::qs(odd), "reviews", &said)
+                .expect_err("an answer with no rows says nothing was found");
+            assert_eq!(strange.exit, Exit::Bug, "{odd}");
+            assert_eq!(strange.what, "an answer it doesn't know", "{odd}");
+        }
     }
 
     #[test]
-    fn after_two_hyphens_every_word_is_a_step() {
+    fn an_answer_still_coming_is_said_and_is_no_miss() {
+        let said = Words::from_value(&serde_json::json!({"terminal": {
+            "findAwaits": "{names} hadn't answered yet \u{b7} typing {words} may find more"}}));
+        let awaiting = found(&asking::stand_in::qs("found-awaiting"), "tada", &said)
+            .expect_err("nothing found with an answer still coming is no list");
+        assert_eq!(awaiting.exit, Exit::Unavailable);
         assert_eq!(
-            asked(&words(&["show", "--drawers", "--", "-5 dB", "--drawers"])),
-            Asked::Show {
-                steps: words(&["-5 dB", "--drawers"]),
-                drawers: true,
-            }
+            awaiting.what,
+            "Emoji, Quests hadn't answered yet \u{b7} typing tada may find more"
         );
-    }
-
-    #[test]
-    fn the_shell_is_given_names_and_its_completion() {
+        let short = found(&asking::stand_in::qs("found-short"), "tada", &said)
+            .expect("the stand-in found a row");
         assert_eq!(
-            asked(&words(&["names", "machine"])),
-            Asked::Names {
-                steps: words(&["machine"])
-            }
+            awaited(&short, "tada", &said).as_deref(),
+            Some("Emoji hadn't answered yet \u{b7} typing tada may find more")
         );
-        assert_eq!(asked(&words(&["completion", "zsh"])), Asked::Completion);
-        assert_eq!(
-            asked(&words(&["completion", "bash"])),
-            Asked::Unknown("bash".to_string())
-        );
-        assert_eq!(asked(&words(&["completion"])), Asked::NoShell);
-    }
-
-    #[test]
-    fn what_it_doesnt_take_is_said_back() {
-        assert_eq!(asked(&words(&["shwo"])), Asked::Unknown("shwo".to_string()));
-        assert_eq!(
-            asked(&words(&["show", "--jsno"])),
-            Asked::Unknown("--jsno".to_string())
-        );
-    }
-
-    #[test]
-    fn do_takes_its_steps_its_yes_and_words_after_the_dashes() {
-        assert_eq!(
-            asked(&words(&["do", "machine", "--yes", "power", "reboot"])),
-            Asked::Do {
-                steps: words(&["machine", "power", "reboot"]),
-                words: String::new(),
-                yes: true,
-            }
-        );
-        assert_eq!(
-            asked(&words(&["do", "people", "joel", "--", "on", "--my", "way"])),
-            Asked::Do {
-                steps: words(&["people", "joel"]),
-                words: "on --my way".to_string(),
-                yes: false,
-            }
-        );
-        assert_eq!(
-            asked(&words(&["do", "machine", "-y"])),
-            Asked::Unknown("-y".to_string())
-        );
+        let whole =
+            found(&asking::stand_in::qs("found"), "reviews", &said).expect("it found a row");
+        assert_eq!(awaited(&whole, "reviews", &said), None);
     }
 
     #[test]

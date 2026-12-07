@@ -3,6 +3,9 @@
 # Each place's file takes what it needs of these by name, as do the reader's,
 # mpv's, Inkscape's and Spotify's launcher checks, which import it with the
 # arguments every folder's checks get.
+# Long because its harnesses, the shell offscreen and the shell on niri, are
+# each made of the one reading here of the account's shell and its stand-ins,
+# which a file apiece would have to be handed whole.
 {
   account,
   bareNixos,

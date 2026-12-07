@@ -67,26 +67,43 @@ const ASK_AGAIN: Duration = Duration::from_millis(150);
 /// simply unknown never waits, since only the desktop knows whether it's coming,
 /// and a step missed among rows still being read is asked again the same way.
 pub fn settled(qs: &str, steps: &[String], drawers: bool) -> Result<Answer, String> {
-    settling(|| show(qs, steps, drawers))
+    settling(|| show(qs, steps, drawers), SETTLING, ASK_AGAIN)
 }
+
+/// How long what typing finds may still be coming once it's first asked:
+/// a collection searched by a daemon is answered in milliseconds, and an
+/// open launcher, which is asked nothing, is seldom open longer. Shorter
+/// than a place's, and asked again less often (`FOUND_AGAIN`), since each
+/// ask is a whole search on the desktop's own thread, where a place's is
+/// a walk of its rows.
+const FOUND_SETTLING: Duration = Duration::from_secs(3);
+
+/// How long between asking what typing finds again while it settles.
+const FOUND_AGAIN: Duration = Duration::from_millis(300);
 
 /// Asks what typing `words` at the top of the launcher finds, with the
-/// launcher left shut (Launcher.qml's foundToTerminal), again while a
-/// provider of a row found is still reading it, as `settled` asks a place.
+/// launcher left shut (Launcher.qml's foundToTerminal), again while an
+/// answer to a collection's search is coming, a provider of a row found
+/// is still reading it, or the launcher is open, when nothing is asked
+/// of it; as `settled` asks a place, within `FOUND_SETTLING`.
 pub fn found(qs: &str, words: &str) -> Result<Answer, String> {
-    settling(|| call(qs, "found", words))
+    settling(|| call(qs, "found", words), FOUND_SETTLING, FOUND_AGAIN)
 }
 
-/// Asks again while the desktop says its answer is still being read, until
-/// it's read or `SETTLING` has passed.
-fn settling(ask: impl Fn() -> Result<Answer, String>) -> Result<Answer, String> {
+/// Asks again, `again` apart, while the desktop says its answer is still
+/// being read, until it's read or `within` has passed.
+fn settling(
+    ask: impl Fn() -> Result<Answer, String>,
+    within: Duration,
+    again: Duration,
+) -> Result<Answer, String> {
     let began = Instant::now();
     loop {
         let answer = ask()?;
-        if !answer.reading() || began.elapsed() >= SETTLING {
+        if !answer.reading() || began.elapsed() >= within {
             return Ok(answer);
         }
-        thread::sleep(ASK_AGAIN);
+        thread::sleep(again);
     }
 }
 
@@ -392,7 +409,7 @@ pub mod stand_in {
     use std::{env, fs, process};
 
     /// Each stand-in's name and the answer it prints.
-    const ANSWERS: [(&str, &str); 11] = [
+    const ANSWERS: [(&str, &str); 15] = [
         (
             "missed-reading",
             r#"{"missing":"speed","near":[],"in":["Network","Office"],"reading":true}"#,
@@ -414,6 +431,32 @@ pub mod stand_in {
             r#"{"reading":false,"found":"reviews","in":[],"path":[],"row":null,"acts":[],
                 "rows":[{"id":"caught:jsama/tern#12","name":"Review asked on jsama/tern#12",
                 "kind":"thing","holds":false,"side":"asked on GitHub"}]}"#,
+        ),
+        // What it says of a launcher that's open, asked what typing finds.
+        (
+            "found-open",
+            r#"{"reading":false,"open":true,"found":"reviews","in":[],"path":[],"row":null,
+                "rows":[],"acts":[]}"#,
+        ),
+        // What it says once it's waited for and a collection's answer
+        // still hasn't come, with nothing else found and with a row.
+        (
+            "found-awaiting",
+            r#"{"reading":false,"awaits":["Emoji","Quests"],"found":"tada","in":[],
+                "path":[],"row":null,"rows":[],"acts":[]}"#,
+        ),
+        (
+            "found-short",
+            r#"{"reading":false,"awaits":["Emoji"],"found":"tada","in":[],"path":[],
+                "row":null,"acts":[],"rows":[{"id":"a","name":"A","kind":"thing",
+                "holds":false}]}"#,
+        ),
+        // One only the case of what qs is asked runs, so no other case's
+        // asking is read for its own.
+        (
+            "found-asked",
+            r#"{"reading":false,"found":"review tern","in":[],"path":[],"row":null,"acts":[],
+                "rows":[{"id":"a","name":"A","kind":"thing","holds":false}]}"#,
         ),
         ("failed", r#"{"failed":true}"#),
         ("unopened", r#"{"unopened":true,"in":["Passwords"]}"#),
@@ -437,6 +480,16 @@ pub mod stand_in {
         written().join(name).to_string_lossy().into_owned()
     }
 
+    /// What the stand-in `name` was last run with, a bar after each
+    /// argument: each writes it beside itself, so a case can hold what
+    /// was asked of qs, and which words were one argument.
+    pub fn asked(name: &str) -> String {
+        fs::read_to_string(written().join(format!("{name}.asked")))
+            .unwrap_or_default()
+            .trim_end()
+            .to_string()
+    }
+
     /// Where the stand-ins are, every one written and closed before the
     /// first runs: a script still open for writing in one test while
     /// another starts a process can't be run (ETXTBSY).
@@ -448,8 +501,9 @@ pub mod stand_in {
             let shell = shell();
             for (name, answer) in ANSWERS {
                 let script = folder.join(name);
-                fs::write(&script, format!("#!{shell}\necho '{answer}'\n"))
-                    .expect("a stand-in written");
+                let run =
+                    format!("#!{shell}\nprintf '%s|' \"$@\" > \"$0.asked\"\necho '{answer}'\n");
+                fs::write(&script, run).expect("a stand-in written");
                 fs::set_permissions(&script, fs::Permissions::from_mode(0o755))
                     .expect("a stand-in made runnable");
             }

@@ -1380,6 +1380,29 @@ Scope {
         onTriggered: root.terminalSees = { walked: [], listed: [] }
     }
 
+    // A terminal's `launcher find` asks each collection as a key does, but
+    // no closing follows it to end their searches, so an answer taken for
+    // its words would stand at the next opening for what's typed on from
+    // them (ReadyRows.qml's ended). They're ended a moment after it last
+    // asked, long past the 150 ms it asks again in while an answer is
+    // coming, or as the launcher opens, whichever is first.
+    Timer {
+        id: foundResting
+
+        interval: 2000
+        onTriggered: root.foundRested()
+    }
+    function foundRested() {
+        for (const source of sources)
+            source.searchRests?.();
+    }
+    function foundRestsNow() {
+        if (!foundResting.running)
+            return;
+        foundResting.stop();
+        foundRested();
+    }
+
     function catalogue() {
         cataloguing = true;
         try {
@@ -2216,32 +2239,55 @@ Scope {
     }
 
     // What typing `letters` at the top finds, for `launcher find` in a
-    // terminal, with the launcher left shut and nothing of it changed: every
-    // place and thing the words find by the search's own rule (foundAs,
-    // orderedOf) and each collection's best (gathering), in the list's own
-    // order (placedOf), shaped as a place's rows are for `launcher show`.
+    // terminal, with the launcher left shut: every place and thing the
+    // words find by the search's own rule (choiceFound, orderedOf) and
+    // each collection's best (gathering), in the list's own order
+    // (placedOf), shaped as a place's rows are for `launcher show`, but
+    // for each row's `id`, which is the row's own and no path from home:
+    // `show` and `do` walk it only for a row at home.
     // It's walked from outside as the catalogue is, so a place that holds
     // nothing for a walk from outside, as Passwords, is found nothing in.
     // Never an answer made of the words, as a sum is, a spot a level
     // inside a thing, what a source finds by meaning, what the first row
     // lists under it, nor the row that ends a search, each made only for
-    // a list that's open; `launcher find` says so.
+    // a list that's open; `launcher find` says so. No answer is asked
+    // for, so a place the words name is told even where the open list
+    // gives it way to their answer, as "weather" lists the weather.
+    //
+    // Only with the launcher shut: each collection is asked as a key asks
+    // it, and one searched by a daemon tells the launcher once its answer
+    // comes, which searches an open list again and puts its selection on
+    // the first row. Open or opening, nothing is asked, and it says so
+    // (`open`) with `reading`, so the terminal asks again until it's shut.
+    // An answer still coming is `reading` too, as a collection's first
+    // ask finds only what stood before it, with the collections it's
+    // coming from by name (`awaits`).
     function foundToTerminal(letters) {
+        const typedNow = String(letters ?? "");
+        if (open || opening)
+            return { reading: true, open: true, awaits: [], found: typedNow, in: [], path: [],
+                row: null, rows: [], acts: [] };
         cataloguing = true;
         try {
             freshen();
-            return foundFor(String(letters ?? ""));
+            return foundFor(typedNow);
         } finally {
             cataloguing = false;
+            foundResting.restart();
         }
     }
 
     function foundFor(letters) {
         const typedWords = Fuzzy.words(letters);
         const need = Fuzzy.letters(typedWords);
+        // What's been picked, as it stands now: the search's own is taken
+        // as the launcher opens, and shut it's the last opening's, or none
+        // in a shell that hasn't opened yet.
+        const pickedOften = picks.counts();
+        const pickedLately = picks.lately();
         const found = [];
         for (const choice of typedWords.length === 0 ? [] : choices) {
-            const as = foundAs(choice, typedWords, need, letters);
+            const as = choiceFound(choice, typedWords, need, letters, pickedLately);
             if (as !== null && as !== keptForMore)
                 found.push(as);
         }
@@ -2249,7 +2295,13 @@ Scope {
         const took = listsTook;
         const best = typedWords.length === 0 ? [] : gathering(letters);
         listsTook = took;
-        const { learned, latched, ordered } = orderedOf(found, best, letters);
+        // Asked as gathering asks, of two letters or more: the collections
+        // whose answer is still on its way, by name, so whoever asked can
+        // say what it waited on.
+        const coming = letters.replace(/\s+/g, "").length < 2 ? []
+            : sources.filter(source => source.findingStill?.(letters) === true)
+                .map(source => String(source.settings?.name ?? ""));
+        const { learned, latched, ordered } = orderedOf(found, best, letters, pickedOften);
         const made = ordered.map(f => Member.copied(f.choice, {
             byWord: f.byWord === true,
             times: (learned[f.choice.key] ?? { times: 0 }).times,
@@ -2274,7 +2326,8 @@ Scope {
             })),
             acts: []
         };
-        return Object.assign({ reading: seenByTerminal([], rows, false) }, shown);
+        return Object.assign({ reading: seenByTerminal([], rows, false) || coming.length > 0,
+            awaits: coming }, shown);
     }
 
     // The rows steps name from home, each by its steady id or its name as
@@ -7643,8 +7696,10 @@ Scope {
     // find. The search's own rule, which `launcher find` reads too
     // (foundToTerminal), so a terminal is told what typing finds and never
     // what a rule of its own would.
+    // What's been opened lately is the opening's (`lately`) unless it's
+    // given, as a find made with the launcher shut gives it.
     readonly property string keptForMore: "kept for more"
-    function foundAs(choice, words, need, letters) {
+    function choiceFound(choice, words, need, letters, opened) {
         // A part whose whole is all that's named is found in it, and kept
         // for a word past the whole's name.
         if (choice.of && partHidden(choice, words))
@@ -7656,7 +7711,7 @@ Scope {
                 item: choice.prepared,
                 score: byName.score * choice.weight,
                 grade: byName.grade,
-                tier: Rank.rowTier(choice, letters, lately),
+                tier: Rank.rowTier(choice, letters, opened ?? lately),
                 choice: choice
             };
         if (!choice.keywords || (choice.keywords.mask & need) !== need)
@@ -7684,8 +7739,9 @@ Scope {
     // What was found, in Rank.js's order for what's typed: what's been
     // picked for it (`learned`), who's there to count, the collections'
     // matches among them (`here`), the key latched for it (`latched`) and
-    // the rows in order (`ordered`). The search's own, as foundAs is.
-    function orderedOf(found, gathered, letters) {
+    // the rows in order (`ordered`). The search's own, as choiceFound is, and
+    // as it, counted by the opening's picks (`often`) unless they're given.
+    function orderedOf(found, gathered, letters, counted) {
         const learned = picks.weights(letters);
         const here = {};
         for (const f of found)
@@ -7698,7 +7754,7 @@ Scope {
         const ordered = Rank.order(found, {
             latched: latched,
             picked: learned,
-            often: often
+            often: counted ?? often
         });
         return { learned, here, latched, ordered };
     }
@@ -7912,7 +7968,7 @@ Scope {
             const looked = !narrowing || widened ? choices : !steadying ? candidates
                 : candidates.map(choice => onOffer(choice.key)).filter(choice => !!choice);
             for (const choice of looked) {
-                const as = foundAs(choice, words, need, letters);
+                const as = choiceFound(choice, words, need, letters);
                 if (as === keptForMore)
                     early.push(choice);
                 else if (as !== null)
@@ -12326,6 +12382,10 @@ Scope {
         // slow to draw spent its time on (Joel, 2026-11-10: the launcher
         // takes forever to load).
         let lapped = KeyTimes.now();
+        // An opening that never drew from what it kept ends here what a
+        // terminal's find left the collections holding (foundResting).
+        if (open)
+            foundRestsNow();
         // A closing no key of the shell's made is heard here, before its
         // own work, which is no part of an opening still watched.
         if (!open)
@@ -13405,6 +13465,7 @@ Scope {
         spotsLater.stop();
         spotsFreshened.stop();
         leavingLater.stop();
+        foundRestsNow();
         openLap("stopping");
         opening = true;
         openLap("showing");

@@ -784,6 +784,9 @@
     "nothingToDo": "launcher do needs a row to do",
     "nothingToFind": "launcher find needs words to type",
     "unfound": "typing {words} finds nothing",
+    "launcherOpen": "the launcher is open, so it was asked nothing \u00b7 launcher find again once it's shut",
+    "findAwaits": "{names} hadn't answered yet \u00b7 typing {words} may find more",
+    "strangeFound": "launcher doesn't know the desktop's answer, so can't say what typing finds",
     "blankStep": "a blank step names no row",
     "noShell": "launcher completion needs its shell \u00b7 zsh"
   }

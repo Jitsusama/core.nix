@@ -1,11 +1,12 @@
 """What a terminal is told typing finds, with the launcher left shut, on niri.
 
 modules/quickshell/checks/terminal.nix runs this through pytest in tests/lib/nested-niri.sh, with
-the shell launcher_on_niri.py starts once a run and the to-do daemon serving what a receptors'
-folder keeps, as the account's does. `launcher find` asks the shell's `found` for what typing its
-words at the top of the launcher finds (Launcher.qml's foundToTerminal), which reads the
-search's own rule rather than one of its own, so here it's asked as the terminal's launcher asks
-it and held to what the launcher lists once the same words are typed into it.
+the shell launcher_on_niri.py starts once a run, the to-do daemon serving what a receptors'
+folder keeps and the notices daemon searching the notices that came, as the account's do.
+`launcher find` asks the shell's `found` for what typing its words at the top of the launcher
+finds (Launcher.qml's foundToTerminal), which reads the search's own rule rather than one of its
+own, so here it's asked as the terminal's launcher asks it, and by the real launcher, and held
+to what the launcher lists once the same words are typed into it.
 
 The rows found are the changes a review is asked of Joel on, which live nowhere but in what
 typing finds (modules/to-do/Caught.qml), so whether typing "reviews" finds them could only be
@@ -16,9 +17,12 @@ whole and renamed into the folder, which the daemon hears.
 from __future__ import annotations
 
 import json
+import os
 import shlex
+import shutil
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import launcher_on_niri
@@ -28,13 +32,27 @@ if TYPE_CHECKING:
 
     from launcher_on_niri import Json, Shell
 
-# The changes GitHub's receptor keeps, the longest waiting first, and each one's row.
-CHANGES = [("jsama/tern", 12, timedelta(hours=3)), ("jsama/godwit", 7, timedelta(hours=1))]
+# The changes GitHub's receptor keeps and each one's row. The daemon serves the longest waiting
+# first, which is godwit's, and unpicked the search lists the shorter name first, which is
+# tern's, so the order a terminal is told in is the search's and never the order they came in.
+CHANGES = [("jsama/godwit", 7, timedelta(hours=3)), ("jsama/tern", 12, timedelta(hours=1))]
 TERN = "Review jsama/tern#12"
 GODWIT = "Review jsama/godwit#7"
 # What a review's row says at its side, until the node says which cell it fed.
 SIDE = "asked of you \u00b7 no cell has this"
+# A notice by a word nothing else here is named by, which only the notices daemon's search
+# finds once it's gone from the screen.
+NOTICE = "Pratincole"
+# Words the open list in a case isn't typed with, which find one review with it shut, so
+# an open launcher searched for a terminal would tell of a row.
+OTHER = "review tern"
 POLL = 0.1
+# How the terminal's launcher exits on words that find nothing, and on a launcher left open.
+NOT_FOUND = 66
+UNAVAILABLE = 69
+# Longer than a daemon takes to answer a search, so an answer that would search an open list
+# again has come.
+ANSWERED = 0.5
 
 
 # The shell, started once for the file's cases, and the launcher closed after each.
@@ -59,8 +77,19 @@ def kept(shell: Shell, changes: list[tuple[str, int, timedelta]]) -> None:
 
 
 def found(shell: Shell, typed: str) -> Json:
-    """Give what the shell says typing these words finds, as the terminal's launcher asks it."""
+    """Give what the shell says typing these words finds, asked once."""
     return cast("Json", json.loads(shell.as_account(shell.ipc("found", shlex.quote(typed)))))
+
+
+def settled(shell: Shell, typed: str) -> Json:
+    """Ask what typing finds again while it says an answer is coming, as the launcher does."""
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    told = found(shell, typed)
+    while told["reading"]:
+        assert time.monotonic() < deadline, f"typing {typed} was still being read: {told}"
+        time.sleep(POLL)
+        told = found(shell, typed)
+    return told
 
 
 def names(told: Json) -> list[str]:
@@ -68,8 +97,12 @@ def names(told: Json) -> list[str]:
     return [row["name"] for row in told["rows"]]
 
 
-def found_once(shell: Shell, typed: str, passes: Callable[[list[str]], bool]) -> Json:
-    """Ask what typing finds until it passes the test, and give it, or fail saying the last."""
+def served(shell: Shell, typed: str, passes: Callable[[list[str]], bool]) -> Json:
+    """Give what typing finds once the to-do daemon has served what its folder was just given.
+
+    The wait is for the daemon to hear its folder and the shell to join its rows, never for
+    a find to settle: a case of what one ask gives asks `found` itself.
+    """
     deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
     told = found(shell, typed)
     while not passes(names(told)):
@@ -79,10 +112,40 @@ def found_once(shell: Shell, typed: str, passes: Callable[[list[str]], bool]) ->
     return told
 
 
+def both(rows: list[str]) -> bool:
+    """Say whether both reviews are among the rows."""
+    return TERN in rows and GODWIT in rows
+
+
+def launcher(shell: Shell, *words: str) -> tuple[int, str]:
+    """Run the real launcher in a terminal against the check's shell, and give how it went.
+
+    It asks through a qs of its own (LAUNCHER_QS), which here is Quickshell's given the
+    folder the check's shell runs from, so every argument the launcher gives qs reaches it.
+    """
+    qs = shell.log.parent / "qs-of-the-shell"
+    if not qs.exists():
+        asked = f'exec qs -p {shlex.quote(str(shell.folder))} "$@"'
+        qs.write_text(f"#!{shutil.which('bash')}\n{asked}\n")
+        qs.chmod(0o755)
+    run = ["env", f"LAUNCHER_QS={qs}", os.environ["LAUNCHER"], *words]
+    return shell.execute(" ".join(shlex.quote(word) for word in run))
+
+
+def search_of(shell: Shell, place: str) -> Json:
+    """Give how a place's search of its daemon stands (ReadyRows.qml's searchState)."""
+    return cast("Json", json.loads(shell.searching(place)))
+
+
+def searches_ended(shell: Shell) -> int:
+    """Give how many times Emoji's search was ended, as each collection's is let go."""
+    return int(search_of(shell, "emoji")["ended"])
+
+
 def test_typing_reviews_from_a_terminal_finds_each_review_caught(shell: Shell) -> None:
     """Typing "reviews" finds every change a review is asked on, and opens nothing to do it."""
     kept(shell, CHANGES)
-    told = found_once(shell, "reviews", lambda rows: TERN in rows and GODWIT in rows)
+    told = served(shell, "reviews", both)
     assert told["found"] == "reviews", f"what was typed isn't said back: {told}"
     sides = {row["name"]: row.get("side") for row in told["rows"]}
     assert sides[TERN] == SIDE, f"a review's row doesn't say how it was caught: {told}"
@@ -93,37 +156,167 @@ def test_typing_reviews_from_a_terminal_finds_each_review_caught(shell: Shell) -
 
 
 def test_a_terminal_is_told_what_the_launcher_lists_for_the_same_words(shell: Shell) -> None:
-    """Every row a terminal is told of is a row typing lists, in the order typing lists them.
+    """Every row a terminal is told of is listed by typing, in the order typing lists them.
 
     The launcher may list more, as a row that ends a search, which only an open list makes.
+    The two reviews are served godwit first and listed tern first, so an answer in the order
+    they came in, rather than the search's, is told apart.
     """
     kept(shell, CHANGES)
-    told = names(found_once(shell, "reviews", lambda rows: TERN in rows and GODWIT in rows))
+    told = names(served(shell, "reviews", both))
+    assert told.index(TERN) < told.index(GODWIT), f"unpicked, the shorter name leads: {told}"
     shell.answer("reviews")
-    shell.launcher_until(lambda shown: TERN in shown["rows"] and GODWIT in shown["rows"])
+    shell.launcher_until(lambda shown: both(shown["rows"]))
     listed = shell.showing()["rows"]
     assert [name for name in listed if name in told] == told, (
         f"a terminal was told {told} where typing lists {listed}"
     )
-    # And asked again over the open list, it's told the same and the list is left as it was.
-    again = names(found(shell, "reviews"))
-    assert again == told, f"asked over an open list, a terminal was told {again}, not {told}"
-    after = shell.showing()
-    assert after["rows"] == listed, f"asking what typing finds changed the list: {after}"
-    assert after["typed"] == "reviews", f"asking what typing finds changed what's typed: {after}"
     shell.close_launcher()
+
+
+def test_what_was_picked_orders_what_a_terminal_is_told_before_any_opening(shell: Shell) -> None:
+    """Picks kept from before a restart order a find asked before the launcher has opened.
+
+    The search takes what's been picked as the launcher opens, so a find made shut once read
+    the last opening's, and none at all in a shell not yet opened: godwit, picked three times
+    for other words, leads tern in the list typed and followed it in what a terminal was told.
+    """
+    kept(shell, CHANGES)
+    told = served(shell, "reviews", both)
+    godwit = next(row["id"] for row in told["rows"] if row["name"] == GODWIT)
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    files = [folder / "launcher-picks.json" for folder in state.glob("quickshell/by-shell/*")]
+    assert files, f"the shell keeps no state under {state} to keep its picks in"
+    before: dict[Path, str | None] = {}
+
+    def teach() -> None:
+        picked = {"godwit": {godwit: {"n": 3, "c": 3, "t": int(time.time() * 1000)}}}
+        for path in files:
+            before[path] = path.read_text() if path.exists() else None
+            path.write_text(json.dumps(picked))
+
+    def put_back() -> None:
+        for path, text in before.items():
+            if text is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_text(text)
+
+    try:
+        shell.restart(teach)
+        told_now = names(served(shell, "reviews", both))
+        assert told_now.index(GODWIT) < told_now.index(TERN), (
+            f"asked before any opening, what was picked didn't lead: {told_now}"
+        )
+        shell.answer("reviews")
+        shell.launcher_until(lambda shown: both(shown["rows"]))
+        listed = shell.showing()["rows"]
+        assert [name for name in listed if name in told_now] == told_now, (
+            f"a terminal was told {told_now} where typing lists {listed}"
+        )
+        shell.close_launcher()
+    finally:
+        shell.restart(put_back)
+
+
+def test_a_collections_best_is_said_coming_until_its_daemon_answers(shell: Shell) -> None:
+    """A first ask says a notice's answer is coming, the next has it, and searches are let go.
+
+    A collection a daemon searches answers its first ask with what stood before the answer,
+    so a find that asked once listed no notice and said it had read everything; the launcher
+    in a terminal asks again only while it's told an answer is coming. No closing follows a
+    find, so each collection is told to let go of what it searched a moment after, or as the
+    launcher next opens, as a closing tells it: Emoji counts each time it's told.
+    """
+    with shell.told(f"shows card {NOTICE}"):
+        shell.as_account(f"notify-send --expire-time=1000 {NOTICE} 'a notice to find'")
+    shell.notices_gone()
+    first = found(shell, NOTICE.lower())
+    assert NOTICE in names(first) or (first["reading"] and first["awaits"]), (
+        f"asked once, a terminal was told neither the notice nor that it was coming: {first}"
+    )
+    told = settled(shell, NOTICE.lower())
+    assert NOTICE in names(told), f"the notices' answer came and it still isn't found: {told}"
+    assert told["awaits"] == [], f"settled, a terminal was told an answer is coming: {told}"
+    # Left shut, the searches are let go a moment after the terminal last asked.
+    ended = searches_ended(shell)
+    settled(shell, NOTICE.lower())
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while searches_ended(shell) == ended:
+        assert time.monotonic() < deadline, "no search was let go after a find"
+        time.sleep(POLL)
+    # And at once as the launcher opens, where that's sooner than the moment.
+    ended = searches_ended(shell)
+    settled(shell, NOTICE.lower())
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    assert searches_ended(shell) > ended, "an opening didn't let a find's searches go"
+    shell.close_launcher()
+
+
+def test_an_open_launcher_is_asked_nothing_and_left_as_it_was(shell: Shell) -> None:
+    """Asked over an open list of other words, nothing is searched and the selection stays.
+
+    A collection a daemon searches tells the launcher once its answer comes, whoever asked,
+    and an open launcher then searched what's typed afresh, its selection back on the first
+    row under Joel's Return. So an open launcher is asked nothing, and says it's open; the
+    real launcher waits a few seconds for it to shut, then exits as a desktop not answering.
+    """
+    kept(shell, CHANGES)
+    served(shell, "reviews", both)
+    assert TERN in names(settled(shell, OTHER)), f"shut, {OTHER!r} didn't find its review"
+    shell.answer("reviews")
+    shell.launcher_until(lambda shown: both(shown["rows"]))
+    rows = shell.showing()["rows"]
+    shell.down_to(max(TERN, GODWIT, key=rows.index))
+    before = shell.showing()
+    searches = launcher_on_niri.searched(shell)
+    told = found(shell, OTHER)
+    assert told["open"] is True, f"an open launcher didn't say it's open: {told}"
+    assert told["reading"] is True, f"an open launcher didn't say to ask again: {told}"
+    assert told["rows"] == [], f"an open launcher was searched for a terminal: {told}"
+    status, printed = launcher(shell, "find", *OTHER.split())
+    assert status == UNAVAILABLE, f"over an open launcher, find exited {status}: {printed}"
+    time.sleep(ANSWERED)
+    after = shell.showing()
+    assert after["rows"] == before["rows"], f"asking over an open list changed it: {after}"
+    assert after["selected"]["name"] == before["selected"]["name"], (
+        f"asking over an open list moved the selection: {after['selected']}"
+    )
+    assert after["typed"] == "reviews", f"asking over an open list changed what's typed: {after}"
+    assert launcher_on_niri.searched(shell) == searches, "asking searched the open list again"
+    shell.close_launcher()
+
+
+def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
+    """`launcher find` reaches the shell with its words, prints the rows, and exits on a miss."""
+    kept(shell, CHANGES)
+    served(shell, "reviews", both)
+    status, printed = launcher(shell, "find", "--json", "reviews")
+    assert status == 0, f"launcher find --json reviews exited {status}: {printed}"
+    assert both(names(cast("Json", json.loads(printed)))), f"it printed: {printed}"
+    status, printed = launcher(shell, "find", "reviews")
+    assert status == 0, f"launcher find reviews exited {status}: {printed}"
+    assert "tern#12" in printed, f"its rows as a terminal reads them: {printed}"
+    assert "godwit#7" in printed, f"its rows as a terminal reads them: {printed}"
+    # Two words are typed as one line, a space between: both reviews hold "review", one "tern".
+    status, printed = launcher(shell, "find", "--json", "review", "tern")
+    assert status == 0, f"launcher find --json review tern exited {status}: {printed}"
+    assert TERN in names(cast("Json", json.loads(printed))), f"it printed: {printed}"
+    status, printed = launcher(shell, "find", "qzxvkjw")
+    assert status == NOT_FOUND, f"words that find nothing exited {status}: {printed}"
 
 
 def test_a_review_no_longer_kept_is_no_longer_found(shell: Shell) -> None:
     """A change its receptor let go of is gone from what typing finds, the other still there."""
     kept(shell, CHANGES)
-    found_once(shell, "reviews", lambda rows: TERN in rows and GODWIT in rows)
+    served(shell, "reviews", both)
     kept(shell, CHANGES[1:])
-    found_once(shell, "reviews", lambda rows: TERN not in rows and GODWIT in rows)
+    served(shell, "reviews", lambda rows: GODWIT not in rows and TERN in rows)
 
 
 def test_words_that_find_nothing_are_told_no_row(shell: Shell) -> None:
     """Words no row holds find nothing, said as no rows, which the terminal exits apart on."""
-    told = found(shell, "qzxvkjw")
+    told = settled(shell, "qzxvkjw")
     assert told["rows"] == [], f"words no row holds found: {told}"
     assert told["found"] == "qzxvkjw", f"what was typed isn't said back: {told}"

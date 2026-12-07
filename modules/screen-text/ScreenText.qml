@@ -39,6 +39,13 @@ Provider {
     }
     // The text a key waits on, which the launcher hasn't searched yet.
     property string awaited: ""
+    // For a terminal's find, which asks again rather than wait on a key:
+    // whether Capture's gathering asked this text and its answer is still
+    // coming (Taken's searching). Never awaits, which sets a key waiting,
+    // and says one is coming of a daemon that isn't there to answer.
+    function findingStill(letters) {
+        return Taken.searching(letters);
+    }
 
     // The launcher closing lets Taken's connection go, so none is held at
     // rest; the next search opens it again.
@@ -47,8 +54,11 @@ Provider {
 
         function onOpenChanged(): void {
             if (!provider.launcher.open)
-                Taken.rest();
+                provider.searchRests();
         }
+    }
+    function searchRests() {
+        Taken.rest();
     }
 
     Connections {

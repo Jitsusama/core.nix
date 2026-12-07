@@ -47,11 +47,20 @@
   # What `launcher find` is told typing finds is what the launcher lists
   # for the same words, asked of the real shell with the launcher shut:
   # the reviews the to-do daemon serves from a receptors' folder, found
-  # by typing and nowhere else, each while its receptor keeps it
-  # (modules/quickshell/tests/found-from-a-terminal-on-niri-test.py).
+  # by typing and nowhere else, each while its receptor keeps it, in the
+  # order what's been picked puts them in; a collection's best, as a
+  # notice the notices daemon finds, said still coming until its daemon
+  # answers, and each collection's search let go after; and the real launcher asking it, a
+  # miss and an open launcher each an exit of its own, the open list left
+  # as it was (modules/quickshell/tests/found-from-a-terminal-on-niri-test.py).
   a-terminal-is-told-what-typing-finds-on-niri = launcherOnNiri {
     name = "a-terminal-is-told-what-typing-finds-on-niri";
     tests = ../tests/found-from-a-terminal-on-niri-test.py;
+    given = [
+      # The launcher in a terminal, and its words, as the account has them.
+      "LAUNCHER=${lib.getExe (pkgs.callPackage ../in-a-terminal/package.nix { })}"
+      "LAUNCHER_WORDS=${(import ../launcher/words.nix).file}"
+    ];
     # What the receptors caught comes with a workstation's to-do daemon,
     # which the account here isn't, so its rows and what they work out
     # beside them are given as the to-do module gives them.

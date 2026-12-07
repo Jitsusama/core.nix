@@ -3,6 +3,8 @@
   giving way by whole items and a name cut only at a word, inks it only where the terminal takes
   colour, in its sixteen unless it says it takes 24-bit, sets every row's drawer after the rows
   when asked, and says a miss and the nearest names in the launcher's words; `launcher find`
-  types every word after it, gives what the desktop found and exits apart where it found
-  nothing or was given no words
+  types every word after it, asks qs for them as one argument after `--`, gives what the
+  desktop found and exits apart where it found nothing, was given no words or an option it
+  doesn't take, was told the launcher is open, was told only that an answer hadn't come,
+  which it names, or was answered something that lists no rows
 ''
