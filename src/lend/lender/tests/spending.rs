@@ -286,7 +286,14 @@ async fn a_stream_cut_after_it_states_its_tokens_asked_is_charged_those_and_its_
         let lender = lending.lender.clone();
         tokio::spawn(async move {
             let mut used = Used::default();
-            let ended = lent(&lender, "agents-1", asking(&body), &sending, &mut used).await;
+            let ended = lent(
+                &lender,
+                ("agents-1", true),
+                asking(&body),
+                &sending,
+                &mut used,
+            )
+            .await;
             (matches!(ended, Ended::Gone), used)
         })
     };
@@ -349,7 +356,7 @@ async fn let_go_unanswered(lending: &mut Lending, body: &serde_json::Value) -> (
         let lend = asking(body);
         tokio::spawn(async move {
             let mut used = Used::default();
-            let ended = lent(&lender, "agents-1", lend, &sending, &mut used).await;
+            let ended = lent(&lender, ("agents-1", true), lend, &sending, &mut used).await;
             assert!(matches!(ended, Ended::Gone), "its borrower let it go");
             used
         })
@@ -419,7 +426,7 @@ async fn a_whole_stream_is_settled_to_what_it_says_it_used() {
             let mut used = Used::default();
             lent(
                 &lender,
-                "agents-1",
+                ("agents-1", true),
                 lend("/v1/messages"),
                 &sending,
                 &mut used,

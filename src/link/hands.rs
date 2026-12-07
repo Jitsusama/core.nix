@@ -56,14 +56,22 @@ impl Handing {
     /// to the link's loop, now and every [`EVERY`] after, looking every
     /// [`LOOKED_EVERY`] whether it still does, until the loop is gone or
     /// this is dropped. Where `feeding`, as it is for a worker alone,
-    /// each hand carries what the lender feeds.
+    /// each hand carries what the lender feeds. Whether something
+    /// `proved` the machine's name or its link only said it is the
+    /// lender's to weigh ([`Lender::looks_at_named`]).
     pub(super) fn start(
         lender: Arc<Lender>,
-        machine: String,
+        (machine, proved): (String, bool),
         saying: mpsc::UnboundedSender<RunSaid>,
         feeding: bool,
     ) -> Self {
-        Self::start_paced(lender, machine, saying, feeding, (LOOKED_EVERY, EVERY))
+        Self::start_paced(
+            lender,
+            (machine, proved),
+            saying,
+            feeding,
+            (LOOKED_EVERY, EVERY),
+        )
     }
 
     /// Hands as [`Self::start`] does, looking and handing again at the
@@ -88,7 +96,7 @@ impl Handing {
     /// says nothing of it.
     pub(super) fn start_paced(
         lender: Arc<Lender>,
-        machine: String,
+        (machine, proved): (String, bool),
         saying: mpsc::UnboundedSender<RunSaid>,
         feeding: bool,
         (looked, every): (Duration, Duration),
@@ -103,7 +111,7 @@ impl Handing {
             let mut noted = Noted::of(lender.clone(), &machine);
             loop {
                 looking.tick().await;
-                let looked = lender.looks_at(&machine);
+                let looked = lender.looks_at_named(&machine, proved);
                 let fed = looked.is_fed();
                 let said = to_say(looked, &mut noted, &mut said_last, every).await;
                 if let Some(mut said) = said {

@@ -260,6 +260,7 @@ async fn end(store: Folders, machine: &str, stream: tokio::io::DuplexStream) -> 
         hello_within: Some(link::dial::HELLO_WITHIN),
         worker: false,
         named: None,
+        booked: false,
         way: None,
         reached: None,
     };

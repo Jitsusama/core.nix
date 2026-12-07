@@ -41,7 +41,7 @@ fn carried_for(
             lend("/v1/messages"),
             &sending,
             in_flight,
-            (false, None),
+            (false, None, true),
         )
         .await
     });
