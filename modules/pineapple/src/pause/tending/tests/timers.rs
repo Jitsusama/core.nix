@@ -126,6 +126,36 @@ fn a_timer_found_running_after_minutes_unlooked_isnt_said_to_have_stayed_stopped
     );
 }
 
+#[test]
+fn a_timer_found_running_as_five_calm_minutes_run_out_isnt_said_to_stay_stopped() {
+    let mut tending = Tending::default();
+    let again = found("stop-all-1", &["cadence.timer"]);
+    tending.lines(&again, 0);
+    tending.lines(&again, LOOK);
+    assert_eq!(
+        quiet(&mut tending, LOOK, 150),
+        Vec::<String>::new(),
+        "looks that find it stopped say nothing for five minutes"
+    );
+    let back = 152 * LOOK;
+    assert_eq!(
+        tending.lines(&again, back),
+        vec![once("cadence.timer")],
+        "the look past them, finding it running, says that alone and not that it is \
+         no longer found running"
+    );
+    assert_eq!(
+        quiet(&mut tending, back, 150),
+        Vec::<String>::new(),
+        "and five more minutes of looks that find it stopped say nothing"
+    );
+    assert_eq!(
+        tending.lines(&waiting("stop-all-1"), back + 5 * MINUTE + 1),
+        vec![STAYED.to_owned()],
+        "before the end of the warning told is said"
+    );
+}
+
 /// What a time no look watched says at `at`, where anything stood in
 /// for the look.
 type Unwatched<'a> = &'a dyn Fn(&mut Tending, u64) -> Vec<String>;

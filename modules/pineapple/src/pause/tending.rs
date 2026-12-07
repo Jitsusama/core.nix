@@ -323,7 +323,8 @@ impl Tending {
     /// starts those looks over, as does more than [`PASSED_GAP_MS`]
     /// without one or a clock stepped back, since a timer started
     /// every few seconds is found stopped by most looks and one such
-    /// look after minutes unwatched shows nothing.
+    /// look after minutes unwatched shows nothing; a daemon looking
+    /// less often than that tells the warning and never its end.
     fn tells_found(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         self.found_running
             .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
