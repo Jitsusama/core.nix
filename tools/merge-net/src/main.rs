@@ -546,9 +546,8 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                     let said = ready::overlap::said(&stands, &checked, &shared, named.len());
                     return Ok(may_merge_with(commit, main, &passes, &files, &named, &said));
                 }
-                Err(why) => {
-                    eprintln!("merge-net: what main moved isn't weighed at the merge, as {why}");
-                }
+                Err(why) if why.ends_the_ask() => return Ok(ExitCode::FAILURE),
+                Err(_) => {}
             }
             ready::stale::settle(
                 behind,

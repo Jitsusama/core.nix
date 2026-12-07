@@ -29,14 +29,98 @@ use std::process::Output;
 
 use super::merged::{Nix, STOPPED, UNRUN, lands_as, stopped_within};
 use crate::SYSTEM;
-use crate::gated::Named;
+use crate::gated::{Heard, Named};
 use crate::state::short;
+
+/// Why a VM test's pass doesn't carry, or a head isn't weighed at the
+/// merge at all.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Uncarried {
+    /// What whoever asked is told.
+    pub why: String,
+    /// Whether nothing is known of the tests, as nix was stopped,
+    /// killed or never ran: the ask is made again, where otherwise the
+    /// head takes main in.
+    pub again: bool,
+}
+
+impl Uncarried {
+    /// A head that takes main in, for `why`.
+    pub fn owed(why: String) -> Self {
+        Self { why, again: false }
+    }
+
+    /// Say it to whoever asked, and whether that ends the ask: it does
+    /// where asking again is the cure, so that is the last thing said.
+    pub fn ends_the_ask(&self) -> bool {
+        if self.again {
+            eprintln!("merge-net: {}", self.why);
+        } else {
+            eprintln!(
+                "merge-net: what main moved isn't weighed at the merge, as {}",
+                self.why
+            );
+        }
+        self.again
+    }
+}
+
+/// Whether a VM test stands before the merge that no pass `ready`
+/// asks for speaks for, of a change whose `needs` was `heard` so: any
+/// at all where it wasn't heard or its line keeps no names this
+/// program can hold, and one it named where the head is `behind` main,
+/// whose pass there saw none of main's moves, unless each is `carried`:
+/// built at the merge as the head builds it (`carries`), which is
+/// asked only then. A head that holds main is what lands, and `ready`
+/// asks for each one's pass at the head either way (`own.rs`). Where
+/// `carried` couldn't say, nothing is known, and that is given on.
+pub fn owes_vm(
+    heard: Option<&Heard>,
+    behind: bool,
+    carried: &dyn Fn(&Named) -> Result<bool, Uncarried>,
+) -> Result<bool, Uncarried> {
+    let Some(named) = heard.and_then(|heard| heard.named.as_ref()) else {
+        return Ok(true);
+    };
+    let any = !named.whole.is_empty() || !named.subtests.is_empty();
+    if behind && any {
+        carried(named).map(|carried| !carried)
+    } else {
+        Ok(false)
+    }
+}
+
+/// Whether the pass at `commit` of each VM test `named` carries to what
+/// it lands on `main` as, saying which way it went, or why nothing is
+/// known of it.
+pub fn carries(commit: &str, main: &str, named: &Named) -> Result<bool, Uncarried> {
+    eprintln!(
+        "merge-net: asking nix whether each VM test merge-net needs named is built at the \
+         merge as it is at {}, here",
+        short(commit)
+    );
+    match at_the_merge(commit, main, named) {
+        Ok(()) => {
+            eprintln!(
+                "merge-net: each VM test merge-net needs named is built at the merge as it \
+                 is at {}, so its pass there stands",
+                short(commit)
+            );
+            Ok(true)
+        }
+        Err(unsaid) if unsaid.again => Err(unsaid),
+        Err(Uncarried { why, .. }) => {
+            eprintln!("merge-net: {why}");
+            Ok(false)
+        }
+    }
+}
 
 /// Whether each VM test `named` builds, at what `commit` lands on `main`
 /// as, as the derivation it is at `commit`: why not, where one doesn't
 /// or nix didn't say.
-pub fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<(), String> {
-    let top = crate::git(&["rev-parse", "--show-toplevel"])?;
+fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<(), Uncarried> {
+    let top = crate::git(&["rev-parse", "--show-toplevel"]).map_err(Uncarried::owed)?;
     let nix = || stopped_within(WITHIN);
     at_the_merge_by(&nix, (Path::new("."), &top), (commit, main), named)
 }
@@ -54,12 +138,12 @@ fn at_the_merge_by(
     at: (&Path, &str),
     of: (&str, &str),
     named: &Named,
-) -> Result<(), String> {
+) -> Result<(), Uncarried> {
     let ((repo, top), (commit, main)) = (at, of);
-    let lands = lands_as(repo, main, commit)?;
+    let lands = lands_as(repo, main, commit).map_err(Uncarried::owed)?;
     let tests = tests(named);
     let drvs_at = |rev: &str| drvs(nix, top, rev, &tests);
-    same(&tests, &drvs_at(commit)?, &drvs_at(&lands)?)
+    same(&tests, &drvs_at(commit)?, &drvs_at(&lands)?).map_err(Uncarried::owed)
 }
 
 /// The VM tests `named` holds, whole or by subtests, each once.
@@ -94,15 +178,15 @@ fn drv_args(top: &str, rev: &str, tests: &[&str]) -> Vec<String> {
 /// The derivation of each of `tests` at `rev`, in their order, as `nix`
 /// says them. A name nix wouldn't read as one is refused unasked, since
 /// each is written into what nix evaluates.
-fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, String> {
+fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, Uncarried> {
     let plain = |name: &str| {
         let letters = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
         !name.is_empty() && name.chars().all(letters)
     };
     if let Some(odd) = tests.iter().find(|test| !plain(test)) {
-        return Err(format!(
+        return Err(Uncarried::owed(format!(
             "merge-net needs named the VM test {odd:?}, which nix can't be handed as a name"
-        ));
+        )));
     }
     let unsaid = |why: &str| {
         format!(
@@ -113,45 +197,61 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, S
     let ran = nix()
         .args(drv_args(top, rev, tests))
         .output()
-        .map_err(|error| unsaid(&format!("it didn't run: {error}")))?;
+        .map_err(|error| Uncarried {
+            why: unsaid(&format!(
+                "it didn't run here ({error}), {AGAIN} once nix runs"
+            )),
+            again: true,
+        })?;
     if !ran.status.success() {
-        return Err(unsaid(&ended(&ran)));
+        let (why, again) = ended(&ran);
+        return Err(Uncarried {
+            why: unsaid(&why),
+            again,
+        });
     }
     let said: Vec<String> = serde_json::from_slice(&ran.stdout)
-        .map_err(|error| unsaid(&format!("its answer doesn't read: {error}")))?;
+        .map_err(|error| Uncarried::owed(unsaid(&format!("its answer doesn't read: {error}"))))?;
     let stored = |drv: &String| {
         let path = Path::new(drv);
         path.starts_with("/nix/store") && path.extension().is_some_and(|kind| kind == "drv")
     };
     if said.len() != tests.len() || !said.iter().all(stored) {
-        return Err(unsaid("its answer isn't a derivation for each"));
+        return Err(Uncarried::owed(unsaid(
+            "its answer isn't a derivation for each",
+        )));
     }
     Ok(said)
 }
 
-/// How a nix that `ran` and failed ended, for whoever asked. One
-/// stopped at its limit, ended by a signal or never run says nothing of
-/// the tests, so each says to ask again rather than take main in. One
-/// that ended by itself gives its last line, each mark a terminal obeys
-/// a space, since the tree's own text can write what nix says.
-fn ended(ran: &Output) -> String {
-    let again = "which says nothing of them: ask merge-net ready again";
+/// What a nix that said nothing of the tests leaves its writer to do.
+const AGAIN: &str = "which says nothing of them: ask merge-net ready again";
+
+/// How a nix that `ran` and failed ended, for whoever asked, and
+/// whether the ask is made again. One stopped at its limit, ended by a
+/// signal or never run says nothing of the tests, so each says to ask
+/// again rather than take main in. One that ended by itself gives its
+/// last line, each mark a terminal obeys a space, since the tree's own
+/// text can write what nix says.
+fn ended(ran: &Output) -> (String, bool) {
     match ran.status.code() {
-        Some(code) if STOPPED.contains(&code) => {
-            format!("it was stopped, not done within {WITHIN} seconds, {again}")
-        }
+        Some(code) if STOPPED.contains(&code) => (
+            format!("it was stopped, not done within {WITHIN} seconds, {AGAIN}"),
+            true,
+        ),
         Some(code) if UNRUN.contains(&code) => {
-            format!("it didn't run here, {again} once nix runs")
+            (format!("it didn't run here, {AGAIN} once nix runs"), true)
         }
-        None => format!("it was ended by a signal, {again}"),
+        None => (format!("it was ended by a signal, {AGAIN}"), true),
         Some(_) => {
             let words = String::from_utf8_lossy(&ran.stderr);
             let last = words.lines().rev().find(|line| !line.trim().is_empty());
             let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
-            last.map_or_else(
+            let said = last.map_or_else(
                 || "it failed with no word".to_owned(),
                 |line| line.trim().chars().map(plain).collect(),
-            )
+            );
+            (said, false)
         }
     }
 }
@@ -226,7 +326,7 @@ mod tests {
         assert!(
             moved
                 .as_ref()
-                .is_err_and(|said| said.ends_with("holds main: vm-a")),
+                .is_err_and(|said| !said.again && said.why.ends_with("holds main: vm-a")),
             "a test built otherwise away from the head carried its pass, so nix wasn't \
              asked of what the head lands as: {moved:?}"
         );
@@ -345,13 +445,44 @@ mod tests {
                 "can't be handed as a name",
             ),
         ];
+        // Only a nix that was stopped, killed or never ran has the ask
+        // made again: of any other, main taken in is the cure.
+        let again = ["stopped", "killed-late", "unrun", "killed"];
         for (name, script, tests, why) in unsaid {
             let said = drvs(&stand_in(script), "/a", "c1", tests);
             assert!(
-                said.as_ref().is_err_and(|said| said.contains(why)),
+                said.as_ref().is_err_and(|said| said.why.contains(why)),
                 "{name}: an answer nix didn't give plainly was read, or not said: {said:?}"
             );
+            assert_eq!(
+                said.is_err_and(|said| said.again),
+                again.contains(&name),
+                "{name}: whether the ask is made again was misread"
+            );
         }
+        let unstarted = drvs(&|| Command::new("/no/such/timeout"), "/a", "c1", two);
+        assert!(
+            unstarted
+                .as_ref()
+                .is_err_and(|said| said.again && said.why.contains("didn't run here (")),
+            "a nix that couldn't be started wasn't told to be asked again: {unstarted:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_nix_that_said_nothing_ends_the_ask_on_asking_again() {
+        let unsaid = Uncarried {
+            why: "nix was stopped: ask again".to_owned(),
+            again: true,
+        };
+        assert_eq!(
+            (
+                unsaid.ends_the_ask(),
+                Uncarried::owed("a manifest moved".to_owned()).ends_the_ask()
+            ),
+            (true, false),
+            "a head sent to take main in ended its ask there, or one to ask again went on"
+        );
     }
 
     #[test]
@@ -377,6 +508,82 @@ mod tests {
                     .to_owned()
             ),
             "a VM test built otherwise at the merge wasn't named, or one built the same was"
+        );
+    }
+
+    #[test]
+    fn a_vm_test_stands_before_the_merge_unless_needs_was_heard_to_name_none() {
+        let heard = |named: Option<Named>| Heard {
+            head: "h".to_owned(),
+            named,
+        };
+        // What is owed behind main where the merge builds a named test
+        // otherwise, behind main where each is carried, and on main,
+        // where each named test's pass at the head is asked for.
+        let owed = [
+            ("never heard", None, (true, true, true)),
+            (
+                "heard with no names kept",
+                Some(heard(None)),
+                (true, true, true),
+            ),
+            (
+                "heard to name one whole",
+                Some(heard(Some(named(&["vm-a"], &[])))),
+                (true, false, false),
+            ),
+            (
+                "heard to name subtests",
+                Some(heard(Some(named(&[], &["vm-b"])))),
+                (true, false, false),
+            ),
+            (
+                "heard to name none",
+                Some(heard(Some(named(&[], &[])))),
+                (false, false, false),
+            ),
+        ];
+        for (name, heard, owes) in owed {
+            // Nix is asked only of a head behind main, and of names.
+            let asked = std::cell::Cell::new(0);
+            let carried = |carried: bool| {
+                let asked = &asked;
+                move |named: &Named| {
+                    asked.set(asked.get() + 1);
+                    assert!(
+                        !named.whole.is_empty() || !named.subtests.is_empty(),
+                        "{name}: nix was asked of no VM test"
+                    );
+                    Ok(carried)
+                }
+            };
+            let unasked = |_: &Named| panic!("{name}: nix was asked of a head on main");
+            assert_eq!(
+                (
+                    owes_vm(heard.as_ref(), true, &carried(false)),
+                    owes_vm(heard.as_ref(), true, &carried(true)),
+                    owes_vm(heard.as_ref(), false, &unasked)
+                ),
+                (Ok(owes.0), Ok(owes.1), Ok(owes.2)),
+                "whether a VM test stands before the merge of a head behind main, of one \
+                 whose tests the merge builds the same, and of one on main, was misread \
+                 for a needs {name}"
+            );
+            assert_eq!(
+                asked.get(),
+                if owes.0 == owes.1 { 0 } else { 2 },
+                "{name}: nix was asked where no VM test was named, or not asked where one was"
+            );
+        }
+        let unsaid = Uncarried {
+            why: "nix was stopped".to_owned(),
+            again: true,
+        };
+        let one = heard(Some(named(&["vm-a"], &[])));
+        assert_eq!(
+            owes_vm(Some(&one), true, &|_| Err(unsaid.clone())),
+            Err(unsaid.clone()),
+            "a nix that said nothing of a named VM test was read as saying it is owed or not"
         );
     }
 }
