@@ -197,19 +197,20 @@ impl Places {
     /// on for [`GIFTS_WAIT`] and no longer: the node asks for them
     /// with a quest's ledger held, and with its count of a carry's
     /// asks held, so a command of a person's stopped as it held them
-    /// would otherwise stop both for as long as it stood.
+    /// would otherwise stop both for as long as it stood. The hold
+    /// ends as what this gives is dropped ([`Gifts`]).
     ///
     /// # Errors
     ///
     /// When the lock can't be made or opened, or another holds it
     /// still once that long has passed.
-    fn holds_gifts(&self) -> io::Result<fs::File> {
+    fn holds_gifts(&self) -> io::Result<Gifts> {
         use rustix::fs::FlockOperation::NonBlockingLockExclusive;
         let lock = self.gifts_lock()?;
         let until = Instant::now() + gifts_wait();
         loop {
             match rustix::fs::flock(&lock, NonBlockingLockExclusive) {
-                Ok(()) => return Ok(lock),
+                Ok(()) => return Ok(Gifts(lock)),
                 Err(rustix::io::Errno::WOULDBLOCK) if Instant::now() < until => {
                     std::thread::sleep(GIFTS_LOOKED_AT);
                 }
@@ -217,10 +218,8 @@ impl Places {
                     return Err(io::Error::new(
                         io::ErrorKind::WouldBlock,
                         format!(
-                            "another `mycelium` here still holds this machine's gifts \
-                             after {} seconds, as a command stopped as it gave or took \
-                             one does; say it again once that one has ended",
-                            gifts_wait().as_secs()
+                            "{}; say it again once that one has ended",
+                            gifts_held_still()
                         ),
                     ));
                 }
@@ -237,34 +236,6 @@ impl Places {
         match fs::File::open(&at) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => fs::File::create(&at),
             opened => opened,
-        }
-    }
-
-    /// Holds this machine's gifts as [`Self::holds_gifts`] does,
-    /// waiting [`ends_gifts_wait`] for them and no longer: for a
-    /// link's end, which an end its node dials answers on the thread
-    /// that node serves every link and client on. That outlasts the
-    /// few writes a person's word holds them for, so such a word
-    /// refuses no arrival, which a room asks only once; and a command
-    /// stopped as it held them stops the node a tenth of a second an
-    /// arrival, not five. None where another holds them still.
-    ///
-    /// # Errors
-    ///
-    /// When the lock can't be made or opened.
-    fn gifts_soon(&self) -> io::Result<Option<fs::File>> {
-        use rustix::fs::FlockOperation::NonBlockingLockExclusive;
-        let lock = self.gifts_lock()?;
-        let until = Instant::now() + ends_gifts_wait();
-        loop {
-            match rustix::fs::flock(&lock, NonBlockingLockExclusive) {
-                Ok(()) => return Ok(Some(lock)),
-                Err(rustix::io::Errno::WOULDBLOCK) if Instant::now() < until => {
-                    std::thread::sleep(GIFTS_LOOKED_AT);
-                }
-                Err(rustix::io::Errno::WOULDBLOCK) => return Ok(None),
-                Err(error) => return Err(error.into()),
-            }
         }
     }
 
@@ -323,7 +294,7 @@ impl Places {
     /// Takes quest `id` back from worker `worker`, so nothing more of it
     /// is sent there: each file it asks is judged against the gift as it
     /// comes, so a crossing already begun stops at its next piece. What
-    /// it holds already stays there. On a machine another made, when
+    /// it holds already stays there. On every machine, when
     /// it was taken back is kept ([`Self::taken_back`]), whether or
     /// not its handover was taken from that machine for a carry, so
     /// a carry ordered before then makes that mark no more: this is
@@ -479,9 +450,9 @@ impl Places {
     /// time is still the one judged against: a taking back that came
     /// between either stands before the look, and refuses, or waits
     /// until the mark is made and then takes it away. The gifts are
-    /// waited on a tenth of a second ([`Self::gifts_soon`]): a
-    /// link's end asks this, and waits out a person's word, never a
-    /// command stopped as it held them.
+    /// waited on as long as a person's word waits on them
+    /// ([`Self::holds_gifts`]), so a link's end asks this away from
+    /// the thread its node serves on ([`Self::marking`]).
     ///
     /// # Errors
     ///
@@ -533,18 +504,17 @@ impl Places {
         judged: Option<jiff::Timestamp>,
         own: bool,
     ) -> io::Result<()> {
-        let Some(_gifts) = self.gifts_soon()? else {
-            return Err(io::Error::new(
+        let _gifts = self.holds_gifts().map_err(|error| match error.kind() {
+            io::ErrorKind::WouldBlock => io::Error::new(
                 io::ErrorKind::WouldBlock,
                 format!(
-                    "another `mycelium` here has held this machine's gifts for the {} \
-                     milliseconds an arrival waits on them, as a command stopped as it gave \
-                     or took a quest does, so {id} isn't marked as taken and this arrival is \
-                     refused: carry it again once that one has ended",
-                    ends_gifts_wait().as_millis()
+                    "{}, so this arrival makes no mark of {id} and is refused: carry it \
+                     again once that one has ended",
+                    gifts_held_still()
                 ),
-            ));
-        };
+            ),
+            _ => error,
+        })?;
         if self.taken_back(from, id)? != judged {
             return Err(io::Error::other(format!(
                 "{id} was taken back from {from} here after this arrival was judged, so it \
@@ -559,6 +529,30 @@ impl Places {
             )));
         }
         self.take_for_a_carry(from, id)
+    }
+
+    /// The mark of quest `id`'s handover as taken from `from`, for
+    /// an arrival judged against `judged`, a seat's `own` or a told
+    /// carry's, to be made later and elsewhere ([`Marking::make`]):
+    /// a link's end judges on the thread its node serves every link
+    /// and client on, and the gifts the mark is made holding may be
+    /// another's for as long as a person's word waits on them.
+    #[must_use]
+    pub fn marking(
+        &self,
+        from: &str,
+        id: &str,
+        judged: Option<jiff::Timestamp>,
+        own: bool,
+    ) -> Marking {
+        Marking {
+            places: self.clone(),
+            pair: (from.to_owned(), id.to_owned()),
+            judged,
+            own,
+            #[cfg(test)]
+            wait: gifts_wait(),
+        }
     }
 
     /// Keeps that a person gave quest `id` to `to` by hand on this
@@ -2161,16 +2155,74 @@ const BEGAN_FOR_A_CARRY: &str = "began it for this carry\n";
 /// one still held after this is held by a command that was stopped.
 const GIFTS_WAIT: Duration = Duration::from_secs(5);
 
-/// How much less than a person's word a link's end waits for this
-/// machine's gifts: a fiftieth, so a tenth of a second
-/// ([`ends_gifts_wait`]).
-const ENDS_SHARE_OF_THE_WAIT: u32 = 50;
+/// What one that waited [`gifts_wait`] for this machine's gifts says
+/// of who holds them still.
+fn gifts_held_still() -> String {
+    format!(
+        "another `mycelium` here still holds this machine's gifts after {} seconds, as a \
+         command stopped as it gave or took one does",
+        gifts_wait().as_secs()
+    )
+}
 
-/// How long a link's end waits for this machine's gifts as it marks
-/// a quest taken for a carry ([`Places::take_for_a_carry_as_judged`]):
-/// a fiftieth of what a person's word waits, a tenth of a second.
-fn ends_gifts_wait() -> Duration {
-    gifts_wait() / ENDS_SHARE_OF_THE_WAIT
+/// This machine's gifts, held ([`Places::holds_gifts`]) until this
+/// drops. The lock is let go by name as it does, and not left to the
+/// closing of its handle: a lock on a file is the open file's, so a
+/// process started while the gifts were held keeps a copy of it
+/// until it runs its own program, and under load that outlasted the
+/// hold by longer than an arrival waited.
+struct Gifts(fs::File);
+
+impl Drop for Gifts {
+    fn drop(&mut self) {
+        // One that can't be let go by name goes as the handle closes.
+        let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
+    }
+}
+
+impl std::ops::Deref for Gifts {
+    type Target = fs::File;
+
+    fn deref(&self) -> &fs::File {
+        &self.0
+    }
+}
+
+/// A mark an arrival judged let is made on ([`Places::marking`]),
+/// kept to be made away from where it was judged.
+#[derive(Debug)]
+pub struct Marking {
+    /// Where the mark is kept.
+    places: Places,
+    /// The machine the handover is taken from, and the quest.
+    pair: (String, String),
+    /// When that quest was last taken back from that machine, as
+    /// the judging read it.
+    judged: Option<jiff::Timestamp>,
+    /// Whether the arrival is a seat's own.
+    own: bool,
+    /// How long the thread that judged waits for the gifts.
+    #[cfg(test)]
+    wait: Duration,
+}
+
+impl Marking {
+    /// Makes the mark, holding this machine's gifts and only where
+    /// the quest wasn't taken back since it was judged
+    /// ([`Places::take_for_a_carry_as_judged`],
+    /// [`Places::take_for_a_seats_own_as_judged`]). It waits for the
+    /// gifts as long as a person's word does, so it is for a thread
+    /// that may block.
+    ///
+    /// # Errors
+    ///
+    /// As those two.
+    pub fn make(self) -> io::Result<()> {
+        #[cfg(test)]
+        gifts_wait_here(self.wait);
+        let (from, id) = &self.pair;
+        (self.places).take_as_judged(from, id, self.judged, self.own)
+    }
 }
 
 /// How long one that waits for this machine's gifts leaves between

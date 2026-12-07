@@ -114,7 +114,7 @@ use crate::listed::{self, Why};
 use crate::mesh;
 use crate::own_health;
 use crate::record::Intent;
-use crate::share::exchange::{Exchange, Made, Places, Say};
+use crate::share::exchange::{Exchange, Made, Marking, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Draft, Fare, Ran, Reply, Response, Run, Start, Started};
@@ -4454,6 +4454,51 @@ impl Handover {
     }
 }
 
+/// What hands a start the other end asked to this machine's node,
+/// as its link stood when it was let ([`Connection::handing`]).
+struct Handing {
+    /// This machine's node's socket, where this link hands it starts.
+    node: Option<PathBuf>,
+    /// This machine, and the one at the other end.
+    named: (String, String),
+    /// Whether this end's key proved the other end or a pinned key
+    /// proved it a sibling room, and whether it is the machine kept
+    /// as having made this one.
+    said: (bool, bool),
+    /// Where the link's loop takes the answer from, to write it.
+    answering: mpsc::UnboundedSender<(u64, Reply)>,
+}
+
+impl Handing {
+    /// Hands `start` to the node and answers `ask` with what came of
+    /// it, or that this link starts nothing where it hands its node
+    /// none.
+    async fn hand(self, ask: u64, start: Start) {
+        let Some(node) = self.node else {
+            let refused = Err(format!("{} starts nothing over this link", self.named.0));
+            // The link outlives this call, so its loop is there to send it.
+            let _ = self.answering.send((ask, refused));
+            return;
+        };
+        let reply = starts::answer(node, self.named, start, self.said).await;
+        // Only this end's own refusal says that nothing started
+        // ([`Connection::answer_arrival`]): whatever its node answers
+        // of a start handed on, the start may have begun. So
+        // for every end and every start, whatever its hello
+        // said: the one word a node could change is one that
+        // opens so, and none in this tree does.
+        let reply = reply.map_err(|why| {
+            if crate::wire::nothing_started(&why) {
+                format!("its node answered: {why}")
+            } else {
+                why
+            }
+        });
+        // A link that dropped meanwhile has nobody to answer.
+        let _ = self.answering.send((ask, reply));
+    }
+}
+
 /// Why an arrival a room beside asked starts nothing here.
 #[derive(Debug)]
 struct Unlet {
@@ -8485,33 +8530,61 @@ impl<S: Store> End<S> {
     /// this one ([`Self::vouches_for_its_maker`]), which no room
     /// beside this one is while the record names its maker.
     fn hand_on(&self, ask: u64, start: Start) {
+        tokio::spawn(self.handing().hand(ask, start));
+    }
+
+    /// What hands a start to this machine's node and answers the
+    /// other end with what came of it ([`Self::hand_on`]), read off
+    /// this link now so the handing can be done later, away from it.
+    fn handing(&self) -> Handing {
         let sibling = self.hears_a_proven_sibling();
-        let answering = self.answering.clone();
-        let Some(node) = self.node.clone() else {
-            let refused = Err(format!("{} starts nothing over this link", self.here));
-            // The link outlives this call, so its loop is there to send it.
-            let _ = answering.send((ask, refused));
-            return;
+        Handing {
+            node: self.node.clone(),
+            named: (self.here.clone(), self.other.clone()),
+            said: (self.proven || sibling, self.vouches_for_its_maker()),
+            answering: self.answering.clone(),
+        }
+    }
+
+    /// Makes `marking`, the mark the arrival `ask` asked is let on,
+    /// and then hands `start` on ([`Self::hand_on`]), away from this
+    /// link's own work: the mark is made holding this machine's
+    /// gifts, which may be another's for as long as a person's word
+    /// waits on them, and an end a node dials answers where that
+    /// node serves every link and client. A mark that can't be made
+    /// refuses the arrival as one this end never handed on. The log
+    /// says which it was once the mark is made or refused, as
+    /// `arrival` names it.
+    fn hand_on_marked(&self, ask: u64, start: Start, arrival: String, marking: Marking) {
+        let (room, here) = (self.other.clone(), self.here.clone());
+        let opens = if self.said.seats {
+            crate::wire::NOTHING_STARTED
+        } else {
+            ""
         };
-        let named = (self.here.clone(), self.other.clone());
-        let said = (self.proven || sibling, self.vouches_for_its_maker());
+        let handing = self.handing();
         tokio::spawn(async move {
-            let reply = starts::answer(node, named, start, said).await;
-            // Only this end's own refusal says that nothing started
-            // ([`Self::answer_arrival`]): whatever its node answers
-            // of a start handed on, the start may have begun. So
-            // for every end and every start, whatever its hello
-            // said: the one word a node could change is one that
-            // opens so, and none in this tree does.
-            let reply = reply.map_err(|why| {
-                if crate::wire::nothing_started(&why) {
-                    format!("its node answered: {why}")
-                } else {
-                    why
+            let marked = tokio::task::spawn_blocking(move || marking.make()).await;
+            let marked = match marked {
+                Ok(marked) => marked.map_err(|error| error.to_string()),
+                Err(stopped) => Err(format!("the marking stopped: {stopped}")),
+            };
+            match marked {
+                Ok(()) => {
+                    said!("carry: let {room}, a sibling room, ask {arrival}");
+                    handing.hand(ask, start).await;
                 }
-            });
-            // A link that dropped meanwhile has nobody to answer.
-            let _ = answering.send((ask, reply));
+                Err(error) => {
+                    let why = format!(
+                        "its quest's handover can't be marked here as taken from {room} for a \
+                         carry: {error}"
+                    );
+                    said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
+                    let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+                    // A link that dropped meanwhile has nobody to answer.
+                    let _ = handing.answering.send((ask, refused));
+                }
+            }
         });
     }
 
@@ -8646,19 +8719,12 @@ impl<S: Store> End<S> {
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
                 // A seat's own is held to a person's gift since a
-                // taking back, looked for again as the mark is made.
-                let marked = if own {
-                    places.take_for_a_seats_own_as_judged(room, quest, taken_back)
-                } else {
-                    places.take_for_a_carry_as_judged(room, quest, taken_back)
-                };
-                marked.map_err(|error| {
-                    format!(
-                        "its quest's handover can't be marked here as taken from {room} \
-                         for a carry: {error}"
-                    )
-                })?;
-                Ok(format!("the arrival of {session} in {quest}, {word}"))
+                // taking back, looked for again as the mark is made;
+                // and the mark is made away from this link's work
+                // ([`Self::hand_on_marked`]).
+                let marking = places.marking(room, quest, taken_back, own);
+                let arrival = format!("the arrival of {session} in {quest}, {word}");
+                Ok((arrival, marking))
             })
         } else {
             Err(Unlet::from(format!(
@@ -8667,10 +8733,7 @@ impl<S: Store> End<S> {
             )))
         };
         match let_by {
-            Ok(arrival) => {
-                said!("carry: let {room}, a sibling room, ask {arrival}");
-                self.hand_on(ask, start);
-            }
+            Ok((arrival, marking)) => self.hand_on_marked(ask, start, arrival, marking),
             Err(Unlet { told: why, kept }) => {
                 let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
                 said!("carry: refused an arrival {room}, a sibling room, asked: {why}{besides}");
