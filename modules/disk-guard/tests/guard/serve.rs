@@ -61,7 +61,7 @@ fn the_system_daemon_answers_for_what_the_asker_owns() {
     let request = Request::Processes {
         roots: vec![root.join("src"), "/proc".into()],
         pids: vec![],
-        kept: false,
+        raw: false,
     };
     let answer = |request: &Request| match ask(&socket, request, Duration::from_secs(5)) {
         Ok(Reply::Answer(answer)) => answer,
@@ -92,7 +92,7 @@ fn the_system_daemon_reads_only_the_processes_it_is_asked_about() {
     let request = Request::Processes {
         roots: vec![root.join("src")],
         pids: vec![701, 702],
-        kept: false,
+        raw: false,
     };
     let told = match ask(&socket, &request, Duration::from_secs(5)) {
         Ok(Reply::Answer(answer)) => answer,
@@ -111,7 +111,7 @@ fn the_system_daemon_reads_only_the_processes_it_is_asked_about() {
         Request::Processes {
             roots: vec!["/src".into()],
             pids: vec![],
-            kept: false,
+            raw: false,
         },
         "an older asker's request no longer reads"
     );
@@ -143,7 +143,7 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
     let before = Request::Processes {
         roots: vec![root.join("src")],
         pids: vec![],
-        kept: false,
+        raw: false,
     };
     match ask(&socket, &before, Duration::from_secs(5)) {
         Err(why) => assert_eq!(why.to_string(), disk_guard::socket::UNREAD_FORM),
@@ -153,7 +153,7 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
         let request = Request::Processes {
             roots,
             pids: vec![],
-            kept: true,
+            raw: true,
         };
         let told = match ask(&socket, &request, Duration::from_secs(5)) {
             Ok(Reply::Answer(answer)) => answer,

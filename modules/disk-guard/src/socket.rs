@@ -9,13 +9,15 @@
 //! after hear each other, and to the byte when it isn't. Serde refuses
 //! such a path, so one root, one disk's mount or one open file so named
 //! failed the whole request or reply. A daemon from before reads such a
-//! path as one naming nothing, so for the moments of a switch that the
-//! two differ neither is sent one: an asker says it reads such a path
-//! (`kept`), a daemon from before refuses the word and is asked again
-//! without it and with no such root, and an asker from before, not
-//! saying it, is refused an answer that would hold one, as it always
-//! was. Misread, a process sitting in such a folder would be vouched for
-//! as touching none of the asker's files.
+//! path as one naming nothing. Misread in what is asked of processes, a
+//! process sitting in such a folder would be vouched for as touching
+//! none of the asker's files, so for the moments of a switch that the
+//! two differ that ask sends neither one: an asker says it reads such a
+//! path (`raw`), a daemon from before refuses the word and is asked
+//! again without it and with no such root, and an asker from before,
+//! not saying it, is refused an answer that would hold one, as it
+//! always was. The other requests send one as it is: misread, it names
+//! a disk the daemon collects nothing on and a folder holding nothing.
 
 use crate::band::Band;
 use crate::vouch::Answer;
@@ -60,14 +62,14 @@ pub enum Request {
         roots: Vec<PathBuf>,
         #[serde(default)]
         pids: Vec<u32>,
-        /// Whether the asker reads a path that isn't UTF-8 as the
-        /// guard's files keep one. One from before says nothing, reads
+        /// Whether the asker reads a path that isn't UTF-8 in the raw
+        /// form the guard's files keep one. One from before says nothing, reads
         /// such a path as naming nothing, and so would judge a process
         /// sitting in such a folder as touching none of its files; its
         /// answer is refused whole when it would hold one, as it always
         /// was, and it keeps what it can't judge.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        kept: bool,
+        raw: bool,
     },
     /// A user daemon's heartbeat: the filesystems it watches, by a path on
     /// each. Answered with those the system collects garbage on, whose

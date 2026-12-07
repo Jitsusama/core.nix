@@ -1,6 +1,6 @@
 use disk_guard::activity::Process;
 use disk_guard::band::Band;
-use disk_guard::socket::{Reply, Request, Responder, Server, ask};
+use disk_guard::socket::{Reply, Request, Responder, Server, WONT_READ, ask};
 use disk_guard::vouch::Answer;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -64,7 +64,7 @@ fn roots() -> Request {
     Request::Processes {
         roots: vec![PathBuf::from("/home/u/src")],
         pids: vec![],
-        kept: false,
+        raw: false,
     }
 }
 
@@ -100,14 +100,14 @@ fn a_path_crosses_the_socket_as_text_and_one_that_isnt_utf8_to_the_byte() {
         ),
         "a path that is UTF-8 no longer crosses as it did"
     );
-    let kept = Request::Processes {
+    let raw = Request::Processes {
         roots: vec![],
         pids: vec![],
-        kept: true,
+        raw: true,
     };
     assert_eq!(
-        wire(&kept),
-        serde_json::json!({"processes": {"roots": [], "pids": [], "kept": true}}),
+        wire(&raw),
+        serde_json::json!({"processes": {"roots": [], "pids": [], "raw": true}}),
         "an asker that reads such a path doesn't say so"
     );
     let odd = PathBuf::from("/home/u").join(crate::odd(b"caf\xe9"));
@@ -200,6 +200,26 @@ fn a_request_that_wont_read_is_refused_and_the_server_goes_on() {
     endless.write_all(&vec![b'x'; 200_000]).unwrap_or(());
     drop(endless);
     assert_eq!(ask(&path, &roots(), SECOND).unwrap(), Reply::Answer(told()));
+}
+
+// A daemon from before a word was added to a request meets it as this
+// one meets a word it doesn't know, and an asker goes by that: refused,
+// it asks again without the word, which the account's one turn in a
+// moment must still be there for.
+#[test]
+fn a_word_the_server_doesnt_know_is_refused_before_the_ask_is_counted() {
+    let (_dir, path, _asked, _) = serving(Duration::from_secs(60), 2);
+    let mut stream = UnixStream::connect(&path).unwrap();
+    stream
+        .write_all(b"{\"processes\":{\"roots\":[],\"pids\":[],\"later\":true}}\n")
+        .unwrap();
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply).unwrap();
+    match serde_json::from_str(&reply).unwrap() {
+        Reply::Error(why) => assert!(why.starts_with(WONT_READ), "refused otherwise: {why}"),
+        other => panic!("a word the server doesn't know was answered: {other:?}"),
+    }
+    ask(&path, &roots(), SECOND).expect("the refused ask took the account's turn");
 }
 
 #[test]

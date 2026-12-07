@@ -96,7 +96,7 @@ fn the_system_is_asked_only_about_what_this_account_cant_read() {
         vec![Request::Processes {
             roots: vec!["/home/u/src".into()],
             pids: vec![300],
-            kept: true,
+            raw: true,
         }],
         "it asked about more than the process it couldn't read"
     );
@@ -104,9 +104,10 @@ fn the_system_is_asked_only_about_what_this_account_cant_read() {
 
 /// A system daemon from before paths crossed to the byte, answering
 /// `answers` connections and telling each request as it came: it
-/// refuses a request saying `kept`, a field it doesn't know, and reads a
-/// root that isn't UTF-8 as one naming nothing, so it vouches for the
-/// process and says it touches none of the asker's files.
+/// refuses a request saying `raw`, a field it doesn't know, and reads a
+/// root that isn't UTF-8 as one naming nothing, so asked of any roots
+/// but the one it knows it vouches for the process and says it touches
+/// none of the asker's files.
 fn vouching_as_before(socket: &Path, answers: usize) -> std::sync::mpsc::Receiver<Value> {
     use std::io::{BufRead, BufReader, Write};
     let listener = std::os::unix::net::UnixListener::bind(socket).unwrap();
@@ -118,12 +119,12 @@ fn vouching_as_before(socket: &Path, answers: usize) -> std::sync::mpsc::Receive
             BufReader::new(&stream).read_line(&mut line).unwrap();
             let request: Value = serde_json::from_str(&line).unwrap();
             let asks = &request["processes"];
-            let reply = if asks.get("kept").is_some() {
-                json!({ "error": "the request won't read: unknown field `kept`" })
+            let reply = if asks.get("raw").is_some() {
+                json!({ "error": "the request won't read: unknown field `raw`" })
             } else {
                 let known = asks["roots"] == json!(["/home/u/src"]);
-                let touching = known.then(|| building(300, 77));
-                json!({ "answer": { "vouched": [[300, 77]], "touching": touching.iter().collect::<Vec<_>>() } })
+                let touching: Vec<_> = known.then(|| building(300, 77)).into_iter().collect();
+                json!({ "answer": { "vouched": [[300, 77]], "touching": touching } })
             };
             sender.send(request).unwrap();
             writeln!(stream, "{reply}").unwrap();
@@ -135,40 +136,49 @@ fn vouching_as_before(socket: &Path, answers: usize) -> std::sync::mpsc::Receive
 /// For as long as a switch leaves the system's guard from before, the
 /// account's guard asks it as one from before did: refused for saying it
 /// reads a path that isn't UTF-8, it asks again without. With a root so
-/// named it asks nothing more, as it never could: read as naming
-/// nothing, the root had the process vouched as touching none of its
-/// files, and what lay under it was free to clear with a build running
-/// there.
+/// named, alone or among others, it asks nothing more, as it never
+/// could, and says the daemon is older: read as naming nothing, the
+/// root had the process vouched as touching none of its files, and
+/// what lay under it was free to clear with a build running there.
 #[test]
 fn a_system_guard_from_before_is_asked_as_one_from_before_asked() {
     let proc = tempfile::tempdir().unwrap();
     hidden(proc.path(), 300, 77);
     let socket = proc.path().join("socket");
-    let asked = vouching_as_before(&socket, 5);
+    // One more than it should hear, so an ask it shouldn't get is
+    // answered, and told.
+    let asked = vouching_as_before(&socket, 7);
     let mut scan = vouched_scan(proc.path(), &socket, Duration::ZERO);
     for _ in 0..2 {
         assert_eq!(scan.judge(Path::new(TARGET), None).unwrap(), Use::Busy(300));
         scan.moved();
     }
-    let said_kept = |request: Value| request["processes"].get("kept").is_some();
+    let said_raw = |request: Value| request["processes"].get("raw").is_some();
     assert_eq!(
-        asked.try_iter().map(said_kept).collect::<Vec<_>>(),
+        asked.try_iter().map(said_raw).collect::<Vec<_>>(),
         [true, false, true, false],
         "it didn't ask again as one from before asked"
     );
     let odd = Path::new("/home/u").join(crate::odd(b"caf\xe9"));
-    let mut scan = Scan::new(proc.path(), &proc.path().join("locks"), 42, Duration::ZERO)
-        .vouched_by(&socket, std::slice::from_ref(&odd));
-    assert_eq!(
-        scan.judge(&odd.join("app/target"), None).unwrap(),
-        Use::Unknown(300),
-        "a process was judged by a daemon that misreads the root it was asked about"
-    );
-    assert_eq!(
-        asked.try_iter().map(said_kept).collect::<Vec<_>>(),
-        [true],
-        "a root that isn't UTF-8 was sent to a daemon that misreads it"
-    );
+    for roots in [vec![odd.clone()], vec!["/home/u/src".into(), odd.clone()]] {
+        let mut scan = Scan::new(proc.path(), &proc.path().join("locks"), 42, Duration::ZERO)
+            .vouched_by(&socket, &roots);
+        assert_eq!(
+            scan.judge(&odd.join("app/target"), None).unwrap(),
+            Use::Unknown(300),
+            "a process was judged by a daemon that misreads a root it was asked about"
+        );
+        assert_eq!(
+            asked.try_iter().map(said_raw).collect::<Vec<_>>(),
+            [true],
+            "a root that isn't UTF-8 was sent to a daemon that misreads it"
+        );
+        assert_eq!(
+            scan.unheard(),
+            Some(disk_guard::vouch::OLDER),
+            "the pass's line wouldn't say the daemon is older"
+        );
+    }
 }
 
 #[test]
