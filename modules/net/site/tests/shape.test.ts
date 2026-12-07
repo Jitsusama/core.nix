@@ -211,7 +211,25 @@ it("a device's command names it by a name that pastes as it reads and finds it a
       "net devices '\u1820\u180c\u1821\u180d\u1822\u180e\u1823\u180f'",
     ],
     ["\u845b\ufe00 \u845b\u{e01ef}", "net devices '\u845b\ufe00 \u845b\u{e01ef}'"],
-    ["\u{1f3f4}\u{e0020}\u{e007f} den", "net devices '\u{1f3f4}\u{e0020}\u{e007f} den'"],
+    // A flag's shortest code and its longest, at each far end of the
+    // digits and the small letters a code is spelled in, a flag straight
+    // after a flag with no code, and two flags in one name.
+    [
+      "\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f} to \u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}",
+      "net devices '\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f} to \u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}'",
+    ],
+    [
+      "\u{1f3f4}\u{e0030}\u{e0039}\u{e007a}\u{e007f} den",
+      "net devices '\u{1f3f4}\u{e0030}\u{e0039}\u{e007a}\u{e007f} den'",
+    ],
+    [
+      "\u{1f3f4}\u{e0030}\u{e0039}\u{e0031}\u{e0061}\u{e007a}\u{e0062}\u{e0063}\u{e007f} den",
+      "net devices '\u{1f3f4}\u{e0030}\u{e0039}\u{e0031}\u{e0061}\u{e007a}\u{e0062}\u{e0063}\u{e007f} den'",
+    ],
+    [
+      "\u{1f3f4}\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f} den",
+      "net devices '\u{1f3f4}\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f} den'",
+    ],
     // Beside Hangul's ranges that take no cell: the letter just past the
     // first, the last syllable, and the code point just below the second.
     ["a \u1200x", "net devices 'a \u1200x'"],
@@ -245,9 +263,34 @@ it("a device's command names it by a name that pastes as it reads and finds it a
     ["x \ud7b0vowel", byId],
     ["a \u11ffx", byId],
     ["x \ud7ffv", byId],
-    // Just past each kept range: a tag that opens a language, a tag and a
-    // selector nothing assigns.
+    // Beside what's kept: a tag that opens a language, and the code point
+    // past the tags and past the selectors, which nothing assigns.
     ["a\u{e0001}b", byId],
+    // A tag where it spells no flag, which draws nothing and spells words
+    // all the same: with no flag before it, after a flag that's ended, in
+    // a code too short, too long or never ended, and in one a letter parts.
+    ["Hall\u{e0068}\u{e0069}", byId],
+    ["Hall\u{e0068}\u{e0069}\u{e0079}\u{e007f}", byId],
+    ["Hall\u{e007f}", byId],
+    ["\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}\u{e0068}\u{e0069} den", byId],
+    ["\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}\u{e0068}\u{e0069}\u{e0079}\u{e007f} den", byId],
+    ["\u{1f3f4}\u{e007f} den", byId],
+    ["\u{1f3f4}\u{e0075}\u{e0073}\u{e007f} den", byId],
+    [
+      "\u{1f3f4}\u{e0030}\u{e0039}\u{e0031}\u{e0061}\u{e007a}\u{e0062}\u{e0063}\u{e0064}\u{e007f} den",
+      byId,
+    ],
+    ["den \u{1f3f4}\u{e0075}\u{e0073}\u{e0061}", byId],
+    ["\u{1f3f4}\u{e0075}\u{e0073}x\u{e0061}\u{e007f} den", byId],
+    // A tag that's no letter of a code, inside one: a blank, a capital,
+    // and the tag on each side of the digits and of the small letters.
+    ["\u{1f3f4}\u{e0020}\u{e007f} den", byId],
+    ["\u{1f3f4}\u{e0067}\u{e0062}\u{e0020}\u{e0073}\u{e007f} den", byId],
+    ["\u{1f3f4}\u{e0067}\u{e0062}\u{e0041}\u{e0073}\u{e007f} den", byId],
+    ["\u{1f3f4}\u{e0067}\u{e0062}\u{e002f}\u{e0073}\u{e007f} den", byId],
+    ["\u{1f3f4}\u{e0067}\u{e0062}\u{e003a}\u{e0073}\u{e007f} den", byId],
+    ["\u{1f3f4}\u{e0067}\u{e0062}\u{e0060}\u{e0073}\u{e007f} den", byId],
+    ["\u{1f3f4}\u{e0067}\u{e0062}\u{e007b}\u{e0073}\u{e007f} den", byId],
     ["a\u{e0080}b", byId],
     ["a\u{e01f0}b", byId],
     // Another's name once what shapes it is set aside.

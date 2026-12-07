@@ -204,16 +204,24 @@ function shellWord(word: string): string {
 /**
  * What the terminal kit keeps to shape a word, though alone it draws
  * nothing, as its `unseen` leaves them: the soft hyphen, Hangul's vowel
- * filler, Mongolian's selectors and vowel separator, the joiners, the
- * variation selectors and their supplement, and the tags that spell a
- * flag. An emoji as a phone types it, a heart with its selector or a
- * family joined, and a script's letters are drawn wrong without them.
- * Hangul's leading filler, U+115F, isn't among them: the kit reads it as
- * a blank, as it reads braille's.
+ * filler, Mongolian's selectors and vowel separator, the joiners, and
+ * the variation selectors and their supplement. An emoji as a phone
+ * types it, a heart with its selector or a family joined, and a script's
+ * letters are drawn wrong without them. Hangul's leading filler, U+115F,
+ * isn't among them: the kit reads it as a blank, as it reads braille's.
+ * A tag isn't either: it stays only in a flag (FLAG).
  */
-const SHAPING =
-  String.raw`\u00ad\u1160\u180b-\u180f\u200c\u200d\ufe00-\ufe0f` +
-  String.raw`\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}`;
+const SHAPING = String.raw`\u00ad\u1160\u180b-\u180f\u200c\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}`;
+
+/**
+ * A flag its tags spell, as the kit keeps one: the waving flag, then a
+ * region's code of three to seven tags, each a small letter or a digit,
+ * then the tag that ends it. A tag anywhere else, U+E0020 to U+E007F,
+ * draws nothing and spells words all the same, so a name could carry a
+ * sentence nobody sees into the line pasted; it's unseen like any other
+ * mark that draws nothing.
+ */
+const FLAG = /\u{1f3f4}[\u{e0030}-\u{e0039}\u{e0061}-\u{e007a}]{3,7}\u{e007f}/gu;
 
 /**
  * What a terminal could be handed besides the words it shows: a control
@@ -266,9 +274,11 @@ const OPENS_BARE = new RegExp(
  * Whether a word pastes into a terminal just as the page shows it:
  * something to read, with nothing unseen, no run of spaces, since a page
  * shows a run as one, and nothing that draws nothing where a word starts.
+ * A flag is read without the tags that spell it, which are its own.
  */
 function pastesAsRead(word: string): boolean {
-  return word !== "" && !UNSEEN.test(word) && !word.includes("  ") && !OPENS_BARE.test(word);
+  const drawn = word.replace(FLAG, "\u{1f3f4}");
+  return word !== "" && !UNSEEN.test(drawn) && !word.includes("  ") && !OPENS_BARE.test(word);
 }
 
 /** ASCII letters in lower case, as net matches a name in any case. */
