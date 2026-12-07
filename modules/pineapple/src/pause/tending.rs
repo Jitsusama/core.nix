@@ -258,8 +258,7 @@ impl Tending {
             over.extend(ended.map(|line| (what.clone(), line)));
             told.counts()
         });
-        self.refused
-            .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
+        let_go(&mut self.refused, at);
         self.undone
             .retain(|realm, _| self.refused.contains_key(realm));
         let (again, first): (Vec<String>, Vec<String>) = tended
@@ -323,13 +322,14 @@ impl Tending {
     /// starts those looks over, as does more than [`PASSED_GAP_MS`]
     /// without one or a clock stepped back, since a timer started
     /// every few seconds is found stopped by most looks and one such
-    /// look after minutes unwatched shows nothing. A daemon looking
-    /// less often than that therefore never says the end, and one
-    /// looking less often than [`LET_GO_MS`] tells no warning either,
-    /// only the plain line at each look that finds one running.
+    /// look after minutes unwatched shows nothing. Looks that come
+    /// further apart than that therefore never say the end, and looks
+    /// further apart than [`LET_GO_MS`] tell no warning either, only
+    /// the plain line at each that finds one running; the daemon
+    /// looks early at each ask it answers, so its pace alone doesn't
+    /// set how far apart they come.
     fn tells_found(&mut self, tended: &Tended, at: u64) -> Vec<String> {
-        self.found_running
-            .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
+        let_go(&mut self.found_running, at);
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
         let held = !fails(TIMERS) && !rests_on(TIMERS).iter().any(|on| fails(on));
         let on_end = |calm: &Calm| at >= calm.last && at - calm.last <= PASSED_GAP_MS;
@@ -363,6 +363,19 @@ impl Tending {
         }
         lines
     }
+}
+
+/// Forgets each of `last`, a realm's starts refused again or a timer
+/// found running with when, that was so more than [`LET_GO_MS`] before
+/// `at`. One later than `at` is read as at `at`, as [`Hourly::forgets`]
+/// reads a line, so a clock stepped back keeps one that long from the
+/// step at most, where it would otherwise read as let go or started
+/// minutes before until the clock passed when it was.
+fn let_go(last: &mut BTreeMap<String, u64>, at: u64) {
+    last.retain(|_, last| {
+        *last = (*last).min(at);
+        at - *last <= LET_GO_MS
+    });
 }
 
 /// One thing told while it lasts, as [`Hourly`] rations it, and whether
