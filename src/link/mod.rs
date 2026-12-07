@@ -19554,6 +19554,93 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_refusal_of_a_session_an_earlier_link_kept_is_said_again_once_it_ends() {
+        // One the store keeps through kestrel as the link opens, which
+        // kestrel's Have names as living, is kestrel's as much as one
+        // this link put: its end is the link's to forget by.
+        let skiff = Memory::default();
+        skiff
+            .put_presence("kest01", "kestrel", &json!({"session": "kest01"}))
+            .expect("an earlier link's word of it");
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(vec!["kest01".to_owned()]),
+        };
+        let opens = [
+            Frame::Hello(realm("kestrel").hello()),
+            have,
+            present("kest02"),
+        ];
+        says(&mut far_writing, &opens).await;
+        until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
+
+        // The session comes to live here before kestrel says it again.
+        skiff.start_here("kest01", json!({"session": "kest01"}), true);
+        let titled = |title: &str| Frame::Presence {
+            session: "kest01".to_owned(),
+            body: json!({"session": "kest01", "title": title}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let refused = "refused kest01 from kestrel";
+        says(&mut far_writing, &[titled("one"), present("kest03")]).await;
+        until(&skiff, |store| lives_on(store, "kest03", "kestrel")).await;
+        assert_eq!(said_times(refused), 1, "refused, and said");
+        let ended = Frame::Ended {
+            session: "kest01".to_owned(),
+        };
+        says(&mut far_writing, &[ended, titled("two"), present("kest04")]).await;
+        until(&skiff, |store| lives_on(store, "kest04", "kestrel")).await;
+        assert_eq!(
+            said_times(refused),
+            2,
+            "the end of one kestrel's earlier link kept forgets it: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn refusals_of_sessions_that_ended_make_room_for_those_that_follow() {
+        // A link that told as many refusals as it remembers, and was
+        // said one more, says the next once each of those is said to
+        // end: what it holds back no longer it need not remember.
+        const REMEMBERED: usize = 1024;
+        let skiff = Memory::default();
+        let named = |n: usize| format!("tern{n:04}");
+        for n in 0..REMEMBERED + 4 {
+            let relayed = json!({
+                "session": named(n), "addresses": [], "groups": [], "relayedFrom": "osprey",
+            });
+            skiff
+                .put_presence(&named(n), "tern", &relayed)
+                .expect("tern's word of it, as another machine's");
+        }
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let first = (0..=REMEMBERED).map(|n| stub_of_terns(&named(n)));
+        let ends = (0..REMEMBERED).map(|n| Frame::Ended { session: named(n) });
+        let after = || REMEMBERED + 1..REMEMBERED + 4;
+        let said: Vec<Frame> = first
+            .chain(ends)
+            .chain(after().map(|n| stub_of_terns(&named(n))))
+            .chain([present("kest01")])
+            .collect();
+        says(&mut far_writing, &opens_saying("kestrel", said)).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        for n in after() {
+            let refused = format!("refused {} from kestrel", named(n));
+            assert_eq!(
+                said_times(&refused),
+                1,
+                "one said after their ends is said: {refused}"
+            );
+        }
+    }
+
     // Held back behind tern's own word, kestrel's stub of tern's session
     // is the one way left to it once tern's word is let go: it lands
     // then, and nothing was said of its wait.
