@@ -1173,8 +1173,16 @@ Provider {
 
     function looksHeard() {
         looksTold(lookStream?.held ?? {});
+        // Said with the looks it's true of, taken the same turn: a watch
+        // answered whole lists every look there is (heldListed).
+        looksWhole = lookStream?.answeredThisWatch === true;
         lookJudged();
     }
+    // Whether the looks as last taken are a whole answer of the watch now
+    // running, so a look they lack has ended rather than not been read:
+    // what's held while the to-do daemon is away is let go, and reads
+    // as no looks at all.
+    property bool looksWhole: false
     // A whole answer holding no looks changes no revision, so its being
     // answered judges a waiting link too: queued after the revision's
     // looksHeard where both come, so the looks are taken first.
@@ -2774,7 +2782,7 @@ Provider {
             // Gathered in Agents once two ask (ForYou.js).
             kind: "agent",
             // Its session and the ask itself (heldIn); which is the same
-            // ask once he took Agents out is ForYouGone.js's to say.
+            // ask once he took Agents out is ForYouAsks.js's to say.
             is: ForYouAsks.wantNamed(session.address, session.presence?.wants?.kind,
                 session.presence?.wants?.since),
             thing: { kind: "todo", blocks: 1, since: session.presence?.wants?.since ?? null },
@@ -2955,14 +2963,19 @@ Provider {
     // read from, and as For You's rows are asked.
     onForYouBandsChanged: Qt.callLater(provider.heldLetGo)
     function heldLetGo() {
-        const gone = givenGone;
+        // A thing that ended is kept no more, so the same id listed again
+        // is one that wasn't there (heldListed).
+        const gone = ForYouGone.anyHeld(givenGone)
+            ? ForYouGone.heldEnded(givenGone, heldListed()) : givenGone;
         const lately = ForYouGone.anyLately(gone);
         const reopen = ForYouGone.reopenKey() in gone;
-        if (!lately && !reopen)
+        if (!lately && !reopen) {
+            givenLeaves(gone);
             return;
-        // What a kind's row holds is never read here, nothing of it let
-        // go: Agents' asks the session behind every item, and its record
-        // stands for as long as he keeps anything out of it.
+        }
+        // What a kind's row holds is never read here, and nothing of it is
+        // let go for what arrives: Agents' asks the session behind every
+        // item, and its record stands while he keeps anything out of it.
         const held = reopen ? { [ForYouGone.reopenKey()]: reopenNames() } : {};
         // One of Lately's rows holds its source's critical notices unread.
         for (const source of lately ? Lately.SOURCES : [])
@@ -2973,6 +2986,33 @@ Provider {
     // one let-go that runs with the launcher shut, where the tray alone
     // says the count.
     onLatelyCriticalWholeChanged: Qt.callLater(provider.heldLetGo)
+    // The names each source lists now, by what its names start with, for
+    // those that say when their read was whole: every to-do the node
+    // serves, wherever it's weighed, and the looks that wait or are to
+    // read.
+    // A source whose last read wasn't whole lists nothing, so a daemon
+    // that blinks, its records let go meanwhile, ends none of them; a row
+    // another source gives and a notice say no such thing, and are kept
+    // until his next d on the row (ForYouGone.js's UNSAID).
+    function heldListed() {
+        const listed = {};
+        if (WaitingOnYou.heardNow === true)
+            listed["item:"] = WaitingOnYou.asked
+                .map(each => `item:${WaitingOnYou.identity(each)}`);
+        if (looksWhole)
+            listed["look:"] = looks.waiting.concat(looks.reading).map(one => `look:${one.id}`);
+        return listed;
+    }
+    // A thing he took out may end with For You's rows as they were, out
+    // as it is, so the let-go is asked as each of those sources changes
+    // too, or the same id listed again would find its name still kept.
+    onLooksChanged: Qt.callLater(provider.heldLetGo)
+    Connections {
+        target: WaitingOnYou
+        function onAskedChanged() {
+            Qt.callLater(provider.heldLetGo);
+        }
+    }
     // A session whose ask Agents held as he took it out stays out however
     // often it asks again, until he has been to it (ForYouGone.js's
     // visited): by Go To, Deal With It, an answer or a line told it from
@@ -3001,10 +3041,11 @@ Provider {
     // having stayed (ForYouKeys.js's keysMoved): while they're in it he
     // sees all it asks, so nothing it asks then is new to him, and the
     // pointer crossing a window is no being there. A stay begins again
-    // as he takes Agents out (keysRestart), so the window he pressed d
-    // from counts only if he stays on after; another row's d clears no
-    // session, so it leaves a stay as it stood. Only the sessions he
-    // cleared and hasn't been to are looked for.
+    // as his d on Agents clears an ask of that window's session
+    // (keysRestart), so the window he pressed d from counts only if he
+    // stays on after; another row's d, or Agents' holding only another
+    // session's ask, clears none of it and leaves a stay as it stood.
+    // Only the sessions he cleared and hasn't been to are looked for.
     property var keysAt: ForYouKeys.keysNowhere()
     // The time the keys are followed by: now, but for a case that says
     // its own times.

@@ -4036,6 +4036,29 @@ ShellRoot {
         expect("two d's on a row undone newest first each give back their own, a session "
             + "he went to between staying been to",
             JSON.stringify(undone) === "[0,1,true,4,false]", JSON.stringify(undone));
+        // A look he took out with To Look At ends: its name is kept no
+        // more, so the same look pointed at again is back alone. While
+        // the looks aren't a whole read, as with the to-do daemon away
+        // and its looks let go, nothing ends and all come back out still.
+        now.givenLeaves({});
+        Sessions.wanting = [];
+        const two = { "a.json": lookAt("a", "Read A"), "b.json": lookAt("b", "Read B") };
+        now.lookTexts = two;
+        clear(looksRow()).run();
+        now.lookTexts = {};
+        now.heldLetGo();
+        now.lookTexts = two;
+        const ends = [now.toLookAtCount];
+        now.looksWhole = true;
+        now.lookTexts = { "b.json": two["b.json"] };
+        now.heldLetGo();
+        ends.push(now.toLookAtCount);
+        now.lookTexts = two;
+        ends.push(now.toLookAtCount);
+        expect("a look taken out that ended on a whole read is back when pointed at again, "
+            + "the other out still, and none is back for a read that wasn't whole",
+            JSON.stringify(ends) === "[0,0,1]", JSON.stringify(ends));
+        now.looksWhole = false;
         now.givenLeaves({});
         now.lookTexts = {};
         WaitingOnYou.now = [];

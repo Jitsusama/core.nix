@@ -48,9 +48,10 @@ function keysMoved(keys, focused, now) {
     return { keys: { window: focused, since: now, awayAt: null }, left, at: until };
 }
 
-// Where the keys are once he took a row out at `now`: the stay in the
-// window he pressed d from begins again, so that window counts only if
-// he stays on after, whether the launcher shuts over it or takes him on.
+// Where the keys are once his d cleared an ask of the session whose
+// window has them, at `now`: the stay in the window he pressed d from
+// begins again, so that window counts only if he stays on after,
+// whether the launcher shuts over it or takes him on.
 function keysCleared(keys, now) {
     return { window: keys.window, since: now, awayAt: keys.awayAt === null ? null : now };
 }

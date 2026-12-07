@@ -1352,6 +1352,15 @@ QtObject {
                 stays(Gone.heldTaken(out, agents, [raised("09T08:00")], dAt),
                     [raised("09T08:00")])],
             [[`visited ${raised("07T08:00")}`], [false], [true]]);
+        // The twelve hours a visit judges by run from his d too, and a
+        // moment that reads as no number is none.
+        const misread = ["cleared x ", "cleared  ", "cleared "].map(mark => Gone.heldKept(out,
+            agents, [`${mark}${Asks.wantNamed("A", "blocked", "2026-12-07T14:34:00.000Z")}`]));
+        expect("been to within twelve hours of his d, the ask standing is the one marked; "
+            + "a name whose moment is no number is held to its own since",
+            [Gone.heldThen(Gone.visited(timed, agents, "A", [raised("08T06:00")]), agents),
+                misread.map(kept => stays(kept, [raised("08T02:34"), raised("08T02:35")]))],
+            [[`visited ${raised("08T06:00")}`], [[true, false], [true, false], [true, false]]]);
         // Agents' d begins the keys' stay again only where it cleared an
         // ask of the window's own session: another kind of ask of its, or
         // one raised after the twelve hours, is one that d cleared too.
@@ -1452,7 +1461,7 @@ QtObject {
                 Gone.heldThen(Gone.heldUntaken(recleared, agents, wasBeen[agents],
                     recleared[agents]), agents)],
             [["visited want:A:question:1", "item:Sign In"],
-                ["item:Sign In", "visited want:A:question:2"]]);
+                ["visited want:A:question:2", "item:Sign In"]]);
         // Links put back what a d kept or what it kept before: u gives
         // back nothing he asked for by its link, and leaves no record
         // that keeps nothing.
@@ -1464,6 +1473,30 @@ QtObject {
                 linked[toRead], relinked[toRead]),
                 Gone.heldUntaken(unlinked, toRead, linked[toRead], relinked[toRead])],
             [out, out]);
+        // A thing that ended is kept no more, so the same id listed again
+        // is one that wasn't there: a to-do or a look its source lists no
+        // more on a whole read. A source that says nothing of its read
+        // lists nothing, so its names, a session's ask and every name
+        // while no read is whole are kept; his next d on the row lets
+        // those absent names go, and u gives them back.
+        const endedOut = Gone.heldTaken(Gone.heldTaken(out, toRead, ["look:a", "look:b"]),
+            agents, ["item:Sign In", "want:A:question:1", "given:try:7", "notice:4"]);
+        const wholeRead = Gone.heldEnded(endedOut, { "look:": ["look:b"], "item:": [] });
+        expect("a name its source lists no more on a whole read is kept no more, the rest "
+            + "kept, and a row left keeping nothing is kept no more",
+            [Gone.heldThen(wholeRead, toRead), Gone.heldThen(wholeRead, agents),
+                Gone.heldEnded(endedOut, {}) === endedOut,
+                Gone.heldEnded(endedOut, { "look:": ["look:a", "look:b"],
+                    "item:": ["item:Sign In"] }) === endedOut,
+                toRead in Gone.heldEnded(endedOut, { "look:": [] })],
+            [["look:b"], ["want:A:question:1", "given:try:7", "notice:4"], true, true, false]);
+        const dAgain = Gone.heldTaken(endedOut, agents, ["item:Sign In", "look:x"]);
+        expect("his next d lets go the absent names of a source that says nothing of its "
+            + "read, and u gives them back",
+            [Gone.heldThen(dAgain, agents), Gone.heldThen(Gone.heldUntaken(dAgain, agents,
+                endedOut[agents], dAgain[agents]), agents)],
+            [["want:A:question:1", "item:Sign In", "look:x"],
+                ["given:try:7", "notice:4", "want:A:question:1", "item:Sign In"]]);
         expect("one thing asked for by its link is put back, the rest staying out",
             [Gone.heldThen(Gone.heldBack(widened, agents, "look:x"), agents),
                 Gone.heldBack(Gone.heldTaken(out, toRead, ["look:x"]), toRead, "look:x"),
