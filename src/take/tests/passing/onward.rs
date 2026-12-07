@@ -1,19 +1,30 @@
 //! A build goes onward only where its take asked: what a take that
-//! says so lays beside the link, and what a proof does by it.
+//! says so of every room lays beside the link, and what a proof does
+//! by it. What a take that names its rooms does is in `bound.rs`.
 
 use super::super::proving::beside;
 use super::*;
 
 /// The take of the build of mycelium at `path` that asks for it to go
-/// onward, read as it crosses a socket or a link.
+/// onward to every room, read as it crosses a socket or a link.
 fn onward(path: &Path) -> Take {
-    serde_json::from_value(json!({"kind": "mycelium", "path": path, "onward": true}))
-        .expect("a take reads")
+    let said = json!({"kind": "mycelium", "path": path, "onward": true, "to_all": true});
+    serde_json::from_value(said).expect("a take reads")
 }
 
-/// Lays beside `tern`'s link what a take that asked onward of the
-/// build at `path` leaves there: the word, naming the build.
+/// Lays beside `tern`'s link what a take that asked onward to every
+/// room of the build at `path` leaves there: the link an older build
+/// reads, naming the build, and the take as it was said.
 fn word_of(tern: &Stood, path: &Path) {
+    link_of(tern, path);
+    let word = serde_json::to_vec(&onward(path)).expect("a take writes");
+    std::fs::write(tern.given.links.join("mycelium.onward-to"), word).expect("the word is laid");
+}
+
+/// Lays beside `tern`'s link what a node from before a take named its
+/// rooms leaves there for one that asked onward of the build at
+/// `path`: the link alone.
+fn link_of(tern: &Stood, path: &Path) {
     std::os::unix::fs::symlink(path, tern.given.links.join("mycelium.onward"))
         .expect("the word is laid");
 }
@@ -170,7 +181,7 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
         let (tern, before, path) = restarted_on("jjj-mycelium");
         let said_before = said_of_passing().len();
         if named {
-            word_of(&tern, &before);
+            link_of(&tern, &before);
         } else {
             std::fs::write(tern.given.links.join("mycelium.onward"), "").expect("a file");
         }
@@ -354,7 +365,7 @@ fn a_take_whose_record_cant_be_written_leaves_no_word_of_it() {
     let was = tern.links().join("mycelium.was");
     std::fs::create_dir_all(was.join("kept")).expect("a folder in the record's place");
 
-    pointed::point(&tern.given.links, &path, None, (true, true))
+    pointed::point(&tern.given.links, &path, None, (true, &Onward::All))
         .expect_err("its record can't be written");
     assert!(
         !beside(&tern, "mycelium.onward"),
@@ -363,7 +374,8 @@ fn a_take_whose_record_cant_be_written_leaves_no_word_of_it() {
     assert_eq!(tern.linked(), None, "and its link is pointed at nothing");
     // Our council 000136, F2: what else it had laid stood on, since
     // what couldn't be removed first ended the clearing.
-    for left in ["mycelium.linked", ".mycelium.new"] {
+    let word = ["mycelium.onward-to", ".mycelium.onward-to.new"];
+    for left in ["mycelium.linked", ".mycelium.new", word[0], word[1]] {
         assert!(!beside(&tern, left), "nor {left}");
     }
 }
@@ -429,7 +441,7 @@ fn a_word_left_with_no_build_on_trial_goes_as_the_node_starts() {
         "the log says the word stands, and what that holds: {:?}",
         said()
     );
-    pointed::point(&tern.given.links, &named, None, (false, false))
+    pointed::point(&tern.given.links, &named, None, (false, &Onward::No))
         .expect_err("as a take's pointing shows");
 }
 
@@ -465,14 +477,15 @@ fn a_live_trials_word_outlasts_a_pointed_back_mark_left_standing() {
     std::os::unix::fs::symlink(&other, tern.links().join("mycelium.pointed-back"))
         .expect("a mark an earlier start left");
     let path = tern.build("jjj-mycelium", true);
-    pointed::point(&tern.given.links, &path, None, (false, true)).expect("its link is pointed");
+    pointed::point(&tern.given.links, &path, None, (false, &Onward::All))
+        .expect("its link is pointed");
     tern.given.runs = path.join("bin/mycelium");
 
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
     };
     assert!(
-        was.onward && beside(&tern, "mycelium.onward"),
+        was.onward == Onward::All && beside(&tern, "mycelium.onward"),
         "the take's word is read and stands: {was:?}"
     );
     assert!(

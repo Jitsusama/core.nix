@@ -924,7 +924,7 @@ mod tests {
                 kind: crate::take::Kind::Harness,
                 path: std::path::PathBuf::from("/nix/store/harness"),
                 passed: false,
-                onward: false,
+                onward: crate::take::Onward::No,
             },
             Frame::End {
                 ask: 6,

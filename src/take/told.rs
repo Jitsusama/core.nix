@@ -108,7 +108,7 @@ pub fn asked(asker: &Asker, machine: &str, take: &Take) -> String {
         plain(machine),
         take.kind,
         plain(&take.path.display().to_string()),
-        if take.onward { ", to go onward" } else { "" },
+        take.onward,
     )
 }
 

@@ -7,15 +7,16 @@
 //! that it reaches to take the same build ([`whom`], [`on`]), as any
 //! take is asked ([`super::asked`]).
 //!
-//! A build goes onward only where its take asked for that, with the
-//! word `onward` ([`Take::onward`]), which is kept beside the link
-//! across the restart the take ends in ([`super::pointed`]). So a node
-//! that proves a build ([`super::started::settle`]) is told of it only
-//! where its take said the word, and is told the take as it was said,
-//! so each room it asks is asked a take that goes onward too. Of any
-//! other it says in its log that the build stays and why ([`proved`]),
-//! and asks no room. A harness goes onward to no machine
-//! ([`no_harness_onward`]).
+//! A build goes onward only where its take asked for that and only
+//! to the rooms its word names ([`Take::onward`], [`super::word`]),
+//! which is kept beside the link across the restart the take ends in
+//! ([`super::pointed`]). So a node that proves a build
+//! ([`super::started::settle`]) is told of it only where its take
+//! named rooms, or said every room, and is told the take as it was
+//! said, so each room it asks is asked with the same rooms named. Of
+//! any other it says in its log that the build stays and why
+//! ([`proved`]), and asks no room. A harness goes onward to no
+//! machine ([`word::refused`]).
 //!
 //! Who passed a build on decides nothing where it is heard, but for a
 //! build of the very revision the room runs (below). The room
@@ -70,7 +71,7 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 
-use super::{Given, Kind, Take, told};
+use super::{Given, Kind, Onward, Take, told, word};
 use crate::declared::Declared;
 use crate::facts::Machine;
 use crate::wire::Reply;
@@ -176,27 +177,16 @@ const UNASKED: &str =
 pub fn proved(given: &Given, take: &Take, stray: Option<&str>) {
     let why = match (alone(&given.links), stray) {
         (Some(held), _) => held,
-        (None, _) if take.onward => return given.proved.tell(take.clone()),
+        (None, _) if take.onward.passes() => return given.proved.tell(take.clone()),
         (None, Some(stray)) => format!(
             "{stray}, so its take is read as asking for no passing; one that did ask was \
              heard by a node from before the word named its build, and each room is then \
              asked by name"
         ),
+        (None, None) if take.onward == Onward::Bare => word::BARE.to_owned(),
         (None, None) => UNASKED.to_owned(),
     };
     said!("{}", no_further(take, &why));
-}
-
-/// Why `take` is refused where it asks for a harness to go onward: a
-/// harness is proved by nothing a node can tell, so no room passes one
-/// on, and a take of the one machine isn't what was asked.
-#[must_use]
-pub fn no_harness_onward(take: &Take) -> Option<String> {
-    (take.onward && take.kind == Kind::Harness).then(|| {
-        "a harness goes onward to no machine: a room passes on only a build of mycelium, \
-         which its own health proves, so ask each machine to take this one"
-            .to_owned()
-    })
 }
 
 /// Why the mark beside the link in `links` holds a proved build to its
@@ -417,6 +407,7 @@ pub fn whom(
         .filter(beside)
         .filter(|room| {
             reached.contains(&room.name)
+                && take.onward.reaches(&room.name)
                 && (room.system.as_deref(), room.arch.as_str())
                     == (Some(here.built_for.0), here.built_for.1)
                 && !asked_already(room)

@@ -23,7 +23,8 @@ pub(super) fn restarted_on(name: &str) -> (Stood, PathBuf, PathBuf) {
     let before = tern.build("iii-mycelium", true);
     std::os::unix::fs::symlink(&before, tern.links().join(pointed::LINK)).expect("its link");
     let path = tern.build(name, true);
-    pointed::point(&tern.given.links, &path, None, (false, false)).expect("its link is pointed");
+    pointed::point(&tern.given.links, &path, None, (false, &Onward::No))
+        .expect("its link is pointed");
     tern.given.runs = path.join("bin/mycelium");
     (tern, before, path)
 }
@@ -236,7 +237,8 @@ async fn a_build_pointed_back_keeps_held_only_a_build_before_that_it_goes_back_t
     let older = tern.build("yyy-mycelium", true);
     std::os::unix::fs::symlink(&older, tern.links().join(pointed::BEFORE)).expect("held");
     let path = tern.build("zzz-mycelium", true);
-    pointed::point(&tern.given.links, &path, None, (false, false)).expect("its link is pointed");
+    pointed::point(&tern.given.links, &path, None, (false, &Onward::No))
+        .expect("its link is pointed");
     std::os::unix::fs::symlink(&path, tern.links().join(pointed::TAKEN)).expect("held");
     tern.given.runs = path.join("bin/mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
@@ -264,7 +266,8 @@ fn a_link_pointed_back_to_no_build_lets_its_trial_go_though_a_root_stays() {
     std::fs::create_dir_all(tern.links().join(pointed::BEFORE).join("kept"))
         .expect("a folder in the way");
     let path = tern.build("vvv-mycelium", true);
-    pointed::point(&tern.given.links, &path, None, (true, false)).expect("its link is pointed");
+    pointed::point(&tern.given.links, &path, None, (true, &Onward::No))
+        .expect("its link is pointed");
     pointed::count(&tern.given.links).expect("its start is counted");
     let was = pointed::read(&tern.given.links).expect("a take waits");
     assert_eq!(was.was, None, "its node ran no build of the store before");

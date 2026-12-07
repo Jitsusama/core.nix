@@ -460,11 +460,15 @@ pub enum Frame {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
         /// Whether whoever asked it asked for the build to go onward,
-        /// from the other end's machine to the rooms beside it once it
-        /// proves it there; written only where they did, so an end
-        /// older than the word reads the take it always read.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        onward: bool,
+        /// from the other end's machine to rooms beside it once it
+        /// proves it there, and to which ([`crate::take::Onward`]):
+        /// the rooms named as `to`, never with `onward` beside them,
+        /// so an end from before rooms were named drops them and reads
+        /// a take of the one machine; every room as `onward` with
+        /// `to_all`, which such an end reads as it always read
+        /// `onward`.
+        #[serde(flatten)]
+        onward: crate::take::Onward,
     },
     /// Carry a quest's sessions off the other end's machine, as the
     /// person asked on this one.
@@ -5157,7 +5161,7 @@ impl<S: Store> End<S> {
             let take = crate::take::Take {
                 kind,
                 path,
-                onward: *onward,
+                onward: onward.clone(),
             };
             said!("{}", handed((room, here), &take, Some(said)));
         }
@@ -12814,7 +12818,7 @@ mod tests {
                 kind: crate::take::Kind::Harness,
                 path: PathBuf::from("/nix/store/harness"),
                 passed: false,
-                onward: false,
+                onward: crate::take::Onward::No,
             },
             Frame::End {
                 ask: 4,
@@ -21009,7 +21013,7 @@ mod tests {
             let take = crate::take::Take {
                 kind,
                 path: "/nix/store/abc-build".into(),
-                onward: false,
+                onward: crate::take::Onward::No,
             };
             let between = ("kestrel".to_owned(), "tern".to_owned());
             starts::take(node.to_owned(), between, take, false)
@@ -21322,7 +21326,7 @@ mod tests {
             kind: crate::take::Kind::Mycelium,
             path: path.into(),
             passed: false,
-            onward: false,
+            onward: crate::take::Onward::No,
         }
     }
 
@@ -21415,7 +21419,7 @@ mod tests {
                 path: a_build().into(),
                 from: Some("tern".to_owned()),
                 passed: false,
-                onward: false,
+                onward: crate::take::Onward::No,
             }),
             "its node is asked to take it, on this machine, and told which machine asked"
         );
@@ -21506,7 +21510,7 @@ mod tests {
             Asked::Take(crate::take::Take {
                 kind: crate::take::Kind::Harness,
                 path: "/nix/store/abc-harness".into(),
-                onward: false,
+                onward: crate::take::Onward::No,
             })
         };
         assert_eq!(cannot_carry(&take(), &realm("kestrel").hello()), None);
@@ -36739,7 +36743,7 @@ mod tests {
             kind: crate::take::Kind::Harness,
             path: PathBuf::from("/nix/store/none"),
             passed: false,
-            onward: false,
+            onward: crate::take::Onward::No,
         });
         asks
     }
@@ -37009,7 +37013,7 @@ mod tests {
             kind,
             path: a_build().into(),
             passed: true,
-            onward: false,
+            onward: crate::take::Onward::No,
         };
         a_room_asked_to_take(membership, shaped, declaring, take).await
     }
@@ -37052,7 +37056,7 @@ mod tests {
             path: a_build().into(),
             from: Some("tern".to_owned()),
             passed: true,
-            onward: false,
+            onward: crate::take::Onward::No,
         });
         let tern = ("tern", Mycelium);
 
@@ -37199,6 +37203,51 @@ mod tests {
             let frame = serde_json::to_value(said(2, true, onward)).expect("a take writes");
             let word = frame["Take"].get("onward").and_then(Value::as_bool);
             assert_eq!(word, written, "{onward:?}");
+        }
+    }
+
+    // KP0L6A a64e853f, 7 December 2026: a take names the rooms its
+    // build may go onward to. The frame carries them as the take said
+    // them and never the bare word beside them, which an end from
+    // before rooms were named would read as every room; and the end
+    // that hears them hands its node the rooms as they were said.
+    #[tokio::test]
+    async fn a_take_heard_to_name_its_rooms_is_handed_to_its_node_naming_them() {
+        let said = |word: Value| {
+            let mut take = json!({"ask": 1, "from": "tern", "kind": "mycelium",
+                "path": a_build()});
+            for (key, value) in word.as_object().expect("a word's fields") {
+                take[key.as_str()] = value.clone();
+            }
+            serde_json::from_value::<Frame>(json!({"Take": take})).expect("a take reads")
+        };
+        let rooms = json!(["osprey", "wren"]);
+        let words = [
+            (json!({"to": ["wren", "osprey"]}), json!({"to": rooms})),
+            (json!({"onward": true, "to": rooms}), json!({"to": rooms})),
+            (
+                json!({"onward": true, "to_all": true}),
+                json!({"onward": true, "to_all": true}),
+            ),
+        ];
+        for (word, crosses) in words {
+            let frame = serde_json::to_value(said(word.clone())).expect("a take writes");
+            let mut written = json!({"ask": 1, "from": "tern", "kind": "mycelium",
+                "path": a_build()});
+            let mut handed = json!({"machine": "kestrel", "kind": "mycelium",
+                "path": a_build(), "from": "tern"});
+            for (key, value) in crosses.as_object().expect("a word's fields") {
+                written[key.as_str()] = value.clone();
+                handed[key.as_str()] = value.clone();
+            }
+            assert_eq!(frame, json!({"Take": written}), "as it is written: {word}");
+            let keyed = Proven {
+                by: realm("kestrel"),
+                far: "tern".to_owned(),
+            };
+            let (_, taken) = a_take_as_handed_on(keyed, said(word.clone())).await;
+            let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
+            assert_eq!(told, json!({"Take": handed}), "as it is handed on: {word}");
         }
     }
 
@@ -40316,7 +40365,7 @@ mod tests {
         let take = || crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: a_build().into(),
-            onward: false,
+            onward: crate::take::Onward::No,
         };
         let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
         // The word as the frame writes it, which is what crosses.
@@ -41134,7 +41183,7 @@ mod tests {
             kind: crate::take::Kind::Harness,
             path: PathBuf::from("/nix/store/none"),
             passed: false,
-            onward: false,
+            onward: crate::take::Onward::No,
         });
         says(&mut far_writing, &frames).await;
         let last = |frame: &Frame| matches!(frame, Frame::Started { ask: 7, .. });

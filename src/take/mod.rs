@@ -81,9 +81,11 @@ pub mod started;
 #[cfg(test)]
 mod tests;
 pub mod told;
+pub mod word;
 
 pub use floored::{AHEAD, revision_run_by};
 pub use kept::{keep, last};
+pub use word::Onward;
 
 /// How a take that restarts its node is answered: the node goes on to
 /// start on the build, and its `taken` fact says how that ended.
@@ -184,12 +186,11 @@ pub struct Take {
     pub kind: Kind,
     /// Its store path.
     pub path: PathBuf,
-    /// Whether whoever asked it asked for the build to go onward: once
-    /// the machine that takes it proves it, its node asks the rooms
-    /// beside it to take it too ([`passed`]). A take that doesn't say
-    /// so is of the one machine.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub onward: bool,
+    /// Whether whoever asked it asked for the build to go onward, and
+    /// to which rooms: once the machine that takes it proves it, its
+    /// node asks those of them beside it to take it too ([`passed`]).
+    #[serde(flatten)]
+    pub onward: Onward,
 }
 
 /// How a take ended, as a machine's `taken` fact says it.
@@ -569,7 +570,7 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
         .as_millisecond()
         .saturating_sub(silent);
     let linked = (given.linked)(since);
-    let marks = (linked, take.onward);
+    let marks = (linked, &take.onward);
     pointed::point(&given.links, &take.path, ran.as_deref(), marks).map_err(|error| {
         // Nothing was taken, so nix holds what it held before.
         were.put_back(&given.links);
@@ -580,6 +581,7 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
     })?;
     let stays = passed.then(|| passed::stays(&given.links)).flatten();
     said!("{}", told::restarts(take, stays));
+    take.onward.said_as_taken(&take.path);
     // Timed before the restart is asked, so whatever the build says once
     // it is back is timed no earlier, and whoever asked reads it as new.
     let restarting = Taken::now(take, RESTARTING, None).value();

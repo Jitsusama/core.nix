@@ -13,6 +13,7 @@ use crate::declared::Declared;
 use crate::facts::{self, Machine};
 use crate::wire::{Reply, Response};
 
+mod bound;
 mod onward;
 mod turns;
 
@@ -151,9 +152,12 @@ fn a_workers() -> Declared {
     }
 }
 
-/// A build of mycelium, spelled as a store path is.
+/// A build of mycelium, spelled as a store path is, whose take said
+/// to go onward to every room.
 fn a_build() -> Take {
-    mycelium_at(&Path::new("/nix/store").join(entry("mycelium")))
+    let mut take = mycelium_at(&Path::new("/nix/store").join(entry("mycelium")));
+    take.onward = Onward::All;
+    take
 }
 
 /// The lines this thread's log said of a take passed on.

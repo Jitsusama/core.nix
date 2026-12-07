@@ -543,12 +543,17 @@ enum Action {
         kind: mycelium::take::Kind,
         /// The build's store path.
         path: PathBuf,
-        /// Has the build go onward: once the machine proves it, its
-        /// node asks the rooms beside it to take it too, and each that
-        /// does asks the rooms beside itself. Without this the take is
-        /// of the one machine.
-        #[arg(long)]
-        onward: bool,
+        /// Has the build go onward to these rooms and no others, as
+        /// `--onward wren,osprey`: once the machine proves it, its
+        /// node asks those of them beside it to take it too, and each
+        /// that does asks those beside itself. Said with no rooms it
+        /// is refused. Without this the take is of the one machine.
+        #[arg(long, value_name = "ROOMS", num_args = 0..=1, value_delimiter = ',')]
+        onward: Option<Vec<String>>,
+        /// Has the build go onward to every room in reach of each
+        /// room that takes it, whichever they are.
+        #[arg(long, conflicts_with = "onward")]
+        onward_to_all: bool,
     },
     /// Follows the builds signed for this machine.
     ///
@@ -2364,7 +2369,7 @@ impl mycelium::follow::Node for OwnNode<'_> {
             path: take.path.clone(),
             from: None,
             passed: false,
-            onward: take.onward,
+            onward: take.onward.clone(),
         };
         let within = mycelium::follow::TAKES_WITHIN;
         match Client::connect_within(self.0, within)?.ask(&request)? {
@@ -3763,6 +3768,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             kind,
             path,
             onward,
+            onward_to_all,
         } => {
             let take = Request::Take {
                 machine,
@@ -3770,7 +3776,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 path,
                 from: None,
                 passed: false,
-                onward,
+                onward: onward_said(onward, onward_to_all)?,
             };
             print_reply(&socket, &take)
         }
@@ -8440,6 +8446,25 @@ fn runtime() -> io::Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
+}
+
+/// The word a take says of going onward, as the command line asked
+/// it: to `rooms`, to every room where `to_all`, or not at all.
+///
+/// # Errors
+///
+/// When `--onward` was said with no rooms: the bare word, which names
+/// none and would have gone to every room.
+fn onward_said(rooms: Option<Vec<String>>, to_all: bool) -> io::Result<mycelium::take::Onward> {
+    use mycelium::take::Onward;
+    let Some(rooms) = rooms else {
+        return Ok(if to_all { Onward::All } else { Onward::No });
+    };
+    let rooms: BTreeSet<String> = rooms.into_iter().filter(|room| !room.is_empty()).collect();
+    if rooms.is_empty() {
+        return Err(asked_wrongly_by(mycelium::take::word::UNNAMED));
+    }
+    Ok(Onward::To(rooms))
 }
 
 fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {

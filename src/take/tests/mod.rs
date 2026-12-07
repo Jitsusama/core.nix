@@ -235,7 +235,7 @@ fn mycelium_at(path: &Path) -> Take {
     Take {
         kind: Kind::Mycelium,
         path: path.to_owned(),
-        onward: false,
+        onward: Onward::No,
     }
 }
 
@@ -380,7 +380,7 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
             path,
             started: false,
             linked: false,
-            onward: false,
+            onward: Onward::No,
             stray: None,
         }),
         "what it named before is recorded beside it"
@@ -775,7 +775,7 @@ fn how_a_take_ended_is_kept_whole_and_read_as_the_fact() {
     let take = Take {
         kind: Kind::Harness,
         path: "/nix/store/ppp-harness".into(),
-        onward: false,
+        onward: Onward::No,
     };
     let taken = Taken::now(&take, TOOK, None);
     keep(&kept, &taken);
