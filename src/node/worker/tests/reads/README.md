@@ -25,4 +25,8 @@ that reads its own machine alone is told nothing of either.
 a module of `../reads.rs` that shares `stood.rs`'s helpers: why a
 room answered nothing reaches it plain and cut at its bound, which
 counts characters, and one that begins as this socket's own words
-once plain is said under the room's name.
+once plain is said under the room's name. A machine no link reaches
+is refused as plainly, and
+the node's log says an ask of a take by the line that names its
+room, one refused for the four in hand by its hold and room, and one
+of a machine no link reaches by its hold alone.

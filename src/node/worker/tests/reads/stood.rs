@@ -19,13 +19,13 @@ use crate::wire::{Answer, NO_SUCH_ASK, Request};
 /// What `room` answers this process `ask`, a connection's first line,
 /// once it does: asked on a thread of its own, as a seat's command
 /// waits on its answer.
-fn asked(room: &Shared<Memory>, ask: Value) -> JoinHandle<Value> {
+pub(super) fn asked(room: &Shared<Memory>, ask: Value) -> JoinHandle<Value> {
     let mut seat = client_of(room);
     tokio::task::spawn_blocking(move || seat.ask(&ask))
 }
 
 /// Why `room` refuses this process `ask`, a connection's first line.
-async fn refused(room: &Shared<Memory>, ask: &Value) -> String {
+pub(super) async fn refused(room: &Shared<Memory>, ask: &Value) -> String {
     let answer = asked(room, ask.clone()).await.expect("the seat's run");
     answer["Err"]
         .as_str()
@@ -93,13 +93,13 @@ async fn the_worker_socket_moves_no_build_and_lays_no_mark() {
 /// carries how a take went, over a link held to its name. Each test
 /// asks of a room named for itself alone: the turns asks of a room
 /// take are the process's, which every test here shares.
-fn beside(machine: &str) -> Value {
+pub(super) fn beside(machine: &str) -> Value {
     json!({"Carry": {"machine": machine, "reopens": true, "stood": true, "held": true}})
 }
 
 /// What `answering` comes to, failing where the link on `lines` is
 /// handed anything before it does.
-async fn handed_nothing<T>(
+pub(super) async fn handed_nothing<T>(
     lines: &mut tokio::io::Lines<tokio::io::BufReader<OwnedReadHalf>>,
     answering: impl Future<Output = T>,
 ) -> T {
@@ -243,7 +243,7 @@ async fn a_hold_that_reads_its_own_machine_alone_is_told_nothing_of_how_a_take_w
 }
 
 /// How `machine`'s take went, as it says it of itself over its link.
-fn went(machine: &str) -> Value {
+pub(super) fn went(machine: &str) -> Value {
     json!({"Ok": {"Stood": {"machine": machine, "at": "2026-12-07T06:20:00Z",
         "path": "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium",
         "commit": "2".repeat(40), "revision": 1_796_609_999_u64,
@@ -525,7 +525,7 @@ async fn a_refusal_a_room_chose_is_never_read_as_this_sockets_own() {
 const SOON: Duration = Duration::from_secs(20);
 
 /// What `doing` comes to, failing where it isn't done [`SOON`].
-async fn soon<T>(doing: impl Future<Output = T>) -> T {
+pub(super) async fn soon<T>(doing: impl Future<Output = T>) -> T {
     tokio::time::timeout(SOON, doing)
         .await
         .expect("it is done at once, waiting on no ask of another room")
