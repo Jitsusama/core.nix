@@ -1,6 +1,8 @@
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 
+use agents::floor::{Lift, Whose};
+
 use super::*;
 
 /// A making the floor holds is owed within the floor, so the loop wakes
@@ -12,9 +14,9 @@ fn the_loop_wakes_for_a_making_the_floor_holds() {
     let (still, inputs) = (Still::default(), Inputs::default());
     let mut floor = Floor::default();
     let idle = wait((&still, &floor), &inputs, start);
-    floor.makes(true, false, start);
+    floor.makes(true, Lift::None, start);
     floor.made(start);
-    let held = floor.makes(true, false, start + Duration::from_millis(100));
+    let held = floor.makes(true, Lift::None, start + Duration::from_millis(100));
     let owed = wait(
         (&still, &floor),
         &inputs,
@@ -61,13 +63,48 @@ fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
     asked(&shut);
     let begun = heard.try_recv().is_err();
     asked(&open);
-    let opened = heard.try_recv().map(|said| !said.of_the_fleet());
+    let opened = heard.try_recv().map(|said| said.whose() == Whose::His);
     assert_eq!(
         (begun, opened.ok(), heard.try_recv().is_err()),
         (true, Some(true), true),
         "nothing heard as the shut launcher's watch began, then the opening, his, once"
     );
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// What a line told, a want answered or a row's act changes comes back
+/// through the node's watches, the fleet's own road, so the loop is told
+/// Joel asked: held to the floor, what he did would show a second late.
+#[test]
+fn a_line_told_an_answer_and_a_rows_act_are_each_heard_as_joels_ask() {
+    let (told, heard) = mpsc::channel();
+    let own = own(
+        told,
+        None,
+        Routes::default(),
+        (Landings::default(), Wants::default()),
+        std::env::temp_dir().join("agents-asked-feedback"),
+    );
+    let asks = [
+        json!({"ask": "tell"}),
+        json!({"ask": "answer", "address": "ABCDEF"}),
+        json!({"ask": "talk", "address": "ABCDEF", "text": "go on"}),
+        json!({"ask": "health"}),
+    ];
+    let heard_as: Vec<Option<Whose>> = asks
+        .iter()
+        .map(|ask| {
+            let _ = own(ask);
+            let said: Vec<Heard> = heard.try_iter().collect();
+            matches!(said[..], [Heard::Asked]).then(|| said[0].whose())
+        })
+        .collect();
+    assert_eq!(
+        heard_as,
+        [Some(Whose::His), Some(Whose::His), Some(Whose::His), None],
+        "a tell, an answer and a talk each heard once as his ask, though the node took \
+         none of them, and an ask that isn't one of those unheard"
+    );
 }
 
 /// The daemon's own socket, served as `serve` serves it, refuses a

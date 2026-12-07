@@ -24,6 +24,7 @@ use crate::arrangement::{self, Arrangement, Still};
 use crate::carried::{Carried, Said};
 use crate::clock;
 use crate::file::{self, Files};
+use crate::floor::{Floor, Lift, Whose};
 use crate::inboxes::{self, Inboxes};
 use crate::inputs::Inputs;
 use crate::kept_places::KeptPlaces;
@@ -155,24 +156,41 @@ impl Heard {
         )
     }
 
-    /// Whether the fleet says it of itself, through the node's watches,
-    /// with nothing Joel did behind it that this daemon can see: those are
-    /// made at most once in the floor (floor.rs). Everything else is his,
-    /// or is as rare as his: the windows, his to-dos, a file, an inbox,
-    /// and each ask of the daemon's own.
-    pub fn of_the_fleet(&self) -> bool {
-        matches!(
-            self,
+    /// Whose doing it is, for the floor between makings (floor.rs). The
+    /// fleet says the node's watches of itself, with nothing Joel did
+    /// behind them that this daemon can see. An ask of the daemon's own is
+    /// his. The rest may be either's: the windows and his to-dos, a file,
+    /// an inbox, and how the starts stand, which the node is asked each
+    /// few seconds and once more as he lets them start. Each kind is
+    /// named, so one added is weighed here before it builds.
+    pub const fn whose(&self) -> Whose {
+        match self {
             Self::Sessions(_)
-                | Self::Jobs(_)
-                | Self::Landings(_)
-                | Self::Quests(_)
-                | Self::Talks(_)
-                | Self::Teams(_)
-                | Self::Networks(_)
-                | Self::Carries(_)
-                | Self::Starts(_)
-        )
+            | Self::Jobs(_)
+            | Self::Landings(_)
+            | Self::Quests(_)
+            | Self::Talks(_)
+            | Self::Teams(_)
+            | Self::Networks(_)
+            | Self::Carries(_) => Whose::Fleets,
+            Self::ToDos(_)
+            | Self::Windows(_)
+            | Self::Workspaces(_)
+            | Self::Screens(_)
+            | Self::Files(_)
+            | Self::Inboxes(_)
+            | Self::Starts(_) => Whose::Eithers,
+            Self::Sharing(_)
+            | Self::PutOff
+            | Self::Forget(_)
+            | Self::Read(..)
+            | Self::Opened(..)
+            | Self::KeepPlaces(_)
+            | Self::FedBack(_)
+            | Self::PutOffWant(..)
+            | Self::StartsMoved
+            | Self::Asked => Whose::His,
+        }
     }
 }
 
@@ -275,22 +293,43 @@ impl Inputs {
         moved
     }
 
+    /// Takes what was `said` at `at` into the inputs as `heard_all` does,
+    /// saying whether the rows are made now, and if so whether ahead of
+    /// the floor (floor.rs): what the fleet says of itself is made at
+    /// most once a second, what Joel asks and all that's heard just after
+    /// at once, and a window, a file or an inbox that moved at once too.
+    /// The loop's own weighing, here so that it's run as the loop runs it.
+    pub fn weighed(
+        &mut self,
+        said: Vec<Heard>,
+        (still, floor): (&mut Still, &mut Floor),
+        paths: &Paths,
+        at: (Instant, i64),
+    ) -> Option<bool> {
+        let (moved, lift) = self.heard_all(said, still, paths, at);
+        let ahead = lift != Lift::None || floor.lifted(at.0);
+        floor.makes(moved, lift, at.0).then_some(ahead)
+    }
+
     /// Takes everything said at `at` (now, and the wall's milliseconds)
-    /// into the inputs, saying whether the rows are to be made again.
+    /// into the inputs, saying whether the rows are to be made again, and
+    /// the most any of it lifts of the floor between makings (floor.rs).
     pub fn heard_all(
         &mut self,
         said: Vec<Heard>,
         still: &mut Still,
         paths: &Paths,
         at: (Instant, i64),
-    ) -> bool {
+    ) -> (bool, Lift) {
         let (now, ms) = at;
         // A wait that ended moves nothing by itself: what came due by then
         // is weighed below.
         let mut moved = false;
+        let mut lift = Lift::None;
         for one in said {
-            let places = one.moves_places();
+            let (places, whose) = (one.moves_places(), one.whose());
             let heard = self.hear(one, paths);
+            lift = lift.max(whose.lifts(heard));
             // Only windows that moved are waited on to be still, or every
             // session said again would make the rows once they were.
             if places && heard {
@@ -306,7 +345,7 @@ impl Inputs {
             self.made_on = clock::date_of(ms);
             self.made_at = ms;
         }
-        moved
+        (moved, lift)
     }
 
     /// Takes what a source said into the part of the inputs it changes,
@@ -373,7 +412,13 @@ impl Inputs {
             // The inboxes are listed whole at each talk landing or taken
             // in any of them, most of which change nothing still waiting.
             Heard::Inboxes(waiting) => return took(&mut self.unsent, waiting),
-            Heard::Starts(stood) => self.stood = Some(stood),
+            // Asked of the node each few seconds, they mostly stand as
+            // they did.
+            Heard::Starts(stood) => {
+                let moved = self.stood.as_ref() != Some(&stood);
+                self.stood = Some(stood);
+                return moved;
+            }
             Heard::PutOffWant(known, now) => {
                 self.put_off.put(&known, now);
                 let path = paths.kept.with_file_name(wants::PUT_OFF_FILE);
@@ -616,23 +661,29 @@ mod tests {
             )
         };
         assert!(
-            inputs.heard_all(vec![session(first, 1)], &mut still, &paths, (now, ms)),
+            inputs
+                .heard_all(vec![session(first, 1)], &mut still, &paths, (now, ms))
+                .0,
             "a session first heard"
         );
         assert_eq!(inputs.made_on, clock::date_of(ms), "made on the day heard");
         let mut still = Still::default();
         assert!(
-            !inputs.heard_all(vec![session(again, 2)], &mut still, &paths, (now, ms)),
+            !inputs
+                .heard_all(vec![session(again, 2)], &mut still, &paths, (now, ms))
+                .0,
             "said again"
         );
         assert_eq!(still.wait(now), None, "nor waited on to be still");
         assert!(
-            inputs.heard_all(
-                vec![session(again, 3)],
-                &mut still,
-                &paths,
-                (now, ms + 24 * 60 * 60 * 1000)
-            ),
+            inputs
+                .heard_all(
+                    vec![session(again, 3)],
+                    &mut still,
+                    &paths,
+                    (now, ms + 24 * 60 * 60 * 1000)
+                )
+                .0,
             "said again a day on, the drawers' day moved"
         );
     }
@@ -648,16 +699,22 @@ mod tests {
         let ms = 1_794_312_000_000;
         (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
         assert!(
-            !inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 1_000)),
+            !inputs
+                .heard_all(Vec::new(), &mut still, &paths, (now, ms + 1_000))
+                .0,
             "a wait ended with nothing due"
         );
         assert!(
-            inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 60_000)),
+            inputs
+                .heard_all(Vec::new(), &mut still, &paths, (now, ms + 60_000))
+                .0,
             "a wait ended a minute on"
         );
         assert_eq!(inputs.made_at, ms + 60_000, "made then");
         assert!(
-            !inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 61_000)),
+            !inputs
+                .heard_all(Vec::new(), &mut still, &paths, (now, ms + 61_000))
+                .0,
             "and not again within the minute"
         );
     }
@@ -831,10 +888,86 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
-    // The floor between makings holds only what the fleet says of itself
-    // (floor.rs): held for anything of Joel's, what he does would show late.
+    // The loop's own weighing of each batch it hears, run as it runs it.
+    // An orchestrator's steer landing in a worker's inbox, the listing as
+    // it was, lifted the floor for three seconds as his, and with one
+    // every few seconds the fleet's steps were all made at once again.
     #[test]
-    fn only_what_the_nodes_watches_say_is_the_fleets() {
+    fn a_batch_is_made_at_once_for_joel_and_held_to_the_floor_for_the_fleet() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-weighed"));
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let start = Instant::now();
+        let ms = 1_794_312_000_000;
+        // Made a moment ago, so no time comes due.
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        let at = |after: u64| (start + Duration::from_millis(after), ms);
+        // A session's step, each standing other than its last.
+        let step = |standing: &str| {
+            Heard::Sessions(json!({"changed": [{"key": "session:a", "standing": standing}]}))
+        };
+        let window = Heard::Windows(json!({"changed": [{"key": "window:1", "title": "a"}]}));
+        let listed = Heard::Inboxes(HashMap::new());
+        let first = inputs.weighed(
+            vec![step("running")],
+            (&mut still, &mut floor),
+            &paths,
+            at(0),
+        );
+        floor.made(at(90).0);
+        let held = inputs.weighed(
+            vec![step("waiting")],
+            (&mut still, &mut floor),
+            &paths,
+            at(200),
+        );
+        let beside = vec![listed, step("running")];
+        let as_it_was = inputs.weighed(beside, (&mut still, &mut floor), &paths, at(300));
+        let beside = vec![step("waiting"), window];
+        let moved = inputs.weighed(beside, (&mut still, &mut floor), &paths, at(400));
+        floor.made(at(490).0);
+        let after = inputs.weighed(
+            vec![step("running")],
+            (&mut still, &mut floor),
+            &paths,
+            at(600),
+        );
+        let asked = inputs.weighed(
+            vec![Heard::Asked],
+            (&mut still, &mut floor),
+            &paths,
+            at(700),
+        );
+        floor.made(at(790).0);
+        let his = inputs.weighed(
+            vec![step("waiting")],
+            (&mut still, &mut floor),
+            &paths,
+            at(900),
+        );
+        assert_eq!(
+            (first, held, as_it_was, moved, after, asked, his),
+            (
+                Some(false),
+                None,
+                None,
+                Some(true),
+                None,
+                Some(true),
+                Some(true)
+            ),
+            "the first step made, not ahead; the next held; one beside an inbox listed as it \
+             was held too; one beside a window that moved made ahead; the step after it \
+             held; his ask making what's owed ahead; and the step after his ask ahead"
+        );
+    }
+
+    // The floor between makings holds what the fleet says of itself
+    // (floor.rs): held for an ask of Joel's, what he does would show late,
+    // and lifted for each window, file or inbox heard, the fleet's as
+    // often as his, it would seldom be down.
+    #[test]
+    fn each_thing_heard_is_the_fleets_joels_or_eithers() {
         let said = json!({});
         let fleets = [
             Heard::Sessions(said.clone()),
@@ -846,35 +979,57 @@ mod tests {
             Heard::Networks(said.clone()),
             Heard::Carries(said.clone()),
         ];
-        let his = [
+        let eithers = [
             Heard::Windows(said.clone()),
             Heard::Workspaces(said.clone()),
             Heard::Screens(said.clone()),
             Heard::ToDos(said.clone()),
             Heard::Files(Vec::new()),
             Heard::Inboxes(HashMap::new()),
+            Heard::Starts(Stood::default()),
+        ];
+        let his = [
             Heard::Sharing(true),
             Heard::PutOff,
             Heard::Forget(String::new()),
             Heard::Read(Vec::new(), 0),
             Heard::Opened(String::new(), 0),
+            Heard::KeepPlaces(KeptPlaces::default()),
             Heard::FedBack(said),
             Heard::PutOffWant(String::new(), 0),
             Heard::StartsMoved,
             Heard::Asked,
         ];
+        let all = |these: &[Heard], whose| these.iter().all(|one| one.whose() == whose);
         assert_eq!(
             (
-                fleets.iter().filter(|one| one.of_the_fleet()).count(),
-                his.iter().filter(|one| one.of_the_fleet()).count()
+                all(&fleets, Whose::Fleets),
+                all(&eithers, Whose::Eithers),
+                all(&his, Whose::His),
+                fleets.len() + eithers.len() + his.len()
             ),
-            (fleets.len(), 0),
-            "each of the node's watches, and none of what Joel or his desktop says"
+            (true, true, true, 25),
+            "each of the node's watches the fleet's, the desktop's, a file, an inbox and how \
+             the starts stand either's, each ask of the daemon's own his, every kind heard \
+             among them"
         );
         let paths = paths_in(&std::env::temp_dir().join("agents-asked"));
-        assert!(
-            !Inputs::default().hear(Heard::Asked, &paths),
-            "that he asked moves nothing by itself"
+        let mut inputs = Inputs::default();
+        let stopped = || {
+            Heard::Starts(Stood {
+                stopped: true,
+                newest: Vec::new(),
+            })
+        };
+        assert_eq!(
+            (
+                inputs.hear(Heard::Asked, &paths),
+                inputs.hear(stopped(), &paths),
+                inputs.hear(stopped(), &paths)
+            ),
+            (false, true, false),
+            "that he asked moves nothing by itself, the starts stopped do, and said again \
+             as they stand they don't"
         );
     }
 

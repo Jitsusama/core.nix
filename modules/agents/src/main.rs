@@ -660,12 +660,11 @@ fn serve(args: Args) -> Result<(), Failure> {
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
         let began = Instant::now();
         // What the fleet says of itself is made at most once a second;
-        // what Joel does, and all that's heard just after, at once.
-        let his = said.iter().any(|one| !one.of_the_fleet());
-        let moved = inputs.heard_all(said, &mut still, &paths, (began, ms));
-        if !floor.makes(moved, his, began) {
+        // what Joel asks, and all that's heard just after, at once.
+        let heard = (&mut still, &mut floor);
+        let Some(ahead) = inputs.weighed(said, heard, &paths, (began, ms)) else {
             continue;
-        }
+        };
         let moved = served.take(inputs.made());
         let any_moved = !moved.is_empty();
         // The landings are read again only once they were made again, and
@@ -692,7 +691,7 @@ fn serve(args: Args) -> Result<(), Failure> {
             served.but_landed(),
         );
         floor.made(Instant::now());
-        makings.made(began.elapsed(), any_moved);
+        makings.made(began.elapsed(), any_moved, ahead);
         if let Some(line) = makings.said(Instant::now()) {
             eprintln!("{line}");
         }

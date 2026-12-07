@@ -280,7 +280,8 @@ impl Shared {
     /// then on, as the shut launcher's is when it opens; only the first a
     /// daemon gives is kept. A watch begun unpaced is answered whole, and
     /// one kept on at another pace still isn't looked at, so neither is
-    /// told.
+    /// told. It's told with the records locked, as `on_watches`' is, so
+    /// it does no more than wake the daemon's own loop.
     pub fn on_unpaced(&self, heed: Heed) {
         let _ = self.unpaced.set(heed);
     }
