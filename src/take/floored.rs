@@ -87,6 +87,15 @@ pub fn named_by(profile: &Path, path: &Path) -> Result<Option<PathBuf>, String> 
     }
 }
 
+/// The revision the build `given`'s node runs says of itself, which a
+/// take holds a build against, so the node can say which build it is:
+/// none where the program the node is lies in no build of its store,
+/// as one a person built by hand, or its build says none.
+#[must_use]
+pub fn revision_run_by(given: &super::Given) -> Option<u64> {
+    super::build_of(&given.store, &given.runs).and_then(|build| MYCELIUM.said_by(&build))
+}
+
 /// This machine's clock, in the whole seconds a revision counts.
 pub fn now() -> u64 {
     u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or(0)

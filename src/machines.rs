@@ -12,6 +12,14 @@
 //! with no session between them count for nothing there, and a line
 //! that counts none is no proof of a hub and its spokes.
 //!
+//! Where a machine's node says which build of mycelium it runs, by
+//! the time that build was committed ([`crate::facts::Machine::revision`]),
+//! its own lines say when, and under the rows one line says how many
+//! of the machines in reach run the newest build any of them says, and
+//! names those on an older one: which machines a change has reached,
+//! without asking each. It tells builds apart by their commits' times
+//! and names no commit, since a build holds none.
+//!
 //! Long because its tests sit beside it, drawing the tables at each width
 //! they keep to, until they move to a file of their own.
 
@@ -64,6 +72,15 @@ const LINKS: &str = "links";
 /// terminal too narrow for a whole row still shows it.
 const LINKS_AT: usize = 2;
 
+/// How many machines on an older build the builds' line names, the
+/// oldest first, before it counts the rest.
+const OLDER_NAMED: usize = 4;
+
+/// How far past this machine's clock a build may say it was committed
+/// and be read as said, in seconds: as far as a take lets one in
+/// ([`crate::take`]), so no build a node could have taken is doubted.
+const AHEAD: i64 = 24 * 60 * 60;
+
 /// What each builder's row says, column by column.
 const BUILDER_COLUMNS: [&str; 4] = ["builder", "state", "jobs", "systems"];
 
@@ -91,9 +108,12 @@ pub fn table(machines: &[Machine], builders: &[Builder], look: &Look) -> String 
             }
         }
         out.push_str(&columns(&headings, &rows, look));
-        if let Some(net) = net(machines) {
+        let under = [net(machines), builds(machines, look)];
+        if under.iter().any(Option::is_some) {
             out.push('\n');
-            out.push_str(&wrapped(&net, "", HANGING, look.width));
+        }
+        for line in under.iter().flatten() {
+            out.push_str(&wrapped(line, "", HANGING, look.width));
         }
         let worth: Vec<String> = machines
             .iter()
@@ -153,6 +173,7 @@ pub fn one(machine: &Machine, look: &Look) -> String {
         ("reaches", reaches.join(", ")),
         ("links", linked(machine).join(", ")),
         ("updated", updated(machine, look)),
+        ("build", build(machine, look)),
         ("taken", taken(machine, look)),
         (
             "measured",
@@ -363,6 +384,112 @@ fn net(machines: &[Machine]) -> Option<String> {
         "Rooms in reach that link another room themselves: {linking} of {}.",
         rooms.len()
     ))
+}
+
+/// When a build that says `revision` was committed, as `look` says a
+/// time, or the revision itself where it is no time `look` can say.
+fn committed(revision: u64, look: &Look) -> String {
+    i64::try_from(revision)
+        .ok()
+        .and_then(|second| jiff::Timestamp::from_second(second).ok())
+        .and_then(|at| look.when(&at.to_string()))
+        .unwrap_or_else(|| revision.to_string())
+}
+
+/// The revision of the build `machine`'s node says it runs, if it says
+/// one: 0, which a build from a tree with no commit says, is none.
+fn revision(machine: &Machine) -> Option<u64> {
+    machine.revision.filter(|&revision| revision > 0)
+}
+
+/// When the build `machine`'s node runs was committed, where its node
+/// says.
+fn build(machine: &Machine, look: &Look) -> String {
+    revision(machine)
+        .map(|revision| format!("committed {}", committed(revision, look)))
+        .unwrap_or_default()
+}
+
+/// How many of `machines` in reach run the newest build any of them
+/// says, of how many, as one line, with when that build was
+/// committed: then up to [`OLDER_NAMED`] of those on an older build,
+/// the oldest first and each with when its own was committed, the rest
+/// counted; then how many say no build, as a node too old to say or
+/// one a person built by hand; then how many say one committed more
+/// than a day after `look`'s now, which no take lets in, so such a
+/// machine is neither the newest nor behind it.
+///
+/// Builds are told apart by their commits' times alone, so two commits
+/// of one second read as one build, and a build of a branch committed
+/// after main's newest reads as newer than it. A machine is believed
+/// in what it says of itself, up to that day.
+///
+/// Nothing where fewer than two machines are in reach, or none of
+/// them says a build that can be the newest.
+fn builds(machines: &[Machine], look: &Look) -> Option<String> {
+    use std::fmt::Write as _;
+
+    let reached: Vec<&Machine> = machines
+        .iter()
+        .filter(|each| each.state == Readiness::Ready)
+        .collect();
+    if reached.len() < 2 {
+        return None;
+    }
+    let latest = look.now.timestamp().as_second().saturating_add(AHEAD);
+    let ahead = |revision: u64| i64::try_from(revision).map_or(true, |second| second > latest);
+    let said: Vec<(&str, u64)> = reached
+        .iter()
+        .filter_map(|each| Some((each.name.as_str(), revision(each)?)))
+        .collect();
+    let newest = said
+        .iter()
+        .map(|&(_, revision)| revision)
+        .filter(|&revision| !ahead(revision))
+        .max()?;
+    let mut older: Vec<&(&str, u64)> = said
+        .iter()
+        .filter(|(_, revision)| *revision < newest)
+        .collect();
+    // Stable, so of two as old the one whose row is first is first.
+    older.sort_by_key(|(_, revision)| *revision);
+    let on_newest = said
+        .iter()
+        .filter(|(_, revision)| *revision == newest)
+        .count();
+    let mut line = format!(
+        "Machines in reach that run the newest build said, committed {}: {on_newest} of {}.",
+        committed(newest, look),
+        reached.len()
+    );
+    if !older.is_empty() {
+        let named: Vec<String> = older
+            .iter()
+            .take(OLDER_NAMED)
+            .map(|(name, revision)| format!("{name} ({})", committed(*revision, look)))
+            .collect();
+        let _ = write!(line, " Older: {}", named.join(", "));
+        match older.len().saturating_sub(OLDER_NAMED) {
+            0 => line.push('.'),
+            more => {
+                let _ = write!(line, " and {more} more.");
+            }
+        }
+    }
+    let says = |count: usize| if count == 1 { "says" } else { "say" };
+    let unsaid = reached.len() - said.len();
+    if unsaid > 0 {
+        let _ = write!(line, " {unsaid} {} none.", says(unsaid));
+    }
+    let past = said.iter().filter(|(_, revision)| ahead(*revision)).count();
+    if past > 0 {
+        let _ = write!(
+            line,
+            " {past} {} one from more than a day after now.",
+            says(past)
+        );
+    }
+    Some(unmarked(&line))
 }
 
 /// `machine`'s name as its row says it: marked where it is a worker, so

@@ -293,6 +293,17 @@ pub struct Machine {
     /// where it has taken none, or its node is too old to say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken: Option<serde_json::Value>,
+    /// The revision of the build of mycelium its node runs, as that
+    /// build says it of itself ([`crate::take::revision_run_by`]): the
+    /// time of the commit it was made from, in whole seconds. It says
+    /// which commit's time and no commit: two builds of one commit say
+    /// the same, on any system. Unknown where its node runs no build
+    /// of its store or one that says none, or is too old to say.
+    /// Measuring leaves it unknown: only a node knows which build it
+    /// is, and a link's end that measures in its place may be another
+    /// program.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
     /// How it stands, as its own health daemon says ([`own_health`]):
     /// unknown where its node asks none, none answers, or the node is too
     /// old to say. Measuring leaves it unknown; the node and its links set
@@ -988,6 +999,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         links: Vec::new(),
         updated: update::last(&sources.updated),
         taken: crate::take::last(&sources.taken),
+        // Only a node says it, of the build it runs.
+        revision: None,
         health: None,
         kit: None,
         worker: false,

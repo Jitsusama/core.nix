@@ -7241,6 +7241,14 @@ when the update ended: the updater's own where it says one, else when it
 last wrote that file, to the second. Its `taken` is how the last signed
 build it took ended, as its node keeps it in `taken.json` in its state
 folder, and absent where it has taken none (`"Take"`, in The Socket).
+Its `revision` is which build of mycelium its node runs, by what that
+build says of itself in `share/mycelium/revision`: the time of the
+commit it was built from, in whole seconds, which a take holds a build
+against. It names a commit's time and no commit. Only a node says it,
+of the program it is: a link's end that measures the machine in its
+node's place leaves it out, since that end may be another build. It is
+absent where the node runs no build of its store or one that says no
+revision, and from a node too old to say.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the

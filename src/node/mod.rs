@@ -8649,6 +8649,9 @@ impl<S: Store> Shared<S> {
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
         here.holds = Some(hold::running(&self.held));
+        // Which build this node is, by what that build says of itself,
+        // so a person's view of the machines shows which run which.
+        here.revision = crate::take::revision_run_by(&self.builds);
         // What it runs for the rooms beside it, so the machine the
         // person works on can say where a build a door turned away
         // went.
