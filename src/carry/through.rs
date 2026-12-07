@@ -3968,6 +3968,66 @@ mod tests {
     }
 
     #[test]
+    fn a_refusal_naming_another_session_since_the_carry_stops_it_though_stamped_behind() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let said_since = ("s-other", "2026-11-15T16:00:00.0002Z");
+        refusal_stamped(handover, "s-odd", said_since, Duration::from_millis(1));
+        let stopped = refusals(handover, began).expect_err("whose it is can't be told");
+        assert!(stopped.contains("names s-other"), "it says why: {stopped}");
+        let mut heard = None;
+        assert_eq!(
+            refused(handover, "s-odd", began, &Unreadable::default(), |error| {
+                heard = Some(error.to_owned());
+            })
+            .as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "and the carry stands refused, as one changed since leaves it"
+        );
+        assert_eq!(heard, Some(stopped), "the reader's error handed on");
+    }
+
+    #[test]
+    fn a_refusal_is_read_two_whole_seconds_behind_the_clock_and_no_further() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let read = |session: &str| {
+            refused(handover, session, began, &Unreadable::default(), |error| {
+                panic!("{session}'s refusal was read: {error}")
+            })
+        };
+        // A folder keeping whole seconds, or two, stamps so far behind.
+        let said_since = "2026-11-15T16:00:00.5Z";
+        refusal_stamped(
+            handover,
+            "s-two",
+            ("s-two", said_since),
+            Duration::from_secs(2),
+        );
+        refusal_stamped(
+            handover,
+            "s-three",
+            ("s-three", said_since),
+            Duration::from_secs(3),
+        );
+        assert_eq!(
+            refusals(handover, began).expect("read"),
+            [Refused {
+                session: "s-two".to_owned(),
+                why: "a lease".to_owned(),
+            }],
+            "one stamped two seconds behind is read, and one a second more is not"
+        );
+        assert_eq!(
+            (read("s-two"), read("s-three")),
+            (Some("a lease".to_owned()), None),
+            "as it is by whoever asks how the carry stands"
+        );
+    }
+
+    #[test]
     fn a_session_is_seen_refusing_or_leaving_only_since_the_carry() {
         let handover = tempfile::tempdir().expect("a handover");
         let handover = handover.path();
