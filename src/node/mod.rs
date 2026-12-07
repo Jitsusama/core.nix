@@ -20089,6 +20089,8 @@ mod tests {
     mod treeless;
     // And a machine no way in names any more.
     mod unnamed;
+    // And what the node takes under its own name.
+    mod vouched;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

@@ -93,3 +93,7 @@ module of its `tests` that shares its helpers:
   on, is listed no more once the node has run a minute, its record
   kept; each of the others stays listed, and so does every one while
   a line has reached nobody yet or a ways file can't be read.
+- `vouched.rs`: what the node takes under its own name. A line it
+  said this run, as it said it, and a finding that answers nothing,
+  which a link and a share write by paths of their own; anything else
+  kept under that name was laid by another hand and is never taken.

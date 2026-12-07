@@ -274,6 +274,39 @@ async fn a_review_no_cell_claims_by_a_desks_author_starts_its_live_cell_once() {
 }
 
 #[tokio::test]
+async fn the_node_takes_each_line_it_feeds_a_desk_as_its_own() {
+    let stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(
+        &[
+            ("jsama/tern", 12, Some("osprey-dev")),
+            ("jsama/tern", 13, Some("osprey-dev")),
+        ],
+        now,
+    );
+
+    stood.feeds(&table, now).await;
+
+    let lines = stood.lines();
+    assert!(
+        lines
+            .iter()
+            .any(|(from, _, intent, _)| from == "mycelium@skiff" && intent == "question"),
+        "the desk's turn is started by the node's own question: {lines:?}"
+    );
+    assert_eq!(lines.len(), 2, "and the other change rides: {lines:?}");
+    for id in stood.shared.store.message_ids(0) {
+        let kept = stood.shared.store.message(&id).expect("it is in the store");
+        let said = mesh::message(&kept).expect("a message in shape");
+        assert!(
+            stood.shared.takes(&said),
+            "the node didn't take a line it fed its desk: {kept}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_review_asked_elsewhere_is_a_desks_by_its_authors_address_alone() {
     let stood = desk_alone();
     feeding::reading(&stood.receptors, receptor::Source::Reviews, "work");
