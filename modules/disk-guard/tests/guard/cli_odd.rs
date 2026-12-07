@@ -161,18 +161,22 @@ fn a_folder_whose_name_isnt_utf8_is_kept_cleared_and_let_go_by_its_name() {
 }
 
 // What a refused clear says to try reads back in bash to the folder
-// kept, byte for byte, whatever its name holds, and holds no quote or
-// backslash of the name's: a quote written `\'` closes the word in a
-// shell with no `$'…'`, which then ran the rest of the name as
-// commands. And the kit draws it, which it wouldn't with two blanks
-// together, so a refused clear on such a folder said nothing to try.
-// A name that is UTF-8 is said the same way when it holds a backslash,
-// which fish reads as an escape inside the kit's quotes, or what the
-// kit won't draw; any other keeps the kit's quoting.
+// kept, byte for byte, whatever its name holds. Written as bytes, in
+// `$'…'`, it holds no quote or backslash of the name's: a quote
+// written `\'` closes the word in a shell with no `$'…'`, which then
+// ran the rest of the name as commands. And the kit draws it, which
+// it wouldn't with two blanks together, so a refused clear on such a
+// folder said nothing to try. A name that is UTF-8 is written as
+// bytes only when it holds what the kit won't draw, a backslash
+// beside it or not; any other keeps the kit's quoting, one with a
+// backslash too, which the kit writes outside its quotes so fish
+// reads it as bash does, a `!` beside it or not: in `$'…'` fish
+// read no folder kept. Only bash reads each back here; the kit's own
+// case runs its word through dash, zsh and fish.
 #[test]
 fn what_a_refused_clear_says_to_try_reads_back_to_the_folder_kept() {
     let machine = Machine::new();
-    let names: [&[u8]; 12] = [
+    let names: [&[u8]; 15] = [
         b"x';id;'\xe9",
         b"a\\b\\\xe9",
         b"wow!\xe9",
@@ -185,6 +189,9 @@ fn what_a_refused_clear_says_to_try_reads_back_to_the_folder_kept() {
         b"a\tb",
         "caf\u{e9}  x".as_bytes(),
         b"it's",
+        b"a\\b c",
+        b"a\\b\tc",
+        b"a\\!b",
     ];
     let (mut said, mut drawn, mut read) = (Vec::new(), Vec::new(), Vec::new());
     for name in names {
@@ -223,11 +230,14 @@ fn what_a_refused_clear_says_to_try_reads_back_to_the_folder_kept() {
                 r"a\x09b\x0a\x7f\xe9",
                 r"caf\xe9abc09",
                 r"a \x20\x20b\xe9 c ",
-                r"a\x5c\x27;id;#",
+                r"a'\\''\'';id;#",
                 r"two \x20blanks",
                 r"a\x09b",
                 r"caf\xc3\xa9 \x20x",
                 r"it'\''s",
+                r"a'\\'b c",
+                r"a\x5cb\x09c",
+                r"a'\\'!b",
             ]
             .map(str::to_owned)
             .to_vec(),

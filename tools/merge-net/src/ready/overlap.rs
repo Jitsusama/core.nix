@@ -31,9 +31,10 @@
 //!   that `ready` started itself at the head, from any tree, goes on,
 //!   didn't pass or can't be asked after. A full run speaks for its
 //!   head, and nothing narrower is weighed over it.
-//! - `needs` wasn't heard, or named a VM test for a head behind main
-//!   that the merge builds otherwise than the head does, or that nix
-//!   didn't speak for. A VM test passes only as what is merged builds
+//! - `needs` wasn't heard, or named a VM test that nix didn't speak
+//!   for, or one the merge builds otherwise than the head does, but
+//!   for the desktop's pace test at a head no more than ninety minutes
+//!   behind main (`carried.rs`). A VM test passes only as what is merged builds
 //!   it, and none is built here. One the merge builds as the very
 //!   derivation the head does carries its pass (`carried.rs`), and a
 //!   head that holds main is the head merged: `ready` asks for each
@@ -202,10 +203,11 @@ pub fn weighs(asked: &Asked) -> Result<(Vec<String>, usize), Uncarried> {
     let named = cheaply(asked).map_err(Uncarried::owed)?;
     if (asked.owes_vm)()? {
         return Err(Uncarried::owed(
-            "merge-net needs wasn't heard, or named a VM test for a head behind main that \
-             the merge builds otherwise than the head does, or that nix didn't speak for, \
-             and such a VM test passes only at the head merged: ready asks for each one's \
-             pass at a head that holds main"
+            "merge-net needs wasn't heard, or named a VM test that nix didn't speak for, or \
+             one the merge builds otherwise than the head does whose pass at the head \
+             doesn't stand, as the line before this says where it is so, and such a VM test \
+             passes only at the head merged: ready asks for each one's pass at a head that \
+             holds main"
                 .to_owned(),
         ));
     }

@@ -3082,7 +3082,7 @@ ShellRoot {
         answersInPlace(forYou);
         everyAskHasAWayOut(forYou, toDo);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
-        clearedSessionStaysOut(forYou);
+        clearedSessionStaysOut(forYou, lookAt);
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
         doneKept(toDo);
@@ -4027,14 +4027,15 @@ ShellRoot {
     // left its window is none he saw. What's let go with For You unasked
     // reads the same once its rows are. The keys are followed by the
     // case's own clock.
-    function clearedSessionStaysOut(forYou) {
+    function clearedSessionStaysOut(forYou, lookAt) {
         const asks = (address, since) => ({ address: address, title: `Session ${address}`,
             presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",
                 since: `2026-12-06T${since}:00Z`, said: "Which?" } } });
         const both = (first, second) => [asks("STAYA", first), asks("STAYB", second)];
         const agentsKey = "on:waitingOnYou:kind:agent";
-        const clear = () => now.waiting.verbs().find(row => row.key === agentsKey)
+        const takeOut = key => now.waiting.verbs().find(row => row.key === key)
             .operands().find(act => act.act === "ending").run();
+        const clear = () => takeOut(agentsKey);
         // How many ask by For You's rows, by its count and by the tray's,
         // and whether Agents is out.
         const says = () => [forYou().filter(row => row.forYou?.kind === "agent").length,
@@ -4122,6 +4123,19 @@ ShellRoot {
         steps.push(says());
         Sessions.wanting = both("11:30", "16:00");
         steps.push(says());
+        // Out, he stays a minute in the first one's window and, from the
+        // launcher over it, takes To Look At out and is taken on. That d
+        // cleared no session, so he was there: what it asks after is back.
+        clear();
+        keys(7, 60);
+        keys(null, 1);
+        now.lookTexts = { "a.json": lookAt("a", "Read A"), "b.json": lookAt("b", "Read B") };
+        takeOut("on:waitingOnYou:kind:look");
+        now.lookTexts = {};
+        keys(5, 1);
+        steps.push(says());
+        Sessions.wanting = both("17:00", "16:00");
+        steps.push(says());
         // And a session that wasn't there brings it back whole.
         clear();
         steps.push(says());
@@ -4135,9 +4149,10 @@ ShellRoot {
             + "after he stayed there and left; stays out as the launcher shuts over the "
             + "window he cleared from, after a window two share, and while no window has "
             + "the keys; and is back on an ask raised after he left, after a Go To from "
-            + "here, and on a session that wasn't there",
+            + "here, after a stay that another row's d from over its window left "
+            + "counted, and on a session that wasn't there",
             JSON.stringify(steps) === JSON.stringify([back, out, out, out, out, out, out,
-                back, out, out, out, back, out, back, out, [3, 3, 3, false]]),
+                back, out, out, out, back, out, back, out, back, out, [3, 3, 3, false]]),
             JSON.stringify(steps));
         expect("let go with For You's rows unasked, its counts read the same once they are",
             JSON.stringify(unasked) === "[2,2,true,false]", JSON.stringify(unasked));
