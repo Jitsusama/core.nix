@@ -2741,6 +2741,28 @@ The lines are:
     a log, since it is asked often. It is sent only to an end
     saying `stood`; of one that doesn't, the asker hears `MACHINE's
     mycelium is too old to say how its take went`.
+    And it is sent only to an end something held to its name before
+    it said one, since what that end answers is read as its
+    machine's own word: the pinned key the link came in by; or the
+    place the asking machine's node dialled by a provider's program,
+    where that place is the name the far end says, as the machine
+    that keeps the rooms reaches each. A line of the SSH file and a
+    program pin the first name said over them, so neither dial is
+    enough: a way kept under the name at the address a line dialled
+    is none either, since a line's far end says its own way, and a
+    machine that node made and booked under a name is asked only
+    where its place is that name too. That node's own `--ssh` pins
+    no name. Of an end nothing held so the asker hears `HERE takes
+    OTHER's word of how its take went only where something held its
+    link to OTHER's name before OTHER said it: LACKING`, and nothing
+    crosses. LACKING is one of `OTHER dialled HERE, and no key
+    pinned to that name let its link in`, `HERE's node dials it by a
+    provider's program, at a place that isn't named OTHER`, `HERE's
+    node dials it by a line of its SSH file, which pins the first
+    name said over it and nothing before it`, `HERE's node dials it
+    by a line of its SSH file, and the ways it keeps speak against
+    that name at the address dialled` and `HERE's node dials it by a
+    way that pins no name`.
 26. `{"Stays": {"ask", "lift"?}}`: lay the mark that keeps the other
     end's machine on the build it runs, `links/mycelium.stays`
     beside its node's link, or lift it where `lift` is `true`, as a
@@ -11013,13 +11035,22 @@ good for every room is read from the rooms themselves. Any machine a
 link proves may ask it: `{"Stood": {"machine"}}` at a node's socket,
 which `mycelium stood MACHINE` asks, answers for the node's own machine
 from what it kept, and for another as that machine's node answers over
-the link reaching it (`Stood`, A Link), judging nothing of it but its
-name: an answer that says another machine's is refused, `MACHINE
+the link reaching it (`Stood`, A Link), whole or not at all. Whoever
+asks reads the answer at its own node, and the other machine's end chose
+each word of it, so the node passes on only an answer in the shape a
+room says one. One that says another machine's name is refused, `MACHINE
 answered how its take went under another machine's name, so nothing of
-what it said is passed on`. The answer is `{"Stood": stood}`, and
-`stood` holds every word below each time, null where the room can't
-vouch for it; none is left out, and none says nought for what isn't
-known:
+what it said is passed on`. One with a word out of shape is refused,
+`MACHINE answered how its take went in words shaped as no room says
+them, so nothing of what it said is passed on`: a path past 4096 bytes,
+a commit that isn't forty lowercase hex digits, a time not shaped as
+`2026-12-07T05:00:00Z`, a `why` past its bound, a lender's name past 255
+bytes, or any of them holding a character a log line would escape. An
+answer to anything else is refused, `MACHINE answered how its take went
+with an answer to something else, so nothing of it is passed on`. The
+answer is `{"Stood": stood}`, and `stood` holds every word below each
+time, null where the room can't vouch for it; none is left out, and none
+says nought for what isn't known:
 
 - `machine`: the room.
 - `at`: its clock as it answered, UTC to the second.
@@ -11043,7 +11074,8 @@ known:
   last took and went back from, the commit that build says, when its
   link was pointed back and why, where the room runs another build
   now. `why` holds what a health check printed, so it is kept as its
-  first 600 characters, a space for each control character.
+  first 600 characters, a space for each control character, line
+  or paragraph separator and format character among them.
 - `before`: how many sessions the room held as the take pointed its
   link.
 - `now`: how many it holds as it answers, parked ones too.
@@ -11073,10 +11105,11 @@ asked: WHY`, and the room then answers null for what it didn't keep. It
 is read only where a plain file of at most 1 MiB stands, opened
 following no link, and believed only of the build it names. What it
 holds leaves the room, so it is believed only whole: a path of at most
-4096 bytes with no control character in it, a commit of forty lowercase
-hex digits or none, each time shaped as `2026-12-07T05:00:00Z`, and a
-`why` within its bound. With one word of it out of shape the room
-answers as one that kept no record.
+4096 bytes with no character in it that a log line would escape (a
+control character, a line or paragraph separator, a format character), a
+commit of forty lowercase hex digits or none, each time shaped as
+`2026-12-07T05:00:00Z`, and a `why` within its bound. With one word of
+it out of shape the room answers as one that kept no record.
 
 The command prints `stood` alone on one line and ends well. Where
 the room or a link refuses, the room isn't reached (`no link reaches

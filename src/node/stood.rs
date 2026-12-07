@@ -10,9 +10,15 @@ impl<S: Store> Shared<S> {
     /// as its own record says it ([`crate::take::stood::answer`]), to
     /// whoever asks, since it names no session and changes nothing;
     /// and another's as that machine answers over the link reaching
-    /// it, which this node judges nothing of but the name: an answer
-    /// that says another machine's is refused, since whoever gathers
-    /// the rooms' words tells them apart by the name each says.
+    /// it, passed on whole or not at all. Whoever asks reads the
+    /// answer here, at the one node it trusts, and that machine's end
+    /// chose each word of it. So an answer that says another
+    /// machine's name is refused, since whoever gathers the rooms'
+    /// words tells them apart by the name each says; so is one with
+    /// a word out of the shape a room says it in
+    /// ([`crate::take::stood::Stood::whole`]), and an answer to
+    /// anything else. Why that machine answered nothing is heard as
+    /// it said it.
     pub(super) async fn stood(&self, machine: &str) -> Reply {
         if machine != self.machine {
             return match self.asks.stood(machine).await {
@@ -20,7 +26,16 @@ impl<S: Store> Shared<S> {
                     "{machine} answered how its take went under another machine's name, so \
                      nothing of what it said is passed on"
                 )),
-                answered => answered,
+                Ok(Response::Stood(stood)) if !stood.whole() => Err(format!(
+                    "{machine} answered how its take went in words shaped as no room says \
+                     them, so nothing of what it said is passed on"
+                )),
+                Ok(Response::Stood(stood)) => Ok(Response::Stood(stood)),
+                Ok(_) => Err(format!(
+                    "{machine} answered how its take went with an answer to something else, \
+                     so nothing of it is passed on"
+                )),
+                Err(why) => Err(why),
             };
         }
         let (builds, machine) = (self.builds.clone(), machine.to_owned());

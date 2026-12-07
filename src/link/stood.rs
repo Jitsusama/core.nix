@@ -9,6 +9,16 @@
 //! only one dials, so the key alone would have the room that dialled
 //! answer the other nothing.
 //!
+//! What an end answers is read at the asking node as its machine's
+//! own word, and whoever judges a build rests on it. So an end asks
+//! only where something held that machine to its name before it
+//! said one ([`End::takes_no_word_because`]). A dial that pins the
+//! first name said over it holds a far end to its own first word and
+//! no more (council 000158, 7 December 2026), so over a line of the
+//! SSH file, over a program's dial of a place that isn't the name
+//! said, over this node's own `--ssh` and over a link the other
+//! machine dialled that no key proved, the ask never crosses.
+//!
 //! Each ask handed on holds a thread and a connection at the node's
 //! socket until the node answers, so an end hands on [`AT_ONCE`] and
 //! refuses one past them, to be asked again. A refusal is said in
@@ -16,7 +26,7 @@
 
 use std::sync::Arc;
 
-use super::{End, starts};
+use super::{Dialled, End, Housed, starts};
 use crate::store::Store;
 
 /// How many asks of how this machine's take went an end has with its
@@ -42,6 +52,59 @@ impl Default for Turns {
 }
 
 impl<S: Store> End<S> {
+    /// Why this end asks the other nothing of how its take went,
+    /// where it doesn't: what that end answers is read as its
+    /// machine's own word, under the name it says. So it is asked
+    /// only where something held it to that name before it said one:
+    ///
+    /// - the key its link came in by, pinned to that name
+    ///   ([`End::proven`]);
+    /// - the place this node's own dial by a provider's program
+    ///   went to, where that place is the name ([`Dialled::Placed`]):
+    ///   whoever told this node of the place wrote the name, and the
+    ///   provider carried the link to it.
+    ///
+    /// A line and a program pin the first name said over them and
+    /// nothing before it, a line afresh at each start of its node,
+    /// so neither holds a far end to more than its own hello. Nor
+    /// does a way kept under the name at the address a line dialled:
+    /// a line's far end says its own way over that very link, and
+    /// it is kept as said, so it would hold itself (council 000162,
+    /// 7 December 2026). A line is asked nothing until a way's
+    /// origin is kept apart from the word of the machine it names.
+    pub(super) fn takes_no_word_because(&self) -> Option<String> {
+        let (here, other) = (&self.here, &self.other);
+        if self.proven {
+            return None;
+        }
+        let lacking = if self.housed == Housed::ApartFromItsNode {
+            format!("{other} dialled {here}, and no key pinned to that name let its link in")
+        } else {
+            match self.dialled {
+                Dialled::Placed => return None,
+                Dialled::Program => format!(
+                    "{here}'s node dials it by a provider's program, at a place that isn't \
+                     named {other}"
+                ),
+                Dialled::Line => format!(
+                    "{here}'s node dials it by a line of its SSH file, which pins the first \
+                     name said over it and nothing before it"
+                ),
+                Dialled::Unpinned if self.unheld.is_some() => format!(
+                    "{here}'s node dials it by a line of its SSH file, and the ways it keeps \
+                     speak against that name at the address dialled"
+                ),
+                Dialled::Unpinned => {
+                    format!("{here}'s node dials it by a way that pins no name")
+                }
+            }
+        };
+        Some(format!(
+            "{here} takes {other}'s word of how its take went only where something held its \
+             link to {other}'s name before {other} said it: {lacking}"
+        ))
+    }
+
     /// Asks this machine's node how the take of the build it runs
     /// went, for the other end, and answers as the node does. It is
     /// asked only where the link proved the other end

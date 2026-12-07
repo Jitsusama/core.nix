@@ -408,6 +408,21 @@ impl Dial for Program {
     }
 }
 
+/// Whether `way`, as a provider's program names its own past its
+/// node ([`Dial::lasting`]: its program's file name, a space, its
+/// place), is the way to the place `name`: what tells a machine that
+/// says it is the place this node dialled from one that says another
+/// name. A program or a name that holds a space is read as neither
+/// half, so the two can't be cut apart at another space to agree,
+/// and no name is no place.
+pub(super) fn places(way: &str, name: &str) -> bool {
+    matches!(
+        way.split_once(' '),
+        Some((program, place))
+            if !program.is_empty() && !name.is_empty() && place == name && !name.contains(' ')
+    )
+}
+
 /// How long a release's words are waited on once its program has ended,
 /// for a child it left holding its pipes, which may never close them.
 const RELEASE_SAID_WITHIN: Duration = Duration::from_secs(5);

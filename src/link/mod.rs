@@ -447,7 +447,10 @@ pub enum Frame {
     /// Have the other end's machine say how the take of the build it
     /// runs went ([`crate::take::stood`]), answered by
     /// [`Frame::Started`]. It changes nothing there. An end asks its
-    /// node only where its key proved the other end.
+    /// node only where its link proved the other end, by its key or
+    /// by this node's own dial of a line, and sends one only to an
+    /// end something held to its name before it said one
+    /// ([`End::takes_no_word_because`]).
     Stood {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -1559,7 +1562,7 @@ async fn run_paced(
     // a way is held to that way after, and was only said all the
     // same.
     let name_booked = membership.proves() || (booked && named.is_some());
-    let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases);
+    let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases, &other.machine);
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
     // kept, since its own word of its way would prove it next time.
@@ -3562,10 +3565,22 @@ fn pinned(
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Dialled {
     /// Nothing: the other end dialled this one, or this node's dial
-    /// pins no name, or a program dialled it, or a way this node keeps
-    /// says otherwise of the name it said or the address dialled
-    /// ([`reached::Unheld`]), for as long as one does.
+    /// pins no name, or a way this node keeps says otherwise of the
+    /// name it said or the address dialled ([`reached::Unheld`]), for
+    /// as long as one does.
     Unpinned,
+    /// That a provider's program this node runs reached it, at a
+    /// place that isn't the name it said. Its dial pins a name: the
+    /// one the node booked the machine under where it made it, and
+    /// else the first said over it, which its way keeps from then
+    /// ([`pinned`]). It proves no sibling ([`End::proved`]).
+    Program,
+    /// That a provider's program this node runs reached it at the
+    /// very place it names itself as ([`dial::places`]): whoever
+    /// wrote this node that place, and the provider that carried the
+    /// link there, held it to the name before it said one. It proves
+    /// no sibling either.
+    Placed,
     /// That it is the machine a line of this node's SSH file reaches:
     /// the dial pins the first name said over it ([`pinned`]), and SSH
     /// held the far end to a host key only as the options this node
@@ -3646,19 +3661,24 @@ fn weighed(
     (exchange, other, true)
 }
 
-/// What this node's dial says of its far end ([`Dialled`]): a dial
-/// that pins a name, over no way a program keeps, of a machine it
-/// doesn't release, is a line of the SSH file, the one such dial
-/// there is.
-const fn dialled_over(
+/// What this node's dial says of its far end, which said it is
+/// `said` ([`Dialled`]): a dial that pins a name, over no way a
+/// program keeps, of a machine it doesn't release, is a line of the
+/// SSH file, the one such dial there is; and one that pins a name
+/// over a way that lasts is a provider's program, the one dial that
+/// keeps such a way, told apart by whether the place it dialled is
+/// that name.
+fn dialled_over(
     named: Option<&OnceLock<String>>,
     way: Option<&str>,
     releases: bool,
+    said: &str,
 ) -> Dialled {
-    if named.is_some() && way.is_none() && !releases {
-        Dialled::Line
-    } else {
-        Dialled::Unpinned
+    match (named.is_some(), way, releases) {
+        (true, None, false) => Dialled::Line,
+        (true, Some(way), _) if dial::places(way, said) => Dialled::Placed,
+        (true, Some(_), _) => Dialled::Program,
+        _ => Dialled::Unpinned,
     }
 }
 
@@ -5862,8 +5882,8 @@ impl<S: Store> End<S> {
             ))),
             Frame::Hello(_)
             | Frame::Have { .. }
-            // Judged as it's answered ([`Self::stood`]), by the link's
-            // key alone: a room beside this one may ask as its maker may.
+            // Judged as it's answered ([`Self::stood`]), by what proved
+            // the link: a room beside this one may ask as its maker may.
             | Frame::Stood { .. }
             // Made whole before a frame is weighed ([`patch::Heard`]), so
             // one is weighed as a presence.
@@ -6627,6 +6647,23 @@ impl<S: Store> End<S> {
         ))
     }
 
+    /// Why `asked` is sent to no end whose name is its hello's word
+    /// alone, where it isn't: what the other end answers a quest, or
+    /// how its take went, is read as its machine's own, under the
+    /// name it says. Each is held by its own rule: a quest by what
+    /// proved the link, and how a take went by what held the far end
+    /// to its name before it said one
+    /// ([`Self::takes_no_word_because`]).
+    fn asked_of_no_end_because(&self, asked: &Asked) -> Option<String> {
+        match asked {
+            Asked::Hypha { .. } => {
+                sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
+            }
+            Asked::Stood => self.takes_no_word_because(),
+            _ => None,
+        }
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     async fn ask(
@@ -6644,10 +6681,7 @@ impl<S: Store> End<S> {
             let _ = ask.answer.send(Err(why));
             return Ok(());
         }
-        if matches!(ask.asked, Asked::Hypha { .. })
-            && let Some(why) =
-                sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
-        {
+        if let Some(why) = self.asked_of_no_end_because(&ask.asked) {
             // The asker may have given up; then nobody hears it.
             let _ = ask.answer.send(Err(why));
             return Ok(());
@@ -50794,10 +50828,11 @@ mod tests {
     // every room was read on the one machine that made the rooms.
     // Joel, 00:34 EST that day: "all of them need to be able to do
     // all the things". So a room says how its take went to whichever
-    // machine a link's key proved, a room beside it as readily as the
-    // machine that made it, and to no end a key didn't prove.
+    // machine its link proved, by a key or by its own dial of a line,
+    // a room beside it as readily as the machine that made it, and to
+    // no end nothing proved.
     #[tokio::test]
-    async fn how_a_take_went_is_asked_of_the_node_for_any_end_a_key_proved_and_no_other() {
+    async fn how_a_take_went_is_asked_of_the_node_for_any_end_its_link_proved_and_no_other() {
         let answered: Value = serde_json::from_str(STOOD).expect("what its node answers");
         for carrier in [
             Carrier::Maker,
@@ -51131,8 +51166,8 @@ mod tests {
 
     /// A node at `socket` that takes a link's asking of it, hands it
     /// the one line `handed`, and tells of each line the link writes
-    /// back, as JSON. Whatever else asks it is held and never
-    /// answered.
+    /// back, as JSON. An ask of how its take went is answered
+    /// [`STOOD`]; whatever else asks it is held and never answered.
     fn handing_node(
         socket: &std::path::Path,
         handed: &'static str,
@@ -51148,6 +51183,10 @@ mod tests {
                     continue;
                 };
                 let asked: Value = serde_json::from_str(&line).expect("a request is JSON");
+                if asked.get("Stood").is_some() {
+                    let _ = writing.write_all(STOOD.as_bytes()).await;
+                    continue;
+                }
                 if asked.get("Carry").is_none() {
                     held.push((lines, writing));
                     continue;
@@ -51223,5 +51262,226 @@ mod tests {
                 "lift {lift}: what the room read back is handed to its node"
             );
         }
+    }
+
+    /// Whether skiff sent a `Stood` of its own before it answered the
+    /// one the far end asks now as 1: `lines` are what skiff says and
+    /// `far` is the far end's writing.
+    async fn asked_how_before_it_answered(
+        lines: &mut FarLines,
+        far: &mut WriteHalf<DuplexStream>,
+    ) -> bool {
+        far.write_all(b"{\"Stood\":{\"ask\":1}}\n")
+            .await
+            .expect("it asks in its turn");
+        tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let frame: Value =
+                    serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                if frame.pointer("/Started/ask") == Some(&json!(1)) {
+                    return false;
+                }
+                if frame.pointer("/Stood/ask").is_some() {
+                    return true;
+                }
+            }
+        })
+        .await
+        .expect("skiff answers the ask made after")
+    }
+
+    // Council 000153, 7 December 2026: a room says how its take went
+    // only to an end its link proved, yet the node that asks believed
+    // the answer of any end holding the room's name, and whoever
+    // judges a build good for every room reads it there. Councils
+    // 000155 to 000158: a dial that pins the first name said over it,
+    // as a line of the SSH file does afresh at each start of its node
+    // and a provider's program does for a machine it wasn't told the
+    // name of, holds its far end to that end's own hello and no more.
+    // So an end asks how a take went only where something held the
+    // far end to its name before it said one: the key its link came
+    // in by, or the place its node's own dial by a program went to,
+    // where that place is the name, or a way its node keeps under
+    // the name at the address its line dialled (tests/dialled.rs
+    // tries that one, with a folder of ways). Over any other the ask
+    // never crosses, and its asker is told which it lacks.
+    #[tokio::test]
+    async fn how_a_take_went_is_asked_of_no_end_whose_name_nothing_held_before_it_said_it() {
+        let stood: Value = serde_json::from_str(STOOD).expect("what a room answers");
+        for carrier in [Carrier::Maker, Carrier::Line, Carrier::Unkeyed] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let kept = dir.path().join("room");
+            std::fs::create_dir_all(&kept).expect("its folder");
+            // As the end of a link the other machine dialled, which
+            // asks its node what it has to ask of that machine.
+            let starting = Starting {
+                asking: Some(Asking::Dialled),
+                ..steering(&kept)
+            };
+            let mut answers = handing_node(&starting.node, "{\"ask\":7,\"asked\":\"Stood\"}");
+            let (mut lines, mut far) = skiff_opened_by(carrier, &kept, starting).await;
+            if carrier != Carrier::Maker {
+                let heard = tokio::time::timeout(PATIENCE, answers.recv()).await;
+                let lacking =
+                    "kestrel dialled skiff, and no key pinned to that name let its link in";
+                assert_eq!(
+                    heard.expect("its node is answered"),
+                    Some(json!({"ask": 7, "reply": unheld("kestrel", lacking)})),
+                    "{carrier:?}: its asker is told why"
+                );
+                // And nothing crossed for it: all skiff said up to its
+                // answer of an ask made after holds no such frame.
+                assert!(
+                    !asked_how_before_it_answered(&mut lines, &mut far).await,
+                    "{carrier:?}: nothing is asked of an end no key proved"
+                );
+                continue;
+            }
+            let crossed = tokio::time::timeout(PATIENCE, async {
+                loop {
+                    let line = lines.next_line().await.expect("the pipe reads");
+                    let frame: Value =
+                        serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                    if let Some(ask) = frame.pointer("/Stood/ask") {
+                        return ask.clone();
+                    }
+                }
+            })
+            .await
+            .expect("an end a key proved is asked");
+            let reply = json!({"Started": {"ask": crossed, "reply": stood}});
+            far.write_all(format!("{reply}\n").as_bytes())
+                .await
+                .expect("it answers");
+            let heard = tokio::time::timeout(PATIENCE, answers.recv()).await;
+            assert_eq!(
+                heard.expect("its node is answered"),
+                Some(json!({"ask": 7, "reply": stood})),
+                "{carrier:?}: asked of the end a pinned key proved"
+            );
+        }
+    }
+
+    /// What skiff answers its asker where nothing held `other` to its
+    /// name before it said it, saying what it is `lacking`.
+    fn unheld(other: &str, lacking: &str) -> Value {
+        json!({"Err": format!("skiff takes {other}'s word of how its take went only where \
+            something held its link to {other}'s name before {other} said it: {lacking}")})
+    }
+
+    // The same of the ends skiff's node keeps, having dialled tern
+    // itself: only the dial that held tern to its name before it said
+    // one is asked, which is a provider's program's at the place tern
+    // names itself as, read back from its way without cutting it at
+    // another space than the one between its program and its place.
+    #[tokio::test]
+    async fn how_a_take_went_is_asked_over_this_nodes_own_dial_only_where_it_held_the_name() {
+        type Shaped = fn(Connection) -> Connection;
+        /// A provider's program's dial of the place named tern.
+        fn placed_at_tern(connection: Connection) -> Connection {
+            Connection {
+                way: Some("lender tern".to_owned()),
+                ..dialled_by_a_program(connection)
+            }
+        }
+        /// One of a place that is a host's name, which tern's opens.
+        fn placed_at_a_host(connection: Connection) -> Connection {
+            Connection {
+                way: Some("lender tern.rooms.example".to_owned()),
+                ..dialled_by_a_program(connection)
+            }
+        }
+        /// One whose way holds a space more than the one between its
+        /// program and its place, and ends in tern's name.
+        fn placed_past_a_space(connection: Connection) -> Connection {
+            Connection {
+                way: Some("lender a tern".to_owned()),
+                ..dialled_by_a_program(connection)
+            }
+        }
+        const ELSEWHERE: &str =
+            "skiff's node dials it by a provider's program, at a place that isn't named tern";
+        let stood: Value = serde_json::from_str(STOOD).expect("what a room answers");
+        // The ends skiff's node keeps, having dialled tern itself by
+        // a way that held tern to no name before it said one: its own
+        // `--ssh`, whose known hosts prove an address; a line of its
+        // SSH file, which pins whatever name is first said over it;
+        // and a provider's program at another place.
+        let dials: [(&str, Shaped, &str); 5] = [
+            (
+                "its own --ssh",
+                as_it_came,
+                "skiff's node dials it by a way that pins no name",
+            ),
+            (
+                "a line of its SSH file",
+                dialled_by_a_line,
+                "skiff's node dials it by a line of its SSH file, which pins the first name \
+                 said over it and nothing before it",
+            ),
+            (
+                "a program at another place",
+                dialled_by_a_program,
+                ELSEWHERE,
+            ),
+            ("a program at a host's name", placed_at_a_host, ELSEWHERE),
+            (
+                "a program's way cut at another space",
+                placed_past_a_space,
+                ELSEWHERE,
+            ),
+        ];
+        for (dial, shaped, lacking) in dials {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let kept = dir.path().join("room");
+            let (mut lines, mut far, asks) = skiff_a_room_asking_tern(&kept, shaped).await;
+            let asking = tokio::spawn(async move { asks.stood("tern").await });
+            let heard = tokio::time::timeout(PATIENCE, asking)
+                .await
+                .unwrap_or_else(|_| panic!("over {dial}: its node is answered"))
+                .expect("the ask ends");
+            assert_eq!(
+                serde_json::to_value(heard).expect("a reply is JSON"),
+                unheld("tern", lacking),
+                "over {dial}: its asker is told what it lacks"
+            );
+            assert!(
+                !asked_how_before_it_answered(&mut lines, &mut far).await,
+                "over {dial}: nothing is asked of an end nothing held to its name"
+            );
+        }
+        // And the one its node dialled by a program at the place tern
+        // names itself as, which is how the machine that keeps the
+        // rooms reaches each: asked, and its answer handed on.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        let (mut lines, mut far, asks) = skiff_a_room_asking_tern(&kept, placed_at_tern).await;
+        let asking = tokio::spawn(async move { asks.stood("tern").await });
+        let crossed = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let frame: Value =
+                    serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                if let Some(ask) = frame.pointer("/Stood/ask") {
+                    return ask.clone();
+                }
+            }
+        })
+        .await
+        .expect("at the place it names itself as: tern is asked");
+        let reply = json!({"Started": {"ask": crossed, "reply": stood}});
+        far.write_all(format!("{reply}\n").as_bytes())
+            .await
+            .expect("it answers");
+        let heard = tokio::time::timeout(PATIENCE, asking)
+            .await
+            .expect("at the place it names itself as: its node is answered")
+            .expect("the ask ends");
+        assert_eq!(
+            serde_json::to_value(heard).expect("a reply is JSON"),
+            stood,
+            "at the place it names itself as: what tern answered is handed on"
+        );
     }
 }

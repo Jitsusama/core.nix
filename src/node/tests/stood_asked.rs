@@ -359,7 +359,7 @@ async fn a_room_that_went_back_says_the_build_it_went_back_from_and_no_take_of_t
 // a key proved. So it is bounded as it is kept: so many characters,
 // and none of them one that moves a terminal.
 #[tokio::test]
-async fn why_a_room_went_back_leaves_it_cut_short_and_with_no_control_character() {
+async fn why_a_room_went_back_leaves_it_cut_short_and_with_no_character_a_log_line_escapes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (first, second) = skiff_holding_two(&socket);
@@ -373,7 +373,10 @@ async fn why_a_room_went_back_leaves_it_cut_short_and_with_no_control_character(
         0o600,
         "its record is its own account's alone"
     );
-    let printed = format!("no\nsocket\u{1b}[2J{}", "é".repeat(5000));
+    let printed = format!(
+        "no\nsocket\u{1b}[2J\u{2028}turned\u{202e}{}",
+        "é".repeat(5000)
+    );
     let ended = settle(&given, &was, async { Err(printed) }).await;
     assert_eq!(ended.ended, "pointed back", "its health fails: {ended:?}");
     runs(&socket, &first);
@@ -382,10 +385,10 @@ async fn why_a_room_went_back_leaves_it_cut_short_and_with_no_control_character(
     assert_eq!(
         said["went_back"]["why"],
         json!(format!(
-            "its health failed: no socket [2J{}",
-            "é".repeat(600 - 32)
+            "its health failed: no socket [2J turned {}",
+            "é".repeat(600 - 40)
         )),
-        "its first six hundred characters, a space for each control character: {said}"
+        "its first six hundred characters, a space for each a log line would escape: {said}"
     );
     drop(stop);
     let stopped = node.await.expect("the node runs to its end");
@@ -417,13 +420,17 @@ async fn a_record_with_a_word_shaped_as_no_node_writes_it_is_believed_in_nothing
     for (word, shaped) in [
         ("/back/why", json!("x".repeat(601))),
         ("/back/why", json!("its health\nfailed")),
+        ("/back/why", json!("its health\u{2028}failed")),
+        ("/back/why", json!("its health \u{202e}failed")),
         ("/back/at", json!("2026-12-07T05:00:09.5Z")),
         ("/back/at", json!("yesterday")),
         ("/took", json!("2026-12-07 05:00:00Z")),
         ("/proved", json!("\u{1b}[2J")),
         ("/commit", json!("2".repeat(41))),
         ("/commit", json!("G".repeat(40))),
+        ("/commit", json!("A".repeat(40))),
         ("/path", json!(format!("{}\n", second.display()))),
+        ("/path", json!(format!("{}\u{202e}", second.display()))),
         ("/path", json!(format!("/{}", "p".repeat(4096)))),
     ] {
         let mut left = whole.clone();
@@ -512,5 +519,106 @@ async fn how_a_take_went_is_asked_of_another_machine_only_over_a_link_that_says_
         asks_to_carry(&shared, &of_heron).await,
         json!({"Err": "no link reaches heron now"}),
         "and nothing that reads as a room"
+    );
+}
+
+// Council 000153, 7 December 2026: a room bounds what it says of its
+// take as it keeps it, and the node that asked passed every word of
+// another room's answer on unread but its name. Whoever judges a
+// build reads that answer at its own node, the one node it trusts,
+// and a room whose node is another's, or an end that holds a room's
+// name, chooses each word. So the asking node passes on an answer
+// only in the shape a room says one, whole or not at all.
+#[tokio::test]
+async fn what_another_room_answers_is_passed_on_only_in_the_shape_a_room_says_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stood": true}});
+    let (mut lines, mut writing) = carried(&shared, &newer).await;
+    let asked = json!({"Stood": {"machine": "wren"}});
+    let build = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium";
+    let whole = json!({"machine": "wren", "at": "2026-12-07T06:20:00Z",
+        "path": "/nix/store/cccccccccccccccccccccccccccccccc-mycelium",
+        "commit": "3".repeat(40), "revision": 1_796_609_000_u64,
+        "since": "2026-12-07T06:00:00Z", "took": null, "passed_on": null,
+        "proved": null, "restarts": null,
+        "went_back": {"from": build, "commit": "2".repeat(40),
+            "at": "2026-12-07T06:00:09Z", "why": "its health failed: no socket"},
+        "before": null, "now": 2, "lender": "tern", "kept": null});
+    let mut ask = 0;
+    let mut answered = async |reply: Value| {
+        let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
+        assert_eq!(
+            handed(&mut lines, &mut asking).await,
+            json!({"ask": ask, "asked": "Stood"}),
+            "wren's link is handed the ask"
+        );
+        said(&mut writing, &json!({"ask": ask, "reply": reply})).await;
+        ask += 1;
+        tokio::time::timeout(PATIENCE, asking)
+            .await
+            .expect("its asker is answered")
+    };
+    assert_eq!(
+        answered(json!({"Ok": {"Stood": whole}})).await,
+        json!({"Ok": {"Stood": whole}}),
+        "an answer shaped as a room says one is passed on word for word"
+    );
+    // Each bound holds what sits on it: the longest path, why and
+    // lender a room says, the why counted in characters, not bytes.
+    let longest = format!("/{}", "p".repeat(4095));
+    let mut widest = whole.clone();
+    for (word, shaped) in [
+        ("/path", json!(longest)),
+        ("/went_back/from", json!(longest)),
+        ("/went_back/why", json!("\u{e9}".repeat(600))),
+        ("/lender", json!("t".repeat(255))),
+    ] {
+        *widest.pointer_mut(word).expect("a word of it") = shaped;
+    }
+    assert_eq!(
+        answered(json!({"Ok": {"Stood": widest}})).await,
+        json!({"Ok": {"Stood": widest}}),
+        "an answer whose words sit on their bounds is passed on too"
+    );
+    let unshaped = json!({"Err": "wren answered how its take went in words shaped as no room \
+        says them, so nothing of what it said is passed on"});
+    for (word, shaped) in [
+        ("/commit", json!("--upload-pack=/bin/sh")),
+        ("/commit", json!("A".repeat(40))),
+        ("/at", json!("now")),
+        ("/since", json!("2026-12-07T06:00:00.5Z")),
+        ("/took", json!("2026-12-07 05:59:58Z")),
+        ("/proved", json!("\u{1b}[2J")),
+        ("/path", json!(format!("{build}\n"))),
+        ("/path", json!(format!("{build}\u{202e}"))),
+        ("/path", json!(format!("/{}", "p".repeat(4096)))),
+        ("/lender", json!("tern\u{2028}")),
+        ("/lender", json!("t".repeat(256))),
+        ("/went_back/from", json!(format!("{build}\r"))),
+        ("/went_back/commit", json!("2".repeat(39))),
+        ("/went_back/at", json!("yesterday")),
+        ("/went_back/why", json!("x".repeat(601))),
+        ("/went_back/why", json!("its health\nfailed")),
+        ("/went_back/why", json!("its health \u{202e}failed")),
+    ] {
+        let mut left = whole.clone();
+        *left.pointer_mut(word).expect("a word of it") = shaped.clone();
+        assert_eq!(
+            answered(json!({"Ok": {"Stood": left}})).await,
+            unshaped,
+            "{word} as {shaped}: nothing of the answer is passed on"
+        );
+    }
+    assert_eq!(
+        answered(json!({"Ok": "Carrying"})).await,
+        json!({"Err": "wren answered how its take went with an answer to something else, so \
+            nothing of it is passed on"}),
+        "an answer to another ask is no room's word of its take"
+    );
+    assert_eq!(
+        answered(json!({"Err": "wren says how its take went over no link"})).await,
+        json!({"Err": "wren says how its take went over no link"}),
+        "and why it answered nothing is heard as it said it"
     );
 }
