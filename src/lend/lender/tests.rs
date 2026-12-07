@@ -1772,11 +1772,14 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
     .lasting(Duration::ZERO);
     handed.sees("osprey", || true);
     let lend = || hands(&relay, "Bearer handed-key");
-    let (anew, lapsed) = ("handed this machine a lend of its own", "had lapsed");
+    let (anew, lapsed) = (
+        "handed this machine a lend of its own",
+        "is past its time as",
+    );
     let until_now = || {
         said_of(
-            "had lapsed, with no word of it from osprey until now, so it held none and \
-             borrowed each from osprey",
+            "is past its time as osprey's next word comes, so it holds none and borrows each \
+             from osprey",
         )
         .len()
     };
@@ -1810,6 +1813,62 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
         order,
         [anew, lapsed, anew, lapsed],
         "each said before the word of what the hand changed"
+    );
+}
+
+// A hand that came as a link came back said the lend before it had
+// lapsed, and that this machine had held none and borrowed each: of a
+// lend that stood, and was lent of, until that hand.
+#[test]
+fn a_hand_as_a_link_comes_back_says_nothing_of_the_time_before_it() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    )
+    .lasting(Duration::ZERO);
+    let linked = Arc::new(AtomicBool::new(false));
+    let seen = linked.clone();
+    handed.sees("osprey", move || seen.load(Relaxed));
+    let lend = || hands(&relay, "Bearer handed-key");
+    assert_eq!(handed.heard(lend()), Heard::Lend);
+    assert!(
+        handed.held().is_some(),
+        "with no link reaching osprey it stands on past its time"
+    );
+    assert!(handed.lent_past(Instant::now()).is_some(), "and is lent of");
+    linked.store(true, Relaxed);
+    assert_eq!(
+        handed.heard(lend()),
+        Heard::Lend,
+        "the hand that comes as the link does finds it past its time, and is a lend anew"
+    );
+    let (anew, past, again) = (
+        "osprey handed this machine a lend of its own",
+        "is past its time as osprey's next word comes, so it holds none and borrows each",
+        "this machine heard from osprey again",
+    );
+    let said = crate::lines::said();
+    let order: Vec<&str> = said
+        .iter()
+        .filter_map(|line| {
+            [anew, past, again]
+                .into_iter()
+                .find(|words| line.contains(words))
+        })
+        .collect();
+    assert_eq!(
+        order,
+        [anew, past, again, anew],
+        "it says what it finds, then what was lent of it apart, then the lend: {said:?}"
+    );
+    assert!(
+        said_of("held none").is_empty() && said_of("borrowed each").is_empty(),
+        "and of the time before it nothing, when this machine held that lend: {said:?}"
     );
 }
 

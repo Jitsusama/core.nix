@@ -375,6 +375,71 @@ mod tests {
         );
     }
 
+    // Past the most a lender notes it noted no other machine and forgot
+    // none: a machine handed no budget held its place for the node's
+    // whole run, linked or not, and each machine past them was said at
+    // every link-up.
+    #[test]
+    fn past_the_most_a_lender_forgets_the_reason_it_noted_longest_ago() {
+        use crate::lend::lender::NOTED_MOST;
+
+        let lender = Arc::new(Lender::handed(false, false));
+        for kept in 0..NOTED_MOST {
+            assert!(lender.notes_anew(&format!("wren-{kept}"), "a lend isn't JSON"));
+        }
+        let (no_budget, most) = ("its lend here names no budget to hand it", NOTED_MOST);
+        assert!(
+            lender.notes_anew("wren-0", no_budget),
+            "a machine noted has each new reason noted, which is then the latest"
+        );
+        let said = || {
+            crate::lines::said()
+                .iter()
+                .filter(|said| **said == "mycelium: skiff is handed no lend: a lend isn't JSON")
+                .count()
+        };
+        let mut here = Noted::of(lender.clone(), "skiff");
+        here.note("a lend isn't JSON");
+        here.note("a lend isn't JSON");
+        assert_eq!(said(), 1, "a machine past the most is said once");
+        Noted::of(lender.clone(), "skiff").note("a lend isn't JSON");
+        assert_eq!(
+            said(),
+            1,
+            "and not again at its next link, the lender having noted it"
+        );
+        assert!(
+            lender.notes_anew("wren-1", "a lend isn't JSON"),
+            "in place of the machine noted longest ago, which is said anew when next asked"
+        );
+        assert!(
+            !lender.notes_anew("wren-0", no_budget)
+                && !lender.notes_anew(&format!("wren-{}", most - 1), "a lend isn't JSON"),
+            "while those noted later are kept, one whose reason changed among them"
+        );
+        // Skiff's own turn to be forgotten comes: the handing that said
+        // its reason keeps it from every look, and its next link says
+        // it once more.
+        for later in 0..most {
+            assert!(lender.notes_anew(&format!("tern-{later}"), "a lend isn't JSON"));
+        }
+        here.note("a lend isn't JSON");
+        assert_eq!(
+            said(),
+            1,
+            "forgotten by the lender, it isn't said at a look"
+        );
+        Noted::of(lender, "skiff").note("a lend isn't JSON");
+        assert_eq!(said(), 2, "and is said once more at its next link");
+        here.none();
+        here.note("a lend isn't JSON");
+        assert_eq!(
+            said(),
+            3,
+            "and a reason forgotten as a budget is handed is said again"
+        );
+    }
+
     #[test]
     fn past_the_most_a_lender_notes_a_reason_is_said_once_a_link_and_none_is_forgotten() {
         use crate::lend::lender::NOTED_MOST;
