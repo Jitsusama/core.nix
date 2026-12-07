@@ -2871,6 +2871,19 @@ pub struct Exchange {
     /// beside it, so it is said once, and said to the worker once a
     /// carry names it ([`Self::withholds_large`]).
     too_large: BTreeMap<String, BTreeMap<String, Withheld>>,
+    /// What the carries in each quest's handover name, as last judged
+    /// for the other end, a worker ([`Carries`]): kept from one ask
+    /// and one look to the next, since a handover keeps every carry
+    /// made through it and each piece of a file asked is judged.
+    handed: BTreeMap<String, Carries>,
+    /// The files of each quest kept from the other end as spent
+    /// ([`Self::withheld_as_spent`]) that are so no longer, as a
+    /// carry taken again names what it named: each is owed a saying,
+    /// and let go once a look that said it stands.
+    spent_owed: BTreeMap<String, BTreeSet<String>>,
+    /// The quests the log said keep spent files from the other end
+    /// ([`Self::withholds_spent`]), which it says once a quest.
+    spent_told: BTreeSet<String>,
     /// The files of each quest that stay home from the other end, a
     /// worker given the quest only to read ([`Self::leaves_home`]), so
     /// the log says once how many do for as long as this link says the
@@ -3886,6 +3899,9 @@ impl Exchange {
             left,
             unsaid: BTreeMap::new(),
             too_large: BTreeMap::new(),
+            handed: BTreeMap::new(),
+            spent_owed: BTreeMap::new(),
+            spent_told: BTreeSet::new(),
             home: BTreeMap::new(),
             sent_here: BTreeMap::new(),
             by_name: BTreeMap::new(),
@@ -6857,6 +6873,8 @@ impl Exchange {
         self.unread.retain(|id, _| shares.contains_key(id));
         self.took_in.clear();
         self.unlooked.clear();
+        // Each quest this look said was said what was owed it.
+        self.spent_owed.clear();
     }
 
     /// Hears again what the other end said it holds of quest `id` at
@@ -6986,9 +7004,17 @@ impl Exchange {
             }
         });
         let given = given.unwrap_or_default();
+        let mut handed = self.spent_judged_again(id, carried, ledger);
         let states: BTreeMap<String, State> = match changed {
-            None => ledger.states(),
+            None => {
+                // Said anew, every file is judged, so none is owed a
+                // saying.
+                self.spent_owed.remove(id);
+                ledger.states()
+            }
             Some(changed) => {
+                let spent = self.spent_owed.get(id);
+                let spent = spent.into_iter().flatten();
                 let done = |key: &&String| key.ends_with(crate::carry::through::DONE);
                 let named_in: BTreeSet<&str> = changed
                     .iter()
@@ -7010,6 +7036,7 @@ impl Exchange {
                     .chain(again)
                     .chain(&marked)
                     .chain(&given)
+                    .chain(spent)
                     .filter_map(|key| Some((key.clone(), ledger.files.get(key)?.state())))
                     .collect()
             }
@@ -7033,9 +7060,65 @@ impl Exchange {
         } else {
             said
         };
-        said.into_iter()
-            .filter(|(key, _)| !self.withholds_large(id, carried, ledger, key))
-            .collect()
+        let said = said
+            .into_iter()
+            .filter(|(key, _)| !self.withholds_large(id, carried, ledger, key, &mut handed))
+            .collect();
+        self.keeps_handed(id, handed);
+        said
+    }
+
+    /// What the carries in quest `id`'s handover name, as this link
+    /// last judged them ([`Carries`]), each folder judged again where
+    /// `ledger` holds a done file or a mark written since
+    /// ([`Carries::judged_again`]). What was kept home as spent and
+    /// is so no longer joins what is owed a saying: a session
+    /// carried again writes its done file afresh, byte for byte the
+    /// same or not, and what it names is the worker's to take once
+    /// more. The caller keeps what is handed it once it has judged
+    /// by it ([`Self::keeps_handed`]).
+    fn spent_judged_again(&mut self, id: &str, quest: &Quest, ledger: &Ledger) -> Carries {
+        let mut handed = self.handed.remove(id).unwrap_or_default();
+        let freed = handed.judged_again(quest, ledger, &self.other);
+        if !freed.is_empty() {
+            let owed = self.spent_owed.entry(id.to_owned()).or_default();
+            owed.extend(freed);
+        }
+        handed
+    }
+
+    /// Keeps `handed`, what quest `id`'s carries were judged to name,
+    /// for the next ask or look, with what it found spent no longer
+    /// as it judged joined to what is owed a saying.
+    fn keeps_handed(&mut self, id: &str, mut handed: Carries) {
+        let freed = handed.freed();
+        if !freed.is_empty() {
+            let owed = self.spent_owed.entry(id.to_owned()).or_default();
+            owed.extend(freed);
+        }
+        if !handed.is_empty() {
+            self.handed.insert(id.to_owned(), handed);
+        }
+    }
+
+    /// Whether file `key` of quest `id`, asked for now, is sent for
+    /// no ask ([`Self::unsent`]), judged by what this link kept of
+    /// its carries with the file's own folder weighed against
+    /// `ledger` as it stands. Where that says only spent carries
+    /// name it, the folder is read afresh before it is refused: a
+    /// mark is read as the disk holds it, and one taken away or put
+    /// there since the ledger last looked moves nothing the ledger
+    /// holds. So an ask for a file that goes costs one fold over
+    /// its folder, and only one refused reads its carries.
+    fn unsent_now(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+        let mut handed = self.handed.remove(id).unwrap_or_default();
+        handed.weighed_anew();
+        if self.withheld_as_spent(id, quest, ledger, key, &mut handed) {
+            handed.read_afresh(key);
+        }
+        let unsent = self.unsent(id, quest, ledger, key, &mut handed);
+        self.keeps_handed(id, handed);
+        unsent
     }
 
     /// Whether file `key` of quest `id` stays home from the other end, a
@@ -7095,11 +7178,20 @@ impl Exchange {
     }
 
     /// Whether file `key` of quest `id` is sent the other end for no
-    /// ask: one withheld for its size ([`Self::withheld_for_size`]) or
-    /// that stays home from a worker given the quest only to read
-    /// ([`Self::stays_home`]).
-    fn unsent(&self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+    /// ask: one withheld for its size ([`Self::withheld_for_size`]),
+    /// one only carries started on other machines name
+    /// ([`Self::withheld_as_spent`]), or one that stays home from a
+    /// worker given the quest only to read ([`Self::stays_home`]).
+    fn unsent(
+        &self,
+        id: &str,
+        quest: &Quest,
+        ledger: &Ledger,
+        key: &str,
+        carries: &mut Carries,
+    ) -> bool {
         self.withheld_for_size(id, quest, ledger, key)
+            || self.withheld_as_spent(id, quest, ledger, key, carries)
             || self.worker && !self.sent_whole(id) && self.stays_home(id, quest, ledger, key)
     }
 
@@ -7297,6 +7389,63 @@ impl Exchange {
             && !holds_as_here(ledger, &self.other, key)
     }
 
+    /// Whether file `key` of `quest` is kept from the other end as one
+    /// only carries started on other machines name: a worker is sent
+    /// none [`spent_for_worker`], whatever its size, but one it asked
+    /// for by name or said it holds as this end does, as a room that
+    /// took a quest's handover before this was kept back holds each.
+    /// One deleted here is said so, as any is: a worker that holds
+    /// it lets it go.
+    fn withheld_as_spent(
+        &self,
+        id: &str,
+        quest: &Quest,
+        ledger: &Ledger,
+        key: &str,
+        carries: &mut Carries,
+    ) -> bool {
+        let stands = ledger
+            .files
+            .get(key)
+            .is_some_and(|entry| entry.hash.is_some());
+        (self.worker || self.sibling())
+            && stands
+            && !self
+                .by_name
+                .get(id)
+                .is_some_and(|named| named.contains(key))
+            && spent_for_worker(quest, ledger, key, &self.other, carries)
+            && !holds_as_here(ledger, &self.other, key)
+    }
+
+    /// Whether file `key` of quest `id` is kept from the other end, a
+    /// worker, as one only carries started on other machines name
+    /// ([`Self::withheld_as_spent`]), saying so once a quest on this
+    /// link, since a handover may keep thousands.
+    fn withholds_spent(
+        &mut self,
+        id: &str,
+        quest: &Quest,
+        ledger: &Ledger,
+        key: &str,
+        carries: &mut Carries,
+    ) -> bool {
+        if !self.withheld_as_spent(id, quest, ledger, key, carries) {
+            return false;
+        }
+        if self.spent_told.insert(id.to_owned()) {
+            said!(
+                "{}, a worker, is sent no file of {} that only carries started on other \
+                 machines name, nor those carries' done files, marks and cells, whatever \
+                 its size, but one it asks for by name; no more is said of them on this \
+                 link (spent)",
+                self.other,
+                crate::declared::controls_escaped(id)
+            );
+        }
+        true
+    }
+
     /// Takes the other end's ask by name for file `key` of quest `id`
     /// ([`Say::Name`]): a worker is sent a scratch file this link
     /// carries whatever its size from then on, said at the next look
@@ -7397,8 +7546,17 @@ impl Exchange {
     /// Whether file `key` of quest `id` is withheld from the other end
     /// for its size ([`Self::withheld_for_size`]), saying so once on this
     /// link for as long as it is and nothing of why changes, and once
-    /// more when it is withheld no longer.
-    fn withholds_large(&mut self, id: &str, quest: &Quest, ledger: &Ledger, key: &str) -> bool {
+    /// more when it is withheld no longer; or, where its size withholds
+    /// it not, as one only carries started on other machines name
+    /// ([`Self::withholds_spent`]).
+    fn withholds_large(
+        &mut self,
+        id: &str,
+        quest: &Quest,
+        ledger: &Ledger,
+        key: &str,
+        carries: &mut Carries,
+    ) -> bool {
         if !(self.worker || self.sibling()) {
             return false;
         }
@@ -7413,7 +7571,7 @@ impl Exchange {
                     self.other
                 );
             }
-            return false;
+            return self.withholds_spent(id, quest, ledger, key, carries);
         }
         let now = Withheld {
             unread: unread_beside(quest, ledger, key),
@@ -7459,6 +7617,9 @@ impl Exchange {
     fn stopped(&mut self, id: &str, why: &str) {
         self.unsaid.remove(id);
         self.too_large.remove(id);
+        self.handed.remove(id);
+        self.spent_owed.remove(id);
+        self.spent_told.remove(id);
         self.sent_here.remove(id);
         self.by_name.remove(id);
         self.looked_at.remove(id);
@@ -9335,7 +9496,7 @@ impl Exchange {
         // A worker is sent no large scratch file no carry names, asked
         // for or not, so one that grew since it was said stops crossing,
         // and one given the quest only to read none that stays home.
-        if self.unsent(id, &quest, &held.ledger, key) {
+        if self.unsent_now(id, &quest, &held.ledger, key) {
             self.asked_at_home(id, &quest, &held.ledger, key);
             return Ok(Vec::new());
         }
@@ -10602,6 +10763,241 @@ pub(super) fn too_large_for_worker(
     large && !carried(quest, ledger, &shared.path, worker)
 }
 
+/// Whether file `key` of `quest` is one no worker is sent whatever its
+/// size: a file of a machine's folder of the handover that carries
+/// started on other machines name and no other carry does, or the done
+/// file, mark or cell of such a carry ([`Handed::spent`]). A handover
+/// keeps every carry made through it, so a room given a quest was sent
+/// the files of each carry before its own, and the machine that keeps
+/// the handover served them to every room it gave the quest. A file no
+/// done file names goes as it did. `carries` keeps what each folder's
+/// done files say for `worker`, so judging many files of one ledger
+/// reads them once.
+pub(super) fn spent_for_worker(
+    quest: &Quest,
+    ledger: &Ledger,
+    key: &str,
+    worker: &str,
+    carries: &mut Carries,
+) -> bool {
+    let Some(shared) = shared_of(key).filter(|shared| shared.place == Place::Scratch) else {
+        return false;
+    };
+    let name = shared
+        .path
+        .rsplit_once('/')
+        .map_or(&*shared.path, |(_, name)| name);
+    let beside = carries.beside((quest, ledger), key, &shared.path, worker);
+    beside.is_some_and(|beside| beside.spent.contains(name))
+}
+
+/// Whether file `key` lies in a machine's folder of a handover, where
+/// carries are put ([`carries_folder`]), so [`spent_for_worker`] may
+/// say it is one no worker is sent.
+pub(super) fn beside_carries(key: &str) -> bool {
+    let shared = shared_of(key).filter(|shared| shared.place == Place::Scratch);
+    shared.is_some_and(|shared| carries_folder(&shared.path).is_some())
+}
+
+/// What the carries kept in machines' folders of a handover name, as
+/// judged for one worker, by folder: read once for whoever judges
+/// many files of one ledger ([`spent_for_worker`]), and kept by a
+/// link from one judging to the next, each folder with when its
+/// carries were last written or started as it was judged
+/// ([`carries_held_as`]), and judged again only once that moves.
+#[derive(Default)]
+pub(super) struct Carries {
+    /// Each folder judged: as of when, and what its carries name.
+    folders: BTreeMap<String, (u128, Handed)>,
+    /// The folders weighed against the ledger as it stands, so each
+    /// is weighed once however many of its files are judged.
+    weighed: BTreeSet<String>,
+    /// The files, by key, that were spent as their folder was last
+    /// judged and are so no longer.
+    freed: Vec<String>,
+}
+
+/// How many machines' folders of one quest's handover a link keeps
+/// judged at most, and how many files one folder's carries may name
+/// and be kept: a folder past either is judged to name none, so its
+/// files go as they did before any stayed home, and what a link
+/// keeps is bounded whatever is written there.
+const FOLDERS_JUDGED: usize = 64;
+
+/// See [`FOLDERS_JUDGED`].
+const NAMES_JUDGED: usize = 65_536;
+
+/// What the carries one folder of a handover keeps name.
+#[derive(Default)]
+struct Handed {
+    /// What a carry the worker may yet need names: one yet to start,
+    /// or that started on the worker.
+    needed: BTreeSet<String>,
+    /// What only carries that started on other machines name, each
+    /// such carry's done file and cell among it.
+    spent: BTreeSet<String>,
+}
+
+impl Carries {
+    /// What the carries beside the scratch file at `path`, file `key`
+    /// of `quest`, name for `worker`, or none where it lies in no
+    /// machine's folder of a handover. A folder judged before is
+    /// judged again where `ledger` holds a done file or a mark there
+    /// written since, and what was spent before and isn't now is
+    /// kept as freed ([`Self::freed`]).
+    fn beside(
+        &mut self,
+        (quest, ledger): (&Quest, &Ledger),
+        key: &str,
+        path: &str,
+        worker: &str,
+    ) -> Option<&Handed> {
+        let folder = carries_folder(path)?;
+        if !self.folders.contains_key(folder) && self.folders.len() >= FOLDERS_JUDGED {
+            return None;
+        }
+        if !self.weighed.contains(folder) {
+            self.weighed.insert(folder.to_owned());
+            let as_of = carries_held_as(quest, ledger, key);
+            let judged = self.folders.get(folder);
+            if judged.is_none_or(|(was, _)| *was != as_of) {
+                let found = Handed::of(quest, ledger, path, worker);
+                let kept = found.needed.len() + found.spent.len() <= NAMES_JUDGED;
+                let found = if kept { found } else { Handed::default() };
+                let spent = judged.map(|(_, was)| &was.spent);
+                let freed = spent.into_iter().flatten();
+                let freed = freed.filter(|name| !found.spent.contains(*name));
+                let freed = freed.map(|name| format!("scratch/{folder}/{name}"));
+                self.freed.extend(freed.collect::<Vec<_>>());
+                self.folders.insert(folder.to_owned(), (as_of, found));
+            }
+        }
+        self.folders.get(folder).map(|(_, handed)| handed)
+    }
+
+    /// Weighs each folder judged before against `ledger` as it stands
+    /// now, judging again each whose carries were written or started
+    /// since, and answers the files that were spent and are so no
+    /// longer, by key. Whoever judges files by this after judges
+    /// each folder as `ledger` holds it, weighing none twice.
+    fn judged_again(&mut self, quest: &Quest, ledger: &Ledger, worker: &str) -> Vec<String> {
+        self.weighed.clear();
+        let folders: Vec<String> = self.folders.keys().cloned().collect();
+        for folder in folders {
+            let path = format!("{folder}/-");
+            self.beside((quest, ledger), &format!("scratch/{path}"), &path, worker);
+        }
+        self.freed()
+    }
+
+    /// The files found spent no longer since this was last asked.
+    fn freed(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.freed)
+    }
+
+    /// Has each folder weighed against the ledger once more as a
+    /// file of it is next judged.
+    fn weighed_anew(&mut self) {
+        self.weighed.clear();
+    }
+
+    /// Has the folder of the scratch file `key` judged again as a
+    /// file of it is next judged, whatever the ledger holds of its
+    /// carries.
+    fn read_afresh(&mut self, key: &str) {
+        let shared = shared_of(key);
+        let folder = shared
+            .as_ref()
+            .and_then(|shared| carries_folder(&shared.path));
+        if let Some((as_of, _)) = folder.and_then(|folder| self.folders.get_mut(folder)) {
+            *as_of = !*as_of;
+        }
+        if let Some(folder) = folder {
+            self.weighed.remove(folder);
+        }
+    }
+
+    /// Whether no folder was judged.
+    fn is_empty(&self) -> bool {
+        self.folders.is_empty()
+    }
+}
+
+impl Handed {
+    /// What the done files `ledger` holds beside the scratch file at
+    /// `path` name, each with its own name, its session's cell
+    /// ([`crate::carry::cell::FILE`]) and the mark of its start
+    /// ([`STARTED`]): needed where its session is yet to start or
+    /// started on `worker`, and spent where it started on another
+    /// machine ([`started_elsewhere`]) and no needed one names the
+    /// same.
+    fn of(quest: &Quest, ledger: &Ledger, path: &str, worker: &str) -> Self {
+        use crate::carry::through::DONE;
+        let mut found = Self::default();
+        for done in done_beside(ledger, path) {
+            let own = done
+                .path
+                .rsplit_once('/')
+                .map_or(&*done.path, |(_, name)| name);
+            let session = own.strip_suffix(DONE);
+            let cell = session.map(|session| format!("{session}{}", crate::carry::cell::FILE));
+            let mark = session.map(|session| format!("{session}{STARTED}"));
+            let named = names(quest, &done).unwrap_or_default();
+            let named = named.into_iter().chain([own.to_owned()]);
+            let named = named.chain(cell).chain(mark);
+            if started_elsewhere(quest, ledger, &done, worker) {
+                found.spent.extend(named);
+            } else {
+                found.needed.extend(named);
+            }
+        }
+        let needed = &found.needed;
+        found.spent.retain(|name| !needed.contains(name));
+        found
+    }
+}
+
+/// What stands for the carries beside the scratch file `key` of
+/// `quest` as `ledger` holds them: each done file's and mark's time
+/// and what it holds, folded in at its place as [`carries_as_of`]
+/// folds the times. One the ledger keeps no time of, as one written
+/// within the clock's grain of the look that read it, stands by its
+/// time on the disk, so a mark written so, or a done file written
+/// again byte for byte, moves this all the same.
+fn carries_held_as(quest: &Quest, ledger: &Ledger, key: &str) -> u128 {
+    use crate::carry::through::DONE;
+    /// As [`carries_as_of`]'s.
+    const PLACE: u128 = 0x0100_0000_01b3;
+    let Some((folder, _)) = key.rsplit_once('/') else {
+        return 0;
+    };
+    let beside = format!("{folder}/");
+    let within = ledger.files.range(beside.clone()..);
+    let within = within.take_while(|(key, _)| key.starts_with(&beside));
+    let carries = within.filter(|(key, _)| key.ends_with(DONE) || key.ends_with(STARTED));
+    carries.fold(0, |held: u128, (key, entry)| {
+        let on_disk = || quest.seen_of(&shared_of(key)?).ok().flatten();
+        let stands = entry.hash.is_some();
+        let seen = entry.seen.or_else(|| stands.then(on_disk).flatten());
+        let hash = entry.hash.as_deref().and_then(|hash| hash.get(..16));
+        let hash = hash.and_then(|hash| u64::from_str_radix(hash, 16).ok());
+        let held = held.wrapping_mul(PLACE);
+        let held = held.wrapping_add(seen.map_or(0, |seen| seen.modified));
+        let held = held.wrapping_mul(PLACE);
+        held.wrapping_add(u128::from(hash.unwrap_or(0)))
+    })
+}
+
+/// The folder of the scratch file at `path`, where that is the folder
+/// of the handover a machine's carries are put in, and none elsewhere.
+fn carries_folder(path: &str) -> Option<&str> {
+    let (folder, _) = path.rsplit_once('/')?;
+    let mut parts = folder.split('/');
+    let machines =
+        parts.next() == Some(HANDOVER) && parts.next().is_some() && parts.next().is_none();
+    machines.then_some(folder)
+}
+
 /// Whether file `key` of `quest` is one a worker given the quest only
 /// to read has no use for, so a wait for it counts none: anything of its
 /// scratch, which holds the carries of the seats that write it and the
@@ -10812,13 +11208,9 @@ struct Withheld {
 /// where that is the folder of the handover a machine's carries are put
 /// in, and none elsewhere.
 fn done_beside(ledger: &Ledger, path: &str) -> Vec<Shared> {
-    let Some((folder, _)) = path.rsplit_once('/') else {
+    let Some(folder) = carries_folder(path) else {
         return Vec::new();
     };
-    let mut parts = folder.split('/');
-    if parts.next() != Some(HANDOVER) || parts.next().is_none() || parts.next().is_some() {
-        return Vec::new();
-    }
     let beside = format!("scratch/{folder}/");
     ledger
         .files
@@ -10870,7 +11262,7 @@ struct CarriedTree {
 /// short ([`read_short`]): a pipe under a done file's name, or one
 /// grown since it was looked at, holds no read for a writer with the
 /// ledger held, and names nothing.
-fn names(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
+fn names_read(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
     let unread = |error: io::Error| format!("can't be read ({error})");
     let seen = quest.seen_of(done).map_err(unread)?;
     if seen.is_some_and(|seen| seen.len > DONE_LARGEST) {
@@ -10895,6 +11287,72 @@ fn names(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
     let trees = carried.trees.into_iter();
     let named = trees.flat_map(|tree| [tree.bundle, tree.patch]);
     Ok(named.chain([carried.session_file]).flatten().collect())
+}
+
+/// What each done file read named, by where it lies, with its length
+/// and time as it was read, and how many bytes of names are kept in
+/// all.
+#[derive(Default)]
+struct Named {
+    /// By where the done file lies.
+    files: std::collections::HashMap<PathBuf, (super::ledger::Seen, BTreeSet<String>)>,
+    /// The bytes of every name kept.
+    bytes: usize,
+}
+
+/// What each done file last read named ([`names`]): a handover keeps
+/// every carry made through it, and each link that judges a file
+/// beside them asks what each names.
+static NAMED: std::sync::LazyLock<std::sync::Mutex<Named>> =
+    std::sync::LazyLock::new(std::sync::Mutex::default);
+
+/// How many done files' names are kept at most: one more lets all go,
+/// to be read again as they are asked after.
+const DONE_NAMES_KEPT: usize = 16_384;
+
+/// How many bytes of names are kept at most, each name counted with
+/// what keeping it costs beside its letters, since a done file may
+/// name as much as its megabyte holds: past it all are let go.
+const DONE_NAMES_BYTES: usize = 32 << 20;
+
+/// What a name kept is counted as beside its letters.
+const NAME_KEPT_COSTS: usize = 64;
+
+/// The files the done file `done` of `quest` names beside it
+/// ([`names_read`]), as it was last read to name where it lies as it
+/// did then, by its length and time, and read again otherwise. One
+/// that names nothing is read each time, as is one written within
+/// the clock's grain, whose time may yet stand for other bytes.
+fn names(quest: &Quest, done: &Shared) -> Result<BTreeSet<String>, String> {
+    let lies = quest.path_of(done).ok();
+    let lies = lies.zip(quest.seen_of(done).ok().flatten());
+    let lies = lies.and_then(|(path, seen)| Some((path, lasting(seen, clock())?)));
+    if let Some((path, seen)) = &lies {
+        let memo = NAMED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, names)) = memo.files.get(path).filter(|(was, _)| was == seen) {
+            return Ok(names.clone());
+        }
+    }
+    let names = names_read(quest, done)?;
+    if let Some((path, seen)) = lies {
+        let mut memo = NAMED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if memo.files.len() >= DONE_NAMES_KEPT || memo.bytes >= DONE_NAMES_BYTES {
+            *memo = Named::default();
+        }
+        let bytes = |names: &BTreeSet<String>| {
+            let letters = names.iter().map(String::len).sum::<usize>();
+            letters + names.len() * NAME_KEPT_COSTS
+        };
+        memo.bytes += bytes(&names);
+        if let Some((_, was)) = memo.files.insert(path, (seen, names.clone())) {
+            memo.bytes -= bytes(&was);
+        }
+    }
+    Ok(names)
 }
 
 /// The clones `ledger` holds once those `found` in the scratch folders

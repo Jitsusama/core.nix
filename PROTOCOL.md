@@ -4163,7 +4163,18 @@ afresh, which the mark of its start before is older than and names no
 longer; and a mark of one line, naming no machine, withholds nothing,
 as does one this end's ledger doesn't hold or one that isn't a plain
 file of that length as it is read, which is without waiting or
-following a link, so a pipe under a mark's name holds nothing. A
+following a link, so a pipe under a mark's name holds nothing. Nor
+is a worker sent, whatever its size, a file there that done files
+name only of carries that started on other machines, as such a mark
+says, nor such a carry's done file, its mark or its
+`<session>.cell.json`: a handover keeps every carry made through
+it, and a worker needs only those it may yet start. A file no done
+file names goes as any, one the worker asks for by name is sent,
+and one deleted is said so. The node's log says once a quest a link
+that some stay home so, a wait for the quest to reach the worker
+neither counts nor names any of them it lacks, and a folder is
+judged again as a done file or a mark there is written, so a carry
+taken again brings its files. A
 worker is also
 sent one it holds as this end does: one it said it holds, or a gate's
 bundle it sent here, which the node enters as held by it once a look

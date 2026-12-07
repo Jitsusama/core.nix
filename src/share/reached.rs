@@ -21,7 +21,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use super::exchange::{
-    Places, WORKER_LARGEST, home_from_a_reader, is_attachment, too_large_for_worker,
+    Carries, Places, WORKER_LARGEST, beside_carries, home_from_a_reader, is_attachment,
+    spent_for_worker, too_large_for_worker,
 };
 use super::ledger::shared_of;
 use super::settle::State;
@@ -298,12 +299,23 @@ pub fn reach(
         let here = counted.by(worker, above);
         let theirs = held_there(places, quest, to, above)?;
         let lacks = lacking(here, theirs.as_ref().unwrap_or(&BTreeMap::new()));
+        // Nor is a worker sent what only carries started on other
+        // machines name, judged at each look of the wait, since a
+        // carry may start while it runs.
+        let lacked = lacks.len();
+        let handed = lacks.iter().any(|key| beside_carries(key));
+        let lacks = if handed && (worker || watching.worker(to)) {
+            unspent(places, quest, to, lacks)?
+        } else {
+            lacks
+        };
+        let spent = lacked - lacks.len();
         let reached = |reason: Option<Reason>, why: Option<String>| Reached {
             quest: quest.to_owned(),
             machine: to.to_owned(),
             held: reason.is_none(),
-            files: here.len(),
-            holding: here.len() - lacks.len(),
+            files: here.len() - spent,
+            holding: here.len() - spent - lacks.len(),
             scratch: scratch.clone(),
             waited: (waited.as_secs_f64() * 10.0).round() / 10.0,
             lacking: lacks.iter().take(MOST_NAMED).cloned().collect(),
@@ -369,8 +381,8 @@ pub fn reach(
             let why = format!(
                 "{to} holds {} of {quest}'s {} files at {machine}'s versions after {} s; it \
                  lacks {first}{more}",
-                here.len() - lacks.len(),
-                here.len(),
+                here.len() - spent - lacks.len(),
+                here.len() - spent,
                 waited.as_secs()
             );
             return Ok(reached(Some(Reason::Behind), Some(why)));
@@ -481,6 +493,23 @@ impl Seen {
             (Reason::NoLink, why)
         })
     }
+}
+
+/// `lacks`, the files of `quest` that `to`, a worker, lacks, without
+/// those it is sent no longer as ones only carries started on other
+/// machines name ([`spent_for_worker`]), judged by the quest's ledger
+/// as it stands, as the link judges them. Those it lacks are neither
+/// waited for nor counted, nor named as withheld, which says a
+/// file's size; one it holds is counted as any it holds.
+fn unspent(places: &Places, quest: &str, to: &str, lacks: Vec<String>) -> io::Result<Vec<String>> {
+    // Looked at, not held: this changes nothing, and a wait looks
+    // four times a second.
+    let ledger = places.ledgers().look(quest)?;
+    let shared = places.quest(quest, &ledger);
+    let mut carries = Carries::default();
+    let spent = |key: &String| spent_for_worker(&shared, &ledger, key, to, &mut carries);
+    let mut spent = spent;
+    Ok(lacks.into_iter().filter(|key| !spent(key)).collect())
 }
 
 /// Why `quest` no longer crosses from `machine`, where it is shared no
