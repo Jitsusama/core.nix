@@ -302,6 +302,9 @@ impl<Out: Write> Window<Out> {
     /// the mode says.
     fn stand(&self) {
         self.joined.stand(self.modes.mode != Mode::Cell);
+        // The cell may have drawn since the window last looked, and
+        // cleared the lines he was reading to draw them again.
+        self.joined.keep(Instant::now());
     }
 
     /// Takes one thing heard, and says how the window ended if that
@@ -1540,6 +1543,46 @@ mod tests {
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         let (rows, _) = opened.until("got x");
         assert!(!names_normal(&rows[13]), "the keys aren't the cell's");
+    }
+
+    #[test]
+    fn lines_he_reads_back_are_still_shown_once_the_cell_has_drawn_all_its_talk_again() {
+        // A session draws all its talk again when a line above what
+        // it shows has changed, clearing what scrolled off first.
+        let mut opened = opened_in(
+            "stty -echo; seq 60; echo ready; read -r go; \
+             printf '\\033[2J\\033[H\\033[3J'; seq 60; echo again; sleep 30",
+            (60, 14),
+        );
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
+        opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
+        let was = opened.rows();
+        assert_eq!(opened.window.joined.back(), 12, "how far back {was:?}");
+        opened.window.joined.write(b"\n".to_vec());
+        let started = Timed::start();
+        let newest = |opened: &Opened| opened.window.joined.lines(1);
+        while !newest(&opened)
+            .iter()
+            .any(|line| line.trim_end() == "again")
+        {
+            assert!(
+                started.within(PATIENCE),
+                "the cell never drew again: it {}",
+                started.said(PATIENCE)
+            );
+            opened.hears_for(Duration::from_millis(50));
+        }
+        // Whatever of the cell's the window has yet to hear, it looks
+        // now.
+        opened
+            .window
+            .hear(Told::Woke(Instant::now()))
+            .expect("it hears");
+        // The line under them still says how far back they are.
+        assert!(was[13].contains("NOR 12 lines back"), "the line: {was:?}");
+        assert_eq!(opened.rows(), was);
     }
 
     // Linux alone lists a process where this looks for the join left.
