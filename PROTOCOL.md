@@ -10150,17 +10150,33 @@ tolerates the lack waits for nothing, and neither does one that
 something else keeps off the machine too, whose refusal no feed
 would mend. The wait goes on through a link
 that drops, which says nothing of whether the room was fed, and the
-start goes on the moment the room says it lacks none of it. The
-node's log is told as the wait begins, with what the room lacks, and
-as it ends, `was handed what its room lacked after 70s` or `wasn't
-handed what its room lacks within 900s`: whoever asked is told
-nothing meanwhile and has most often stopped waiting for an answer
-by then. A refusal after says `its room was given 900s to be handed
-what it lacks`. A room given its time and left unfed is not waited
-for again within the hour while it lacks the same: the next start
-it is woken for is judged at once, and its refusal says `its room
-was given 900s before to be handed what it lacks, and lacks the same
-still`. Two things are not waited for. A room whose node links
+start goes on the moment the room no longer says it lacks a thing
+the start minds. It ends at once where the machine is stopped again
+or is no machine of the realm's any more, which no feed reaches, and
+the refusal says `it was stopped again as its room waited to be
+handed what it lacks`, or `it is no machine of the realm's any
+more`. The node's log is told as the wait begins, with what the room
+lacks, and as it ends: `osprey's room no longer says a session there
+would lack delta, 70s on`, `osprey wasn't handed what its room lacks
+within 900s`, that it was stopped again or left, or that it was out
+of reach as its time ran out. Whoever asked is told nothing
+meanwhile and has most often stopped waiting for an answer by then.
+A refusal after the time ran out says `its room was given 900s to be
+handed what it lacks`, and where the machine was out of reach then,
+`and it was out of reach as they ran out`: nothing is kept of that
+one, which may have been fed since. A room given its time and left
+unfed is not waited for again within the hour while it lacks the
+same: the next start it links for is judged at once, and its refusal
+says `its room was given 900s before to be handed what it lacks, and
+lacks the same still`, naming the time it was given. The hour ends
+sooner where the room, up still, is seen to say it lacks another
+thing, or nothing: handed any of it, its feed works and was late, so
+the next start it links for waits again. Only what a room says
+between links shows that, since its first word at a link is always
+that it lacks what it has not yet been handed. It is kept by the
+machine's name and only while the node runs, so a machine made under
+a name of its own is always given its time. Two things are not
+waited for. A room whose node links
 before its harness has said anything of what it lacks is taken at
 that word. And only the start a machine was made or woken for waits:
 one asked after the room linked is judged on the room's word as it
