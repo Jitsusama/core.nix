@@ -19390,6 +19390,60 @@ mod tests {
         );
     }
 
+    // Council 000100 on the second mend: the most still counted a quest
+    // of this machine's own that the worker was never given, so past
+    // ids of the worker's making a file pushed at one, the push most
+    // worth reading, went unsaid; and each such quest named first took
+    // a place from the ids the most is for.
+    #[test]
+    fn a_push_at_a_quest_of_this_machines_never_given_is_said_past_the_most() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let (first, later) = ("QEST-20261013-HOME01", "QEST-20261013-HOME02");
+        shared(&skiff, first, "# Kept Home\n");
+        shared(&skiff, later, "# Kept Home Too\n");
+        let before = crate::lines::said().len();
+        let not_given = "a quest of this machine's it wasn't given";
+
+        // One spoken of first takes no place among the most.
+        pushed(&mut near, first);
+        for at in 0..MOST_NAMED {
+            pushed(&mut near, &made_up(at));
+        }
+        let began = said_since(before, "a quest it began that isn't taken up here");
+        assert_eq!(began.len(), MOST_NAMED, "the most made up are each said");
+        let full = said_since(before, "so no more are said");
+        assert!(
+            full.is_empty(),
+            "which spends the most and no more: {full:?}"
+        );
+        pushed(&mut near, &made_up(MOST_NAMED));
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "one more is past the most: {full:?}");
+
+        // And one spoken of past the most is said still, once each way.
+        for _ in 0..2 {
+            pushed(&mut near, later);
+        }
+        named_shared(&mut near, &[later]);
+        let sent = said_since(before, &format!("sent a file of {later}, {not_given}"));
+        assert_eq!(sent.len(), 1, "the push at it is said: {sent:?}");
+        let named = said_since(before, &format!("spoke of {later}, {not_given}"));
+        assert_eq!(named.len(), 1, "as its naming is: {named:?}");
+        let all = said_since(before, not_given);
+        assert_eq!(all.len(), 3, "beside the push at the first: {all:?}");
+
+        // Which frees no place: a made-up id past the most stays unsaid.
+        pushed(&mut near, &made_up(MOST_NAMED + 1));
+        let unkept = said_since(before, &made_up(MOST_NAMED + 1));
+        assert!(
+            unkept.is_empty(),
+            "one more made up goes unsaid: {unkept:?}"
+        );
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "and the line isn't said again: {full:?}");
+        assert_eq!(near.untaken.said.len(), MOST_NAMED, "the most are kept");
+    }
+
     /// The key of the file `name` of [`QUEST`]'s handover that skiff
     /// left there.
     fn handed(name: &str) -> String {
