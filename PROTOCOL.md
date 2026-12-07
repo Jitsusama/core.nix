@@ -1302,7 +1302,10 @@ The lines are:
    machine, a word unsaid where this machine dialled, where the
    key that let the link in came by a way passed on, and where
    this machine's record names another as its maker, and standing
-   where that record names none or can't be read. What an end
+   where that record names none or can't be read, and where this
+   machine shares no quests and so reads no record: the ways of
+   line 23 go by the record alone, so there an end is sent each
+   line as the maker and passed ways as none. What an end
    declares and whether a person works at
    it are that end's own words, trusted as far as the key that
    let its link in, as its word that it is no worker already is.
