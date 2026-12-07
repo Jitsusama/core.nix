@@ -492,9 +492,10 @@ fn saturated(room: &Room) -> bool {
 /// carries, which takes no work: what it starts would fail to write.
 pub const DISK_FULL: &str = "disk-full";
 
-/// The key of the taint a machine carries whose room says it lacks what
-/// a session started there needs: set by the change that follows.
-pub const UNFED: &str = "unfed";
+/// What the key of a taint begins with that a machine carries for each
+/// thing its room says it lacks, the thing's name after it: set by the
+/// change that follows.
+pub const LACKS: &str = "lacks-";
 
 /// The key of the refusal an agent's work meets on a machine whose ground
 /// is looser than where it asks, which would refuse to run it there.
@@ -3308,23 +3309,25 @@ pub(crate) mod tests {
                 Some(names.iter().map(|&name| name.to_owned()).collect());
             skiff
         };
-        let unfed = |machine: &Machine| {
+        let lacks = |machine: &Machine| {
             taints(machine)
                 .into_iter()
-                .filter(|taint| taint.key == UNFED)
+                .filter(|taint| taint.key.starts_with(LACKS))
                 .collect::<Vec<_>>()
+        };
+        let refuses = |name: &str| Taint {
+            key: format!("lacks-{name}"),
+            effect: Effect::Never,
+            why: format!(
+                "its room says a session started there would lack {name} (work that \
+                 needs none may tolerate lacks-{name})"
+            ),
         };
         let skiff = lacking(&["tool-gateway", "delta"]);
         assert_eq!(
-            unfed(&skiff),
-            vec![Taint {
-                key: "unfed".to_owned(),
-                effect: Effect::Never,
-                why: "its room says it lacks tool-gateway, delta, which a session there needs \
-                      in its first minute (work that feeds it may tolerate unfed)"
-                    .to_owned(),
-            }],
-            "it refuses, saying what it lacks as its room named it"
+            lacks(&skiff),
+            vec![refuses("tool-gateway"), refuses("delta")],
+            "it refuses once for each thing it lacks, by the name its room said"
         );
         let lone = [skiff.clone()];
         assert_eq!(
@@ -3338,19 +3341,30 @@ pub(crate) mod tests {
             Some("tern"),
             "and goes to a machine that lacks nothing, however little room that has"
         );
-        let mut feeding = needing(Vec::new());
-        feeding.tolerates = vec![UNFED.to_owned()];
+        let tolerating = |keys: &[&str]| {
+            let mut work = needing(Vec::new());
+            work.tolerates = keys.iter().map(|&key| key.to_owned()).collect();
+            work
+        };
         assert_eq!(
-            placed(&place(&feeding, &lone)),
+            placed(&place(&tolerating(&["lacks-tool-gateway"]), &lone)),
+            None,
+            "work that needs none of one thing is still kept off by the other"
+        );
+        assert_eq!(
+            placed(&place(
+                &tolerating(&["lacks-tool-gateway", "lacks-delta"]),
+                &lone
+            )),
             Some("skiff"),
-            "unless the work says it minds it not, as what feeds the room does"
+            "and lands where it needs none of what the room lacks, as a build does a token"
         );
         let fed = lacking(&[]);
         let mut silent = fed.clone();
         silent.room.as_mut().expect("a room").lacks = None;
         for (machine, said) in [(fed, "lacks nothing"), (silent, "says none of it")] {
             assert_eq!(
-                unfed(&machine),
+                lacks(&machine),
                 Vec::new(),
                 "a room that {said} refuses nothing"
             );
