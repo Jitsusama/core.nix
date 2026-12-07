@@ -460,54 +460,62 @@ pub fn net_round(state: &str) -> Option<(String, bool)> {
     }
 }
 
-/// How the revert of the merge a hold blames stands, by the hold's own
-/// words.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Revert {
-    /// The hold says no word of a revert: its net reverts nothing, and
-    /// tells the break to whoever merged since, to fix forward.
-    Nothing,
-    /// The net's first try at one is still landing: it writes
-    /// `revert_again` only once that try ends, merged or not.
-    Landing,
-    /// Its try ended unmerged.
-    Unmerged,
-    /// It merged, and the hold stands until the test passes with it.
-    Merged,
-}
-
-/// The net's hold on switching, from its `hold.json`: the test a merge
-/// broke, the merge's pull request when it found one, and how its
-/// revert stands.
+/// One of the net's holds on switching, from its `hold.json`: the test
+/// a merge broke, and the merge by its pull request where the net found
+/// one, and by its commit where the hold names it. The net reverts
+/// nothing and tells the break to whoever merged since, so a hold says
+/// no word of a revert and stands until its test passes again; the
+/// words a net that reverted wrote are read no more, since no machine
+/// runs one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetHold {
     pub at: i64,
     pub test: String,
     pub bad_pr: Option<u64>,
-    pub revert: Revert,
+    /// The merge's commit, its first nine letters and digits, where the
+    /// hold names one that reads as a commit.
+    pub bad: Option<String>,
 }
 
-/// The hold `hold` says, the text of the net's `hold.json`. A net that
-/// reverts writes `revert_commit` from the start, null until its revert
-/// merges; one that reverts nothing writes no such word, and read as a
-/// revert still landing its break waited four times as long to be said
-/// and was said to have a revert that hadn't landed.
+/// The most holds read from one file: the net keeps one for each test
+/// broken at once, which was never more than a few.
+const HOLDS_AT_MOST: usize = 32;
+
+/// The holds that stop switches, the one a switch reads first, from
+/// `hold`, the text of the net's `hold.json`. The net keeps them as one:
+/// the first with the next as an object under its `behind`, and so on,
+/// those that let switches through last. Read as the first alone, a
+/// second break held behind it was said to no one until the first was
+/// mended. One whose search couldn't tell which merge broke its test,
+/// or whose merge the machine already runs, lets switches through and
+/// is no hold on them: read as one, it was said to keep every merge off
+/// the machine. One naming no test, or not when it began, is passed
+/// over, and those behind it still read.
 #[must_use]
-pub fn net_hold(hold: &str) -> Option<NetHold> {
-    let hold = serde_json::from_str::<serde_json::Value>(hold).ok()?;
-    let again = hold.get("revert_again").filter(|again| !again.is_null());
-    let revert = match (hold.get("revert_commit"), again) {
-        (None, None) => Revert::Nothing,
-        (Some(commit), _) if commit.is_string() => Revert::Merged,
-        (Some(_), None) => Revert::Landing,
-        (_, Some(_)) => Revert::Unmerged,
-    };
-    Some(NetHold {
-        at: hold.get("at")?.as_i64()?,
-        test: hold.get("test")?.as_str()?.to_owned(),
-        bad_pr: hold.get("bad_pr").and_then(serde_json::Value::as_u64),
-        revert,
-    })
+pub fn net_holds(hold: &str) -> Vec<NetHold> {
+    use serde_json::Value;
+    let mut holds = Vec::new();
+    let mut next = serde_json::from_str::<Value>(hold).ok();
+    for _ in 0..HOLDS_AT_MOST {
+        let Some(hold) = next.filter(Value::is_object) else {
+            break;
+        };
+        let stops = hold["unsettled"] != true && hold["already_runs"] != true;
+        let named = (hold["at"].as_i64(), hold["test"].as_str());
+        if let (true, (Some(at), Some(test))) = (stops, named) {
+            let bad = hold["bad"].as_str().filter(|bad| {
+                (7..=64).contains(&bad.len()) && bad.bytes().all(|b| b.is_ascii_hexdigit())
+            });
+            holds.push(NetHold {
+                at,
+                test: test.to_owned(),
+                bad_pr: hold["bad_pr"].as_u64(),
+                bad: bad.map(|bad| bad.chars().take(9).collect()),
+            });
+        }
+        next = hold.get("behind").cloned();
+    }
+    holds
 }
 
 /// When the net last found a hold on the machine starting nothing, from
@@ -522,53 +530,89 @@ pub fn net_held(held: &str) -> Option<i64> {
 mod tests {
     use super::*;
 
+    /// The net's file as it writes it: each hold an object, the next
+    /// under the one before's `behind`.
     #[test]
-    fn the_nets_hold_says_its_test_its_merge_and_its_revert() {
-        let failed = "{\"at\":1794024062,\"bad\":\"c210\",\"bad_pr\":2059,\
-                      \"revert_commit\":null,\"revert_pr\":null,\"test\":\"vm-a\"}";
+    fn the_nets_holds_are_read_down_their_chain_each_with_its_test_and_its_merge() {
+        let hold = |at: i64, test: &str, bad: &str, pr: Option<u64>| NetHold {
+            at,
+            test: test.into(),
+            bad_pr: pr,
+            bad: Some(bad.into()),
+        };
+        let kept = serde_json::json!({
+            "at": 1_794_024_062, "test": "vm-a", "bad": "c2100f3a9e51b7", "bad_pr": 20591,
+            "since": "ab12", "failed_at": "cd34", "already_runs": false,
+            "behind": {
+                "at": 1_794_024_500, "test": "vm-b", "bad": "0123456789abcdef",
+                "bad_pr": null, "already_runs": false,
+                "behind": {
+                    "test": "vm-nameless-when", "bad": "feedfacefeed",
+                    "behind": {
+                        "at": 1_794_025_000, "test": "vm-c", "bad": "abcdef012",
+                        "bad_pr": 20602,
+                        "behind": {
+                            "at": 1_794_025_100, "test": "vm-d", "bad": null,
+                            "unsettled": true,
+                            "behind": {
+                                "at": 1_794_025_200, "test": "vm-e", "bad": "abcdef012",
+                                "bad_pr": 20602, "already_runs": true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
         assert_eq!(
-            net_hold(failed),
-            Some(NetHold {
-                at: 1_794_024_062,
+            net_holds(&kept.to_string()),
+            [
+                hold(1_794_024_062, "vm-a", "c2100f3a9", Some(20591)),
+                hold(1_794_024_500, "vm-b", "012345678", None),
+                hold(1_794_025_000, "vm-c", "abcdef012", Some(20602)),
+            ],
+            "a hold behind the first went unread, or one that lets switches through, or \
+             names not when it began, was read as a hold on them"
+        );
+        // What reads as no commit isn't said as one, and words where the
+        // pull request's number goes name none.
+        let odd = "{\"at\":1,\"test\":\"vm-a\",\"bad\":\"merge it\",\"bad_pr\":\"7\"}";
+        assert_eq!(
+            net_holds(odd),
+            [NetHold {
+                at: 1,
                 test: "vm-a".into(),
-                bad_pr: Some(2059),
-                revert: Revert::Landing,
-            }),
-            "a hold whose revert had not ended wasn't read as one still landing"
+                bad_pr: None,
+                bad: None,
+            }],
+            "words that are no commit, or no pull request, were kept as the merge"
         );
-        let failed_to = "{\"at\":1,\"bad_pr\":7,\"revert_commit\":null,\"revert_again\":false,\
-                         \"test\":\"vm-a\"}";
-        assert!(
-            net_hold(failed_to).is_some_and(|h| h.revert == Revert::Unmerged),
-            "a revert that ended unmerged was read as still landing"
-        );
-        // The net that reverts nothing: no word of a revert in its hold,
-        // and more holds nested behind it.
-        let no_revert = "{\"at\":1,\"test\":\"vm-a\",\"bad\":\"c210\",\"bad_pr\":7,\
-                         \"since\":\"ab12\",\"failed_at\":\"cd34\",\"already_runs\":false,\
-                         \"behind\":[{\"at\":2,\"test\":\"vm-b\"}]}";
+        // The words of a net that reverted change nothing now.
+        let reverting = "{\"at\":1,\"test\":\"vm-a\",\"bad_pr\":7,\"revert_commit\":null,\
+                         \"revert_again\":false,\"reverting\":true}";
         assert_eq!(
-            net_hold(no_revert),
-            Some(NetHold {
+            net_holds(reverting),
+            [NetHold {
                 at: 1,
                 test: "vm-a".into(),
                 bad_pr: Some(7),
-                revert: Revert::Nothing,
-            }),
-            "a hold that says no word of a revert was read as one whose revert is landing"
+                bad: None,
+            }],
+            "a hold of a net that reverted wasn't read as a hold"
         );
-        let reverting = "{\"at\":1,\"bad_pr\":7,\"revert_commit\":\"ab\",\"test\":\"vm-a\"}";
-        let held = net_hold(reverting);
-        assert!(
-            held.as_ref().is_some_and(|h| h.revert == Revert::Merged),
-            "a revert commit read as no revert: {held:?}"
-        );
-        assert_eq!(net_hold(""), None, "no hold was read as one");
-        assert_eq!(
-            net_hold("{\"at\":1,\"bad_pr\":7}"),
-            None,
-            "a hold naming no test was read as one"
-        );
+        // A first hold that lets switches through leaves none that stop them.
+        let lets = "{\"at\":1,\"test\":\"vm-a\",\"bad\":null,\"unsettled\":true}";
+        for none in [
+            "",
+            "[]",
+            "{\"at\":1,\"bad_pr\":7}",
+            "{\"behind\":[{\"at\":2}]}",
+            lets,
+        ] {
+            assert!(
+                net_holds(none).is_empty(),
+                "{none:?} was read as a hold on switches"
+            );
+        }
         assert_eq!(
             net_held("{\"at\":1794602830,\"why\":\"a reboot\"}"),
             Some(1_794_602_830),
