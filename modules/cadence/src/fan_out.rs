@@ -44,10 +44,16 @@
 //! each is due again at the next: the mesh's folder mostly takes all
 //! or none. Where it takes some, each line unsent is kept and tried
 //! again at every read until it goes, since the read kept it as said
-//! and no later one would find it due.
+//! and no later one would find it due; half an hour unsent it is
+//! given up, as its words say what cost a session then.
 //!
-//! `cadence fan-out --show` says what it would send now, sends nothing
-//! and keeps nothing.
+//! A line's words hold what records say, and some are written on
+//! rooms by whoever keeps them: each line is cleaned of control
+//! characters and of marks that break a line, turn text round or draw
+//! as nothing, so none reaches the session that reads it.
+//!
+//! `cadence fan-out --show` says what it would send now, a line owed
+//! from an earlier read among them, sends nothing and keeps nothing.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -59,6 +65,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use terminal_kit::Failure;
 
+use crate::hour::measures::ruled::clean;
 use crate::mesh::Mesh;
 use crate::whole::{read_kept, write_whole};
 use crate::{KEEPER, command, failed, folders, message, now_ms, wrongly};
@@ -99,12 +106,26 @@ pub struct Line {
 }
 
 impl Line {
+    /// A line to `address`. Its words hold what records say, written
+    /// by whoever keeps each, some on rooms: no control character
+    /// reaches the session that reads it, nor any mark that breaks a
+    /// line, turns text round or draws as nothing ([`clean`]).
     fn new(address: &str, text: String) -> Self {
+        let cleaned = clean(&text);
         Self {
             to: address.to_owned(),
-            text,
+            // Most lines hold nothing to clean, and go as they came.
+            text: if cleaned == text { text } else { cleaned },
         }
     }
+}
+
+/// A line that went unsent where another of its read went, and the
+/// read it was first due at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Owed {
+    since: i64,
+    line: Line,
 }
 
 /// Whom the signal tells, as its flags name them.
@@ -206,9 +227,10 @@ pub struct State {
     #[serde(default)]
     runs_refused_for: BTreeMap<String, Value>,
     /// The lines of earlier reads that went unsent where another went,
-    /// oldest first: each is tried again at every read until it goes.
+    /// oldest first: each is tried again at every read until it goes,
+    /// or until what it says is too old to send ([`OWED_FOR`]).
     #[serde(default)]
-    unsent: Vec<Line>,
+    unsent: Vec<Owed>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
@@ -510,51 +532,99 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         due.len()
     );
     if asked.show {
+        for owed in state.unsent.iter().filter(|owed| owed.fresh(now)) {
+            let line = &owed.line;
+            println!("to {}, unsent at an earlier read: {}", line.to, line.text);
+        }
         for line in &due {
             println!("to {}: {}", line.to, line.text);
         }
         return Ok(());
     }
-    // What went unsent at an earlier read goes first, then this one's.
-    let owed = std::mem::take(&mut state.unsent);
-    let tried: Vec<Line> = owed.into_iter().chain(due).collect();
-    let unsent = sent(&mesh, &tried);
-    keep(&kept_at, &to_keep(before, state, tried.len(), unsent))
+    keep(&kept_at, &sends(&mesh, before, state, &due, now))
 }
 
-/// Sends each of `lines`, one unsent stopping no other, and gives back
-/// those that went unsent, in their order.
-fn sent(mesh: &Mesh, lines: &[Line]) -> Vec<Line> {
-    let unsent = |line: &&Line| {
-        let Err(why) = mesh.send(&message(&line.to, "fyi", line.text.clone())) else {
-            return false;
-        };
-        eprintln!("cadence fan-out: a line to {} went unsent: {why}", line.to);
-        true
+/// Sends what earlier reads left owed and then what is `due` at this
+/// one, and gives the state to keep ([`to_keep`]). A line owed too
+/// long is given up, said on stderr with whom it was for.
+fn sends(mesh: &Mesh, before: State, mut moved: State, due: &[Line], now: i64) -> State {
+    let (fresh, stale): (Vec<Owed>, Vec<Owed>) = std::mem::take(&mut moved.unsent)
+        .into_iter()
+        .partition(|owed| owed.fresh(now));
+    for gone in &stale {
+        let to = &gone.line.to;
+        eprintln!("cadence fan-out: a line to {to}, owed since too long ago, is given up");
+    }
+    let owed: Vec<Owed> = fresh
+        .into_iter()
+        .filter(|owed| !goes(mesh, &owed.line))
+        .collect();
+    let unsent: Vec<Line> = due
+        .iter()
+        .filter(|line| !goes(mesh, line))
+        .cloned()
+        .collect();
+    to_keep(before, moved, due.len(), (owed, unsent), now)
+}
+
+/// Sends `line`, and says whether it went; one unsent is said on stderr.
+fn goes(mesh: &Mesh, line: &Line) -> bool {
+    let Err(why) = mesh.send(&message(&line.to, "fyi", line.text.clone())) else {
+        return true;
     };
-    lines.iter().filter(unsent).cloned().collect()
+    eprintln!("cadence fan-out: a line to {} went unsent: {why}", line.to);
+    false
+}
+
+/// How long a line unsent is tried again, in seconds: three reads. Its
+/// words say what cost a session at the read it was due, and a line
+/// sent hours on would say so of what had since ended.
+const OWED_FOR: i64 = 1800;
+
+impl Owed {
+    /// Whether it is still to be tried at `now`: first due under
+    /// [`OWED_FOR`] ago, and at no time yet to come, as a clock set
+    /// back leaves one, whose age nothing tells.
+    fn fresh(&self, now: i64) -> bool {
+        (0..OWED_FOR).contains(&(now - self.since))
+    }
 }
 
 /// How many lines unsent are kept to be tried again: a disk that takes
 /// some lines and not others at every read would else fill the state.
 const UNSENT_AT_MOST: usize = 50;
 
-/// What is kept once the `tried` lines of a read have gone out. Where
-/// every one went `unsent`, the state as it stood `before` the read:
+/// What is kept once a read's `due` lines have gone out. Where every
+/// one of them went `unsent`, the state as it stood `before` the read:
 /// nothing was said then, and the next read finds each due anew. Else
 /// the state as the read `moved` it, with the lines that went unsent
-/// kept to be tried again: each is kept there as said, so no later
-/// read would find it due. The newest [`UNSENT_AT_MOST`] are kept.
-fn to_keep(before: State, mut moved: State, tried: usize, unsent: Vec<Line>) -> State {
-    if tried > 0 && unsent.len() == tried {
-        return before;
+/// kept as owed from `now`: each is kept there as said, so no later
+/// read would find it due. Either way the lines `owed` from earlier
+/// reads that went unsent again stay owed, and count for neither: a
+/// read with nothing new due is kept as it moved, whatever they did.
+/// The newest [`UNSENT_AT_MOST`] are kept, each older said on stderr.
+fn to_keep(
+    before: State,
+    moved: State,
+    due: usize,
+    (owed, unsent): (Vec<Owed>, Vec<Line>),
+    now: i64,
+) -> State {
+    let none_went = due > 0 && unsent.len() == due;
+    let (mut state, unsent) = if none_went {
+        (before, Vec::new())
+    } else {
+        (moved, unsent)
+    };
+    let new = unsent.into_iter().map(|line| Owed { since: now, line });
+    let all: Vec<Owed> = owed.into_iter().chain(new).collect();
+    let over = all.len().saturating_sub(UNSENT_AT_MOST);
+    for gone in all.iter().take(over) {
+        let to = &gone.line.to;
+        eprintln!("cadence fan-out: a line to {to} is given up, {UNSENT_AT_MOST} newer being owed");
     }
-    let over = unsent.len().saturating_sub(UNSENT_AT_MOST);
-    if over > 0 {
-        eprintln!("cadence fan-out: the {over} lines longest unsent are given up");
-    }
-    moved.unsent = unsent.into_iter().skip(over).collect();
-    moved
+    state.unsent = all.into_iter().skip(over).collect();
+    state
 }
 
 /// What was said and not yet let go, as last kept. A file that reads
