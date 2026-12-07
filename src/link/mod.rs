@@ -10049,11 +10049,14 @@ impl<S: Store> End<S> {
             .and_then(|declared| declared.leaves_at);
         // Written only where it says more than the last written did
         // ([`stubs::Written`]); one the store refused is put again.
-        if !(self.linked.kept.as_ref()).is_some_and(|kept| kept.holds(&said)) {
-            let put = self.store.put_machine(&said);
-            self.linked.kept = put.is_ok().then(|| stubs::Written::of(&said));
-            self.kept(&said.name, put);
+        match (self.linked.kept.as_ref()).map(|kept| kept.more(&said)) {
+            Some(stubs::More::Nothing) => return relinked,
+            Some(stubs::More::Links(all)) => said.links = all,
+            Some(stubs::More::Else) | None => {}
         }
+        let put = self.store.put_machine(&said);
+        self.linked.kept = put.is_ok().then(|| stubs::Written::of(&said));
+        self.kept(&said.name, put);
         relinked
     }
 

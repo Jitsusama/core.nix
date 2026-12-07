@@ -271,7 +271,7 @@ pub struct Linked {
 /// A machine as an end last wrote it to the store, the machines it
 /// links held apart. An end says its machine again, as it last said
 /// it, each time those move, and a word is written only where it says
-/// more than the last written ([`Self::holds`]): anything else of the
+/// more than the last written ([`Self::more`]): anything else of the
 /// machine, or a machine linked that the record lacks. So the record
 /// gains a link as it is said, and loses one as of the last word that
 /// said more, which each keep's is, measured anew: a minute old at
@@ -304,16 +304,45 @@ impl Written {
         Self { bare, links }
     }
 
-    /// Whether `said` says no more than this: it links no machine
-    /// this doesn't, and is the same machine otherwise.
-    pub fn holds(&self, said: &Machine) -> bool {
-        let gained = said.links.iter().any(|one| !self.links.contains(one));
-        !gained && {
-            let mut bare = said.clone();
-            bare.links.clear();
-            *self.bare == bare
+    /// What `said` says more than this.
+    pub fn more(&self, said: &Machine) -> More {
+        let mut bare = said.clone();
+        bare.links.clear();
+        if *self.bare != bare {
+            return More::Else;
+        }
+        let gained = |one: &&String| !self.links.contains(one);
+        let mut all = self.links.clone();
+        all.extend(said.links.iter().filter(gained).cloned());
+        if all.len() == self.links.len() {
+            return More::Nothing;
+        }
+        all.sort_unstable();
+        all.dedup();
+        if all.len() > MOST {
+            More::Else
+        } else {
+            More::Links(all)
         }
     }
+}
+
+/// What a machine said again says more than the last written
+/// ([`Written::more`]).
+#[derive(Debug, PartialEq, Eq)]
+pub enum More {
+    /// Nothing, so it isn't written.
+    Nothing,
+    /// Only a machine it links: these, the ones it says with the ones
+    /// the last written linked. It is written linking them all, so
+    /// links that drop and come back by turns, as a room's all do
+    /// after it restarts, are each written once and not at each
+    /// return. Where they would be more than [`MOST`], another
+    /// machine's words growing its record here, it is
+    /// [`Self::Else`].
+    Links(Vec<String>),
+    /// Something else of the machine, so it is written as said.
+    Else,
 }
 
 impl Linked {
