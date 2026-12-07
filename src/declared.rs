@@ -2176,6 +2176,37 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_file_not_read_for_a_word_unknown_here_says_which_word() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        for (said, which) in [
+            (
+                r#"{"reach": [], "outlives": ["sleep", "moving"], "costs_money": false,
+                    "taints": []}"#,
+                "something it outlives said as `moving`",
+            ),
+            (
+                r#"{"reach": [], "outlives": [], "costs_money": false, "taints":
+                    [{"key": "person-works", "effect": "mostly", "why": "a person works"}]}"#,
+                "how hard a taint refuses said as `mostly`",
+            ),
+            (
+                r#"{"reach": [], "probes": {"home": {"ping": "192.0.2.1"}}, "outlives": [],
+                    "costs_money": false, "taints": []}"#,
+                "a network's probe said as `ping`",
+            ),
+        ] {
+            fs::write(&file, said).expect("written");
+            assert_eq!(read(&file), None, "{said}");
+            let line = format!(
+                "what {} declares isn't read: this build doesn't know {which}",
+                file.display()
+            );
+            assert_eq!(lines_with(which), [line], "the log names the word");
+        }
+    }
+
     // The council on #1474: these three were the words of a machine's
     // `declared` still read strictly, each costing a reader a build
     // behind every machine in the answer.
