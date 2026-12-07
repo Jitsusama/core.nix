@@ -20,7 +20,7 @@ use std::path::Path;
 use crate::builders::Builder;
 use crate::declared::Declared;
 use crate::disk::Band;
-use crate::facts::{Machine, Readiness};
+use crate::facts::{Machine, Readiness, RunsBeside};
 use crate::room::Limit;
 use crate::swarm::{GAP, Look, drawn_width, fit, padded, unmarked, wrapped};
 
@@ -166,7 +166,59 @@ pub fn one(machine: &Machine, look: &Look) -> String {
     for line in worth_a_look(machine, look) {
         out.push_str(&wrapped(&line, HANGING, "    ", look.width));
     }
+    // What it took for the rooms beside it is said of it alone though
+    // none goes now: under the table that would be a line for every
+    // room for good.
+    if let Some(took) = took_beside(machine) {
+        out.push_str(&wrapped(&unmarked(&took), HANGING, "    ", look.width));
+    }
     out
+}
+
+/// How many commands `count` is, in words.
+fn commands(count: u64) -> String {
+    let noun = if count == 1 { "command" } else { "commands" };
+    format!("{count} {noun}")
+}
+
+/// What `machine` says of the runs it takes for the rooms beside it,
+/// where a link reaches it: one out of reach or stopped keeps what it
+/// last said, which is no longer what it runs now.
+fn says_beside(machine: &Machine) -> Option<&RunsBeside> {
+    (machine.beside.as_ref()).filter(|_| machine.state == Readiness::Ready)
+}
+
+/// What `machine` runs now for the rooms beside it, as it says in its
+/// own facts: how many, for which room each, and how many it has taken
+/// since its node started. Nothing where none goes; a room is said
+/// only with one going ([`RunsBeside::heard`]).
+fn runs_beside(machine: &Machine) -> Option<String> {
+    let beside = says_beside(machine).filter(|beside| !beside.going.is_empty())?;
+    let going: u64 = beside.going.values().map(|count| u64::from(*count)).sum();
+    let rooms: Vec<String> = (beside.going.iter())
+        .map(|(room, count)| format!("{room} {count}"))
+        .collect();
+    Some(format!(
+        "{} runs {} for the rooms beside it now ({}), and has taken {} since its node started",
+        machine.name,
+        commands(going),
+        rooms.join(", "),
+        beside.ran
+    ))
+}
+
+/// What `machine` has taken for the rooms beside it since its node
+/// started, where none goes now ([`runs_beside`] says it where one
+/// does) and it says it took any.
+fn took_beside(machine: &Machine) -> Option<String> {
+    let beside = says_beside(machine)?;
+    (beside.going.is_empty() && beside.ran > 0).then(|| {
+        format!(
+            "{} has taken {} for the rooms beside it since its node started",
+            machine.name,
+            commands(beside.ran)
+        )
+    })
 }
 
 /// `builder` said in a few lines, wrapped to `look`'s width.
@@ -334,9 +386,10 @@ fn builder_row(builder: &Builder) -> Vec<String> {
 }
 
 /// What about `machine` is worth a person's look, a line each: an update
-/// that ended unsettled, its own health ailing, a disk filling, or the
-/// queue's limits it is at. Each line is the machine's own words too, so
-/// it is held to one line and drops what draws nothing.
+/// that ended unsettled, its own health ailing, a disk filling, the
+/// queue's limits it is at, or what it runs for the rooms beside it.
+/// Each line is the machine's own words too, so it is held to one line
+/// and drops what draws nothing.
 fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
     let mut worth = Vec::new();
     if machine.worker {
@@ -382,6 +435,7 @@ fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
             limits.join(" and ")
         ));
     }
+    worth.extend(runs_beside(machine));
     worth.iter().map(|line| unmarked(line)).collect()
 }
 
@@ -620,6 +674,157 @@ mod tests {
              skiff    unknown  4, lent  x86_64-linux, aarch64-linux\n\
              skiff: it is reached through a jump host\n"
         );
+    }
+
+    /// Kestrel, saying in its facts what it runs for the rooms beside
+    /// it as `beside` has it.
+    fn kestrel_running(beside: &serde_json::Value) -> Machine {
+        let mut said = serde_json::to_value(kestrel()).expect("its facts write");
+        said["beside"] = beside.clone();
+        serde_json::from_value(said).expect("a machine")
+    }
+
+    /// What the view draws of `machine`, in the table and of it alone.
+    fn drawn_both(machine: &Machine) -> String {
+        [
+            table(std::slice::from_ref(machine), &[], &look(200)),
+            one(machine, &look(200)),
+        ]
+        .concat()
+    }
+
+    /// `said` as it is kept once its link dropped and a new one was
+    /// let in, before its node says the machine again.
+    fn back_in_reach(said: &Machine) -> Machine {
+        use crate::store::Store as _;
+        let store = crate::store::memory::Memory::default();
+        store.put_machine(said).expect("kept");
+        crate::store::out_of_reach(&store, &said.name, 7, None);
+        let _ = crate::store::reached(&store, &said.name);
+        (store.machines().into_iter())
+            .find(|one| one.name == said.name)
+            .expect("it is kept")
+    }
+
+    // A build a full room's door turns away runs on the room beside
+    // it. Where it went is said under the table while it goes, and of
+    // one machine asked for by name whenever it has taken any, so the
+    // person sees their rooms pass work between them.
+    #[test]
+    fn a_machine_running_for_the_rooms_beside_it_says_so() {
+        let running = kestrel_running(&json!({"going": {"osprey": 1, "tern": 2}, "ran": 7}));
+        let now = "kestrel runs 3 commands for the rooms beside it now (osprey 1, tern 2), \
+                   and has taken 7 since its node started";
+        let drawn = table(std::slice::from_ref(&running), &[], &look(200));
+        assert!(drawn.contains(now), "under the table: {drawn}");
+        let drawn = one(&running, &look(200));
+        assert!(drawn.contains(now), "and of it alone: {drawn}");
+        assert_eq!(
+            drawn.matches("has taken").count(),
+            1,
+            "what it took is said once: {drawn}"
+        );
+        let one_going = kestrel_running(&json!({"going": {"osprey": 1}, "ran": 1}));
+        let drawn = table(&[one_going], &[], &look(200));
+        assert!(
+            drawn.contains(
+                "kestrel runs 1 command for the rooms beside it now (osprey 1), and has \
+                 taken 1 since its node started"
+            ),
+            "one is one: {drawn}"
+        );
+        // With none going the table says nothing of it, and it alone
+        // still says what it took.
+        let idle = kestrel_running(&json!({"ran": 7}));
+        let drawn = table(std::slice::from_ref(&idle), &[], &look(200));
+        assert!(!drawn.contains("beside"), "nothing goes: {drawn}");
+        let drawn = one(&idle, &look(200));
+        assert!(
+            drawn.contains(
+                "kestrel has taken 7 commands for the rooms beside it since its node started"
+            ),
+            "what it took: {drawn}"
+        );
+        assert!(
+            !one(&kestrel(), &look(200)).contains("beside"),
+            "one that says none of it says none"
+        );
+        let none_taken = kestrel_running(&json!({"going": {}, "ran": 0}));
+        assert!(
+            !one(&none_taken, &look(200)).contains("beside"),
+            "one that says it took none says none"
+        );
+        // What it runs now is said only of a machine a link reaches:
+        // one out of reach or stopped keeps what it last said.
+        for (state, said) in [
+            (Readiness::Unreachable, &running),
+            (Readiness::Stopped, &running),
+            (Readiness::Unreachable, &idle),
+            (Readiness::Stopped, &idle),
+        ] {
+            let mut far = said.clone();
+            far.state = state;
+            let drawn = drawn_both(&far);
+            assert!(!drawn.contains("beside"), "none of one unreached: {drawn}");
+        }
+        // Nor of one back in reach over a new link, until its node says
+        // the machine again: what it said before the link dropped may
+        // be another run of its node's, which has taken none.
+        let back = back_in_reach(&running);
+        let drawn = drawn_both(&back);
+        assert!(
+            back.state == Readiness::Ready && !drawn.contains("beside"),
+            "none of one whose node has yet to say it again: {drawn}"
+        );
+        // Another machine's word is bounded where it is read: a room
+        // with none going, one not named as a machine is and any past
+        // sixteen are left out.
+        let mut rooms = serde_json::Map::new();
+        for room in 10..40 {
+            rooms.insert(format!("r{room}"), json!(1));
+        }
+        rooms.insert("quiet".to_owned(), json!(0));
+        rooms.insert("../up\u{1b}[2J".to_owned(), json!(1));
+        rooms.insert("a".repeat(65), json!(1));
+        rooms.insert("a@lab".to_owned(), json!(1));
+        let many = kestrel_running(&json!({"going": rooms, "ran": 40}));
+        let drawn = one(&many, &look(400));
+        assert!(
+            drawn.contains("kestrel runs 16 commands") && drawn.contains("(a@lab 1, r10 1,"),
+            "sixteen rooms at most: {drawn}"
+        );
+        assert!(
+            drawn.contains("r24 1)") && !drawn.contains("quiet 0") && !drawn.contains("../up"),
+            "and only rooms named as machines with one going: {drawn}"
+        );
+        assert!(!drawn.contains("aaaa"), "nor one named too long: {drawn}");
+        let none_going = kestrel_running(&json!({"going": {"osprey": 0}, "ran": 7}));
+        assert_eq!(
+            one(&none_going, &look(200)),
+            one(&idle, &look(200)),
+            "a room said with none going is none going"
+        );
+        // A word that doesn't read is none, and costs no machine.
+        for unread in [
+            json!({"going": {"osprey": -1}, "ran": 7}),
+            json!({"going": {"osprey": 1}, "ran": "7"}),
+            json!("soon"),
+        ] {
+            let drawn = one(&kestrel_running(&unread), &look(200));
+            assert!(!drawn.contains("beside"), "{unread} reads as none: {drawn}");
+        }
+        // Its name is its own word too, held to one line here as
+        // every line under a machine is.
+        for said in [&running, &idle] {
+            let mut odd = said.clone();
+            odd.name = "kes\u{1b}]0;x\u{7}trel\r".to_owned();
+            let drawn = one(&odd, &look(200));
+            assert!(
+                drawn.contains("for the rooms beside it")
+                    && !drawn.contains(['\u{1b}', '\u{7}', '\r']),
+                "its escape reached a page: {drawn:?}"
+            );
+        }
     }
 
     #[test]

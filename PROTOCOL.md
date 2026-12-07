@@ -7123,6 +7123,28 @@ sessions known there, rather than their sum, since a held session that
 says it is one is in both. It is absent from a node too old to say,
 which counts only the sessions known.
 
+Its `beside` is what it runs for the rooms beside it, each a run a
+room beside asked of it, as its node counts them: `going`, how
+many go on it now for each room that asked, a room with none left
+out and `going` itself left out where none goes, and `ran`, how many
+it has taken since its node started, each counted as it began, so
+one it refused is left out whenever it was refused. It is the
+machine's own word of itself, the rooms in it named as its links'
+ends said them, and nothing is placed or refused by it: it is said
+so that a person's view of the machines shows where a run a full
+room turned away went, and that view says it only of a machine a
+link reaches now, since one out of reach or stopped keeps what it
+last said; one put back in reach over a new link says none of it
+until its node says the machine again. A machine that reads it of
+another bounds it: a room with none going, one not named as a
+machine is (letters, digits, `-`, `_` and `@`, 64 bytes at most)
+and any past sixteen rooms are left out, and one that doesn't read
+is taken as absent, never as a frame that can't be read. It is
+absent where the machine has taken none since its node started,
+from a node too old to say, and for the minute a link's end measured
+the machine by itself because its node didn't answer in time, and
+the three read alike.
+
 Its `heard_this_run` is `true`, in a node's answer to `"Machines"`
 alone, where a link was let in with the machine, or stood linked with
 it, since that node began, a link it keeps or one the machine dialled;
