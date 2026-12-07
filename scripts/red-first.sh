@@ -58,7 +58,14 @@
 # code here names for the compiler to read, or anything under `src`
 # or `benches` but a folder's `README.md`. No `test` commit is
 # reverted, so main's code here would hold what that one carries; the
-# line that says so says how the pins can be pins yet. A commit that
+# line that says so says how the pins can be pins yet. So is every
+# pin where main's code here, read whole against BASE, differs other
+# than as a test's alone though no `test` commit is named so, as
+# where a commit reverted here moved a file one of them changed; and
+# where a `test` commit touches a file whose name git quotes whatever
+# it is told, wherever it lies, since it can't be asked by name. A
+# git that can't list what a commit touched has said nothing, so
+# nothing is judged (exit 2). A commit that
 # says it pins and adds no test this can name, as one pinning a
 # script's cases or tightening a test already there, is said, and
 # nothing of it is counted. Still read as code: an item under
@@ -118,7 +125,22 @@ named() {
   END { if (armed) print "?" }
 '
 }
-found=$(git diff --no-color --unified=0 "${base}" "${head}" -- '*.rs' | named)
+# How git is asked for a patch: its own, of a file's lines, whatever
+# a writer's settings, the shell or an attribute in the tree would
+# have it hand to a tool, read another way or call no text. Until
+# the fifth change any of those left no line that adds a test, and
+# the check said the change added none.
+own_patch=(--no-color --no-ext-diff --no-textconv --text --unified=0)
+
+# A git that failed listing or showing what changed from `$1` to `$2`
+# has said nothing of it, so nothing is judged: the run ends 2 from
+# inside the reading that asked, which is why this says so beside
+# git's own words rather than among the check's.
+unlisted() {
+  echo "Can't judge: git couldn't list what changed from $1 to $2, failing as it says above." >&2
+  exit 2
+}
+found=$(git diff "${own_patch[@]}" "${base}" "${head}" -- '*.rs' | named)
 if grep -qx '?' <<< "${found}"; then
   echo "Can't judge: HEAD adds a test attribute over no function this can name."
   exit 2
@@ -397,11 +419,14 @@ words_of() {
 # set to follow a lone path read a reverted commit's rename as no
 # laying, and a path git quotes whatever it is told, its name not
 # one to ask git by, was taken for a file that is no Rust; such a
-# path is no test's alone.
+# path is no test's alone. Where git can't list what the change
+# touches nothing is judged, which until the fifth change read as
+# tests alone.
 not_tests_alone() {
   local from=$1 to=$2 only=${3:-} file before after hunks outside
   local touched by_code moved
-  touched=$(git -c core.quotePath=false diff --no-renames --name-only "${from}" "${to}")
+  touched=$(git -c core.quotePath=false diff --no-renames --name-only "${from}" "${to}") ||
+    unlisted "${from}" "${to}"
   while read -r file; do
     [[ -n ${file} ]] || continue
     if [[ ${file} == \"* ]]; then
@@ -452,7 +477,7 @@ not_tests_alone() {
     fi
     before=$(tests_of "${from}" "${file}")
     after=$(tests_of "${to}" "${file}")
-    hunks=$(git diff --no-color --no-renames --unified=0 "${from}" "${to}" \
+    hunks=$(git diff "${own_patch[@]}" --no-renames "${from}" "${to}" \
       -- ":(literal)${file}")
     if [[ -z ${after} ]] || ! grep -q '^@@ ' <<< "${hunks}"; then
       echo "${file}"
@@ -510,12 +535,17 @@ not_tests_alone() {
 # The tests commit `$1` adds whose words HEAD holds otherwise than the
 # commit left them, a line each: a later commit that rewrote one could
 # have made it pass, so it is no longer the pin its commit says.
+# Where git can't list or show what the commit touched nothing is
+# judged.
 changed_since() {
-  local sha=$1 file name files added was now
-  files=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}" -- '*.rs')
+  local sha=$1 file name files shown added was now
+  files=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}" -- '*.rs') ||
+    unlisted "${sha}^" "${sha}"
   while read -r file; do
     [[ -n ${file} ]] || continue
-    added=$(git diff --no-color --unified=0 "${sha}^" "${sha}" -- ":(literal)${file}" | named)
+    shown=$(git diff "${own_patch[@]}" "${sha}^" "${sha}" -- ":(literal)${file}") ||
+      unlisted "${sha}^" "${sha}"
+    added=$(named <<< "${shown}")
     while read -r name; do
       [[ -n ${name} && ${name} != '?' ]] || continue
       was=$(words_of "${sha}" "${file}" "${name}")
@@ -686,10 +716,17 @@ done <<< "${naming}"
 pinned="" others="" stands=""
 while read -r sha subject; do
   [[ -n ${sha} ]] || continue
-  adds=$(git diff --no-color --unified=0 "${sha}^" "${sha}" -- '*.rs' | named)
+  adds=$(git diff "${own_patch[@]}" "${sha}^" "${sha}" -- '*.rs' | named)
   if [[ ${subject} == test\(* || ${subject} == test:* ]]; then
     code=$(not_tests_alone "${sha}^" "${sha}" rust)
-    if [[ -n ${code} ]]; then
+    if [[ ${code} == \"* ]]; then
+      stands+="${sha:0:12} (${subject}) is a \`test\` commit, so main's code here keeps it, but"
+      stands+=" it touches ${code}, which isn't a test's alone as far as this can read: git"
+      stands+=" quotes that name whatever it is told, so it can't be asked by it, and every pin"
+      stands+=" is judged as any test is. For pins that count as pins, give the file a name"
+      stands+=" that holds no quote, no backslash and no control character."
+      stands+=$'\n'
+    elif [[ -n ${code} ]]; then
       stands+="${sha:0:12} (${subject}) is a \`test\` commit, so main's code here keeps it, but"
       stands+=" it touches ${code}, which isn't a test's alone, so every pin is judged as any"
       stands+=" test is. For pins that count as pins, put what it does to ${code} in a commit"
