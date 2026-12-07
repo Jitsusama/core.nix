@@ -204,8 +204,8 @@ pub struct Hello {
     /// machine, or says it is passed on, as one passed on, which its
     /// machine's mark holds, from any end but the machine that made
     /// it and whatever it holds the asker as; an end older than this
-    /// hands one heard ahead of its asker's facts to its node as a
-    /// plain take, which no mark holds, so it is asked no build by
+    /// may hand one heard ahead of its asker's facts to its node as
+    /// a plain take, which no mark holds, so it is asked no build by
     /// name.
     #[serde(default)]
     pub brakes: bool,

@@ -392,16 +392,19 @@ impl Carries {
         }
         // And a link held a take by name to a room beside before its
         // end asked one only of an end that says it holds it, so one
-        // from before that is handed none (council 000186, F1). One
-        // the node says is by name is held to that whether or not it
-        // is passed on too, which a node says of no build today.
+        // from before that is handed none (council 000186, F1). The
+        // node holds one it says is by name to that where it is
+        // passed on too, which it says of no build today; the link's
+        // end would ask that one as any build passed on (council
+        // 000191, F4).
         let by_name = matches!(&carried.0, Carried::Take { take, .. } if take.named);
         if by_name && !self.0.contains(&Newer::Braked) {
             return Err(format!(
                 "{machine}'s link here is too old to be handed a build asked of it by name: \
                  its end would ask one of a room that doesn't say it holds it. It runs \
-                 the build this machine's way in starts, and is renewed once that is a \
-                 newer build and {machine} dials again"
+                 the build this machine's way in started it as when {machine} dialled, \
+                 and is renewed as {machine} dials again once that way in starts a newer \
+                 build"
             ));
         }
         Ok(carried)
@@ -1454,9 +1457,10 @@ mod tests {
         carrying.abort();
     }
 
-    // The same councils: and a node hands a build it passes on to a
-    // link that says no newer word than that it carries takes, as a
-    // link process from before a take by name does.
+    // Councils 000186 (F6) and 000188 (F2, F10), 7 December 2026: a
+    // node hands a build it passes on to a link that says no newer
+    // word than that it carries takes, as a link process from before
+    // a take by name does.
     #[tokio::test]
     async fn a_node_hands_a_build_it_passes_on_to_a_link_from_before_a_take_by_name() {
         let asks = Asks::default();
@@ -1577,12 +1581,17 @@ mod tests {
         .await;
         let too_old = "kestrel's link here is too old to be handed a build asked of it by name: \
                        its end would ask one of a room that doesn't say it holds it. It \
-                       runs the build this machine's way in starts, and is renewed once \
-                       that is a newer build and kestrel dials again";
+                       runs the build this machine's way in started it as when kestrel \
+                       dialled, and is renewed as kestrel dials again once that way in \
+                       starts a newer build";
         assert_eq!(
             answered,
             Ok(Ok(Err(too_old.to_owned()))),
             "its asker is told why, and the link is written nothing"
+        );
+        assert!(
+            super::super::tests::protocol_says(too_old, &[("kestrel", "<machine>")]),
+            "and PROTOCOL.md says the refusal as the node does (council 000191, F6)"
         );
         // Any other take is handed to it as before.
         let taking = tokio::spawn({

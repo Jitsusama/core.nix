@@ -506,8 +506,8 @@ async fn a_take_by_name_is_handed_only_to_a_link_whose_end_asks_one_that_holds_i
         Ok(Err(
             "tern's link here is too old to be handed a build asked of it by name: its end \
              would ask one of a room that doesn't say it holds it. It runs the build this \
-             machine's way in starts, and is renewed once that is a newer build and tern \
-             dials again"
+             machine's way in started it as when tern dialled, and is renewed as tern dials \
+             again once that way in starts a newer build"
                 .to_owned()
         )),
         "the node answers the take itself"
