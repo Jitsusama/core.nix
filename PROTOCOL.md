@@ -8910,15 +8910,21 @@ each, and an empty list where the text is empty, so a room that says
 it lacks nothing is told from one that says none. Each name is
 lowercase letters, digits and `-` from a letter or digit on,
 twenty-four at most, eight names at most and none twice, since they
-are a session's word shown to people; where any isn't, where the part
+are a session's word shown to people, and never `folder`, whose key
+would be the node's own `lacks-folder`; where any isn't, where the part
 is no text or is named twice, none is said, and a node holds a
 `lacks` it hears from another node to the same names; one it hears
 that is no list of texts is none said too, and the rest of that room
-stands. A machine whose
+stands. A `lacks` said and not read lays no taint, so the room takes
+sessions as one that says none of it, and the node's log is told how
+it was unread, never the words. A machine whose
 room lacks anything carries a taint for each, below. Each is left
 out as `in_hand` is: by a machine
 within another, whose host says its own, by a node too old to pass
-it on, and where no record is told or found.
+it on, and where no record is told or found; but the `lacks` a
+machine within another says is its own queue's, where its own login
+keeps a record, since a session started within is fed there, and
+never its host's.
 Where no queue's record is written at all, as on a room made in the
 cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
@@ -8967,7 +8973,10 @@ the rest left
 out where nobody keeps it: the record is a session's
 word, so its memory, pressure and limits are never read, and of what
 is read only `lacks` places a start, which it can only keep off the
-machine the record is written on. Such a record
+machine the record is written on: a start, a carry or an eased
+session, and never a run. A start so refused everywhere it could go
+is a start refused, so it may have a stopped machine started or, where
+the start may cost, a machine made, as any refusal may. Such a record
 is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
@@ -9555,9 +9564,15 @@ thing's name, as `lacks-tool-gateway` (a session started there would
 fail in its first minute),
 each
 `never`. Work may tolerate `disk-full` by its key, as a cleanup run on
-a full machine would; tolerating `disk-filling` doesn't lift it. Work
-that needs none of a thing a room lacks may tolerate that taint by its
-key, as a build needs no token of a session's. The
+a full machine would; tolerating `disk-filling` doesn't lift it. A
+start that needs none of a thing a room lacks may tolerate that taint
+by its key. A run is kept off by no `lacks-` taint a room's word
+laid, tolerating nothing: it starts no session, and a run asked of a
+room beside may name no toleration. A machine stopped or out of reach
+carries none of them, whatever its room last said: it says nothing of
+the machine once it is back, so it is no reason beside its being
+away. Where a room lacks several things each taint's `why` says how
+many, since what shows one refusal of a machine shows the first. The
 person's work is held to it as an agent's is, so where every machine's
 disk is critically full a start goes to a machine made for it, or is
 refused with each disk named, rather than starting where it couldn't

@@ -20,17 +20,22 @@
 //! memory free, its pressure and the limits it says it is past are never
 //! read, and nothing that places a session or eases a machine reads the
 //! runs in hand (a run's need of cores reads them; no start does), so a
-//! file a session can write changes neither where work is placed by room
-//! nor what a node eases its machine by.
+//! file a session can write draws no work to a machine and changes
+//! nothing a node eases its machine by.
 //!
 //! What a room lacks ([`Room::lacks`]) is the one part of such a record
-//! a start is placed by, and it only keeps work off the machine the
+//! a start is placed by, and it only keeps sessions off the machine the
 //! record is written on: a room that says it lacks a thing takes no
-//! new session until it says otherwise, and no record draws work to a
-//! machine or keeps it off another. The worker's account alone can see
-//! whether its tokens are there, so nobody else could say it, and a
-//! session that says it falsely costs its own room the starts it would
-//! have taken, as a count of runs in hand too high does.
+//! new session, started, carried or eased there, until it says
+//! otherwise, and no record draws work to a machine or keeps it off
+//! another. A run is kept off by none of it. The worker's account
+//! alone can see whether its tokens are there, so nobody else could
+//! say it, and a session that says it falsely costs its own room the
+//! starts it would have taken, as a count of runs in hand too high
+//! does. One step on, a start refused everywhere it could go is what
+//! has a stopped machine started or one made where the start may
+//! cost, as any refusal is: rooms that say they lack a thing, truly or
+//! not, can so cause a machine to be made for a start that names them.
 //!
 //! The runs in hand ([`InHand`]) are the harness's own count of what the
 //! machine carries and is asked to, said as written for whatever sends a
@@ -225,15 +230,35 @@ where
 /// passes on a name no record could have said, and none of them where
 /// any is not one. What is no list of texts, as a later build might
 /// say it, is none said too, so it costs only itself and never the
-/// room it is said of.
+/// room it is said of. The log is told of what was said and not read
+/// ([`lacks_unread`]).
 fn lacks_heard<'de, D>(heard: D) -> Result<Option<Vec<String>>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let heard = serde_json::Value::deserialize(heard)?;
-    Ok(serde_json::from_value::<Vec<String>>(heard)
-        .ok()
-        .and_then(lacks_formed))
+    if heard.is_null() {
+        return Ok(None);
+    }
+    let how = match serde_json::from_value::<Vec<String>>(heard) {
+        Ok(names) => match lacks_formed(names) {
+            Some(names) => return Ok(Some(names)),
+            None => "names that aren't plain",
+        },
+        Err(_) => "what is no list of names",
+    };
+    lacks_unread("heard from another node", how);
+    Ok(None)
+}
+
+/// Tells the log that what a room lacks was `said` in a way, `how`,
+/// that isn't read, so that none of it is said: unread, it lays no
+/// taint, and the room takes sessions as one whose harness says none
+/// of it, which a harness that wrote it would not know. The line says
+/// the way alone ([`crate::facts::unread`]).
+fn lacks_unread(said: &str, how: &str) {
+    let reads = "so none is said and the room takes work as one that says none of it";
+    crate::facts::unread("what a room lacks", &format!("was {said} as {how}"), reads);
 }
 
 /// The heavy runs a queue has in hand, as its harness's record says
@@ -394,9 +419,10 @@ const TOLD_AT_MOST: u64 = 64 * 1024;
 /// it within two minutes either way, so one
 /// dated ahead lapses as one behind does and no single write outlives
 /// its keeper. Only its shape, its heartbeat, what it would start, the
-/// runs it has in hand, who holds its room whole and how old its
-/// store's main is are parsed: the record is a session's word, so what
-/// it says of the machine is never read.
+/// runs it has in hand, who holds its room whole, how old its store's
+/// main is and what a session started there would lack are parsed: the
+/// record is a session's word, so what it says of the machine is never
+/// read.
 ///
 /// # Errors
 ///
@@ -549,11 +575,18 @@ const LACKS_AT_MOST: usize = 8;
 /// The most letters a thing lacked is named with.
 const LACK_AT_MOST: usize = 24;
 
+/// The names no room may say it lacks: each would make a key the node
+/// lays for a reason of its own
+/// ([`crate::placement::LACKS_FOLDER`]), and one key would then mean
+/// two things.
+const LACKS_THE_NODES_OWN: [&str; 1] = ["folder"];
+
 /// `names` as what a room lacks, where each is lowercase letters,
 /// digits and `-` from a letter or digit on, twenty-four at most, there
-/// are eight at most and none is said twice: a name is a session's
-/// word shown to people and said in a refusal.
-fn lacks_formed(names: Vec<String>) -> Option<Vec<String>> {
+/// are eight at most, none is said twice and none is the node's own
+/// ([`LACKS_THE_NODES_OWN`]): a name is a session's word shown to
+/// people and said in a refusal.
+pub(crate) fn lacks_formed(names: Vec<String>) -> Option<Vec<String>> {
     let plain = |name: &String| {
         let lowercase = |letter: &u8| letter.is_ascii_lowercase() || letter.is_ascii_digit();
         name.len() <= LACK_AT_MOST
@@ -561,6 +594,7 @@ fn lacks_formed(names: Vec<String>) -> Option<Vec<String>> {
             && name
                 .bytes()
                 .all(|letter| lowercase(&letter) || letter == b'-')
+            && !LACKS_THE_NODES_OWN.contains(&name.as_str())
     };
     let once = names.iter().collect::<BTreeSet<_>>().len() == names.len();
     (names.len() <= LACKS_AT_MOST && once && names.iter().all(plain)).then_some(names)
@@ -571,13 +605,36 @@ fn lacks_formed(names: Vec<String>) -> Option<Vec<String>> {
 /// space between each (a list is never a part): none of them where the
 /// text is empty, and nothing said where it says none, where what it
 /// says is no text or where the names aren't formed
-/// ([`lacks_formed`]).
+/// ([`lacks_formed`]). The log is told of what is said and not read
+/// ([`lacks_unread`]).
 fn lacks(record: &[u8]) -> Option<Vec<String>> {
-    let written: String = room_part!(record, "lacks")?;
-    if written.is_empty() {
-        return Some(Vec::new());
+    #[derive(Deserialize)]
+    struct Queue {
+        room: Option<Part>,
     }
-    lacks_formed(written.split(' ').map(str::to_owned).collect())
+    #[derive(Deserialize)]
+    struct Part {
+        lacks: Option<serde_json::Value>,
+    }
+    let Ok(queue) = serde_json::from_slice::<Queue>(record) else {
+        // The record read as a queue's before this was asked of it, so
+        // what doesn't read is this part: one said twice.
+        lacks_unread("said", "a part that doesn't read");
+        return None;
+    };
+    let written = queue.room?.lacks?;
+    let how = match &written {
+        serde_json::Value::String(names) if names.is_empty() => return Some(Vec::new()),
+        serde_json::Value::String(names) => {
+            match lacks_formed(names.split(' ').map(str::to_owned).collect()) {
+                Some(names) => return Some(names),
+                None => "names that aren't plain".to_owned(),
+            }
+        }
+        other => crate::facts::shown(other),
+    };
+    lacks_unread("said", &how);
+    None
 }
 
 /// The heavy runs in hand that `record`, a queue's, says in its `room`,

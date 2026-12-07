@@ -881,6 +881,16 @@ where
     }))
 }
 
+/// Tells the log that `what` was said in a way this build doesn't
+/// read, and so `reads` as it says: `how` names the way and never the
+/// words, which are a session's to write. Once for each way of each
+/// thing, of the eight an hour has ([`says_unknown`]).
+pub(crate) fn unread(what: &str, how: &str, reads: &str) {
+    if says_unknown(&format!("{what} {how}")) {
+        said!("{what} {how}, which this build doesn't read, {reads}");
+    }
+}
+
 /// Tells the log that `what` was said as `word`, which this build
 /// doesn't know, and so `reads` as it says: once for each word of
 /// each thing, of the eight an hour has ([`says_unknown`],
@@ -1082,10 +1092,12 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// and its own login's is left unread for it, kept, stale or not there, so
 /// neither a stale one nor one that can't be looked for says no room
 /// any longer. The told record is a session's word rather than the
-/// node's own: it says only what its queue would start now and the
-/// heavy runs it has in hand, which nothing places or eases by (a run's
-/// need of cores reads them; no start does), and nothing where nobody
-/// keeps it or it can't be read
+/// node's own: it says only what its queue would start now, the heavy
+/// runs it has in hand, which nothing places or eases by (a run's
+/// need of cores reads them; no start does), and what a session
+/// started there would lack, which keeps starts, carries and eased
+/// sessions off that machine alone ([`Room::lacks`]), and nothing
+/// where nobody keeps it or it can't be read
 /// ([`Sources::told_fault`]),
 /// while the memory free, the pressure and the limits it is past stay
 /// its kernel's, so no session's file makes a room look empty or full to
@@ -1224,16 +1236,17 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
     // said by both, whatever sums them would count them twice. Who
     // borrowed the host and how old its store is stay the host's too,
     // as does what a session on the host would lack: one started within
-    // is fed by the machine within.
+    // is fed by the machine within, so what it would lack there is what
+    // this machine's own queue says, where its own login keeps one.
     let (power, room) = match host {
         Some(host) => (
             host.power,
-            host.room.map(|room| Room {
+            host.room.map(|hosts| Room {
                 in_hand: None,
                 lent: None,
                 store_main_age: None,
-                lacks: None,
-                ..room
+                lacks: room.as_ref().and_then(|own| own.lacks.clone()),
+                ..hosts
             }),
         ),
         None => (read.power, room),

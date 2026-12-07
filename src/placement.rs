@@ -497,9 +497,12 @@ pub const DISK_FULL: &str = "disk-full";
 /// What the key of a taint begins with that a machine carries for each
 /// thing its room says a session started there would lack in its first
 /// minute ([`Room::lacks`]), the thing's name after it, as
-/// `lacks-tool-gateway`: each takes no work, since a session placed
-/// there would start and fail, and work that needs none of a thing, as
-/// a build needs no token of a session's, tolerates it by its key.
+/// `lacks-tool-gateway`: each takes no start, since a session placed
+/// there would start and fail, and a start that needs none of a thing
+/// tolerates it by its key. A run is kept off by none of them
+/// ([`decide_run_as_of`]): it starts no session. No name a room may
+/// say makes [`LACKS_FOLDER`], which is the node's own
+/// ([`crate::room::lacks_formed`]).
 pub const LACKS: &str = "lacks-";
 
 /// The key of the refusal an agent's work meets on a machine whose ground
@@ -1405,13 +1408,29 @@ pub fn decide_run_as_of(
     now: jiff::Timestamp,
 ) -> Decision {
     decide_weighing(
-        work,
+        &minding_no_lack(work, machines),
         machines,
         loads,
         (refused, kits),
         now,
         &Weights::for_a_run(),
     )
+}
+
+/// `work` as a run of it is judged: minding nothing that a room among
+/// `machines` says a session started there would lack
+/// ([`Room::lacks`]), since a run starts no session. No run the node
+/// asks of a room beside may name a toleration, so one judged as a
+/// start is would find every room that lost a token closed to builds.
+/// Whatever else refuses keeps a run off as it does a start.
+fn minding_no_lack(work: &Work, machines: &[Machine]) -> Work {
+    let mut work = work.clone();
+    for taint in machines.iter().flat_map(lacked) {
+        if !work.tolerating(&taint.key) {
+            work.tolerates.push(taint.key);
+        }
+    }
+    work
 }
 
 /// Decides as of `now`, by a draw of its own, weighed by `weights`.
@@ -1987,22 +2006,40 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
 
 /// A taint that refuses for each thing `machine`'s room says a session
 /// started there would lack, in the order the room said them; none where
-/// it lacks nothing or says none of it.
+/// it lacks nothing or says none of it. None of a machine stopped or
+/// out of reach either: what its room last said it lacks says nothing
+/// of it once it is back, as its room's cores and memory don't, and a
+/// reason beside its being away would keep a stopped one from being
+/// started again and a start that may wait from waiting for it. Where
+/// it lacks several, each says so, since what shows one refusal of a
+/// machine shows the first.
 fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
-    machine
+    let lacks = machine
         .room
         .as_ref()
+        .filter(|_| machine.state == Readiness::Ready)
         .and_then(|room| room.lacks.as_deref())
-        .unwrap_or_default()
-        .iter()
-        .map(|name| Taint {
+        .unwrap_or_default();
+    let many = lacks.len();
+    lacks.iter().map(move |name| {
+        let why = if many == 1 {
+            format!(
+                "its room says a session started there would lack {name} (a start \
+                 that needs none may tolerate {LACKS}{name}; no run is kept off by it)"
+            )
+        } else {
+            format!(
+                "its room says a session started there would lack {name}, one of {many} \
+                 things it lacks, each refusing by a key of its own (a start that needs \
+                 none of them may tolerate each; no run is kept off by them)"
+            )
+        };
+        Taint {
             key: format!("{LACKS}{name}"),
             effect: Effect::Never,
-            why: format!(
-                "its room says a session started there would lack {name} (work that \
-                 needs none may tolerate {LACKS}{name})"
-            ),
-        })
+            why,
+        }
+    })
 }
 
 /// One machine, as work sees it.
@@ -3420,16 +3457,15 @@ pub(crate) mod tests {
     // rooms that lost a token would otherwise go dark for builds.
     #[test]
     fn a_run_is_kept_off_no_room_by_what_a_session_there_would_lack() {
+        type Decides = fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp) -> Decision;
         let mut skiff = machine("skiff", "linux", 30, &[]);
         skiff.room.as_mut().expect("a room").lacks =
             Some(vec!["tool-gateway".to_owned(), "delta".to_owned()]);
         let work = needing(Vec::new());
-        let decide =
-            |decide: fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp) -> Decision,
-             realm: &[Machine]| {
-                let decision = decide(&work, realm, &Loads::new(), &[], &Kits::default(), now());
-                placed(&decision.placement).map(str::to_owned)
-            };
+        let decide = |decide: Decides, realm: &[Machine]| {
+            let decision = decide(&work, realm, &Loads::new(), &[], &Kits::default(), now());
+            placed(&decision.placement).map(str::to_owned)
+        };
         let lone = [skiff.clone()];
         assert_eq!(
             decide(decide_newest_as_of, &lone),
