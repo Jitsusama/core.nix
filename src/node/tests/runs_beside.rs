@@ -551,15 +551,35 @@ fn keep(folder: &Path, mode: u32) {
 }
 
 /// What asking a folder of this account's own group to hand its
-/// group down showed: nothing where the asking was taken and the
-/// folder reads back kept whole, and otherwise why no shared scratch
-/// can be stood here, by a refusal's own words or by how the folder
-/// was kept with no word of it.
-fn handed_down(asked: &io::Result<()>, kept: u32) -> Result<(), String> {
+/// group down showed.
+#[derive(Debug, PartialEq)]
+enum HandedDown {
+    /// The asking was taken and the folder reads back kept whole.
+    Kept,
+    /// No shared scratch can be stood here, one of the two ways seen:
+    /// the asking refused for want of the right to ask it, or taken
+    /// and the folder kept with that one bit dropped and no word.
+    NotHere(String),
+    /// Neither: an answer no system seen gives, so a fault of the
+    /// fixture or the system that a case must fail on, not pass over.
+    Unknown(String),
+}
+
+/// What `asked`, the answer to asking `2770` of a folder, and `kept`,
+/// how the folder reads back, show ([`HandedDown`]).
+fn handed_down(asked: &io::Result<()>, kept: u32) -> HandedDown {
     match asked {
-        Err(why) => Err(format!("the asking was refused: {why}")),
-        Ok(()) if kept != 0o2770 => Err(format!("it was kept {kept:04o} with no word")),
-        Ok(()) => Ok(()),
+        Err(why) if why.kind() == io::ErrorKind::PermissionDenied => {
+            HandedDown::NotHere(format!("the asking was refused: {why}"))
+        }
+        Err(why) => HandedDown::Unknown(format!("the asking failed: {why}")),
+        Ok(()) if kept == 0o2770 => HandedDown::Kept,
+        Ok(()) if kept == 0o770 => {
+            HandedDown::NotHere(format!("it was kept {kept:04o} with no word"))
+        }
+        Ok(()) => HandedDown::Unknown(format!(
+            "it was kept {kept:04o}, neither as asked nor with that one bit dropped"
+        )),
     }
 }
 
@@ -568,19 +588,33 @@ fn handed_down(asked: &io::Result<()>, kept: u32) -> Result<(), String> {
 // the folder was this account's own group's; the same hour, as the
 // person's own account there, a fresh folder set `2770` read back
 // `2770`. So whether a shared scratch can be stood is what the kernel
-// keeps, never what it answers, and this holds each way that reads.
+// keeps, never what it answers. Our council 000156 the same day: the
+// reading passed over every error and every other mode alike, so a
+// fault no system gives skipped four cases with no word; only the
+// two answers seen are passed over, and each way is held here.
 #[test]
 fn a_folder_hands_its_group_down_only_where_it_reads_back_kept_whole() {
-    let refusal = || Err(io::Error::from(io::ErrorKind::PermissionDenied));
-    assert_eq!(handed_down(&Ok(()), 0o2770), Ok(()), "kept whole");
-    let dropped = handed_down(&Ok(()), 0o770).expect_err("dropped with no word");
-    assert!(dropped.contains("kept 0770 with no word"), "{dropped}");
-    let wider = handed_down(&Ok(()), 0o2775).expect_err("not as asked");
-    assert!(wider.contains("kept 2775"), "{wider}");
-    let refused = handed_down(&refusal(), 0o700).expect_err("refused outright");
-    assert!(refused.contains("the asking was refused"), "{refused}");
-    let unread = handed_down(&refusal(), 0o2770).expect_err("a refusal wins");
-    assert!(unread.contains("the asking was refused"), "{unread}");
+    let failing = |kind: io::ErrorKind| Err(io::Error::from(kind));
+    let refusal = || failing(io::ErrorKind::PermissionDenied);
+    let passed_over = |shown: HandedDown, words: &str| match shown {
+        HandedDown::NotHere(why) => assert!(why.contains(words), "{why}"),
+        other => panic!("{other:?} is passed over, saying {words}"),
+    };
+    let failed_on = |shown: HandedDown, words: &str| match shown {
+        HandedDown::Unknown(why) => assert!(why.contains(words), "{why}"),
+        other => panic!("{other:?} is failed on, saying {words}"),
+    };
+    assert_eq!(handed_down(&Ok(()), 0o2770), HandedDown::Kept, "kept whole");
+    passed_over(handed_down(&Ok(()), 0o770), "kept 0770 with no word");
+    passed_over(handed_down(&refusal(), 0o700), "the asking was refused");
+    passed_over(handed_down(&refusal(), 0o2770), "the asking was refused");
+    failed_on(handed_down(&Ok(()), 0o2775), "kept 2775");
+    failed_on(handed_down(&Ok(()), 0o700), "kept 0700");
+    failed_on(handed_down(&Ok(()), 0o2750), "kept 2750");
+    let lost = handed_down(&failing(io::ErrorKind::NotFound), 0o700);
+    failed_on(lost, "the asking failed");
+    let lost = handed_down(&failing(io::ErrorKind::NotFound), 0o2770);
+    failed_on(lost, "the asking failed");
 }
 
 /// Whether a folder keeps the bit that hands its group down here,
@@ -588,28 +622,32 @@ fn a_folder_hands_its_group_down_only_where_it_reads_back_kept_whole() {
 /// of a fresh folder given this account's own group, and answered by
 /// how that folder reads back ([`handed_down`]): a sandbox a Linux
 /// build runs its tests in refuses the asking outright, and a Mac's
-/// build account takes it and keeps the folder without the bit, with
-/// no word. Either way no scratch reads as shared there, the node
-/// opens nothing to a group, and the case says so once and asks
-/// nothing. Where the bit is kept, `keep` still fails on any folder
-/// that loses it. Reading the Mac's drop as an account outside the
-/// folder's group was wrong (main's 473rd): the folder was this
-/// account's own group's and the bit still fell.
+/// build took it and kept the folder without the bit, with no word.
+/// Either way no scratch reads as shared there, the node opens
+/// nothing to a group, and the case says so and asks nothing. Any
+/// other answer fails the case, as `keep` does on any later folder
+/// that loses the bit where this one kept it. Why the Mac's build
+/// lost it isn't known: the folder was this account's own group's,
+/// so reading it as an account outside the folder's group was wrong
+/// (main's 473rd), and the person's own account on the same Mac
+/// kept the bit, in another temporary folder and with groups come
+/// by another way.
 fn a_group_is_handed_down_here() -> bool {
     use std::os::unix::fs::PermissionsExt;
+    const ASKED: &str = "2770 was asked of a folder of this account's own group";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let asked = given_this_accounts_group(dir.path())
         .and_then(|()| fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o2770)));
     match handed_down(&asked, open_to(dir.path())) {
-        Ok(()) => true,
-        Err(why) => {
+        HandedDown::Kept => true,
+        HandedDown::NotHere(why) => {
             eprintln!(
                 "no folder keeps the bit that hands its group down here, so no shared \
-                 scratch is asked of: 2770 was asked of a folder of this account's own \
-                 group, and {why}"
+                 scratch is asked of: {ASKED}, and {why}"
             );
             false
         }
+        HandedDown::Unknown(why) => panic!("{ASKED}, and {why}"),
     }
 }
 
