@@ -35,9 +35,11 @@ fn written(config: &Config, now: f64) -> Option<Value> {
 /// How the budgets stand, a line each for a person, from the facts the
 /// JSON gives: the month's whole, each budget by its label, and the one
 /// session's spend where one was asked for. A fact that isn't there is
-/// left empty, never made up.
+/// left empty, never made up. A label, a budget's name and a session's
+/// id are words from outside, a config's or a feed's, so each is drawn
+/// as the kit draws such words, on one line.
 fn said(standing: &Value) -> String {
-    let words = |fact: &Value| fact.as_str().unwrap_or_default().to_owned();
+    let words = |fact: &Value| terminal_kit::layout::spaced(fact.as_str().unwrap_or_default());
     let total = &standing["total"];
     let mut out = format!(
         "{} this month, {}.\n\n",
@@ -63,11 +65,26 @@ fn said(standing: &Value) -> String {
             out,
             "\nSession {} draws on {}: {} in all.",
             words(&session["id"]),
-            session["budget"].as_str().unwrap_or("nothing yet"),
+            session["budget"]
+                .as_str()
+                .map_or_else(|| "nothing yet".to_owned(), terminal_kit::layout::spaced),
             words(&session["spent"]["shown"])
         );
     }
     out
+}
+
+/// The line that says a person's lines are the watch's last pass's, and
+/// how long ago that was: they can be eleven minutes old, and a pass of
+/// the command's own is of now.
+fn as_of(written: &Value, now: f64) -> String {
+    let at = written["at"].as_str().and_then(crate::time::parse);
+    let minutes = at.map_or(0.0, |at| ((now - at) / 60.0).floor().max(0.0));
+    if minutes < 1.0 {
+        "\nAs the watch's pass under a minute ago had it.\n".to_owned()
+    } else {
+        format!("\nAs the watch's pass {minutes} min ago had it.\n")
+    }
 }
 
 /// `budgets`: how each budget stands, as JSON for the harness, or a line
@@ -79,23 +96,26 @@ pub(super) fn budgets(
     session: Option<&str>,
 ) -> Result<(), Failure> {
     no_own_form(context, "budgets")?;
+    let now = crate::time::now();
     let last = if session.is_none() {
-        written(config, crate::time::now())
+        written(config, now)
     } else {
         None
     };
-    let standing = if let Some(written) = last {
-        written
+    let (standing, from) = if let Some(written) = last {
+        let from = as_of(&written, now);
+        (written, from)
     } else {
         let (_, picture) = picture(context, config)?;
         let standing = crate::standing::standing(&picture, config, session);
-        serde_json::to_value(&standing).map_err(|error| {
+        let put = serde_json::to_value(&standing).map_err(|error| {
             Failure::new(Exit::Bug, "the budgets couldn't be put as JSON")
                 .because(error.to_string())
-        })?
+        })?;
+        (put, String::new())
     };
     if context.format().is_json() {
         return answer(context, "spend-watch.budgets/1", standing);
     }
-    wrote(context.say(&said(&standing)))
+    wrote(context.say(&format!("{}{from}", said(&standing))))
 }
