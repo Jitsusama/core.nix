@@ -537,6 +537,20 @@ in
           keeper of `merges`. Null reads none.
         '';
       };
+      runs = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
+        default = null;
+        example = "/home/me/.cache/run-road/ask-runs.state.tsv";
+        description = ''
+          The table a run road's placer keeps on this machine of the
+          runs sessions asked it to place on a room, a row an ask
+          (src/fan_out/runs.rs names its columns). An ask still
+          waiting for a room ten minutes on, or refused, is said with
+          the road's own words to the session leading its asker, else
+          to the keeper of `runs`; three or more waiting at once are
+          said to the lead. Null reads none.
+        '';
+      };
       keepers = lib.mkOption {
         type = lib.types.attrsOf lib.types.str;
         default = { };
@@ -545,12 +559,14 @@ in
         };
         description = ''
           The mesh address of the session that keeps each record, by
-          the record's name (`bookings`, `heads`, `shares` or `merges`),
-          which a line names as the one to ask. A keeper also hears of a row
+          the record's name (`bookings`, `heads`, `shares`, `merges` or
+          `runs`), which a line names as the one to ask. A keeper also
+          hears of a row
           whose own session is none under the lead: a booking's asker,
           or the hub of a head handed to a reader. With no keeper of
           the heads named, such a head is said to no one, as is a merge
-          request with no hub and no keeper of `merges`.
+          request with no hub and no keeper of `merges`, and a run asked
+          for by a session not under the lead with no keeper of `runs`.
         '';
       };
     };
@@ -991,6 +1007,10 @@ in
           ++ lib.optionals (cfg.fanOut.merges != null) [
             "--merges"
             cfg.fanOut.merges
+          ]
+          ++ lib.optionals (cfg.fanOut.runs != null) [
+            "--runs"
+            cfg.fanOut.runs
           ]
           ++ lib.concatLists (
             lib.mapAttrsToList (record: address: [

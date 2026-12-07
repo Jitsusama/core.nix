@@ -536,6 +536,8 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             "/kept/copies",
             "--merges",
             "/kept/merge-asks.tsv",
+            "--runs",
+            "/kept/ask-runs.state.tsv",
             "--keeper",
             "bookings=B",
             "--show",
@@ -550,6 +552,7 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             && asked.who.no_room == ["main", "laptop"]
             && asked.realm.as_deref() == Some("work")
             && asked.merges.as_deref() == Some(std::path::Path::new("/kept/merge-asks.tsv"))
+            && asked.runs.as_deref() == Some(std::path::Path::new("/kept/ask-runs.state.tsv"))
             && asked.who.keeper("bookings", "the sheet's keeper") == "the sheet's keeper (B)"
             && asked.who.keeper("heads", "the readers' hub") == "the readers' hub",
         "{asked:?}"
