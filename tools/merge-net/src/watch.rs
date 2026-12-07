@@ -1619,15 +1619,18 @@ pub fn quick_beside(
                 let how = format!("passes again at {}", short(&head));
                 settler.write_unless_busy(|| clear_hold_of(world, state, check, &head, &how))
             }
-            Outcome::Failed => settler.write_unless_busy(|| failed_again(state, check, &head)),
+            Outcome::Failed => {
+                settler.write_unless_busy(|| failed_again(world, state, check, &head))
+            }
             _ => continue,
         };
         // A settle can hold the write through its runs, for half an hour
-        // or more, and the look would wait on it with main unwatched.
+        // or more, and the look would wait on it with main unwatched. A
+        // net that leaves takes no write either.
         let Some(wrote) = wrote else {
             state.say(&format!(
-                "a settle is writing the hold, so what {check} did at {} is written at the \
-                 next look, which asks again from {}",
+                "the hold can't be written now, as a settle writes it or the net leaves, so \
+                 what {check} did at {} is written at the next look, which asks again from {}",
                 short(&head),
                 short(&base)
             ));
@@ -1864,12 +1867,17 @@ fn holds_the_break(world: &dyn World, state: &State, hold: &Value, head: &str) -
 /// skipped where that head builds the test as it last failed, and a
 /// hold that named only where it first failed had the test run again at
 /// every head since that built it otherwise, mended or not.
-fn failed_again(state: &State, test: &str, head: &str) -> Result<(), String> {
+///
+/// The mark moves only forward: a failure at a head from before the one
+/// it names, as a run handed earlier and taken up late hears, or at one
+/// git can't place against it, is written nowhere, since a pass between
+/// the two would then clear the hold.
+fn failed_again(world: &dyn World, state: &State, test: &str, head: &str) -> Result<(), String> {
     let mut holds = state.holds();
     let Some(hold) = holds.iter_mut().find(|hold| hold["test"] == test) else {
         return Ok(());
     };
-    if hold["fails_at"] == head {
+    if hold["fails_at"] == head || !holds_the_break(world, state, hold, head) {
         return Ok(());
     }
     hold["fails_at"] = json!(head);
@@ -1909,7 +1917,19 @@ fn clear_what_mended(
             match attempt(world, state, head, &test) {
                 Outcome::Passed => "passes again at",
                 Outcome::Failed => {
-                    settler.write(|| failed_again(state, &test, head))?;
+                    // Only the run at main's newest head reads this, so
+                    // the round waits on no settle's write for it, half
+                    // an hour or more at most heads a hold stands at.
+                    let wrote =
+                        settler.write_unless_busy(|| failed_again(world, state, &test, head));
+                    if wrote.is_none() {
+                        state.say(&format!(
+                            "the hold can't be written now, as a settle writes it or the net \
+                             leaves, so that {test} failed again at {} isn't written to its hold",
+                            short(head)
+                        ));
+                    }
+                    wrote.transpose()?;
                     continue;
                 }
                 _ => continue,
@@ -6911,7 +6931,7 @@ mod tests {
         );
         let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
         assert!(
-            log.contains("a settle is writing the hold, so what check-c did at r is written"),
+            log.contains("as a settle writes it or the net leaves, so what check-c did at r is"),
             "a look that left a hold unwritten said nothing of it: {log}"
         );
     }
@@ -6973,8 +6993,20 @@ mod tests {
         });
         assert_eq!(
             (state.hold(), world.built()),
-            (Some(hold), Vec::new()),
+            (Some(hold.clone()), Vec::new()),
             "a run handed at an older head ran, or moved where the test last failed back"
+        );
+        failed_again(&world, &state, "vm-z", "m").unwrap();
+        assert_eq!(
+            state.hold(),
+            Some(hold),
+            "a failure at an older head, however it was heard, moved the mark back"
+        );
+        failed_again(&world, &state, "vm-z", "elsewhere").unwrap();
+        assert_eq!(
+            state.hold().map(|hold| hold["fails_at"].clone()),
+            Some(json!("n")),
+            "a failure at a head git can't place against the mark moved it"
         );
     }
 
