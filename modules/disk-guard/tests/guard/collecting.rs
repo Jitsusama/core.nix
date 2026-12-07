@@ -1702,6 +1702,15 @@ fn a_collect_that_runs_out_while_the_store_is_to_be_listed_again_says_so() {
          store is listed again, or one after that listing still did: {:?}",
         store.log()
     );
+    // Its own journal says what it answered, where it said `exhausted`
+    // and left nothing to tell why the asker looked again.
+    let passes = store.passes();
+    let ends: Vec<_> = passes.iter().map(|pass| pass["end"].clone()).collect();
+    assert_eq!(
+        ends[ends.len() - 3..],
+        ["relisting", "relisting", "exhausted"],
+        "the system daemon journalled other than it answered: {passes:?}"
+    );
 }
 
 #[test]

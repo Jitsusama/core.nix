@@ -3,9 +3,9 @@
 
 use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
-use super::relist::{UNCOUNTED_IN_A_ROW, row_after};
+use super::relist::row_after;
 use super::status::{LastPass, Passing, Status};
-use super::{Aim, Guard, Rest, Watched, aim, ending};
+use super::{Aim, Guard, Rest, Watched, aim};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::Source;
@@ -519,7 +519,9 @@ impl Guard {
             let aimed = aim(decision, surveyed);
             let end = self.pass_on(tick, device, &here, aimed, thresholds, &mut scan);
             // Taken after every pass, so one disk's answer isn't another's.
-            let relisting = scan.take_relisting() || self.relisting_on(device);
+            let relisting = self.told_relisting(device, &scan);
+            let uncounted = self.spared(device, &end, &scan);
+            scan.take_relisting();
             if decision == Decision::Collect {
                 self.rest_collect(tick.wall + self.stepped.elapsed().as_secs_f64(), &offered);
             }
@@ -547,9 +549,7 @@ impl Guard {
                 // only, though: a failed listing rests hours with its ask
                 // standing, any account can keep one asked for, and a
                 // nearly full disk surveys at every pass.
-                let told = watched.rest.map_or(0, |rest| rest.row);
                 let ran_out = matches!(end, End::Exhausted) && !unheard;
-                let uncounted = ran_out && relisting && told < UNCOUNTED_IN_A_ROW;
                 let exhausted = ran_out && !uncounted;
                 // Filling or nearly full only: a healthy disk's rest goes at
                 // its next measure, so a long rest promised there would never
@@ -698,7 +698,7 @@ impl Guard {
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);
         self.learn_from_pass(tick, device, (goal, why, whole), &report, scan, started);
         self.note_actions(here, &report.actions, (tick.wall, &given_up), &held);
-        let end = ending(&report.end);
+        let end = self.ended(device, &report.end, scan);
         let seconds = started.elapsed().as_secs_f64();
         let failing = say_pass(&report, scan, seconds, &crate::clock::stamp(tick.wall));
         // A journal on a full disk is told of and the step goes on, as each

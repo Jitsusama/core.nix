@@ -1,8 +1,10 @@
 //! Whether Nix's garbage is to be listed again, generations having
 //! expired or a batch having found its listing stale, and how soon.
 
-use super::{Guard, Rest};
+use super::{Guard, Rest, ending};
 use crate::band::Band;
+use crate::host::Scan;
+use crate::pass::{End, RELISTING};
 
 /// How soon another listing is asked for: the soonest last, so `max`
 /// keeps the sooner of two asks.
@@ -42,7 +44,7 @@ const UNRESTED_IN_A_ROW: u8 = 2;
 /// disk's rest begins the row again: a pass that reaches, is stopped
 /// or is cut by its length, a healthy reading. A restart forgets the
 /// count too, though it keeps an emptied rest.
-pub(super) const UNCOUNTED_IN_A_ROW: u8 = 5;
+const UNCOUNTED_IN_A_ROW: u8 = 5;
 
 /// How many passes stand in a disk's row after one that followed the
 /// rest `before`: whether it `ran_out`, the system daemon heard, was
@@ -175,6 +177,37 @@ impl Guard {
     /// or is to be.
     pub(super) fn relisting_on(&self, device: u64) -> bool {
         self.relisting() && self.store().is_some_and(|(_, store)| store == device)
+    }
+
+    /// Whether a pass on `device` was told the store's garbage is listed
+    /// again, here or by the system daemon's word in `scan`.
+    pub(super) fn told_relisting(&self, device: u64, scan: &Scan) -> bool {
+        scan.relisting() || self.relisting_on(device)
+    }
+
+    /// Whether a pass on `device` that ended `end` ran out uncounted:
+    /// the system daemon was heard, the pass was told the store's
+    /// garbage is listed again, and fewer than `UNCOUNTED_IN_A_ROW` in
+    /// a row went so before it.
+    pub(super) fn spared(&self, device: u64, end: &End, scan: &Scan) -> bool {
+        let rest = self.watched.get(&device).and_then(|watched| watched.rest);
+        matches!(end, End::Exhausted)
+            && !scan.went_unheard()
+            && self.told_relisting(device, scan)
+            && rest.map_or(0, |rest| rest.row) < UNCOUNTED_IN_A_ROW
+    }
+
+    /// How a pass on `device` that ended `end` is journalled and told.
+    /// One that ran out uncounted says the store is listed again rather
+    /// than that nothing is left: through five such passes the status
+    /// said the disk had cleared all it may, and a nearly full disk's
+    /// notice asked its owner to delete something after each.
+    pub(super) fn ended(&self, device: u64, end: &End, scan: &Scan) -> String {
+        if self.spared(device, end, scan) {
+            RELISTING.to_owned()
+        } else {
+            ending(end)
+        }
     }
 }
 

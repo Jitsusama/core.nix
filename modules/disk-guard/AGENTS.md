@@ -306,7 +306,10 @@ or launchd, and [`home.nix`][2] the account's.
   told of none adds to the row too, as answers that alternate would
   else buy a survey between each two spared passes, eleven in a row. A
   pass that fell short otherwise neither adds to the row nor begins it
-  again. Its status
+  again. An uncounted pass is journalled and told `relisting` too, not
+  `exhausted`: the status doesn't say the disk has cleared all it may,
+  and a nearly full disk's notice says its store is listed again and
+  asks nothing of its owner. An emptied disk's status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the
