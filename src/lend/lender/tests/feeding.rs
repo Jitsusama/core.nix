@@ -671,7 +671,8 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
         "vms": [{"prefix": "tern", "budget": "models", "requests_a_day": 10},
                  {"prefix": "tern-2", "budget": "models", "requests_a_day": 10},
                  {"prefix": "kestrel", "budget": "models", "requests_a_day": 10},
-                 {"prefix": "kestrel", "budget": "models", "requests_a_day": 10}],
+                 {"prefix": "kestrel", "budget": "models", "requests_a_day": 10},
+                 {"name": "osprey-1", "budget": "models", "requests_a_day": 10}],
         "budgets": {"models": {"upstream": "relay/models.sock", "host": "models.example",
                                 "paths": ["/v1/messages"], "auth_header": "authorization",
                                 "key": ["/bin/sh", "-c", "printf key"]}},
@@ -692,6 +693,10 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
     assert!(
         !lender.feeds_to("kestrel-1"),
         "and one whose longest prefix two lends say is lent by none, so fed nothing"
+    );
+    assert!(
+        lender.feeds_to("osprey-1") && !lender.feeds_to("osprey-10"),
+        "one a lend names whole is fed, and no other its name starts"
     );
     cut(&lend, &Cut::Machine("tern-1".to_owned())).expect("cut");
     assert!(!lender.feeds_to("tern-1"), "nor one cut off");

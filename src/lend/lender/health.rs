@@ -169,6 +169,17 @@ mod tests {
         let why = health["why"].as_str().expect("why");
         assert!(why.contains("elsewhere"), "its own budget too: {why}");
 
+        let entry = lend["vms"][0].as_object_mut().expect("an entry");
+        entry.remove("prefix");
+        entry.insert("name".to_owned(), json!("agents-b1"));
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let health = lender.health();
+        assert_eq!(
+            health["why"],
+            "the machine agents-b1 names the budget elsewhere, which it doesn't keep",
+            "a lend naming one machine whole says that machine"
+        );
+
         fs::write(&file, taken().to_string()).expect("the lend is fixed");
         assert_eq!(state(&lender), "answering", "every budget named is kept");
     }
