@@ -324,6 +324,24 @@ mod tests {
     }
 
     #[test]
+    fn the_latest_handed_out_are_the_ones_held_and_no_copies() {
+        let mut state = State::default();
+        state.add_messages(vec![
+            message("a1", AT[1], "quest.a"),
+            message("b1", AT[2], "quest.b"),
+        ]);
+        let once = state.latest_by_group(2);
+        let again = state.latest_by_group(2);
+        assert_eq!(once.len(), 2, "both are among the latest");
+        assert!(
+            once.iter()
+                .zip(&again)
+                .all(|(one, same)| Arc::ptr_eq(one, same)),
+            "asked twice, each is the very message held, which a keeper knows without reading it"
+        );
+    }
+
+    #[test]
     fn recent_messages_come_oldest_first_from_the_groups_asked_for() {
         let mut state = State::default();
         state.add_messages(vec![
