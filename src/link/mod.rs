@@ -65,6 +65,7 @@ mod patch;
 mod reached;
 pub mod refused;
 mod runs;
+mod said_again;
 pub mod share_pace;
 #[cfg(test)]
 mod stand_in;
@@ -1670,6 +1671,7 @@ async fn run_paced(
         keeps: Keeps::of(worker || releases),
         earlier: Earlier::Uncounted,
         unnamed: Unnamed::default(),
+        said_again: said_again::SaidAgain::default(),
         moving: BTreeMap::new(),
         longest_return: None,
         ended: VecDeque::new(),
@@ -3862,6 +3864,9 @@ struct End<S: Store> {
     /// one line once the last of them is settled
     /// ([`Self::unnamed_settled`]).
     unnamed: Unnamed,
+    /// What the log said lately of the words a worker said again that
+    /// this machine keeps as another's ([`said_again`]).
+    said_again: said_again::SaidAgain,
     /// The sessions a worker spoke for while each stood through
     /// another worker ([`Moving`]): its word waits among the unkept
     /// for that one's end, no longer than [`MOVES_WITHIN`], and one
@@ -5430,7 +5435,10 @@ impl<S: Store> End<S> {
     /// two would differ and the older line be said. Where this machine
     /// heard what it holds is no part of the words ([`HEARD_FROM`]):
     /// another machine may have passed the worker's word on before the
-    /// worker said it here itself. Nothing that steers this
+    /// worker said it here itself. One held as another's word, a
+    /// worker's or none's, is said as that ([`Untaken::Anothers`]): an
+    /// end of the worker from before it passed on no word it heard
+    /// says each back. Nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -5449,12 +5457,19 @@ impl<S: Store> End<S> {
     ) -> Option<Untaken> {
         let other = &self.other;
         if let Some(held) = self.store.message(id) {
+            let whose = kept_as_anothers(&held, other);
             if unmarked(held) == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
             }
-            return Some(Untaken::Dropped(format!(
-                "{other} said {id} again, which a worker can't write over"
-            )));
+            return Some(match whose {
+                Some(whose) => Untaken::Anothers(format!(
+                    "{other} said {id} again, kept here as {whose}, which a worker can't \
+                     write over"
+                )),
+                None => Untaken::Dropped(format!(
+                    "{other} said {id} again, which a worker can't write over"
+                )),
+            });
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
             return Some(Untaken::Dropped(format!(
@@ -5716,7 +5731,9 @@ impl<S: Store> End<S> {
                     self.other,
                     now.saturating_duration_since(came).as_millis()
                 ),
-                Some(Untaken::Dropped(why)) => {
+                // Each that waited says how its wait ended, one kept
+                // as another's too.
+                Some(Untaken::Dropped(why) | Untaken::Anothers(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
             }
@@ -7161,6 +7178,14 @@ impl<S: Store> End<S> {
             Refused::Answered(answer) => send(writing, &answer).await,
             Refused::Dropped(why) => {
                 said!("{}", refusal_said(&why, "so it isn't taken"));
+                Ok(())
+            }
+            Refused::Anothers(why) => {
+                let line = refusal_said(&why, "so it isn't taken");
+                let now = tokio::time::Instant::now();
+                if let Some(line) = self.said_again.said(&self.other, line, now) {
+                    said!("{line}");
+                }
                 Ok(())
             }
             Refused::Unsaid => Ok(()),
@@ -11586,6 +11611,17 @@ pub(crate) fn said_on(body: &Value) -> Option<&str> {
     body.get("worker").and_then(Value::as_str)
 }
 
+/// What the message `held` is kept as here, where that is no word of
+/// the worker `other`: a word said on another worker, or no worker's,
+/// as one a session of this machine said is.
+fn kept_as_anothers(held: &Value, other: &str) -> Option<String> {
+    match said_on(held) {
+        Some(worker) if worker == other => None,
+        Some(worker) => Some(format!("said on {worker}")),
+        None => Some("no worker's word".to_owned()),
+    }
+}
+
 /// The line saying a worker's frame was refused for `why`, then `then`,
 /// with each control and format character in it escaped, as
 /// [`crate::declared::controls_escaped`] does, since `why` holds what the
@@ -12035,6 +12071,10 @@ enum Refused {
     Answered(Box<Frame>),
     /// Anything else, let go and said here.
     Dropped(String),
+    /// A message this machine keeps as another's word, let go: the
+    /// first is said here and those that follow it soon are counted
+    /// ([`said_again`]).
+    Anothers(String),
     /// A presence let go that was said to be as it first was, or a
     /// message this machine holds already in the words said, so saying
     /// it again fills no log.
@@ -12055,12 +12095,16 @@ enum Refused {
     Renamed(Box<Frame>, String),
 }
 
-/// Why a worker's message isn't taken as it is judged: the three ways
-/// one is refused, so what judges one again answers each and can meet
-/// no other.
+/// Why a worker's message isn't taken as it is judged: the ways one
+/// is refused, so what judges one again answers each and can meet no
+/// other.
 enum Untaken {
     /// Let go, and said.
     Dropped(String),
+    /// Let go: this machine holds it as another's word, which the
+    /// worker says again. Said, though as it comes only the first of
+    /// them and a count of the rest ([`said_again`]).
+    Anothers(String),
     /// Let go: this machine holds it already, in these words as the
     /// worker's. Unsaid as it comes, and said of one that waited and
     /// is judged again with its sender's presence standing.
@@ -12074,6 +12118,7 @@ impl From<Untaken> for Refused {
     fn from(untaken: Untaken) -> Self {
         match untaken {
             Untaken::Dropped(why) => Self::Dropped(why),
+            Untaken::Anothers(why) => Self::Anothers(why),
             Untaken::Held => Self::Unsaid,
             Untaken::Waits => Self::Waits,
         }
