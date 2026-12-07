@@ -3076,7 +3076,8 @@ pub struct Exchange {
     /// heard of as the README was read ([`Watch::record_heard_at`]):
     /// kept only of a README read while its record was watched, and
     /// good only while the record reads as heard then, for as many
-    /// looks more as are kept with it ([`Self::ended_as_looked`]).
+    /// looks more as are kept with it ([`Self::ended_as_looked`]),
+    /// and until this link is sent a file of the record to write.
     readme_ended: BTreeMap<String, (u64, bool, u8)>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, or of a node's that only began it, and of this end's copy
@@ -4294,6 +4295,11 @@ impl Exchange {
     /// ([`kept_anew_for`]), since a change may be one no watch of
     /// the record tells of: a file given another name after it was
     /// read, or a folder above the record put in another's place.
+    /// A file of the record that the other end sends, and this link
+    /// may write, lets the kept word go ([`Self::take_file`]): the
+    /// link may write the README or move the record aside for it,
+    /// and its watch tells of that only after, where a look between
+    /// the two would answer as the README no longer says.
     /// What a look then does by the answer, stopping a quest ended at
     /// both ends or scanning its files with its ledger held, reads
     /// the README afresh as it did. On 7 December 2026 a node read
@@ -10787,6 +10793,12 @@ impl Exchange {
             .cloned();
         if let (None, None, Some(hash), true) = (&untrue, body, &theirs.hash, asked || lapsed) {
             return Ok(self.sent_no_body(id, key, hash));
+        }
+        // What a look kept of the README's word is spent where this
+        // link may write the README or move the record aside for a
+        // file of it, whatever its watch tells when.
+        if key.starts_with("record/") {
+            self.readme_ended.remove(id);
         }
         let taken = self.take_whole(id, key, theirs, body, mode);
         // One asked for that can't be taken is still waited on, and asked

@@ -5635,6 +5635,10 @@ before a look first names the quest, once its record is heard gone
 or made anew, and while the watcher's stream isn't running; where
 the README couldn't be read; and where it is a link, or a file of
 more names than one, written where no watch of the record hears.
+A file of the record that the other end sends, and the link may
+write, lets the kept word go before it is written, so the link's
+next look reads the README, which it may just have written or
+moved aside, whatever its watch has told of that by then.
 What a look then does by the answer, stopping a quest that ended
 at both ends or walking its files, reads the README afresh. A
 kept word answers sixty looks in a row at most, and then the
