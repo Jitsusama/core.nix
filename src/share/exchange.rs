@@ -40,7 +40,7 @@ use super::watch::Watch;
 use super::{journey, log, readme};
 use crate::gate::{self, Gates, Refused};
 use crate::group::Group;
-use crate::node::document::{readme_says_home, text_says_home};
+use crate::node::document::{OnDisk, readme_says_home, text_says_home};
 use crate::record::Intent;
 use crate::wire::Draft;
 
@@ -2910,7 +2910,9 @@ struct Doubt {
 
 /// What a link keeps of the READMEs a worker sent that would have
 /// taken the mark that keeps a quest's documents home off, each
-/// refused and put beside this end's ([`Exchange::keeping_mark`]).
+/// refused and put beside this end's ([`Exchange::keeping_mark`]),
+/// and of those taken over one of this end's that said nothing
+/// certain of it.
 #[derive(Default)]
 struct MarkKept {
     /// The quests the log said it of, which it says once a quest.
@@ -2920,6 +2922,10 @@ struct MarkKept {
     /// ([`Exchange::put_beside`]), which takes it: the quest's
     /// sessions are told why that copy is beside.
     beside: Option<String>,
+    /// The quests whose README here said nothing certain of the mark
+    /// as a worker's was taken over it, which the log says once a
+    /// quest ([`Exchange::mends_unsure`]).
+    mended: BTreeSet<String>,
 }
 
 /// This end's part in the talk.
@@ -10875,9 +10881,11 @@ impl Exchange {
     /// crosses and as none once it lands. Only a mark said counts on
     /// either side, and the two are read apart where a README is cut
     /// short. This end's says the mark wherever a whole line read
-    /// says it; one that holds nothing, isn't there or is cut short
-    /// before any mark says none, so the worker's whole one mends it
-    /// as ever, though an answer keeps such a quest home. What would
+    /// says it; one that isn't there says none, and one that holds
+    /// nothing or is cut short before any mark says nothing certain,
+    /// so the worker's whole one mends it as ever, though an answer
+    /// keeps such a quest home, and the log says that mend once a
+    /// link a quest ([`Self::mends_unsure`]). What would
     /// land keeps the mark only in a front matter that closes, or a
     /// README cut short would take it off in two steps, and one left
     /// open would lose it to whoever closes it.
@@ -10919,9 +10927,14 @@ impl Exchange {
             );
             io::Error::new(error.kind(), said)
         })?;
-        let kept = !ours || text_says_home(&local(written, &quest.home));
-        if kept {
-            return Ok(whole);
+        let says = text_says_home(&local(written, &quest.home));
+        match ours {
+            OnDisk::Marked if !says => {}
+            OnDisk::Unsure => {
+                self.mends_unsure(id, &whole, says);
+                return Ok(whole);
+            }
+            OnDisk::Marked | OnDisk::Unmarked => return Ok(whole),
         }
         if self.untaken.mark.said.insert(id.to_owned()) {
             said!(
@@ -10933,6 +10946,25 @@ impl Exchange {
         }
         self.untaken.mark.beside = Some(id.to_owned());
         Ok(Whole::As(Settled::Beside))
+    }
+
+    /// Says, once a link a quest, that a worker's README of quest
+    /// `id` is taken over this machine's, which said nothing certain
+    /// of the mark that keeps the quest's documents home: an answer
+    /// kept them home while it stood so, and what is taken, which
+    /// says the mark or not as `says` has it, decides it from here.
+    /// Nothing is said of a README that stands or goes beside, as
+    /// `whole` has it, since this machine's is then as it was.
+    fn mends_unsure(&mut self, id: &str, whole: &Whole, says: bool) {
+        let taken = matches!(whole, Whole::As(Settled::Take) | Whole::Merged(..));
+        if taken && self.untaken.mark.mended.insert(id.to_owned()) {
+            said!(
+                "{}, a worker, sent a README of {} that is taken over this machine's, which                  said nothing certain of the mark that keeps its documents home, cut short                  or empty as it was: the one taken {}",
+                self.other,
+                crate::declared::controls_escaped(id),
+                if says { "says it" } else { "says none" },
+            );
+        }
     }
 
     /// Keeps that this end's copy of file `key` of quest `id`, at `ours`,

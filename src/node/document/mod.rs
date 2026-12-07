@@ -532,36 +532,53 @@ pub(crate) fn text_says_home(readme: &[u8]) -> bool {
     matches!(mark_in(&readme[..readme.len().min(most)]), Marked::Said)
 }
 
-/// Whether the README of the quest `quest` in `store` says the mark,
+/// What the README of a quest on this machine's disk says of the
+/// mark that keeps the quest's documents home ([`readme_says_home`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OnDisk {
+    /// The mark, or a README of which it can't be known that it
+    /// holds none.
+    Marked,
+    /// No mark: its front matter closes without one, it is text
+    /// with no front matter, or no README is there.
+    Unmarked,
+    /// Nothing certain, and no mark read: it holds nothing, is no
+    /// text, or is cut short before any mark.
+    Unsure,
+}
+
+/// What the README of the quest `quest` in `store` says of the mark,
 /// opened as an answer opens it ([`opened`]) and read as far in. One
 /// whose front matter is left open, or that holds a byte of nothing,
 /// says it where a whole line read does, as one cut short after its
 /// mark: the mark is plainly on the disk. So does one that runs past
 /// what is read with nothing certain in it, as a front matter longer
 /// than that: what lies past can't be known to hold no mark. One
-/// that isn't there, is a link, holds nothing or is cut short before
-/// any mark says none, though an answer keeps its quest home: none
-/// is there to take off.
+/// that holds nothing, or is cut short before any mark, says nothing
+/// certain, though an answer keeps its quest home: none is there to
+/// take off, and what is written over it mends it. One that isn't
+/// there or is a link says none.
 ///
 /// # Errors
 ///
 /// A store that can't be read now says neither, and is its error.
-pub(crate) fn readme_says_home(store: &Path, quest: &str) -> std::io::Result<bool> {
-    let said = || -> Result<bool, Missing> {
+pub(crate) fn readme_says_home(store: &Path, quest: &str) -> std::io::Result<OnDisk> {
+    let said = || -> Result<OnDisk, Missing> {
         let mut front = Vec::new();
         let readme = opened(store, quest)?.1;
         readme.take(README_READ).read_to_end(&mut front)?;
         let past = u64::try_from(front.len()).is_ok_and(|read| read >= README_READ);
         Ok(match mark_in(&front) {
-            Marked::Said => true,
-            Marked::Unknown { line } => line || past,
-            Marked::Unsaid => false,
+            Marked::Said => OnDisk::Marked,
+            Marked::Unknown { line } if line || past => OnDisk::Marked,
+            Marked::Unknown { .. } => OnDisk::Unsure,
+            Marked::Unsaid => OnDisk::Unmarked,
         })
     };
     match said() {
-        Ok(said) => Ok(forage::is_quest_id(quest) && said),
+        Ok(said) if forage::is_quest_id(quest) => Ok(said),
         Err(Missing::Store(error)) => Err(error.into()),
-        Err(_) => Ok(false),
+        Ok(_) | Err(_) => Ok(OnDisk::Unmarked),
     }
 }
 
