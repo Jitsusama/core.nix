@@ -211,8 +211,12 @@ ran=$(start "")
 [ -L "$links/mycelium.was" ] || fail "the first start on trial ended its trial"
 
 # The second start on trial: pointed back before anything starts, with
-# the root of the build gone back to kept, so nothing collects it.
+# the root of the build gone back to kept, so nothing collects it. The
+# word that the build on trial was to go onward goes with its trial: the
+# node gone back to may be from before the word and would leave it
+# standing for a later take of that build.
 ln -s "$before" "$links/mycelium.before"
+ln -s "$taken" "$links/mycelium.onward"
 ran=$(start "")
 [[ $ran == "before "* ]] || fail "the second start on trial ran: $ran"
 now=$(readlink "$links/mycelium" || true)
@@ -221,7 +225,7 @@ now=$(readlink "$links/mycelium" || true)
 back=$(readlink "$links/mycelium.pointed-back" || true)
 [ "$back" = "$taken" ] ||
 	fail "the second start on trial left no word of the build it pointed back from"
-for left in mycelium.was mycelium.started; do
+for left in mycelium.was mycelium.started mycelium.onward; do
 	[ ! -e "$links/$left" ] && [ ! -L "$links/$left" ] ||
 		fail "the second start on trial left $left"
 done
