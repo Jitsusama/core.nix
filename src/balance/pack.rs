@@ -9,6 +9,9 @@
 //! hasn't heard again as out of reach, so the two may differ and the
 //! lines kept are the ones to read.
 //!
+//! Long because its tests, two thirds of it, each set out the figures
+//! of a few machines beside the verdict they should give.
+//!
 //! It weighs the machines that cost money, take work and don't refuse it
 //! ([`Pack::refusing`]), but for one that runs within another: its cores
 //! and memory are its host's, and its host is weighed where it costs
@@ -34,11 +37,16 @@
 //! tried. Otherwise, or with every one kept, they stay as they are.
 //!
 //! Never a guess: while any machine weighed doesn't say its figures
-//! now, it is named with what it lacks ([`Lacks`]), and the reading
-//! sums nothing and says no verdict.
-//!
-//! Long because its tests, two thirds of it, each set out the figures
-//! of a few machines beside the verdict they should give.
+//! now, it is named with what it lacks ([`Lacks`]) and counted as no
+//! room and no load. Those that say ([`Pack::saying`]) are summed
+//! among themselves and only one fewer is said of them, the silent
+//! never the one to go and the cores of the largest of the rest or
+//! of the silent kept free: a cordon only orders a machine after its
+//! equals for new work, and that the rest carry what it holds is
+//! shown on figures that are said. One more and as they are aren't
+//! said of a part, since a silent machine may hold the cores the
+//! rest are short of or all the room there is; then the reading sums
+//! nothing and says no verdict, as where one shows no cores.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -61,8 +69,9 @@ pub struct Pack {
     /// How many machines are weighed: those that cost money and take
     /// work, but for one that runs within another.
     pub machines: usize,
-    /// Their names, in order: what a watch holds of the verdict, it
-    /// holds of these.
+    /// Their names, in order. What a watch holds of the verdict, it
+    /// holds of those of these that say their figures
+    /// ([`Pack::saying`]).
     pub weighed: Vec<String>,
     /// Those kept by their own word, in order, weighed or refusing:
     /// never the one to go.
@@ -84,7 +93,8 @@ pub struct Pack {
     /// Where that number is from.
     pub overhead_by: Overhead,
     /// Those that don't say their figures now, each with what it lacks:
-    /// while there are any, nothing below is said.
+    /// while there are any, what is below is of the rest alone and
+    /// said only where those fit on one fewer.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unsaid: Vec<Unsaid>,
     /// The cores work may use on all of them.
@@ -106,6 +116,17 @@ pub struct Pack {
     /// build can't read what one said.
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "or_none")]
     pub held: Option<VerdictHeld>,
+}
+
+impl Pack {
+    /// The machines its sums, its emptiest and its verdict are of, in
+    /// order: those weighed that say their figures.
+    #[must_use]
+    pub fn saying(&self) -> Vec<String> {
+        let silent = |name: &&String| self.unsaid.iter().any(|one| one.machine == **name);
+        let saying = self.weighed.iter().filter(|name| !silent(name));
+        saying.cloned().collect()
+    }
 }
 
 /// What a watch holds of the verdict, said in every line a follower
@@ -160,13 +181,15 @@ impl Verdicts {
     /// from ten minutes before it or more, said the same of the same
     /// machines and, where it is one fewer, named the same machine to
     /// go first. So a verdict is held with at most two of its ten
-    /// minutes unread, and never on what was said of other machines,
-    /// as before one was made or let go. One fewer isn't held while
+    /// minutes unread, and never on what was said of other machines
+    /// ([`Pack::saying`]), as before one was made or let go or a
+    /// silent one spoke. One fewer isn't held while
     /// any of them said one more or kept the machine it names, said
     /// a verdict or not, and one more is held whatever they said: the
     /// two are opposite, and a machine drained in error is the
     /// dearer. A reading that says no verdict, as one with a
-    /// machine unsaid or with no machine that costs money, counts for
+    /// machine unsaid whose others don't fit on one fewer or with no
+    /// machine that costs money, counts for
     /// none, so nothing is held on a guess. The times are the
     /// follower's clock's, so one read at no time it says, or before
     /// the reading it follows, as by a clock set back, is of no minute
@@ -203,7 +226,7 @@ impl Verdicts {
             let verdict = pack.verdict?;
             let goes = pack.emptiest.as_ref().map(|one| one.machine.clone());
             let goes = goes.filter(|_| verdict == Verdict::OneFewer);
-            Some((verdict, pack.weighed.clone(), goes))
+            Some((verdict, pack.saying(), goes))
         });
         let kept = pack.map(|pack| pack.kept.clone()).unwrap_or_default();
         if self.last.back().is_some_and(|(last, ..)| at < *last) {
@@ -385,18 +408,35 @@ pub(super) fn read(
         ..Pack::default()
     };
     let mut weighed = Vec::new();
+    // The cores of the largest that doesn't say its figures.
+    let mut silent = 0;
     for machine in counted {
         match weigh(machine, sessions, roomy(machine), now) {
             Ok(one) => weighed.push(one),
-            Err(lacks) => pack.unsaid.push(Unsaid {
-                machine: machine.name.clone(),
-                lacks,
-            }),
+            Err(lacks) => {
+                silent = silent.max(cores_of(machine).unwrap_or(0));
+                pack.unsaid.push(Unsaid {
+                    machine: machine.name.clone(),
+                    lacks,
+                });
+            }
         }
     }
-    let Some(overhead) = pack.overhead_cores.filter(|_| pack.unsaid.is_empty()) else {
-        return Some(pack);
-    };
+    if let Some(overhead) = pack.overhead_cores {
+        judge(&mut pack, &weighed, overhead, silent);
+    }
+    Some(pack)
+}
+
+/// Says in `pack` the sums, the emptiest and the verdict of the
+/// `weighed`, those that say their figures, with `overhead` cores
+/// kept free. Where none is unsaid that is every verdict. Of a part
+/// it is one fewer alone, where those that say would carry their
+/// work with the emptiest of them gone and the cores of the largest
+/// of the rest or of the unsaid, the `silent`, still free; any other
+/// verdict would be a guess at what the unsaid hold, so nothing is
+/// said.
+fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let sum = |of: fn(&Weighed) -> u64| {
         weighed
             .iter()
@@ -405,22 +445,27 @@ pub(super) fn read(
     let cores = u32::try_from(sum(|one| u64::from(one.cores))).unwrap_or(u32::MAX);
     let taken: f64 = weighed.iter().map(|one| one.taken).sum();
     let (memory, used) = (sum(|one| one.memory), sum(|one| one.used));
-    let emptiest = emptiest(&weighed, &pack.kept);
+    let emptiest = emptiest(weighed, &pack.kept);
     let fits = |gone: &Weighed| {
         let rest = || weighed.iter().filter(|one| !std::ptr::eq(*one, gone));
         let kept_free = rest().map(|one| one.cores).max().unwrap_or(0);
+        let kept_free = kept_free.max(silent);
         rest().any(|one| one.roomy)
             && taken + f64::from(kept_free) <= f64::from(cores.saturating_sub(gone.cores))
             && within(used, memory.saturating_sub(gone.memory))
     };
     let wants_more = f64::from(cores) - taken < f64::from(overhead) || pack.roomy == 0;
-    pack.verdict = Some(if wants_more {
+    let verdict = if wants_more {
         Verdict::OneMore
     } else if emptiest.is_some_and(fits) {
         Verdict::OneFewer
     } else {
         Verdict::AsIs
-    });
+    };
+    if !pack.unsaid.is_empty() && verdict != Verdict::OneFewer {
+        return;
+    }
+    pack.verdict = Some(verdict);
     pack.cores = Some(cores);
     pack.cores_taken = Some(taken);
     pack.memory = Some(memory);
@@ -431,7 +476,6 @@ pub(super) fn read(
         cores: one.cores,
         cores_taken: one.taken,
     });
-    Some(pack)
 }
 
 /// Whether `machine` is kept: never software's to drain or stop, by
