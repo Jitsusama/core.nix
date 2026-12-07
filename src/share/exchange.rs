@@ -17777,6 +17777,199 @@ mod tests {
         );
     }
 
+    // 7 December 2026: a session carried to a room waited ten
+    // minutes on its own log, 31 MB in one file, and gave up. A
+    // bundle beside it had taken the quest's free turns as its
+    // first piece came, so the log kept one piece asked, and kept
+    // one once the bundle had landed: a piece to a round trip.
+    #[test]
+    fn a_handovers_log_begun_behind_a_bundle_crosses_many_pieces_to_a_round_trip() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        shared(&skiff, QUEST, "# Carried\n");
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        let handover = handover.join("skiff");
+        fs::create_dir_all(&handover).expect("made");
+        let count = 3 * u64::try_from(ASKED_AT_ONCE).expect("few");
+        let (bundle, log) = (patterned(3, 1), patterned(count, 0));
+        fs::write(handover.join("session.bundle"), &bundle).expect("written");
+        fs::write(handover.join("session.jsonl"), &log).expect("written");
+        skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+
+        let mut to_far = near.look().expect("skiff looks");
+        far.look().expect("kestrel looks");
+        let (mut sent, mut trips, mut most) = (Vec::new(), 0_u64, 0);
+        for _ in 0..200 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                if let Say::Piece { file, at, .. } = &say
+                    && file.ends_with("session.jsonl")
+                {
+                    sent.push(*at);
+                }
+                to_near.extend(far.hear(say).expect("kestrel hears"));
+            }
+            let asked = to_near
+                .iter()
+                .filter(|say| matches!(say, Say::Want { .. }))
+                .count();
+            most = most.max(asked);
+            for say in to_near {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+            if to_far.is_empty() {
+                break;
+            }
+            trips += 1;
+        }
+
+        let each: Vec<u64> = (0..count).map(|piece| piece * PIECE).collect();
+        assert_eq!(sent, each, "each piece of the log crossed once, in order");
+        assert!(
+            trips <= count / 2,
+            "{count} pieces crossed in {trips} round trips, not one a trip"
+        );
+        assert!(
+            most < 2 * ASKED_AT_ONCE,
+            "no more than a turn of files and a turn of pieces, less one, \
+             was asked at once: {most}"
+        );
+        let there = kestrel.places.scratch.join(QUEST).join(HANDOVER);
+        let there = there.join("skiff");
+        assert_eq!(
+            fs::read(there.join("session.jsonl")).ok(),
+            Some(log),
+            "and landed whole"
+        );
+        assert_eq!(
+            fs::read(there.join("session.bundle")).ok(),
+            Some(bundle),
+            "as the bundle did"
+        );
+    }
+
+    // The same night's other half: a file's pieces asked at once
+    // were settled as its first came and never again, so one begun
+    // while other files held its quest's turns crossed a piece to a
+    // round trip to its end, however idle its quest had fallen.
+    #[test]
+    fn a_file_begun_behind_others_keeps_more_pieces_asked_as_turns_come_free() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut far = kestrel.exchange(&skiff);
+        let run = (QUEST.to_owned(), "scratch/bench/run.bin".to_owned());
+        far.wanted.insert(run.clone(), Instant::now());
+        let notes: Vec<(String, String)> = (1..ASKED_AT_ONCE)
+            .map(|nth| (QUEST.to_owned(), format!("record/note-{nth}.md")))
+            .collect();
+        for note in &notes {
+            far.wanted.insert(note.clone(), Instant::now());
+        }
+        assert_eq!(
+            far.ahead_of(&run, (0, PIECE), false),
+            1,
+            "begun with every turn held, it keeps one piece asked"
+        );
+
+        for note in &notes {
+            far.wanted.remove(note);
+        }
+        let turn = u64::try_from(ASKED_AT_ONCE).expect("few");
+        assert_eq!(
+            far.ahead_of(&run, (PIECE, PIECE), false),
+            turn,
+            "the turns the others let go are its own at its next piece"
+        );
+        assert_eq!(
+            far.ahead_of(&run, (2 * PIECE, PIECE), false),
+            turn,
+            "and it keeps no more than a turn"
+        );
+    }
+
+    // What a session carried to a machine waits on is its quest's
+    // handover, so a file of it takes the pieces its quest may ask
+    // ahead whatever files hold the quest's turns; and no more than
+    // those, so a quest keeps what it always did in flight.
+    #[test]
+    fn a_handovers_file_takes_the_pieces_asked_ahead_whatever_files_its_quest_asked() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut far = kestrel.exchange(&skiff);
+        let key = |name: &str| (QUEST.to_owned(), format!("scratch/handover/skiff/{name}"));
+        let (log, bundle) = (key("session.jsonl"), key("session.bundle"));
+        let run = (QUEST.to_owned(), "scratch/bench/run.bin".to_owned());
+        for file in [&log, &bundle, &run] {
+            far.wanted.insert(file.clone(), Instant::now());
+        }
+        for nth in 3..ASKED_AT_ONCE {
+            let note = (QUEST.to_owned(), format!("record/note-{nth}.md"));
+            far.wanted.insert(note, Instant::now());
+        }
+        let turn = u64::try_from(ASKED_AT_ONCE).expect("few");
+
+        assert_eq!(
+            far.ahead_of(&log, (0, PIECE), false),
+            turn,
+            "a handover's file keeps a turn of pieces asked"
+        );
+        assert_eq!(
+            far.ahead_of(&bundle, (0, PIECE), false),
+            1,
+            "the next of the handover's waits for pieces the first lets go"
+        );
+        assert_eq!(
+            far.ahead_of(&run, (0, PIECE), false),
+            1,
+            "as any other file does"
+        );
+        assert_eq!(
+            far.asked_of(QUEST) + far.asked_ahead_of(QUEST),
+            2 * ASKED_AT_ONCE - 1,
+            "a turn of files and a turn of pieces, less one, are asked"
+        );
+    }
+
+    // The same night: the room asked by name, so a quest's record
+    // and every scratch folder named before its handover went ahead
+    // of the files the carried session waited on, and the first of
+    // those landed three minutes after its start. The README stays
+    // first: a session that starts loads its quest by it.
+    #[test]
+    fn a_handovers_files_are_asked_after_the_readme_and_before_the_rest() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        shared(&kestrel, QUEST, "# Carried\n");
+        let mut far = kestrel.exchange(&skiff);
+        let queued = far.to_want.entry(QUEST.to_owned()).or_default();
+        queued.insert("record/README.md".to_owned());
+        for nth in 0..12 {
+            queued.insert(format!("record/note-{nth:02}.md"));
+        }
+        queued.insert("scratch/bench/run.bin".to_owned());
+        queued.insert("scratch/handover".to_owned());
+        queued.insert("scratch/handover/skiff/session.done.json".to_owned());
+        queued.insert("scratch/handover/skiff/session.jsonl".to_owned());
+        queued.insert("scratch/handoverlike/stray.txt".to_owned());
+
+        let asked: Vec<String> = far
+            .ask_more(QUEST)
+            .into_iter()
+            .filter_map(|say| match say {
+                Say::Want { file, .. } => Some(file),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(asked.len(), ASKED_AT_ONCE, "a turn of them is asked");
+        assert_eq!(
+            asked[..4],
+            [
+                "record/README.md",
+                "scratch/handover/skiff/session.done.json",
+                "scratch/handover/skiff/session.jsonl",
+                "record/note-00.md",
+            ],
+            "the README, the handover's, then the rest by name"
+        );
+    }
+
     /// Pieces asked ahead take their quest's turns, so a quest of several
     /// large files keeps no more pieces in flight than one of a single
     /// file, and each still crosses whole.
