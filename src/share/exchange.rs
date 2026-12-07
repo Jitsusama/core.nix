@@ -3075,9 +3075,9 @@ pub struct Exchange {
     /// of the quest having ended, and when its record had last been
     /// heard of as the README was read ([`Watch::record_heard_at`]):
     /// kept only of a README read while its record was watched, and
-    /// good only while the record reads as heard then
-    /// ([`Self::ended_as_looked`]).
-    readme_ended: BTreeMap<String, (u64, bool)>,
+    /// good only while the record reads as heard then, for as many
+    /// looks more as are kept with it ([`Self::ended_as_looked`]).
+    readme_ended: BTreeMap<String, (u64, bool, u8)>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, or of a node's that only began it, and of this end's copy
     /// that stands over it, by quest and
@@ -3514,6 +3514,28 @@ const MOST_JUDGED: usize = 4096;
 /// ([`MOST_JUDGED`]), the other end's own first and then each
 /// machine's by name; the rest are never judged, and the log says so.
 const MOST_WANTED: usize = 4 * MOST_JUDGED;
+
+/// How many looks in a row answer whether a quest has ended by what
+/// its README last said, nothing heard of its record
+/// ([`Exchange::ended_as_looked`]), before one reads it again: a
+/// README changed where no watch of its record tells of it is read
+/// within these, a minute where looks are a second apart and longer
+/// where a look takes long, at a sixtieth of the reads.
+const ENDED_KEPT_FOR: u8 = 60;
+
+/// How many looks the word of quest `id`'s README answers where it
+/// is kept for any reason but that the last ran out, as when first
+/// kept or once something was heard of the quest's record: a count
+/// of the quest's own, from one to [`ENDED_KEPT_FOR`], by the bytes
+/// of its id. A link's first look keeps the word of every quest it
+/// serves, and a watch that lost its place has every record read
+/// as heard of at once: kept alike then, the words would all run
+/// out at one look, time after time, each reading every README as
+/// each look did before any was kept.
+fn kept_anew_for(id: &str) -> u8 {
+    let sum: u32 = id.bytes().map(u32::from).sum();
+    1 + u8::try_from(sum % u32::from(ENDED_KEPT_FOR)).unwrap_or_default()
+}
 
 /// How many looks pass between two at which machines were given each
 /// quest an end shares to a machine it made: every folder of marks
@@ -4265,21 +4287,38 @@ impl Exchange {
     /// watch of the record hears ([`Places::ended_by_readme`]). What
     /// it said is kept with when the record had last been heard of,
     /// asked before the README was read, so a change the read may
-    /// have missed is heard after and read again. What a look then
-    /// does by the answer, stopping a quest ended at both ends or
-    /// scanning its files with its ledger held, reads the README
-    /// afresh as it did. On 7 December 2026 a node read the README of
-    /// every quest it served, whole, at each look of each link, a
-    /// second apart, and again to name where the quest is kept.
+    /// have missed is heard after and read again, and it is read
+    /// again whatever was heard once [`ENDED_KEPT_FOR`] looks have
+    /// answered by it, or a count of the quest's own where it was
+    /// kept for another reason than that the last ran out
+    /// ([`kept_anew_for`]), since a change may be one no watch of
+    /// the record tells of: a file given another name after it was
+    /// read, or a folder above the record put in another's place.
+    /// What a look then does by the answer, stopping a quest ended at
+    /// both ends or scanning its files with its ledger held, reads
+    /// the README afresh as it did. On 7 December 2026 a node read
+    /// the README of every quest it served, whole, at each look of
+    /// each link, a second apart, and again to name where the quest
+    /// is kept.
     fn ended_as_looked(&mut self, id: &str) -> bool {
         let heard = self.watch.record_heard_at(id);
-        let kept = self.readme_ended.get(id).copied();
-        let says = match (heard, kept) {
-            (Some(heard), Some((at, says))) if heard == at => says,
-            (heard, _) => {
+        let says = match (heard, self.readme_ended.get_mut(id)) {
+            (Some(heard), Some((at, says, left))) if heard == *at && *left > 0 => {
+                *left -= 1;
+                *says
+            }
+            (heard, kept) => {
+                // One that ran out is the one kept, nothing heard since.
+                let ran_out = kept.is_some_and(|(at, _, _)| heard == Some(*at));
+                let lasts_for = if ran_out {
+                    ENDED_KEPT_FOR
+                } else {
+                    kept_anew_for(id)
+                };
                 let (says, lasts) = self.places.ended_by_readme(id);
-                match heard.filter(|_| lasts) {
-                    Some(heard) => self.readme_ended.insert(id.to_owned(), (heard, says)),
+                let kept = heard.filter(|_| lasts).map(|at| (at, says, lasts_for));
+                match kept {
+                    Some(kept) => self.readme_ended.insert(id.to_owned(), kept),
                     None => self.readme_ended.remove(id),
                 };
                 says

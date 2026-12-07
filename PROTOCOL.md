@@ -5621,9 +5621,14 @@ or made anew, and while the watcher's stream isn't running; where
 the README couldn't be read; and where it is a link, or a file of
 more names than one, written where no watch of the record hears.
 What a look then does by the answer, stopping a quest that ended
-at both ends or walking its files, reads the README afresh. So a
-README written with nothing heard of it has the quest said as it
-was until something is heard of its record.
+at both ends or walking its files, reads the README afresh. A
+kept word answers sixty looks in a row at most, and then the
+README is read whatever was heard; one kept for any other reason
+than that the last ran out answers a count of its quest's own,
+one to sixty, so the words of many quests don't run out at one
+look. So a README written with nothing heard of it has the quest
+said as it was until something is heard of its record, or for
+sixty looks, a minute where looks are a second apart.
 
 A look passes over a file it may not read and a folder it may not
 list, as one a session made for its own account alone is to a node
