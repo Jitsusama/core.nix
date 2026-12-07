@@ -1539,6 +1539,49 @@ fn machines_are_counted_by_what_they_lack_the_most_first() {
     );
 }
 
+// Groups as many keep the order the first of each was weighed in,
+// whatever their names.
+#[test]
+fn groups_as_many_keep_the_order_they_were_weighed_in() {
+    use super::super::Lacks;
+    let facts: &[Lacks] = &[Lacks::FreshFacts, Lacks::Room];
+    let cores: &[Lacks] = &[Lacks::Cores];
+    let shown = packing(unsaid_of(
+        5,
+        &[
+            ("wren", facts),
+            ("kestrel", cores),
+            ("osprey", facts),
+            ("skiff", cores),
+        ],
+    ));
+    let tied = "since 2 don't say fresh facts, a room (wren and osprey); 2 don't say their cores \
+                (kestrel and skiff)\n";
+    assert!(shown.ends_with(tied), "{shown}");
+}
+
+// A row whose way in said no more than that it is stopped stands
+// `stopped` too, and a row that takes work stands by its load,
+// whatever it says of being stopped.
+#[test]
+fn a_stopped_row_with_no_words_stands_stopped_and_one_that_takes_work_never() {
+    let with = |name: &str, ready: bool, words: &str| {
+        let mut said = serde_json::to_value(machine(name, 0.3, 0, 0.0)).expect("a load");
+        said["ready"] = ready.into();
+        said["stopped"] = words.into();
+        serde_json::from_value::<Load>(said).expect("a load")
+    };
+    let shown = whole(
+        vec![with("osprey", false, ""), with("tern", true, "TERMINATED")],
+        vec![],
+    );
+    assert!(
+        row(&shown, "osprey").starts_with("  osprey  stopped  "),
+        "{shown}"
+    );
+    assert!(!row(&shown, "tern").contains("stopped"), "{shown}");
+}
+
 // WCJQSG's look at home (2026-12-07): three machines someone had
 // stopped stood "not ready" with facts days old, as one out of reach
 // does. A row kept of a stopped machine says so and it stands
