@@ -180,7 +180,84 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::Relist;
+    use super::{Band, Relist, Rest, row_after};
+
+    #[test]
+    fn a_row_counts_what_ran_out_once_begun_and_begins_again_out_of_a_rest_that_met_no_listing() {
+        let rest = |emptied, row| {
+            Some(Rest {
+                until: 0.0,
+                seconds: 900.0,
+                band: Band::Filling,
+                unvouched: false,
+                exhausted: emptied,
+                emptied,
+                row,
+            })
+        };
+        // The rest before a pass, whether it ran out, was told of a
+        // listing and emptied the disk, and the row after it.
+        let cases = [
+            (None, true, true, false, 1, "the first a listing spared"),
+            (
+                None,
+                true,
+                false,
+                false,
+                0,
+                "one that ran out with none spared yet",
+            ),
+            (
+                rest(false, 2),
+                true,
+                false,
+                false,
+                3,
+                "one told of none between spared ones",
+            ),
+            (rest(false, 2), false, true, false, 2, "one that waited"),
+            (rest(false, 5), true, true, false, 5, "one past the five"),
+            (
+                rest(false, 5),
+                true,
+                false,
+                true,
+                5,
+                "one told of none that ended a row",
+            ),
+            (
+                rest(true, 5),
+                true,
+                true,
+                true,
+                5,
+                "one that emptied the disk told of a listing",
+            ),
+            (
+                rest(true, 5),
+                false,
+                false,
+                false,
+                5,
+                "one that waited out of an emptied rest",
+            ),
+            (
+                rest(true, 5),
+                true,
+                false,
+                true,
+                0,
+                "one that emptied it again told of none",
+            ),
+        ];
+        for (before, ran_out, relisting, emptied, row, pass) in cases {
+            assert_eq!(
+                row_after(before, ran_out, relisting, emptied),
+                row,
+                "the row after {pass} was miscounted"
+            );
+        }
+    }
 
     /// An unrested ask waits where a listing can't begin yet, the
     /// machine having no room: a batch found stale or generations
