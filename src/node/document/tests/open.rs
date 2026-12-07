@@ -136,3 +136,173 @@ fn the_log_says_whose_open_view_was_asked_for_and_none_of_it() {
     let line = format!("mycelium: tern asked for {KESTRL}'s open view, which was sent");
     assert_eq!(said, [line], "one line, naming the asker and the quest");
 }
+
+// Our council 000099: no test reached the most a view says, and the
+// change said each bound is held by one.
+#[test]
+fn past_the_most_a_view_says_the_rest_is_counted_and_no_later_document_is_read() {
+    let (dir, documents) = kept("---\nstatus: active\n---\n", "- [ ] hold\n");
+    let item = format!("- [ ] {}\n", "hover ".repeat(40));
+    let readme = format!("# Teach Kestrel to Hover\n\n{}", item.repeat(700));
+    write(dir.path(), &format!("{KESTRL}/README.md"), readme);
+    let view = open_view(&documents);
+    let said = document(&view, "README.md");
+    let items = said["items"].as_array().expect("its items").len();
+    let dropped = said["dropped"].as_u64().expect("a count");
+    assert!(
+        (300..600).contains(&items),
+        "some 96 KiB of items are said: {items}"
+    );
+    assert_eq!(
+        u64::try_from(items).expect("a count") + dropped,
+        700,
+        "and the rest of the document's are counted"
+    );
+    assert_eq!(view["more"], json!(true), "the view says more stands open");
+    let names: Vec<&str> = (view["documents"].as_array().into_iter().flatten())
+        .filter_map(|document| document["name"].as_str())
+        .collect();
+    assert_eq!(names, ["README.md"], "and no document after it is read");
+}
+
+// Our council 000099: a token's shape was looked for in a line as it
+// was written, and the line was said with each mark that turns it
+// taken out, so a token written around such a mark was said whole.
+#[test]
+fn a_token_hidden_around_a_mark_that_turns_the_line_is_said_nowhere() {
+    let mut hidden = minted();
+    hidden.insert(hidden.len() / 2, '\u{202e}');
+    let whole = hidden.replace('\u{202e}', "");
+    let readme = format!(
+        "---\nstatus: active\n---\n# Teach Kestrel to Hover\n\n## Summary\n\nUse {hidden} \
+         to hover.\n\n## Keys {hidden}\n\n- [ ] rotate {hidden}\n- [ ] then rest\n"
+    );
+    let (dir, documents) = kept("", "- [ ] hold\n");
+    write(dir.path(), &format!("{KESTRL}/README.md"), readme);
+    let view = open_view(&documents);
+    assert_eq!(
+        document(&view, "README.md"),
+        &json!({
+            "name": "README.md",
+            "stage": null,
+            "items": [
+                {"line": 13, "heading": null, "text": "- [ ] then rest", "cut": false},
+            ],
+            "kept": null,
+            "dropped": 1,
+        }),
+        "the item is dropped and counted, and its heading unsaid"
+    );
+    assert_eq!(view["summary"], Value::Null, "nor is the Summary said");
+    assert!(!view.to_string().contains(&whole), "{view}");
+}
+
+// What counts as an item, each part of it a line a hand mutant of the
+// view lived through until a test asked it so: a nested item is one,
+// a line in a fence is none until a fence as long closes it, an item
+// past the most is cut at a letter's end, front matter that never
+// closes says nothing, and a stage is one plain word.
+#[test]
+fn an_item_is_its_own_first_line_nested_or_cut_and_none_in_a_fence_still_open() {
+    let long = "\u{e9}".repeat(200);
+    let plan = format!(
+        "---\nid: PLAN-20261116-HOVERS\nkind: plan\nstage: build\n---\n\
+         # Hover Over the Field\n\n## Steps\n\n- [x] lift\n- [ ] hold\n  steady, a while\n  \
+         - [ ] a nested step\n- [ ] turn\n\n~~~~\n- [ ] in a fence\n~~~\n- [ ] in it still\n\
+         ~~~~\n\n### Later\n\n- [ ] land\n\n  apart from it\n- [ ] {long}\n"
+    );
+    let (_dir, documents) = kept("---\nstatus: active\n---\n", plan);
+    let view = open_view(&documents);
+    let said = document(&view, PLAN);
+    let cut = format!("- [ ] {}", "\u{e9}".repeat(154));
+    assert_eq!(
+        said["items"],
+        json!([
+            {"line": 11, "heading": "Steps", "text": "- [ ] hold", "cut": false},
+            {"line": 13, "heading": "Steps", "text": "- [ ] a nested step", "cut": false},
+            {"line": 14, "heading": "Steps", "text": "- [ ] turn", "cut": false},
+            {"line": 24, "heading": "Later", "text": "- [ ] land", "cut": false},
+            {"line": 27, "heading": "Later", "text": cut, "cut": true},
+        ]),
+        "no ticked item, no line under one and none in the fence: {said}"
+    );
+    assert_eq!(
+        (&said["stage"], &said["dropped"]),
+        (&json!("build"), &json!(0))
+    );
+
+    let unclosed = "---\nstage: build\n- [ ] in the matter\n";
+    let (_dir, documents) = kept("---\nstatus: active\n---\n", unclosed);
+    let view = open_view(&documents);
+    assert_eq!(
+        document(&view, PLAN),
+        &json!({"name": PLAN, "stage": null, "items": [], "kept": null, "dropped": 0}),
+        "front matter that never closes says no item and no stage"
+    );
+
+    let wordy = "---\nstage: two words\n---\n- [ ] one\n";
+    let (_dir, documents) = kept("---\nstatus: active\n---\n", wordy);
+    let view = open_view(&documents);
+    assert_eq!(
+        document(&view, PLAN),
+        &json!({
+            "name": PLAN,
+            "stage": null,
+            "items": [{"line": 4, "heading": null, "text": "- [ ] one", "cut": false}],
+            "kept": null,
+            "dropped": 0,
+        }),
+        "a stage is one plain word"
+    );
+}
+
+/// What the open view says for the Summary of kestrel's quest where
+/// its README says `readme` under its title.
+fn summary_of(readme: &str) -> Value {
+    let (dir, documents) = kept("", "- [ ] hold\n");
+    let readme = format!("# Teach Kestrel to Hover\n\n{readme}");
+    write(dir.path(), &format!("{KESTRL}/README.md"), readme);
+    open_view(&documents)["summary"].clone()
+}
+
+// A Summary is the first paragraph under that heading and nothing
+// under another, cut where it is long.
+#[test]
+fn a_summary_is_one_paragraph_under_its_heading_cut_and_none_where_none_is_said() {
+    assert_eq!(
+        summary_of(
+            "## \u{1f4dc} Summary\n\n\"keep the boats in\",\nsaid at 16:10.\n\nBy the wall.\n"
+        ),
+        json!("\"keep the boats in\", said at 16:10."),
+        "its first paragraph, on one line"
+    );
+    assert_eq!(summary_of("## Purpose\n\nElse.\n"), Value::Null);
+    assert_eq!(
+        summary_of("## Summary\n\n## Purpose\n\nElse.\n"),
+        Value::Null,
+        "one that says nothing takes no words of the heading after it"
+    );
+    assert_eq!(
+        summary_of("## Summary\n\n### How\n\nBy the wall.\n"),
+        Value::Null,
+        "nor of a heading under it"
+    );
+    let long = summary_of(&format!("## Summary\n\n{}\n", "word ".repeat(600)));
+    let said = long.as_str().expect("a long one is said, cut");
+    assert_eq!(said.chars().count(), 600, "cut to the most: {said}");
+}
+
+// Our council 000099: a quest of more documents than its record names
+// said nothing of the rest, and `more` stayed false.
+#[test]
+fn a_quest_of_more_documents_than_its_record_names_says_more_stands_open() {
+    let (dir, documents) = kept("---\nstatus: active\n---\n", "- [ ] hold\n");
+    for at in 0..130 {
+        let name = format!("{KESTRL}/plans/PLAN-20261117-{at:06}.md");
+        write(dir.path(), &name, "- [ ] one more\n");
+    }
+    let view = open_view(&documents);
+    let named = view["documents"].as_array().expect("its documents").len();
+    assert!(named < 131, "the record names so many: {named}");
+    assert_eq!(view["more"], json!(true), "and the view says there is more");
+}
