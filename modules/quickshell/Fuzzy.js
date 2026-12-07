@@ -356,6 +356,29 @@ function words(query) {
     return String(query).toLowerCase().split(/\s+/).filter(w => w.length > 0);
 }
 
+// The word that found a thing by what else it's called ("sleep" for
+// Suspend the machine), shown after its name so he can see why it's there:
+// the run of its other words that each word typed starts, or the first
+// one, and "" when its name says every word typed. A name says a word that
+// starts one of its own, a hyphened one closed up too, or that is one of
+// its own in the plural: "reviews" over "Review tern#12" told him nothing
+// the name hadn't, on every row (WCJQSG, 2026-12-07).
+function saidAs(typed, name, keywords) {
+    const named = Array.from(new Set(words(name)
+        .reduce((all, word) => all.concat([word, word.replace(/-/g, "")]), [])));
+    const own = words(keywords).filter(word => !named.includes(word));
+    const inName = word => named.some(one => one.startsWith(word)
+        || word === `${one}s` || word === `${one}es`);
+    const typedOwn = words(typed).filter(word => !inName(word));
+    if (typedOwn.length === 0 || own.length === 0)
+        return "";
+    for (let at = 0; at + typedOwn.length <= own.length; at++) {
+        if (typedOwn.every((word, i) => own[at + i].startsWith(word)))
+            return own.slice(at, at + typedOwn.length).join(" ");
+    }
+    return own.find(word => word.startsWith(typedOwn[0])) ?? "";
+}
+
 // What match answers for an item that doesn't match, shared so a miss
 // costs nothing.
 const missed = Object.freeze({ score: -1, grade: 3 });

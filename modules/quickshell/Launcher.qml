@@ -4518,26 +4518,12 @@ Scope {
 
     // The word that found a row by what else it's called ("sleep" for
     // Suspend the machine), shown after its name, so a row is never named
-    // by a word it doesn't say and Joel can see why it's there: the run of
-    // its other words that each word typed starts, or the first one.
+    // by a word it doesn't say and Joel can see why it's there. Its
+    // keywords hold its name too, so a search can say some words of each;
+    // only the others are shown (Fuzzy.js saidAs).
     function saidAs(row) {
-        const typedWords = Fuzzy.words(typed);
-        // Its keywords hold its name too, and a hyphened word of it closed
-        // up, so a search can say some words of each; only the others are
-        // shown.
-        const named = new Set(Fuzzy.words(row ? row.name : "")
-            .reduce((all, word) => all.concat([word, word.replace(/-/g, "")]), []));
-        const own = row && row.keywords
-            ? Fuzzy.words(row.keywords.text ?? "").filter(word => !named.has(word)) : [];
-        const inName = word => Array.from(named).some(one => one.startsWith(word));
-        const typedOwn = typedWords.filter(word => !inName(word));
-        if (typedOwn.length === 0 || own.length === 0)
-            return "";
-        for (let at = 0; at + typedOwn.length <= own.length; at++) {
-            if (typedOwn.every((word, i) => own[at + i].startsWith(word)))
-                return own.slice(at, at + typedOwn.length).join(" ");
-        }
-        return own.find(word => word.startsWith(typedOwn[0])) ?? "";
+        return Fuzzy.saidAs(typed, row ? row.name : "", row && row.keywords
+            ? row.keywords.text ?? "" : "");
     }
 
     // The fewest letters that reach a row from what's typed: the shortest

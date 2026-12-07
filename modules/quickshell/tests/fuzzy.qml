@@ -259,6 +259,27 @@ QtObject {
                 failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
         }
 
+        // A row found by a word its name doesn't say shows that word after
+        // its name, and none its name says already: a word typed that
+        // starts one of the name's, a hyphened one closed up, or one of
+        // them in the plural, which was printed on every review's row.
+        const suspend = ["Suspend the machine", "suspend the machine sleep hibernate"];
+        const review = ["Review jsama/tern#12",
+            "review jsama/tern#12 reviews asked to review pull requests changes"];
+        const wifi = ["Join a Wi-Fi network", "join a wi-fi network wifi wireless"];
+        for (const [typed, [name, keywords], want] of [["sleep", suspend, "sleep"],
+            ["sl", suspend, "sleep"], ["sus", suspend, ""], ["sus hib", suspend, "hibernate"],
+            ["reviews", review, ""], ["review", review, ""], ["REVIEWS jsama", review, ""],
+            ["pull req", review, "pull requests"], ["reviews ch", review, "changes"],
+            ["asked", review, "asked"], ["wifi", wifi, ""], ["wire", wifi, "wireless"],
+            ["boxes", ["Box", "box boxes crate"], ""], ["cr", ["Box", "box boxes crate"], "crate"],
+            ["", suspend, ""], ["sleep", ["Suspend", ""], ""]]) {
+            const said = Fuzzy.saidAs(typed, name, keywords);
+            if (said !== want)
+                failures.push(`"${typed}" over "${name}" said ${quoted(said)} after its name, `
+                    + `not ${quoted(want)}`);
+        }
+
         // A text kept ready is made once while it reads the same, and
         // matches as one made afresh does.
         const once = Fuzzy.kept("Open a terminal");
