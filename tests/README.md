@@ -196,8 +196,10 @@ reader.
   node answers, its socket can't be dialled or it says what is no
   unit (1)
 - `reviewed.rs`: `mycelium receptors say reviews` keeping the changes
-  asking review in its own items file, its owner's alone, and refusing
-  an author, an event and what is no owner and name, each ending 64
+  asking review in its own items file, its owner's alone, an author
+  said with one kept as the address after its number's `@`, and
+  refusing a login, an author that is no address, an event and what
+  is no owner and name, each ending 64
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
   that took it in says

@@ -1,8 +1,9 @@
 //! `mycelium receptors say reviews` as a receptor reading a host of
 //! changes GitHub's doesn't runs it: the changes asking review it
-//! leaves in its own items file, and that it keeps no author, no event
-//! and nothing that isn't an owner and a name, so no item of its can
-//! hold an address.
+//! leaves in its own items file, and that it keeps no event, nothing
+//! that isn't an owner and a name, so no item of its can say where it
+//! opens, and an author only as the address its host gives one, never
+//! as GitHub's login.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -25,7 +26,7 @@ fn say(dir: &Path, words: &[&str]) -> Output {
 }
 
 #[test]
-fn reviews_names_a_change_asking_review_and_never_an_author_or_an_event() {
+fn reviews_names_a_change_asking_review_and_never_a_login_or_an_event() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let pid = std::process::id().to_string();
     let standing = [
@@ -91,7 +92,7 @@ fn reviews_names_a_change_asking_review_and_never_an_author_or_an_event() {
         ),
         (
             vec!["--owner", "jsama", "--item", "jsama/kestrel#12@osprey-dev"],
-            "only GitHub's receptor says who wrote a change",
+            "jsama/kestrel#12: the author said of it, 10 characters, is no address",
         ),
         (
             vec!["--owner", "jsama", "--item", "tern/skiff#3"],
@@ -126,4 +127,72 @@ fn reviews_names_a_change_asking_review_and_never_an_author_or_an_event() {
         String::from_utf8_lossy(&said.stderr)
     );
     assert!(items().is_empty(), "owners named with no item clear them");
+}
+
+#[test]
+fn reviews_says_who_wrote_a_change_as_an_address_split_at_its_numbers_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let pid = std::process::id().to_string();
+    let reviews = |item: &str| {
+        say(
+            dir.path(),
+            &[
+                "reviews", "--state", "reading", "--every", "60", "--pid", &pid, "--owner",
+                "jsama", "--item", item,
+            ],
+        )
+    };
+    let file = dir.path().join("receptors").join("reviews.items.json");
+    let items = || {
+        let written: serde_json::Value =
+            serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
+        written["items"].as_array().expect("a list").clone()
+    };
+    let said = reviews("jsama/kestrel#12@Heron.Dev+tern@Harbour.example");
+    assert!(
+        said.status.success(),
+        "{}",
+        String::from_utf8_lossy(&said.stderr)
+    );
+    let kept = items();
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(kept[0]["repo"], "jsama/kestrel");
+    assert_eq!(kept[0]["number"], 12);
+    assert_eq!(
+        kept[0]["by"], "Heron.Dev+tern@Harbour.example",
+        "all that follows the number's `@` is its author, as its host spelt it"
+    );
+    // What follows that `@` is the author whole, so a second `@` makes
+    // it no address, and it is never said back.
+    for wrong in [
+        "jsama/kestrel#12@heron@harbour@example",
+        "jsama/kestrel#12@@harbour.example",
+        "jsama/kestrel#12@heron@",
+    ] {
+        let said = reviews(wrong);
+        let refusal = String::from_utf8_lossy(&said.stderr);
+        assert_eq!(said.status.code(), Some(64), "{wrong:?}: {refusal}");
+        assert!(
+            refusal.contains("jsama/kestrel#12: the author said of it, ")
+                && refusal.contains(" characters, is no address"),
+            "{wrong:?}: {refusal}"
+        );
+        assert!(
+            !refusal.contains("harbour") && !refusal.contains("heron"),
+            "{wrong:?} was said back: {refusal}"
+        );
+        assert_eq!(items(), kept, "{wrong:?} left its items as they stood");
+    }
+    // Said again with no author, the change keeps none.
+    let said = reviews("jsama/kestrel#12");
+    assert!(
+        said.status.success(),
+        "{}",
+        String::from_utf8_lossy(&said.stderr)
+    );
+    assert!(
+        items()[0].get("by").is_none(),
+        "a change said with no author kept one: {:?}",
+        items()
+    );
 }
