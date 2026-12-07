@@ -14,7 +14,8 @@ pub struct Makings {
     count: u32,
     /// Those after which no record served read otherwise.
     idle: u32,
-    /// Those not left to the floor between makings (floor.rs).
+    /// Those the floor between makings would have held, made ahead of
+    /// it (floor.rs).
     ahead: u32,
     took: Duration,
     longest: Duration,
@@ -36,8 +37,9 @@ impl Makings {
 
     /// Counts a making that `took` so long, the records served after it
     /// read against those before among it, whether any `moved`, and
-    /// whether it ran `ahead` of the floor, for Joel's ask or for
-    /// something of his desktop's, a file's or an inbox's that moved.
+    /// whether it ran `ahead` of the floor, which would have held it:
+    /// for Joel's ask, the launcher opening, or something of his
+    /// desktop's, a file's or an inbox's that moved.
     pub fn made(&mut self, took: Duration, moved: bool, ahead: bool) {
         self.count += 1;
         self.idle += u32::from(!moved);

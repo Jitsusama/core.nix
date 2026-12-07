@@ -9,6 +9,7 @@
 //! - `chords`: the portal's own keys, as the key map lists them.
 //! - `node`: the node's socket, watched for its cells.
 //! - `cell`: a cell joined, its screen held here.
+//! - `watched`: that screen, and how it's left between looks at it.
 //! - `pty`: the pseudo-terminal its join runs on, read to its last word.
 //! - `keys`: a key as the cell's own terminal would send it.
 //! - `language`: the key language's waits, read as it builds.
@@ -44,6 +45,7 @@ pub mod seek;
 pub mod select;
 pub mod theme;
 pub mod verbs;
+mod watched;
 pub mod window;
 mod words;
 #[cfg(test)]

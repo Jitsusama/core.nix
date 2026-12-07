@@ -30,9 +30,10 @@ fn telling(dir: &Path, told: &Value) -> std::thread::JoinHandle<String> {
 
 /// A watch on `dir`'s socket that answers its one connection's ask with
 /// `answer` as it's given, and what it was asked. One nothing asks
-/// within [`ASKED_WITHIN`] ends in a panic, which the test waiting on
-/// it fails by: a command that stopped asking the watch would else hang
-/// that test for good.
+/// within [`ASKED_WITHIN`] ends in a panic, which a test fails by once
+/// it joins the watch, as each does: a command that stopped asking the
+/// watch would else hang that test for good, or pass it two minutes
+/// late.
 fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
     use std::io::{BufRead, Write};
     let socket = config_in(dir).socket();
@@ -46,7 +47,7 @@ fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
         let mut asked = String::new();
         std::io::BufReader::new(&stream)
             .read_line(&mut asked)
-            .expect("an ask");
+            .expect("an ask ended within two minutes of its connection");
         // A command that passed the answer over, past the cap, has gone
         // before it's all written; what it made of it is the test's.
         let _ = stream.write_all(answer.as_bytes());
@@ -123,6 +124,11 @@ fn connection(listener: &UnixListener, stopped: &AtomicBool) -> Option<UnixStrea
                 stream
                     .set_read_timeout(Some(ASKED_WITHIN))
                     .expect("a read that gives up");
+                // A command that connects and stops reading would else
+                // hold a watch writing a long answer for good.
+                stream
+                    .set_write_timeout(Some(ASKED_WITHIN))
+                    .expect("a write that gives up");
                 return Some(stream);
             }
             Err(empty) if empty.kind() == std::io::ErrorKind::WouldBlock => {
@@ -223,7 +229,9 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
     // command that never lays the tally out is cut off at each, and one
     // that is done laid it out, since a read of the held history can't
     // be. A command that lays it out only one time in five passes too.
-    // That is the cost of the tries.
+    // That is the cost of the tries. No stand-in here is joined: a
+    // command that never asks one is cut off five times of five, which
+    // fails this at once, where a join would wait two minutes for each.
     let holder = holding(&config.history());
     let mut said = Vec::new();
     for _ in 0..5 {
@@ -292,14 +300,14 @@ fn a_tally_told_slowly_or_at_length_is_passed_over() {
     let padded = format!("{}{}\n", " ".repeat(TOLD_AT_MOST), tally_at(now));
     let asked = telling_as(dir.path(), padded);
     let told = told_report(&config, Period::Today, Cut::Budget, now, ANSWERED);
-    let _ = asked.join();
+    asked.join().expect("the watch asked, its answer padded");
     assert!(told.is_none(), "an answer past the cap was laid out");
     // Nor does one that never breaks its line, which is otherwise read
     // to the close.
     let unbroken = format!("{}{}", " ".repeat(TOLD_AT_MOST), tally_at(now));
     let asked = telling_as(dir.path(), unbroken);
     let told = told_report(&config, Period::Today, Cut::Budget, now, ANSWERED);
-    let _ = asked.join();
+    asked.join().expect("the watch asked, its answer unbroken");
     assert!(
         told.is_none(),
         "an answer past the cap with no line break was laid out"

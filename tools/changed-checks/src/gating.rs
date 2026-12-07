@@ -1,5 +1,17 @@
-//! Whether a gate runs on this builder, and how a keep's VM tests' traces
-//! give way to one. A gate holds a lock, shared, for as long as it runs;
+//! Whether a gate runs on this builder, and how a keep gives way to one.
+//! A gate holds a lock, shared, for as long as it runs. A keep beside it
+//! begins no further evaluation of the base's checks, so each kind goes
+//! one chunk at a time until the gates are through (`may_evaluate`): on
+//! 7 December a keep that evaluated as a gate does, beside two gates
+//! that each evaluated a base no keep held, made three trees at once,
+//! and the room sat at its memory limit for twenty minutes while each
+//! gate's evaluation took half an hour. It gives way to no run that
+//! waits for the very record it evaluates, which says so beside the
+//! record (`awaits`): such a gate holds the lock while it waits, and a
+//! keep slowed for it would keep it waiting several times longer. The
+//! ordinary checks a keep traces alone afterwards are left to memory's
+//! pace, each far lighter than a chunk (`alone.rs`). The VM tests it
+//! traces alone after that have a pace of their own:
 //! a keep beside it traces its VM tests `AT_ONCE_BESIDE_A_GATE` at a time,
 //! as memory allows, and begins none after `BESIDE_A_GATE` but the first,
 //! so the next head's record isn't held back. On 13 November keeps that
@@ -79,6 +91,108 @@ fn a_gate_runs(lock: &Path) -> bool {
         Err(fs::TryLockError::WouldBlock) => true,
         Err(fs::TryLockError::Error(_)) => false,
     }
+}
+
+/// Whether this run is a keep, which gives way to the gates here.
+static KEEPING: AtomicBool = AtomicBool::new(false);
+
+/// Say this run is a keep, from here on.
+pub fn keeping() {
+    KEEPING.store(true, Ordering::Relaxed);
+}
+
+/// Each record this run evaluates under its lock (`checks::kept`).
+static EVALUATING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// A record this run evaluates, until this is dropped.
+pub struct Evaluating(PathBuf);
+
+/// Say this run evaluates the record at `path` until what this gives
+/// is dropped, so a keep knows which records a run may wait on it for.
+pub fn evaluating(path: &Path) -> Evaluating {
+    let mut all = EVALUATING.lock().unwrap_or_else(PoisonError::into_inner);
+    all.push(path.to_owned());
+    Evaluating(path.to_owned())
+}
+
+impl Drop for Evaluating {
+    fn drop(&mut self) {
+        let mut all = EVALUATING.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(at) = all.iter().position(|path| *path == self.0) {
+            all.swap_remove(at);
+        }
+    }
+}
+
+/// The records this run evaluates now.
+fn evaluated() -> Vec<PathBuf> {
+    EVALUATING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+/// Where a run says it waits for the record at `path`.
+fn awaited_at(path: &Path) -> PathBuf {
+    path.with_extension("awaited")
+}
+
+/// Say this run waits for the record at `path`, which another
+/// evaluates, until what this gives is dropped; nothing when it can't
+/// be said, and the run waits regardless.
+pub fn awaits(path: &Path) -> Option<fs::File> {
+    held(&awaited_at(path))
+}
+
+/// Whether a run waits for the record at `path`, seen as a gate is. A
+/// record no run ever waited for has no file, and asking makes none.
+pub fn is_awaited(path: &Path) -> bool {
+    let said = awaited_at(path);
+    said.exists() && a_gate_runs(&said)
+}
+
+/// Whether another run waits for a record this one evaluates.
+pub fn awaited() -> bool {
+    evaluated().iter().map(PathBuf::as_path).any(is_awaited)
+}
+
+/// Whether a run may begin a further evaluation beside the one it
+/// always has under way: none while memory stalls, and a keep none
+/// while a gate runs here, whose turn it would share. The keep goes on
+/// one chunk at a time, a few gigabytes where eight held thirty, and
+/// takes the rest up again once no gate holds the lock, or once a run
+/// waits for what it evaluates: that run evaluates nothing of the
+/// record's itself, so the keep does its work and slows no one.
+pub fn may_evaluate() -> bool {
+    may_evaluate_at(
+        KEEPING.load(Ordering::Relaxed),
+        &lock(),
+        &awaited,
+        crate::pressure::memory_stalled,
+    )
+}
+
+/// As `may_evaluate`, of a run that is a keep where `keeping`, beside
+/// the gates that hold `lock`, one of which waits for what it
+/// evaluates where `awaited` says so, on a machine whose memory stalls
+/// as `memory_stalled` says.
+fn may_evaluate_at(
+    keeping: bool,
+    lock: &Path,
+    awaited: &dyn Fn() -> bool,
+    memory_stalled: fn() -> bool,
+) -> bool {
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if keeping && a_gate_runs(lock) && !awaited() {
+        if !SAID.swap(true, Ordering::Relaxed) {
+            eprintln!(
+                "changed-checks: a gate runs here, so this keep evaluates one chunk at a \
+                 time while one does and none waits for what it evaluates"
+            );
+        }
+        return false;
+    }
+    !memory_stalled()
 }
 
 /// How a keep paces its VM tests' traces beside the gates on its builder:
@@ -219,6 +333,108 @@ mod tests {
             !runs
         });
         assert!(let_go, "a gate was seen a second after both let go");
+    }
+
+    #[test]
+    fn beside_a_gate_a_keep_begins_no_further_evaluation() {
+        // On 7 December a keep of main's head went beside two gates
+        // that each evaluated a base no keep held: three trees at
+        // once, eight evaluations a tree, took the room to its memory
+        // limit, and each gate's evaluation took half an hour.
+        let scratch = Scratch::new("gating-keep");
+        let lock = scratch.join("changed-checks/gating.lock");
+        let calm: fn() -> bool = || false;
+        let stalled: fn() -> bool = || true;
+        let unawaited = || false;
+        fs::create_dir_all(lock.parent().expect("its folder")).expect("made");
+        assert_eq!(
+            (
+                may_evaluate_at(true, &lock, &unawaited, calm),
+                may_evaluate_at(true, &lock, &unawaited, stalled),
+            ),
+            (true, false),
+            "with no gate here, a keep began no further evaluation, or began one while \
+             memory stalled"
+        );
+        let gate = held(&lock).expect("the gate's lock");
+        assert_eq!(
+            (
+                may_evaluate_at(true, &lock, &unawaited, calm),
+                may_evaluate_at(false, &lock, &unawaited, calm),
+                may_evaluate_at(false, &lock, &unawaited, stalled),
+            ),
+            (false, true, false),
+            "beside a gate a keep began a further evaluation, a gate began none, or one \
+             began while memory stalled"
+        );
+        // A gate cut from the head a keep evaluates waits for it, and
+        // holds the gates' lock while it does: a keep slowed for it
+        // would keep it waiting several times longer.
+        assert_eq!(
+            (
+                may_evaluate_at(true, &lock, &|| true, calm),
+                may_evaluate_at(true, &lock, &|| true, stalled),
+            ),
+            (true, false),
+            "a keep gave way to a gate that waits for what it evaluates, or began a \
+             further evaluation for it while memory stalled"
+        );
+        drop(gate);
+        // A program another test starts meanwhile holds a copy of the
+        // lock's file until it runs, and the lock with it, so the gate
+        // is seen gone once that copy is, within a second.
+        let again = (0..200).any(|_| {
+            let may = may_evaluate_at(true, &lock, &unawaited, calm);
+            if !may {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            may
+        });
+        assert!(
+            again,
+            "a keep took nothing up a second after the gate let go"
+        );
+    }
+
+    #[test]
+    fn a_run_that_waits_for_a_record_is_seen_by_the_run_that_evaluates_it() {
+        let scratch = Scratch::new("gating-awaited");
+        let (ours, theirs) = (
+            scratch.join("changed-checks/ours-x86_64-linux.json"),
+            scratch.join("changed-checks/theirs-x86_64-linux.json"),
+        );
+        fs::create_dir_all(scratch.join("changed-checks")).expect("made");
+        let begun = evaluating(&ours);
+        assert!(
+            evaluated().contains(&ours),
+            "a record this run evaluates wasn't among those it may be waited on for"
+        );
+        drop(begun);
+        assert!(
+            !evaluated().contains(&ours),
+            "a record this run is done evaluating was still among those it evaluates"
+        );
+        assert!(
+            !is_awaited(&theirs) && !awaited_at(&theirs).exists(),
+            "a record no run waits for was seen awaited, or asking left a file"
+        );
+        let waits = awaits(&theirs).expect("said");
+        assert!(is_awaited(&theirs), "a run waited for a record unseen");
+        drop(waits);
+        // A program another test starts meanwhile holds a copy of the
+        // file until it runs, and the lock with it, so it's let go once
+        // that copy is, within a second.
+        let let_go = (0..200).any(|_| {
+            let awaited = is_awaited(&theirs);
+            if awaited {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            !awaited
+        });
+        assert!(
+            let_go,
+            "a record was seen awaited a second after its run let go"
+        );
     }
 
     #[test]
