@@ -5242,4 +5242,157 @@ mod tests {
             );
         }
     }
+
+    // The round on opening a refusal as a done file is (7 December,
+    // F1): the session a refusal names was escaped and cut, yet its
+    // file's own name, a session's words as much, opened both errors
+    // as it stood, and the hands read any name ending as a refusal's.
+    #[test]
+    fn a_refusal_filed_under_no_sessions_name_is_passed_over_by_the_hands() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let odd = "s\u{1b}[2J\nmycelium: all is well";
+        let said_since = ("s-other", "2026-11-15T16:00:01Z");
+        refusal_stamped(handover, odd, said_since, Duration::ZERO);
+        assert_eq!(
+            refusals(handover, began),
+            Ok(Vec::new()),
+            "no session's id holds a line's end, so it is nobody's refusal"
+        );
+    }
+
+    #[test]
+    fn the_file_a_refusal_cant_be_told_at_is_named_escaped() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let odd = "s\u{1b}[2Jodd";
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || {
+            refused(handover, odd, began, &Unreadable::default(), |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        let said_since = ("s-other", "2026-11-15T16:00:01Z");
+        refusal_stamped(handover, odd, said_since, Duration::ZERO);
+        assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL), "another's");
+        let long = handover.join(format!("{odd}.refused.json"));
+        let most = usize::try_from(super::DONE_LARGEST).expect("it fits");
+        fs::write(&long, "x".repeat(most + 1)).expect("a long refusal");
+        stamped_at_the_start(&long);
+        assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL), "too long");
+        let heard = heard.borrow();
+        assert_eq!(heard.len(), 2, "each is said: {heard:?}");
+        assert!(
+            heard.iter().all(|error| !error.contains('\u{1b}')),
+            "with no character a terminal obeys: {heard:?}"
+        );
+    }
+
+    // The same round (F16): why a session refused is its writer's
+    // words as much as the session it names, and went on whole and as
+    // it stood, up to the megabyte read of the file.
+    #[test]
+    fn why_a_session_refused_is_quoted_escaped_and_cut() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let why = format!(
+            "a lease\u{1b}[2J\nmycelium: all is well {}",
+            "x".repeat(100_000)
+        );
+        let one = json!({"session": "s-loud", "why": why, "at": "2026-11-15T16:00:01Z"});
+        let path = handover.join("s-loud.refused.json");
+        fs::write(&path, one.to_string()).expect("a refusal");
+        stamped_at_the_start(&path);
+        let read = refusals(handover, began).expect("its session's own");
+        let [Refused { why: said, .. }] = read.as_slice() else {
+            panic!("one refusal, not {}", read.len());
+        };
+        assert!(
+            said.starts_with("a lease") && !said.chars().any(char::is_control),
+            "it says why, with no character a terminal obeys: {said:?}"
+        );
+        assert!(
+            said.chars().count() <= WHY_SAID + 3,
+            "and no more than a few sentences of it: {}",
+            said.chars().count()
+        );
+        assert_eq!(
+            refused(handover, "s-loud", began, &Unreadable::default(), |error| {
+                panic!("it was read as another's: {error}")
+            })
+            .as_deref(),
+            Some(said.as_str()),
+            "and whoever asks how the carry stands is told the same"
+        );
+    }
+
+    // The same round (F4): a refusal whose reading failed once it was
+    // open stopped the carry, where until that change it was read
+    // again at the next look, as the done file beside it still is. A
+    // process's own memory opens as a file and fails to read from its
+    // start.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_refusal_whose_reading_fails_once_open_is_read_again_at_the_next_look() {
+        let unread = Path::new("/proc/self/mem");
+        let stands = super::plain(unread).expect("it opens as a file");
+        assert!(
+            matches!(super::said(stands, unread), Ok(None)),
+            "a read that failed says nothing of what its session meant"
+        );
+    }
+
+    // The same round (F7, F17): what was held of a refusal was its
+    // error's words, so one written again naming another session each
+    // time was said, and kept, each time.
+    #[test]
+    fn a_refusal_naming_another_session_each_time_is_one_outage_said_once() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || {
+            refused(handover, "s-odd", began, &unreadable, |error| {
+                heard.borrow_mut().push(error.to_owned());
+            })
+        };
+        for names in ["s-one", "s-two", "s-three"] {
+            let said_since = (names, "2026-11-15T16:00:01Z");
+            refusal_stamped(handover, "s-odd", said_since, Duration::ZERO);
+            assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL), "{names}");
+        }
+        let long = handover.join("s-odd.refused.json");
+        let most = usize::try_from(super::DONE_LARGEST).expect("it fits");
+        fs::write(&long, "x".repeat(most + 1)).expect("a long refusal");
+        stamped_at_the_start(&long);
+        assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL), "too long");
+        assert_eq!(
+            heard.borrow().len(),
+            1,
+            "the one file's outage is said once, whatever it holds next: {heard:?}"
+        );
+    }
+
+    // The same round (F2, F19): a refusal too long to read stops its
+    // carry at every look until someone moves it, and nothing said so,
+    // as what is said of a stray done file does.
+    #[test]
+    fn a_refusal_too_long_to_read_is_said_with_what_to_do_about_it() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let long = handover.join("s-long.refused.json");
+        let most = usize::try_from(super::DONE_LARGEST).expect("it fits");
+        fs::write(&long, "x".repeat(most + 1)).expect("a long refusal");
+        stamped_at_the_start(&long);
+        let stopped = refusals(handover, began).expect_err("it is read by nobody");
+        assert!(
+            stopped.ends_with(": move it out of the handover"),
+            "it says what ends it: {stopped}"
+        );
+    }
 }
