@@ -3,9 +3,10 @@
 //! above it and whether it keeps its documents home are the same
 //! whichever machine is asked of, and the READMEs and ledgers read
 //! over for each machine were most of what a node with many rooms
-//! read. What differs by machine, and the judgement, is asked each
-//! time, each pair is answered as it is asked alone, and nothing
-//! read, a read that failed among it, outlives the look.
+//! read. Each mark is asked of the disk once for the look too, a
+//! machine's own marks listed once among them. The judgement is made
+//! for each pair, each pair is answered as it is asked alone, and
+//! nothing read, a read that failed among it, outlives the look.
 
 use super::*;
 
@@ -104,6 +105,55 @@ fn a_look_judges_by_marks_it_cant_list_as_each_stands() {
     );
 }
 
+// 7 December 2026: one look of a node with 75 machines' marks asked
+// the disk for the same marks afresh for each pair it judged:
+// whether the machine was given the quest, twice,
+// and of each quest up the chain whether its share was stopped and
+// whether a worker began it.
+#[test]
+fn a_look_asks_the_disk_for_each_mark_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    counted::marks();
+    let reached = look(
+        &places,
+        &[
+            ("osprey", DEEPER),
+            ("wren", DEEPER),
+            ("gull", DEEPER),
+            ("tern", DEEPER),
+            ("osprey", UNDER),
+            ("wren", UNDER),
+            ("tern", UNDER),
+        ],
+    );
+    assert_eq!(
+        reached,
+        [false, false, false, true, false, false, true],
+        "tern, given the quest above them, reaches both, and no other machine does"
+    );
+    let made = counted::marks();
+    let mut once = made.clone();
+    once.sort();
+    once.dedup();
+    assert!(!made.is_empty(), "the walk notes each mark it asks for");
+    assert_eq!(
+        made.len(),
+        once.len(),
+        "no mark is asked of the disk twice a look, however many pairs are judged: {made:?}"
+    );
+    let ungiven = |mark: &&String| {
+        ["osprey", "wren", "gull"]
+            .iter()
+            .any(|machine| mark.starts_with(&format!("given {machine} ")))
+    };
+    assert_eq!(
+        made.iter().filter(ungiven).count(),
+        0,
+        "nor is a mark asked for that a machine's own marks don't name: {made:?}"
+    );
+}
+
 /// The reads noted since last asked, in order, so two lists of them
 /// can be held against each other.
 fn noted() -> Vec<String> {
@@ -143,7 +193,7 @@ fn a_look_notes_every_read_it_makes_of_a_quest() {
 
 // What is read is let go with the look: the next reads the quests as
 // they then stand, a README rewritten among them, and a mark that
-// differs by machine is never kept at all.
+// differs by machine is never kept past it.
 #[test]
 fn a_look_reads_the_quests_as_they_stand_then() {
     let dir = tempfile::tempdir().expect("a temporary folder");
