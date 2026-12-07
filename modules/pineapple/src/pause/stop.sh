@@ -41,10 +41,12 @@ esac
 printf '%s\n' "${record:?}" >"$d/$file.new"
 mv "$d/$file.new" "$d/$file.json"
 
-who=$(id -un 2>/dev/null || true)
+# The login's name only where id ends well: one that can't name the
+# login says its number in the name's place and fails.
+who=$(id -un 2>/dev/null) || who=
 m=
 for c in "$(command -v mycelium || true)" \
-	"/etc/profiles/per-user/$who/bin/mycelium" \
+	"${who:+/etc/profiles/per-user/$who/bin/mycelium}" \
 	"$HOME/.nix-profile/bin/mycelium"; do
 	if [ -n "$c" ] && [ -x "$c" ]; then
 		m=$c

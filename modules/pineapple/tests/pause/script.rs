@@ -177,7 +177,9 @@ fn a_login_id_cant_name_is_looked_past_and_told_only_where_none_is_found() {
                            whose profile to look in\n";
     let home = scratch("script-nameless");
     let said = pause::record("stop-all-1", "here", 1);
-    let nameless = "#!/bin/sh\necho 'id: cannot find name for user ID 7' >&2\nexit 1\n";
+    // As id fails where the login has no name: its number said in the
+    // name's place, and why on its error output.
+    let nameless = "#!/bin/sh\necho 'id: cannot find name for user ID 7' >&2\necho 7\nexit 1\n";
     for (id, how) in [(nameless, "fails"), ("", "isn't there")] {
         let stop = script_bare_with(&home, &said, "stop", None, &[("id", id)]);
         assert_eq!(
@@ -185,6 +187,11 @@ fn a_login_id_cant_name_is_looked_past_and_told_only_where_none_is_found() {
             (Some(127), UNNAMED),
             "where id {how} and no mycelium is found, what id or sh said of that isn't \
              the line Joel is told, and he is told the login's profile went unlooked in"
+        );
+        assert_eq!(
+            home.join("bare/id").exists(),
+            !id.is_empty(),
+            "and an id that {how} is on that path only where it is made with a script"
         );
     }
     let profile = home.join(".nix-profile/bin");
