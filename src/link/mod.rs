@@ -41954,8 +41954,12 @@ mod tests {
             .cloned()
             .collect();
         assert!(
-            another.len() == 1 && another[0].contains("heron") && another[0].contains("skiff"),
-            "and the log says whose word the room keeps, as the link opens: {another:?}"
+            another.len() == 1
+                && another[0].contains("heron")
+                && another[0].contains("another machine's word")
+                && !another[0].contains("skiff"),
+            "and the log says that the room keeps another's word than heron's, as the \
+             link opens, and never whose: {another:?}"
         );
     }
 

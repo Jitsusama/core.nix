@@ -4380,10 +4380,10 @@ impl Exchange {
                 );
                 self.made = Made::Neither;
             }
-            Ok(Maker::Another(maker)) => {
+            Ok(Maker::Another(_)) => {
                 said!(
-                    "{} says it made this machine, which keeps {maker:?}'s word alone of the \
-                     machines given its quests, as the first end that said so",
+                    "{} says it made this machine, which keeps another machine's word alone \
+                     of the machines given its quests, as the first end that said so",
                     self.other
                 );
                 self.made = Made::Neither;
