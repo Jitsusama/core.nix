@@ -733,7 +733,8 @@ What a node settled, each seat's line that woke it or that it was
 read running long enough after, is kept in `roused` beside its
 holds, the newest 1024 of them, under a first line `until` and the
 node's clock at its last look, in milliseconds, held back to the
-oldest line still owed and by no more than an hour. A node that
+oldest line still owed and by no more than an hour, or further in
+a node's first minutes, as below. A node that
 starts judges, of the lines its store holds, only those whose ids
 say they were sent no more than 10 minutes before that floor and
 no more than a minute after its own clock, and those against what
@@ -746,8 +747,13 @@ has read the lines its store held as it started, before which it
 takes no session's link, each line it holds, one read then or one
 that landed since, stays to be judged, among the 256 kept, and is
 owed a seat from when the seat is first read, not from when the
-line landed. Where more than 256 wait so, the first sent are let
-go, and the journal says so once, with how many went then.
+line landed. Where more than 256 wait so, the first to reach this
+room are let go, and the journal says so once, with how many went
+then. A line that landed while the node ran reached it when it
+landed, by the node's own clock, and one read from the store when
+its id says it was sent, or at that read if it says later: so no
+stamp a sender chose holds a line here past one that landed after
+it, and one long on its way is as new as any that lands beside it.
 Past those 5 minutes each is a line as any other, owed from when
 it landed, so a seat that presents later is read as having run on
 it. In those 5 minutes a line yet to be judged holds the floor
@@ -755,9 +761,14 @@ back no further than where the node before left it, and as far as
 that however long ago it was: a node started within them so reads
 as far back as this one did and judges that line again, where a
 floor held back to the line would have each such start read 10
-minutes further back than the last. A line sent before that floor
-which this node took all the same, long on its way, is passed over
-by such a start.
+minutes further back than the last. A line owed a seat holds the
+floor so too in those 5 minutes, and by the hour where that is
+further back, since what a seat is owed is kept in the node's
+memory alone: seats owed lines from a long stop that the minute's
+count left unwoken are owed them again by a node started then. A
+line sent more than 10 minutes before that floor which this node
+took all the same, long on its way, is passed over by such a
+start.
 A line stamped further ahead would be sent
 after every floor to come, so it is passed over, and the journal
 says how many were. A line the node's watch lost while it ran,
