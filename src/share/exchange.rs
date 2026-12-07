@@ -31031,6 +31031,137 @@ mod tests {
         );
     }
 
+    /// A quest's README whose front matter says `front`, then `body`.
+    fn readme_marked(front: &str, body: &str) -> String {
+        format!("---\nid: {QUEST}\n{front}---\n# A Quest\n{body}")
+    }
+
+    /// skiff holding the quest with `readme`, given to kestrel to
+    /// write, and kestrel, a worker, holding skiff's copy of it.
+    fn lent_marked(readme: &str) -> (Machine, Machine, Exchange, Exchange) {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        shared(&skiff, QUEST, readme);
+        skiff
+            .places
+            .give_to_write("kestrel", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some(readme),
+            "the worker holds this end's README"
+        );
+        (skiff, kestrel, near, far)
+    }
+
+    /// The two ends talk until each has heard the other out.
+    fn talked_out(near: &mut Exchange, far: &mut Exchange) {
+        for _ in 0..4 {
+            talk(near, far);
+        }
+    }
+
+    // A worker wrote the README of nearly every live quest, and one it
+    // wrote on this end's copy is taken over it. The mark that keeps a
+    // quest's documents home is a line of that README, so a worker
+    // that wrote on without it took the mark off here, and every
+    // answer that reads the mark then told the quest's name and its
+    // documents to each room that asked. Its README is laid beside
+    // this end's, which stands and which the worker takes, so both
+    // ends hold the mark again and nothing either wrote is lost.
+    #[test]
+    fn a_workers_readme_that_drops_the_home_mark_is_not_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let dropped = readme_marked("", "more\n");
+        kestrel.write("README.md", &dropped);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that keeps the quest's documents home stands"
+        );
+        assert_eq!(
+            skiff
+                .read(&theirs_beside("README.md", "kestrel"))
+                .as_deref(),
+            Some(dropped.as_str()),
+            "what the worker wrote is laid beside it"
+        );
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "and the worker takes this end's, the mark with it"
+        );
+    }
+
+    // The mark is read as every answer reads it, so one said another
+    // way than `documents: home` is a mark, and dropping it is too.
+    #[test]
+    fn a_workers_readme_that_drops_a_home_mark_said_another_way_is_not_taken() {
+        let marked = readme_marked("Documents: \"kept\"\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write("README.md", &readme_marked("", "more\n"));
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that keeps the quest's documents home stands"
+        );
+    }
+
+    // The refusal is of the file and said once a link a quest, however
+    // often the worker writes on without the mark.
+    #[test]
+    fn a_worker_that_drops_the_home_mark_is_said_once_a_link() {
+        const SAID: &str = "without the mark that keeps its documents home";
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let before = crate::lines::said().len();
+        for body in ["more\n", "more\nand more\n"] {
+            kestrel.write("README.md", &readme_marked("", body));
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md").as_deref(),
+                Some(marked.as_str()),
+                "the README that keeps the quest's documents home stands"
+            );
+        }
+        let said = said_since(before, SAID);
+        assert_eq!(said.len(), 1, "said once: {said:?}");
+        assert!(
+            said[0].contains("kestrel") && said[0].contains(QUEST),
+            "naming the worker and the quest: {said:?}"
+        );
+    }
+
+    // Two READMEs differing only by session are merged, each machine's
+    // entries decided by its own copy. A line of the worker's own entry
+    // that reads as the mark goes with the entry, so the README the
+    // merge makes is read for the mark as the worker's own is.
+    #[test]
+    fn a_workers_readme_merged_by_session_takes_no_home_mark_off() {
+        let old = session_of("old", "skiff");
+        let room = session_of("room", "kestrel");
+        let marking = format!("{room}    documents: home\n");
+        let (skiff, kestrel, mut near, mut far) =
+            lent_marked(&readme_of(&[old.clone(), marking.clone()]));
+        skiff.write(
+            "README.md",
+            &readme_of(&[old.clone(), session_of("here", "skiff"), marking]),
+        );
+        kestrel.write("README.md", &readme_of(&[old, room]));
+        talked_out(&mut near, &mut far);
+        let read = skiff.read("README.md").expect("a README");
+        assert!(
+            read.contains("documents: home"),
+            "the mark stands in this end's README: {read}"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
