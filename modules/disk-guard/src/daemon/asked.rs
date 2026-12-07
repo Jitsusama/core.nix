@@ -155,11 +155,14 @@ impl Guard {
 
     /// Each of `names` its survey offered nothing among `offers`, with
     /// why (`crate::survey::unoffered`). The keeps are read again only
-    /// when there is one.
+    /// when there is one, and none is said to hold one whose command
+    /// leaves its folder's files alone.
     fn unoffered(&self, names: &[String], offers: &[Offer]) -> io::Result<Vec<(String, String)>> {
         let offered = |name: &String| {
-            let runs = |offer: &Offer| matches!(&offer.action, Action::Run { source, .. } if source == name);
-            offers.iter().any(runs)
+            offers.iter().any(|offer| match &offer.action {
+                Action::Run { source, .. } => source == name,
+                _ => false,
+            })
         };
         let unoffered: Vec<(&String, &Path)> = names
             .iter()
@@ -174,9 +177,17 @@ impl Guard {
         }
         let keeps = crate::keeps::load(self.state())?;
         let keeps = crate::keeps::with_declared(keeps, &self.config.keep, 0.0);
+        let none = crate::keeps::Keeps::new();
         Ok(unoffered
             .into_iter()
-            .map(|(name, path)| (name.clone(), crate::survey::unoffered(path, &keeps)))
+            .map(|(name, path)| {
+                let keeps = if self.config.leaves_files(name) {
+                    &none
+                } else {
+                    &keeps
+                };
+                (name.clone(), crate::survey::unoffered(path, keeps))
+            })
             .collect())
     }
 

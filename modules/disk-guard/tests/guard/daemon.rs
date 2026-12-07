@@ -629,6 +629,7 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
             every: None,
             from: Some(Band::Filling),
             watch: vec![watched.clone()],
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -792,6 +793,7 @@ pub(crate) fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Con
             every: Some(Span(std::time::Duration::from_hours(6))),
             from: None,
             watch,
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -1075,6 +1077,7 @@ fn a_producer_no_producers_pass_can_take_is_left_to_its_band() {
         every: None,
         from: Some(Band::Filling),
         watch: vec![stamp.clone()],
+        leaves_files: false,
         timeout: Span(std::time::Duration::from_secs(10)),
     };
     let with_gc = |mut config: Config| {
@@ -1424,6 +1427,7 @@ fn producer_policy(filling: &str, nearly_full: f64) -> String {
             every: Some(Span(std::time::Duration::from_secs(60))),
             from: Some(Band::NearlyFull),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -3053,6 +3057,7 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
             every: None,
             from: Some(Band::Filling),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -3124,6 +3129,7 @@ fn a_status_the_disk_cant_hold_stops_no_pass() {
             every: None,
             from: Some(Band::Filling),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );

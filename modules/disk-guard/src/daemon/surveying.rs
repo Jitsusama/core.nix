@@ -384,26 +384,7 @@ impl Guard {
                 "told to stop during the survey, so it takes nothing",
             ));
         }
-        // Read afresh each survey, so a keep holds from the next step. One
-        // that won't read stops the survey rather than risk what it keeps.
-        // The configuration's own keeps count even before a daemon has
-        // written them, so a plan made from it honours them too.
-        let keeps =
-            crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
-        // A keep names its folder with every link resolved, and a source's
-        // root may be named through one, so each offer is resolved too. A
-        // command takes what it likes of its folder, and its offer goes
-        // by the folder and its source's name after it, which lies in no
-        // folder, so it's held against the folder: a producer ran over a
-        // keep on its folder, and over one inside it.
-        offers.retain(|offer| {
-            let path = match &offer.action {
-                Action::Run { root, .. } => root,
-                _ => &offer.candidate.path,
-            };
-            let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-            !crate::keeps::touches(&keeps, &resolved)
-        });
+        self.hold_kept(&mut offers)?;
         if part.is_some() {
             return Ok((scan, offers));
         }
@@ -414,6 +395,66 @@ impl Guard {
         offers.extend(self.garbage_offers(tick));
         offers.extend(self.asked_offers());
         Ok((scan, offers))
+    }
+
+    /// Drops from `offers` what a keep holds, the keeps read afresh each
+    /// survey, so one holds from the next step. Keeps that won't read
+    /// stop the survey rather than risk what they keep. The
+    /// configuration's own count even before a daemon has written them,
+    /// so a plan made from it honours them too.
+    ///
+    /// A keep names its folder with every link resolved, and a source's
+    /// root may be named through one, so each offer is resolved too. A
+    /// command takes what it likes of its folder, and its offer goes by
+    /// the folder and its source's name after it, which lies in no
+    /// folder, so it's held against the folder: a producer ran over a
+    /// keep on its folder, and over one inside it. One that says its
+    /// command leaves its folder's files alone is held by no keep: a
+    /// Mac's snapshot thinning names the whole disk, which holds every
+    /// keep.
+    fn hold_kept(&mut self, offers: &mut Vec<Offer>) -> io::Result<()> {
+        let keeps =
+            crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
+        let mut held = Vec::new();
+        offers.retain(|offer| {
+            let (path, command) = match &offer.action {
+                Action::Run { source, .. } if self.config.leaves_files(source) => return true,
+                Action::Run { root, source, .. } => (root, Some(source)),
+                _ => (&offer.candidate.path, None),
+            };
+            let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+            let Some(kept) = crate::keeps::touching(&keeps, &resolved) else {
+                return true;
+            };
+            if let Some(source) = command {
+                held.push((source.clone(), crate::survey::held_by(kept)));
+            }
+            false
+        });
+        self.say_held(offers, held);
+        Ok(())
+    }
+
+    /// Says each command a keep held off this survey, by the name its
+    /// offer goes by with which keep, when that isn't what was last said
+    /// of it, and keeps it as `unrun_why`: a whole survey held a command
+    /// off without a word, and a producer run only from a filling band,
+    /// or podman, is heard by no other. One among `offers` is held no
+    /// longer, so what was said of it goes, and its rest with it.
+    fn say_held(&mut self, offers: &[Offer], held: Vec<(String, String)>) {
+        for offer in offers {
+            if let Action::Run { source, .. } = &offer.action {
+                self.memory.unrun.remove(source);
+                self.memory.unrun_why.remove(source);
+            }
+        }
+        for (source, why) in held {
+            if self.memory.unrun_why.get(&source) == Some(&why) {
+                continue;
+            }
+            say!("disk-guard: {source}'s command didn't run, {why}");
+            self.memory.unrun_why.insert(source, why);
+        }
     }
 
     /// Says what the last whole survey noted of mycelium's ledgers that is

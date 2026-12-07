@@ -201,6 +201,7 @@ fn a_producers_pass_leaves_what_a_boot_spent_to_be_judged() {
             every: Some(Span(std::time::Duration::from_hours(6))),
             from: None,
             watch: vec![stamp.clone()],
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );

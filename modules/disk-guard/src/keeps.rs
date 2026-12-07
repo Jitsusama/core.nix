@@ -154,7 +154,17 @@ pub fn kept_over<'a>(keeps: &'a Keeps, path: &Path) -> Option<(&'a Path, &'a Kee
 /// Whether clearing `path` would take anything kept: it lies in a kept
 /// folder, or holds one.
 pub fn touches(keeps: &Keeps, path: &Path) -> bool {
-    keeps
-        .keys()
-        .any(|kept| path.starts_with(kept) || kept.starts_with(path))
+    touching(keeps, path).is_some()
+}
+
+/// The folder kept that clearing `path` would take from: the nearest
+/// holding it, or else the first it holds, so what holds a clear off can
+/// be named.
+pub fn touching<'a>(keeps: &'a Keeps, path: &Path) -> Option<&'a Path> {
+    kept_over(keeps, path).map(|(kept, _)| kept).or_else(|| {
+        keeps
+            .keys()
+            .find(|kept| kept.starts_with(path))
+            .map(PathBuf::as_path)
+    })
 }

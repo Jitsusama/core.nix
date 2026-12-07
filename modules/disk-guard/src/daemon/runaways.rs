@@ -758,7 +758,10 @@ impl Guard {
         let sources = &self.config.sources;
         let named = |name: &String| matches!(sources.get(name), Some(Source::Producer { .. }));
         self.memory.unrun.retain(|name, _| named(name));
-        self.memory.unrun_why.retain(|name, _| named(name));
+        // Why a command was held off is kept for podman's prunes too.
+        self.memory
+            .unrun_why
+            .retain(|name, _| self.config.names_command(name));
         self.produced = self
             .config
             .sources

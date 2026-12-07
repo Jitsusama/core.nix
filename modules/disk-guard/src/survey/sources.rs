@@ -38,6 +38,7 @@ pub(super) fn offer_producer(name: &str, source: &Source, world: &World, offers:
         from,
         watch,
         timeout,
+        ..
     } = source
     else {
         return;
