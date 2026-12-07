@@ -53,15 +53,39 @@ impl Lacks {
     }
 }
 
+/// What asks of a room beside this one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::node::worker) enum Asks {
+    /// A sprout, which begins a lane there.
+    Sprout,
+    /// A run of a command there. The room named lets one only where
+    /// the machine that made it said the asking room was given the
+    /// quest ([`crate::link`]), so a room only its own node's word of
+    /// its maker tells of ([`Known::unproved`]) is named for none: a
+    /// run asked on that word was counted toward its hold's four and
+    /// answered as running, then refused a hop away (7 December 2026).
+    Run,
+}
+
+impl Asks {
+    /// As this node's log names it.
+    const fn named(self) -> &'static str {
+        match self {
+            Self::Sprout => "a sprout",
+            Self::Run => "a run",
+        }
+    }
+}
+
 /// What this node holds of the machines a sprout here may name: the
 /// one kept as having made this machine ([`Places::maker`]), each
 /// machine's record, and the machines a link here reaches now; and
-/// what `asks`, as this node's log names it: a sprout.
+/// what `asks`, a sprout or a run.
 struct Known {
     maker: Option<String>,
     machines: Vec<Machine>,
     reached: Vec<String>,
-    asks: &'static str,
+    asks: Asks,
 }
 
 impl Known {
@@ -71,14 +95,15 @@ impl Known {
     ///
     /// Where which machine made this one can't be read, so no room is
     /// told from it: the log says why, as it names this node's files.
-    fn of<S: Store>(shared: &Shared<S>, asks: &'static str) -> Result<Self, String> {
+    fn of<S: Store>(shared: &Shared<S>, asks: Asks) -> Result<Self, String> {
         let maker = match shared.shares.as_deref().map(Places::maker) {
             Some(Ok(maker)) => maker,
             Some(Err(error)) => {
                 said!(
-                    "which machine made {} can't be read, so {asks} names no room \
+                    "which machine made {} can't be read, so {} names no room \
                      beside it: {error}",
-                    shared.machine
+                    shared.machine,
+                    asks.named()
                 );
                 return Err(format!(
                     "which machine made {} can't be read now, as this node's log says why, \
@@ -174,14 +199,27 @@ impl Known {
     /// that lies of its maker takes an agent's lane into its own
     /// agent fence and nothing of a person's. A worker none of the
     /// three tells of is named by no sprout, and the refusal says
-    /// what each of the last two lacked.
+    /// what each of the last two lacked. A run follows the first
+    /// two alone ([`Asks::Run`]), and is told so in place of what
+    /// the third lacked.
     fn unproved<S: Store>(&self, shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
         let says = match record.attended {
             Attended::ByNone => return None,
             Attended::ByAPerson => "its node says a person works there",
             Attended::Untold => "its node doesn't say whether a person works there",
         };
-        let Some(unmade) = Self::made_unlike(shared, record) else {
+        let unmade = match self.asks {
+            Asks::Sprout => Self::made_unlike(shared, record),
+            Asks::Run => Some(Lacks::told(
+                "and its node's word of which machine made it begins a lane there and \
+                 lets no run",
+            )),
+        };
+        let Some(Lacks {
+            told: unmade,
+            logged: unread,
+        }) = unmade
+        else {
             return Self::opens(record).map(|opens| {
                 Lacks::told(format!(
                     "{says}, and though it says the machine that made this one made it \
@@ -189,10 +227,6 @@ impl Known {
                 ))
             });
         };
-        let Lacks {
-            told: unmade,
-            logged: unread,
-        } = unmade;
         let Some(places) = shared.shares.as_deref() else {
             return Some(Lacks::told(format!(
                 "{says}, and this node shares nothing, so keeps no word of the machine \
@@ -216,7 +250,9 @@ impl Known {
                 let unkept = format!(
                     "what the machine that made {} said of those beside it can't be read, \
                      so {} names {:?} as no room: {error}",
-                    shared.machine, self.asks, record.name
+                    shared.machine,
+                    self.asks.named(),
+                    record.name
                 );
                 let unread = unread.map(|why| self.unread_said(shared, record, &why));
                 Some(Lacks {
@@ -270,7 +306,7 @@ impl Known {
             "{} reads no machine for itself as the one that made it, so {} names {:?} \
              as no room on its node's word that {:?} made it: {why}",
             shared.machine,
-            self.asks,
+            self.asks.named(),
             record.name,
             record.made_by.as_deref().unwrap_or_default()
         )
@@ -386,7 +422,7 @@ pub(super) fn fenced_as<S: Store>(
 pub(in crate::node::worker) fn lacking<S: Store>(
     shared: &Shared<S>,
     room: &str,
-    asks: &'static str,
+    asks: Asks,
 ) -> Result<Option<(String, String)>, String> {
     let known = Known::of(shared, asks)?;
     let Some(Lacks { told, logged }) = known.lacks(shared, room) else {
@@ -444,7 +480,7 @@ pub(super) fn begins<S: Store>(
     // Judged before the machine it names, so a hold that sprouts
     // nothing beside is told that, and nothing of the machines here.
     fenced_as(shared, hold, true)?;
-    if let Some((lacks, could_be)) = lacking(shared, room, "a sprout")? {
+    if let Some((lacks, could_be)) = lacking(shared, room, Asks::Sprout)? {
         return Err(format!(
             "{room:?} is no room beside {} that a sprout here may name, since {lacks}, so \
              {hold} sprouts nothing there: {could_be}",
