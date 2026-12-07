@@ -268,12 +268,26 @@ impl Seeking {
         self.typing.is_some()
     }
 
+    /// Forgets how far from here the search being typed began: asked
+    /// once the lines that was counted in are no more, the cell having
+    /// begun anew or the window wrapped them another way, so that it
+    /// begins where he's been left.
+    pub fn loses(&mut self) {
+        if let Some(typing) = &mut self.typing {
+            (typing.lines, typing.back) = (0, 0);
+        }
+    }
+
     /// Gives up the search being typed: the cursor and the view go
     /// back where it began, and the pattern kept before it is kept.
-    pub fn drops<T: EventListener>(&mut self, screen: &mut Term<T>) {
-        if let Some(typing) = self.typing.take() {
-            typing.began(screen);
-        }
+    /// Says how far that was from where the key before left them, as
+    /// lines under the cursor and lines the view is further back.
+    pub fn drops<T: EventListener>(&mut self, screen: &mut Term<T>) -> (i32, i32) {
+        let Some(typing) = self.typing.take() else {
+            return (0, 0);
+        };
+        typing.began(screen);
+        (typing.lines, typing.back)
     }
 
     /// Keeps what was typed as the pattern and goes to its first
@@ -560,6 +574,25 @@ mod tests {
             (screen.vi_mode_cursor.point, screen.grid().display_offset()),
             (at(5, 0), 0),
             "given up, it's not where it began"
+        );
+    }
+
+    #[test]
+    fn a_search_given_up_on_a_screen_that_lost_its_lines_leaves_the_cursor_on_one_it_has() {
+        let lines: Vec<String> = (0..10).map(|nth| format!("line {nth}")).collect();
+        let mut screen = screen(&lines.join("\r\n"));
+        screen.vi_mode_cursor.point = at(5, 0);
+        let mut seeking = Seeking::default();
+        seeking.tries(&mut screen, "line 1", false, false);
+        assert_eq!(screen.vi_mode_cursor.point, at(-3, 0));
+        // Eight lines under a cursor the screen has brought onto its
+        // first row is no line it has.
+        goes_on(&mut screen, "\x1b[3J");
+        assert_eq!(seeking.drops(&mut screen), (8, -3));
+        assert_eq!(
+            (screen.vi_mode_cursor.point, screen.grid().display_offset()),
+            (at(5, 0), 0),
+            "the cursor went back to a line the screen no longer has"
         );
     }
 
