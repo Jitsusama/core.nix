@@ -19284,6 +19284,59 @@ mod tests {
         assert_eq!(said_times(refused), 1, "and says it once");
     }
 
+    // A room said one session's end and its presence by turns, and home
+    // told each to that room's siblings: a stub's end, then a stub. A
+    // sibling that held the session under another machine's word
+    // refused the stub each time, and each end had made its link forget
+    // that it said so: 3,861 such lines in 51 minutes of one home's
+    // journal on 7 December 2026, 2,493 of them of a session said three
+    // times or more. An end of a session this link never kept moves
+    // nothing this link holds, so what it said of it stands.
+    #[tokio::test]
+    async fn a_refusal_stays_said_through_an_end_of_a_session_the_link_never_kept() {
+        let skiff = Memory::default();
+        let relayed = json!({
+            "session": "tern01", "addresses": [], "groups": [], "relayedFrom": "osprey",
+        });
+        skiff
+            .put_presence("tern01", "tern", &relayed)
+            .expect("tern's word of it, as another machine's");
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let said = opens_saying("kestrel", vec![stub_of_terns("tern01"), present("kest01")]);
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        let refused = "refused tern01 from kestrel";
+        assert_eq!(
+            said_times(refused),
+            1,
+            "kestrel's stub of it as tern's waits behind no word of tern's, and is said: {:?}",
+            crate::lines::said()
+        );
+
+        for turn in ["kest02", "kest03", "kest04"] {
+            let ended = Frame::Ended {
+                session: "tern01".to_owned(),
+            };
+            says(
+                &mut far_writing,
+                &[ended, stub_of_terns("tern01"), present(turn)],
+            )
+            .await;
+            until(&skiff, |store| lives_on(store, turn, "kestrel")).await;
+        }
+        assert_eq!(
+            said_times(refused),
+            1,
+            "an end of one this link never kept leaves its refusal said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            lives_on(&skiff, "tern01", "tern"),
+            "and tern's word of it stands"
+        );
+    }
+
     // Held back behind tern's own word, kestrel's stub of tern's session
     // is the one way left to it once tern's word is let go: it lands
     // then, and nothing was said of its wait.
