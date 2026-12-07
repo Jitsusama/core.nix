@@ -184,7 +184,9 @@ pub fn lines(
     state.merges.retain(|kept, _| {
         held.iter().any(|(key, _)| key == kept)
             || waits.iter().any(|wait| wait.key == *kept)
-            || unasked.iter().any(|change| kept.starts_with(change.as_str()))
+            || unasked
+                .iter()
+                .any(|change| kept.starts_with(change.as_str()))
     });
     let keeper = look.who.keepers.get("merges").map(String::as_str);
     let mut by_hub: BTreeMap<&str, Vec<&str>> = BTreeMap::new();

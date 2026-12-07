@@ -555,7 +555,8 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             "--runs",
             "/kept/ask-runs.state.tsv",
             "--keeper",
-            "bookings=B",
+            // Padded, as a unit's line can be: kept trimmed.
+            " bookings = B ",
             "--show",
         ])
         .into_iter(),
