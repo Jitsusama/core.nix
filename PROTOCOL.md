@@ -12903,7 +12903,13 @@ finds another reason asks no key, so the link that said the key not
 had is such a link itself once a look of its own found the other.
 Until then,
 which where no such link is left is until one comes up, the log's
-last word of the machine is the reason since ended. It keeps them
+last word of the machine is the reason since ended. Whoever reads
+the log for why a machine holds no budget can have the reason that
+stands said with `mycelium lend cut MACHINE` and, once the log says
+the machine is cut off, `mycelium lend uncut MACHINE`: the link's
+look at the cut takes the old find's place, and its next look says
+what it finds anew. The cut takes back what the machine holds and
+refuses its lends until it is lifted. The lender keeps reasons
 of 1,024 machines: past
 those the one asked of longest ago is forgotten for each new one, a
 machine being asked of as its link comes up and at each look while

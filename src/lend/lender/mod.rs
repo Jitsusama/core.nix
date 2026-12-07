@@ -919,8 +919,8 @@ impl Lender {
     /// longest ago is forgotten for another, so the reasons kept never
     /// grow without end and a machine that never links again holds no
     /// place among them. One forgotten is said anew when next asked:
-    /// its link keeps what it said last itself, so that is once a
-    /// link-up and never once a look. Whoever asks says what the
+    /// its link keeps what its own look last found, said or not, so
+    /// that is once a link-up and never once a look. Whoever asks says what the
     /// reason is `ended_by`: a look that finds the budget standing
     /// forgets one a look ends and leaves a key not had
     /// ([`Self::notes_none_a_look_sees`]).
@@ -932,7 +932,7 @@ impl Lender {
     }
 
     /// Counts a look at `machine` whose reason stands as its link last
-    /// said it, which says nothing and keeps the machine's place among
+    /// found it, which says nothing and keeps the machine's place among
     /// those noted: so past the most a machine whose link stands is
     /// never forgotten before one no link looks at.
     pub fn notes_still(&self, machine: &str) {

@@ -89,7 +89,7 @@ impl Handing {
     /// nor again at each link-up, since the lender notes what was said
     /// of the machine last ([`Lender::notes_anew`]),
     /// where a cut or the file hands it nothing as where one refuses;
-    /// this handing keeps what it said last too, so a machine the
+    /// this handing keeps what its look last found too, so a machine the
     /// lender forgot, past the most it notes, is said once a link-up,
     /// never once a look.
     /// Each look reads the cuts and the file once
@@ -110,7 +110,8 @@ impl Handing {
             // budget or took one back, so a link that comes up with
             // nothing to hand takes back what an older link handed.
             let mut said_last: Option<Said> = None;
-            // Why this handing last said the machine is handed nothing.
+            // Why this handing's last look found the machine handed
+            // nothing, said or not.
             let mut noted = Noted::of(lender.clone(), &machine);
             loop {
                 looking.tick().await;
@@ -259,7 +260,7 @@ struct Noted {
 }
 
 impl Noted {
-    /// What a handing of `lender`'s to `machine` notes, nothing said
+    /// What a handing of `lender`'s to `machine` notes, nothing found
     /// yet.
     fn of(lender: Arc<Lender>, machine: &str) -> Self {
         Self {
@@ -270,11 +271,13 @@ impl Noted {
     }
 
     /// Says in the log why the machine is handed nothing, where it
-    /// differs from what this handing said last and from what the
-    /// lender last said of it. The lender notes only so many machines
+    /// differs from what this handing's last look found, said or not,
+    /// and from what the lender last said of it. The lender notes only
+    /// so many machines
     /// ([`crate::lend::lender::NOTED_MOST`]) and past them forgets the
-    /// one it was asked of longest ago, so what this handing said last is
-    /// all that keeps the reason of a machine forgotten from every look.
+    /// one it was asked of longest ago, so what this handing found last
+    /// is all that keeps the reason of a machine forgotten from every
+    /// look.
     fn note(&mut self, why: &str, ended_by: EndedBy) {
         if self.anew(why, ended_by) {
             said!("mycelium: {} is handed no lend: {why}", self.machine);
@@ -314,7 +317,8 @@ impl Noted {
     /// Whether `why` is to be said: it differs from what this handing
     /// found last, said or not, and from what the lender last said of
     /// the machine.
-    /// One that stands as this handing said it is counted by the lender
+    /// One that stands as this handing last found it is counted by the
+    /// lender
     /// as a look all the same ([`Lender::notes_still`]), so the machine
     /// keeps its place among those the lender notes while its link
     /// stands.
