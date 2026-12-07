@@ -7,14 +7,29 @@ use std::collections::BTreeMap;
 
 use super::NOTED_MOST;
 
+/// What ends a reason a lender notes of a machine, short of a budget
+/// handed it or another reason said in its place. Whoever notes a
+/// reason says which, so none is forgotten at a look for want of a
+/// mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EndedBy {
+    /// A look that finds the machine's budget standing, whichever
+    /// link's: such a look read the lend and found one lend naming the
+    /// machine, a budget to hand it and no cut, so each reason that
+    /// says otherwise is over.
+    ALook,
+    /// A key had, and no look: a look that finds the budget standing
+    /// asks no key, so it can't tell a key not had is over.
+    AKeyHad,
+}
+
 /// The reason kept of one machine.
 struct Kept {
     why: String,
     /// How many askings came up to the last of this machine.
     at: u64,
-    /// Whether it is a key not had, which no look at the lend sees
-    /// and only a key had ends.
-    keyless: bool,
+    /// What ends it, as whoever noted it last said.
+    ended_by: EndedBy,
 }
 
 /// The reasons a lender notes, and in what order it was asked of them.
@@ -27,19 +42,20 @@ pub(super) struct Reasons {
 
 impl Reasons {
     /// Whether `why` is another reason than the one noted of
-    /// `machine`, which it notes, as a key not had where `keyless`.
+    /// `machine`, which it notes as ended by what `ended_by` says,
+    /// whatever it was noted as before.
     /// Past the most, a machine not among them takes the place of the
     /// one asked of longest ago, and each asking counts, the reason
     /// new or not: so a machine that never links again holds no place
     /// for good, and the reasons kept are those of the machines asked
     /// of latest.
-    pub(super) fn anew(&mut self, machine: &str, why: &str, keyless: bool) -> bool {
+    pub(super) fn anew(&mut self, machine: &str, why: &str, ended_by: EndedBy) -> bool {
         self.asked = self.asked.saturating_add(1);
         if let Some(kept) = self.of.get_mut(machine)
             && kept.why == why
         {
             kept.at = self.asked;
-            kept.keyless = keyless;
+            kept.ended_by = ended_by;
             return false;
         }
         if self.of.len() >= NOTED_MOST && !self.of.contains_key(machine) {
@@ -55,7 +71,7 @@ impl Reasons {
         let kept = Kept {
             why: why.to_owned(),
             at: self.asked,
-            keyless,
+            ended_by,
         };
         self.of.insert(machine.to_owned(), kept);
         true
@@ -76,10 +92,11 @@ impl Reasons {
         self.of.remove(machine);
     }
 
-    /// Forgets the reason noted of `machine` unless it is a key not
-    /// had: what a look that found its budget standing ends.
+    /// Forgets the reason noted of `machine` where a look ends it:
+    /// what one that found its budget standing does.
     pub(super) fn none_a_look_sees(&mut self, machine: &str) {
-        if self.of.get(machine).is_some_and(|kept| !kept.keyless) {
+        let a_look_ends = |kept: &Kept| kept.ended_by == EndedBy::ALook;
+        if self.of.get(machine).is_some_and(a_look_ends) {
             self.of.remove(machine);
         }
     }

@@ -12150,7 +12150,11 @@ each machine, so one is said again only where it changed, the
 machine was handed a budget between, or a look of any link to it
 found the budget the machine's own again, never at each look or
 each time its link comes up. Such a look asks no key, so it ends
-every reason but a key not had, which only a key had ends. It
+every reason but a key not had. That one a key had ends, or another
+reason said in its place: the node keeps one reason a machine, so
+where another was said and ended while the key is still not had,
+the next link that comes up says the key not had once more, and the
+log's last word of the machine is the fault that stands. It
 keeps them of 1,024 machines: past
 those the one asked of longest ago is forgotten for each new one, a
 machine being asked of as its link comes up and at each look while
