@@ -123,12 +123,15 @@ fn refused_as_draft(pull: &Pull) -> String {
     )
 }
 
-/// Why the change checked out on `branch` may not merge as a draft, if its
-/// pull request is one; none when it isn't, or GitHub can't say.
+/// Why `commit`'s change may not merge as a draft, if its pull request
+/// is one; none when it isn't, or GitHub can't say. The pull request is
+/// the one `numbered` reads findings by (`pull_for`): asked by the
+/// tree's `branch` alone, `ready` asked of another change's head said
+/// this branch's draft of it, and from a tree on no branch said none.
 #[must_use]
-pub fn drafted(branch: &str) -> Option<String> {
-    let url = crate::git(&["remote", "get-url", "origin"]).ok()?;
-    let pull = pull_of(&slug_of(&url), branch).ok()??;
+pub fn drafted(branch: &str, commit: &str) -> Option<String> {
+    let slug = slug_of(&crate::git(&["remote", "get-url", "origin"]).ok()?);
+    let pull = pull_for(&slug, branch, commit).ok()??;
     pull.draft.then(|| refused_as_draft(&pull))
 }
 
@@ -137,14 +140,21 @@ pub fn drafted(branch: &str) -> Option<String> {
 /// None when there is none; `Err` when GitHub can't say.
 pub fn numbered(branch: &str, commit: &str) -> Result<Option<(String, u64)>, String> {
     let slug = slug_of(&crate::git(&["remote", "get-url", "origin"])?);
+    let pull = pull_for(&slug, branch, commit)?;
+    Ok(pull.map(|pull| (slug, pull.number)))
+}
+
+/// The open pull request of the repository `slug` that `commit` is of,
+/// asked by the tree's `branch`, where it is on one, and by the commit
+/// (`of_commit`).
+fn pull_for(slug: &str, branch: &str, commit: &str) -> Asked {
     let of_branch = if branch.is_empty() {
         None
     } else {
-        pull_of(&slug, branch)?
+        pull_of(slug, branch)?
     };
     let at = crate::git(&["rev-parse", "HEAD"])?;
-    let pull = of_commit(of_branch, commit, &at, || pull_at(&slug, commit))?;
-    Ok(pull.map(|pull| (slug, pull.number)))
+    of_commit(of_branch, commit, &at, || pull_at(slug, commit))
 }
 
 /// The pull request `commit` is of, from the one the tree's branch is,

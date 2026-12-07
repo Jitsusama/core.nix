@@ -28,12 +28,12 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{
-    Bad, Confirming, Outcome, SPLITS, World, ask_before_settling, attempt, attempt_confirming,
-    clear_hold_of, failed_again, fixed_forward, holds_the_break, last_failed,
-    list_flaky_unless_mended, listed_on_main, lock, pr_of, same_drv, search, searches_in, settle,
-    tell,
+    Bad, Confirming, Marked, Outcome, SPLITS, World, ask_before_settling, attempt,
+    attempt_confirming, breaks_at, clear_hold_of, failed_again, fixed_forward, last_failed,
+    list_flaky_unless_mended, listed_on_main, lock, mark_failed_again, mark_of, pr_of, same_drv,
+    search, searches_in, settle, tell, unplaced,
 };
-use crate::state::{Ran, State, now, short};
+use crate::state::{Owed, Ran, State, now, short};
 
 /// Something a round found that takes longer than its tests to settle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -142,6 +142,11 @@ impl Job {
 /// unrun: a day, since a Mac away overnight is usual, and its owner can
 /// still compare it by hand.
 const UNRUN: u64 = 24 * 60 * 60;
+
+/// How long a failure owed to a hold is kept while git can't place its
+/// head against the hold's mark: a day, past which a head that hasn't
+/// reached main's line, as one of a branch since rewritten, won't.
+const OWED_FOR: u64 = 24 * 60 * 60;
 
 /// How long a Mac's comparison that compared nothing rests before it's
 /// taken up again: as long as it has waited, from ten minutes to an hour.
@@ -252,6 +257,8 @@ pub struct Settler<'a> {
     /// Whether a net leaves, so a write not yet begun waits behind it.
     leaving: AtomicBool,
     first_error: Mutex<Option<String>>,
+    /// Each failure of a held test owed to its hold (`owe`).
+    unwritten: Mutex<Vec<Owed>>,
 }
 
 impl<'a> Settler<'a> {
@@ -264,6 +271,7 @@ impl<'a> Settler<'a> {
             writing: Mutex::new(()),
             leaving: AtomicBool::new(false),
             first_error: Mutex::new(None),
+            unwritten: Mutex::new(state.unwritten()),
         }
     }
 
@@ -381,13 +389,90 @@ impl<'a> Settler<'a> {
             .any(|kind| self.state.found(kind, check, merge))
     }
 
-    /// Run `write` while nothing else writes the hold.
+    /// Keep that `test`, held, failed again at `head`, for whatever
+    /// writes the hold next to write there first (`pay`). A round that
+    /// finds the write taken waits on no settle for it, and where a test
+    /// last failed guards every clear of its hold: left unwritten, it let
+    /// a run handed earlier, and taken up late at a head between the two,
+    /// clear the hold with its pass. It is kept on disk too, so a net
+    /// that leaves before the next write hands it to the build after.
+    pub fn owe(&self, test: &str, head: &str) {
+        let mut unwritten = lock(&self.unwritten);
+        if unwritten
+            .iter()
+            .any(|owed| owed.test == test && owed.head == head)
+        {
+            return;
+        }
+        unwritten.push(Owed {
+            test: test.to_owned(),
+            head: head.to_owned(),
+            at: now(),
+        });
+        self.keep_owed(&unwritten);
+    }
+
+    /// Offer each failure owed to its hold, as the hold's one writer,
+    /// and keep those that stay owed (`stays_owed`).
+    fn pay(&self) {
+        let mut unwritten = lock(&self.unwritten);
+        if unwritten.is_empty() {
+            return;
+        }
+        unwritten.retain(|owed| self.stays_owed(owed));
+        self.keep_owed(&unwritten);
+    }
+
+    /// Whether `owed` stays owed once offered to its hold. It does where
+    /// its write failed, which is said, and where git couldn't place its
+    /// head against the hold's mark, which says nothing of whether the
+    /// failure is the hold's: written off then, it left the mark where
+    /// it was for good. One git hasn't placed in `OWED_FOR` is given up,
+    /// and that is said.
+    fn stays_owed(&self, owed: &Owed) -> bool {
+        let Owed { test, head, at } = owed;
+        match mark_failed_again(self.world, self.state, test, head) {
+            Ok(Marked::Settled) => false,
+            Ok(Marked::Unplaced(why)) if now().saturating_sub(*at) >= OWED_FOR => {
+                self.state.say(&format!(
+                    "that {test} failed again at {} is given up as owed to its hold, since \
+                     git placed it against where the test last failed at no write in a day: \
+                     {why}",
+                    short(head)
+                ));
+                false
+            }
+            Ok(Marked::Unplaced(_)) => true,
+            Err(why) => {
+                self.state.say(&format!(
+                    "that {test} failed again at {} stays unwritten to its hold: {why}",
+                    short(head)
+                ));
+                true
+            }
+        }
+    }
+
+    /// Keep what is owed on disk, saying so where it can't be.
+    fn keep_owed(&self, unwritten: &[Owed]) {
+        if let Err(why) = self.state.set_unwritten(unwritten) {
+            self.state.say(&format!(
+                "what is owed the holds isn't kept for the build after this one: {why}"
+            ));
+        }
+    }
+
+    /// Run `write` while nothing else writes the hold, once what is owed
+    /// the holds is written (`owe`).
     pub fn write<R>(&self, write: impl FnOnce() -> R) -> R {
         while self.leaving() {
             look_again();
         }
         let _writing = lock(&self.writing);
-        self.state.writing(write)
+        self.state.writing(|| {
+            self.pay();
+            write()
+        })
     }
 
     /// Run `write` unless a settle is writing the hold, for what a round
@@ -406,7 +491,10 @@ impl<'a> Settler<'a> {
             Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
             Err(std::sync::TryLockError::WouldBlock) => return None,
         };
-        Some(self.state.writing(write))
+        Some(self.state.writing(|| {
+            self.pay();
+            write()
+        }))
     }
 
     /// How many searches run side by side: what the room the net's count
@@ -584,15 +672,36 @@ impl<'a> Settler<'a> {
     /// it the same isn't run.
     fn forward(&self, head: &str, newest: &str, test: &str) -> Result<(), String> {
         let (world, state) = (self.world, self.state);
+        // What is owed the holds is written before this one's is read,
+        // where the write is free: read first, a run taken up late spent
+        // a whole run whose pass was then refused. Where a settle
+        // writes, this run's own write at its end pays first instead.
+        self.write_unless_busy(|| ());
         let Some(hold) = state.hold_of(test) else {
             return self.let_go(test, || Ok(()));
         };
-        let failed_at = last_failed(&hold).unwrap_or(head);
         // A run handed before a later round wrote where the test failed
         // since is taken up at a head from before that one, where a pass
-        // clears nothing and a failure is written nowhere.
-        if same_drv(world, newest, failed_at, test) || !holds_the_break(world, state, &hold, newest)
-        {
+        // clears nothing and a failure is written nowhere. Git is asked
+        // first, which costs no evaluation, and the run let go is said:
+        // while it waited no other was handed for its test.
+        match breaks_at(world, &hold, newest) {
+            Ok(true) => {}
+            Ok(false) => {
+                state.say(&format!(
+                    "{test}'s run at {} is let go unrun, as its hold says it failed at {} since",
+                    short(newest),
+                    short(mark_of(&hold).unwrap_or_default())
+                ));
+                return self.let_go(test, || Ok(()));
+            }
+            Err(why) => {
+                unplaced(state, &hold, newest, &why);
+                return self.let_go(test, || Ok(()));
+            }
+        }
+        let failed_at = last_failed(&hold).unwrap_or(head);
+        if same_drv(world, newest, failed_at, test) {
             return self.let_go(test, || Ok(()));
         }
         match attempt(world, state, newest, test) {
