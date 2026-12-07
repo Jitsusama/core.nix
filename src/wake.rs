@@ -11,8 +11,14 @@
 //!
 //! A turn is given, as the harness judges it without its classifier, by a
 //! pivot that reaches the session, a question or hold sent to its own
-//! address, a question to a named group it is in, or an answer to a message
-//! it sent. Only this account's own markers are read, and only a wake file
+//! address, a question to a named group it is in, or an answer to a
+//! question it asked, which it waits on whatever the answer is sent as. A
+//! question that answers any message it sent asks it something, so it is
+//! a turn too; any other answer to what it sent is read at its next
+//! start, as its own machine would leave it. Until 7 December 2026 any
+//! answer to any message it sent woke it, a start its own machine would
+//! not have given.
+//! Only this account's own markers are read, and only a wake file
 //! in a folder of this account's that no other may write is written: where
 //! the markers are another account's, as on a worker machine whose
 //! sessions run as their own account, a marker could name any file of this
@@ -20,9 +26,9 @@
 //!
 //! A worker machine's sessions run as an account of their own, so a
 //! message carried from one wakes less ([`worker_gives_turn`]): only a
-//! question or hold to a session's own address, or an answer to one it
-//! sent, never a pivot nor a group's question, so one session there can't
-//! wake every parked session of a group here; and a worker's link
+//! question or hold to a session's own address, or an answer as above to
+//! one it sent, never a pivot nor a group's question, so one session
+//! there can't wake every parked session of a group here; and a worker's link
 //! wakes at most [`WORKER_WAKES`] a minute, the rest reading theirs at
 //! their next start. A session that runs is woken by nothing here: it
 //! reads a worker's question to a group it is in from its own watch, as
@@ -115,8 +121,9 @@ fn marker(folder: &Folder, name: &str, booted: Option<i64>) -> Option<Parked> {
 
 /// Whether `message` would give `parked`, a member of `groups`, a turn were
 /// it there: a pivot reaching it, a question or hold to its own address, a
-/// question to a named group it is in, or an answer to one it sent, as
-/// `earlier` says of the message answered. Never one it sent itself.
+/// question to a named group it is in, an answer to a question it asked
+/// or a question answering any message it sent, as `earlier` says of the
+/// message answered. Never one it sent itself.
 #[must_use]
 pub fn gives_turn(
     message: &Value,
@@ -152,29 +159,41 @@ pub fn gives_turn(
     if !reaches {
         return false;
     }
-    let answers = message
+    // The message of its own that this one answers, where it does.
+    let answered = message
         .get("re")
         .and_then(Value::as_str)
         .and_then(earlier)
-        .and_then(|answered| answered.get("from")?.as_str().map(its));
+        .filter(|answered| {
+            answered
+                .get("from")
+                .and_then(Value::as_str)
+                .is_some_and(its)
+        });
+    let asked = answered
+        .as_ref()
+        .is_some_and(|answered| answered.get("intent").and_then(Value::as_str) == Some("question"));
     match message.get("intent").and_then(Value::as_str) {
         Some("pivot") => true,
         Some("hold") if to.iter().any(|group| home(group)) => true,
         Some("question")
-            if to.iter().any(|group| {
-                home(group) || (group.starts_with('#') && *group != ALL && member(group))
-            }) =>
+            if answered.is_some()
+                || to.iter().any(|group| {
+                    home(group) || (group.starts_with('#') && *group != ALL && member(group))
+                }) =>
         {
             true
         }
-        _ => answers == Some(true),
+        // It waits on an answer to its question, whatever that is
+        // sent as; any other answer is read at its next start.
+        _ => asked,
     }
 }
 
 /// Whether `message`, carried from a worker machine, gives `parked` a turn:
 /// as [`gives_turn`] judges, and only as a question or hold to its own
-/// address or an answer to one it sent, never a pivot nor a question to a
-/// group.
+/// address or an answer to one it sent that [`gives_turn`] takes as a
+/// turn, never a pivot nor a question to a group.
 #[must_use]
 pub fn worker_gives_turn(
     message: &Value,
@@ -344,9 +363,9 @@ mod tests {
             turn(
                 &json!({"from": "WCJQSG", "to": ["@sak9fz"], "intent": "fyi", "re": "m1"}),
                 &[],
-                Some(&json!({"from": "SAK9FZ"}))
+                Some(&json!({"from": "SAK9FZ", "intent": "question"}))
             ),
-            "an answer to a message it sent, its address in any case"
+            "an answer to a question it asked, its address in any case"
         );
     }
 
@@ -504,9 +523,9 @@ mod tests {
             worker(
                 &json!({"from": "KESTREL", "to": ["#harness"], "intent": "fyi", "re": "m1"}),
                 &["#harness"],
-                Some(&json!({"from": "SAK9FZ"}))
+                Some(&json!({"from": "SAK9FZ", "intent": "question"}))
             ),
-            "an answer to one it sent"
+            "an answer to a question it asked"
         );
         assert!(
             !worker(

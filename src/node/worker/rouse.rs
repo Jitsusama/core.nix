@@ -13,7 +13,8 @@
 //!
 //! A turn is judged as a worker's link judges one
 //! ([`crate::wake::worker_gives_turn`]): a question or hold to the
-//! seat's own address, or an answer to a line it sent. The hold woken
+//! seat's own address, an answer to a question it asked, or a question
+//! answering a line it sent. The hold woken
 //! is the one the node's own mark names for that session
 //! ([`stands::kept_for`]), its wake file the one the node makes for
 //! that hold, so nothing a line or a presence says chooses the file
