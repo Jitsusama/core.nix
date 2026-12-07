@@ -6704,6 +6704,105 @@ mod tests {
             (names("check-c"), Vec::new()),
             "a quick look cleared the hold on a check that failed at its head"
         );
+        let hold = state.hold().expect("the hold was lost");
+        assert_eq!(
+            (&hold["failed_at"], &hold["fails_at"]),
+            (&json!("q"), &json!("r")),
+            "a held check that failed again didn't have where written to its hold: {hold}"
+        );
+    }
+
+    #[test]
+    fn a_pass_between_the_merge_blamed_and_the_head_it_failed_at_leaves_the_hold() {
+        // A fix and a second break can both come between the merge a
+        // search blamed and the head the test failed at, so a pass at a
+        // head between them says nothing of that head.
+        let state = state("between");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "q".into(),
+            merges: names("m h q"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("q", "vm-a", &[1, 1]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        assert_eq!(
+            (held(&state), told(&state, "mended")),
+            (names("vm-a"), Vec::new()),
+            "a hold was cleared at a head from before the one its test failed at"
+        );
+    }
+
+    #[test]
+    fn a_held_test_that_fails_again_is_not_run_at_a_newest_head_that_builds_it_the_same() {
+        // The hold says where the test first failed, and the head since
+        // that moved it failed it again: main's newest head builds it
+        // as that one did, which differs from the first, and ran it
+        // twice more at every such head.
+        let state = state("fails-again");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-z", "bad": "g", "since": "s", "failed_at": "g" }))
+            .unwrap();
+        let world = Stand {
+            head: "r".into(),
+            merges: names("g h"),
+            changed: changed("vm-a vm-z"),
+            newest_builds_as: Some("h".into()),
+            ..Stand::default()
+        }
+        .exits("h", "vm-z", &[1, 1]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Failed("h".into())
+        );
+        let hold = state.hold().expect("the hold was lost");
+        assert_eq!(
+            (&hold["failed_at"], &hold["fails_at"]),
+            (&json!("g"), &json!("h")),
+            "a held test that failed again didn't have where written to its hold: {hold}"
+        );
+        let built = world.built.lock().unwrap().clone();
+        assert!(
+            !built.contains(&("r".to_owned(), "vm-z".to_owned())),
+            "a held test was run at a newest head that builds it as it last failed: {built:?}"
+        );
+    }
+
+    #[test]
+    fn a_held_test_that_fails_at_mains_newest_head_has_that_written_to_its_hold() {
+        let state = state("fails-at-newest");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-z", "bad": "g", "since": "s", "failed_at": "g" }))
+            .unwrap();
+        let world = Stand {
+            head: "r".into(),
+            merges: names("g h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("r", "vm-z", &[1, 1]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        let hold = state.hold().expect("the hold was lost");
+        assert_eq!(
+            (held(&state), &hold["fails_at"]),
+            (names("vm-z"), &json!("r")),
+            "a held test that failed at main's newest head didn't have that written: {hold}"
+        );
     }
 
     #[test]
@@ -6751,6 +6850,14 @@ mod tests {
             (names("check-c"), Vec::new()),
             "a hold was cleared as gone where nothing said its test was"
         );
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        assert!(
+            log.contains(
+                "the hold on check-c stands at h, since no builder said whether main still has \
+                 it: no builder answered"
+            ),
+            "a hold left for what no builder said was left with nothing said: {log}"
+        );
     }
 
     #[test]
@@ -6777,7 +6884,10 @@ mod tests {
         );
         let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
         assert!(
-            log.contains("the hold on vm-a stands at h") && log.contains("bad revision 'gone'"),
+            log.contains(
+                "the hold on vm-a stands at h, since git doesn't say whether that comes before \
+                 its break gone: bad revision 'gone'"
+            ),
             "a hold left for what git couldn't say was left with nothing said: {log}"
         );
     }
