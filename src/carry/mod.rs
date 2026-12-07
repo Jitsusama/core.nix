@@ -4909,6 +4909,41 @@ mod tests {
         );
     }
 
+    // A hub's carry of 7 December 2026: its pi ended as it arrived, and
+    // the wait began again with each file that crossed after.
+    #[test]
+    fn a_start_whose_pi_ended_there_is_not_waited_for_afresh_as_the_quest_moves() {
+        let moving = |mut realm: Realm, ended: &[&str], silent: &[&str]| {
+            realm.afresh = 2;
+            realm.ended_there = ended.iter().map(|id| (*id).to_owned()).collect();
+            realm.silent = silent.iter().map(|id| (*id).to_owned()).collect();
+            realm.owed = (0..20).map(|look| owing(40 - look, 0)).collect();
+            realm
+        };
+        let mut told_once = realm();
+        let _ = itself(&mut told_once, "s-busy01");
+        let mut dead = moving(told_once, &["s-busy01"], &[]);
+        let (done, lines) = told(&mut dead, "s-busy01", false, "BUSY01");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains("BUSY01 started on tern but its pi there has ended")
+                && said.contains(&format!("at most 38 files of {QUEST}")),
+            "it fails within the wait it had, saying it ended: {said}"
+        );
+
+        // One that may still be arriving beside it is waited for.
+        let mut beside = moving(realm(), &["s-naps02"], &["s-busy01"]);
+        let (done, lines) = carried(&mut beside, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains("NAPS02 started on tern but its pi there has ended")
+                && said.contains(&format!("at most 21 files of {QUEST}")),
+            "the wait began again while the quest moved: {said}"
+        );
+    }
+
     // A hub's carry of 7 December 2026 said "2 sessions carried into the
     // handover" of a hub alone: the quest's own work was the other.
     #[test]

@@ -281,6 +281,29 @@ mod tests {
         );
     }
 
+    // A hub's carry of 7 December 2026: its log crossed again from its
+    // start, as long as before, and read as still until it passed where
+    // the first crossing had got.
+    #[test]
+    fn a_file_asked_again_from_its_start_at_the_same_length_begins_again() {
+        // A name of its own, as every test in this process shares it.
+        let quest = "QEST-20261115-AGAIN1";
+        let file = ("tern", quest, "scratch/handover/skiff/s.jsonl");
+        let far = || crossing("tern", quest)[file.2];
+        for at in [0, 65_536, 131_072] {
+            asked(file, at, 65_536, 1_000_000);
+        }
+        let first = far();
+        assert_eq!(first.asked, 196_608, "as far as its pieces went");
+
+        asked(file, 0, 65_536, 1_000_000);
+        let again = far();
+        assert_eq!(again.asked, 65_536, "its first piece again begins it again");
+        assert!(again.at >= first.at, "and that is when it last moved");
+        asked(file, 65_536, 65_536, 1_000_000);
+        assert_eq!(far().asked, 131_072, "so the next piece reads as further");
+    }
+
     fn put(at: &Path, text: &str) {
         fs::create_dir_all(at.parent().expect("a file has a folder")).expect("made");
         fs::write(at, text).expect("written");

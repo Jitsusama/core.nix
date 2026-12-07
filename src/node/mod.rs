@@ -30330,6 +30330,110 @@ esac
         }
     }
 
+    // Our round on #1432 (2026-12-07, F25): an order is proved by the
+    // address its orchestration was claimed by, and the finding went
+    // there alone, whatever address the session asking goes by since.
+    #[tokio::test]
+    async fn an_orderer_going_by_another_address_since_it_claimed_is_told_there_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node, _client) = harbour_sharing(
+            &store,
+            &socket,
+            (&orchestrations(), &[]),
+            ("strict", STRICT),
+            Some(sharing),
+        )
+        .await;
+        steward_claims(&socket).await;
+        // Its session goes by another address since.
+        let renamed = json!({
+            "session": "s-steward", "addresses": ["STWRD9"],
+            "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
+            "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261007-WCJQSG",
+            "orchestratedBy": "WCJQSG", "fence": "strict",
+            "owner": {"pid": P7001, "startTicks": started_at(P7001)},
+        });
+        store.start_here("s-steward", renamed, true);
+        listed_as(socket.clone(), "s-steward", |one| one.address == "STWRD9").await;
+        asks_below(&socket, P7001);
+        let ordered = json!({"act": "ordered-carry", "to": "tern",
+                             "why": "skiff is short of memory"});
+        let carried = ask(
+            socket.clone(),
+            Request::Steer {
+                address: "harbor".to_owned(),
+                steer: ordered,
+                proven: false,
+            },
+        )
+        .await;
+        assert_eq!(
+            carried,
+            Ok(Response::Steered {
+                machine: "skiff".to_owned(),
+                by: Some("WCJQSG".to_owned()),
+                carries_on: true,
+                carries_with: false,
+            }),
+            "ordered as the claim's address, and carried on by this node"
+        );
+
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
+        fs::create_dir_all(&handover).expect("its handover");
+        let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
+                             "at": jiff::Timestamp::now().to_string()});
+        let written = handover.join("s-harbour.refused.json.new");
+        fs::write(&written, refusal.to_string()).expect("its refusal");
+        fs::rename(&written, handover.join("s-harbour.refused.json")).expect("put in place");
+
+        let told = || -> Vec<_> {
+            store
+                .message_ids(0)
+                .iter()
+                .filter_map(|id| store.message(id))
+                .filter_map(|body| mesh::message(&body))
+                .collect()
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while told().len() < 2 {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("each address is told in time");
+        let told = told();
+        let mut groups: Vec<String> = told
+            .iter()
+            .flat_map(|one| one.groups.iter().map(ToString::to_string))
+            .collect();
+        groups.sort();
+        assert_eq!(
+            groups,
+            ["peer.stwrd9", "peer.wcjqsg"],
+            "the address it claimed by, and the one it goes by now: {told:?}"
+        );
+        assert!(
+            told.iter().all(|one| one.intent == Some(Intent::Finding)
+                && one
+                    .text
+                    .contains("HARBOR refused its carry: it holds a lease")),
+            "each a finding saying why it failed: {told:?}"
+        );
+    }
+
     /// A dial to tern whose far end the test plays: each dial hands it
     /// the far half of its pipe.
     #[derive(Clone)]
