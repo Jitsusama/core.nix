@@ -6,6 +6,10 @@
 //! so membership checks only what each end says of itself. When links run
 //! over keys of their own, membership is where a realm's enrolled keys are
 //! checked, behind the same trait.
+//!
+//! Long because its tests, a third of it, try each wrap of a
+//! membership apart: one held off, one a key proved, and one whose
+//! key was pinned from a way.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -533,6 +537,10 @@ impl<M: Membership> Membership for Proven<M> {
         true
     }
 
+    fn pinned(&self) -> Pinned {
+        self.by.pinned()
+    }
+
     fn withdrawn(&self) -> Option<String> {
         self.by.withdrawn()
     }
@@ -584,6 +592,84 @@ impl<M: Membership> Membership for FromAWay<M> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Council 000169, 7 December 2026: nothing held what a way's pin
+    // keeps of the membership it marks. It says a way pinned the key
+    // and is otherwise that membership: its hello, whom it admits,
+    // that a key proved the far end, and whether it is withdrawn.
+    #[test]
+    fn a_key_a_way_pinned_is_its_membership_in_all_but_what_pinned_it() {
+        let proven = Proven {
+            by: realm("work", "skiff"),
+            far: "kestrel".to_owned(),
+        };
+        let marked = FromAWay(proven.clone());
+        assert_eq!(proven.pinned(), Pinned::ByAHand, "a key is a hand's unsaid");
+        assert_eq!(
+            marked.pinned(),
+            Pinned::FromAWay,
+            "and a way's where marked"
+        );
+        assert_eq!(marked.hello(), proven.hello(), "it says the same hello");
+        assert!(marked.proves(), "a key proved its far end all the same");
+        for far in ["kestrel", "tern"] {
+            let hello = realm("work", far).hello();
+            assert_eq!(
+                marked.admit(&hello),
+                proven.admit(&hello),
+                "{far}: it admits whom its membership does"
+            );
+        }
+        assert_eq!(
+            marked.withdrawn(),
+            proven.withdrawn(),
+            "and is withdrawn as it is"
+        );
+        // Council 000172 (F4, F9): neither of those can be withdrawn,
+        // so one that can is asked too.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::now();
+        let holds = || HeldOff(dir.path().to_owned());
+        let held = || Holding::new(realm("work", "skiff"), holds());
+        let (plain, marked) = (held(), FromAWay(held()));
+        let kestrel = realm("work", "kestrel").hello();
+        assert_eq!(
+            (plain.admit(&kestrel), marked.admit(&kestrel)),
+            (Ok(()), Ok(())),
+            "each admits kestrel while nothing holds it off"
+        );
+        holds()
+            .hold("kestrel", 10, now)
+            .expect("kestrel is held off");
+        assert!(plain.withdrawn().is_some(), "a hold withdraws its link");
+        assert_eq!(
+            marked.withdrawn(),
+            plain.withdrawn(),
+            "and a way's pin over it is withdrawn as it is"
+        );
+        assert!(
+            !FromAWay(realm("work", "skiff")).proves(),
+            "it proves nothing its membership doesn't"
+        );
+    }
+
+    // Council 000169 (F4, F9, F15, F23): the mark lasted in one order
+    // of wrapping alone, the one the program happens to build. What
+    // proves a far end by its key says what pinned that key as the
+    // membership beneath it does, so a way's pin shows through.
+    #[test]
+    fn a_ways_pin_shows_whichever_way_round_it_is_wrapped() {
+        let beneath = Proven {
+            by: FromAWay(realm("work", "skiff")),
+            far: "kestrel".to_owned(),
+        };
+        assert_eq!(beneath.pinned(), Pinned::FromAWay, "beneath what proves");
+        let above = FromAWay(Proven {
+            by: realm("work", "skiff"),
+            far: "kestrel".to_owned(),
+        });
+        assert_eq!(above.pinned(), Pinned::FromAWay, "and above it");
+    }
 
     #[test]
     fn a_proven_end_is_admitted_only_as_the_machine_its_key_is() {

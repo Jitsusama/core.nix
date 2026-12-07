@@ -184,6 +184,9 @@ fn linked_as(home: &Path, machine: &str, told: &[(&str, &str)]) -> Far {
     made(&home.join("r"), &socket, PATIENCE);
     let mut end = Running(
         mycelium(home, &["ssh", "--from", machine])
+            // Whatever runs the tests may say it; a link here says
+            // only what it is `told`.
+            .env_remove("MYCELIUM_FROM_A_WAY")
             .envs(told.iter().copied())
             .env("SSH_ORIGINAL_COMMAND", "mycelium link --realm work")
             .stdin(Stdio::piped())
@@ -388,8 +391,8 @@ fn a_room_says_which_machines_tell_it_their_sessions_themselves() {
 // the line that lets a way's key in says so of itself, by a variable
 // an older build reads past, and the end beside the node says as it
 // opens that it asks nothing over that link. Any word in the variable
-// marks it, so a line that says it another way fails closed; only
-// none, or an empty one, is a hand's pin.
+// marks it, and none at all, so a line that says it another way
+// fails closed; only a line that doesn't say it is a hand's pin.
 //
 // The ask itself isn't tried with the program: a node hands its asks
 // to no link a session's harness runs above, as one runs above every
@@ -403,7 +406,12 @@ fn a_link_let_in_by_a_key_a_way_pinned_says_it_asks_nothing_of_how_a_take_went()
         ("tern", None, false),
         ("wren", Some("1"), true),
         ("osprey", Some("true"), true),
-        ("skiff", Some(""), false),
+        // Council 000169: nor is the word read for its sense, as one
+        // that takes `1` and `true` alone would pass the two above.
+        ("heron", Some("0"), true),
+        ("egret", Some("false"), true),
+        ("plover", Some("no"), true),
+        ("dunlin", Some(" "), true),
     ] {
         let told: Vec<(&str, &str)> = word
             .map(|word| ("MYCELIUM_FROM_A_WAY", word))
@@ -424,4 +432,21 @@ fn a_link_let_in_by_a_key_a_way_pinned_says_it_asks_nothing_of_how_a_take_went()
             "{machine}, let in by a line that says {word:?}, said: {said}"
         );
     }
+}
+
+// Council 000169 (F2, F16, F22): a line that sets the variable to
+// nothing read as a hand's, the one saying that failed open, and the
+// likeliest slip of whatever writes the line. A line that says it at
+// all is a way's.
+#[test]
+fn a_link_let_in_by_a_line_that_says_a_way_in_no_word_is_a_ways_all_the_same() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    let _far = linked_as(home, "wren", &[("MYCELIUM_FROM_A_WAY", "")]);
+    let said = fs::read_to_string(said_by(home, "wren")).expect("what it said is read");
+    assert!(
+        said.contains("wren is asked nothing of how its take went over it"),
+        "let in by a line that sets the variable to nothing, it said: {said}"
+    );
 }

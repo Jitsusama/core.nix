@@ -1553,6 +1553,7 @@ async fn run_paced(
     .map_err(turned_away)?;
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     let other = taken(other, starting.as_ref());
+    let (other, from_a_way) = over_a_way(other, membership);
 
     // Whether the other end's name is more than its hello's word: a
     // key its link came in by proved it, or this node's dial pins the
@@ -1652,6 +1653,7 @@ async fn run_paced(
         }
     });
     let (exchange, other, against) = weighed(exchange, other, &membership.hello().machine);
+    let against = against || from_a_way;
     if membership.pinned() == membership::Pinned::FromAWay {
         // Said as the link opens, so which links are asked nothing
         // is read from the log and not found at the first ask.
@@ -3667,6 +3669,40 @@ fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
         releases: false,
         ..other
     }
+}
+
+/// The other end's hello as taken over a link `membership` let in by
+/// a key pinned from a way passed on to this machine
+/// ([`membership::Pinned::FromAWay`]), and whether its word was set
+/// aside. Such a key is the word of whichever machine passed the way
+/// on, under whatever name that machine chose, the maker's among
+/// them, and a room beside this one may be the first to say a way
+/// under that name. So its `releases` reads as unsaid to all that
+/// reads the hello after, as one said over a link this node dialled
+/// does ([`taken`]) and whatever this machine's record names: it is
+/// kept as no maker where none is kept, and where the record names
+/// it its told carries, its word of who was given a quest and the
+/// ways it passes on are kept as any machine's that made nobody
+/// here. It tells as the end that made a machine does all the same,
+/// so what was kept of it is let go as the link opens
+/// ([`Arrivals::Unsaid`]). The log says so.
+fn over_a_way(other: Hello, membership: &impl Membership) -> (Hello, bool) {
+    if !(membership.pinned() == membership::Pinned::FromAWay && other.releases) {
+        return (other, false);
+    }
+    said!(
+        "{} says its way in releases this machine, over a link let in by a key pinned to \
+         that name from a way passed on to {}, which is the word of whichever machine passed \
+         it on: that word is taken as unsaid, so it made nobody here, is weighed by what it \
+         declares and is told of no handover",
+        other.machine,
+        membership.hello().machine
+    );
+    let other = Hello {
+        releases: false,
+        ..other
+    };
+    (other, true)
 }
 
 /// The other end's hello as this end weighs it against the record of
@@ -7223,9 +7259,13 @@ impl<S: Store> End<S> {
     /// link opens, the first end a key proved to say it made this
     /// machine is kept, a room beside this one as readily as its
     /// maker, which writing the record as the machine is made
-    /// closes.
+    /// closes. A key a way pinned vouches for none either
+    /// ([`membership::FromAWay`]): the record names a machine, and
+    /// such a key under that name is the word of whichever machine
+    /// passed the way on, where the maker's own a hand pinned.
     fn vouches_for_its_maker(&self) -> bool {
         self.proven
+            && self.pinned == membership::Pinned::ByAHand
             && self.exchange.as_ref().is_some_and(|exchange| {
                 let made = exchange.places().maker().ok().flatten();
                 made.is_some_and(|made| made == self.other)
@@ -9962,8 +10002,7 @@ impl<S: Store> End<S> {
             }
         };
         let asked = format!("carry {quest} to {to}");
-        let made = places.maker().ok().flatten();
-        let vouched = made.is_some_and(|made| made == self.other);
+        let vouched = self.vouches_for_its_maker();
         let outcome = if vouched {
             ", for the person, said proven to its node as asked by the machine that made it"
         } else {
@@ -13567,7 +13606,7 @@ mod tests {
 
     use super::*;
     use crate::declared::Kind;
-    use crate::link::membership::{Proven, Realm, VERSION};
+    use crate::link::membership::{FromAWay, Proven, Realm, VERSION};
     use crate::steer;
     use crate::store::memory::Memory;
     use crate::wire::By;
@@ -24910,6 +24949,9 @@ mod tests {
         /// kestrel over a link its key proved, not saying it made
         /// skiff, which keeps no record of its maker.
         Unkept,
+        /// kestrel as `Maker`, the key that let its link in pinned to
+        /// its name from a way passed on to skiff, not by a hand.
+        WayPinned,
     }
 
     /// Skiff, a room kestrel made that keeps what it keeps in `kept`,
@@ -24947,6 +24989,15 @@ mod tests {
                 Carrier::Line => {
                     let end = dialled_by_a_line(end);
                     run(store, &member("skiff"), end, shares, starting).await
+                }
+                Carrier::WayPinned => {
+                    // As the line of a file of keys written from a
+                    // way has its link served.
+                    let keyed = FromAWay(Proven {
+                        by: member("skiff"),
+                        far: far.to_owned(),
+                    });
+                    run(store, &keyed, end, shares, starting).await
                 }
                 _ => {
                     let keyed = Proven {
@@ -46892,8 +46943,34 @@ mod tests {
     async fn says_it_made_skiff_let_in(
         skiff: &Memory,
         kept: &std::path::Path,
-        (machine, living): (&str, &str),
+        said: (&str, &str),
         keyed: bool,
+    ) -> DialledIn {
+        let by = if keyed {
+            LetInBy::AHandsPin
+        } else {
+            LetInBy::Unkeyed
+        };
+        says_it_made_skiff_let_in_by(skiff, kept, said, by).await
+    }
+
+    /// What let a link in to skiff.
+    #[derive(Clone, Copy, Debug)]
+    enum LetInBy {
+        /// No key that says which machine dialled.
+        Unkeyed,
+        /// A key a hand pinned to the far machine's name.
+        AHandsPin,
+        /// A key pinned to that name from a way passed on to skiff.
+        AWaysPin,
+    }
+
+    /// As [`says_it_made_skiff`], skiff's end let in by `by`.
+    async fn says_it_made_skiff_let_in_by(
+        skiff: &Memory,
+        kept: &std::path::Path,
+        (machine, living): (&str, &str),
+        by: LetInBy,
     ) -> DialledIn {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (store, shares) = (skiff.clone(), places_in(kept));
@@ -46901,14 +46978,14 @@ mod tests {
         let link = tokio::spawn(async move {
             let (reading, writing) = tokio::io::split(near);
             let end = connection(reading, writing);
-            if keyed {
-                let by_key = Proven {
-                    by: realm("skiff"),
-                    far: far_name,
-                };
-                run(store, &by_key, end, Some(shares), None).await
-            } else {
-                run(store, &realm("skiff"), end, Some(shares), None).await
+            let by_key = Proven {
+                by: realm("skiff"),
+                far: far_name,
+            };
+            match by {
+                LetInBy::Unkeyed => run(store, &realm("skiff"), end, Some(shares), None).await,
+                LetInBy::AHandsPin => run(store, &by_key, end, Some(shares), None).await,
+                LetInBy::AWaysPin => run(store, &FromAWay(by_key), end, Some(shares), None).await,
             }
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
@@ -46922,6 +46999,54 @@ mod tests {
         };
         says(&mut far_writing, &[Frame::Hello(hello), have]).await;
         (far_reading, far_writing, link)
+    }
+
+    // Council 000172 (F1, F2, F8, F13, F14, F18), 7 December 2026:
+    // a way's pin vouched for no maker at the four asks that read
+    // one test, and the hello's own word stood all the same. So an
+    // end such a key let in, saying its way in releases this machine,
+    // was kept as the machine that made it where the record named
+    // none, and where it named that end its told carries were kept
+    // as the maker's, by which a room beside is let arrive. Its word
+    // reads as unsaid, whatever the record names: it is kept as no
+    // maker, and what it tells as any machine's that made nobody
+    // here.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_ways_key_let_in_made_nobody_here_whatever_its_hello_says() {
+        for recorded in [None, Some("kestrel")] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let state = places_in(dir.path()).state;
+            std::fs::create_dir_all(&state).expect("its state");
+            if let Some(maker) = recorded {
+                std::fs::write(state.join("made-by"), maker).expect("its maker kept");
+            }
+            let said = ("kestrel", "walgit");
+            let (_far_reading, mut far_writing, _) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, LetInBy::AWaysPin).await;
+            let mut plain = told_to_skiff(jiff::SignedDuration::from_mins(5));
+            plain.as_object_mut().expect("a line").remove("maker");
+            let carries = vec![plain.clone()];
+            says(
+                &mut far_writing,
+                &[Frame::Carries { carries }, present("walgit")],
+            )
+            .await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "walgit")
+            })
+            .await;
+            assert_eq!(
+                skiff.told_carries().get("kestrel"),
+                Some(&vec![plain]),
+                "its record {recorded:?}: what it tells is kept with no maker's mark"
+            );
+            assert_eq!(
+                places_in(dir.path()).maker().expect("the record is read"),
+                recorded.map(str::to_owned),
+                "its record {recorded:?}: and the record is as it was"
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]
@@ -52662,6 +52787,58 @@ mod tests {
         );
     }
 
+    // HBZALA e0ad4d03 and council 000169 (F13), 7 December 2026: a
+    // key a way pinned under the name of the machine that made this
+    // one is the word of whichever machine passed the way on, and a
+    // room beside may be the first to say one under that name. The
+    // record names a machine, and only a key a hand pinned says the
+    // far end is it: the maker writes its own key as it makes a room.
+    // So a way's pin vouches for no maker, whatever the record names:
+    // no carry is said proven, no start or run said made, and no
+    // brake handed on.
+    #[tokio::test]
+    async fn a_key_a_way_pinned_under_the_makers_name_vouches_for_no_maker() {
+        // The same record under a hand's pin vouches: what this
+        // differs from (council 000172, F11).
+        the_makers_is_proven().await;
+        assert_eq!(
+            made_said_of(Carrier::Maker).await,
+            (vec![true], vec![true]),
+            "the maker's are said made"
+        );
+        let (why, marked) = carry_asked_of_skiff(Carrier::WayPinned).await;
+        assert!(why.ends_with(UNTAKEN), "the carry reached the node: {why}");
+        assert_eq!(marked, [false], "its carry is said unproven");
+        assert_eq!(
+            made_said_of(Carrier::WayPinned).await,
+            (vec![false], vec![false]),
+            "its start and its run reach skiff's node, neither said made"
+        );
+        let before = crate::lines::said().len();
+        let (answers, asked) = brake_asked_of_skiff(Carrier::WayPinned).await;
+        let why = "skiff lays and lifts its mark only at the word of the machine that made it, \
+                   over a key a hand pinned to that machine's name: the key that let kestrel's \
+                   link in was pinned from a way passed on to skiff, which is the word of \
+                   whichever machine passed it on";
+        let refused = json!({"Err": why});
+        assert_eq!(
+            answers,
+            [refused.clone(), refused],
+            "refused, to lay and to lift"
+        );
+        assert_eq!(asked, [Value::Null; 0], "its node is asked nothing");
+        let said = crate::lines::said().into_iter().skip(before);
+        let said: Vec<_> = said.filter(|line| line.ends_with(why)).collect();
+        assert_eq!(
+            said,
+            [
+                format!("kestrel asked skiff to lay its mark, refused: {why}"),
+                format!("kestrel asked skiff to lift its mark, refused: {why}"),
+            ],
+            "and skiff's log says who was refused which, and why"
+        );
+    }
+
     #[tokio::test]
     async fn a_brake_is_handed_on_for_no_end_but_the_maker_a_key_proved() {
         let unproved = "skiff lays and lifts its mark only when asked over a link its key \
@@ -52953,6 +53130,37 @@ mod tests {
                 "{carrier:?}: asked of the end a pinned key proved"
             );
         }
+    }
+
+    // Council 000169, 7 December 2026: the refusal over a key a way
+    // pinned was tried nowhere, only the line its end says as it
+    // opens, so the hold could be dropped and every test stay green.
+    // Over such a link the ask never crosses, whatever the record of
+    // skiff's maker names, and its asker is told the way is the word
+    // of whichever machine passed it on.
+    #[tokio::test]
+    async fn how_a_take_went_is_asked_of_no_end_whose_key_a_way_pinned() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = Starting {
+            asking: Some(Asking::Dialled),
+            ..steering(&kept)
+        };
+        let mut answers = handing_node(&starting.node, "{\"ask\":7,\"asked\":\"Stood\"}");
+        let (mut lines, mut far) = skiff_opened_by(Carrier::WayPinned, &kept, starting).await;
+        let heard = tokio::time::timeout(PATIENCE, answers.recv()).await;
+        let lacking = "the key that let kestrel's link in was pinned to that name from a way \
+                       passed on to skiff, which is the word of whichever machine passed it on";
+        assert_eq!(
+            heard.expect("its node is answered"),
+            Some(json!({"ask": 7, "reply": unheld("kestrel", lacking)})),
+            "its asker is told what the link lacks"
+        );
+        assert!(
+            !asked_how_before_it_answered(&mut lines, &mut far).await,
+            "nothing is asked of an end whose key a way pinned"
+        );
     }
 
     /// What skiff answers its asker where nothing held `other` to its

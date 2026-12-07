@@ -9,6 +9,7 @@
 //! them. So the machine that made a room lays the mark over its link,
 //! and lifts it the same way.
 
+use super::membership::Pinned;
 use super::{End, Frame, Refused, starts};
 use crate::store::Store;
 
@@ -47,8 +48,10 @@ impl<S: Store> End<S> {
     /// names that machine as the one that made it
     /// ([`Self::vouches_for_its_maker`]): a room beside this one, a
     /// key proved or not, lays no mark here, nor does an end that only
-    /// says which machine it is. The node judges again who hands it
-    /// the word. Each refusal is said in this end's own words and
+    /// says which machine it is, nor one whose key a way passed on
+    /// to this machine pinned, whatever name it is under. The node
+    /// judges again who hands it the word. Each refusal is said in
+    /// this end's own words and
     /// names nothing the asker chose but its machine.
     pub(super) fn stays(&self, ask: u64, lift: bool) {
         let word = word(lift);
@@ -57,6 +60,13 @@ impl<S: Store> End<S> {
             Err(format!(
                 "{here} lays and lifts its mark only when asked over a link its key proved, \
                  which this one isn't"
+            ))
+        } else if self.pinned == Pinned::FromAWay {
+            Err(format!(
+                "{here} lays and lifts its mark only at the word of the machine that made \
+                 it, over a key a hand pinned to that machine's name: the key that let \
+                 {other}'s link in was pinned from a way passed on to {here}, which is the \
+                 word of whichever machine passed it on"
             ))
         } else if !self.vouches_for_its_maker() {
             Err(format!(
