@@ -216,9 +216,12 @@ fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, String> {
             "--merges" => asked.merges = Some(PathBuf::from(value)),
             "--runs" => asked.runs = Some(PathBuf::from(value)),
             "--keeper" => {
-                let named = value.split_once('=').filter(|(record, address)| {
-                    !record.trim().is_empty() && !address.trim().is_empty()
-                });
+                // Kept trimmed, as it is checked: a record padded with a
+                // space would else be taken and name no one.
+                let named = value
+                    .split_once('=')
+                    .map(|(record, address)| (record.trim(), address.trim()))
+                    .filter(|(record, address)| !record.is_empty() && !address.is_empty());
                 let Some((record, address)) = named else {
                     return Err(format!("--keeper takes RECORD=ADDRESS, not {value}"));
                 };
@@ -433,7 +436,11 @@ fn further(
         match merges::record(path, look.now) {
             Ok(None) => read_as.push("no merge requests' table".to_owned()),
             Ok(Some(rows)) => {
-                read_as.push(format!("{} merge requests read", rows.len()));
+                let unjudged = match merges::unjudged_of(&rows, look.now) {
+                    0 => String::new(),
+                    count => format!(", {count} of them with a part unread"),
+                };
+                read_as.push(format!("{} merge requests read{unjudged}", rows.len()));
                 due.extend(merges::lines(look, &rows, &hubs, state));
             }
             Err(why) => read_as.push(format!("the merge requests went unread: {why}")),

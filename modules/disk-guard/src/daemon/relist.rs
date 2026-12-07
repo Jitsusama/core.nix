@@ -1,7 +1,7 @@
 //! Whether Nix's garbage is to be listed again, generations having
 //! expired or a batch having found its listing stale, and how soon.
 
-use super::Guard;
+use super::{Guard, Rest};
 use crate::band::Band;
 
 /// How soon another listing is asked for: the soonest last, so `max`
@@ -33,6 +33,48 @@ enum Ask {
 /// throughout.
 const UNRESTED_IN_A_ROW: u8 = 2;
 
+/// How many passes on a disk may run out uncounted, as leaving nothing,
+/// while the store's garbage is listed again, before the row begins
+/// again (`row_after`): as many as a filling disk's rests double, half
+/// an hour's worth from no rest. Counted, not read off the last rest's
+/// length, which a disk just out of a six-hour rest, or one whose
+/// passes waited a quarter hour, had already spent. Whatever drops a
+/// disk's rest begins the row again: a pass that reaches, is stopped
+/// or is cut by its length, a healthy reading. A restart forgets the
+/// count too, though it keeps an emptied rest.
+pub(super) const UNCOUNTED_IN_A_ROW: u8 = 5;
+
+/// How many passes stand in a disk's row after one that followed the
+/// rest `before`: whether it `ran_out`, the system daemon heard, was
+/// told of a listing, `relisting`, and `emptied` the disk.
+///
+/// The row begins again at a pass that, told of no listing, emptied a
+/// disk just out of an emptied rest: a rest's one pass, which no
+/// listing spared. One that emptied the disk while told of a listing
+/// does not, nor one that ends a row, though told of none: a row begun
+/// again at every emptied rest gave an ask that stands, or one let go
+/// as its row ends, which any account can time, seven surveys a rest
+/// where it had one, and on 3 December ten in six hours read 104 GB.
+///
+/// A pass that ran out without emptying the disk adds to the row once
+/// a listing has spared one, told of a listing itself or not: one told
+/// of none rests the disk as a spared one does when the pass before
+/// it was spared, so answers that alternate got eleven surveys in a
+/// row. One that fell short otherwise neither adds to the row nor
+/// begins it again, or a disk whose passes wait would spend its five,
+/// or never rest. So a row is seven passes at most from an emptied
+/// rest, and asks an account times buy one at every other rest.
+pub(super) fn row_after(before: Option<Rest>, ran_out: bool, relisting: bool, emptied: bool) -> u8 {
+    let row = before.map_or(0, |rest| rest.row);
+    if emptied && !relisting && before.is_some_and(|rest| rest.emptied) {
+        0
+    } else if ran_out && !emptied && (relisting || row > 0) {
+        (row + 1).min(UNCOUNTED_IN_A_ROW)
+    } else {
+        row
+    }
+}
+
 /// The ask for another listing, and how many listings in a row went
 /// unrested for one.
 #[derive(Default)]
@@ -41,6 +83,9 @@ pub(super) struct Relist {
     /// How many listings in a row, the one last begun included,
     /// skipped for an ask a rest the last one was owed.
     unrested: u8,
+    /// Whether the listing under way was said to hold the next to its
+    /// rest.
+    said: bool,
 }
 
 impl Relist {
@@ -48,10 +93,11 @@ impl Relist {
     /// kept being garbage no listing holds, one under way perhaps
     /// included: `listing` says whether one is. One under way that
     /// was the last of `UNRESTED_IN_A_ROW` brings the next after its
-    /// rest, and this says so the first time it holds one to that,
-    /// where the store `owes_rest` at all: nearly full the next begins
-    /// at once whatever is asked, so nothing is said, and an ask given
-    /// there skips no rest should the store be short of it by then.
+    /// rest, and this says so once, the first time it holds one to
+    /// that where the store `owes_rest` at all: nearly full the next
+    /// begins at once whatever is asked, so nothing is said, and an ask
+    /// given there skips no rest should the store be short of it by
+    /// then, which a later expiry finding it so still says.
     pub(super) fn expired(&mut self, listing: bool, owes_rest: bool) -> bool {
         let held = listing && self.unrested >= UNRESTED_IN_A_ROW;
         let how = if listing && !held {
@@ -59,9 +105,10 @@ impl Relist {
         } else {
             Ask::AfterRest
         };
-        let first = self.ask == Ask::No;
         self.ask = self.ask.max(how);
-        held && first && owes_rest
+        let says = held && owes_rest && !self.said;
+        self.said |= says;
+        says
     }
 
     /// Has the store listed again once a batch found its listing stale,
@@ -93,6 +140,7 @@ impl Relist {
         let unrested = self.ask == Ask::Unrested && !waited && owes_rest;
         self.unrested = if unrested { self.unrested + 1 } else { 0 };
         self.ask = Ask::No;
+        self.said = false;
         unrested
     }
 }
@@ -132,7 +180,84 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::Relist;
+    use super::{Band, Relist, Rest, row_after};
+
+    #[test]
+    fn a_row_counts_what_ran_out_once_begun_and_begins_again_out_of_a_rest_that_met_no_listing() {
+        let rest = |emptied, row| {
+            Some(Rest {
+                until: 0.0,
+                seconds: 900.0,
+                band: Band::Filling,
+                unvouched: false,
+                exhausted: emptied,
+                emptied,
+                row,
+            })
+        };
+        // The rest before a pass, whether it ran out, was told of a
+        // listing and emptied the disk, and the row after it.
+        let cases = [
+            (None, true, true, false, 1, "the first a listing spared"),
+            (
+                None,
+                true,
+                false,
+                false,
+                0,
+                "one that ran out with none spared yet",
+            ),
+            (
+                rest(false, 2),
+                true,
+                false,
+                false,
+                3,
+                "one told of none between spared ones",
+            ),
+            (rest(false, 2), false, true, false, 2, "one that waited"),
+            (rest(false, 5), true, true, false, 5, "one past the five"),
+            (
+                rest(false, 5),
+                true,
+                false,
+                true,
+                5,
+                "one told of none that ended a row",
+            ),
+            (
+                rest(true, 5),
+                true,
+                true,
+                true,
+                5,
+                "one that emptied the disk told of a listing",
+            ),
+            (
+                rest(true, 5),
+                false,
+                false,
+                false,
+                5,
+                "one that waited out of an emptied rest",
+            ),
+            (
+                rest(true, 5),
+                true,
+                false,
+                true,
+                0,
+                "one that emptied it again told of none",
+            ),
+        ];
+        for (before, ran_out, relisting, emptied, row, pass) in cases {
+            assert_eq!(
+                row_after(before, ran_out, relisting, emptied),
+                row,
+                "the row after {pass} was miscounted"
+            );
+        }
+    }
 
     /// An unrested ask waits where a listing can't begin yet, the
     /// machine having no room: a batch found stale or generations
@@ -178,11 +303,25 @@ mod tests {
             relist.owes_no_rest(),
             relist.begun(false, true),
         );
+        // That one rested, so two more go unrested, and the second of
+        // them says what it holds the next to as the first row's did.
+        relist.expired(true, true);
+        relist.begun(false, true);
+        relist.expired(true, true);
+        relist.begun(false, true);
+        let later = relist.expired(true, true);
         assert_eq!(
-            (second, third, again, held),
-            ((true, false), (true, true), false, (true, false, false)),
+            (second, third, again, held, later),
+            (
+                (true, false),
+                (true, true),
+                false,
+                (true, false, false),
+                true
+            ),
             "a second listing rested or held the third to a rest, a third didn't go unrested \
-             or didn't hold the fourth, it said so twice, or the fourth was asked unrested"
+             or didn't hold the fourth, it said so twice, the fourth was asked unrested, or \
+             a later row's last held the next to its rest unsaid"
         );
     }
 
@@ -218,7 +357,8 @@ mod tests {
     /// expiry. Nothing is said of a rest there either: the guard said
     /// the next waited one out, then began it at once. The ask given
     /// there still skips no rest, since a store on the line between the
-    /// bands would otherwise list back to back short of nearly full.
+    /// bands would otherwise list back to back short of nearly full, and
+    /// the rest it waits once short of it is said at the next expiry.
     #[test]
     fn a_store_that_owes_no_rest_is_told_of_none_and_ends_the_row() {
         let mut relist = Relist::default();
@@ -233,11 +373,14 @@ mod tests {
         relist.begun(false, true);
         // Nearly full at an expiry with the row spent.
         let spent = (relist.expired(true, false), relist.owes_no_rest());
+        // Short of it again while that listing still runs.
+        let short = [relist.expired(true, true), relist.expired(true, true)];
         assert_eq!(
-            (began, second, spent),
-            (false, (false, true), (false, false)),
+            (began, second, spent, short),
+            (false, (false, true), (false, false), [true, false]),
             "a listing begun owing no rest was said to skip one or counted toward the \
-             row, or an expiry there was said to wait a rest or asked to skip one"
+             row, an expiry there was said to wait a rest or asked to skip one, or the \
+             rest it waits short of nearly full went unsaid or was said twice"
         );
     }
 }

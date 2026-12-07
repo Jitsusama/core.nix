@@ -6,7 +6,7 @@ use std::fs;
 
 use super::*;
 use crate::fan_out::copies::{self, hubs, table};
-use crate::fan_out::merges::{lines, record};
+use crate::fan_out::merges::{lines, record, unjudged_of};
 
 const HEADER: &str = "change\tbranch\tasked\tended\tcode\tasked_head\thead\tblockers";
 
@@ -230,6 +230,96 @@ fn three_requests_standing_at_once_are_said_to_the_lead_once_while_three_stand()
         told(&anew),
         ["LEAD01"],
         "a spell begun again after it ended went unsaid: {anew:?}"
+    );
+}
+
+// When a said request was asked, or when a said refusal ended, unread
+// for one read: its key holds the first and its age the second, and
+// neither is let go. Both are counted for the run's own line.
+#[test]
+fn a_request_said_stays_said_while_its_asked_or_its_end_reads_as_no_time() {
+    let scene = Scene::new();
+    let hubs = hubbed(&["201", "215"]);
+    let whole = rows(&[standing("201", 2500, "0"), ended("215", 2000, "-", "aaa")]);
+    let mut state = State::default();
+    let first = lines(&scene.look(NOW), &whole, &hubs, &mut state);
+    assert_eq!(told(&first), ["HUBAAA"], "{first:?}");
+    assert_eq!(
+        state.merges.len(),
+        2,
+        "the one standing and the one refused weren't both said: {:?}",
+        state.merges
+    );
+    let partial = rows(&[
+        standing("201", 2500, "0").replace(&at(2500), "-"),
+        ended("215", 2000, "-", "aaa").replace(&at(2000), "soon"),
+    ]);
+    assert_eq!(
+        (unjudged_of(&whole, NOW), unjudged_of(&partial, NOW)),
+        (0, 2),
+        "the rows with a part unread weren't counted as they are"
+    );
+    let blind = lines(&scene.look(NOW + 600), &partial, &hubs, &mut state);
+    let seen = lines(&scene.look(NOW + 1200), &whole, &hubs, &mut state);
+    assert_eq!(
+        (blind, seen),
+        (Vec::new(), Vec::new()),
+        "a request said before was said again once its times read anew"
+    );
+}
+
+// The queue's spell is held by a request that may have stood long
+// with its bars unread, not by one asked ten minutes ago nor by one
+// that ended with a head unread; and by a row that never reads for a
+// day and no longer.
+#[test]
+fn the_queues_spell_is_held_only_by_one_that_may_stand_long_and_for_a_day() {
+    let scene = Scene::new();
+    let hubs = BTreeMap::new();
+    let both = [standing("221", 2500, "0"), standing("222", 3000, "0")];
+    let with = |third: String| rows(&[both[0].clone(), both[1].clone(), third]);
+    let three = with(standing("223", 9000, "0"));
+    let mut state = State::default();
+    let mut now = NOW;
+    for third in [
+        standing("224", 600, "-"),
+        ended("225", 2000, "ci_failure", "-"),
+    ] {
+        let due = lines(&scene.look(now), &three, &hubs, &mut state);
+        assert_eq!(
+            told(&due),
+            ["LEAD01"],
+            "three standing went unsaid: {due:?}"
+        );
+        let fewer = lines(&scene.look(now + 600), &with(third), &hubs, &mut state);
+        assert!(
+            fewer.is_empty() && state.queue_stood.is_none(),
+            "one that can't have stood long held the spell: {fewer:?}"
+        );
+        now += 1200;
+    }
+    let stuck = with(standing("223", 9000, "-"));
+    let due = lines(&scene.look(now), &three, &hubs, &mut state);
+    assert_eq!(
+        told(&due),
+        ["LEAD01"],
+        "three standing went unsaid: {due:?}"
+    );
+    let held = lines(&scene.look(now + 86_000), &stuck, &hubs, &mut state);
+    assert!(
+        held.is_empty() && state.queue_stood.is_some(),
+        "a spell under a day old ended on a row unread, or a line was due: {held:?}"
+    );
+    let over = lines(&scene.look(now + 86_400), &stuck, &hubs, &mut state);
+    assert!(
+        over.is_empty() && state.queue_stood.is_none(),
+        "a row that never reads held the spell past a day: {over:?}"
+    );
+    let anew = lines(&scene.look(now + 86_460), &three, &hubs, &mut state);
+    assert_eq!(
+        told(&anew),
+        ["LEAD01"],
+        "three standing a day on went unsaid: {anew:?}"
     );
 }
 

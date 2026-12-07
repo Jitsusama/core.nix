@@ -3,6 +3,7 @@ use disk_guard::clock::Tick;
 use disk_guard::config::Config;
 use disk_guard::daemon::{Explained, Guard, Places, Senses};
 use disk_guard::moments::{Power, Pressure};
+use disk_guard::pass::RELISTING;
 use disk_guard::replaced::Uses;
 use disk_guard::sizes::SETTLED;
 use disk_guard::socket::{Reply, Request};
@@ -188,6 +189,20 @@ pub(crate) fn fake_system_ending(
     collects: bool,
     ended: &'static str,
 ) -> std::sync::mpsc::Receiver<Request> {
+    fake_system_saying(socket, collects, &Saying::new(ended.into()))
+}
+
+/// The word a fake system daemon's collects end with, as last set.
+type Saying = std::sync::Arc<std::sync::Mutex<&'static str>>;
+
+/// A fake system daemon as [`fake_system`], whose every collect ends as
+/// `ended` says when it is asked, in the journal's words.
+fn fake_system_saying(
+    socket: &Path,
+    collects: bool,
+    ended: &Saying,
+) -> std::sync::mpsc::Receiver<Request> {
+    let ended = Saying::clone(ended);
     let mut server = disk_guard::socket::Server::bind(socket, std::time::Duration::ZERO).unwrap();
     let (telling, heard) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -201,7 +216,9 @@ pub(crate) fn fake_system_ending(
                         }),
                         Request::Watching { paths } if collects => Reply::Collects(paths.clone()),
                         Request::Watching { .. } => Reply::Collects(Vec::new()),
-                        Request::Collect { .. } => Reply::Collected(ended.to_owned()),
+                        Request::Collect { .. } => {
+                            Reply::Collected((*ended.lock().unwrap()).to_owned())
+                        }
                         Request::Footprint { paths } => Reply::Footprints(vec![None; paths.len()]),
                     };
                     let _ = telling.send(request);
@@ -1529,46 +1546,244 @@ fn a_nearly_full_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_si
 }
 
 #[test]
-fn a_disk_left_with_nothing_while_the_store_is_listed_again_rests_as_its_rests_double() {
+fn a_disk_left_with_nothing_while_the_store_is_listed_again_gets_five_passes_uncounted() {
     // On 7 December the system daemon's collect expired generations its
     // listing still called alive, and the account's next pass came before
     // another listing was kept: twice left with nothing, the disk rested
     // six hours with that garbage unlisted. Told the store is listed
     // again, a pass that ran out doesn't count as leaving nothing, and
     // the disk looks again as after any pass that fell short, though only
-    // while its rests double: a listing that can't begin for hours, or an
-    // account keeping one asked for, would have it surveyed without end.
+    // for five passes in a row: a listing that can't begin for hours, or
+    // an account keeping one asked for, would have it surveyed without end.
     let home = Home::new();
+    let seen = told_at(&home, &ROW.map(|at| (at, RELISTING)));
+    assert_eq!(
+        (seen, rests(&home)),
+        (
+            stepped(1..=6, 0).chain([(7, 1)]).collect(),
+            vec![(21_600.0, false)]
+        ),
+        "a disk whose store was listed again rested as one left with nothing twice, or \
+         never did once five passes in a row had gone uncounted"
+    );
+}
+
+/// When a row of seven passes is stepped: each well past the rest before
+/// it, of 1, 2, 4, 8 and 15 minutes, then 15 again once a pass counts,
+/// and the last within 15 of that one's end.
+const ROW: [f64; 7] = [3600.0, 4000.0, 4600.0, 5200.0, 6000.0, 7000.0, 8000.0];
+
+/// What [`told_at`] returns for steps that each added a pass, `passes`
+/// counting them, with `rests` emptied rests journalled throughout.
+fn stepped(
+    passes: std::ops::RangeInclusive<usize>,
+    rests: usize,
+) -> impl Iterator<Item = (usize, usize)> {
+    passes.map(move |passes| (passes, rests))
+}
+
+#[test]
+fn a_disk_emptied_while_its_store_is_listed_again_gets_five_more_once_emptied_with_none_asked() {
+    // A row begun again at every emptied rest would give an ask that
+    // stands seven surveys a rest where it had one, for as long as any
+    // account kept a listing asked for: on 3 December ten in six hours
+    // read 104 GB. So a disk emptied while told of a listing gets one
+    // pass a rest, at each rest the ask stands through, and its five
+    // again only once a rest's first pass, told of none, has emptied
+    // it again.
+    let home = Home::new();
+    // Each 200 s past the six hours before it.
+    let after = [
+        (29_800.0, RELISTING),
+        (51_600.0, RELISTING),
+        (73_400.0, "exhausted"),
+    ];
+    // And each a hundred seconds past the 15 minutes' rest before it.
+    let again = (0_u8..7).map(|step| (95_200.0 + 1000.0 * f64::from(step), RELISTING));
+    let row = ROW.map(|at| (at, RELISTING));
+    let steps = row.into_iter().chain(after).chain(again);
+    let seen = told_at(&home, &steps.collect::<Vec<_>>());
+    let rested = [(7, 1), (8, 2), (9, 3), (10, 4)].into_iter();
+    assert_eq!(
+        seen[6..],
+        rested
+            .chain(stepped(11..=16, 4))
+            .chain([(17, 5)])
+            .collect::<Vec<_>>(),
+        "a disk emptied while told its store was listed again got more than a pass a \
+         rest while the ask stood, or not its five once a pass told of none emptied it"
+    );
+}
+
+#[test]
+fn an_ask_let_go_as_the_row_ends_buys_no_five_at_the_next_rest() {
+    // The pass that empties the disk ends the row, and only it need be
+    // told of no listing. Were that to begin the row again, an ask let
+    // go by the seventh pass, as one is by itself once its listing has
+    // rested, would get seven surveys a rest for good, where one that
+    // stands gets one.
+    let home = Home::new();
+    let mut row = ROW.map(|at| (at, RELISTING));
+    row[6].1 = "exhausted";
+    // 200 s past the six hours.
+    let after = [(29_800.0, RELISTING)];
+    let seen = told_at(&home, &row.into_iter().chain(after).collect::<Vec<_>>());
+    assert_eq!(
+        seen[6..],
+        [(7, 1), (8, 2)],
+        "a disk emptied by a pass told of no listing, five having gone uncounted since \
+         its last emptied rest, got them again at its next"
+    );
+}
+
+#[test]
+fn a_pass_that_waited_out_of_an_emptied_rest_begins_no_row_again() {
+    // Only a pass that empties the disk again shows a rest no listing
+    // was met in. Were one that waited, told of none, to begin the row
+    // again, a disk on one pass a rest would get seven whenever the
+    // system daemon's deletes rested at its rest's end.
+    let home = Home::new();
+    let row = ROW.map(|at| (at, RELISTING));
+    // The first 200 s past the six hours, each of the others a hundred
+    // past the 15 minutes' rest before it.
+    let after = [
+        (29_800.0, "waiting"),
+        (30_800.0, RELISTING),
+        (31_800.0, RELISTING),
+    ];
+    let seen = told_at(&home, &row.into_iter().chain(after).collect::<Vec<_>>());
+    assert_eq!(
+        (&seen[7..], ends(&home)[7].as_str()),
+        (&[(8, 1), (9, 1), (10, 2)][..], "waiting"),
+        "a pass that waited out of an emptied rest began the five again, so the two \
+         after it went uncounted, or the pass meant to wait ended otherwise"
+    );
+}
+
+#[test]
+fn a_disk_just_out_of_six_hours_rest_gets_its_five_passes_while_the_store_is_listed_again() {
+    // The passes that go uncounted were first told by the length of the
+    // disk's last rest, which a disk just out of a six-hour rest had
+    // already spent: the one pass it got, told the store was listed
+    // again, rested it six hours more with that garbage unlisted.
+    let home = Home::new();
+    // The second a hundred seconds past the first's minute of rest.
+    let emptying = [(3600.0, "exhausted"), (3760.0, "exhausted")];
+    // The first 140 s past the six hours, and each a hundred past the
+    // 15 minutes' rest before it, for a loaded builder's step.
+    let after = [
+        25_500.0, 26_500.0, 27_500.0, 28_500.0, 29_500.0, 30_500.0, 31_500.0,
+    ];
+    let steps = emptying.into_iter().chain(after.map(|at| (at, RELISTING)));
+    let seen = told_at(&home, &steps.collect::<Vec<_>>());
+    let rested = [(1, 0)].into_iter().chain(stepped(2..=8, 1));
+    assert_eq!(
+        seen,
+        rested.chain([(9, 2)]).collect::<Vec<_>>(),
+        "a disk just out of a six-hour rest, told its store was listed again, rested six \
+         more within five passes, or never did once five had gone uncounted"
+    );
+}
+
+#[test]
+fn a_disk_whose_passes_waited_gets_its_five_passes_while_the_store_is_listed_again() {
+    // Nor had a disk whose rests had doubled to the longest for another
+    // reason any left: five passes that waited on the system daemon's
+    // resting deletes, then two told the store was listed again, and the
+    // disk rested six hours.
+    let home = Home::new();
+    let waiting = ROW.map(|at| (at, "waiting"));
+    // Each a hundred seconds past the 15 minutes' rest before it.
+    let relisting = (0_u8..7).map(|step| (7000.0 + 1000.0 * f64::from(step), RELISTING));
+    let steps = waiting[..5].iter().copied().chain(relisting);
+    let seen = told_at(&home, &steps.collect::<Vec<_>>());
+    assert_eq!(
+        ends(&home)[..5],
+        ["waiting"; 5],
+        "the passes meant to wait ended otherwise, so no rest doubled to its longest"
+    );
+    assert_eq!(
+        seen,
+        stepped(1..=11, 0).chain([(12, 1)]).collect::<Vec<_>>(),
+        "a disk whose passes had waited a quarter hour rested six hours within five \
+         passes told its store was listed again, or never did once five had gone uncounted"
+    );
+}
+
+#[test]
+fn a_pass_between_those_a_listing_spares_buys_no_survey_and_begins_no_row_again() {
+    // Were a pass that fell short with no listing told to begin the
+    // row again, answers that alternate would keep a disk surveyed
+    // every quarter hour without end; were one that waited counted in
+    // the row, a disk waiting on the system daemon's deletes would
+    // spend its five. One that ran out told of none does spend one,
+    // though: it rests the disk as a spared pass does, the pass before
+    // it having been spared, so a listing that ends between each two
+    // passes, or an ask let go and given again, got eleven surveys in
+    // a row where an ask that stands gets seven.
+    let waited = [
+        "waiting", RELISTING, "waiting", RELISTING, "waiting", RELISTING, RELISTING, "waiting",
+        RELISTING, RELISTING, RELISTING,
+    ];
+    let mut ran_out = [RELISTING; 7];
+    for word in ran_out.iter_mut().skip(1).step_by(2) {
+        *word = "exhausted";
+    }
+    for words in [&waited[..], &ran_out[..]] {
+        let home = Home::new();
+        // Each a hundred seconds or more past the rest before it.
+        let times = (0_u8..).map(|step| 3600.0 + 1000.0 * f64::from(step));
+        let steps = times.zip(words.iter().copied()).collect::<Vec<_>>();
+        let seen = told_at(&home, &steps);
+        let waits = |ends: &[&str]| ends.iter().filter(|end| **end == "waiting").count();
+        let journalled = ends(&home);
+        let journalled = journalled.iter().map(String::as_str).collect::<Vec<_>>();
+        let last = words.len();
+        assert_eq!(
+            (seen, waits(&journalled)),
+            (
+                stepped(1..=last - 1, 0).chain([(last, 1)]).collect(),
+                waits(words)
+            ),
+            "told {words:?}, a pass that waited was counted among the five a listing \
+             spares, one that ran out told of none wasn't, or either began them again, \
+             so the disk never rested, or one meant to wait ended otherwise"
+        );
+    }
+}
+
+/// How each pass `home`'s guard journalled ended, oldest first.
+fn ends(home: &Home) -> Vec<String> {
+    let journal = home.journal();
+    let passes = journal.iter().filter(|line| line["event"] == "pass");
+    passes
+        .map(|line| line["end"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// Steps a user daemon's guard on `home`'s filling disk, nothing on it to
+/// clear, at each time, its system daemon's collect ending then as the
+/// word beside the time says, and returns after each step how many passes
+/// the journal holds and how many emptied rests.
+fn told_at(home: &Home, steps: &[(f64, &'static str)]) -> Vec<(usize, usize)> {
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     let sockets = socket_dir();
     let system = Some(sockets.path().join("system.socket"));
-    let _heard = fake_system_ending(
-        system.as_deref().unwrap(),
-        true,
-        disk_guard::pass::RELISTING,
-    );
+    let ended = Saying::new("reached".into());
+    let _heard = fake_system_saying(system.as_deref().unwrap(), true, &ended);
     let places = Places {
         system,
         ..home.places()
     };
     let mut guard = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
-    let mut seen = Vec::new();
-    // Each well past the rest before it, of 1, 2, 4, 8 and 15 minutes,
-    // then 15 again once a pass counts, and within 15 of its end.
-    for at in [3600.0, 4000.0, 4600.0, 5200.0, 6000.0, 7000.0, 8000.0] {
+    let seen = steps.iter().map(|&(at, word)| {
+        *ended.lock().unwrap() = word;
         guard.step(&tick_at(at), &CALM).unwrap();
         let journal = home.journal();
         let passes = journal.iter().filter(|line| line["event"] == "pass");
-        seen.push((passes.count(), rests(&home)));
-    }
-    let doubling = (1..=6).map(|passes| (passes, Vec::new()));
-    let emptied = (7, vec![(21_600.0, false)]);
-    assert_eq!(
-        seen,
-        doubling.chain([emptied]).collect::<Vec<_>>(),
-        "a disk whose store was listed again rested as one left with nothing twice, or \
-         never did once its rests had doubled to the band's longest"
-    );
+        (passes.count(), rests(home).len())
+    });
+    seen.collect()
 }
 
 /// Steps a guard on `home` with `config`, whose disk reads in `band` with
