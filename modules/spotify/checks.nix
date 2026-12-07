@@ -133,6 +133,27 @@ onLinux {
       touch $out
     '';
 
+  # Two builds of Spotify's client on one machine hold the same patched
+  # page, which two machines that each build it need before they can hold
+  # the same client. Spicetify wrote the theme's colours in the order Go
+  # walks a map, which changes from run to run, and is patched to write
+  # them by name. Only what Spicetify writes is compared: the rest of the
+  # client names its own store path, which differs between the two.
+  spotify-patches-its-client-the-same-twice =
+    let
+      client = (account graphical).programs.spicetify.spicedSpotify;
+      # The same build told one thing more, which makes it a second build.
+      again = client.overrideAttrs { again = true; };
+      page = "share/spotify/Apps/xpui";
+    in
+    pkgs.runCommandLocal "spotify-patches-its-client-the-same-twice" { } ''
+      diff -r ${client}/${page} ${again}/${page} || {
+        echo "two builds of Spotify's client differ in what Spicetify wrote"
+        exit 1
+      }
+      touch $out
+    '';
+
   # Spotify's page answers the key language: the extension the account's
   # client carries and loads, with the language written in, scrolls a
   # stand-in for Spotify's page as Vim scrolls one, steps through its
