@@ -1786,6 +1786,61 @@ mod tests {
     }
 
     #[test]
+    fn a_borrowing_heard_from_another_node_is_held_to_a_plain_name_and_a_time() {
+        let room = said(&lent_to("osprey", &after(1800)), KEPT_AT + 30).expect("a room");
+        let heard = |to: &str, until: &str| {
+            let mut told = serde_json::to_value(&room).expect("a room says itself");
+            told["lent"] = serde_json::json!({"to": to, "until": until});
+            let heard: Room = serde_json::from_value(told).expect("a room still");
+            assert_eq!(heard.in_hand, Some(COUNTED), "its runs in hand stand");
+            heard.lent
+        };
+        let stands = |until: &str| {
+            Some(Lent {
+                to: "osprey".to_owned(),
+                until: until.to_owned(),
+            })
+        };
+        assert_eq!(
+            heard("osprey", &after(1800)),
+            stands(&after(1800)),
+            "a plain name and a time are heard as said"
+        );
+        let long = "o".repeat(41);
+        for name in [
+            "",
+            "-osprey",
+            "os prey",
+            "osprey\n",
+            "osprey\u{1b}[31m",
+            "ospr\u{e9}y",
+            &long,
+        ] {
+            assert_eq!(
+                heard(name, &after(1800)),
+                None,
+                "{name:?} is no borrower's name, whichever node said it"
+            );
+        }
+        assert_eq!(
+            heard("osprey", "soon"),
+            None,
+            "an end that is no time is none, whichever node said it"
+        );
+        assert_eq!(
+            heard("osprey", "2026-10-29T07:08:18+02:00"),
+            stands("2026-10-29T05:08:18Z"),
+            "the end is said as this node writes a time"
+        );
+        assert_eq!(
+            heard("osprey", &after(-600)),
+            stands(&after(-600)),
+            "an end behind is heard as said: the fact is as old as its room's word, \
+             and only the node that reads the record holds it to its clock"
+        );
+    }
+
+    #[test]
     fn a_kept_queue_says_how_old_its_store_s_newest_main_is() {
         let room = said(&lent_to("osprey", &after(1800)), KEPT_AT + 30).expect("a room");
         assert_eq!(room.store_main_age, Some(5640), "in seconds, as written");
