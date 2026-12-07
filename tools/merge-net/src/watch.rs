@@ -1496,11 +1496,9 @@ pub fn round_beside(
                 }))?;
             }
             // Its merge was found as it failed, above. A held test's
-            // failure is written to its hold or owed: its run before
-            // the rest (`clear_what_mended`) did that where it was the
-            // run that failed, and not where no builder took that run,
-            // or where git couldn't place the head against the hold's
-            // mark.
+            // failure was written to its hold or owed as it was heard
+            // (`Breaking::heard`); asked again here, a write that
+            // failed then ends the round.
             Outcome::Failed => {
                 failed = true;
                 if on_hold(test) {
@@ -1717,14 +1715,37 @@ impl<'a, 's, F: Fn(&str) -> bool> Breaking<'a, 's, F> {
     /// A failed test has its merge searched for at once, beside the round,
     /// unless one for it is under way from a round before.
     fn heard(&self, test: &str, outcome: Outcome) {
-        if outcome == Outcome::Failed && !(self.left_be)(test) {
-            self.settler.hand(Job::Search {
-                base: self.base.to_owned(),
-                head: self.head.to_owned(),
-                test: test.to_owned(),
-            });
+        if outcome == Outcome::Failed {
+            if !(self.left_be)(test) {
+                self.settler.hand(Job::Search {
+                    base: self.base.to_owned(),
+                    head: self.head.to_owned(),
+                    test: test.to_owned(),
+                });
+            }
+            self.keep_while_held(test);
         }
         self.fixed_forward_since();
+    }
+
+    /// A test that fails while a hold on it stands has that written to
+    /// the hold, or owed, the moment it is heard. Until 7 December the
+    /// round did so once every test of it had ended, an hour or more
+    /// later at most heads, and a run handed earlier and taken up late
+    /// could clear the hold with its pass in between. The hold is read
+    /// as it stands now, so one a settle made since the round began
+    /// counts. The round meets the failure again as it ends, and is the
+    /// one a failed write ends; here it is said.
+    fn keep_while_held(&self, test: &str) {
+        if self.state.hold_of(test).is_none() {
+            return;
+        }
+        if let Err(why) = failed_while_held(self.state, self.settler, test, self.head) {
+            self.state.say(&format!(
+                "that {test} failed again at {} couldn't be written to its hold: {why}",
+                short(self.head)
+            ));
+        }
     }
 
     /// Each test's end also runs each held test at main's newest head, once
@@ -2026,6 +2047,14 @@ fn failed_while_held(
     test: &str,
     head: &str,
 ) -> Result<(), String> {
+    // Heard before, as the test ended or in its run before the rest,
+    // and written then: nothing is owed for it.
+    if state
+        .hold_of(test)
+        .is_some_and(|hold| hold["fails_at"] == head)
+    {
+        return Ok(());
+    }
     let wrote = settler.write_unless_busy(|| settler.failed_again(test, head));
     if wrote.is_none() && settler.owe(test, head) {
         state.say(&format!(
@@ -7340,10 +7369,8 @@ mod tests {
         );
     }
 
-    /// How often a round says vm-a's failure at k is kept, and what is
-    /// owed after, having heard it twice while a settle writes: `written`
-    /// has it heard once before that, with the write free.
-    fn kept_heard_twice(name: &str, written: bool) -> (usize, Vec<(String, String)>) {
+    /// A hold on vm-a made at m, and a world whose head is k.
+    fn held_since_m(name: &str) -> (Scratch, Stand) {
         let state = state(name);
         let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
         state.set_hold(&hold).unwrap();
@@ -7352,6 +7379,69 @@ mod tests {
             merges: names("m k"),
             ..Stand::default()
         };
+        (state, world)
+    }
+
+    #[test]
+    fn a_hold_made_since_the_round_began_is_written_as_its_test_fails() {
+        // A round reads the holds as it begins, and a settle of an
+        // earlier round's search can make one while it runs: the test
+        // isn't among those the round leaves be, and its hold stands.
+        let (state, world) = held_since_m("round-hold-made-since");
+        let settler = Settler::new(&world, &state);
+        Breaking::new(&world, &state, &settler, "s", "k", |_: &str| false)
+            .heard("vm-a", Outcome::Failed);
+        assert_eq!(
+            state.hold().map(|hold| hold["fails_at"].clone()),
+            Some(json!("k")),
+            "a failure at k wasn't written to a hold made since its round began: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_test_with_no_hold_that_fails_while_a_settle_writes_is_owed_nothing() {
+        let (state, world) = held_since_m("round-heard-unheld");
+        let settler = Settler::new(&world, &state);
+        while_a_settle_writes(&settler, || {
+            Breaking::new(&world, &state, &settler, "s", "k", |_: &str| true)
+                .heard("vm-b", Outcome::Failed);
+        });
+        assert_eq!(
+            owed(&state),
+            Vec::new(),
+            "a failure of vm-b, which no hold stands on, was owed: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_failure_heard_whose_write_fails_is_said_and_stays_owed() {
+        let (state, world) = held_since_m("round-heard-unwritable");
+        let settler = Settler::new(&world, &state);
+        let Some(shut) = unwritable(&state) else {
+            return;
+        };
+        Breaking::new(&world, &state, &settler, "s", "k", |_: &str| true)
+            .heard("vm-a", Outcome::Failed);
+        drop(shut);
+        let log = said(&state);
+        settler.write(|| ());
+        assert_eq!(
+            (
+                log.contains("that vm-a failed again at k couldn't be written to its hold: "),
+                state.hold().map(|hold| hold["fails_at"].clone())
+            ),
+            (true, Some(json!("k"))),
+            "a failure heard whose write failed went unsaid, or wasn't written next: {log}"
+        );
+    }
+
+    /// How often a round says vm-a's failure at k is kept, and what is
+    /// owed after, having heard it twice while a settle writes: `written`
+    /// has it heard once before that, with the write free.
+    fn kept_heard_twice(name: &str, written: bool) -> (usize, Vec<(String, String)>) {
+        let (state, world) = held_since_m(name);
         let settler = Settler::new(&world, &state);
         if written {
             failed_while_held(&state, &settler, "vm-a", "k").unwrap();
