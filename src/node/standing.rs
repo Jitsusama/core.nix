@@ -376,6 +376,70 @@ mod tests {
         );
     }
 
+    // The rooms' read of a wake on a proof room, 7 December 2026: a
+    // seat parked on a room stood as nothing at home, which hears its
+    // presence over a link for as long as the room's boot holds the
+    // park, so home's launcher showed a sleeping seat as one gone.
+    #[test]
+    fn a_session_parked_on_another_machine_is_parked_where_heard_this_boot() {
+        let none = HashSet::new();
+        let asleep = session(State::Ended, SINCE, napping("boot-there"));
+        assert_eq!(
+            standing(&asleep, false, &none, &boot()),
+            Some("parked"),
+            "parked there, by its presence's word, whatever is marked here"
+        );
+        let long_ago = session(State::Ended, BEFORE, napping("boot-there"));
+        assert_eq!(
+            standing(&long_ago, false, &none, &boot()),
+            None,
+            "one last heard before this boot is passed over, as one running there is"
+        );
+        let unknown = Boot {
+            began: None,
+            ..boot()
+        };
+        assert_eq!(
+            standing(&long_ago, false, &none, &unknown),
+            Some("parked"),
+            "however long ago, where the boot's start isn't known"
+        );
+        let quit = json!({"session": "s-one", "state": "idle"});
+        let quit = session(State::Ended, SINCE, quit);
+        assert_eq!(
+            standing(&quit, false, &none, &boot()),
+            None,
+            "one that ended there saying no park is passed over still"
+        );
+    }
+
+    // The gate's own run of the watch's test, 7 December 2026: a look
+    // made once the room's link was found down said the sleeping seat
+    // ran, as every session out of reach is said to.
+    #[test]
+    fn a_session_parked_on_a_machine_out_of_reach_is_parked_still() {
+        let none = HashSet::new();
+        let asleep = session(State::Unreachable, SINCE, napping("boot-there"));
+        assert_eq!(
+            standing(&asleep, false, &none, &boot()),
+            Some("parked"),
+            "parked there by the last it said, its machine out of reach or not"
+        );
+        let long_ago = session(State::Unreachable, BEFORE, napping("boot-there"));
+        assert_eq!(
+            standing(&long_ago, false, &none, &boot()),
+            None,
+            "one last heard before this boot is passed over, as one that ran is"
+        );
+        let awake = json!({"session": "s-one", "state": "idle"});
+        let awake = session(State::Unreachable, SINCE, awake);
+        assert_eq!(
+            standing(&awake, false, &none, &boot()),
+            Some("running"),
+            "one out of reach that said no park runs, as before"
+        );
+    }
+
     #[test]
     fn a_park_is_judged_by_when_it_changed_where_the_machine_names_no_boot() {
         let marked = HashSet::from(["s-one".to_owned()]);
