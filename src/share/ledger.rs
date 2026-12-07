@@ -1059,22 +1059,34 @@ fn read_ledger(path: &Path) -> io::Result<Option<Arc<Ledger>>> {
     if let Some(ledger) = before {
         return Ok(Some(ledger));
     }
+    let ledger = parsed(&mut file)?;
+    Ok(Some(read_as(path, stamp, ledger)))
+}
+
+/// The ledger `file` holds, read whole.
+fn parsed(file: &mut fs::File) -> io::Result<Ledger> {
     let mut text = Vec::new();
     file.read_to_end(&mut text)?;
     let ledger: Ledger = serde_json::from_slice(&text)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     #[cfg(test)]
     PARSED.with(|parsed| parsed.set(parsed.get() + 1));
+    Ok(ledger)
+}
+
+/// Keeps `ledger`, parsed from the file at `path` as it stood at
+/// `stamp`, as read, and returns the ledger to read the file as.
+fn read_as(path: &Path, stamp: Stamp, ledger: Ledger) -> Arc<Ledger> {
     // One kept under this file's stamp while it was parsed here is
     // as new as the file or newer, as one kept soon is: this read
     // holds no lock, so its parse never stands over that.
     let mut read = read_before();
     if let Some((_, kept)) = read.get(path).filter(|(before, _)| *before == stamp) {
-        return Ok(Some(Arc::clone(kept)));
+        return Arc::clone(kept);
     }
     let ledger = Arc::new(ledger);
     read.insert(path.to_owned(), (stamp, Arc::clone(&ledger)));
-    Ok(Some(ledger))
+    ledger
 }
 
 impl Ledgers {
@@ -1550,6 +1562,12 @@ impl Ledgers {
     /// does when it stops. One that can't be written is said and left.
     pub fn write_unwritten(&self) {
         self.write_held(true);
+    }
+
+    /// Writes what a link does of these ledgers as it ends: what is
+    /// due, as its look does ([`Self::write_due`]).
+    pub fn write_as_a_link_ends(&self) {
+        self.write_due();
     }
 
     /// Writes each of these ledgers this process has held back
