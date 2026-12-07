@@ -117,8 +117,9 @@ class Rig:
         return int(queue["bytes"]) if queue else 0
 
     def filters(self) -> str:
-        """Give the filters on eth1's IFB, for a check and a failure."""
-        return self.client.succeed(f"tc filter show dev {self.ifb()} parent 1:")
+        """Give the filters on eth1's IFB, none before it's made: the upload's CAKE comes first."""
+        status, text = self.client.execute(f"tc filter show dev {self.ifb()} parent 1:")
+        return text if status == 0 else ""
 
     def trace(self) -> str:
         """Give what the shaper said and holds, for a failure."""
