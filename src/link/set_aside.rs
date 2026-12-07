@@ -1,26 +1,37 @@
-//! What a link's log says of the messages a keep sets aside.
+//! What a link's log says of the messages its keeps set aside.
 //!
 //! A message held back from the other end, as no session there can
 //! use it, is judged again each minute for an hour from when it was
-//! sent, and then set aside: judged no more on that link, and left
-//! out of what the link keeps for the next. Nothing said so, and a
-//! link that stands for hours sets aside what a peer come there
-//! since could use. So each keep that sets any aside says one line
-//! of them: how many, when they were sent, the peers they name most,
-//! and the newest by its id.
+//! sent, and then set aside: left out of each minute's judging and
+//! of what the link keeps for the next, until the link has cause to
+//! judge all it held again. Nothing said so, and a link that stands
+//! for hours sets aside what a peer come there since could use. So
+//! what keeps set aside is said in one line: how many, when they
+//! were sent, the peers they name most, and the newest by its id.
 //!
-//! One line a keep, never one a message: a worker's link holds back
-//! nearly every message its machine keeps, some 25,000 a day on one
-//! home's node on 7 December 2026, on each of 46 links.
+//! One line of all set aside since the last, never one a message or
+//! one a keep: a worker's link holds back nearly every message its
+//! machine keeps, some 25,000 a day on one home's node on 7 December
+//! 2026, on each of 46 links, so nearly every minute's keep there
+//! sets some aside, and a line a minute a link told of nothing
+//! wrong. The first keep of a link to set any aside says so, a keep
+//! says them again once [`SAID_EVERY`] has passed since the last
+//! line, and the link's end says what is left.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
+
+use tokio::time::Instant;
 
 use super::usable::Aim;
 use crate::declared::quoted;
 use crate::store::folders::sent_at;
 
-/// How many peers one keep's line counts apart: a message names what
+/// How long after a link's log said what its keeps set aside a keep
+/// says so again.
+pub(super) const SAID_EVERY: Duration = Duration::from_secs(600);
+
+/// How many peers one line counts apart: a message names what
 /// its writer likes, so past these a peer not yet counted is counted
 /// with no name.
 const PEERS_COUNTED: usize = 256;
@@ -42,9 +53,48 @@ fn shown(peer: &str) -> String {
         .collect()
 }
 
-/// What one keep set aside.
+/// What a link's keeps set aside since its log last said so.
 #[derive(Debug, Default)]
-pub(super) struct SetAside {
+pub(super) struct Gathered {
+    /// Those set aside since the last line.
+    aside: SetAside,
+    /// When the last line was said, by the link's clock.
+    said: Option<Instant>,
+}
+
+impl Gathered {
+    /// Counts the message `id` as set aside, with the peers `aim`
+    /// says it is sent to ([`SetAside::add`]).
+    pub(super) fn add(&mut self, id: &str, aim: Option<&Aim>) {
+        self.aside.add(id, aim);
+    }
+
+    /// What the log says at `at` of those gathered, set aside from
+    /// `other` once sent over `past` before `now`, and then none is
+    /// gathered: nothing where none was, or where a line was said
+    /// within [`SAID_EVERY`] and the link isn't `ending`.
+    pub(super) fn owed(
+        &mut self,
+        other: &str,
+        past: Duration,
+        now: i64,
+        at: Instant,
+        ending: bool,
+    ) -> Option<String> {
+        let lately = |said: Instant| at.saturating_duration_since(said) < SAID_EVERY;
+        if !ending && self.said.is_some_and(lately) {
+            return None;
+        }
+        let line = self.aside.said(other, past, now)?;
+        self.aside = SetAside::default();
+        self.said = Some(at);
+        Some(line)
+    }
+}
+
+/// What keeps set aside, for one line.
+#[derive(Debug, Default)]
+struct SetAside {
     /// How many messages.
     count: usize,
     /// When the oldest was sent, in milliseconds, as its id says.
@@ -61,7 +111,7 @@ impl SetAside {
     /// Counts the message `id` as set aside, with the peers `aim`
     /// says it is sent to, where the link kept that of it, each once
     /// however often the message names it.
-    pub(super) fn add(&mut self, id: &str, aim: Option<&Aim>) {
+    fn add(&mut self, id: &str, aim: Option<&Aim>) {
         self.count += 1;
         if let Some(at) = sent_at(id) {
             self.oldest = Some(self.oldest.map_or(at, |oldest| oldest.min(at)));
@@ -83,7 +133,7 @@ impl SetAside {
 
     /// What the log says of these at `now`, set aside from `other`
     /// once sent over `past` ago: nothing where none was.
-    pub(super) fn said(&self, other: &str, past: Duration, now: i64) -> Option<String> {
+    fn said(&self, other: &str, past: Duration, now: i64) -> Option<String> {
         if self.count == 0 {
             return None;
         }
@@ -116,8 +166,8 @@ impl SetAside {
             format!("the peers they name most: {}{rest}", named.join(", "))
         };
         Some(format!(
-            "set aside {} of the messages held back from {other}, each sent over {} min ago, \
-             to be judged no more on this link: {sent}; {peers}",
+            "set aside {} of the messages held back from {other} since this was last said, \
+             each sent over {} min ago: {sent}; {peers}",
             self.count,
             past.as_secs() / 60
         ))
