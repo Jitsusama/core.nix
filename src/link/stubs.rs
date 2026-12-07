@@ -1229,8 +1229,14 @@ mod tests {
             .collect();
         let first = told_tern(&Reading::new(lanes.clone()));
         assert!(!first.stubs.is_empty(), "tern is told some of them");
+        super::super::built::taken("stub");
         for reading in 2..=4 {
             let again = told_tern(&Reading::new(lanes.clone()));
+            assert_eq!(
+                super::super::built::taken("stub"),
+                0,
+                "reading {reading}, in which no session moved, made no stub"
+            );
             for (session, stub) in &first.stubs {
                 assert!(
                     Arc::ptr_eq(stub, &again.stubs[session]),
