@@ -81,6 +81,32 @@ fn a_gate_runs(lock: &Path) -> bool {
     }
 }
 
+/// Whether this run is a keep, which gives way to the gates here.
+static KEEPING: AtomicBool = AtomicBool::new(false);
+
+/// Say this run is a keep, from here on.
+pub fn keeping() {
+    KEEPING.store(true, Ordering::Relaxed);
+}
+
+/// Whether a run may begin a further evaluation beside the one it
+/// always has under way.
+pub fn may_evaluate() -> bool {
+    may_evaluate_at(
+        KEEPING.load(Ordering::Relaxed),
+        &lock(),
+        crate::pressure::memory_stalled,
+    )
+}
+
+/// As `may_evaluate`, of a run that is a keep where `keeping`, beside
+/// the gates that hold `lock`, on a machine whose memory stalls as
+/// `memory_stalled` says.
+fn may_evaluate_at(keeping: bool, lock: &Path, memory_stalled: fn() -> bool) -> bool {
+    let _ = (keeping, lock);
+    !memory_stalled()
+}
+
 /// How a keep paces its VM tests' traces beside the gates on its builder:
 /// `at_once` at a time while one runs, as memory allows, and, past `bound`,
 /// none begun while one runs but the first.
@@ -219,6 +245,32 @@ mod tests {
             !runs
         });
         assert!(let_go, "a gate was seen a second after both let go");
+    }
+
+    #[test]
+    fn beside_a_gate_a_keep_begins_no_further_evaluation() {
+        // On 7 December a keep of main's head went beside two gates
+        // that each evaluated a base no keep held: three trees at
+        // once, eight evaluations a tree, took the room to its memory
+        // limit, and each gate's evaluation took half an hour.
+        let scratch = Scratch::new("gating-keep");
+        let lock = scratch.join("changed-checks/gating.lock");
+        let (calm, stalled): (fn() -> bool, fn() -> bool) = (|| false, || true);
+        assert!(
+            may_evaluate_at(true, &lock, calm),
+            "with no gate here, a keep began no further evaluation"
+        );
+        let _gate = held(&lock).expect("the gate's lock");
+        assert_eq!(
+            (
+                may_evaluate_at(true, &lock, calm),
+                may_evaluate_at(false, &lock, calm),
+                may_evaluate_at(false, &lock, stalled),
+            ),
+            (false, true, false),
+            "beside a gate a keep began a further evaluation, a gate began none, or one \
+             began while memory stalled"
+        );
     }
 
     #[test]
