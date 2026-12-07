@@ -61936,6 +61936,27 @@ esac
         );
     }
 
+    // A room kept as unfed is spared its time only where it was handed
+    // nothing of what it lacked. One that at its next link no longer
+    // says a name of it is waited for, though it lacks another thing
+    // beside, and whichever of the start and what watches the room has
+    // its turn first: here the start has it. Held; this pins it.
+    #[tokio::test]
+    async fn a_room_left_unfed_that_links_lacking_a_name_less_is_waited_for() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
+        osprey_is_stopped_again(&skiff);
+        let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "tool-gateway"]).await;
+        assert!(
+            refused.is_none() && waits,
+            "handed GitHub's sign-in since, its feed works, whatever it lacks beside: \
+             {refused:?} {:?}",
+            crate::lines::said()
+        );
+    }
+
     // And the wait is judged as the start will be placed: by what the
     // node alone knows too, as that a room takes no more sessions,
     // which no feed mends.
