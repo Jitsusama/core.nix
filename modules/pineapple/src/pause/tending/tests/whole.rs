@@ -332,12 +332,12 @@ fn a_tend_that_fails_whole_ends_the_looks_passed_over() {
     assert_eq!(
         tending.told(&failed(), 6 * MINUTE + 2000),
         vec![format!(
-            "<4>{LOOKED}, but tending it still fails, as told within the hour: the pause \
-             folder can't be opened"
+            "<4>{LOOKED}, but tending it fails, its own line held back by the hour's \
+             ration: the pause folder can't be opened"
         )],
         "a tend that fails after looks told as passed over says those are over and, its \
-         own line held back as told within the hour, that it still fails, so the \
-         journal's last word isn't that all is well"
+         own line held back by the hour's ration, that it fails, so the journal's \
+         last word isn't that all is well"
     );
     assert!(
         tending.told(&failed(), 6 * MINUTE + 4000).is_empty(),
@@ -357,10 +357,18 @@ fn a_tend_that_fails_whole_ends_the_looks_passed_over() {
         .sum();
     assert_eq!(turns, 8, "four turns of failing and looking are each told");
     assert!(
-        passed_each(&mut ended, MINUTE, 6 * MINUTE).len() == 1
-            && ended.told(&failed(), 6 * MINUTE + 2000).len() == 1,
-        "looks then passed over are told, and their end by a tend that fails, whose \
-         own line the hour's four hold back"
+        passed_each(&mut ended, MINUTE, 6 * MINUTE).len() == 1,
+        "looks then passed over are told"
+    );
+    let other = Err(io::Error::other("its record can't be written"));
+    assert_eq!(
+        ended.told(&other, 6 * MINUTE + 2000),
+        vec![format!(
+            "<4>{LOOKED}, but tending it fails, its own line held back by the hour's \
+             ration: its record can't be written"
+        )],
+        "and their end by a tend that fails in words not told before, whose own line \
+         the hour's four hold back, as the one line says"
     );
     assert_eq!(
         ended.lines(&Tended::default(), 6 * MINUTE + 4000),
