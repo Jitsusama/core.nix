@@ -7980,9 +7980,14 @@ mod tests {
         // too, so the line sending its reader to wait for one misled.
         let line = said(&state);
         let line = line.lines().find(|line| line.contains(UNASKED));
+        // Written, the failure says where the test fails since, and no
+        // run is asked for it.
         assert!(
             line.is_some_and(|line| {
-                line.ends_with("; it is asked of again once that failure is written or given up")
+                line.ends_with(
+                    "; it is asked of again once that failure is given up, and needs no ask \
+                     once it is written",
+                )
             }),
             "a hold another failure owed guards was said to wait on a round's run, which \
              that failure lets go as well: {line:?}"
@@ -8042,6 +8047,97 @@ mod tests {
             (1, 1, Vec::new()),
             "a run let go twice at one head was said other than once, named another head \
              than where the test last failed, or ran: {log}"
+        );
+    }
+
+    /// A hold on vm-a that last failed at `f`, and a main at `k` that
+    /// builds it as `f` does, so its run there is let go unrun.
+    fn builds_as_it_failed(name: &str) -> (Scratch, Stand) {
+        let state = state(name);
+        let hold = json!({
+            "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "f",
+        });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m f h k"),
+            newest_builds_as: Some("f".into()),
+            ..Stand::default()
+        };
+        (state, world)
+    }
+
+    const UNRUN_AT_K: &str = "vm-a's run at k is let go unrun, as k builds it as f does";
+
+    #[test]
+    fn a_run_taken_up_again_says_how_it_ends_though_it_said_so_before() {
+        // "taking up vm-a again" says a run begins. Followed by nothing,
+        // where the line was the last said, it sent its reader to look
+        // for a run, as the line this memory was made for once did.
+        let (state, world) = builds_as_it_failed("forward-taken-up");
+        let settler = Settler::new(&world, &state);
+        handed(&settler, "h", "k");
+        let kept = json!({ "kind": "forward", "head": "h", "newest": "k", "test": "vm-a" });
+        state.keep_settling("vm-a", &kept).unwrap();
+        settler.take_up();
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.close();
+        });
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches("taking up vm-a again").count(),
+                log.matches(UNRUN_AT_K).count()
+            ),
+            (1, 2),
+            "a run said to be taken up again ended with no word: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_let_go_for_a_failure_owed_twice_at_one_head_says_so_once() {
+        // A failure stays owed for up to a day, and every round whose
+        // head isn't main's hands the run again meanwhile.
+        let (state, world) = builds_as_it_failed("forward-owed-twice");
+        let world = Stand {
+            unplaced: names("n"),
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        settler.owe("vm-a", "n");
+        for _ in 0..2 {
+            handed(&settler, "h", "k");
+        }
+        let log = said(&state);
+        assert_eq!(
+            log.matches("vm-a's run at k is let go unrun, as a failure at n is owed")
+                .count(),
+            1,
+            "a run let go twice at one head for a failure owed was said twice: {log}"
+        );
+    }
+
+    #[test]
+    fn a_line_said_of_a_hold_is_said_again_of_the_hold_made_after() {
+        // The memory is of a hold's run: a hold cleared and made again
+        // on the same test is another break, whose first run let go in
+        // silence would read as never handed.
+        let (state, world) = builds_as_it_failed("forward-hold-remade");
+        let settler = Settler::new(&world, &state);
+        handed(&settler, "h", "k");
+        let anew = json!({
+            "test": "vm-a", "bad": "f", "since": "m", "failed_at": "f", "fails_at": "f",
+        });
+        state.set_hold(&anew).unwrap();
+        for _ in 0..2 {
+            handed(&settler, "h", "k");
+        }
+        let log = said(&state);
+        assert_eq!(
+            log.matches(UNRUN_AT_K).count(),
+            2,
+            "a line said of one hold wasn't said once more of the hold made after: {log}"
         );
     }
 
