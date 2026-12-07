@@ -407,8 +407,14 @@ or launchd, and [`home.nix`][2] the account's.
   `tmp/` or one checkout so named refused its whole file at every
   save, so a status stood unwritten while its disk filled and a
   guard started again forgot the opens heard since the last file
-  that saved. What the two daemons ask each other still refuses
-  one. `disk-guard
+  that saved. What the two daemons ask each other keeps such a
+  path as the files do: refused there, one process the account
+  can't read itself, sitting in such a folder or holding such a file
+  open, failed the machine's whole answer, so the account's guard
+  kept every candidate while that process lived,
+  and a disk mounted by such a name failed the heartbeat for every
+  disk. For the moments of a switch that one daemon is from before,
+  it reads such a path as one naming nothing. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
   outside every home, so the account's alone never said where most of a
