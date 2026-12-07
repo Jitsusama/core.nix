@@ -351,7 +351,9 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
 }
 
 /// Say `ready` of `commit`, whose checks passed at `passes`, once each
-/// step of its own is done (`ready/own.rs`) and no round holds it.
+/// step of its own is done (`ready/own.rs`), no round holds it and the
+/// checks that judge the whole tree pass at what it lands as
+/// (`ready/merged.rs`).
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
     let own = ready::own::At {
         commit,
@@ -362,7 +364,11 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
     if !ready::own::done(&own) {
         return ExitCode::FAILURE;
     }
-    if let Err(said) = round_beside(commit, main, files) {
+    if let Err(said) = round_beside(commit, main, files).and_then(|()| {
+        // Last, as the one step that builds: a head refused above is
+        // refused without it.
+        ready::merged::weighed(commit, main)
+    }) {
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;
     }

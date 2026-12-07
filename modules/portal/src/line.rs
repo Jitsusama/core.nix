@@ -43,6 +43,9 @@ pub enum Mode<'a> {
     /// To the finder floating over the cell, whose prompt says where
     /// the keys go: the line names no mode.
     Finder,
+    /// To the finder's list once the typing has stopped: named as
+    /// Normal is, with nothing said of a search of the cell under it.
+    List,
     /// To the portal: standing on the cell and acting on it.
     Normal,
     /// To the portal's command line, with what's typed on it.
@@ -146,7 +149,9 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             return spans;
         }
         Mode::Finder => {}
-        Mode::Normal => spans.push(("NOR".to_owned(), Style::inked(theme.ink("accent")))),
+        Mode::Normal | Mode::List => {
+            spans.push(("NOR".to_owned(), Style::inked(theme.ink("accent"))));
+        }
         Mode::Command(typed) => {
             spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
             spans.push((":".to_owned(), Style::inked(theme.ink("accent"))));
@@ -754,6 +759,12 @@ mod tests {
             ..says
         };
         assert_eq!(at(60, &under).find(" of "), None);
+        // Its list, once the typing has stopped, is named as Normal is.
+        let list = Says {
+            mode: Mode::List,
+            ..says
+        };
+        assert_eq!(parted(&at(60, &list)).0, "NOR");
     }
 
     #[test]

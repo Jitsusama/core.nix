@@ -231,6 +231,21 @@ impl Choice {
         self.address = found.get(self.at).map(|cell| cell.address.clone());
     }
 
+    /// Moves the choice by some rows round the list's ends, as `n`
+    /// goes round a buffer's, and says whether it went round one.
+    pub fn round(&mut self, rows: i32, found: &[Cell]) -> bool {
+        let (Ok(all), Ok(at)) = (i64::try_from(found.len()), i64::try_from(self.at)) else {
+            return false;
+        };
+        if all == 0 {
+            return false;
+        }
+        let to = at + i64::from(rows);
+        self.at = usize::try_from(to.rem_euclid(all)).unwrap_or(0);
+        self.address = found.get(self.at).map(|cell| cell.address.clone());
+        !(0..all).contains(&to)
+    }
+
     /// Rests the choice on the cell of an address, as a finder floated
     /// over a cell starts on that cell, and on the first found where the
     /// list holds no such cell.
@@ -272,6 +287,9 @@ pub struct Shows<'a> {
     pub chosen: usize,
     /// The chosen cell's session as the node holds it, once it has said.
     pub seen: Option<&'a Value>,
+    /// Whether the keys move the choice rather than type: the caret is
+    /// then a block at the chosen row, as his editor's is on a line.
+    pub moving: bool,
 }
 
 /// Where the float lies, and what it holds.
@@ -338,6 +356,12 @@ fn laid(columns: u16, rows: u16) -> Option<Laid> {
 /// float at all.
 pub fn fits(columns: u16, rows: u16) -> bool {
     laid(columns, rows).is_some()
+}
+
+/// How many rows of list the float shows in such a window: a page of
+/// it, by which the keys that scroll his editor move the choice.
+pub fn page(columns: u16, rows: u16) -> u16 {
+    laid(columns, rows).map_or(0, |laid| laid.list.1)
 }
 
 /// A count as it's read, its thousands apart.
@@ -443,6 +467,17 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
     );
     if let Some((from, row, across)) = laid.preview {
         preview(frame, (from, row), across, shows, theme, &inks);
+    }
+    if shows.moving {
+        // The block stands a square before the chosen row's words, on
+        // the row's own colour, so it hides no mark of the cell's.
+        let down = shows.chosen % usize::from(listed.max(1));
+        return Some(Caret {
+            column: first - 1,
+            row: prompt + 2 + u16::try_from(down).unwrap_or(0),
+            shape: Shape::Block,
+            blinks: false,
+        });
     }
     Some(Caret {
         column: first + marked_to + wrote,
@@ -758,6 +793,7 @@ mod tests {
             all: 5,
             chosen: 1,
             seen,
+            moving: false,
         }
     }
 
@@ -958,6 +994,13 @@ mod tests {
         assert_eq!(choice.at(), 1);
         choice.by(40, &found);
         assert_eq!(choice.at(), 1, "the choice passed the list's end");
+        // Round an end it goes on from the other, and says it did.
+        assert!(choice.round(1, &found), "round the bottom went unsaid");
+        assert_eq!(choice.at(), 0);
+        assert!(!choice.round(1, &found), "a row on was said to go round");
+        assert!(choice.round(-2, &found), "round the top went unsaid");
+        assert_eq!(choice.at(), 1);
+        assert!(!choice.round(1, &[]), "a list of none was gone round");
         choice.settle(&[]);
         assert_eq!(choice.cell(&[]), None);
     }
@@ -976,6 +1019,7 @@ mod tests {
             all: 1012,
             chosen: 0,
             seen: Some(&seen),
+            moving: false,
         };
         let (rows, caret) = drawn(140, 30, &shows);
         // Four fifths of 140 is 112 across, from 14, and of 30 is 24
@@ -1084,6 +1128,7 @@ mod tests {
             all: 0,
             chosen: 0,
             seen: None,
+            moving: false,
         };
         let (rows, caret) = drawn(33, 8, &shows);
         assert_eq!((rows.concat().as_str(), caret), ("", None));
@@ -1106,12 +1151,26 @@ mod tests {
             all: 40,
             chosen: 17,
             seen: None,
+            moving: false,
         };
         // Thirty-four columns by eleven rows of cell hold three of list.
         let (rows, _) = drawn(34, 11, &shows);
         let listed: Vec<&str> = rows[5..9].iter().map(|row| row.trim()).collect();
         let row = |at: u8| format!("Cell {at}             CELL{at}");
         assert_eq!(listed, [row(15), row(16), row(17), String::new()]);
+        // Once the keys move the choice the caret is a block before
+        // the chosen row's words, and no bar in the prompt.
+        let moving = Shows {
+            moving: true,
+            ..shows
+        };
+        let (rows, caret) = drawn(34, 11, &moving);
+        let before = rows[7].find("Cell 17").and_then(|at| at.checked_sub(1));
+        assert_eq!(
+            caret.map(|caret| (Some(usize::from(caret.column)), caret.row, caret.shape)),
+            Some((before, 7, Shape::Block))
+        );
+        assert_eq!(page(34, 11), 3, "a page isn't the rows of list shown");
     }
 
     #[test]
@@ -1123,6 +1182,7 @@ mod tests {
             all: 5,
             chosen: 0,
             seen: None,
+            moving: false,
         };
         let (rows, caret) = drawn(34, 9, &shows);
         assert_eq!(rows[3].trim(), "> ed into a narrow prompt");

@@ -97,17 +97,26 @@ fn held(root: &str, commit: &str, folder: &str) -> Result<bool, String> {
 /// all went read as having stayed, and one only such files make read as
 /// having come.
 fn tracked(root: &str, folder: &str) -> Result<bool, String> {
-    let listed = |which: &[&str]| {
+    still_there(&|which| {
         let mut asked = vec!["-C", root, "--literal-pathspecs", "ls-files", "-z"];
         asked.extend(which);
         asked.extend(["--", folder]);
         git(&asked).map(|said| under(&said, folder))
-    };
+    })
+}
+
+/// The files of a folder git lists, asked with the options it is given.
+type Listed<'a> = &'a dyn Fn(&[&str]) -> Result<BTreeSet<String>, String>;
+
+/// Whether a folder has a file git tracks that the disk still has, by
+/// what `listed` gives of it: with no option the files tracked, and
+/// with `--deleted` those of them the disk lost, which are tracked
+/// until their going is staged.
+fn still_there(listed: Listed) -> Result<bool, String> {
     let kept = listed(&[])?;
     if kept.is_empty() {
         return Ok(false);
     }
-    // A file the disk lost is tracked until its going is staged.
     let gone = listed(&["--deleted"])?;
     Ok(kept.difference(&gone).next().is_some())
 }
@@ -131,6 +140,9 @@ fn under(said: &str, folder: &str) -> BTreeSet<String> {
 fn git(arguments: &[&str]) -> Result<String, String> {
     let ran = Command::new("git")
         .args(arguments)
+        // Its reason is said in a line of this program's, in the one
+        // language that line is written in.
+        .env("LC_ALL", "C")
         .output()
         .map_err(|error| format!("git didn't run: {error}"))?;
     if !ran.status.success() {
@@ -159,11 +171,18 @@ fn say_unasked(commit: Option<&str>, folder: &str, why: &str) {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert((of.clone(), folder.to_owned()));
     if first {
-        eprintln!(
-            "changed-checks: git couldn't say whether {of} holds {folder}, so it is taken as \
-             having come or gone, and what looked it up is evaluated: {why}"
-        );
+        eprintln!("{}", unasked(&of, folder, why));
     }
+}
+
+/// The line `say_unasked` says. A name may hold a newline, which would
+/// end the line and begin one of its own making, so it is said escaped.
+fn unasked(of: &str, folder: &str, why: &str) -> String {
+    format!(
+        "changed-checks: git couldn't say whether {of} holds {}, so it is taken as having \
+         come or gone, and what looked it up is evaluated: {why}",
+        folder.escape_debug()
+    )
 }
 
 /// The first twelve characters of a commit, as a run's lines name one.
@@ -180,7 +199,7 @@ fn short(commit: &str) -> String {
 /// quotes a path with a character outside ASCII, a tab or a quote in it,
 /// and such a file and the folders above it were asked of by names no
 /// commit holds.
-pub fn touched_since(root: &str, base: &str, to: Option<&str>) -> Option<Vec<(String, Touched)>> {
+pub fn touched_since(root: &str, base: &str, to: Option<&str>) -> Option<Files> {
     let mut asked = vec![
         "-C",
         root,
@@ -191,12 +210,48 @@ pub fn touched_since(root: &str, base: &str, to: Option<&str>) -> Option<Vec<(St
         base,
     ];
     asked.extend(to);
-    let touched = touched(&crate::run("git", &asked).ok()?)?;
+    let touched = crate::run("git", &asked)
+        .and_then(|said| touched(&said))
+        .inspect_err(|why| say_unread(base, to, why))
+        .ok()?;
     let moved = inputs_apart(touched, || super::inputs::moved_since(root, base, to));
     Some(moved.unwrap_or_else(|(touched, why)| {
         say_whole(base, to, &why);
         touched
     }))
+}
+
+/// Say that what git said changed from `base` to `to`, a commit or the
+/// working tree, doesn't read, why, and what that costs: taken as
+/// nothing git could say, it evaluated every VM test with no word, and
+/// a gate that did had nothing to be traced by.
+fn say_unread(base: &str, to: Option<&str>, why: &str) {
+    if first_said("unread", base, to) {
+        eprintln!(
+            "changed-checks: what git said changed {} doesn't read, so every VM test is \
+             evaluated: {why}",
+            span(base, to)
+        );
+    }
+}
+
+/// The change from `base` to `to`, a commit or the working tree, as a
+/// run's lines name it.
+fn span(base: &str, to: Option<&str>) -> String {
+    let to = to.map_or_else(|| "the working tree".to_owned(), short);
+    format!("from {} to {to}", short(base))
+}
+
+/// Whether `what` is said for the first time of the change from `base`
+/// to `to`. A run measures one change from several places, and from
+/// the recorded head too, which is main's change rather than the
+/// gate's, so each is named and said once.
+fn first_said(what: &'static str, base: &str, to: Option<&str>) -> bool {
+    static SAID: Mutex<BTreeSet<(&str, String, Option<String>)>> = Mutex::new(BTreeSet::new());
+    // A thread that panicked holding the set left it whole: it only adds.
+    SAID.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert((what, base.to_owned(), to.map(str::to_owned)))
 }
 
 /// Each file a change touched, and how.
@@ -225,48 +280,56 @@ fn inputs_apart(
 
 /// Say why the lock's change from `base` to `to`, a commit or the working
 /// tree, reaches every check, since a bump costing every check again looks
-/// otherwise like one that reached them all. A run measures one change
-/// from several places, and from the recorded head too, which is main's
-/// change rather than the gate's, so each is named and said once.
+/// otherwise like one that reached them all.
 fn say_whole(base: &str, to: Option<&str>, why: &str) {
-    static SAID: Mutex<BTreeSet<(String, Option<String>)>> = Mutex::new(BTreeSet::new());
-    let span = (base.to_owned(), to.map(str::to_owned));
-    // A thread that panicked holding the set left it whole: it only adds.
-    let first = SAID
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(span);
-    if first {
-        let to = to.map_or_else(|| "the working tree".to_owned(), short);
+    if first_said("whole", base, to) {
         eprintln!(
-            "changed-checks: {LOCK}'s change from {} to {to} reaches every check, since {why}",
-            short(base)
+            "changed-checks: {LOCK}'s change {} reaches every check, since {why}",
+            span(base, to)
         );
     }
 }
 
 /// Each file `git diff --name-status -z` names, and how: a status and a
-/// name, each ended by a NUL. Nothing when what it said isn't that.
-fn touched(said: &str) -> Option<Vec<(String, Touched)>> {
-    let said = said.strip_suffix('\0').unwrap_or(said);
+/// name, each ended by a NUL. Why it doesn't read where what it said
+/// isn't that: a list cut short ends in a name no NUL ends, which read
+/// as a file was a file of another name.
+fn touched(said: &str) -> Result<Files, String> {
     if said.is_empty() {
-        return Some(Vec::new());
+        return Ok(Vec::new());
     }
+    let Some(said) = said.strip_suffix('\0') else {
+        return Err("its last name is ended by no NUL".to_owned());
+    };
     let each: Vec<&str> = said.split('\0').collect();
     each.chunks(2)
         .map(|change| {
-            let [status, file] = change else {
-                return None;
+            let status = shown(change[0]);
+            let [_, file] = change else {
+                return Err(format!("{status} has no name after it"));
             };
-            let how = match *status {
+            if file.is_empty() {
+                return Err(format!("{status} is followed by a name of nothing"));
+            }
+            let how = match change[0] {
                 "A" => Touched::Added,
                 // A change of kind takes the entry a listing gave away.
                 "D" | "T" => Touched::Removed,
                 "M" => Touched::Changed,
-                _ => return None,
+                _ => return Err(format!("{status} is no change it was asked for")),
             };
-            Some(((*file).to_owned(), how))
+            Ok(((*file).to_owned(), how))
         })
+        .collect()
+}
+
+/// The start of `status`, a word of git's that didn't read, as a line
+/// may say it: a list that isn't one may give anything for it.
+fn shown(status: &str) -> String {
+    status
+        .chars()
+        .take(20)
+        .flat_map(char::escape_debug)
         .collect()
 }
 

@@ -1,8 +1,11 @@
 # The checks of merge-net, which checks.nix gathers with every other folder's.
 {
+  holds,
+  lib,
   onLinux,
   passesClippy,
   pkgs,
+  self,
   ...
 }:
 {
@@ -29,6 +32,27 @@
       ${held} ${there ./quarantine} ${there ./quarantine.json}
       touch $out
     '';
+
+  # Each check at-the-merge.txt has `merge-net ready` build at what a head
+  # lands as is a check the flake holds. Ready passes over a name the merge
+  # lacks, so that a change renaming or dropping one lands with the program
+  # main builds; without this a rename that forgot the list would leave its
+  # check unweighed from then on, with no word. A list read as naming
+  # nothing fails too, since that reading would pass any list.
+  every-check-weighed-at-the-merge-exists =
+    let
+      lines = map lib.trim (lib.splitString "\n" (builtins.readFile ./at-the-merge.txt));
+      named = lib.filter (line: line != "" && !lib.hasPrefix "#" line) lines;
+      gone = lib.filter (name: !(self.checks.x86_64-linux ? ${name})) named;
+      said =
+        if named == [ ] then
+          "tools/merge-net/at-the-merge.txt names no check, so ready weighs nothing at a merge."
+        else
+          "tools/merge-net/at-the-merge.txt names ${lib.concatStringsSep ", " gone}, and the "
+          + "flake holds no check of that name: give each line its check's name now, or take "
+          + "the line off, or ready passes it over at every merge.";
+    in
+    holds "every-check-weighed-at-the-merge-exists" said (named != [ ] && gone == [ ]);
 }
 # merge-net reads a process's start from /proc, which only Linux has.
 // onLinux {

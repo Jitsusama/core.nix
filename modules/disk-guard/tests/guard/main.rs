@@ -106,6 +106,8 @@ mod unread;
 mod unregistered;
 mod variants;
 mod vouch;
+#[cfg(target_os = "linux")]
+mod wont_run;
 mod words;
 mod workspaces;
 #[cfg(target_os = "linux")]
