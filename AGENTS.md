@@ -76,7 +76,9 @@ How this repository keeps Joel's repository standard:
   must be kept as passed at the pull's own head before it merges,
   built once as `nix-offload there github:Jitsusama/mycelium/HEAD
   checks.x86_64-linux.mycelium-tests-pass-in-dev` with the head's full
-  sha, about 16 minutes on a shared room. A head never changes, so
+  sha, about 16 minutes on a shared room. Start it beside the checks
+  at the tip: the gate says what it owes first, before whatever else
+  the tip lacks. A head never changes, so
   that pass stands however main moves; a folder joins `src/share`
   there once a red at main is traced to it.
   Those four are built on main right after it lands, and no lock in
@@ -172,7 +174,8 @@ How this repository keeps Joel's repository standard:
   whoever builds the checks left for main, so a red there is known
   when it comes.
   No merge waits for the tests, in `src/` or of the command as its own
-  process, and on 7 December 2026 eight mains stood red on two that
+  process, but one that changes `src/share`, held to them by the
+  gate, and on 7 December 2026 eight mains stood red on two that
   held a refusal's old words. Main is grepped since a test it gained
   after the head was cut is the join no head's own run shows; short
   runs since a test may fill in its `{id}`.

@@ -113,9 +113,9 @@ trap '
 # read, below. `merge-train.sh land` asks it; nothing else needs to.
 # Asked so, the gate ends 3 where all it refuses is that the pass
 # carries, so checks built at SHA would answer, and 1 where no build
-# would change its answer, as where SHA raises a list that only
-# shrinks or doesn't hold main; the train tells a writer to build the
-# checks only on 3. Until 7 December 2026 it ended 1 for both, and
+# of them there would change its answer, as where SHA raises a list
+# that only shrinks, doesn't hold main, or owes tests at a head; the
+# train tells a writer to build the checks only on 3. Until 7 December 2026 it ended 1 for both, and
 # every such writer was sent to build. Any other end is no answer of
 # the gate's, as said where it is made, below.
 #
@@ -548,25 +548,44 @@ fi
 # made again against the newest main, as of any head.
 #
 # The heads the line of merges from `base` to `tip` lays, a line each
-# in order, or `no` alone where it isn't such a line or git can't read
-# it, so a tip in doubt carries nothing.
+# in order, or `no` alone where it isn't such a line, so a tip in
+# doubt carries nothing, or `failed` alone where git couldn't read
+# it: a merge git can't make, ending 1, is a head that clashes, and
+# any other end of its is git failing. Until the change after the
+# tests a change under src/share waits for, 7 December 2026, each was
+# read as no line, and a tip that owed those tests was refused by
+# choice, told to build them at itself.
 laid() {
-  local base=$1 tip=$2 at=$1 merges merge listed tree held heads=""
+  local base=$1 tip=$2 at=$1 merges merge listed tree held heads="" made
   local -a parents
   if ! merges=$(git rev-list --first-parent --reverse "${base}..${tip}"); then
-    echo no
+    echo failed
     return
   fi
   while read -r merge; do
     [[ -n ${merge} ]] || continue
-    listed=$(git rev-list --parents -n 1 "${merge}") || listed=""
+    if ! listed=$(git rev-list --parents -n 1 "${merge}"); then
+      echo failed
+      return
+    fi
     read -ra parents <<< "${listed}"
     tree=""
     held=none
     if ((${#parents[@]} == 3)) && [[ ${parents[1]} == "${at}" ]]; then
+      made=0
       tree=$(git merge-tree --write-tree --no-messages "${at}" "${parents[2]}" 2> /dev/null) ||
-        tree=""
-      held=$(git rev-parse "${merge}^{tree}") || held=none
+        made=$?
+      if ((made > 1)); then
+        echo "merge-gate: git couldn't make the merge of ${at:0:12} and" \
+          "${parents[2]:0:12}, ending ${made}." >&2
+        echo failed
+        return
+      fi
+      ((made == 0)) || tree=""
+      if ! held=$(git rev-parse "${merge}^{tree}"); then
+        echo failed
+        return
+      fi
     fi
     if [[ ${tree%%$'\n'*} != "${held}" ]]; then
       echo no
@@ -576,6 +595,16 @@ laid() {
     at=${merge}
   done <<< "${merges}"
   printf '%s' "${heads}"
+}
+not_merges="isn't a line of merges, each the tree git itself makes of the one"
+not_merges+=" before and a head"
+# A git that failed as such a line was read has said neither that the
+# tip is one nor that it isn't, so the gate judges nothing.
+unread() {
+  echo "merge-gate: git couldn't read the line of merges ${1:0:12} is, failing" \
+    "as it says above where it said anything, so the gate judged nothing." \
+    "Ask once more." >&2
+  exit 4
 }
 # The tests a change waits for before it merges. Every merge waits
 # for the checks named above, and a tip that changes anything under a
@@ -617,12 +646,16 @@ changes_suites() {
   fi
   changed=${differs}
 }
-# Whether the tests are kept as passed at a commit, left in `tested`.
+# Whether the tests are kept as passed at a commit, left in `tested`,
+# as the flake at the commit's own root names them: the keeper's
+# record says which folder's flake a check was built from, and a head
+# is a tree nothing else here has read, so a check of that name from
+# a flake it brings in a folder beside is no pass of the tests.
 tested=0
 tested_at() {
   tested=0
   if [[ -r "${passed}/$1" ]] &&
-    grep -qF "\"check\":\"checks.${system}.${suite}\"" "${passed}/$1"; then
+    grep -qF "\"check\":\"checks.${system}.${suite}\",\"dir\":null" "${passed}/$1"; then
     tested=1
   fi
 }
@@ -630,6 +663,7 @@ tested_at() {
 # `untested`: none where the tip changes no such folder, or holds
 # them itself, or the tip it was does.
 untested=()
+no_line=""
 owes_tests() {
   local heads line merge before head
   untested=()
@@ -641,8 +675,10 @@ owes_tests() {
   fi
   ((!tested)) || return 0
   heads=$(laid "${main}" "${sha}")
+  [[ ${heads} != failed ]] || unread "${sha}"
   if [[ ${heads} == no ]]; then
     untested=("${sha}")
+    no_line=yes
     return 0
   fi
   line=$(git rev-list --first-parent --reverse --parents "${main}..${sha}")
@@ -653,25 +689,38 @@ owes_tests() {
     ((tested)) || untested+=("${head}")
   done <<< "${line}"
 }
-# The refusal of a tip that lacks them, ending as `$1` says: each
-# commit to build them at, and the command that does.
-refuse_untested() {
+# What is said of a tip that lacks them: each commit to build them
+# at, and the command that does, which a shell runs as it is said.
+# The tip itself is named where it is no line of merges, with why, so
+# nobody looks for a head whose pass would have answered.
+say_untested() {
   local at each="" builds=""
   for at in "${untested[@]}"; do
     each+="${each:+, nor at }${at:0:12}"
-    builds+="${builds:+; and }nix-offload there github:Jitsusama/mycelium/${at}"
+    builds+="${builds:+ && }nix-offload there github:Jitsusama/mycelium/${at}"
     builds+=" checks.${system}.${suite}"
   done
+  if [[ -n ${no_line} ]]; then
+    each+=", the tip itself, which ${not_merges} onto main"
+  fi
   echo "merge-gate: ${sha:0:12} changes ${suites_for[*]}, and nothing kept in ${passed}" \
     "says checks.${system}.${suite} passed at the head that brings it, ${each}:" \
     "a change there waits for the tests in a debug build, which ask a second" \
     "process what the library's own tests don't. Build them at a head, whose" \
     "pass no move of main makes stale, as ${builds}" >&2
-  end_as "$1"
+  echo "merge-gate: once they pass there, land ${passed_at:-${sha}} again." >&2
 }
 # What the gate reads of the tip's own record once it merges, kept
 # apart while the checks a merge waits for are read of the tip it was.
 own=${kept}
+# The tests a change under a folder named above waits for are read
+# first and said first, before whatever else the tip lacks: until the
+# change after 7 December 2026 they were said only once every check a
+# merge waits for was kept at the tip, so a writer built those, was
+# told of the tests, and built those checks again at a tip made
+# again once the tests had passed.
+owes_tests
+((${#untested[@]} == 0)) || say_untested
 if [[ -n ${passed_at} ]]; then
   # Each refusal here ends 3: the pass doesn't carry, and checks built
   # at the tip made again would answer.
@@ -681,12 +730,11 @@ if [[ -n ${passed_at} ]]; then
   its_line=$(git rev-list --first-parent "${passed_at}")
   was=$(awk 'FNR == NR { on[$0] = 1; next } $0 in on { print; exit }' \
     <(printf '%s\n' "${line}") <(printf '%s\n' "${its_line}"))
-  not_merges="isn't a line of merges, each the tree git itself makes of the one"
-  not_merges+=" before and a head"
   carried=no
   if [[ -n ${was} ]]; then
     carried=$(laid "${was}" "${passed_at}")
   fi
+  [[ ${carried} != failed ]] || unread "${passed_at}"
   if [[ ${carried} == no ]]; then
     echo "merge-gate: ${passed_at:0:12} ${not_merges}, onto a main of main's own" \
       "line, so no pass at it carries: build the checks at ${sha:0:12}." >&2
@@ -698,6 +746,7 @@ if [[ -n ${passed_at} ]]; then
     end_as 3
   fi
   relaid=$(laid "${main}" "${sha}")
+  [[ ${relaid} != failed ]] || unread "${sha}"
   if [[ ${relaid} == no ]]; then
     echo "merge-gate: ${sha:0:12} ${not_merges}, onto main as it is now," \
       "${main:0:12}, so it isn't ${passed_at:0:12} made again: make the tip again" \
@@ -778,16 +827,12 @@ if ((${#missing[@]} > 0)); then
     "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
   end_as 1
 fi
-# And the tests a change under a folder named above waits for, at the
-# head that brings it. A tip made again that lacks them ends 3, as
-# where its pass doesn't carry: a build answers it.
-owes_tests
-if ((${#untested[@]} > 0)); then
-  if [[ -n ${passed_at} ]]; then
-    refuse_untested 3
-  fi
-  refuse_untested 1
-fi
+# And the tests a change under a folder named above waits for, said
+# above. A tip made again that lacks them ends 1 as any does: on 3
+# the train sends its writer to build the checks at the tip, which
+# answer nothing here, where the gate's own words name what does.
+# Until the change after 7 December 2026 it ended 3.
+((${#untested[@]} == 0)) || end_as 1
 # What each rise was let through by, said once every other check passes.
 let_rise=""
 if [[ -n ${rises} ]]; then
