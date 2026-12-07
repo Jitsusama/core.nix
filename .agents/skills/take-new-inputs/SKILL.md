@@ -96,7 +96,7 @@ judgement, which is why this is a skill and not a script.
      (`modules/quickshell/tests/qt_qml_waits.py`) needs teaching the new
      graph's shape, with a case for it, before any wait is believed.
      `qt-as-it-comes-is-refused-for-its-waits` holds the waits Qt lacks
-     without the patch to the patch's own lines. When it names a wait
+     without the patch to the waits the patch names. When it names a wait
      the patch alone has, or says Qt passed, either Qt gives the wait
      itself now or the reader has stopped seeing it, and the check
      can't tell which. Cut a wait, or the patch and both checks, only

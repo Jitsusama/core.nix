@@ -68,22 +68,22 @@ in
   # itself now or one the reader stopped seeing, which the failure says and
   # can't tell apart. The script is first seen to end each way it can
   # (modules/quickshell/tests/qt-as-it-comes-planted.sh), since over Qt it
-  # only ever passes.
+  # only ever passes, and before Qt is unpacked, since that needs none of
+  # Qt.
   qt-as-it-comes-is-refused-for-its-waits =
     let
       bash = lib.getExe pkgs.bash;
       held = ../tests/qt-as-it-comes.sh;
     in
-    configured "qt-as-it-comes-is-refused-for-its-waits"
-      (shells.overrideAttrs (old: {
-        patches =
-          assert lib.assertMsg (lib.elem mend old.patches) "the shell's Qt no longer carries ${mend}";
-          lib.remove mend old.patches;
-      }))
-      ''
+    configured "qt-as-it-comes-is-refused-for-its-waits" (shells.overrideAttrs (old: {
+      patches =
+        assert lib.assertMsg (lib.elem mend old.patches) "the shell's Qt no longer carries ${mend}";
+        lib.remove mend old.patches;
+      preUnpack = ''
         ${bash} ${../tests/qt-as-it-comes-planted.sh} ${held}
-        ${bash} ${held} ${mend} ${reader}
+        ${old.preUnpack or ""}
       '';
+    })) "${bash} ${held} ${mend} ${reader}";
 
   # What qt-compiles-qml-after-what-it-imports reads Qt's graph by, held to
   # graphs written by hand that each lack one thing, since that check runs
