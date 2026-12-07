@@ -1989,6 +1989,23 @@ async fn a_links_word_of_what_is_no_lines_id_takes_no_lines_room() {
 // it under a minute ago, is told of only once that is so no longer.
 #[tokio::test(start_paused = true)]
 async fn a_line_for_a_machine_whose_way_waits_its_first_turn_is_told_of_only_after_it() {
+    lines_wait_out_a_first_turn(true).await;
+}
+
+// The rooms of that morning were ways a file gave, which name no
+// machine until their links say hello: the store keeps which machine
+// each reached before the node last started, and it is by that name
+// that a line for a session there waits its way's first turn.
+#[tokio::test(start_paused = true)]
+async fn a_line_for_a_machine_its_way_reached_before_waits_that_ways_first_turn() {
+    lines_wait_out_a_first_turn(false).await;
+}
+
+/// Twenty-one rooms a provider's program reaches, each named as it
+/// is dialled where `named`, and otherwise known only as the machine
+/// the store keeps its way reached before: a line for a session on
+/// one that waits its first turn is told of only after that turn.
+async fn lines_wait_out_a_first_turn(named: bool) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let provider = told_provider(dir.path());
     let store = Memory::default();
@@ -1998,10 +2015,18 @@ async fn a_line_for_a_machine_whose_way_waits_its_first_turn_is_told_of_only_aft
         .map(|number| Program {
             program: provider.display().to_string(),
             place: room(number),
-            named: Arc::new(std::sync::OnceLock::from(room(number))),
+            named: Arc::new(if named {
+                std::sync::OnceLock::from(room(number))
+            } else {
+                std::sync::OnceLock::new()
+            }),
             worker: true,
         })
         .collect();
+    for dial in dials.iter().filter(|_| !named) {
+        let way = dial.lasting().expect("a program's way has a lasting name");
+        (store.keep_named_over(&way, &dial.place)).expect("the machine it reached is kept");
+    }
     for number in rooms.clone() {
         let (session, address) = (format!("s-{number:02}"), format!("ROOM{number:02}"));
         store.start_elsewhere(&session, &room(number), answers_to(&session, &address));
