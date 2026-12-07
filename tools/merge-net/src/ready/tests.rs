@@ -585,17 +585,21 @@ fn what_another_wrote_is_said_with_no_mark_a_terminal_obeys_or_a_reader_cant_see
         ("txt.\u{202E}xin", "txt. xin"),
         ("a\u{2066}b\u{2069}", "a b "),
         ("a\u{200B}b\u{200F}c\u{FEFF}", "a b c "),
-        ("a\u{E0041}b", "a b"),
-        (
-            "modules/caf\u{e9}/\u{65e5}.nix",
-            "modules/caf\u{e9}/\u{65e5}.nix",
-        ),
+        ("a\u{61C}b\u{206A}c\u{E0001}d", "a b c d"),
+        ("a\tb\u{9b}c\u{7f}", "a b c "),
     ] {
-        assert_eq!(
-            plainly(wrote),
-            said,
-            "{wrote:?} isn't said plainly, or lost a letter of its own"
-        );
+        assert_eq!(plainly(wrote), said, "{wrote:?} isn't said plainly");
+    }
+    // A joiner that shapes a script, an accent, another script and the
+    // tags that spell a flag are letters people write paths with.
+    for kept in [
+        "modules/caf\u{e9}/\u{65e5}.nix",
+        "docs/\u{645}\u{6cc}\u{200C}\u{62e}\u{648}\u{627}\u{647}\u{645}.md",
+        "\u{1f469}\u{200D}\u{1f4bb}",
+        "\u{1f3f4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}",
+        "a b, c: d (e)",
+    ] {
+        assert_eq!(plainly(kept), kept, "{kept:?} lost a letter of its own");
     }
 }
 

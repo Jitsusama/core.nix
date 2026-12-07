@@ -122,7 +122,7 @@ pub fn say(
                 "ready: {} sits on origin's main, and main moved only lists of its ({}), whose \
                  own checks passed there",
                 short(commit),
-                shared.join(", ")
+                crate::ready::plainly(&shared.join(", "))
             )));
         }
         Lists::Need(need) => {
@@ -130,7 +130,7 @@ pub fn say(
                 "merge-net: main has since moved only lists of {} ({}); build {} there, \
                  committed so it's sent, and merge again",
                 short(commit),
-                shared.join(", "),
+                crate::ready::plainly(&shared.join(", ")),
                 need.iter()
                     .map(|check| format!("`nix-offload there . checks.{}.{check}`", crate::SYSTEM))
                     .collect::<Vec<_>>()

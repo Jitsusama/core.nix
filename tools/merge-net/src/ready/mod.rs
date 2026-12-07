@@ -35,26 +35,26 @@ use crate::apart::{
 };
 
 /// `text` as `ready` says it where the tree, nix or another program
-/// wrote it: each mark a terminal obeys or a reader can't see said as a
-/// space. Those are the control characters, the line and paragraph
-/// separators, the marks that turn the direction of text or have no
-/// width, and the tags. A path is the tree's own text and a check's log
-/// is its own, and whoever asked `ready` keeps its last line: a newline
-/// in one would forge a line of what `ready` says, and a mark that
-/// turns text round would show a path as another.
+/// wrote it: each letter the terminal kit keeps from a terminal said as
+/// a space. Which those are is the kit's to say
+/// (`modules/terminal-kit/src/layout/words.rs`): what a terminal obeys
+/// and what a reader can't see, and not the joiners that shape a
+/// script or the tags that spell a flag. The kit drops most of them; a
+/// space here keeps the words either side apart, as these lines did
+/// before. A path is the tree's own text and a check's log is its own,
+/// and whoever asked `ready` keeps its last line: a newline in one
+/// would forge a line of what `ready` says, and a mark that turns text
+/// round would show a path as another.
 pub fn plainly(text: &str) -> String {
-    let unseen = |letter: char| {
-        letter.is_control()
-            || matches!(
-                letter,
-                '\u{200B}'..='\u{200F}'
-                    | '\u{2028}'..='\u{202E}'
-                    | '\u{2060}'..='\u{2069}'
-                    | '\u{FEFF}'
-                    | '\u{E0000}'..='\u{E007F}'
-            )
+    let plain = |letter: char| {
+        let mut bytes = [0; 4];
+        let alone: &str = letter.encode_utf8(&mut bytes);
+        if terminal_kit::layout::one_line(alone) == alone {
+            letter
+        } else {
+            ' '
+        }
     };
-    let plain = |letter: char| if unseen(letter) { ' ' } else { letter };
     text.chars().map(plain).collect()
 }
 

@@ -118,7 +118,7 @@ fn what_nix_doesnt_say_plainly_carries_nothing() {
         ("fails-silent", "exit 1", two, "it failed with no word"),
         (
             "marks",
-            "printf 'error: \\033[31mred\\n' >&2; exit 1",
+            "printf 'error: \\033[31mred\\n\\033\\342\\200\\213\\n' >&2; exit 1",
             two,
             "error:  [31mred",
         ),

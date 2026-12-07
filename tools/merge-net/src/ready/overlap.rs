@@ -242,14 +242,16 @@ fn cheaply(asked: &Asked) -> Result<Vec<String>, String> {
         |file: &&String| matches!(file.rsplit('/').next(), Some("Cargo.toml" | "Cargo.lock"));
     if let Some(file) = moved.iter().find(rewires) {
         return Err(format!(
-            "main has moved {file} since the pass, and a crate's manifest or lock can make \
-             a check read this change that its pass never named"
+            "main has moved {} since the pass, and a crate's manifest or lock can make \
+             a check read this change that its pass never named",
+            super::plainly(file)
         ));
     }
     if let Some(file) = gone.first() {
         return Err(format!(
-            "the change took {file} away, and a file main has moved since may name it, read \
-             by a check its pass never named"
+            "the change took {} away, and a file main has moved since may name it, read \
+             by a check its pass never named",
+            super::plainly(file)
         ));
     }
     let named = named(asked.record, asked.on_main)?;
@@ -502,8 +504,8 @@ mod tests {
             "a head whose VM tests nix said nothing of was weighed, or sent to take main in"
         );
         let (no_names, odd) = (run(&OURS, "KIND     CHECK\n"), run(&OURS, "changed  a.b\n"));
-        let (manifest, lock) = (files(&["a", "tools/b/Cargo.toml"]), files(&["Cargo.lock"]));
-        let taken = files(&["tools/a/run.sh"]);
+        let (manifest, lock) = (files(&["a", "b\n/Cargo.toml"]), files(&["Cargo.lock"]));
+        let taken = files(&["tools/a/run\n.sh"]);
         let refused = [
             (
                 "a machine that doesn't build its own checks",
@@ -540,7 +542,7 @@ mod tests {
             (
                 "a manifest main moved",
                 weighed(&record, &manifest),
-                "main has moved tools/b/Cargo.toml since the pass",
+                "main has moved b /Cargo.toml since the pass",
             ),
             (
                 "a lock main moved",
@@ -553,7 +555,7 @@ mod tests {
                     gone: Some(&taken),
                     ..weighed(&record, &plain)
                 },
-                "the change took tools/a/run.sh away",
+                "the change took tools/a/run .sh away",
             ),
             (
                 "a pass that kept no names",
