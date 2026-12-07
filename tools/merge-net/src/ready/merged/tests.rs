@@ -60,7 +60,7 @@ fn weighed_with(
         asked.borrow_mut().push((lands.to_owned(), checks));
         build.clone().map_err(|said| Unbuilt {
             said,
-            stopped: false,
+            ended: Ended::Itself,
         })
     });
     (weighed, asked.into_inner())
@@ -360,7 +360,7 @@ fn a_merge_that_fails_where_main_does_too_says_the_fault_may_be_mains() {
         asked.borrow_mut().push(lands.to_owned());
         Err(Unbuilt {
             said: "red".to_owned(),
-            stopped: false,
+            ended: Ended::Itself,
         })
     });
     let said = weighed.expect_err("a merge whose checks fail passed");
