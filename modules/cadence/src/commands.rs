@@ -471,6 +471,9 @@ mod tests {
             (&["day", "--to", "O"], "cadence day --help"),
             (&["units", "--at", "soon"], "cadence units --help"),
             (&["axes", "speed", "again"], "cadence axes"),
+            // A flag of another command's that takes no value would
+            // otherwise stand where an axis's name does.
+            (&["axes", "--show"], "cadence axes --help"),
             (&["review", "--watcher", "W"], "cadence review --help"),
             // A flag another command declares reaches the command itself,
             // where a word alone is refused by the kit before it.
