@@ -554,6 +554,23 @@ fn vocabulary(path: &Path) -> Result<Words, Failure> {
         })
 }
 
+/// Takes the shell's connections on the daemon's socket from here on.
+///
+/// # Errors
+///
+/// 1 when it can't listen on its socket.
+fn listening(shared: &Arc<Shared>, socket: &Path) -> Result<(), Failure> {
+    let listener = serve::listen(socket).map_err(|why| {
+        Failure::new(
+            Exit::Failed,
+            format!("agents can't listen on {}", socket.display()),
+        )
+        .because(why.to_string())
+    })?;
+    serve::accept(Arc::clone(shared), listener);
+    Ok(())
+}
+
 /// Serves the rows until the sources it hears from are gone.
 ///
 /// # Errors
@@ -592,16 +609,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         (Arc::clone(&starts_told), starts_said),
     );
     openings_for_the_shell(&shared, to.clone());
-    match serve::listen(&args.socket) {
-        Ok(listener) => serve::accept(Arc::clone(&shared), listener),
-        Err(why) => {
-            return Err(Failure::new(
-                Exit::Failed,
-                format!("agents can't listen on {}", args.socket.display()),
-            )
-            .because(why.to_string()));
-        }
-    }
+    listening(&shared, &args.socket)?;
     if let Some(node) = args.node {
         follow_node(&node, &to);
         starts_stopped::follow(node.clone(), starts_told);
