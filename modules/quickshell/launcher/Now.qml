@@ -2424,6 +2424,49 @@ Provider {
     // said yes to For You as the one place for what wants him, 2026-11-08),
     // and the tray counts as one (ForYouHolds.qml's reopen).
     readonly property var toReopen: source("agents")?.toReopen ?? null
+    // The sessions it holds, each by its id and the offer it came in
+    // (ForYouGone.js's reopenNamed), which it's kept out of For You by.
+    function reopenNames() {
+        const boot = Sessions.restoring.boot;
+        return Sessions.toReopen.map(one => ForYouGone.reopenNamed(one, boot));
+    }
+    // Whether he took it out of For You and it holds no session that
+    // wasn't there then. Read from the sessions themselves, so it holds
+    // while Agents hasn't made its row, as in a shell not yet opened.
+    readonly property bool reopenOut: ForYouGone.holdsOnly(givenGone, ForYouGone.reopenKey(),
+        reopenNames())
+    // Sessions to Reopen as For You lists it. Its own ending, Not Now,
+    // puts off the last boot's alone, and one another machine carried
+    // here, or pi's host gave back, is never put off with them, so with
+    // any of those the row stood at For You's top whatever d did, until
+    // each was reopened or forgotten (Joel, 2026-12-06: rows "that are
+    // not removable"). Holding one, d takes the row out of For You and
+    // its counts until a session comes that wasn't there. With the last
+    // boot's in it too, d is still Not Now and still puts those off, as
+    // it did before the row could leave, and has no way back, as Not Now
+    // never had: the daemon's put-off has none, so a u here would say
+    // the row was back while those sessions were offered nowhere. With
+    // none of the last boot's it's Clear It, which puts nothing off or
+    // forgotten, and u puts the row back. Agents lists what is left.
+    function reopenRow(row) {
+        return keptAlike(itemsKept, ForYouGone.reopenKey(), [row], () => Object.assign({}, row,
+            { operands: () => provider.reopenOperands(row) }));
+    }
+    function reopenOperands(row) {
+        const own = typeof row.verbs === "function" ? row.verbs() ?? [] : [];
+        if (Sessions.apart.length === 0)
+            return own;
+        const key = ForYouGone.reopenKey();
+        const taking = gone => ForYouGone.heldTaken(gone, key, provider.reopenNames());
+        if (!own.some(one => one?.act === "ending"))
+            return own.concat([clearIt(key, taking)]);
+        return own.map(one => one?.act !== "ending" ? one : Object.assign({}, one, {
+            run: () => {
+                provider.givenLeaves(taking(provider.givenGone));
+                one.run();
+            }
+        }));
+    }
     readonly property string first: toReopen !== null ? toReopen.name
         : sessions.length > 0
         ? `${sessions[0].title} ${Sessions.wanted(sessions[0].presence?.wants?.kind)}`
@@ -2709,10 +2752,10 @@ Provider {
             // blocks as many as there are, and he can do it now: after a
             // boot it's the first thing to do.
             kind: "do",
-            is: "agents:to-reopen",
+            is: ForYouGone.reopenItem(),
             thing: { kind: "todo", ready: true, blocks: Sessions.toReopen.length },
             cell: () => null,
-            make: () => provider.toReopen
+            make: () => provider.reopenRow(provider.toReopen)
         }]).concat((provider.source("agents") ? sessions : [])
         .map(session => ({
             // Gathered in Agents once two ask (ForYou.js).
@@ -2883,6 +2926,9 @@ Provider {
             held["on:waitingOnYou:kind:agent"] = cellsOf(bands.all)
                 .filter(group => group.cell !== null)
                 .reduce((all, group) => all.concat(names(group.items)), []);
+        // Sessions to Reopen holds its sessions, read only while it's out.
+        if (gone !== null && ForYouGone.reopenKey() in gone)
+            held[ForYouGone.reopenKey()] = reopenNames();
         return held;
     }
     // A row taken out is let go once it holds something that wasn't there
@@ -2911,13 +2957,16 @@ Provider {
     // it takes off its count (ForYouHolds.qml's out), so the tray, For
     // You's row and its rows say one number. What To Read holds is never
     // counted. The critical notices in a row of Lately's he took out are
-    // among them.
+    // among them, and so is Sessions to Reopen while Agents hasn't made
+    // its row: the tray counts the sessions themselves, and no band holds
+    // the row then to be the fewer for it.
     readonly property int takenOut: {
         const shown = forYouBands;
         const whole = bandsWhole(Math.max(liftedAt, Date.now()));
         const fewer = band => whole[band].length - shown[band].length;
         return (shown === whole ? 0 : fewer("all") + fewer("look") + fewer("try"))
-            + criticalNotices.length - criticalShown.length;
+            + criticalNotices.length - criticalShown.length
+            + (toReopen === null && reopenOut ? 1 : 0);
     }
     Binding {
         target: ForYouHolds
