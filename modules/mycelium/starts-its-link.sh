@@ -125,9 +125,18 @@ judge_build() {
 	fi
 }
 
+# Says a line for the journal. What a link names is whatever was laid
+# there, and the journal reads a line's opening for its level, so a
+# byte that ends a line or steers a terminal is said as a question
+# mark and no target writes a line of its own.
+say() {
+	local words=$*
+	echo "starts-its-link: ${words//[[:cntrl:]]/?}" >&2
+}
+
 # Says what couldn't be done, for the journal, and goes on.
 couldnt() {
-	echo "starts-its-link: couldn't $*; the node starts all the same" >&2
+	say "couldn't $*; the node starts all the same"
 }
 
 counted=1
@@ -135,7 +144,9 @@ counted=1
 # would have gone back to all the same.
 run_back=
 if [ -L "$links/mycelium.was" ]; then
-	if [ -e "$links/mycelium.started" ]; then
+	# A count is whatever stands there, a link that names nothing too:
+	# read as none, the start would be counted by writing through it.
+	if [ -L "$links/mycelium.started" ] || [ -e "$links/mycelium.started" ]; then
 		from=$(names "$link")
 		was=$(names "$links/mycelium.was")
 		# Said before the link moves, so a point-back cut short after it
@@ -194,11 +205,11 @@ if [ -L "$links/mycelium.was" ]; then
 			rm -f -- "$links/mycelium.was" "$links/mycelium.started" ||
 				couldnt "end the trial's files"
 			if [ -n "$from" ] && [ "$from" != "$was" ]; then
-				echo "starts-its-link: a build on trial started twice, so the link points back from $from" >&2
+				say "a build on trial started twice, so the link points back from $from"
 			elif [ -n "$from" ]; then
-				echo "starts-its-link: a point-back cut short is ended; the link already names $from" >&2
+				say "a point-back cut short is ended; the link already names $from"
 			else
-				echo "starts-its-link: a build on trial started twice with no link, so its trial ends" >&2
+				say "a build on trial started twice with no link, so its trial ends"
 			fi
 		fi
 	else
@@ -225,7 +236,7 @@ else
 		if [ -L "$file" ] || [ -e "$file" ]; then
 			named=$(names "$file")
 			if rm -f -- "$file"; then
-				echo "starts-its-link: a $what left with no trial${named:+, naming $named,} is taken away" >&2
+				say "a $what left with no trial${named:+, naming $named,} is taken away"
 			else
 				couldnt "take away a $what left with no trial, at $file"
 			fi
@@ -241,9 +252,9 @@ if [ -n "$run_back" ]; then
 elif [ "$built" = 1 ]; then
 	program=$ends
 elif [ -n "$named" ]; then
-	echo "starts-its-link: links/mycelium names $named, which is no build, so the node starts as its own" >&2
+	say "links/mycelium names $named, which is no build, so the node starts as its own"
 fi
-echo "starts-its-link: starts $program" >&2
+say "starts $program"
 
 if [ "$counted" = 1 ]; then
 	export MYCELIUM_START_COUNTED=1
