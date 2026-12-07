@@ -9,7 +9,8 @@
 //! one that went no further than here is held in held.rs, and what each
 //! look of the carrier journals and keeps in look.rs. What the machine's
 //! mycelium answers in each realm is in realms.rs, and how agents' starts
-//! are held while a stop stands in standing.rs.
+//! are held while a stop stands in standing.rs; what its systemctl says
+//! of a name it doesn't know is in systemd.rs.
 
 mod again;
 mod carry;
@@ -22,6 +23,7 @@ mod script;
 mod shell_written;
 mod since;
 mod standing;
+mod systemd;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -31,12 +33,14 @@ use std::sync::{Mutex, PoisonError};
 use pineapple::pause::{self, Plan, Runs, Tended, Took};
 use serde_json::Value;
 
-/// A unit on the fake machine: its name, its slice, and whether it's
-/// frozen.
+/// A unit on the fake machine: its name, its slice, whether it's frozen,
+/// and whether systemd says so, as it goes on doing of one the jobs
+/// sorter thawed by its cgroup.
 struct Unit {
     id: &'static str,
     slice: &'static str,
     frozen: bool,
+    says_frozen: bool,
 }
 
 /// A machine whose agents' timers, work and sessions are as given, which
@@ -60,6 +64,10 @@ struct Machine {
     batches: Vec<usize>,
     timers: Vec<String>,
     units: Vec<Unit>,
+    /// Timers systemd no longer knows, as ones a switch took away.
+    gone: Vec<&'static str>,
+    /// Units systemd can't freeze or thaw, though they run.
+    stuck: Vec<&'static str>,
     refusing: Option<&'static str>,
     unreached: Option<&'static str>,
     dropped: Option<&'static str>,
@@ -88,28 +96,6 @@ const DROPPED: &str = "mycelium: the node hung up before the run ended (exit sta
 impl Machine {
     fn unit(&mut self, id: &str) -> Option<&mut Unit> {
         self.units.iter_mut().find(|unit| unit.id == id)
-    }
-
-    /// Each unit as `systemctl show` says it, its keys in an order other
-    /// than the one asked, which nothing promises.
-    fn show(&self, names: &[&str]) -> String {
-        names
-            .iter()
-            .map(
-                |name| match self.units.iter().find(|unit| unit.id == *name) {
-                    Some(unit) => format!(
-                        "Slice={}\nId={}\nActiveState=active\nFreezerState={}\n",
-                        unit.slice,
-                        unit.id,
-                        if unit.frozen { "frozen" } else { "running" },
-                    ),
-                    None => {
-                        format!("Slice=\nId={name}\nActiveState=inactive\nFreezerState=running\n")
-                    }
-                },
-            )
-            .collect::<Vec<_>>()
-            .join("\n")
     }
 }
 
@@ -149,10 +135,17 @@ impl Runs for Machine {
             return Err(format!("pineapple: begun there\n{DROPPED}"));
         }
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        Ok(match words.as_slice() {
-            ["--user", "list-units", "--type=timer", "--state=active", ..] => self
+        let answer = match words.as_slice() {
+            [
+                "--user",
+                "list-units",
+                "--type=timer",
+                "--state=active",
+                rest @ ..,
+            ] => self
                 .timers
                 .iter()
+                .filter(|timer| systemd::asked_of(rest, timer))
                 .map(|timer| format!("{timer} loaded active waiting"))
                 .collect::<Vec<_>>()
                 .join("\n"),
@@ -168,26 +161,19 @@ impl Runs for Machine {
                 .map(|unit| format!("{} loaded active running", unit.id))
                 .collect::<Vec<_>>()
                 .join("\n"),
-            ["--user", "show", _, names @ ..] => self.show(names),
-            ["--user", "stop", names @ ..] => {
-                self.timers.retain(|timer| !names.contains(&timer.as_str()));
-                String::new()
-            }
-            ["--user", "start", names @ ..] => {
+            ["--user", "show", _, "--", names @ ..] => systemd::show(self, names),
+            ["--user", "stop", names @ ..] => systemd::stop(self, names)?,
+            ["--user", "start", "--", names @ ..] => {
                 self.timers
                     .extend(names.iter().map(|name| (*name).to_owned()));
                 String::new()
             }
-            ["--user", verb @ ("freeze" | "thaw"), names @ ..] => {
-                for name in names {
-                    if let Some(unit) = self.unit(name) {
-                        unit.frozen = *verb == "freeze";
-                    }
-                }
-                String::new()
+            ["--user", verb @ ("freeze" | "thaw"), "--", names @ ..] => {
+                systemd::settle(self, verb, names)?
             }
             words => realms::answers(self, words),
-        })
+        };
+        Ok(answer)
     }
 }
 
@@ -211,6 +197,7 @@ fn running(id: &'static str, slice: &'static str) -> Unit {
         id,
         slice,
         frozen: false,
+        says_frozen: false,
     }
 }
 
@@ -325,13 +312,13 @@ fn a_stop_says_everything_stops_and_pauses_only_agents_work() {
     );
     assert_eq!(
         asked_with(&here, "systemctl --user stop "),
-        vec!["systemctl --user stop cadence.timer cadence-day.timer".to_owned()],
+        vec!["systemctl --user stop -- cadence.timer cadence-day.timer".to_owned()],
         "only the agents' timers running are stopped: {:?}",
         here.asked
     );
     assert_eq!(
         asked_with(&here, "--user freeze"),
-        vec![format!("systemctl --user freeze {FROZEN}")],
+        vec![format!("systemctl --user freeze -- {FROZEN}")],
         "agents' work is frozen, never Joel's own, the cache, the merge checks or the \
          demo's: {:?}",
         here.asked
@@ -396,8 +383,8 @@ fn a_resume_undoes_exactly_what_its_stop_paused_and_only_once() {
     assert_eq!(
         here.asked[..3],
         [
-            format!("systemctl --user thaw {FROZEN}"),
-            "systemctl --user start cadence.timer cadence-day.timer".to_owned(),
+            format!("systemctl --user thaw -- {FROZEN}"),
+            "systemctl --user start -- cadence.timer cadence-day.timer".to_owned(),
             "mycelium starts resume".to_owned(),
         ],
         "what was paused is undone in reverse, and nothing more"
@@ -462,7 +449,7 @@ fn work_started_or_thawed_while_it_stands_is_frozen_and_thawed_with_the_rest() {
     assert_eq!(
         asked_with(&here, "--user freeze"),
         vec![format!(
-            "systemctl --user freeze {FROZEN} 1dzylj-probe.service"
+            "systemctl --user freeze -- {FROZEN} 1dzylj-probe.service"
         )],
         "all of it is frozen again, systemd's frozen or not: {:?}",
         here.asked
@@ -472,7 +459,7 @@ fn work_started_or_thawed_while_it_stands_is_frozen_and_thawed_with_the_rest() {
     tend(&state, 3, &mut here);
     assert_eq!(
         here.asked.first().map(String::as_str),
-        Some(format!("systemctl --user thaw {FROZEN} 1dzylj-probe.service").as_str()),
+        Some(format!("systemctl --user thaw -- {FROZEN} 1dzylj-probe.service").as_str()),
         "it's thawed with the rest, once the stop is resumed: {:?}",
         here.asked
     );
@@ -492,7 +479,7 @@ fn work_the_sorter_thaws_is_frozen_again_though_nothing_is_new() {
     assert!(tended.froze.is_empty(), "nothing new is added: {tended:?}");
     assert_eq!(
         asked_with(&here, "--user freeze"),
-        vec![format!("systemctl --user freeze {FROZEN}")],
+        vec![format!("systemctl --user freeze -- {FROZEN}")],
         "what the stop froze is frozen again with nothing new: {:?}",
         here.asked
     );
@@ -505,7 +492,7 @@ fn a_step_a_resume_cannot_take_is_tried_again_after_a_minute() {
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     resumed(&state, 2);
-    here.refusing = Some("start cadence");
+    here.refusing = Some("start -- cadence");
     let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
     assert_eq!(
         pause::said("resuming", &took, None),
@@ -526,10 +513,26 @@ fn a_step_a_resume_cannot_take_is_tried_again_after_a_minute() {
         "it isn't tried again within the minute: {:?}",
         here.asked
     );
+    // One the stop froze ends, and systemd can't thaw another.
+    let other = scratch("retry-thaw");
+    let mut there = machine();
+    pause::stop(&plan(), &other, "stop-all-1", "here", 1, &mut there).expect("stops");
+    resumed(&other, 2);
+    there.units.retain(|unit| unit.id != "timed.service");
+    there.stuck.push("work-1-2.scope");
+    let took = pause::settle(&plan(), &other, "here", 2, &mut there).expect("settles");
+    assert_eq!(
+        pause::said("resuming", &took, None),
+        "resuming every session on here and mac; here couldn't thaw work-1-2.scope, tried \
+         again each minute",
+        "work systemd can't thaw is told by name, and not what it thawed beside it or \
+         what ended, which is as good as thawed"
+    );
+    let _ = fs::remove_dir_all(&other);
     tend(&state, 2 + 60_000, &mut here);
     assert_eq!(
         here.asked,
-        vec!["systemctl --user start cadence.timer cadence-day.timer".to_owned()],
+        vec!["systemctl --user start -- cadence.timer cadence-day.timer".to_owned()],
         "only what was left is tried again"
     );
     assert!(
