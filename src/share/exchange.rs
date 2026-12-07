@@ -25419,6 +25419,62 @@ mod tests {
         assert!(notes.exists(), "and its scratch here is kept");
     }
 
+    // 7 December 2026: the case above failed in a Mac's run, its
+    // quest still shared after the merge. Read from that, and tried
+    // on no Mac: what a look kept of a README until its watch told
+    // of the record stayed the answer after this link's own taking
+    // of a README, where a watcher tells of a write a moment after
+    // it. Here the folder that holds every record is put aside and
+    // another made in its place, so a watch that goes by the folder
+    // it was given, as Linux's does, tells nothing, and three looks
+    // take in whatever it told before; one that goes by the path
+    // may tell, and the case then passes either way.
+    #[test]
+    fn a_readme_this_link_took_is_read_at_its_next_look_with_nothing_heard() {
+        let ended = |sessions: &[String], tail: &[u8]| {
+            let readme = readme_of(sessions).replacen("updated:", "status: concluded\nupdated:", 1);
+            [readme.as_bytes(), tail].concat()
+        };
+        let old = session_of("old", "skiff");
+        let live = readme_of(std::slice::from_ref(&old));
+        let (skiff, _tern, mut near, mut far) = lent("tern", &live, &journey_of(&[]));
+        // Once more, so skiff has heard what the worker shares.
+        talk(&mut near, &mut far);
+        let records = &skiff.places.quests;
+        fs::rename(records, records.with_file_name("records-before")).expect("put aside");
+        skiff.write("README.md", &live);
+        skiff.write("JOURNEY.md", &journey_of(&[]));
+        for _ in 0..3 {
+            near.look().expect("it looks");
+        }
+        assert!(skiff.places.ledgers().shares(QUEST), "live, it is shared");
+
+        // A program here writes one, and the worker's next is its text.
+        let readme = records.join(QUEST).join("README.md");
+        let here = ended(&[old.clone(), session_of("here", "skiff")], b"\xff\n");
+        fs::write(&readme, here).expect("written");
+        let text = ended(&[old, session_of("room", "tern")], "\u{fffd}\n".as_bytes());
+        let said = State {
+            hash: Some(content(&text).hash),
+            version: terns("", 1).version,
+        };
+        near.take_file(QUEST, README, &said, Some(&text), None)
+            .expect("the worker's README is heard");
+        let merged = skiff.read("README.md").expect("text now");
+        assert!(
+            merged.contains("id: room") && merged.contains("id: here"),
+            "the two are merged: {merged}"
+        );
+        // The worker says the quest ended there, as its README says.
+        let theirs = near.theirs.as_mut().expect("the worker said its shares");
+        theirs.ended.insert(QUEST.to_owned());
+        near.look().expect("it looks");
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest the merge ended is shared no longer at the link's next look"
+        );
+    }
+
     // 259FDF08's 6ab4b78f, from council 000031: nothing but an unshare
     // naming the worker took a mark in `given` away, so a quest that
     // ended, opened and shared again was its worker's to write again,
