@@ -1981,6 +1981,17 @@ mod tests {
         }
     }
 
+    // The table above holds no row of a cell the look didn't tell
+    // that claims nothing and was once seen fenced.
+    #[test]
+    fn a_cell_the_look_doesnt_tell_is_judged_by_what_was_seen_of_it() {
+        assert_eq!(
+            fenced(&json!({}), None, Some(Kind::Fence)),
+            Fence::Unshown(Kind::Fence),
+            "whichever of its claim and what was seen is the stricter"
+        );
+    }
+
     #[test]
     fn a_cell_the_look_doesnt_tell_senses_only_what_is_open_to_every_cell() {
         let both = [&format!("{TERN}/12")[..], &format!("{SKIFF}/3")];
@@ -2115,6 +2126,92 @@ mod tests {
         );
     }
 
+    // A sense its source can never answer waits on a look as any
+    // other the look alone shuts does. Refused at once, when it is
+    // refused would tell a cell the look left out what a source it
+    // isn't yet let into could answer, in the look's words where the
+    // source's own are said a moment on.
+    #[test]
+    fn a_sense_its_source_cant_answer_waits_on_a_look_as_any_other() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = table_in(folder.path());
+        let text = json!({
+            "open": [TERN],
+            "unfenced": [SKIFF, "threads/harbour"],
+            "sources": {"threads": {
+                "units": [[["harbour"], ["rooms"], "id"]],
+                "fields": {"latest": "stamp", "replies": "count"},
+            }},
+        });
+        fs::write(&file, text.to_string()).expect("written");
+        let (open, why) = Open::read(Some(&file), &declarers());
+        assert_eq!(why, None, "a table saying a source is taken");
+        let said = [
+            &format!("{SKIFF}/3")[..],
+            "threads/harbour/rooms/C0123ABCD on=latest",
+            "threads/harbour/rooms/C0123ABCD on=title",
+        ];
+        let session = cell("AAAAAA", "skiff", "idle", &said);
+        let judged = |fence| taken_by(sense::asked(&session.presence), "AAAAAA", &open, fence);
+        let ids = |refused: &[Refused]| -> Vec<String> {
+            refused.iter().map(|refused| refused.id.clone()).collect()
+        };
+
+        let all = || -> Vec<String> { (0..3).map(|at| format!("sense@{at}")).collect() };
+
+        let cell = judged(Fence::Unshown(Kind::None));
+        assert_eq!(
+            (ids(&cell.unshown), ids(&cell.refused)),
+            (all(), Vec::new()),
+            "each the look alone shuts waits, the one its source can't answer among them"
+        );
+        let cell = judged(Fence::Unshown(Kind::Fence));
+        assert_eq!(
+            (ids(&cell.unshown), ids(&cell.refused)),
+            (Vec::new(), all()),
+            "none the fence its cell claims or was seen in shuts does"
+        );
+        let cell = judged(Fence::Told(Kind::None));
+        assert_eq!(
+            (cell.taken.len(), ids(&cell.refused)),
+            (2, vec!["sense@2".to_owned()]),
+            "and once the look tells, only its source's word refuses one"
+        );
+        assert!(
+            !cell.refused[0].why.contains("fence"),
+            "which says nothing of a fence: {}",
+            cell.refused[0].why
+        );
+    }
+
+    // A cell over its own bound holds no other cell's line back, so
+    // neither does it a look's.
+    #[test]
+    fn a_cell_over_its_own_bound_holds_back_no_look_line() {
+        let said = [&format!("{SKIFF}/3")[..]];
+        let sessions = [cell("AAAAAA", "skiff", "idle", &said)];
+        let seen = BTreeMap::from([("aaaaaa".to_owned(), Kind::None)]);
+        let pace = Pace {
+            most: 2,
+            ..Pace::default()
+        };
+        let sensing = Sensing::paced(None, pace);
+        let three: Vec<String> = (1..=3).map(|change| format!("{TERN}/{change}")).collect();
+        let mut cells = gathered(&sessions, "skiff", &open(), &BTreeMap::new(), &seen);
+        cells.extend(one("cell00", &three));
+        let lines = sensing.keep(cells, 1);
+        assert_eq!(
+            lines.len(),
+            2,
+            "the line of a cell's own bound, then the look's: {lines:?}"
+        );
+        assert_eq!(
+            lines[1],
+            look_untold("AAAAAA"),
+            "which no cell waiting on its own bound holds back"
+        );
+    }
+
     #[test]
     fn a_sense_said_anew_under_its_id_is_said_lowered_and_taken() {
         let sensing = Sensing::at(None);
@@ -2185,6 +2282,16 @@ mod tests {
         format!(
             "mycelium: the senses of this machine's cells have said all they may in a \
              minute, so {what} wait until there is room"
+        )
+    }
+
+    /// The line said of a look that didn't tell the fence of
+    /// `address`, one of whose senses waits on it.
+    fn look_untold(address: &str) -> String {
+        format!(
+            "mycelium: the look at this machine's processes didn't tell the fence of \
+             {address}, with 1 sense waiting on it, refused if it isn't told within half a \
+             minute"
         )
     }
 
