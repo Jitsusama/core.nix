@@ -11560,10 +11560,16 @@ whether it is handed, so it leaves what was handed standing until it
 lapses, and a bad edit on the lender never stops every borrower at
 once; a key that can't be had does the same. So an edit meant to
 stop a hand that leaves the file unread, or the machine named
-twice, stops it only at that lapse, up to 25 minutes on: the
-lender's log says `MACHINE is handed nothing new, and what it holds
-stands until it lapses: WHY`, and `mycelium lend cut` takes it back
-at the next look whatever the file says. A take-back says why in the
+twice, stops it only at that lapse: 25 minutes past the last hand
+while a link reaches the machine, and up to a day where none does
+(below). The lender's log says `MACHINE is handed nothing new, and
+what it holds stands until it lapses: WHY` where that link's last
+word handed a budget, and `MACHINE is handed nothing, and nothing it
+may hold is taken back: WHY` after a take-back or before the link
+said anything, since the machine may then hold none, or what
+another link handed it. `mycelium lend cut` takes it back at the
+next look whatever the file says, where a link reaches the machine.
+A take-back says why in the
 lender's log too, once for each reason, as `MACHINE is handed no
 lend: WHY`: that the
 machine is cut off, that no lend names it, or that its lend names no
@@ -11793,10 +11799,15 @@ an older one refuses the machines two entries start, or the whole
 file for the `name` it doesn't know, and a lender pointed back to
 one does so again. Refusing the whole file, it answers every lend
 503 at once and feeds nothing from its next look, while a budget
-already handed stands until it lapses, up to 25 minutes on, and
+already handed stands until it lapses, 25 minutes past its last
+hand with a link and up to a day with none, and
 its log says only `it isn't a lend at line 0, column 0`. So the
 file without a `name` is put back before a lender is pointed back,
-never after. An entry turned from a `prefix` into a `name` takes
+never after. A `prefix` or a `name` said as null is neither said
+nor left out, so it refuses the whole file the same way, where a
+build before this rule read it as left out: a file that says one is
+mended before its lender takes a build that knows the rule. An
+entry turned from a `prefix` into a `name` takes
 the hand back, at the next look, from each machine with a longer
 name that held it; each such machine was handed the budget's key,
 so that key is changed where one of them isn't trusted with it.
@@ -11837,8 +11848,11 @@ only the headers the shim hands on and `key`'s command's output in
 `auth_header`, where a key is named: the borrower's own credentials
 never leave it, and the key never crosses to it. A lend file that
 can't be read, which says why only in the lender's log, and there
-only what kind of fault and at which line and column, never the
-words found, or an
+only what kind of fault, with the line and column where reading the
+text stops at that same fault, or which entry of its `vms` it is and
+what that entry says wrong, never the words found (a file with a
+key said twice before its fault, or that can't be opened, says no
+place), or an
 upstream not answering is 503. The node reads the file once as it
 starts too, so a lend not taken is in the log before any lend is
 asked, and its `health` names a source `lend`, read afresh at each

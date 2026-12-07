@@ -11,25 +11,22 @@ impl Lender {
     /// source: `refused` with why while its file isn't taken, a machine
     /// it lends to names a budget it doesn't keep, more than one of its
     /// lends names one machine whole or says one prefix, its cuts can't
-    /// be read or every machine is cut off, and `answering` otherwise. Read
+    /// be read or every machine is cut off, and `answering` otherwise.
+    /// What stops every machine is said before what stops some, so
+    /// whoever mends it mends the wider fault first. Read
     /// afresh at each ask and said nowhere else, since health is asked
     /// often and the log already has each lend's why.
     #[must_use]
     pub fn health(&self) -> serde_json::Value {
-        let why = match (
-            self.read()
-                .map(|written| unkept(&written).or_else(|| written.doubled())),
-            cuts(&self.folder),
-        ) {
+        let why = match (self.read(), cuts(&self.folder)) {
             (Err(why), _) => Some(format!("its file isn't taken: {why}")),
-            (Ok(Some(why)), _) => Some(why),
-            (Ok(None), Err(error)) => Some(format!(
+            (Ok(_), Err(error)) => Some(format!(
                 "its cuts can't be read, so it lends nothing: {error}"
             )),
-            (Ok(None), Ok(cut)) if cut.iter().any(|cut| cut == EVERY) => {
+            (Ok(_), Ok(cut)) if cut.iter().any(|cut| cut == EVERY) => {
                 Some("every machine is cut off from it".to_owned())
             }
-            (Ok(None), Ok(_)) => None,
+            (Ok(written), Ok(_)) => unkept(&written).or_else(|| written.doubled()),
         };
         // The node asks health only of a lender reading its file; one
         // handed its lend reads none, and names what it holds instead.
@@ -222,7 +219,7 @@ mod tests {
             ])),
             (
                 json!("refused"),
-                json!("2 lends here name agents-b1 whole, so it is lent by none")
+                json!("2 lends here name \"agents-b1\" whole, so it is lent by none")
             ),
             "a machine named whole twice is refused every ask, so it is said unasked"
         );
@@ -251,6 +248,43 @@ mod tests {
             ])),
             (json!("answering"), serde_json::Value::Null),
             "a name and a prefix spelt alike are two things said, each once"
+        );
+    }
+
+    // A lend said twice was said before cuts that stop every machine,
+    // so whoever was paged mended the file while every borrower
+    // stayed refused.
+    #[test]
+    fn cuts_that_stop_every_machine_are_said_before_a_lend_said_twice() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let mut lend = taken();
+        let entry = lend["vms"][0].clone();
+        lend["vms"] = json!([entry.clone(), entry]);
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let cuts = folder.path().join("state");
+        fs::create_dir(&cuts).expect("the cuts' folder");
+        let lender = Lender::new(
+            file,
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            cuts.clone(),
+            Some(folder.path().to_owned()),
+        );
+        let why = || {
+            let health = lender.health();
+            assert_eq!(health["state"], "refused");
+            health["why"].as_str().expect("why").to_owned()
+        };
+        assert!(
+            why().starts_with("2 lends here say the prefix "),
+            "with no machine cut, what is said twice is said"
+        );
+        cut(&cuts, &Cut::All).expect("all are cut");
+        assert_eq!(why(), "every machine is cut off from it");
+        fs::write(cuts.join("cuts.json"), "\"sk-pasted-key\"").expect("the cuts are broken");
+        assert!(
+            why().starts_with("its cuts can't be read, so it lends nothing: "),
+            "cuts that can't be read stop every machine, so they are said first"
         );
     }
 
