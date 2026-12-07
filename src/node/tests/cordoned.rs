@@ -157,6 +157,12 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     let cordon = dir.path().join("cordon.json");
     let shared = given_a_cordon(dir.path(), &cordon);
     idle_and_loaded(&shared, "harbour", "tern");
+    // Council 000120: both linked in this run, or the answer says each
+    // out of reach and the reading weighs neither.
+    let linked = jiff::Timestamp::now().as_millisecond();
+    for name in ["harbour", "tern"] {
+        shared.store.mark_linked(name, linked).expect("marked");
+    }
     // Council 000119: as the node answers `machines`, which is what
     // `mycelium balance` asks, and not as it weighs them itself: the
     // answer is those marked as heard and as a carry reads them.
@@ -177,8 +183,16 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     let kept_off = "cordoned: new work is kept off harbour while another machine fits as \
                     well, since the cordon file names it\n";
     assert!(
-        after.contains(kept_off) && after.matches("cordoned").count() == 1,
+        after.contains(kept_off) && after.matches("\ncordoned: ").count() == 1,
         "with the file naming harbour it says so, of harbour alone:\n{after}"
+    );
+    // Both are weighed, the idle one cordoned, which is the realm a
+    // packer makes: the lean to it is said as the cordon keeps it.
+    let lean = "which would lean new work to harbour, but it is cordoned, so new work goes \
+                there only where no other machine fits as well\n";
+    assert!(
+        !after.contains("out of reach") && after.contains(lean),
+        "heard and weighed, the imbalance says no plain lean to harbour:\n{after}"
     );
 }
 

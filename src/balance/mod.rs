@@ -744,7 +744,6 @@ mod tests {
         let mut own = machine("tern", 16, 64, 40, 4.6, 20);
         own.declared.get_or_insert_with(Default::default).taints = vec![
             taint("fleets", Effect::Never, "no fleets here"),
-            taint(placement::CORDONED, Effect::Never, "never by the key"),
             taint(
                 placement::CORDONED,
                 Effect::PreferNot,
@@ -779,10 +778,51 @@ mod tests {
         let most = "\u{e9}".repeat(120);
         assert_eq!(
             kept("\u{e9}".repeat(121)),
-            Some(most.clone()),
-            "one past is cut"
+            Some(format!("{most}\u{2026}")),
+            "one past is cut, and says so"
         );
         assert_eq!(kept(most.clone()), Some(most), "one at the bound is whole");
+        // Council 000120: cleaned before it is counted, so what draws
+        // nothing spends none of the bound, and a cut ends in no space.
+        let unseen = format!("{}its person is at it", "\u{fdd0}".repeat(200));
+        assert_eq!(kept(unseen), Some("its person is at it".to_owned()));
+        let long = format!("{} {}", "a".repeat(119), "b".repeat(10));
+        assert_eq!(
+            kept(long),
+            Some(format!("{}\u{2026}", "a".repeat(119))),
+            "a cut that falls after a space ends before it"
+        );
+        // One already kept comes back as it is, so a row is cut once.
+        let once = kept("x".repeat(500)).expect("a why");
+        assert_eq!(kept(once.clone()), Some(once));
+    }
+
+    // Council 000120: a machine that refuses by the cordon's key takes
+    // no new work at all, whatever else it says by the key, so saying
+    // it merely kept off while another fits would understate it.
+    #[test]
+    fn a_machine_that_refuses_by_the_cordons_key_isnt_said_as_kept_off() {
+        use crate::declared::{Effect, Taint};
+        let taint = |effect: Effect, why: &str| Taint {
+            key: placement::CORDONED.to_owned(),
+            effect,
+            why: why.to_owned(),
+        };
+        for taints in [
+            vec![
+                taint(Effect::PreferNot, "its person is at it"),
+                taint(Effect::Never, "never by the key"),
+            ],
+            vec![
+                taint(Effect::Never, "never by the key"),
+                taint(Effect::PreferNot, "its person is at it"),
+            ],
+        ] {
+            let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+            own.declared.get_or_insert_with(Default::default).taints = taints;
+            let reading = read(&[own], &[], now());
+            assert_eq!(of(&reading, "tern").cordoned, None);
+        }
     }
 
     #[test]
