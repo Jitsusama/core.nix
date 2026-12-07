@@ -9067,10 +9067,13 @@ impl<S: Store> End<S> {
         // A stub that stood through its session's link being down ends
         // once its time is spent, which no change in presence says. Nor
         // does any say that a machine said linked still has stayed out
-        // its time, or that its link dropped with no session left.
+        // its time, or that its link dropped with no session left, or
+        // that one held here as linked by the other end is held so no
+        // longer.
         let stands = |machine: &str| link_stands(&self.store, machine);
         if self.linked.leaves_due(stands, ENDS_AFTER)
             || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
+            || self.linked.spared.due(tokio::time::Instant::now())
         {
             self.send_presence(writing).await?;
         }
@@ -11685,11 +11688,14 @@ impl<S: Store> End<S> {
         if self.unstubbed.is_none() {
             return HashSet::new();
         }
+        let at = tokio::time::Instant::now();
+        let held = self.linked.spared.held(at);
         let there = stubs::There {
             name: &self.other,
             worker: self.worker,
             bare: self.worker || !self.homed.reads_all(self.said.facts),
             links: &self.linked.there,
+            held: &held,
         };
         let told = stubs::told_of(
             reading,
@@ -11703,6 +11709,7 @@ impl<S: Store> End<S> {
             now(),
         );
         self.stubs_lapse = told.lapses;
+        self.linked.spared.keep(told.linked, at);
         if told.lapsed > 0 {
             said!(
                 "{} is told {} sessions ended that live on machines out of reach \
@@ -19990,12 +19997,16 @@ mod tests {
     async fn a_home_end_tells_a_room_no_stub_of_a_machine_the_room_links_itself() {
         // Proves a home node's link to a room ends the stub it told of
         // a session whose machine the room says it links itself, and
-        // tells it again once the room says it links that machine no
-        // longer: two rooms that link each other heard of each other's
-        // sessions twice, from the room and from home. A machine with
+        // tells it again once the room has said for as long as the
+        // hold that it links that machine no longer
+        // ([`stubs::Spared`]): two rooms that link each other heard of
+        // each other's sessions twice, from the room and from home. A
+        // machine with
         // more sessions than one worker tells another whole keeps its
         // stubs, since the room may be told fewer of them over its own
-        // link than home tells it, and other ones.
+        // link than home tells it, and other ones. The clock stands
+        // still from here, so the hold is let by and not waited out.
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         skiff.mark_worker("wren", true);
@@ -20038,6 +20049,7 @@ mod tests {
         says(&mut far_writing, &[linking(&["tern", "wren"])]).await;
         heard.extend(heard_until(&mut lines, ended).await);
         says(&mut far_writing, &[linking(&["wren"])]).await;
+        time_passes(stubs::SPARED_FOR).await;
         heard.extend(heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await);
 
         let of_wren = |frame: &&Frame| matches!(frame, Frame::Ended { session } if session.starts_with("wren"));
@@ -20051,9 +20063,12 @@ mod tests {
     // A word that isn't written still says which machines the room
     // links, and the stubs told on its link are chosen of those: a
     // room that says it links a machine no longer is told that
-    // machine's sessions again, though its record waits for the keep.
+    // machine's sessions again, once the hold on them is spent
+    // ([`stubs::Spared`]), though its record waits for the keep.
     #[tokio::test]
     async fn a_word_that_is_not_written_still_moves_the_stubs_its_link_is_told() {
+        // The clock stands still, so the hold is let by, not waited out.
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         skiff.mark_worker("tern", true);
@@ -20089,6 +20104,7 @@ mod tests {
         heard_until(&mut lines, ended).await;
         let mut changes = skiff.changes().expect("a memory store tells its changes");
         says(&mut far_writing, &[linking(&[])]).await;
+        time_passes(stubs::SPARED_FOR).await;
         heard_until(&mut lines, |frame| presence_of(frame, "tern01")).await;
         let mut written = 0;
         while let Ok(change) = changes.changes.try_recv() {
