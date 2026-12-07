@@ -1482,6 +1482,24 @@ mod tests {
         );
     }
 
+    // VTE40Q, 7 December 2026: a sentence counts those that say as
+    // the machines counted less the silent, where a watch holds a
+    // verdict of those weighed by name less the silent. The two are
+    // one count: each machine counted is weighed by name, a silent
+    // one among them and one that refuses apart.
+    #[test]
+    fn the_machines_counted_are_those_weighed_by_name() {
+        let said = pack(&[
+            machine("osprey", 0, 0.0, 40, 3),
+            machine("skiff", 0, 0.0, 40, 1),
+            silent(machine("kestrel", 0, 0.0, 40, 0)),
+            refusing(machine("tern", 0, 0.0, 40, 0)),
+        ]);
+        let weighed = said["weighed"].as_array().expect("those weighed");
+        assert_eq!(said["machines"], json!(weighed.len()), "{said}");
+        assert_eq!(said["machines"], 3, "the one that refuses is apart: {said}");
+    }
+
     #[test]
     fn the_emptiest_holds_the_fewest_sessions_then_has_the_fewest_cores_taken() {
         let emptiest = |machines: &[Machine]| pack(machines)["emptiest"]["machine"].clone();
