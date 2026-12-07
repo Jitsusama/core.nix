@@ -306,6 +306,13 @@ impl Rousing {
     pub(in crate::node) fn looks(&self) -> bool {
         self.looks.asked().running
     }
+
+    /// Holds the word of the judgement that last ended, as one
+    /// that is saying it does, until what this answers is dropped.
+    #[cfg(test)]
+    pub(in crate::node) fn hold_judged(&self) -> MutexGuard<'_, Option<(Instant, bool)>> {
+        held(&self.judged)
+    }
 }
 
 fn now_ms() -> i64 {
