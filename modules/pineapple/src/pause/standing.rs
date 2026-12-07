@@ -76,8 +76,8 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
             (listed, new)
         }
         Err(why) => {
-            let unasked = "what the stop froze isn't frozen again";
-            let (again, told) = unlisted(WORK_LISTED, "work", &froze, &why, unasked);
+            let unasked = (!why.answered()).then_some("what the stop froze isn't frozen again");
+            let (again, told) = unlisted(WORK_LISTED, "work", &froze, why.why(), unasked);
             unheld.push(told);
             (again, Vec::new())
         }
@@ -85,7 +85,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
     let (mut timers, running) = match units::active_timers(plan, runs) {
         Ok(timers) => (timers.clone(), timers),
         Err(why) => {
-            let unasked = "those the stop stopped aren't stopped again";
+            let unasked = unanswered(&why).then_some("those the stop stopped aren't stopped again");
             let (again, told) = unlisted(TIMERS_LISTED, "timers", &stopped, &why, unasked);
             unheld.push(told);
             (again, Vec::new())
@@ -155,28 +155,45 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
 /// that systemd couldn't list and `why`, and how that is told as being
 /// of `what`: those the record `named`, any started since running on;
 /// or none of them, told as `unasked`, where it gave the list no answer.
+/// Where the record names none, as that of a stop that couldn't list
+/// them either, nothing of theirs is held at all, and that is told in
+/// place of either: whatever there is of them runs on.
 fn unlisted(
     what: &str,
     things: &str,
     named: &[String],
     why: &str,
-    unasked: &str,
+    unasked: Option<&str>,
 ) -> (Vec<String>, Unheld) {
-    let (again, left) = if unanswered(why) {
-        let left = format!(", and {unasked} while systemd doesn't answer");
-        (Vec::new(), left)
-    } else {
-        (named.to_vec(), String::new())
+    let work = things == "work";
+    let (again, so) = match unasked {
+        _ if named.is_empty() => {
+            let (run, held) = if work {
+                ("runs", "freeze")
+            } else {
+                ("run", "stop")
+            };
+            let so = format!(
+                "so agents' {things}, if any, {run} on, the stop's record naming none to \
+                 {held} again"
+            );
+            (Vec::new(), so)
+        }
+        Some(unasked) => {
+            let so = format!(
+                "so any started since the stop runs on, and {unasked} while systemd \
+                 doesn't answer"
+            );
+            (Vec::new(), so)
+        }
+        None => (
+            named.to_vec(),
+            "so any started since the stop runs on".to_owned(),
+        ),
     };
     let told = couldnt(&format!("list agents' {things}"), why);
-    let are = if things == "work" {
-        "it is"
-    } else {
-        "they are"
-    };
-    let why = format!(
-        "{told}, so any started since the stop runs on{left}; {are} listed again at each look"
-    );
+    let are = if work { "it is" } else { "they are" };
+    let why = format!("{told}, {so}; {are} listed again at each look");
     let what = what.to_owned();
     (again, Unheld { what, why })
 }
