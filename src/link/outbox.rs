@@ -483,9 +483,10 @@ impl Outbox {
     ///
     /// An ask of the pace still out as its file went is looked at only
     /// as this is begun again, never while one call of it waits. The
-    /// link's loop begins it anew each turn and turns each second for
-    /// its look, so such bytes are counted about a second past their
-    /// time while the loop turns. A turn held in a write the other end
+    /// link's loop begins it anew each turn and turns for its look a
+    /// second after the last one ended, so such bytes are counted
+    /// about a second past their time, and a look's length more,
+    /// while the loop turns. A turn held in a write the other end
     /// isn't taking, as one may be for three minutes, counts them as
     /// it ends, or the link's end does ([`Drop`]).
     ///

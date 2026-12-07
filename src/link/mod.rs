@@ -1970,15 +1970,15 @@ struct Waiting {
 /// heard ahead then waits out one share for each sixteen of its
 /// kind, where it waited out none.
 ///
-/// But an ask or an answer ([`awaited`]) waits out none: someone
+/// But an ask or an answer ([`awaited`]) waits out fewer: someone
 /// waits for it with a time to give up at, and it keeps its place
 /// among what is heard ahead, so behind a hundred sessions' words it
 /// would wait out a share for each sixteen of them. A share whose
 /// turn came waits while one such is where hearing ahead reaches it
-/// ([`awaited_ahead`]), and is heard as soon as that one was. An end
-/// that says them without end is waited out no further than
-/// [`FRAMES_LOOKED_THROUGH`] past the sixteen: all that could be in
-/// view as the turn came.
+/// ([`awaited_ahead`]), and is heard as soon as that one was, or
+/// once [`HELD_AHEAD_MOST`] were heard ahead of it in all: asks come
+/// as often as sessions steer each other, so on a busy link one is
+/// in view more often than not.
 async fn pull(
     waiting: &mut Waiting,
     frames: &mut mpsc::UnboundedReceiver<io::Result<Frame>>,
@@ -1998,9 +1998,7 @@ async fn pull(
     let passed = |frame: &io::Result<Frame>| frame.as_ref().is_ok_and(kind);
     let waits = queued.front().is_some_and(passed);
     let due = waits && waiting.ahead >= HEARD_AHEAD_MOST;
-    let held = due
-        && waiting.ahead < HEARD_AHEAD_MOST + FRAMES_LOOKED_THROUGH
-        && awaited_ahead(queued, kind);
+    let held = due && waiting.ahead < HELD_AHEAD_MOST && awaited_ahead(queued, kind);
     if due && !held {
         waiting.ahead = 0;
         return if unheard {
@@ -2021,31 +2019,60 @@ async fn pull(
 }
 
 /// Whether an ask or an answer ([`awaited`]) waits among `queued`
-/// where hearing ahead reaches it: behind nothing but what is
-/// `passed` and what is heard ahead ([`heard_ahead`]). One said after
-/// what keeps its place, or after a line that couldn't be read, is
-/// reached only once the shares before that are heard.
+/// where hearing ahead reaches it, as [`taken_ahead`] takes them:
+/// behind nothing but what is `passed` and what is heard ahead
+/// ([`heard_ahead`]), or past a run kept behind a share, where it
+/// passes that run. One said after anything else that keeps its
+/// place, or after a line that couldn't be read, is reached only
+/// once the shares before that are heard.
 fn awaited_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> bool) -> bool {
-    let mut reached = queued
-        .iter()
-        .map_while(|frame| frame.as_ref().ok())
-        .filter(|frame| !passed(frame))
-        .take_while(|frame| heard_ahead(frame));
-    reached.any(awaited)
+    let read = || queued.iter().map_while(|frame| frame.as_ref().ok());
+    let kept = read().position(|frame| !passed(frame) && !heard_ahead(frame));
+    let before = kept.unwrap_or(queued.len());
+    if read().take(before).any(awaited) {
+        return true;
+    }
+    let behind_a_share = read().take(before).any(shares);
+    let a_run = read()
+        .nth(before)
+        .is_some_and(|frame| matches!(frame, Frame::Run { .. }));
+    behind_a_share
+        && a_run
+        && read()
+            .skip(before + 1)
+            .filter(|frame| !passed(frame) && !stands_with_a_run(frame))
+            .take_while(|frame| passes_a_run(frame))
+            .any(awaited)
 }
 
-/// Whether `frame` is an ask or the answer to one, or what stops a
-/// run or a lend asked: someone waits for what comes of it, most with
-/// a time to give up at, and there are only as many as were asked.
-/// The rest an end says by itself, of its sessions and their words
-/// and of what it holds, as often as those move. Every frame is
-/// named, so one added later is weighed here.
-const fn awaited(frame: &Frame) -> bool {
+/// How many frames may be heard ahead of a share or facts whose
+/// turn came and is held for an ask or an answer in view
+/// ([`pull`]), the sixteen among them. Held for all that could be in
+/// view ([`FRAMES_LOOKED_THROUGH`]), a share went once in a thousand
+/// frames on a link where an ask was said in each thousand, which
+/// sessions that steer each other do. At this an answer said behind
+/// a thousand frames of presence waits out seven shares, where it
+/// waited out sixty-two before any hold, and a share is heard once
+/// in 128 frames at the least. The number is a guess between those two: nothing has
+/// counted either on a loaded link yet.
+const HELD_AHEAD_MOST: usize = 128;
+
+/// Whether `frame` is an ask, the head or the end of the answer to
+/// one, or what stops a run or a lend asked: someone waits for what
+/// comes of it, most with a time to give up at, and there are only
+/// as many as were asked. A piece of what a run writes or of a lent
+/// answer's body is none, nor is the word that one more may be sent
+/// (`Taken`): they come as many as a command prints or a model
+/// says, so on a link a lent model call streams over one is in view
+/// nearly always, and nobody gives up on a piece. The rest an end
+/// says by itself, of its sessions and their words and of what it
+/// holds, as often as those move. Every frame is named, so one added
+/// later is weighed here.
+fn awaited(frame: &Frame) -> bool {
     match frame {
-        Frame::Ran { .. }
-        | Frame::Taken { .. }
-        | Frame::Lent { .. }
-        | Frame::Started { .. }
+        Frame::Ran { ran, .. } => ran.ends(),
+        Frame::Lent { lent, .. } => !matches!(lent, Lent::Body(_)),
+        Frame::Started { .. }
         | Frame::Steer { .. }
         | Frame::Update { .. }
         | Frame::Stood { .. }
@@ -2059,7 +2086,8 @@ const fn awaited(frame: &Frame) -> bool {
         | Frame::Start { .. }
         | Frame::Carry { .. }
         | Frame::Run { .. } => true,
-        Frame::Message { .. }
+        Frame::Taken { .. }
+        | Frame::Message { .. }
         | Frame::Presence { .. }
         | Frame::Patch { .. }
         | Frame::Ended { .. }
@@ -13481,39 +13509,20 @@ mod tests {
     async fn a_share_whose_turn_came_waits_for_an_answer_in_view() {
         let (sender, mut frames) = mpsc::unbounded_channel();
         let said = [wanting("one")].into_iter().chain((0..20).map(ended_at));
-        let said = said.chain([Frame::Taken { ask: 7 }]);
+        let said = said.chain([Frame::Stood { ask: 7 }]);
         for frame in said.chain((20..40).map(ended_at)) {
             sender.send(Ok(frame)).expect("sent");
         }
         let (turns, heard) = turns_of_the_passed(&mut frames, 42, false).await;
         assert_eq!(
             heard[20],
-            Frame::Taken { ask: 7 },
+            Frame::Stood { ask: 7 },
             "the answer keeps its place among what is heard ahead: {heard:?}"
         );
         assert_eq!(
             turns,
             [21],
             "the share is heard as soon as the answer was: {heard:?}"
-        );
-    }
-
-    // An end may say asks and answers without end, and a share waits
-    // that out no more than it does a stream of presence: only for as
-    // many as are looked through at once, past its sixteen.
-    #[tokio::test]
-    async fn a_share_waits_out_no_more_answers_than_are_looked_through_at_once() {
-        let (sender, mut frames) = mpsc::unbounded_channel();
-        let most = HEARD_AHEAD_MOST + FRAMES_LOOKED_THROUGH;
-        let answers = (0_u64..).map(|ask| Frame::Taken { ask });
-        for frame in [wanting("one")].into_iter().chain(answers.take(most + 8)) {
-            sender.send(Ok(frame)).expect("sent");
-        }
-        let (turns, _) = turns_of_the_passed(&mut frames, most + 9, false).await;
-        assert_eq!(
-            turns,
-            [most],
-            "the share waits for the answers in view when its turn came, and no more"
         );
     }
 
@@ -13555,7 +13564,7 @@ mod tests {
     async fn an_answer_behind_what_keeps_its_place_holds_no_share_back() {
         let (sender, mut frames) = mpsc::unbounded_channel();
         let said = [wanting("one")].into_iter().chain((0..20).map(ended_at));
-        for frame in said.chain([Frame::HandedOver, Frame::Taken { ask: 7 }]) {
+        for frame in said.chain([Frame::HandedOver, Frame::Stood { ask: 7 }]) {
             sender.send(Ok(frame)).expect("sent");
         }
         let (turns, heard) = turns_of_the_passed(&mut frames, 21, false).await;
