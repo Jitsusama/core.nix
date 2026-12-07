@@ -4297,6 +4297,9 @@ struct Shared<S> {
     /// the worker's, so none of them reaches its own socket, which only
     /// its own account opens ([`Worker::keeps_starts_apart`]).
     starts_apart: bool,
+    /// What it keeps toward waking its parked seats for lines that
+    /// land ([`worker::rouse`]).
+    rousing: Arc<worker::rouse::Rousing>,
     /// The links this node asks other machines' starts through.
     asks: Asks,
     inner: Arc<Mutex<Inner>>,
@@ -4636,6 +4639,7 @@ impl<S: Clone> Clone for Shared<S> {
             queue_record: self.queue_record.clone(),
             found_queue: self.found_queue.clone(),
             starts_apart: self.starts_apart,
+            rousing: Arc::clone(&self.rousing),
             asks: self.asks.clone(),
             inner: self.inner.clone(),
             said: self.said.clone(),
@@ -6592,6 +6596,7 @@ impl<S: Store> Shared<S> {
                 said: Mutex::default(),
             }),
             starts_apart,
+            rousing: Arc::default(),
             asks: Asks::default(),
             said,
             flows: Arc::new(flows),
