@@ -23,8 +23,9 @@ Programs run beside the repository rather than built into the command:
   list, that holds for any reader whose names agree with its count, so
   it only checks that the lines it names beyond main's cover the rise.
   What that reader counts is bounded by the reading a change that loosens
-  the rule waits for before it merges: of its `nix/counts.sh`, of `counts-name-their-lines` and
-  `counts-only-fall` in its `nix/checks.nix`, and of whatever its
+  the rule waits for before it merges: of its `nix/counts.sh`, of
+  `counts-name-their-lines` and `counts-only-fall` in its
+  `nix/checks.nix`, and of whatever its
   `flake.nix` and `flake.lock` make of them. To judge a rise, the gate
   builds that check from the head's flake with the nix on the machine it
   runs on, sandboxed as that machine's settings sandbox a build, within
