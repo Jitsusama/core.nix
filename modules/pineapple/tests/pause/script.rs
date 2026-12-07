@@ -11,8 +11,8 @@ use pineapple::pause;
 
 use super::realms::{MIDDLE_OPEN, READ, Read};
 use super::shell::{
-    SHELL, answering, listing, script_against, script_answered, script_bare, script_ends,
-    script_in, script_run, starts_stand,
+    SHELL, answering, listing, script_against, script_answered, script_bare, script_bare_with,
+    script_ends, script_in, script_run, starts_stand,
 };
 use super::{FORKS, json, scratch};
 
@@ -22,13 +22,17 @@ use super::{FORKS, json, scratch};
 const SHELLS: &str = "PINEAPPLE_SCRIPT_SHELLS";
 
 /// Runs the script's cases again with `shell` named as theirs, answering
-/// whether they passed and what the run printed.
-fn cases_under(shell: &Path) -> (bool, String) {
+/// whether they passed and what the run printed. Their scratch folders
+/// go in one of this run's own, named `kept`, and go with it, since a
+/// case that fails leaves its own behind.
+fn cases_under(shell: &Path, kept: &str) -> (bool, String) {
+    let theirs = scratch(kept);
     let cases = {
         let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
         Command::new(std::env::current_exe().expect("these cases' own program"))
             .arg("script::")
             .env(SHELL, shell)
+            .env("TMPDIR", &theirs)
             .env_remove(SHELLS)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -36,6 +40,7 @@ fn cases_under(shell: &Path) -> (bool, String) {
             .expect("the cases start")
     };
     let ran = cases.wait_with_output().expect("the cases end");
+    let _ = fs::remove_dir_all(&theirs);
     (
         ran.status.success(),
         String::from_utf8_lossy(&ran.stdout).into_owned(),
@@ -49,7 +54,7 @@ fn the_cases_pass_under_each_other_shell_named() {
     if std::env::var_os(SHELL).is_some() {
         return;
     }
-    let (_, said) = cases_under(Path::new("/no/such/shell"));
+    let (_, said) = cases_under(Path::new("/no/such/shell"), "script-under-none");
     for case in [
         "the_script_says_it_began_before_anything_else",
         "a_stop_with_no_mycelium_there_leaves_its_resume_nothing_to_fail_on",
@@ -60,9 +65,19 @@ fn the_cases_pass_under_each_other_shell_named() {
              a bare one, so the shell named is the one each runs the script under: {said}"
         );
     }
+    let passed: Vec<&str> = said
+        .lines()
+        .filter(|line| line.ends_with(" ... ok"))
+        .collect();
+    assert_eq!(
+        passed,
+        ["test script::the_cases_pass_under_each_other_shell_named ... ok"],
+        "and no case but this one, which runs none there, passes without the shell named"
+    );
     let shells = std::env::var_os(SHELLS).unwrap_or_default();
-    for shell in std::env::split_paths(&shells).filter(|shell| !shell.as_os_str().is_empty()) {
-        let (passed, said) = cases_under(&shell);
+    let shells = std::env::split_paths(&shells).filter(|shell| !shell.as_os_str().is_empty());
+    for (nth, shell) in shells.enumerate() {
+        let (passed, said) = cases_under(&shell, &format!("script-under-{nth}"));
         assert!(
             passed && said.contains("script::the_script_says_it_began_before_anything_else ... ok"),
             "the script's cases don't pass under {}: {said}",
@@ -78,7 +93,9 @@ fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
         format!(
             "#!/bin/sh\ncase \"$2\" in\n\
              list) echo '{{\"Ok\":{{\"Starts\":{{\"stopped\":false}}}}}}';;\n\
-             *) echo 'mycelium: its node answered late' >&2\n\
+             *) for f in \"$HOME\"/.local/state/pineapple/stops/*complaint*; do\n\
+             echo \"${{f##*/}}\" >>\"$HOME/complaints\"\ndone\n\
+             echo 'mycelium: its node answered late' >&2\n\
              printf 'and was asked again' >&2\n\
              echo '{{\"Err\":\"read-only\"}}'\nexit {ends};;\nesac\n"
         )
@@ -106,15 +123,79 @@ fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
         "where it ends badly what it said is the cause, told whole and in its order with \
          only what sh itself does"
     );
+    let mut complaints = Vec::new();
     for home in [&well, &badly] {
-        assert!(
-            !home
-                .join(".local/state/pineapple/stops/stop-all-1.complaint")
-                .exists(),
+        let left: Vec<String> = fs::read_dir(home.join(".local/state/pineapple/stops"))
+            .expect("the stops there")
+            .map(|entry| entry.expect("a file there").file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .filter(|name| name.contains("complaint"))
+            .collect();
+        assert_eq!(
+            left,
+            Vec::<String>::new(),
             "and what it said is kept no longer than the ask"
         );
+        complaints.push(fs::read_to_string(home.join("complaints")).expect("where it was kept"));
         let _ = fs::remove_dir_all(home);
     }
+    assert!(
+        complaints
+            .iter()
+            .all(|kept| kept.starts_with("stop-all-1.complaint.") && kept.lines().count() == 1)
+            && complaints[0] != complaints[1],
+        "each run keeps it in a file of its own, so two runs of one stop that overlap \
+         never read or remove each other's: {complaints:?}"
+    );
+}
+
+#[test]
+fn what_a_run_is_given_reaches_the_script_as_it_was_written() {
+    let home = scratch("script-quoted");
+    let realm = "it's $(: >\"$HOME/ran\") `: >\"$HOME/ran\"` -x\n\\t two  lines";
+    let said = pause::record("stop-all-1", "it's $(: >\"$HOME/ran\") `here\\there`", 1);
+    let fake = "#!/bin/sh\nprintf '[%s]' \"$@\" >>\"$HOME/asked\"\n\
+                echo '{\"Ok\":{\"Starts\":{\"stopped\":true}}}'\n";
+    let stop = script_bare_with(&home, &said, "stop", Some(realm), &[("mycelium", fake)]);
+    assert_eq!(
+        (stop.asked, stop.ended),
+        (format!("[starts][list][--realm][{realm}]"), Some(0)),
+        "a realm reaches mycelium as the one word it is, whatever sh would make of it: {:?}",
+        stop.said
+    );
+    assert_eq!(
+        fs::read_to_string(home.join(".local/state/pineapple/stops/stop-all-1.json")).ok(),
+        Some(format!("{said}\n")),
+        "and the stop is written there byte for byte as it was said"
+    );
+    assert!(
+        !home.join("ran").exists(),
+        "with nothing in either run as a command"
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_stop_that_can_read_no_answer_there_still_asks_its_hold() {
+    let home = scratch("script-unread");
+    let said = pause::record("stop-all-1", "here", 1);
+    let fake = "#!/bin/sh\necho \"$@\" >>\"$HOME/asked\"\n\
+                echo '{\"Ok\":{\"Starts\":{\"stopped\":true}}}'\n";
+    let made = [("mycelium", fake), ("tr", "#!/bin/sh\nexit 3\n")];
+    let stop = script_bare_with(&home, &said, "stop", None, &made);
+    assert_eq!(
+        (stop.asked.as_str(), stop.ended),
+        ("starts list\nstarts stop\n", Some(3)),
+        "a list that can't be read where tr fails is one that doesn't say, so the hold is \
+         asked before the stop fails on the answer it can't read either: {:?}",
+        stop.said
+    );
+    assert!(
+        home.join(".local/state/pineapple/stops/stop-all-1.stopped")
+            .exists(),
+        "and its mark stays for a resume to let go"
+    );
+    let _ = fs::remove_dir_all(&home);
 }
 
 #[test]
@@ -381,6 +462,23 @@ fn the_script_leaves_starts_refused_there_before_it_refused() {
 }
 
 #[test]
+fn an_older_stop_that_found_starts_refused_leaves_them_so_too() {
+    let home = scratch("script-kept-older");
+    let said = pause::record("stop-all-1", "here", 1);
+    script_run(&home, &said, "stop", true);
+    // A stop made before stops noted their realms left no such note.
+    fs::remove_file(home.join(".local/state/pineapple/stops/stop-all-1.realms-noted"))
+        .expect("the stop's note of its realms");
+    assert_eq!(
+        script_run(&home, &said, "resume", true),
+        "",
+        "a stop that says nothing of its realms still says which starts it found refused, \
+         and its resume leaves those as Joel had them"
+    );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
 fn a_refusal_mycelium_prints_there_ends_the_script_failed() {
     let home = scratch("script-refused");
     let said = pause::record("stop-all-1", "here", 1);
@@ -463,18 +561,21 @@ fn a_refusal_that_follows_a_hold_that_landed_is_a_stop_that_took() {
     let home = scratch("script-refused-landed");
     let said = pause::record("stop-all-1", "here", 1);
     let landed = listing(&[(OPEN, 0), (HELD, 0)], REFUSAL, 0);
-    let stop = script_against(&home, &said, "stop", None, &landed);
+    let stop = script_against(&home, &said, "stop", Some("work"), &landed);
     assert_eq!(
         (stop.asked.as_str(), stop.ended),
-        ("starts list\nstarts stop\nstarts list\n", Some(0)),
+        (
+            "starts list --realm work\nstarts stop --realm work\nstarts list --realm work\n",
+            Some(0)
+        ),
         "a refused hold on starts the list said stood open has the list asked once more, \
          and where it says they stand refused after all the stop took there: {:?}",
         stop.said
     );
     assert_eq!(
-        script_run(&home, &said, "resume", false),
-        "starts resume\n",
-        "so the resume lets it go"
+        script_in(&home, &said, "resume", Some("work"), false, 0).asked,
+        "starts resume --realm work\n",
+        "so the resume lets it go, each asked in the stop's realm"
     );
     let elsewhere = scratch("script-refused-unlanded");
     let stop = script_against(

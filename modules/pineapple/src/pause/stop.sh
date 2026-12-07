@@ -10,7 +10,7 @@
 #   file    the stop's name, as a file's
 #   mark    what a realm's marks end with, nothing where no realm is named
 #   own     how the script ends a failure of its own
-#   realm   the realm whose starts are asked of, nothing for them all
+#   realm   the realm whose starts are asked of, nothing for mycelium's own
 #   record  the stop as it was said
 #   told    how many bytes of an answer are told
 #
@@ -23,7 +23,10 @@ kept="$d/${file:?}.starts-kept${mark?}"
 stopped="$d/$file.stopped$mark"
 noted="$d/$file.realms-noted"
 resumed="$d/$file.resumed$mark"
-complaint="$d/$file.complaint$mark"
+# Named for this run, so two that overlap, as a stop asked again does
+# its first, never read or remove each other's. A run killed as it asks
+# leaves its own behind, which nothing reads.
+complaint="$d/$file.complaint$mark.$$"
 
 # A resume of a stop that never reached this machine has nothing to undo
 # here, and letting its starts go would undo Joel's own refusal. A stop
@@ -60,9 +63,11 @@ found() {
 	fi
 }
 
-# Sets `flat` to $1 without its spaces, tabs and line ends.
+# Sets `flat` to $1 without its spaces, tabs and line ends, and to
+# nothing where that fails, so an answer that can't be read says nothing
+# and a stop goes on to ask its hold.
 flatten() {
-	flat=$(printf %s "$1" | tr -d ' \t\r\n')
+	flat=$(printf %s "$1" | tr -d ' \t\r\n') || flat=
 }
 
 # Sets `said` to yes where the answer $2 says agents' starts stand as $1,

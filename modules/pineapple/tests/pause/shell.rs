@@ -200,14 +200,35 @@ pub(super) fn script_against(
 /// looks, or with `mycelium` as one on that path, written with nothing
 /// but what sh itself does.
 pub(super) fn script_bare(home: &Path, said: &Value, act: &str, mycelium: Option<&str>) -> Ran {
+    let made: Vec<(&str, &str)> = mycelium
+        .map(|fake| ("mycelium", fake))
+        .into_iter()
+        .collect();
+    script_bare_with(home, said, act, None, &made)
+}
+
+/// As [`script_bare`], for the stop's `realm`, with each of `made` a
+/// program on that path by its name and script, in place of the real
+/// one where it names one the script needs. What a made mycelium writes
+/// to `asked` in its home is answered as what was asked of it.
+pub(super) fn script_bare_with(
+    home: &Path,
+    said: &Value,
+    act: &str,
+    realm: Option<&str>,
+    made: &[(&str, &str)],
+) -> Ran {
     let _held = FORKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let bin = home.join("bare");
     fs::create_dir_all(&bin).expect("a bare bin folder");
-    let mut made = vec![("id", "#!/bin/sh\necho nobody-here\n")];
-    made.extend(mycelium.map(|fake| ("mycelium", fake)));
-    for program in ["sh", "mkdir", "mv", "tr", "rm"] {
+    let id = [("id", "#!/bin/sh\necho nobody-here\n")];
+    let needed = ["sh", "mkdir", "mv", "tr", "rm"];
+    let real = needed
+        .iter()
+        .filter(|program| made.iter().all(|(name, _)| name != *program));
+    for &program in real {
         // The shell the cases run under stands as that path's sh.
         let named = if program == "sh" {
             shell()
@@ -220,19 +241,21 @@ pub(super) fn script_bare(home: &Path, said: &Value, act: &str, mycelium: Option
             .expect("the program on the path");
         let _ = std::os::unix::fs::symlink(found, bin.join(program));
     }
-    for (name, script) in made {
+    for (name, script) in id.iter().chain(made) {
         crate::shell_written::program(&bin.join(name), script);
     }
     let ran = std::process::Command::new(bin.join("sh"))
         .arg("-c")
-        .arg(pause::script(said, act, None))
+        .arg(pause::script(said, act, realm))
         .env("HOME", home)
         .env_remove("XDG_STATE_HOME")
         .env("PATH", &bin)
         .output()
         .expect("sh runs");
+    let asked = fs::read_to_string(home.join("asked")).unwrap_or_default();
+    let _ = fs::remove_file(home.join("asked"));
     Ran {
-        asked: String::new(),
+        asked,
         ended: ran.status.code(),
         said: String::from_utf8_lossy(&ran.stderr).into_owned(),
     }

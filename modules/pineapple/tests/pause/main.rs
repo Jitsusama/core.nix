@@ -562,7 +562,7 @@ fn a_resume_left_to_retry_lets_nothing_go_while_a_newer_stop_stands() {
     here.asked.clear();
     tend(&state, 2 + 60_000, &mut here);
     assert!(
-        asked_with(&here, "starts resume").is_empty(),
+        asked_with(&here, "mycelium starts resume").is_empty(),
         "agents start again mid-stop: {:?}",
         here.asked
     );
