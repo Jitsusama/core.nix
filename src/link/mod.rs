@@ -18727,6 +18727,111 @@ mod tests {
         );
     }
 
+    /// Kestrel's end of a link skiff dialled, run apart from kestrel's
+    /// node on `node`: what skiff holds, the slot kestrel's health is
+    /// put in, a change of which has the end say its machine again, and
+    /// the two ends, which run while they are kept.
+    fn a_dialled_end_with_its_health(
+        dir: &std::path::Path,
+        node: PathBuf,
+    ) -> (Memory, own_health::Slot, impl Sized) {
+        let skiff = Memory::default();
+        let slot = own_health::Slot::new(None);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let near = end(&skiff, "skiff", near);
+        let starting = Starting {
+            health: Some(slot.subscribe()),
+            ..dialled_starting(dir, node)
+        };
+        let (reading, writing) = tokio::io::split(far);
+        let far = tokio::spawn(async move {
+            run(
+                Memory::default(),
+                &realm("kestrel"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+            .map(|_| ())
+        });
+        (skiff, slot, (near, far))
+    }
+
+    /// Has the end whose health is put in `slot` say its machine again
+    /// with a health of `health`, and waits until `skiff` holds it: what
+    /// the end says of its build then.
+    async fn said_again(skiff: &Memory, slot: &own_health::Slot, health: &str) -> Option<u64> {
+        let health = own_health::Health {
+            health: health.to_owned(),
+            parts: BTreeMap::new(),
+        };
+        slot.send_replace(Some(health.clone()));
+        until(skiff, |store| {
+            store.machines()[0].health.as_ref() == Some(&health)
+        })
+        .await;
+        skiff.machines()[0].revision
+    }
+
+    // A node silent for longer than a restart takes may be gone for
+    // good, or back as another build that can't answer: the end vouches
+    // for none then, as it did for a node silent at all.
+    #[tokio::test]
+    async fn a_dialled_end_says_no_build_for_a_node_silent_past_ten_minutes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("node.sock");
+        let answering = building_node(&node, Some(1_796_605_410));
+        let (skiff, slot, _ends) = a_dialled_end_with_its_health(dir.path(), node);
+        let built = |store: &Memory| store.machines().first().and_then(|said| said.revision);
+        until(&skiff, |store| built(store) == Some(1_796_605_410)).await;
+
+        answering.abort();
+        let _gone = answering.await;
+        tokio::time::pause();
+        tokio::time::advance(declared_heard::KEPT_FOR + Duration::from_secs(1)).await;
+        tokio::time::resume();
+        assert_eq!(
+            said_again(&skiff, &slot, "watch").await,
+            None,
+            "a node that said its build over ten minutes ago and nothing since is vouched for \
+             no more"
+        );
+    }
+
+    // What the node answers is the newest word of it: one back on a
+    // build that says no revision is said with none, and stays so when
+    // it goes silent after.
+    #[tokio::test]
+    async fn a_dialled_end_says_none_once_its_node_answers_that_its_build_says_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("node.sock");
+        let answering = building_node(&node, Some(1_796_605_410));
+        let (skiff, slot, _ends) = a_dialled_end_with_its_health(dir.path(), node.clone());
+        let built = |store: &Memory| store.machines().first().and_then(|said| said.revision);
+        until(&skiff, |store| built(store) == Some(1_796_605_410)).await;
+
+        // It restarts as a build that says none, and answers so.
+        answering.abort();
+        let _gone = answering.await;
+        std::fs::remove_file(&node).expect("its old socket goes");
+        let answering = building_node(&node, None);
+        assert_eq!(
+            said_again(&skiff, &slot, "watch").await,
+            None,
+            "the node answered that its build says none"
+        );
+
+        // And goes: nothing it said before that answer comes back.
+        answering.abort();
+        let _gone = answering.await;
+        assert_eq!(
+            said_again(&skiff, &slot, "bad").await,
+            None,
+            "what it said before it answered none stands for nothing"
+        );
+    }
+
     /// A link skiff dialled takes kestrel's node's asks of skiff only once
     /// the node says it carries them, and `run` says kestrel's facts only
     /// after, so the node never reads skiff ready, and places a start

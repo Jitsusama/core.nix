@@ -1433,7 +1433,7 @@ mod tests {
 
     #[test]
     fn a_name_in_the_builds_line_is_held_to_one_line_and_drawn_unmarked() {
-        let odd = room("te\u{1b}]0;x\u{7}rn\r\nwren", &[]);
+        let odd = room("te\u{1b}]0;x\u{7}rn\r\nwr\u{fdd0}en", &[]);
         let machines = [
             built(&kestrel(), "2026-11-12T15:10:00Z"),
             built(&odd, "2026-11-11T09:30:00Z"),
@@ -1445,6 +1445,43 @@ mod tests {
         );
         let drawn = table(&machines, &[], &look(120));
         assert!(!drawn.contains(['\u{1b}', '\u{7}', '\r']), "{drawn:?}");
+    }
+
+    // What goes into a pipe is read later or elsewhere, so a time there
+    // is its whole stamp, year and zone and all, and needs no year of
+    // its own beside it.
+    #[test]
+    fn a_piped_look_says_a_build_of_another_year_by_its_whole_stamp() {
+        let whole = look(crate::swarm::WHOLE);
+        let drawn = one(&built(&kestrel(), "2025-11-01T12:00:00Z"), &whole);
+        assert!(
+            drawn.contains("  build     committed Sat 1 Nov 2025 12:00 UTC (+00:00)\n"),
+            "{drawn}"
+        );
+    }
+
+    // Only a time the line draws can be mistaken for another: a build
+    // that is counted and not named makes none finer.
+    #[test]
+    fn a_build_counted_and_not_named_makes_no_time_finer() {
+        let mut machines = vec![built(&kestrel(), "2026-11-12T15:10:59Z")];
+        let older = [
+            ("tern", "2026-11-11T09:30:00Z"),
+            ("wren", "2026-11-01T12:00:00Z"),
+            ("gull", "2026-11-10T10:00:00Z"),
+            ("heron", "2026-11-12T15:10:51Z"),
+            ("skiff", "2026-11-09T23:00:00Z"),
+        ];
+        machines.extend(older.map(|(name, at)| built(&room(name, &[]), at)));
+        assert_eq!(
+            builds_line(&machines).as_deref(),
+            Some(
+                "Machines in reach that run the newest build said, committed 15:10: 1 of 6. \
+                 Older: wren (1 Nov), skiff (Mon 23:00), gull (Tue 10:00), tern (Wed 09:30) \
+                 and 1 more."
+            ),
+            "heron, of the newest's minute, is counted and not named"
+        );
     }
 
     /// The line under `machines`' rows that opens with `opening`, if one

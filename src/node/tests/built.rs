@@ -96,3 +96,33 @@ async fn a_node_says_the_build_it_started_as_though_its_link_names_another_since
     let stopped = node.await.expect("the node runs to its end");
     assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
 }
+
+// A node a person built by hand, or one run from a checkout, lies in
+// no build of its store: it says no revision, and the view counts it
+// among those that say none.
+#[tokio::test]
+async fn a_node_whose_program_lies_in_no_build_of_its_store_says_no_revision() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    its_folder(&socket);
+    let (stop, node) = alone(&Memory::default(), "skiff", &socket);
+    let said = says_of_its_machine(&socket).await;
+    assert_eq!(said["revision"], Value::Null, "{said}");
+    drop(stop);
+    let stopped = node.await.expect("the node runs to its end");
+    assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+}
+
+// A build made before builds said their revision holds no such file.
+#[tokio::test]
+async fn a_node_whose_build_says_no_revision_says_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    runs_a_build(&socket, None);
+    let (stop, node) = alone(&Memory::default(), "skiff", &socket);
+    let said = says_of_its_machine(&socket).await;
+    assert_eq!(said["revision"], Value::Null, "{said}");
+    drop(stop);
+    let stopped = node.await.expect("the node runs to its end");
+    assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+}
