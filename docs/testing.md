@@ -755,9 +755,9 @@ inside it are held as Joel meets them, where the portal's own tests type
 through a pseudo-terminal. It asserts through niri's windows, the desktop's
 clipboard and the text kitty says its screen holds, and waits on that text
 before each next key. Its output is the screen after each step, a picture
-each, kept for a person to look at and read by nothing.
+each, kept for a person to look at; no step is held to what one shows.
 
-Two things it can't do, so they stay in a machine. Nested, niri has one
+Two things a nested niri can't do, so they stay in a machine. Nested, niri has one
 output that never goes, so screens coming and going need a VM. And keys
 typed there with wtype never reached niri's binds, so a check runs what a
 bind runs rather than pressing it. A case needing the machine's battery,

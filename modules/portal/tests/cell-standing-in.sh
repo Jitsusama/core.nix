@@ -6,8 +6,10 @@
 set -euo pipefail
 
 # What pi asks of its terminal: keys told apart, each key's release and its
-# other spellings, and a paste in brackets. The portal asks its own terminal
-# for what its cell asked, so kitty is in the mode a session of his puts it in.
+# other spellings, and a paste in brackets. Of these the portal asks its own
+# terminal for each key's release because its cell did; keys told apart and a
+# paste in brackets it asks for always, and other spellings never. So kitty
+# reports to the portal what it does under a session of his.
 printf '\e[>7u\e[?2004h'
 
 muted=$'\e[2m'

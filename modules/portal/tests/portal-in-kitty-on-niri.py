@@ -16,12 +16,12 @@ by its deadline:
 - after a search, V and y the desktop's clipboard holds the line searched
   for, which takes the portal reading Vim's keys and kitty passing on what
   was copied;
-- `:q` and Return close the window, and kitty ends well.
+- `:q` and Return close the window, and the portal and kitty end well.
 
 What is on the screen is read as kitty tells it over its own socket, which
 is text and what a step waits on before the next key goes. After each step
 the screen is written to PICTURES as a PNG once it holds still, for a person
-to look at: nothing here reads a pixel. A step that fails says what niri,
+to look at: no step is held to what a picture shows. A step that fails says what niri,
 the clipboard and kitty's screen held, since a failed build keeps no
 picture.
 """
@@ -60,6 +60,10 @@ SOUGHT = "waits on"
 # selected.
 NORMAL = "NOR"
 LINES = "V-L"
+# What kitty runs in place of a command: the words after the file named,
+# and then how they ended written to that file, since kitty's own end says
+# nothing of how its child's went.
+ENDING = ("sh", "-c", '"$@"; echo "$?" > "$0"')
 # Shift held around Escape, as wtype is told it.
 SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
 
@@ -212,27 +216,35 @@ def main() -> None:
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     socket = runtime / "node.sock"
     listening = f"unix:{runtime / 'kitty.sock'}"
+    ending = runtime / "portal-ended"
     output = next(iter(json.loads(niri("--json", "outputs"))))
     niri("output", output, "scale", SCALE)
     serving = subprocess.Popen([sys.executable, node, str(socket), *command])
     try:
         until(socket.exists, lambda: "the stand-in node hadn't opened its socket", node=serving)
+        # Only the account's kitty.conf lets this socket be asked anything,
+        # so a kitty that hadn't read it fails the first step to read its
+        # screen.
         kitty = subprocess.Popen(
             [
-                *("kitty", "-o", "allow_remote_control=socket-only", "--listen-on", listening),
+                *("kitty", "--listen-on", listening),
+                *(*ENDING, str(ending)),
                 *("portal", "--socket", str(socket), "--hold"),
             ],
         )
         try:
             typed_into(Desk(serving, kitty, listening), pictures, f"{mark} {NAMED}")
-            # No window is left whether the portal left at `:q` or kitty
-            # fell over, and only the first ends kitty well.
+            # No window is left whether the portal left at `:q`, died at
+            # it or kitty fell over, and only the first ends both well.
             try:
-                left = kitty.wait(timeout=PATIENCE)
+                left = kitty.wait(timeout=DEADLINE)
             except subprocess.TimeoutExpired:
-                sys.exit(f"{PATIENCE} s after its window closed, kitty hadn't ended")
+                sys.exit(f"{DEADLINE} s after its window closed, kitty hadn't ended")
             if left != 0:
                 sys.exit(f"kitty ended with {left} once its window closed")
+            went = ending.read_text().strip() if ending.exists() else "nothing said of how"
+            if went != "0":
+                sys.exit(f"the portal ended with {went} once :q was typed")
         finally:
             ended(kitty)
     finally:
