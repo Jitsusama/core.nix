@@ -1189,6 +1189,38 @@ fn stands(session: &Session) -> bool {
     matches!(session.state, SessionState::Busy | SessionState::Idle) || parked_presence(session)
 }
 
+/// Whether a presence of this machine's is of a session that runs, or
+/// waits parked to run again.
+fn stands_or_parked(presence: &store::Presence) -> bool {
+    presence.lives
+        || presence
+            .body
+            .get("state")
+            .and_then(serde_json::Value::as_str)
+            == Some("parked")
+}
+
+/// How long a session a pi host here woke stands by that wake alone,
+/// to the node: its pi names itself within half a minute, and a wake
+/// no host finished, as one whose host was ended first, is nobody's
+/// after this. The store judges such a wake by its boot
+/// ([`store::folders::woken`]), which suits a link's end, where
+/// standing too long only holds a message back; here it would keep
+/// an address from its orderer, and a claim from lapsing, until the
+/// machine started again.
+const WOKEN_STANDS: jiff::SignedDuration = jiff::SignedDuration::from_mins(2);
+
+/// Whether the wake a presence saying `body` tells of was within
+/// [`WOKEN_STANDS`] of `now`, as its `at` says, either way: its host
+/// reads this machine's clock. One saying no time that reads is taken
+/// as old.
+fn woken_lately(body: &serde_json::Value, now: jiff::Timestamp) -> bool {
+    body.get("at")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+        .is_some_and(|at| now.duration_since(at).abs() <= WOKEN_STANDS)
+}
+
 /// Why a start's title can't name its cell, or its owner is no cell's
 /// address, where it names either, as the command refuses them before
 /// asking: a node is asked by whatever writes to its socket or relays
@@ -12686,31 +12718,39 @@ impl<S: Store> Shared<S> {
             .presences()
             .into_iter()
             .filter(|presence| presence.elsewhere.is_none())
-            .filter(|presence| {
-                presence.lives
-                    || presence
-                        .body
-                        .get("state")
-                        .and_then(serde_json::Value::as_str)
-                        == Some("parked")
-            })
+            .filter(stands_or_parked)
             .collect()
     }
 
-    /// The presences of this machine's sessions a pi host here woke
-    /// whose own pi hasn't named itself yet, as the store judges one
-    /// ([`store::folders::woken`]): owned by nobody, so none lives
-    /// and none is among [`Self::standing`], though each reads what
-    /// waits for it as soon as its pi starts.
-    fn woken(&self) -> Vec<store::Presence> {
+    /// The presences of this machine's sessions as one reading of the
+    /// store sorts them: those that stand ([`Self::standing`]), and
+    /// those a pi host here woke lately whose own pi hasn't named
+    /// itself yet, as the store judges one ([`store::folders::woken`])
+    /// and its `at` says when ([`woken_lately`]). One woken is owned
+    /// by nobody, so it neither lives nor stands, though it reads what
+    /// waits for it and goes on with what it claimed as soon as its pi
+    /// starts. Both come of one reading: read apart, a session whose
+    /// pi named itself between the two was in neither (our round on
+    /// #1569, 2026-12-07, F1).
+    fn standing_and_woken(&self) -> (Vec<store::Presence>, Vec<store::Presence>) {
         let boot = store::folders::boot_id();
         let began = store::folders::boot_began();
-        self.store
-            .presences()
-            .into_iter()
-            .filter(|presence| presence.elsewhere.is_none() && !presence.lives)
-            .filter(|presence| store::folders::woken(&presence.body, boot.as_deref(), began))
-            .collect()
+        let now = jiff::Timestamp::now();
+        let woken = |body: &serde_json::Value| {
+            store::folders::woken(body, boot.as_deref(), began) && woken_lately(body, now)
+        };
+        let (mut standing, mut lately) = (Vec::new(), Vec::new());
+        for presence in self.store.presences() {
+            if presence.elsewhere.is_some() {
+                continue;
+            }
+            if stands_or_parked(&presence) {
+                standing.push(presence);
+            } else if woken(&presence.body) {
+                lately.push(presence);
+            }
+        }
+        (standing, lately)
     }
 
     /// Changes the record of orchestrations as `change` says and keeps it,
@@ -12777,7 +12817,8 @@ impl<S: Store> Shared<S> {
     /// other session the node knows, here or elsewhere, goes by it or
     /// lists it while it may read what is sent there: one that runs,
     /// waits parked, was woken here and hasn't named itself yet
-    /// ([`Self::woken`]) or is out of reach, never one that ended. A
+    /// ([`Self::standing_and_woken`]) or is out of reach, never one
+    /// that ended. A
     /// session names nobody else's address for the node to speak at,
     /// and one withheld so is said in the node's log with whose it is
     /// too, or nothing would say why a session never heard: each
@@ -12790,9 +12831,12 @@ impl<S: Store> Shared<S> {
     /// held to the first address it lists alone, an ended session's
     /// record withheld its address for as long as it was kept, and an
     /// orderer listing `by` second was told twice; that change left
-    /// out a session woken here, which the next counts again.
+    /// out a session woken here, which the next counts again, though
+    /// for as long as its boot lasted: a wake no host finished kept
+    /// its addresses from every orderer until the machine started
+    /// again, where now it does for [`WOKEN_STANDS`].
     fn asked_as(&self, asker: &str, by: &str) -> Option<String> {
-        let standing = self.standing();
+        let (standing, woken) = self.standing_and_woken();
         let own = standing.iter().find(|presence| presence.session == asker)?;
         let mut own = own.body.get("addresses")?.as_array()?.iter();
         let address = address_told(own.next()?.as_str()?)?;
@@ -12803,7 +12847,6 @@ impl<S: Store> Shared<S> {
         {
             return None;
         }
-        let woken = self.woken();
         let listed = standing
             .iter()
             .chain(&woken)
@@ -12836,13 +12879,21 @@ impl<S: Store> Shared<S> {
         None
     }
 
-    /// This machine's sessions that run or wait parked, each with the
+    /// This machine's sessions that run, wait parked or were woken
+    /// here lately ([`Self::standing_and_woken`]), each with the
     /// address it goes by here where one is known, as a lapse of the
     /// record of orchestrations hands their claims on
-    /// ([`chain::Orchestrations::lapse`]).
+    /// ([`chain::Orchestrations::lapse`]). Until the change after 7
+    /// December 2026's one woken stood by nothing for the half minute
+    /// its pi took to name itself: whoever claimed or read a claim
+    /// then had its claim forgotten or handed on, so the carries it
+    /// ordered once it ran were refused until it claimed again (our
+    /// round on #1569, F4).
     fn standing_addressed(&self, sessions: &[Session]) -> BTreeMap<String, Option<String>> {
-        self.standing()
+        let (standing, woken) = self.standing_and_woken();
+        standing
             .into_iter()
+            .chain(woken)
             .map(|presence| {
                 let address = self
                     .known_address(sessions, &presence.session)
@@ -20653,6 +20704,8 @@ mod tests {
     mod treeless;
     // And whom a node tells how a carry it carried on ended.
     mod told_ordered;
+    // And a claim kept while its session is woken.
+    mod woken_claims;
     // And a machine no way in names any more.
     mod unnamed;
     // And what the node takes under its own name.

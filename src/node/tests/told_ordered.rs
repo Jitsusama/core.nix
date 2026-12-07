@@ -488,6 +488,41 @@ async fn a_session_woken_here_that_ended_since_keeps_nobody_from_an_address() {
     );
 }
 
+// Our round on #1569 (2026-12-07, F5, F14, F21): a woken session
+// stood for as long as its boot, so a wake no host finished, as one
+// whose host was ended before its pi started, kept its addresses
+// from every orderer here until the machine started again.
+#[tokio::test]
+async fn a_wake_no_host_finished_keeps_nobody_from_an_address_for_long() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let wren: Beside<'_> = ("s-wren", "skiff", "ended", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[wren]);
+    let woken_at = |at: String| {
+        let mut woken = woken_listing("s-wren", &["STWRD9"]);
+        woken["at"] = json!(at);
+        shared.store.start_here("s-wren", woken, false);
+        shared.asked_as("s-steward", "WCJQSG")
+    };
+    let ago =
+        |minutes| (jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes)).to_string();
+    assert_eq!(woken_at(ago(1)), None, "a minute on, its pi may yet start");
+    assert_eq!(
+        woken_at(ago(3)),
+        Some("STWRD9".to_owned()),
+        "three minutes on, none will"
+    );
+    assert_eq!(
+        woken_at(ago(-3)),
+        Some("STWRD9".to_owned()),
+        "nor is one that says it woke three minutes from now held to"
+    );
+    assert_eq!(
+        woken_at("when it woke".to_owned()),
+        Some("STWRD9".to_owned()),
+        "and one saying no time that reads is taken as old"
+    );
+}
+
 // Our round on #1547 (2026-12-07, F2, F6, F7, F14, F20): every case
 // seated a session here in the store and in what the node judged
 // alike, and parked one here alone, so neither read was held apart.

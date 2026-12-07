@@ -112,6 +112,9 @@ module of its `tests` that shares its helpers:
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes
   by it; and nobody an order or a presence only names.
+- `woken_claims.rs`: what a node keeps of a claim while a pi host
+  here wakes the session that made it. The claim, for the two minutes
+  its pi may yet name itself in; none for a wake older than that.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

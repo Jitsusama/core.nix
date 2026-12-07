@@ -6703,7 +6703,10 @@ mesh's groups; the second is the session's own word, the address its
 presence lists first, so the node tells it only where that presence
 doesn't list the first too, and no other session it knows of, on this
 machine or another, that runs, waits parked or is out of reach goes
-by that address or lists it. Otherwise it tells the first alone, and
+by that address or lists it, nor one a pi host here woke within the
+last two minutes whose own pi hasn't named itself yet: a wake older
+than that, or one saying no time that reads, is nobody's. Otherwise
+it tells the first alone, and
 where another session kept it from the second, its log says that
 address and whose it is too. It says the step that
 failed with that step's own `said`,
@@ -6809,7 +6812,10 @@ session says of itself:
   told, and the node's log says so once; it lapses once one is gone.
   A session
   continuing one that still runs or waits parked, as a fork does,
-  takes nothing of its. What a session
+  takes nothing of its. A session a pi host here woke within the last
+  two minutes, whose own pi hasn't named itself yet, stands as one
+  parked does: it keeps what it claimed, and a fork of it takes
+  nothing. What a session
   claimed passes, once it neither runs nor waits parked, to the one
   session standing whose log continues its own, through at most eight
   logs, where that session holds no claim of its own; where any other
