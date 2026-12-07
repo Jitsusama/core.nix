@@ -51,7 +51,12 @@
   not, and left, another row taken out from over that window leaving the stay counted, on
   an ask raised after they left, or after a Go To from here, Agents' own d that cleared
   only another session leaving the stay counted too, an ask back after its twelve hours
-  and cleared from its own window out as it asks again, the counts saying the same
+  and cleared from its own window out as it asks again, one back so left in as he's at
+  its session, a look taken out back when pointed at again once it stood unlisted half a
+  minute of whole reads, each back once a whole read lists none, and none back for a
+  daemon that hasn't read its looks or has gone, one only to read or answered and
+  waiting in its file listed still, one ended with a row of Lately's out too, the
+  counts saying the same
   with For You's rows unasked, a filter finding
   what it holds all the while, and the margin's in-tray saying that count
   and dark at none; and Desktop standing there for a critical notice unread goes on d by

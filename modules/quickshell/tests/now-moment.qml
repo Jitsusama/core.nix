@@ -4044,6 +4044,94 @@ ShellRoot {
         expect("two d's on a row undone newest first each give back their own, a session "
             + "he went to between staying been to",
             JSON.stringify(undone) === "[0,1,true,4,false]", JSON.stringify(undone));
+        // A look he took out with To Look At ends: its name is kept no
+        // more, so the same look pointed at again is back alone. Only
+        // once it has stood unlisted half a minute of whole reads, by the
+        // case's own clock: the to-do daemon started again answers the
+        // watch with no looks before it has read their folder, a daemon
+        // gone leaves the looks of the watch before, and a file replaced
+        // is gone for an instant. The daemon says its source by its word
+        // alone. A whole read listing none has ended every look.
+        now.givenLeaves({});
+        Sessions.wanting = [];
+        const two = { "a.json": lookAt("a", "Read A"), "b.json": lookAt("b", "Read B") };
+        const lone = { "b.json": two["b.json"] };
+        now.lookTexts = two;
+        clear(looksRow()).run();
+        const [stream, clockWas] = [now.lookStream, now.keysClock];
+        const [toldBefore, sourcesBefore] = [stream.answeredThisWatch, stream.sources];
+        let at = 1000;
+        now.keysClock = () => at;
+        // The looks are told as `texts` and the let-go asked, twice, so
+        // many seconds apart; then both looks stand again.
+        const unlistedFor = (texts, seconds) => {
+            now.lookTexts = texts;
+            now.heldLetGo();
+            at += seconds * 1000;
+            now.heldLetGo();
+            now.lookTexts = two;
+            return now.toLookAtCount;
+        };
+        stream.answeredThisWatch = true;
+        stream.sources = { looks: "absent" };
+        const ends = [now.looksWhole, unlistedFor({}, 60), unlistedFor(lone, 60)];
+        stream.sources = { looks: "answering" };
+        ends.push(now.looksWhole, unlistedFor(lone, 29.999));
+        now.heldLetGo();
+        ends.push(unlistedFor(lone, 30));
+        stream.answeredThisWatch = false;
+        ends.push(now.looksWhole, unlistedFor({}, 60));
+        stream.answeredThisWatch = true;
+        ends.push(unlistedFor({}, 60));
+        expect("a look taken out is back when pointed at again once it stood unlisted half "
+            + "a minute of whole reads, the other out still, and both once a whole read "
+            + "lists none; none is back for a daemon that hasn't read its looks, whatever "
+            + "it lists, one gone since, or a shorter while",
+            JSON.stringify(ends) === "[false,0,0,true,0,1,false,1,2]", JSON.stringify(ends));
+        // The looks listed are the daemon's files that wait, those only
+        // to read among them, and one whose answer the node took, which
+        // waits in its file until its session writes it resolved: neither
+        // ends for being out of To Look At.
+        const toRead = JSON.stringify(Object.assign(JSON.parse(lookAt("r", "Read R")),
+            { asks: false }));
+        now.lookTexts = { "a.json": two["a.json"], "r.json": toRead };
+        now.lookAnswers = { a: { label: "Keep It", at: 1, taken: true } };
+        const listedOf = [now.toLookAtCount, (now.heldListed()["look:"] ?? []).slice().sort()];
+        now.lookAnswers = {};
+        expect("a look only to read, and one answered whose file still waits, are listed "
+            + "for the let-go",
+            JSON.stringify(listedOf) === "[0,[\"look:a\",\"look:r\"]]",
+            JSON.stringify(listedOf));
+        // A look ends the same with one of Lately's rows out too, whose
+        // let-go reads what the notices hold after it.
+        now.heldAbsent = {};
+        now.givenLeaves({});
+        now.lookTexts = two;
+        clear(looksRow()).run();
+        now.givenLeaves(Object.assign({}, now.givenGone,
+            { "on:waitingOnYou:lately:desktop": JSON.stringify(["notice:gone"]) }));
+        const beside = [unlistedFor(lone, 30), "on:waitingOnYou:lately:desktop" in now.givenGone];
+        expect("a look taken out ends with one of Lately's rows out as well, that row out "
+            + "still",
+            JSON.stringify(beside) === "[1,true]", JSON.stringify(beside));
+        // The to-dos are listed only where the node's watch was answered
+        // whole and serves one: the node says no word of having read.
+        WaitingOnYou.asked = [toDo("Sign In")];
+        const listedTo = [now.heldListed()["item:"] ?? null];
+        WaitingOnYou.heardNow = true;
+        listedTo.push(now.heldListed()["item:"] ?? null);
+        WaitingOnYou.asked = [];
+        listedTo.push(now.heldListed()["item:"] ?? null);
+        expect("the to-dos are listed for the let-go only on a whole read of theirs that "
+            + "serves one",
+            JSON.stringify(listedTo) === "[null,[\"item:Sign In\"],null]",
+            JSON.stringify(listedTo));
+        WaitingOnYou.heardNow = false;
+        WaitingOnYou.asked = [];
+        stream.answeredThisWatch = toldBefore;
+        stream.sources = sourcesBefore;
+        now.keysClock = clockWas;
+        now.heldAbsent = {};
         now.givenLeaves({});
         now.lookTexts = {};
         WaitingOnYou.now = [];
