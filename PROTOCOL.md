@@ -10457,14 +10457,19 @@ on hands on the rooms as it heard them. A room that proves such a build
 asks those of the rooms named that stand beside it, in its reach, each
 asked a take that names the same rooms, so each passes it on in its turn
 and the build reaches no machine the take didn't name. A take names at
-most 64 rooms, each in at most 255 bytes with no space or control
-character; one that names more, or what is no name, is refused by the
-node asked: `a take names at most 64 rooms to go onward to, and this
-names N`, or `a take names each room it goes onward to as a machine is
-named, in at most 255 bytes with no space or control character, and
-"NAME" isn't one`. `mycelium take --onward-to-all` asks for every room
-in reach of each room that takes the build, in so many words, written
-`"onward": true, "to_all": true`.
+most 64 rooms, each as a machine is named wherever a file or a word
+names one: in at most 64 bytes of ASCII letters, digits, dashes, dots
+and underscores. One that names more, or names a room otherwise, is
+refused by the node asked: `a take names at most 64 rooms to go onward
+to, and this names N`, or `a take names each room it goes onward to as a
+machine is named, in at most 64 bytes of letters, digits, dashes, dots
+and underscores; named otherwise: N of the M this names`. The refusal
+says none of those names, and neither does a log: a line that says a
+take's rooms is written before the take is judged, and on each room it
+goes on to, so it names only the rooms named as a machine is and counts
+the rest, `, and N named as no machine is`. `mycelium take
+--onward-to-all` asks for every room in reach of each room that takes
+the build, in so many words, written `"onward": true, "to_all": true`.
 
 The bare word, `"onward": true` with neither, is what a client or a node
 from before rooms were named says, and it names none. `mycelium take
@@ -10480,13 +10485,30 @@ asked this machine, and goes to no room from it: the node says
 rooms, as one said to a node from before a take named its rooms; it is
 taken, and goes to no room from here`.
 
+The bare word crosses no link from an end that knows rooms are named.
+Its own node refuses the word and hands it none, and where a node from
+before hands it one all the same, the end of the link that would write
+it answers the take itself, asked by a client or passed on, and writes
+the other machine nothing: ``a take that goes onward names the rooms it
+may reach, and this names none: say `--onward ROOM,ROOM`, each a
+machine's name, or `--onward-to-all` to have every room in reach of each
+room that takes it asked; so MACHINE is asked nothing``. An end from
+before rooms were named would read the bare word as every room.
+
 A take that names rooms is never written with `onward` beside them, and
 one read with both is of the rooms. An end from before rooms were named
 drops `to` unread, so it reads a take of the one machine, which the take
 named, and passes nothing on: a bound said to an older room is kept by
 that room going no further, and is never read as the bare word. `onward`
 with `to_all` such an end reads as the word it always passed a build on
-by, which is what was asked. A node from before rooms were named that is
+by, and its node lays the link it always laid. A build from before rooms
+were named reads that link as every room and passes itself on. This
+build and each after it read that link as the bare word, since the node
+that laid it knew of no rooms to name, so the word ends at that room, as
+below. Neither word so carries this build or a later one past a room
+whose node is from before rooms were named: that room takes the build
+and passes nothing on, and each room past it is asked by name. A node
+from before rooms were named that is
 asked at its own socket to have another machine take a build drops `to`
 the same way and hands on a take of the one machine, with nothing said
 of that.
@@ -10504,20 +10526,33 @@ only where it holds a take of the build on trial. With no file, a link
 that names the build on trial is the bare word, left by a node from
 before rooms were named, and the build goes to no room, the reason said
 `its take asked for it to go onward and named no rooms, as one said to a
-node from before a take named its rooms, so it goes to none: ask the
-take again with its rooms named`. As its proof ends the node is told of
+node from before a take named its rooms, so it goes to none: ask each
+further room to take it by name`. As its proof ends the node is told of
 a take that named rooms or said every room, and passes the build on as
 below. Of a build whose take said nothing the node is told nothing, asks
 no room, and says once in its log `take passed on no further: mycelium
 at PATH, which this node proved: its take asked for no passing, and a
 build goes onward only where its take asks`. Where something stood in
 the word's place as the build started that wasn't this take's, the
-reason said is that instead, and what it was: of the file, `the word of
-a take of OTHER, which isn't it` or `no take's word`; of the link with
-no file, `a link to OTHER, which isn't it` or `no link, naming no
-build`: `FILE stood as WHAT, so its take is read as asking for no
-passing; one that did ask was heard by a node from before the word named
-its build, and each room is then asked by name`. That is
+reason said is that instead, and what it was. Of the link with no file,
+`a link to OTHER, which isn't it` or `no link, naming no build`: `LINK
+stood as WHAT, so its take is read as asking for no passing; one that
+did ask was heard by a node from before the word named its build, and
+each room is then asked by name`. Of the file, which no node from before
+writes: `FILE stood as WHAT, so its take is read as asking for no
+passing, and each room is asked by name`, where WHAT is `the word of a
+take of OTHER, which isn't it`, `no take's word`, `no plain file`, `N
+bytes, more than the 16384 a take's word is kept in`, `a file that can't
+be read (WHY)`, or `a word no take is asked with (WHY)`, WHY there being
+the words a node refuses such a take in. The file says which rooms
+restart, so it is read only where it is a plain file of at most 16384
+bytes, never through a link and never waiting on what is no file, and
+what it holds is judged as a take asked at a socket is: more rooms than
+a take may name, or a room named as no machine is, make it no take's
+word. It is written as `links/.mycelium.onward-to.new` first, made new
+each time with whatever stood at that name taken away, so it is written
+through no link left there. What a file or a link says of a build is
+said in a log on one line. That is
 how a take `--onward` ends where the node asked ran a build that wrote
 the word as an empty file, the builds from the word's first to the one
 before it named its build: the build is taken and proved, goes to no

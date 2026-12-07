@@ -6100,6 +6100,34 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Why `asked` is answered at this end and never framed, where it
+    /// is a take that says the bare word, and nothing otherwise. This
+    /// build's node refuses the bare word and hands a link none. A
+    /// node from before a take named its rooms hands it on as it
+    /// always did, and an end from before reads it as every room, so
+    /// the end that would write it answers it instead, and its log
+    /// says so. The words are this end's own, and name nothing the
+    /// asker chose.
+    fn frames_no_bare_word(&self, asked: &Asked) -> Option<String> {
+        let (Asked::Take(take) | Asked::Passed(take)) = asked else {
+            return None;
+        };
+        if take.onward != crate::take::Onward::Bare {
+            return None;
+        }
+        said!(
+            "take: this link's end was handed a take for {} that says the bare word, as a \
+             node from before a take named its rooms hands one on; it is answered here and \
+             nothing crosses",
+            self.other
+        );
+        Some(format!(
+            "{}; so {} is asked nothing",
+            crate::take::word::UNNAMED,
+            self.other
+        ))
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     async fn ask(
@@ -6110,6 +6138,11 @@ impl<S: Store> End<S> {
         if let Some(cannot) = cannot_carry(&ask.asked, &self.said) {
             let why = format!("{}'s mycelium is too old to {cannot}", self.other);
             self.too_old(&ask.asked, why, ask.answer);
+            return Ok(());
+        }
+        if let Some(why) = self.frames_no_bare_word(&ask.asked) {
+            // The asker may have given up; then nobody hears it.
+            let _ = ask.answer.send(Err(why));
             return Ok(());
         }
         if matches!(ask.asked, Asked::Hypha { .. })
@@ -40744,23 +40777,23 @@ mod tests {
     // writes that it goes onward only where the take its node handed
     // it says so, asked by a client or passed on, so a room beside
     // passes a build further only where the first take asked it.
+    // KP0L6A a64e853f, 7 December 2026: and it writes the word as the
+    // take said it, every room in so many words or the rooms named.
     #[tokio::test]
     async fn a_dialling_end_frames_a_take_as_going_onward_only_where_it_was_asked_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut lines, _far_writing, asks) =
             skiff_a_room_asking_tern(dir.path(), dialled_by_a_line).await;
-        let take = |onward: bool| {
-            let said = json!({"kind": "mycelium", "path": a_build(), "onward": onward});
-            serde_json::from_value::<crate::take::Take>(said).expect("a take reads")
-        };
         let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
         // The word as the frame writes it, which is what crosses.
         let word_of = |frame: Option<&Frame>| {
             let written = serde_json::to_value(frame.expect("a frame")).expect("it writes");
-            written["Take"].get("onward").and_then(Value::as_bool)
+            let said = |key: &str| written["Take"].get(key).cloned();
+            (said("onward"), said("to_all"), said("to"))
         };
+        let every = (Some(json!(true)), Some(json!(true)), None);
         {
-            let mut asking = std::pin::pin!(asks.take("tern", take(true)));
+            let mut asking = std::pin::pin!(asks.take("tern", a_take_worded(&every_room())));
             let heard = tokio::select! {
                 biased;
                 heard = heard_until(&mut lines, takes) => heard,
@@ -40768,12 +40801,12 @@ mod tests {
             };
             assert_eq!(
                 word_of(heard.last()),
-                Some(true),
-                "a take a client asked onward is framed so: {heard:?}"
+                every,
+                "a take a client asked onward to every room is framed so: {heard:?}"
             );
         }
         {
-            let mut asking = std::pin::pin!(asks.pass("tern", take(true)));
+            let mut asking = std::pin::pin!(asks.pass("tern", a_take_worded(&every_room())));
             let heard = tokio::select! {
                 biased;
                 heard = heard_until(&mut lines, takes) => heard,
@@ -40781,11 +40814,25 @@ mod tests {
             };
             assert_eq!(
                 word_of(heard.last()),
-                Some(true),
+                every,
                 "and so is one its node passes on: {heard:?}"
             );
         }
-        let mut asking = std::pin::pin!(asks.take("tern", take(false)));
+        {
+            let named = json!({"to": ["wren", "osprey"]});
+            let mut asking = std::pin::pin!(asks.pass("tern", a_take_worded(&named)));
+            let heard = tokio::select! {
+                biased;
+                heard = heard_until(&mut lines, takes) => heard,
+                reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+            };
+            assert_eq!(
+                word_of(heard.last()),
+                (None, None, Some(json!(["osprey", "wren"]))),
+                "one that names its rooms is framed with them alone: {heard:?}"
+            );
+        }
+        let mut asking = std::pin::pin!(asks.take("tern", a_take_worded(&json!({}))));
         let heard = tokio::select! {
             biased;
             heard = heard_until(&mut lines, takes) => heard,
@@ -40793,8 +40840,77 @@ mod tests {
         };
         assert_eq!(
             word_of(heard.last()),
-            None,
+            (None, None, None),
             "a take of the one machine says nothing of it: {heard:?}"
+        );
+    }
+
+    /// The word of a take that goes onward to every room, as it is
+    /// written.
+    fn every_room() -> Value {
+        json!({"onward": true, "to_all": true})
+    }
+
+    /// A take of [`a_build`] whose word is the fields of `word`.
+    fn a_take_worded(word: &Value) -> crate::take::Take {
+        let mut said = json!({"kind": "mycelium", "path": a_build()});
+        for (key, value) in word.as_object().expect("a word's fields") {
+            said[key.as_str()] = value.clone();
+        }
+        serde_json::from_value(said).expect("a take reads")
+    }
+
+    // Our council 000150 (F15 of three reviewers), 7 December 2026: the
+    // bare word, which names no rooms, was kept off a link by its
+    // node's refusal alone, and the end of the link framed whatever it
+    // was handed. A link's end may run under a node from before a take
+    // named its rooms, which hands it the bare word as it always did,
+    // and an end from before that reads it as every room. So the end
+    // that would write it answers the take itself, asked by a client
+    // or passed on, and writes the other machine nothing.
+    #[tokio::test]
+    async fn a_bare_word_handed_to_a_links_end_is_answered_there_and_never_framed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far_writing, asks) =
+            skiff_a_room_asking_tern(dir.path(), dialled_by_a_line).await;
+        let bare = || a_take_worded(&json!({"onward": true}));
+        let unnamed = "a take that goes onward names the rooms it may reach, and this names \
+                       none: say `--onward ROOM,ROOM`, each a machine's name, or \
+                       `--onward-to-all` to have every room in reach of each room that takes \
+                       it asked; so tern is asked nothing";
+        let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
+        for passed in [false, true] {
+            let asked = async {
+                if passed {
+                    asks.pass("tern", bare()).await
+                } else {
+                    asks.take("tern", bare()).await
+                }
+            };
+            let answered = tokio::select! {
+                biased;
+                heard = heard_until(&mut lines, takes) => {
+                    panic!("the bare word crossed, passed on or not ({passed}): {heard:?}")
+                }
+                reply = asked => reply,
+            };
+            assert_eq!(
+                answered.map_err(|unsent| unsent.why),
+                Ok(Err(unnamed.to_owned())),
+                "the end answers it itself, passed on or not ({passed})"
+            );
+        }
+        // And the link still carries the next take, which names a room.
+        let named = a_take_worded(&json!({"to": ["wren"]}));
+        let mut asking = std::pin::pin!(asks.take("tern", named));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, takes) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        assert!(
+            heard.last().is_some_and(takes),
+            "a named take crosses: {heard:?}"
         );
     }
 

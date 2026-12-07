@@ -10,7 +10,8 @@
 //! to rooms it names. Every room in reach is asked only in so many
 //! words ([`Onward::All`]). The bare word ([`Onward::Bare`]) is what a
 //! client or a node from before this still says: asked at a socket it
-//! is refused, and heard over a link it goes to no room.
+//! is refused, and heard over a link it goes to no room. A link's end
+//! handed it by its own node answers it there and frames nothing.
 //!
 //! A take that names rooms is never written with the bare word beside
 //! them, so an end from before this, which drops the names unread,
@@ -25,6 +26,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::{Kind, Take, told};
+use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 
 /// The name beside a node's link of the file that keeps the take
 /// whose build is on trial, where that take's word names its rooms or
@@ -40,8 +42,19 @@ pub(super) const NAMED_NEXT: &str = ".mycelium.onward-to.new";
 /// How many rooms a take may name.
 pub const ROOMS_MOST: usize = 64;
 
-/// How many bytes a room's name may be.
-pub const NAME_MOST: usize = 255;
+/// How many bytes a room's name may be: what a machine's name holds
+/// wherever a file or a word names one ([`names_a_machine`]).
+pub const NAME_MOST: usize = MOST_NAME_BYTES;
+
+/// The most bytes the file that keeps a take's word holds: the most
+/// rooms at their longest and a build's path, twice over.
+const KEPT_MOST: u64 = 16 * 1024;
+
+/// How the stray of that file ends ([`kept`]). It says nothing of a
+/// node from before the word, as a link's stray does: no such node
+/// writes this file.
+const KEPT_TAIL: &str =
+    "so its take is read as asking for no passing, and each room is asked by name";
 
 /// How many of its rooms a line of the log names.
 const SAID_MOST: usize = 8;
@@ -120,22 +133,30 @@ impl From<Onward> for Worded {
 
 impl fmt::Display for Onward {
     /// As a line of the log says it after the build a take names: at
-    /// most [`SAID_MOST`] of its rooms, and how many more.
+    /// most [`SAID_MOST`] of its rooms, and how many more. A line is
+    /// written before its take is judged, and on every room the take
+    /// goes on to, so it names only rooms named as a machine is
+    /// ([`names_a_machine`]), and counts the rest: nothing else a
+    /// take's asker put there is ever said.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::No => Ok(()),
             Self::Bare => f.write_str(", to go onward, naming no rooms"),
             Self::All => f.write_str(", to go onward to every room"),
             Self::To(rooms) => {
-                let named: Vec<String> = rooms
+                let (named, others): (Vec<&str>, Vec<&str>) = rooms
                     .iter()
-                    .take(SAID_MOST)
-                    .map(|room| told::plain(room).chars().take(NAME_MOST).collect())
-                    .collect();
-                write!(f, ", to go onward to {}", named.join(", "))?;
-                match rooms.len().saturating_sub(SAID_MOST) {
-                    0 => Ok(()),
-                    more => write!(f, " and {more} more"),
+                    .map(String::as_str)
+                    .partition(|room| names_a_machine(room));
+                let said = &named[..named.len().min(SAID_MOST)];
+                write!(f, ", to go onward to {}", said.join(", "))?;
+                if named.len() > said.len() {
+                    write!(f, " and {} more", named.len() - said.len())?;
+                }
+                match (named.is_empty(), others.len()) {
+                    (_, 0) => Ok(()),
+                    (true, others) => write!(f, "{others} named as no machine is"),
+                    (false, others) => write!(f, ", and {others} named as no machine is"),
                 }
             }
         }
@@ -176,8 +197,8 @@ impl Onward {
 
 /// Why a build proved goes to no room where its take's word was bare.
 pub(super) const BARE: &str = "its take asked for it to go onward and named no rooms, as one said \
-     to a node from before a take named its rooms, so it goes to none: ask the take again with \
-     its rooms named";
+     to a node from before a take named its rooms, so it goes to none: ask each further room \
+     to take it by name";
 
 /// Why a take asked with the bare word is refused, at a node's socket
 /// and by the client that would ask it.
@@ -196,8 +217,8 @@ pub const UNNAMED: &str = "a take that goes onward names the rooms it may reach,
 /// it never crosses a link from this node; one a link carries is an
 /// older node's, which can say no other, and is taken to go nowhere
 /// ([`Onward::Bare`]). And rooms named past
-/// [`ROOMS_MOST`], or by what is no name, are refused whoever says
-/// them.
+/// [`ROOMS_MOST`], or as no machine is named, are refused whoever
+/// says them, in words that say how many are and none of them.
 #[must_use]
 pub fn refused(take: &Take, linked: bool) -> Option<String> {
     match &take.onward {
@@ -213,65 +234,137 @@ pub fn refused(take: &Take, linked: bool) -> Option<String> {
             "a take names at most {ROOMS_MOST} rooms to go onward to, and this names {}",
             rooms.len()
         )),
-        Onward::To(rooms) => rooms.iter().find(|room| !is_name(room)).map(|room| {
-            format!(
-                "a take names each room it goes onward to as a machine is named, in at most \
-                 {NAME_MOST} bytes with no space or control character, and {:?} isn't one",
-                told::plain(room)
-            )
-        }),
+        Onward::To(rooms) => {
+            let others = rooms.iter().filter(|room| !names_a_machine(room)).count();
+            (others > 0).then(|| {
+                format!(
+                    "a take names each room it goes onward to as a machine is named, in at \
+                     most {NAME_MOST} bytes of letters, digits, dashes, dots and underscores; \
+                     named otherwise: {others} of the {} this names",
+                    rooms.len()
+                )
+            })
+        }
     }
-}
-
-/// Whether `room` is spelled as a machine's name may be.
-fn is_name(room: &str) -> bool {
-    !room.is_empty()
-        && room.len() <= NAME_MOST
-        && !room
-            .chars()
-            .any(|letter| letter.is_control() || letter.is_whitespace())
 }
 
 /// What the file in `links` says of the build at `path` on trial
 /// there: the word of its take, where the file holds a take of that
-/// build whose word passes it on; or what stood there instead, to be
-/// said; or none where no file stands.
+/// build whose word passes it on and that a socket would take
+/// ([`refused`]); or what stood there instead, to be said; or none
+/// where nothing stands there.
+///
+/// The file's content says which rooms restart, so it is held to what
+/// a take asked at a socket is: a word laid there by another hand
+/// that names more rooms than a take may, or what is no machine's
+/// name, is no take's word.
 pub(super) fn kept(links: &Path, path: &Path) -> Option<Result<Onward, String>> {
     let word = links.join(NAMED);
-    let read = match std::fs::read(&word) {
-        Ok(read) => read,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
-        Err(_) => Vec::new(),
+    let stood = match read(&word) {
+        Ok(read) => judged(&read, path),
+        Err(Unread::Absent) => return None,
+        Err(Unread::Stood(what)) => Err(what),
     };
-    let take = serde_json::from_slice::<Take>(&read);
-    Some(match take {
-        Ok(take) if take.path == path && take.onward.passes() => Ok(take.onward),
-        Ok(take) if take.onward.passes() => Err(format!(
-            "{} stood as the word of a take of {}, which isn't it",
-            word.display(),
-            take.path.display()
+    Some(stood.map_err(|what| format!("{} stood as {what}, {KEPT_TAIL}", word.display())))
+}
+
+/// The word that what the kept file holds, `read`, says of the build
+/// at `path`, or what it is instead, in words that follow `stood as`.
+fn judged(read: &[u8], path: &Path) -> Result<Onward, String> {
+    match serde_json::from_slice::<Take>(read) {
+        Ok(take) if !take.onward.passes() => Err("no take's word".to_owned()),
+        Ok(take) if take.path != path => Err(format!(
+            "the word of a take of {}, which isn't it",
+            told::plain(&take.path.display().to_string())
         )),
-        _ => Err(format!("{} stood as no take's word", word.display())),
-    })
+        Ok(take) => match refused(&take, false) {
+            Some(why) => Err(format!("a word no take is asked with ({why})")),
+            None => Ok(take.onward),
+        },
+        Err(_) => Err("no take's word".to_owned()),
+    }
+}
+
+/// Why the file a take's word is kept in gives no word.
+enum Unread {
+    /// Nothing stands there.
+    Absent,
+    /// What stands there instead, in words that follow `stood as`.
+    Stood(String),
+}
+
+/// What the file `word` holds, read only where it is a plain file of
+/// at most [`KEPT_MOST`] bytes.
+///
+/// The word was a link, which is read without being followed or
+/// opened. A file is opened, so what stands at its name is looked at
+/// first and never followed: a link there leads the node nowhere, a
+/// pipe there is never waited on, and a file larger than a take's
+/// word could be is never read whole. It is opened so too, should
+/// something have taken its place between the look and the opening.
+fn read(word: &Path) -> Result<Vec<u8>, Unread> {
+    use std::io::Read as _;
+
+    use rustix::fs::{Mode, OFlags};
+
+    let unread = |error: &io::Error| match error.kind() {
+        io::ErrorKind::NotFound => Unread::Absent,
+        _ => Unread::Stood(format!("a file that can't be read ({error})")),
+    };
+    let plain = |found: &std::fs::Metadata| {
+        if !found.is_file() {
+            return Err(Unread::Stood("no plain file".to_owned()));
+        }
+        if found.len() > KEPT_MOST {
+            return Err(Unread::Stood(format!(
+                "{} bytes, more than the {KEPT_MOST} a take's word is kept in",
+                found.len()
+            )));
+        }
+        Ok(())
+    };
+    plain(&std::fs::symlink_metadata(word).map_err(|error| unread(&error))?)?;
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let opened = rustix::fs::open(word, flags, Mode::empty())
+        .map_err(|error| unread(&io::Error::from(error)))?;
+    let file = std::fs::File::from(opened);
+    plain(&file.metadata().map_err(|error| unread(&error))?)?;
+    let mut read = Vec::new();
+    // One byte past the most, so a file that grew since says so.
+    file.take(KEPT_MOST + 1)
+        .read_to_end(&mut read)
+        .map_err(|error| unread(&error))?;
+    if u64::try_from(read.len()).unwrap_or(u64::MAX) > KEPT_MOST {
+        return Err(Unread::Stood(format!(
+            "more than the {KEPT_MOST} bytes a take's word is kept in"
+        )));
+    }
+    Ok(read)
 }
 
 /// The build the file `word` names as a take's, or none where it
-/// reads as no take.
+/// reads as no take, or is no file a take's word is read from
+/// ([`read`]).
 ///
 /// # Errors
 ///
-/// When the file can't be read, as where none stands.
+/// When nothing stands there.
 pub(super) fn names(word: &Path) -> io::Result<Option<PathBuf>> {
-    let read = std::fs::read(word)?;
-    Ok(serde_json::from_slice::<Take>(&read)
-        .ok()
-        .map(|take| take.path))
+    match read(word) {
+        Ok(read) => Ok(serde_json::from_slice::<Take>(&read)
+            .ok()
+            .map(|take| take.path)),
+        Err(Unread::Absent) => Err(io::ErrorKind::NotFound.into()),
+        Err(Unread::Stood(_)) => Ok(None),
+    }
 }
 
 /// Keeps in `links` the take of the build of mycelium at `path` whose
 /// word is `onward`, where that word passes the build on: written
 /// whole beside its place and moved into it, so a node that starts
-/// reads all of it or none.
+/// reads all of it or none. What stands at the name it is written as
+/// first is taken away and the file made new, so it is written
+/// through no link left there.
 ///
 /// # Errors
 ///
@@ -286,7 +379,11 @@ pub(super) fn keep(links: &Path, path: &Path, onward: &Onward) -> io::Result<()>
         onward: onward.clone(),
     };
     let next = links.join(NAMED_NEXT);
-    let mut file = std::fs::File::create(&next)?;
+    super::pointed::gone(&next)?;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&next)?;
     file.write_all(&serde_json::to_vec(&take)?)?;
     file.write_all(b"\n")?;
     file.sync_all()?;

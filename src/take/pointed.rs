@@ -43,6 +43,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use super::told;
 use super::word::{self, Onward};
 
 /// The link's name in the folder of links.
@@ -112,8 +113,9 @@ pub struct Was {
     /// to which rooms.
     pub onward: Onward,
     /// What stood where that take's word would and didn't name the
-    /// build, if anything did: another take's word, or one written by
-    /// a node from before the word named its build.
+    /// build, if anything did, and what follows of it: another take's
+    /// word, one written by a node from before the word named its
+    /// build, or what is no take's word at all.
     pub stray: Option<String>,
 }
 
@@ -223,6 +225,10 @@ pub fn read(links: &Path) -> Option<Was> {
     })
 }
 
+/// How the stray of the link an older node lays ends ([`bare`]).
+const OLDER: &str = "so its take is read as asking for no passing; one that did ask was heard \
+     by a node from before the word named its build, and each room is then asked by name";
+
 /// What the link an older node lays for a take's word says of the
 /// build at `path` on trial in `links`, no file of a take standing
 /// there: the bare word where it names that build, since the node
@@ -234,16 +240,19 @@ fn bare(links: &Path, path: &Path) -> (Onward, Option<String>) {
         Ok(asked) if asked == path => (Onward::Bare, None),
         Ok(asked) => {
             let stray = format!(
-                "{} stood as a link to {}, which isn't it",
+                "{} stood as a link to {}, which isn't it, {OLDER}",
                 word.display(),
-                asked.display()
+                told::plain(&asked.display().to_string())
             );
             (Onward::No, Some(stray))
         }
         Err(_) => {
-            let stray = std::fs::symlink_metadata(&word)
-                .is_ok()
-                .then(|| format!("{} stood as no link, naming no build", word.display()));
+            let stray = std::fs::symlink_metadata(&word).is_ok().then(|| {
+                format!(
+                    "{} stood as no link, naming no build, {OLDER}",
+                    word.display()
+                )
+            });
             (Onward::No, stray)
         }
     }
@@ -335,7 +344,8 @@ pub fn unsaid(links: &Path) {
 /// ([`unsaid`]); nothing where none stands.
 fn unsaid_at(word: &Path, build: io::Result<Option<PathBuf>>) {
     let named = match build {
-        Ok(Some(build)) => build.display().to_string(),
+        // What a file or a link says of a build is said on one line.
+        Ok(Some(build)) => told::plain(&build.display().to_string()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return,
         Ok(None) | Err(_) => "no build".to_owned(),
     };
@@ -524,7 +534,7 @@ fn link(links: &Path, name: &str, target: &Path) -> io::Result<()> {
 }
 
 /// Removes `file`, which may not be there.
-fn gone(file: &Path) -> io::Result<()> {
+pub(super) fn gone(file: &Path) -> io::Result<()> {
     match std::fs::remove_file(file) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),

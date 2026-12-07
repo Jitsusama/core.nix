@@ -15,6 +15,14 @@ use super::*;
 /// names its rooms.
 const NAMED: &str = "mycelium.onward-to";
 
+/// How a line of the log ends that says the file stood as something
+/// other than the word of the take on trial. Our council 000150
+/// (F29), 7 December 2026: it ended as the older link's line does,
+/// blaming a node from before the word named its build, which never
+/// writes this file.
+const KEPT_TAIL: &str =
+    "so its take is read as asking for no passing, and each room is asked by name";
+
 /// The take of the build of mycelium at `path` whose word to go
 /// onward is `word`, read as it crosses a socket or a link.
 fn worded(path: &Path, word: &Value) -> Take {
@@ -209,8 +217,8 @@ async fn a_bare_word_an_older_node_laid_is_proved_and_goes_to_no_room() {
             vec![no_further(
                 &path,
                 "its take asked for it to go onward and named no rooms, as one said to a \
-                 node from before a take named its rooms, so it goes to none: ask the take \
-                 again with its rooms named"
+                 node from before a take named its rooms, so it goes to none: ask each \
+                 further room to take it by name"
             )]
         ),
         "its node is told nothing, and its log says why"
@@ -223,9 +231,6 @@ async fn a_bare_word_an_older_node_laid_is_proved_and_goes_to_no_room() {
 
 #[tokio::test]
 async fn rooms_named_of_another_build_send_this_one_no_further() {
-    let tail = "so its take is read as asking for no passing; one that did ask was heard by \
-                a node from before the word named its build, and each room is then asked by \
-                name";
     let (tern, before, path) = restarted_on("jjj-mycelium");
     keep_word_of(&tern, &to(&before, &["wren"]));
     let word = tern.links().join(NAMED);
@@ -236,7 +241,7 @@ async fn rooms_named_of_another_build_send_this_one_no_further() {
             vec![no_further(
                 &path,
                 &format!(
-                    "{} stood as the word of a take of {}, which isn't it, {tail}",
+                    "{} stood as the word of a take of {}, which isn't it, {KEPT_TAIL}",
                     word.display(),
                     before.display()
                 )
@@ -249,9 +254,6 @@ async fn rooms_named_of_another_build_send_this_one_no_further() {
 
 #[tokio::test]
 async fn what_stands_as_no_take_s_word_sends_a_build_no_further() {
-    let tail = "so its take is read as asking for no passing; one that did ask was heard by \
-                a node from before the word named its build, and each room is then asked by \
-                name";
     let (tern, _, path) = restarted_on("kkk-mycelium");
     let word = tern.links().join(NAMED);
     std::fs::write(&word, "wren\n").expect("something is laid");
@@ -261,7 +263,7 @@ async fn what_stands_as_no_take_s_word_sends_a_build_no_further() {
             None,
             vec![no_further(
                 &path,
-                &format!("{} stood as no take's word, {tail}", word.display())
+                &format!("{} stood as no take's word, {KEPT_TAIL}", word.display())
             )]
         ),
         "what can't be read as a take's word names no rooms"
@@ -319,6 +321,211 @@ async fn a_bare_word_is_taken_and_laid_nowhere_whoever_said_it() {
             crate::lines::said().contains(&line),
             "and its log says so: {:?}",
             crate::lines::said()
+        );
+    }
+}
+
+// Our council 000150 (F17), 7 December 2026: the word moved from a
+// link, which is read without being followed or opened, to a file
+// whose content says which rooms restart. So it is read only where
+// it is a plain file, of a size a take's word could be, and what it
+// says is judged as a take asked at a socket is.
+#[tokio::test]
+async fn a_word_kept_as_no_plain_file_sends_a_build_no_further() {
+    // A link in its place, to a file that holds the very take.
+    let aside = tempfile::tempdir().expect("a folder aside");
+    let elsewhere = aside.path().join("word");
+    let (tern, _, path) = restarted_on("jjj-mycelium");
+    let take = serde_json::to_vec(&to(&path, &["wren"])).expect("a take writes");
+    std::fs::write(&elsewhere, &take).expect("a take's word, elsewhere");
+    let word = tern.links().join(NAMED);
+    std::os::unix::fs::symlink(&elsewhere, &word).expect("a link in its place");
+    let no_file = format!("{} stood as no plain file, {KEPT_TAIL}", word.display());
+    assert_eq!(
+        proved(&tern).await,
+        (None, vec![no_further(&path, &no_file)]),
+        "a link is followed to nothing, whatever stands where it leads"
+    );
+    assert_eq!(
+        std::fs::read(&elsewhere).ok(),
+        Some(take),
+        "and what it led to is left as it was"
+    );
+
+    // And a folder there says so, where it read as an older node's doing.
+    let (tern, _, path) = restarted_on("kkk-mycelium");
+    let word = tern.links().join(NAMED);
+    std::fs::create_dir(&word).expect("a folder in its place");
+    let no_file = format!("{} stood as no plain file, {KEPT_TAIL}", word.display());
+    // The last line of the two this test's thread has said by now.
+    let (told, said) = proved(&tern).await;
+    assert_eq!(
+        (told, said.last()),
+        (None, Some(&no_further(&path, &no_file))),
+        "a folder holds no take's word"
+    );
+}
+
+#[tokio::test]
+async fn a_word_kept_that_no_take_is_asked_with_sends_a_build_no_further() {
+    let many: Vec<String> = (0..65).map(|room| format!("room-{room}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    let named: &[&str] = &["wren", "os\u{202e}prey"];
+    let cases = [
+        (
+            many.as_slice(),
+            "a take names at most 64 rooms to go onward to, and this names 65",
+        ),
+        (
+            named,
+            "a take names each room it goes onward to as a machine is named, in at most 64 \
+             bytes of letters, digits, dashes, dots and underscores; named otherwise: 1 of \
+             the 2 this names",
+        ),
+    ];
+    for (rooms, refused) in cases {
+        let (tern, _, path) = restarted_on("jjj-mycelium");
+        keep_word_of(&tern, &to(&path, rooms));
+        let word = tern.links().join(NAMED);
+        let why = format!(
+            "{} stood as a word no take is asked with ({refused}), {KEPT_TAIL}",
+            word.display()
+        );
+        // The last line this test's thread has said, of each in turn.
+        let (told, said) = proved(&tern).await;
+        assert_eq!(
+            (told, said.last()),
+            (None, Some(&no_further(&path, &why))),
+            "a word the socket refuses is no word where it is kept either"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_word_kept_past_the_size_of_one_sends_a_build_no_further() {
+    let (tern, _, path) = restarted_on("jjj-mycelium");
+    // A take's word as it is kept, and blanks after it, which read as
+    // the same take: only its size says it is no word a node kept.
+    let mut kept = serde_json::to_vec(&to(&path, &["wren"])).expect("a take writes");
+    kept.resize(64 * 1024, b' ');
+    let word = tern.links().join(NAMED);
+    std::fs::write(&word, kept).expect("the word is laid");
+    let why = format!(
+        "{} stood as 65536 bytes, more than the 16384 a take's word is kept in, {KEPT_TAIL}",
+        word.display()
+    );
+    assert_eq!(
+        proved(&tern).await,
+        (None, vec![no_further(&path, &why)]),
+        "it is read only up to the size a take's word could be"
+    );
+}
+
+// Our council 000150 (F17), 7 December 2026: the word was written
+// through whatever stood at the name it is written as before it is
+// moved into place, so a link there had the node write the take
+// where the link led, and then moved the link into the word's place.
+#[tokio::test]
+async fn a_take_writes_its_word_through_no_link_left_where_it_is_written() {
+    let aside = tempfile::tempdir().expect("a folder aside");
+    let elsewhere = aside.path().join("another's");
+    std::fs::write(&elsewhere, "another's").expect("a file elsewhere");
+    let (tern, path) = about_to_take();
+    std::os::unix::fs::symlink(&elsewhere, tern.links().join(".mycelium.onward-to.new"))
+        .expect("a link where the word is written");
+    let take = to(&path, &["wren"]);
+    let said = here(&tern.given, &take).await;
+    assert_eq!(said.expect("it is taken")["ended"], "restarting");
+    assert_eq!(
+        std::fs::read_to_string(&elsewhere).ok().as_deref(),
+        Some("another's"),
+        "what the link led to is left as it was"
+    );
+    let word = tern.links().join(NAMED);
+    assert!(
+        std::fs::symlink_metadata(&word).is_ok_and(|kept| kept.is_file()),
+        "and the word stands as a file of its own"
+    );
+    assert_eq!(kept(&tern), Some(take), "holding the take as it was said");
+}
+
+// The same finding: what the file says was put in a line of the log
+// as it stood, and a build's path in it may hold what ends a line.
+#[test]
+fn a_word_left_naming_a_build_in_words_that_end_a_line_is_said_on_one_line() {
+    let tern = stood();
+    let path = Path::new("/nix/store/jjj-mycelium\nmycelium: no line of this node's");
+    keep_word_of(&tern, &to(path, &["wren"]));
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    let word = tern.links().join(NAMED);
+    let line = format!(
+        "mycelium: {}, left with no build on trial and naming /nix/store/jjj-mycelium \
+         mycelium: no line of this node's, is taken away",
+        word.display()
+    );
+    assert!(
+        !beside(&tern, NAMED) && crate::lines::said().contains(&line),
+        "what a file says of a build is said plain: {:?}",
+        crate::lines::said()
+    );
+}
+
+// Our council 000150 (F16), 7 December 2026: a line of the log named
+// each room a take named before the take was judged, so a room named
+// as no machine is, in letters that turn a line about or stand as
+// two rooms, was said there, and on each room the take went on to.
+#[test]
+fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
+    let path = a_build().path;
+    let said = |rooms: &[&str]| to(&path, rooms).onward.to_string();
+    assert_eq!(
+        said(&["wren", "os\u{202e}prey", "a,b", "tern skiff", "osprey"]),
+        ", to go onward to osprey, wren, and 3 named as no machine is",
+        "the rooms that are named as a machine is, and how many aren't"
+    );
+    assert_eq!(
+        said(&["a room", "\u{2800}"]),
+        ", to go onward to 2 named as no machine is",
+        "and a take that names none so says only how many it names"
+    );
+    let long = "r".repeat(65);
+    assert_eq!(
+        said(&["wren", &long]),
+        ", to go onward to wren, and 1 named as no machine is",
+        "a name past the longest a machine's is, is none"
+    );
+}
+
+// Our council 000150 (F4, F10), 7 December 2026: nothing held that a
+// link let go takes the rooms a take named with it, so a build
+// taken after it could have been read as asking for them.
+#[test]
+fn a_link_let_go_takes_the_rooms_a_take_named_with_it() {
+    let (tern, path) = about_to_take();
+    keep_word_of(&tern, &to(&path, &["wren"]));
+    let left = pointed::let_go(&tern.given.links).expect("the link is let go");
+    assert!(
+        left.is_empty() && !beside(&tern, NAMED),
+        "the word goes with the link it stood beside: {left:?}"
+    );
+}
+
+// Our council 000150 (F7, F11), 7 December 2026: the bounds were
+// tried one past each, and never at them.
+#[test]
+fn rooms_named_up_to_the_most_and_a_name_at_its_longest_are_no_cause_to_refuse() {
+    let path = a_build().path;
+    let many: Vec<String> = (0..64).map(|room| format!("room-{room}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    let longest = "r".repeat(64);
+    let spelled: &[&str] = &[longest.as_str(), "a-b_c.d", "Wren9"];
+    for rooms in [many.as_slice(), spelled] {
+        assert_eq!(
+            word::refused(&to(&path, rooms), false),
+            None,
+            "a take that names {} rooms, the longest in {} bytes",
+            rooms.len(),
+            rooms.iter().map(|room| room.len()).max().unwrap_or(0)
         );
     }
 }

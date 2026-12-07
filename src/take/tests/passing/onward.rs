@@ -374,10 +374,35 @@ fn a_take_whose_record_cant_be_written_leaves_no_word_of_it() {
     assert_eq!(tern.linked(), None, "and its link is pointed at nothing");
     // Our council 000136, F2: what else it had laid stood on, since
     // what couldn't be removed first ended the clearing.
-    let word = ["mycelium.onward-to", ".mycelium.onward-to.new"];
-    for left in ["mycelium.linked", ".mycelium.new", word[0], word[1]] {
+    // Our council 000150, F12: the name the word is written as first
+    // was looked for here too, and is moved into place before the
+    // record is tried, so nothing here could find it left. It has a
+    // test of its own, below.
+    for left in ["mycelium.linked", ".mycelium.new", "mycelium.onward-to"] {
         assert!(!beside(&tern, left), "nor {left}");
     }
+}
+
+// Our council 000150, F12, 7 December 2026: and what a write that
+// ended early left under the name a word is written as first is
+// taken away by a pointing that fails, which nothing held.
+#[test]
+fn a_pointing_that_fails_takes_away_what_was_left_where_a_word_is_written_first() {
+    let tern = stood();
+    let path = tern.build("bbb-mycelium", true);
+    let was = tern.links().join("mycelium.was");
+    std::fs::create_dir_all(was.join("kept")).expect("a folder in the record's place");
+    let first = ".mycelium.onward-to.new";
+    std::fs::write(tern.links().join(first), "half a word").expect("half a word is left");
+
+    // A take of the one machine keeps no word, so nothing moves what
+    // was left into the word's place before the record is tried.
+    pointed::point(&tern.given.links, &path, None, (true, &Onward::No))
+        .expect_err("its record can't be written");
+    assert!(
+        !beside(&tern, first) && !beside(&tern, "mycelium.onward-to"),
+        "nothing is left that a later write would find in its way"
+    );
 }
 
 // Core's council 000138, F19, 7 December 2026, on the script that
