@@ -18366,6 +18366,62 @@ mod tests {
         );
     }
 
+    // A worker's node reads of a far session's waits only whether it
+    // holds any, to tell no lane idle that waits: so that goes on the
+    // pace. A second wait beside the first, with a step and a clock,
+    // went to a sibling as soon, and a tick alone each minute.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_that_a_session_waits_and_not_each_thing_it_waits_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let first = ("look", "2026-12-07T12:46:00Z", 1);
+        store.start_here("lane01", at_work("lane01", &[], first, true), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        says(&mut far, &said).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+        let waiting = |jobs: &[&str], at: &str| {
+            let mut body = at_work("lane01", &[], ("bash", at, 2), true);
+            body["waits"] = (jobs.iter())
+                .map(|job| json!({"job": job, "label": "a build"}))
+                .collect();
+            body
+        };
+
+        time_passes(paced::PACE).await;
+        store.start_here("lane01", waiting(&["j1"], "2026-12-07T12:46:10Z"), true);
+        let waits_at = tokio::time::Instant::now();
+        let told = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        assert!(
+            tokio::time::Instant::now() < waits_at + paced::PACE,
+            "a session come to wait waited on more than its pace"
+        );
+        assert!(
+            matches!(
+                told.last(),
+                Some(Frame::Presence { body, .. }) if body["waits"][0]["job"] == "j1"
+            ),
+            "a sibling is told what a session came to wait on: {told:?}"
+        );
+
+        time_passes(paced::PACE).await;
+        let more = waiting(&["j1", "j2"], "2026-12-07T12:46:20Z");
+        store.start_here("lane01", more, true);
+        time_passes(paced::REFRESH + paced::PACE).await;
+        store.start_here("mark", json!({"session": "mark"}), true);
+        let after = heard_until(&mut lines, |frame| presence_of(frame, "mark")).await;
+        assert!(
+            !after.iter().any(|frame| presence_of(frame, "lane01")),
+            "a sibling was told a session again for a second thing it waits on: {after:?}"
+        );
+    }
+
     // A home tells a room whole each of its own sessions that shares a
     // quest with one of the room's, less what only a launcher reads:
     // its step and what it waits on went with it, at each step.
