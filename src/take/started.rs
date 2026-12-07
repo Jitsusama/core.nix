@@ -62,7 +62,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::{Given, Kind, LET_GO, POINTED_BACK, TOOK, Take, Taken, UNPROVED, keep, pointed};
+use super::{
+    Given, Kind, LET_GO, Onward, POINTED_BACK, TOOK, Take, Taken, UNPROVED, keep, pointed,
+};
 use crate::client::Client;
 use crate::store::{self, Changes, Store};
 use crate::wire::Request;
@@ -130,7 +132,7 @@ pub fn started(given: &Given) -> Started {
         let take = Take {
             kind: Kind::Mycelium,
             path: trial,
-            onward: false,
+            onward: Onward::No,
         };
         keep(
             &given.kept,
@@ -218,7 +220,7 @@ fn let_go(given: &Given) -> Option<Taken> {
     let take = Take {
         kind: Kind::Mycelium,
         path,
-        onward: false,
+        onward: Onward::No,
     };
     let taken = Taken::now(&take, LET_GO, Some(why));
     keep(&given.kept, &taken);
@@ -377,7 +379,7 @@ fn take_of(was: &pointed::Was) -> Take {
     Take {
         kind: Kind::Mycelium,
         path: was.path.clone(),
-        onward: was.onward,
+        onward: was.onward.clone(),
     }
 }
 

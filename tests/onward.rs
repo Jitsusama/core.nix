@@ -53,10 +53,11 @@ fn bounded(pid: rustix::process::Pid) -> (mpsc::Sender<()>, Arc<AtomicBool>) {
 // KP0L6A ae8eebc8, 6 December 2026: a take asks for its build to go
 // onward with a word of its own, which a person says as `--onward`.
 // A harness asked so is refused by the node in words no other take
-// is, so the answer tells that the word reached it.
+// is, so the answer tells that the word reached it. KP0L6A a64e853f,
+// 7 December 2026: the word names its rooms, as `--onward ROOM,ROOM`.
 #[test]
 fn a_take_asked_with_onward_says_the_word_to_its_node() {
-    let (answered, ended) = asked_of_a_node(&["--onward"]);
+    let (answered, ended) = asked_of_a_node(&["--onward", "wren,osprey"]);
     assert!(
         answered.contains("a harness goes onward to no machine"),
         "the node heard that the take asks for a passing: {answered}{ended}"

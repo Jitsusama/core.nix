@@ -304,11 +304,14 @@ pub enum Request {
         /// node runs is then left, so it only ever has less taken.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
-        /// Whether the build is to go onward: once `machine` proves it,
-        /// its node asks the rooms beside it to take it too, each
-        /// asked the same. Absent, the take is of `machine` alone.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        onward: bool,
+        /// Whether the build is to go onward, and to which rooms: once
+        /// `machine` proves it, its node asks those of them beside it
+        /// to take it too, each asked the same
+        /// ([`crate::take::Onward`]). Rooms are named as `to`, every
+        /// room as `onward` with `to_all`, and a bare `onward` is
+        /// refused. Absent, the take is of `machine` alone.
+        #[serde(flatten)]
+        onward: crate::take::Onward,
     },
     /// Records that the session asking, as the kernel and pi's records
     /// prove it, heads the orchestrating quest `heads` and orchestrates
@@ -1792,7 +1795,7 @@ mod tests {
             path: "/nix/store/abc-mycelium".into(),
             from: None,
             passed: false,
-            onward: false,
+            onward: crate::take::Onward::No,
         };
         assert_eq!(
             serde_json::from_str::<Request>(said).expect("a take reads"),

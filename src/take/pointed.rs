@@ -43,6 +43,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use super::word::{self, Onward};
+
 /// The link's name in the folder of links.
 pub const LINK: &str = "mycelium";
 
@@ -70,8 +72,12 @@ const STARTED: &str = "mycelium.started";
 const LINKED: &str = "mycelium.linked";
 
 /// The name beside it of the link to the build on trial that says its
-/// take asked for it to go onward. It counts only where it names that
-/// build, and goes with the trial however that ends.
+/// take asked for it to go onward to every room, as a build from
+/// before a take named its rooms reads it. It counts only where it
+/// names that build, and goes with the trial however that ends. This
+/// build reads the word of a take in the file a take keeps
+/// ([`word::NAMED`]), and the link with no file as the bare word of
+/// a node from before, which goes to no room.
 const ONWARD: &str = "mycelium.onward";
 
 /// The name beside it of the link to a build pointed back from by what
@@ -102,8 +108,9 @@ pub struct Was {
     /// Whether the node stood linked with another machine as it took
     /// that build.
     pub linked: bool,
-    /// Whether the take of that build asked for it to go onward.
-    pub onward: bool,
+    /// Whether the take of that build asked for it to go onward, and
+    /// to which rooms.
+    pub onward: Onward,
     /// What stood where that take's word would and didn't name the
     /// build, if anything did: another take's word, or one written by
     /// a node from before the word named its build.
@@ -201,19 +208,10 @@ pub fn read(links: &Path) -> Option<Was> {
     };
     // Said of this build, and not what another take left standing,
     // which is read here, while it stands: the proof takes it away.
-    let word = links.join(ONWARD);
-    let said = std::fs::read_link(&word);
-    let onward = said.as_ref().is_ok_and(|asked| *asked == path);
-    let stray = match said {
-        Ok(_) if onward => None,
-        Ok(asked) => Some(format!(
-            "{} stood as a link to {}, which isn't it",
-            word.display(),
-            asked.display()
-        )),
-        Err(_) => std::fs::symlink_metadata(&word)
-            .is_ok()
-            .then(|| format!("{} stood as no link, naming no build", word.display())),
+    let (onward, stray) = match word::kept(links, &path) {
+        Some(Ok(onward)) => (onward, None),
+        Some(Err(stray)) => (Onward::No, Some(stray)),
+        None => bare(links, &path),
     };
     Some(Was {
         was: (was != Path::new(NONE)).then_some(was),
@@ -225,10 +223,39 @@ pub fn read(links: &Path) -> Option<Was> {
     })
 }
 
+/// What the link an older node lays for a take's word says of the
+/// build at `path` on trial in `links`, no file of a take standing
+/// there: the bare word where it names that build, since the node
+/// that laid it knew of no rooms to name; else what stood there, to
+/// be said, if anything did.
+fn bare(links: &Path, path: &Path) -> (Onward, Option<String>) {
+    let word = links.join(ONWARD);
+    match std::fs::read_link(&word) {
+        Ok(asked) if asked == path => (Onward::Bare, None),
+        Ok(asked) => {
+            let stray = format!(
+                "{} stood as a link to {}, which isn't it",
+                word.display(),
+                asked.display()
+            );
+            (Onward::No, Some(stray))
+        }
+        Err(_) => {
+            let stray = std::fs::symlink_metadata(&word)
+                .is_ok()
+                .then(|| format!("{} stood as no link, naming no build", word.display()));
+            (Onward::No, stray)
+        }
+    }
+}
+
 /// Points the link in `links` at `path`, recording what it named before,
 /// or the build the node `ran` where it named nothing, whether the
-/// node stood `linked` with another machine, and whether its take asked
-/// for it to go `onward`, which is kept as a link that names `path`.
+/// node stood `linked` with another machine, and the word its take
+/// said of going `onward`: one that names its rooms is kept as a file
+/// holding the take ([`word::keep`]), and one that says every room as
+/// that file and as a link that names `path` too, which a build from
+/// before a take named its rooms reads. A bare word lays nothing.
 /// What an earlier take left that says onward is taken away first, so
 /// a take says so only for itself. No build may be on trial as this
 /// is called, which a take sees to before it asks: a pointing that
@@ -244,7 +271,7 @@ pub fn point(
     links: &Path,
     path: &Path,
     ran: Option<&Path>,
-    (linked, onward): (bool, bool),
+    (linked, onward): (bool, &Onward),
 ) -> io::Result<()> {
     std::fs::create_dir_all(links)?;
     let was = named(links);
@@ -253,16 +280,26 @@ pub fn point(
         gone(&links.join(STARTED))?;
         gone(&links.join(LINKED))?;
         gone(&links.join(ONWARD))?;
+        gone(&links.join(word::NAMED))?;
         if linked {
             std::fs::File::create(links.join(LINKED))?.sync_all()?;
         }
-        if onward {
+        if *onward == Onward::All {
             std::os::unix::fs::symlink(path, links.join(ONWARD))?;
         }
+        word::keep(links, path, onward)?;
         link(links, WAS, was).and_then(|()| link(links, LINK, path))
     };
     pointed().inspect_err(|_| {
-        for laid in [ONWARD, LINKED, STARTED, NEXT, WAS] {
+        for laid in [
+            ONWARD,
+            word::NAMED,
+            word::NAMED_NEXT,
+            LINKED,
+            STARTED,
+            NEXT,
+            WAS,
+        ] {
             let _ = gone(&links.join(laid));
         }
     })
@@ -286,13 +323,23 @@ pub fn unsaid(links: &Path) {
     if !record.is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
         return;
     }
-    let word = links.join(ONWARD);
-    let named = match std::fs::read_link(&word) {
-        Ok(build) => build.display().to_string(),
+    let link = std::fs::read_link(links.join(ONWARD)).map(Some);
+    let file = word::names(&links.join(word::NAMED));
+    for (word, build) in [(ONWARD, link), (word::NAMED, file)] {
+        unsaid_at(&links.join(word), build);
+    }
+}
+
+/// Takes away `word`, a take's word that stands with no build on
+/// trial, which names `build` as far as it could be read, and says so
+/// ([`unsaid`]); nothing where none stands.
+fn unsaid_at(word: &Path, build: io::Result<Option<PathBuf>>) {
+    let named = match build {
+        Ok(Some(build)) => build.display().to_string(),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return,
-        Err(_) => "no build".to_owned(),
+        Ok(None) | Err(_) => "no build".to_owned(),
     };
-    match gone(&word) {
+    match gone(word) {
         Ok(()) => said!(
             "mycelium: {}, left with no build on trial and naming {named}, is taken away",
             word.display()
@@ -325,7 +372,8 @@ pub fn proven(links: &Path) -> io::Result<()> {
     gone(&links.join(WAS))?;
     gone(&links.join(STARTED))?;
     gone(&links.join(LINKED))?;
-    gone(&links.join(ONWARD))
+    gone(&links.join(ONWARD))?;
+    gone(&links.join(word::NAMED))
 }
 
 /// Takes away the link in `links`, and then what says a take there
@@ -339,13 +387,22 @@ pub fn proven(links: &Path) -> io::Result<()> {
 /// When the link itself can't be removed, and nothing else is then.
 pub fn let_go(links: &Path) -> io::Result<Vec<(PathBuf, io::Error)>> {
     gone(&links.join(LINK))?;
-    let left = [WAS, STARTED, LINKED, ONWARD, UNPROVED, BEFORE, TAKEN]
-        .into_iter()
-        .filter_map(|name| {
-            let file = links.join(name);
-            gone(&file).err().map(|error| (file, error))
-        })
-        .collect();
+    let left = [
+        WAS,
+        STARTED,
+        LINKED,
+        ONWARD,
+        word::NAMED,
+        UNPROVED,
+        BEFORE,
+        TAKEN,
+    ]
+    .into_iter()
+    .filter_map(|name| {
+        let file = links.join(name);
+        gone(&file).err().map(|error| (file, error))
+    })
+    .collect();
     Ok(left)
 }
 

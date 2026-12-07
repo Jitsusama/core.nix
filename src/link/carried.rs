@@ -1037,7 +1037,7 @@ mod tests {
         let take = crate::take::Take {
             kind: crate::take::Kind::Mycelium,
             path: "/nix/store/abc-mycelium".into(),
-            onward: false,
+            onward: crate::take::Onward::No,
         };
         let asked = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium"});
         (take, json!({"ask": 0, "asked": {"Take": asked}}))

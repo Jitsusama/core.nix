@@ -188,7 +188,7 @@ mod tests {
         let take = Take {
             kind,
             path: "/nix/store/qqq-mycelium".into(),
-            onward: false,
+            onward: crate::take::Onward::No,
         };
         let (tells, moved) = watch::channel(0_u64);
         let fact = std::sync::Mutex::new(before.clone());

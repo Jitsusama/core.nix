@@ -10,7 +10,7 @@ fn harness_at(path: &str) -> Take {
     Take {
         kind: Kind::Harness,
         path: path.into(),
-        onward: false,
+        onward: Onward::No,
     }
 }
 
@@ -48,13 +48,31 @@ fn a_take_asked_is_logged_with_who_asked_as_the_kernel_says() {
 #[test]
 fn a_take_asked_to_go_onward_is_logged_as_asked_so() {
     let asker = told::Asker::of((Some(412), Some(1000)), None, None);
-    let said = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium", "onward": true});
-    let take: Take = serde_json::from_value(said).expect("a take reads");
-    assert_eq!(
-        told::asked(&asker, "kestrel", &take),
-        "take asked of kestrel: mycelium at /nix/store/abc-mycelium, to go onward, by pid 412, \
-         uid 1000, in no control group that can be read"
-    );
+    // KP0L6A a64e853f, 7 December 2026: and to which rooms, since the
+    // word names them now.
+    let rooms: Vec<String> = (0..10).map(|room| format!("room{room}")).collect();
+    for (word, said) in [
+        (json!({"to": ["wren", "osprey"]}), " to osprey, wren"),
+        (
+            json!({"to": rooms}),
+            " to room0, room1, room2, room3, room4, room5, room6, room7 and 2 more",
+        ),
+        (json!({"onward": true, "to_all": true}), " to every room"),
+        (json!({"onward": true}), ", naming no rooms"),
+    ] {
+        let mut take = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium"});
+        for (key, value) in word.as_object().expect("a word's fields") {
+            take[key.as_str()] = value.clone();
+        }
+        let take: Take = serde_json::from_value(take).expect("a take reads");
+        assert_eq!(
+            told::asked(&asker, "kestrel", &take),
+            format!(
+                "take asked of kestrel: mycelium at /nix/store/abc-mycelium, to go \
+                 onward{said}, by pid 412, uid 1000, in no control group that can be read"
+            )
+        );
+    }
 }
 
 #[test]
@@ -221,7 +239,7 @@ async fn what_nix_says_of_its_cache_crosses_without_the_caches_secrets() {
     let take = Take {
         kind: Kind::Harness,
         path: path.clone(),
-        onward: false,
+        onward: Onward::No,
     };
     assert_eq!(
         here(&tern.given, &take).await,

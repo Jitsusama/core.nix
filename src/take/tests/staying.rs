@@ -152,7 +152,7 @@ async fn a_room_marked_to_stay_takes_no_harness_passed_to_it() {
     let take = Take {
         kind: Kind::Harness,
         path: tern.path("ggg-harness"),
-        onward: false,
+        onward: Onward::No,
     };
     let mark = marked(&tern.given);
     let asked = tern.asked_of_nix();
