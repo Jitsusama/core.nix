@@ -41039,6 +41039,17 @@ mod tests {
         Stopped,
     }
 
+    /// Whether skiff took [`CARRIED`] back from tern.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Took {
+        /// It never did.
+        Never,
+        /// It took the quest's handover from tern for a carry and then
+        /// took the quest back from it, as a person's `unshare --from`
+        /// does.
+        Back,
+    }
+
     /// What stands between tern and skiff of a seat's own arrival.
     #[derive(Debug, Clone, Copy)]
     struct Seats<'a> {
@@ -41058,6 +41069,9 @@ mod tests {
         unmarkable: bool,
         /// What skiff holds of [`CARRIED`] itself.
         own: Own,
+        /// Whether skiff took [`CARRIED`] back from tern before tern
+        /// asks.
+        took: Took,
     }
 
     impl Seats<'_> {
@@ -41069,6 +41083,7 @@ mod tests {
             node_fails: None,
             unmarkable: false,
             own: Own::Reaches,
+            took: Took::Never,
         };
         /// Tern's end says it carries a seat's own arrival, and skiff
         /// keeps its maker's word that tern was given [`CARRIED`],
@@ -41115,6 +41130,11 @@ mod tests {
         }
         if matches!(seats.own, Own::Stopped) {
             (shares.ledgers().stop(CARRIED)).expect("stopped by a person");
+        }
+        if seats.took == Took::Back {
+            let marked = shares.take_for_a_carry("tern", CARRIED);
+            let taken = marked.and_then(|()| shares.take_back("tern", CARRIED));
+            taken.expect("taken for a carry, then taken back");
         }
     }
 
@@ -41236,6 +41256,49 @@ mod tests {
         let handed = std::iter::from_fn(|| handed.try_recv().ok()).collect();
         let marked = marks.takes_carry("tern", CARRIED).expect("its mark");
         (answers.into_values().collect(), handed, marked)
+    }
+
+    // KP0L6A's e736e820, 5 December 2026: within a told carry's hour
+    // the room's ask put back the mark a person had taken away with
+    // `unshare --from`, the older word outlasting the newer.
+    #[tokio::test]
+    async fn a_told_carry_ordered_before_its_quest_was_taken_back_lets_no_arrival() {
+        let keyed = (Proof::Key, false);
+        let taken = Seats {
+            took: Took::Back,
+            ..Seats::UNSAID
+        };
+        let made = || MadeBy::Kept("kestrel");
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+        let before = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &before, keyed, (asked(), taken)).await;
+        let [Err(why)] = answers.as_slice() else {
+            panic!("a carry ordered before its quest was taken back lets no arrival: {answers:?}");
+        };
+        let spent = "skiff starts no arrival for tern: the carry of QEST-20261124-SKIFF1 from \
+                     tern that the end that made skiff told of was ordered before skiff took \
+                     that quest back from tern at ";
+        assert!(
+            why.starts_with(spent) && why.ends_with(" (mycelium unshare --from)"),
+            "it is refused as outranked by the taking back, and when that was: {why}"
+        );
+        assert!(
+            handed.is_empty() && !marked,
+            "nothing is started, and the mark taken away isn't put back: {handed:?}"
+        );
+        // One ordered after the quest was taken back is the newer word.
+        let after = [(
+            "kestrel",
+            told_to_skiff(jiff::SignedDuration::from_secs(-10)),
+        )];
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &after, keyed, (asked(), taken)).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
+            "a carry ordered after it lets its arrival as before: {answers:?}"
+        );
+        assert!(marked, "and the mark is made again on that newer word");
     }
 
     // KP0L6A's e736e820, 5 December 2026: a key proves only the room

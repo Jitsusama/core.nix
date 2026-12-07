@@ -22960,6 +22960,50 @@ mod tests {
         (skiff, tern)
     }
 
+    // KP0L6A's e736e820, 5 December 2026: within a told carry's hour a
+    // room's ask put back the mark a person had taken away, since
+    // nothing kept when the quest was taken back to weigh against when
+    // the carry was ordered.
+    #[test]
+    fn a_quest_taken_back_while_taken_for_a_carry_keeps_when_it_was() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let taken_back = || places.taken_back("tern", QUEST).expect("it reads");
+        places.take_back("tern", QUEST).expect("taken back");
+        assert_eq!(
+            taken_back(),
+            None,
+            "a quest only given keeps no time as it is taken back"
+        );
+        let before = jiff::Timestamp::now();
+        places.take_for_a_carry("tern", QUEST).expect("marked");
+        places.take_back("tern", QUEST).expect("taken back");
+        let kept = taken_back().expect("one taken for a carry keeps when it was taken back");
+        assert!(
+            before <= kept && kept <= jiff::Timestamp::now(),
+            "the time it was taken back: {kept}"
+        );
+        assert!(
+            !places.takes_carry("tern", QUEST).expect("looked for"),
+            "and its mark is gone"
+        );
+        places
+            .take_for_a_carry("tern", QUEST)
+            .expect("marked again");
+        places.give("tern", QUEST).expect("given again");
+        assert_eq!(
+            taken_back(),
+            Some(kept),
+            "marked or given again, the time stays for a carry ordered before it"
+        );
+        let pair = places.state.join("siblings/tern").join(QUEST);
+        fs::write(pair.join("taken-back"), "soon").expect("written");
+        assert!(
+            places.taken_back("tern", QUEST).is_err(),
+            "a time that doesn't read is no word that it never was"
+        );
+    }
+
     // WCJQSG 657c58e9 (2): a share once begun had no stop short of a node
     // restart. Each file asked is judged as it is asked, so taking the
     // quest back from a worker, or stopping its share, sends nothing more

@@ -3302,6 +3302,44 @@ mod tests {
         );
     }
 
+    // KP0L6A's e736e820, 5 December 2026: the person's later word
+    // that takes a quest back outranks a carry ordered before it.
+    #[test]
+    fn a_carry_ordered_no_later_than_its_quest_was_taken_back_is_told_no_more() {
+        let taken_back: jiff::Timestamp = "2026-12-05T11:50:00Z".parse().expect("a time");
+        let altered = |alter: fn(&mut Value)| {
+            let mut line = makers_line("2026-12-05T11:40:00Z");
+            alter(&mut line);
+            line
+        };
+        let others = altered(|line| line["quest"] = json!("QEST-20261107-OTHER1"));
+        let wrens = altered(|line| line["from"] = json!("wren"));
+        let undated = altered(|line| {
+            line.as_object_mut().expect("a line").remove("at");
+        });
+        let after = makers_line("2026-12-05T11:50:01Z");
+        let lines = vec![
+            makers_line("2026-12-05T11:40:00Z"),
+            makers_line("2026-12-05T11:50:00Z"),
+            after.clone(),
+            others.clone(),
+            wrens.clone(),
+            undated.clone(),
+        ];
+        let mut told = BTreeMap::from([("kestrel".to_owned(), lines)]);
+        assert_eq!(
+            super::told_after(&mut told, QUEST, "tern", taken_back),
+            2,
+            "the one ordered before the quest was taken back and the one ordered as it was"
+        );
+        assert_eq!(
+            told["kestrel"],
+            [after, others, wrens, undated],
+            "one ordered after it stays, as does one of another quest or room, and one of \
+             no time, which is no word either way"
+        );
+    }
+
     #[test]
     fn a_told_carry_lets_an_arrival_only_as_it_was_ordered() {
         let otherwise = Err(format!(
