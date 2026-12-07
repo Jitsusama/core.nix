@@ -1335,6 +1335,23 @@ QtObject {
                 Gone.reopenNamed(ferry("1"), "b1"), Gone.reopenNamed(ferry("2"), "b1"),
                 Gone.reopenNamed({ id: "s-a", released: { from: "host", at: "3" } }, "b1")],
             ["s-a boot b1", "s-a boot b2", "s-a apart 1", "s-a apart 2", "s-a apart 3"]);
+        // A critical notice is kept by its id, when it came and when it was
+        // last raised, so one said again in place is itself, and one raised
+        // again, another id, or one a store begun afresh gives its id again,
+        // is one that wasn't there. Its words are never kept.
+        const battery = { id: 7, at: "2026-12-07T10:00:00Z", summary: "Battery at 10%", body: "" };
+        const batteryOut = Gone.heldTaken({}, desk, [Gone.noticeNamed(battery)]);
+        const stillOut = said => Gone.holdsOnly(batteryOut, desk,
+            [Gone.noticeNamed(Object.assign({}, battery, said))]);
+        expect("a critical notice is itself read or said again in place, and one that wasn't "
+            + "there raised again, under another id or come at another time; its name holds "
+            + "none of its words",
+            [stillOut({ read: false }), stillOut({ summary: "Battery at 2%", body: "Plug in." }),
+                stillOut({ raisedAt: "2026-12-07T10:05:00Z" }), stillOut({ id: 8 }),
+                stillOut({ at: "2026-12-09T08:00:00Z" }),
+                /Battery|Plug/.test(Gone.noticeNamed(Object.assign({}, battery,
+                    { body: "Plug in." })))],
+            [true, true, false, false, false, false]);
         const heldItem = (is, weight) => ({ is: is, weight: weight });
         const heldBands = { now: [heldItem("item:Sign In", 5), heldItem("item:Say Yes", 1)],
             agent: [heldItem("want:A:question:1", 3)], agentAt: 1,

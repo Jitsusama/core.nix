@@ -2416,7 +2416,8 @@ Provider {
             for (const name of latelyNames(whole, source))
                 hidden[name] = true;
         }
-        return criticalNotices.filter(notice => hidden[String(notice.id)] !== true);
+        return criticalNotices.filter(
+            notice => hidden[ForYouGone.noticeNamed(notice)] !== true);
     }
     // The sessions there are to reopen, Agents' own row, drawn the same as
     // there, which For You lists as a thing to do while any are left (Joel
@@ -2940,6 +2941,9 @@ Provider {
             held[ForYouGone.latelyKey(source)] = latelyNames(latelyCriticalWhole, source);
         givenLeaves(ForYouGone.heldStanding(gone, held));
     }
+    // As a notice comes or goes too, since the bands hold none of it: the
+    // one let-go that runs with the launcher shut, where the tray alone
+    // says the count.
     onLatelyCriticalWholeChanged: Qt.callLater(provider.heldLetGo)
     // How many things the tray counts sit inside rows he took out, which
     // it takes off its count (ForYouHolds.qml's out), so the tray, For
@@ -3314,9 +3318,11 @@ Provider {
             up[source] = latelyOut(gone, whole, source) ? [] : whole[source] ?? [];
         return up;
     }
-    // The names a source's critical notices unread are kept by.
+    // The names a source's critical notices unread are kept by, each
+    // saying when it came and was last raised (ForYouGone.js's
+    // noticeNamed), so one raised again is one that wasn't there.
     function latelyNames(whole, source) {
-        return (whole?.[source] ?? []).map(notice => String(notice.id));
+        return (whole?.[source] ?? []).map(ForYouGone.noticeNamed);
     }
     // Whether he took a source's row out of For You and it holds no
     // critical notice that wasn't there then (ForYouGone.js's holdsOnly).
@@ -3328,7 +3334,11 @@ Provider {
     // stands in For You saying no ending of its own, so the one row at
     // For You's top that took no d goes on it too (Joel, 2026-12-06).
     // Clear It takes it out of For You at once, back among Now's own rows
-    // with nothing read, and u puts it back.
+    // with nothing read, and u puts it back. It's kept by the critical
+    // notices the count holds as he presses, none whose card is up: one
+    // live and off its rest may never have been drawn, the line showing
+    // one at a time, so its card put away brings the row back rather
+    // than leave a notice he never saw out of every count.
     function latelyOperands(source, row) {
         const own = row.nested === true || typeof row.verbs !== "function" ? [] : row.verbs() ?? [];
         if (latelyPlaced[source] !== true || ForYouGone.endsItself(row, own))
@@ -3339,14 +3349,16 @@ Provider {
         return own.concat([clearIt(key, taking, out => provider.latelyMoved(source, out))]);
     }
     // Out, one of Lately's rows leaves For You now, not at the next opening
-    // as one whose notice was read does; back, it's placed as any holding
-    // a critical notice is. For You is told, since nothing it lists from
-    // moved.
+    // as one whose notice was read does. Back, it stands where it stood
+    // when he pressed d, in For You, though its notice was read since and
+    // nothing would place it; standing under Now's own rows or inside the
+    // row he's left where he is, and his next step places it as any is
+    // (replaceLately). For You is told, since nothing it lists from moved.
     function latelyMoved(source, out) {
-        if (out)
-            latelyPlaced = Object.assign({}, latelyPlaced, { [source]: false });
-        else
-            replaceLately();
+        const { inside, underNow } = latelySteps();
+        const back = !out && !underNow && !inside.includes(source);
+        if (out || back)
+            latelyPlaced = Object.assign({}, latelyPlaced, { [source]: back });
         Qt.callLater(provider.forYouMoved);
     }
     // Each source's critical notices unread, whether or not he took its

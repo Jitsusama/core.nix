@@ -43,7 +43,12 @@
   u, a filter finding what it holds all the while, and the margin's in-tray saying that count
   and dark at none; and Desktop standing there for a critical notice unread goes on d by
   Clear It, out of For You at once and back among Now's own rows with nothing read, off For
-  You's count and the in-tray's, back on a critical notice that wasn't there or on u; and
+  You's count, home's row and the in-tray's, out still as the notice it went out for is said
+  again in place, back on a critical notice that wasn't there or one raised again, or on u,
+  which puts it back though its notice was read since, but not from under him inside it;
+  cleared while its notice's card is up it is back once the card rests; Slack's row goes
+  the same way among its own acts; and with the launcher shut a new critical notice lets
+  the row go, so that one read leaves the first counted; and
   Sessions to Reopen holding a session another machine carried here goes on d by Clear It,
   the last boot's put off, out of For You, home's row and every count, Agents' row made or
   not, back on a session that wasn't there, the same one left by a later boot or carried
