@@ -851,27 +851,32 @@ fn opens(stood: Stood, account: u32, group: u32, of: bool) -> bool {
 /// Keeps `folder`, found in one shared with `group`, as that one is
 /// kept ([`SHARED`], set whole, so one kept wider is narrowed to it
 /// and it is open to no account the folder above isn't), where
-/// [`opens`] says so. The mode is set on the folder opened, so on
-/// nothing a link laid in its place names.
+/// [`opens`] says so of this account and whether it is of the group.
+/// The mode is set on the folder opened, so on nothing a link laid in
+/// its place names.
 fn opened_to(folder: &impl std::os::fd::AsFd, group: u32) -> Result<(), String> {
-    kept_shared(folder, group, |mode| rustix::fs::fchmod(folder, mode))
+    let account = rustix::process::geteuid().as_raw();
+    kept_shared(folder, account, group, of_group(group), |mode| {
+        rustix::fs::fchmod(folder, mode)
+    })
 }
 
-/// The same, the folder's mode `set` as the kernel sets it, then read
-/// back: one not kept whole as it was set is put back as it stood
+/// The same for `account`, which is `of` the group or isn't, the
+/// folder's mode `set` as the kernel sets it, then read back: one not kept whole as it was set is put back as it stood
 /// and refused, saying both. The kernel drops the bit that hands a
 /// group down from a mode set by an account it doesn't count of that
 /// group, with no word of it, which leaves a folder half opened: its
 /// group let in, and what is made in it next shut to them.
 fn kept_shared(
     folder: &impl std::os::fd::AsFd,
+    account: u32,
     group: u32,
+    of: bool,
     set: impl Fn(rustix::fs::Mode) -> rustix::io::Result<()>,
 ) -> Result<(), String> {
     let said = |error: rustix::io::Errno| error.to_string();
     let stood = Stood::of(folder).map_err(said)?;
-    let account = rustix::process::geteuid().as_raw();
-    if !opens(stood, account, group, of_group(group)) {
+    if !opens(stood, account, group, of) {
         return Ok(());
     }
     set(SHARED).map_err(said)?;
