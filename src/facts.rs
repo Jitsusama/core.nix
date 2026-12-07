@@ -778,7 +778,7 @@ const UNKNOWN_STATES_SAID_FOR: std::time::Duration = std::time::Duration::from_s
 /// line whatever others were told first. A way is this build's own
 /// word for a shape and never the words unread, so nothing a session
 /// writes makes a seventeenth.
-const UNREAD_WAYS_SAID: usize = 16;
+const UNREAD_WAYS_SAID: usize = room::LACKS_UNREAD_WAYS;
 
 /// The states unknown to this build that it said of late.
 #[derive(Debug)]

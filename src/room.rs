@@ -246,7 +246,7 @@ where
             None => return Ok(Some(names)),
             Some(how) => how,
         },
-        Err(_) => "what is no list of names",
+        Err(_) => UNREAD_HEARD[0],
     };
     lacks_unread("heard from another node", how);
     Ok(None)
@@ -582,6 +582,40 @@ const LACK_AT_MOST: usize = 24;
 /// two things.
 const LACKS_THE_NODES_OWN: [&str; 1] = ["folder"];
 
+/// Each way names aren't what a room lacks, as the log is told it
+/// ([`lacks_misformed`]), in the order they are looked for.
+const MISFORMED: [&str; 5] = [
+    "more than eight names",
+    "names that aren't plain",
+    "a name of more than twenty-four letters",
+    "a name kept for a key of the node's own",
+    "a name twice",
+];
+
+/// Each way a queue's record says what a room lacks that is no text
+/// of names, as the log is told it: a part that doesn't read as one,
+/// and the shapes that are no text, as [`crate::facts::shown`] names
+/// them.
+const UNREAD_SAID: [&str; 5] = [
+    "a part that doesn't read",
+    "a list",
+    "a number",
+    "a yes or no",
+    "a map",
+];
+
+/// The one way another node says it that is no list of names.
+const UNREAD_HEARD: [&str; 1] = ["what is no list of names"];
+
+/// How many ways there are that what a room lacks is said and not
+/// read: names that aren't formed, said or heard, and each way that
+/// is no names at all. The log keeps a line for each
+/// ([`crate::facts::unread`]), counted here from the ways themselves
+/// so that a way added has its line: a list sized by hand was eight
+/// where the ways were sixteen, and the ninth told went unsaid.
+pub(crate) const LACKS_UNREAD_WAYS: usize =
+    2 * MISFORMED.len() + UNREAD_SAID.len() + UNREAD_HEARD.len();
+
 /// How `names` aren't what a room lacks, or nothing where they are:
 /// each lowercase letters, digits and `-` from a letter or digit on,
 /// twenty-four at most, eight of them at most, none said twice and
@@ -592,6 +626,7 @@ const LACKS_THE_NODES_OWN: [&str; 1] = ["folder"];
 /// twice. Each is told apart, so whoever wrote a harness that says
 /// them isn't sent looking for a letter where the names were too many.
 fn lacks_misformed(names: &[String]) -> Option<&'static str> {
+    let [many, unplain, long, kept, twice] = MISFORMED;
     let lowercase = |letter: &u8| letter.is_ascii_lowercase() || letter.is_ascii_digit();
     let plain = |name: &String| {
         name.as_bytes().first().is_some_and(lowercase)
@@ -600,15 +635,15 @@ fn lacks_misformed(names: &[String]) -> Option<&'static str> {
                 .all(|letter| lowercase(&letter) || letter == b'-')
     };
     if names.len() > LACKS_AT_MOST {
-        Some("more than eight names")
+        Some(many)
     } else if !names.iter().all(plain) {
-        Some("names that aren't plain")
+        Some(unplain)
     } else if names.iter().any(|name| name.len() > LACK_AT_MOST) {
-        Some("a name of more than twenty-four letters")
+        Some(long)
     } else if (names.iter()).any(|name| LACKS_THE_NODES_OWN.contains(&name.as_str())) {
-        Some("a name kept for a key of the node's own")
+        Some(kept)
     } else if names.iter().collect::<BTreeSet<_>>().len() != names.len() {
-        Some("a name twice")
+        Some(twice)
     } else {
         None
     }
@@ -633,7 +668,7 @@ fn lacks(record: &[u8]) -> Option<Vec<String>> {
     let Ok(queue) = serde_json::from_slice::<Queue>(record) else {
         // The record read as a queue's before this was asked of it, so
         // what doesn't read is this part: one said twice.
-        lacks_unread("said", "a part that doesn't read");
+        lacks_unread("said", UNREAD_SAID[0]);
         return None;
     };
     let written = queue.room?.lacks?;
@@ -2487,6 +2522,7 @@ mod tests {
         };
         let long = "d".repeat(25);
         let mut told = Vec::new();
+        let (mut heard_as, mut said_as) = (Vec::new(), Vec::new());
         for (heard, how) in [
             (
                 serde_json::json!(["delta", "Git Hub"]),
@@ -2509,6 +2545,7 @@ mod tests {
         ] {
             assert_eq!(hears(heard), None);
             told.push(unread_as(&format!("heard from another node as {how}")));
+            heard_as.push(how);
         }
         let long = format!(r#""lacks":"{long}""#);
         for (written, how) in [
@@ -2534,8 +2571,20 @@ mod tests {
                 None
             );
             told.push(unread_as(&format!("said as {how}")));
+            said_as.push(how);
         }
-        assert_eq!(told.len(), 16, "the ways there are");
+        assert_eq!(told.len(), LACKS_UNREAD_WAYS, "the ways there are");
+        // And the ways tried are the ways the build keeps, each once,
+        // so a way added there with no case here fails this.
+        let kept = |alone: &[&'static str]| {
+            let mut ways: Vec<&str> = MISFORMED.iter().chain(alone).copied().collect();
+            ways.sort_unstable();
+            ways
+        };
+        heard_as.sort_unstable();
+        said_as.sort_unstable();
+        assert_eq!(heard_as, kept(&UNREAD_HEARD), "each way heard is tried");
+        assert_eq!(said_as, kept(&UNREAD_SAID), "each way said is tried");
         assert_eq!(
             lines_of_what_a_room_lacks(),
             told,
