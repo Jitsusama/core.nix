@@ -4291,11 +4291,11 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
     talk_laid(at, asked)
     # The cell in small letters, as an owner may write it, and named as the void names it,
     # which the foot never says (the void's spawned line of 4 December's shape). The
-    # orchestrator's taking up, an answer unseen, keeps the line listed; the cell begun
-    # after it is the thread's last word of who is on it, so the key goes there by order.
+    # orchestrator's taking up, an answer unseen, keeps the line listed; the orchestrator is
+    # here too, so the key goes to the cell only because it was begun after, by order.
     events = [
-        {"msg": "f1", "owner": "WCJQSG", "who": "Your orchestrator", "event": "routed"},
-        {"msg": "f2", "re": "f1", "owner": "WCJQSG", "who": "Your orchestrator",
+        {"msg": "f1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"},
+        {"msg": "f2", "re": "f1", "owner": "BOSSES", "who": "Your orchestrator",
          "event": "taken", "text": "On it."},
         {"event": "spawned", "cell": "listen", "who": "Tern's fix", "by": "WCJQSG"},
     ]  # fmt: skip

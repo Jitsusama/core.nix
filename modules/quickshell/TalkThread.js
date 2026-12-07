@@ -280,6 +280,31 @@ function drawnOf(thread, follows, words) {
         : Object.assign({}, thread, { steps: thread.steps.concat(onItOf(follows, words)) });
 }
 
+// An open thread's entries as TalkThread.qml draws them (`shown`, as drawnOf gives it, or
+// null): his words first, said as a step of his own is, then every step but the pinned,
+// scrolled; and the pinned, onItOf's, apart; nothing with none open.
+function splitOf(shown) {
+    if ((shown ?? null) === null) {
+        return { scrolled: [], pinned: [] };
+    }
+    const his = { text: shown.line, answer: false, mine: true, by: "", side: shown.side,
+        nerd: shown.nerd };
+    return { scrolled: [his].concat(shown.steps.filter(step => step.follows !== true)),
+        pinned: shown.steps.filter(step => step.follows === true) };
+}
+
+// How an open thread's room is shared (TalkThread.qml): the pinned step's `lines`, and its
+// fold's while `nerdy`, an empty line under the scrolled steps, each whole; the scrolled
+// steps the rest of `room` in whole lines, at least one and no more than they need
+// (`whole`); and how far they scroll, to their end under the clip. With under one line left
+// it stands taller than `room` by the pin, as the foot stands lower once what's typed
+// outgrows the frame. A thread with no pin is shared as before it had one.
+function roomsOf({ whole, room, pitch, gap, lines, nerdy }) {
+    const pinned = lines > 0 ? gap + (lines + (nerdy ? 1 : 0)) * pitch : 0;
+    const scrolled = Math.min(whole, Math.max(pitch, Math.floor((room - pinned) / pitch) * pitch));
+    return { pinned, scrolled, furthest: Math.max(0, whole - scrolled) };
+}
+
 // The foot's keys that fit `room` whole, by `advance`, KeyHints' own measure of a key and
 // its word, `gap` apart: a foot short of room gives way by whole hints from its end, never
 // a hint cut (docs/design.md), as on a screen under about 709 px with three offered.
@@ -300,8 +325,9 @@ function addressOf(named) {
 
 // Where among a line's events in the order written whoever has it now was named, as heldBy
 // names them: its last routing, taking up or reply, whose owner is their address; -1 for
-// none, as once it was let go or taken back.
-const ENDING = ["let-go", "undone"];
+// none, as once it was let go or taken back, or answered or landed since, after which the
+// list says it waits on nobody (TalkLine.js's past), so the thread names nobody on it.
+const ENDING = ["let-go", "undone", "answered", "landed"];
 function heldSince(own) {
     return own.reduce((since, event, index) => {
         if (ENDING.includes(event.event)) {

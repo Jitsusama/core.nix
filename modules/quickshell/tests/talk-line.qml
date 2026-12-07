@@ -618,9 +618,14 @@ QtObject {
                     holding([onLine("routed", "A1"), onLine("let-go", "A1")]),
                     holding([onLine("routed", "A1"), onLine("undone")]),
                     holding([onLine("routed", "A1"), onLine("routed")]),
-                    holding([onLine("let-go", "A1"), onLine("routed", "B1")])],
-                [[alpha, alpha], [null, beta], [null, beta], [null, beta], [alpha, alpha],
-                    [null, null], [null, null], [null, null], [null, beta]]);
+                    holding([onLine("let-go", "A1"), onLine("routed", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("taken", "A1"),
+                        onLine("landed", "A1")]),
+                    holding([onLine("routed", "A1"), onLine("answered", "A1"),
+                        onLine("replied", "B1")])],
+                [[alpha, alpha], [null, beta], [null, beta], [null, beta], [null, null],
+                    [null, null], [null, null], [null, null], [null, beta], [null, null],
+                    [null, beta]]);
             // A line taken up as the void writes one, its owner named, as each of the 196 on
             // Joel's machine is on 6 December; this one word for word, its text cut.
             const wroteTaken = { line: "2026-12-06 01:07", msg: "6bdc2d59", re: "08185cac",
@@ -628,13 +633,15 @@ QtObject {
                 text: "WCJQSG: taken up at 01:08 EST." };
             const ownedTaken = threadEvents.map(event => (event.event === "taken"
                 ? Object.assign({}, event, { owner: "WCJQSG" }) : event));
-            Expect.same("a line taken up is followed to whoever took it, until it's let go",
+            // Till its answer or its landing, after which the list says it waits on nobody.
+            const untilOf = ending => Thread.followed("2026-11-13 20:30",
+                ownedTaken.filter(event => !ending.includes(event.event)), hereAre(["WCJQSG"]));
+            Expect.same("a line taken up is followed to whoever took it, until it's answered",
                 [Thread.followed("2026-12-06 01:07", [wroteTaken], hereAre(["WCJQSG"])),
-                    Thread.followed("2026-11-13 20:30",
-                        ownedTaken.filter(event => event.event !== "let-go"), hereAre(["WCJQSG"])),
-                    Thread.followed("2026-11-13 20:30", ownedTaken, hereAre(["WCJQSG"]))],
+                    untilOf(["let-go", "answered", "landed"]), untilOf(["let-go", "landed"]),
+                    untilOf(["let-go", "answered"]), untilOf([])],
                 [{ address: "WCJQSG", who: "Orchestration" },
-                    { address: "WCJQSG", who: "Orchestration" }, null]);
+                    { address: "WCJQSG", who: "Orchestration" }, null, null, null]);
             Expect.same("a line let go since is followed only to a cell begun from it",
                 [Thread.followed("2026-11-13 20:30", threadEvents, hereAre(["WCJQSG"])),
                     Thread.followed("2026-11-13 20:30", spawning, hereAre(["WCJQSG", "T1HE7S"]))],
@@ -725,6 +732,27 @@ QtObject {
                     [["Tern's fix began from it", "spawned", false],
                         ["Listening Quest is on it now, parked", "at LISTEN", true]],
                     [["Tern's fix began from it", "spawned", false]], null]);
+            // What's scrolled and what's pinned, and how the room is shared between them, a
+            // line and a gap of 1 apart: the pin whole, the scrolled steps the rest in whole
+            // lines, at least one, scrolling to their end.
+            const onItThread = Thread.drawnOf(Thread.threadOf(threaded,
+                [began("listen", "Tern's fix")], threadWords), listening, threadWords);
+            const splitSaid = split => [split.scrolled.map(step => step.text),
+                split.pinned.map(step => step.text)];
+            Expect.same("a thread's on-it step is pinned apart, his words first above",
+                [splitSaid(Thread.splitOf(onItThread)), splitSaid(Thread.splitOf(null)),
+                    splitSaid(Thread.splitOf(Thread.drawnOf(Thread.threadOf(threaded, [],
+                        threadWords), null, threadWords)))],
+                [[["is the fix in?", "Tern's fix began from it"],
+                    ["Listening Quest is on it now"]], [[], []], [["is the fix in?"], []]]);
+            const roomed = (whole, room, lines, nerdy) => Thread.roomsOf({ whole, room,
+                pitch: 1, gap: 1, lines, nerdy });
+            Expect.same("the pin takes its lines whole, and the scrolled steps the rest",
+                [roomed(5, Infinity, 1, false), roomed(30, 10, 1, false), roomed(30, 10, 1, true),
+                    roomed(30, 10, 2, false), roomed(30, 10, 0, false), roomed(30, 2.5, 1, false),
+                    roomed(5, 10, 0, false)],
+                [[2, 5, 0], [2, 8, 22], [3, 7, 23], [3, 7, 23], [0, 10, 20], [2, 1, 29], [0, 5, 0]]
+                    .map(([pinned, scrolled, furthest]) => ({ pinned, scrolled, furthest })));
             // Where it goes is held as text, the same while it is, read back whole.
             Expect.same("where Ctrl+] goes is said the same while it is, and read back",
                 [Thread.goingSaid(listening, false) === Thread.goingSaid(

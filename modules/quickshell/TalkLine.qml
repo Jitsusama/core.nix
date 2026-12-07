@@ -849,7 +849,7 @@ Scope {
             screen: surface.screen?.height ?? 0, scrolled: spoken.scrolled, picked,
             thread: root.thread, follows: root.follows, nerdy,
             onIt: threadView.pinned.map(step => step.text),
-            hearerWhole: foot.visible, hintsInside: offer.x >= 0,
+            hintsInside: offer.x >= 0,
             threadScrolled: threadView.scrolled,
             // Whether niri has given the surface the size it asks for, so a picture of it
             // isn't taken while it still stands at the last.
