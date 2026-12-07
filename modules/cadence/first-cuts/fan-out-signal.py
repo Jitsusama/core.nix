@@ -52,7 +52,22 @@ TOO_OLD = 600
 # A seat asked for, or an answer waited on, this many seconds costs its
 # asker: one look of this signal.
 WAITED = 600
-SEATS = Path.home() / ".cache/pi/agentic-harness.pi/quest-workspace/QEST-20261201-PUR3W9/queues/seats-status.json"
+QUEUES = Path.home() / ".cache/pi/agentic-harness.pi/quest-workspace/QEST-20261201-PUR3W9/queues"
+SEATS = QUEUES / "seats-status.json"
+# Where the rooms' owner copies the records kept on rooms, each five
+# minutes, with a stamp beside each of when it last read the file well.
+ROOM_FILES = QUEUES / "room-files"
+# Three of its copies missed.
+COPY_TOO_OLD = 900
+BOOKINGS_KEEPER = "XP2B6K"
+# The words that only join the rows a booking's `waits_on` names.
+JOINS = frozenset(
+    "a after and both done deploy ended ends finished finishes is it its landed lands of row rows slot the then".split()
+)
+HEADS_KEEPER = "OISYM9"
+SHARES_KEEPER = "75OUL5"
+# How long a head may stand handed and not begun before it is said.
+HEAD_WAITED = 1200
 
 
 def read(mycelium: str, *words: str) -> str:
@@ -388,6 +403,207 @@ def waits(unanswered: list, cells: list, state: dict, now: float) -> list:
     return due
 
 
+def table(text: str, first: str) -> list:
+    """A tab-separated record's rows, each by its header's names; lines
+    opening `#` are its keeper's notes. One that doesn't open with the
+    header whose first name is `first` is refused: a copy once held the
+    copier's own error line in the record's place."""
+    rows = [line.split("\t") for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    if not rows or rows[0][0].strip() != first:
+        opens = text.strip().splitlines()[0][:80] if text.strip() else "nothing"
+        raise ValueError(f"it opens with no header row but: {opens}")
+    head = [name.strip() for name in rows[0]]
+    return [dict(zip(head, (cell.strip() for cell in row))) for row in rows[1:]]
+
+
+def copied(folder: Path, name: str, first: str, now: float) -> list:
+    """The rows of a room's file as the rooms' owner last copied it
+    here, by the stamp it keeps beside the copy: when it last read the
+    file well. A copy read longer ago than `COPY_TOO_OLD` is unread."""
+    stamp = (folder / f"{name}.read").read_text().split()
+    read_at = seconds(stamp[0]) if stamp else None
+    if read_at is None:
+        raise ValueError("the stamp beside it names no time")
+    if now - read_at > COPY_TOO_OLD:
+        raise ValueError(f"it was last copied {round((now - read_at) / 60)} min ago")
+    return table((folder / name).read_text(), first)
+
+
+def bookings(rows: list, cells: list, state: dict, now: float) -> list:
+    """The bookings queued behind rows that are done: the sheet's keeper
+    says a queued row waits on named things and never on a clock, so
+    the one cost the sheet shows is a row whose `waits_on` names other
+    rows, each of them done. Said once for each to the hub that asked
+    for it, and to the lead of them all while three or more stand so."""
+    live = {c["name"] for c in cells}
+    done = {r["id"] for r in rows if r.get("state") == "done" and r.get("id")}
+    others = {r["id"] for r in rows if r.get("id")}
+    free = []
+    for r in rows:
+        if r.get("state") != "queued":
+            continue
+        on = r.get("waits_on", "")
+        named = sorted(i for i in others if i != r.get("id") and i in on)
+        # Whatever its words name beside those rows may still be waited
+        # on, and the sheet can't say, so such a row is left alone.
+        for i in named:
+            on = on.replace(i, " ")
+        rest = set(re.findall(r"[a-z0-9']+", on.lower())) - JOINS
+        if named and not rest and all(i in done for i in named):
+            free.append((r, named))
+    said = state.setdefault("bookings", {})
+    for key in [k for k in said if k not in {r["id"] for r, _ in free}]:
+        del said[key]
+
+    def one(r: dict, named: list) -> str:
+        return f"{r['id']} ({r.get('what', '')[:60]}) is queued behind {', '.join(named)}, done in the sheet"
+
+    due = []
+    by_asker = {}
+    for r, named in free:
+        if r["id"] in said:
+            continue
+        said[r["id"]] = now
+        asker = next((w for w in r.get("asked_by", "").split() if w in live), BOOKINGS_KEEPER)
+        by_asker.setdefault(asker, []).append(one(r, named))
+    for asker, theirs in sorted(by_asker.items()):
+        due.append(
+            (
+                asker,
+                f"Cadence signal: {len(theirs)} of your staging-3 bookings wait on nothing the sheet shows:"
+                f" {'; '.join(theirs)}. Cheapest cure: begin each, or have the sheet's keeper ({BOOKINGS_KEEPER})"
+                " name what else it waits on. Said once for each.",
+            )
+        )
+    many = len(free) >= COSTS_THE_LEAD_AT
+    if many and not state.get("many_bookings"):
+        due.append(
+            (
+                LEAD,
+                f"Cadence signal: {len(free)} staging-3 bookings are queued behind rows that are done:"
+                f" {'; '.join(one(r, named) for r, named in free)}. Cheapest cure: {BOOKINGS_KEEPER} begins them in"
+                " the sheet's order. Said once while three or more stand so.",
+            )
+        )
+    state["many_bookings"] = many
+    return due
+
+
+def heads(rows: list, cells: list, state: dict, now: float) -> list:
+    """The heads handed to a reader and not begun `HEAD_WAITED` on, by
+    Trust's table: each said once to the hub whose head it is, where
+    the table names one, and a reader with three or more waiting said
+    once a spell to the lead of them all. A head that waits on its own
+    writer is the writer's, so it isn't counted."""
+    live = {c["name"] for c in cells}
+    waiting = []
+    for r in rows:
+        since = seconds(r.get("since"))
+        theirs = r.get("state") == "waits" and "writer" in r.get("waits_on", "")
+        if r.get("state") in ("handed", "waits") and not theirs and since is not None and now - since >= HEAD_WAITED:
+            waiting.append({**r, "minutes": round((now - since) / 60)})
+    said = state.setdefault("heads", {})
+    for key in [k for k in said if k not in {f"{r.get('sha')}:{r.get('state')}" for r in waiting}]:
+        del said[key]
+
+    def one(r: dict) -> str:
+        on = f", waits on {r['waits_on']}" if r.get("waits_on") not in (None, "", "-") else ""
+        return f"{r.get('change', '?')} ({r.get('sha', '')[:8]}) {r.get('state')} with {r.get('reader', '?')} {r['minutes']} min{on}"
+
+    due = []
+    by_hub = {}
+    for r in waiting:
+        key = f"{r.get('sha')}:{r.get('state')}"
+        if key in said:
+            continue
+        said[key] = now
+        if r.get("hub") in live:
+            by_hub.setdefault(r["hub"], []).append(r)
+    for hub, theirs in sorted(by_hub.items()):
+        due.append(
+            (
+                hub,
+                f"Cadence signal: {len(theirs)} of your heads wait on a read twenty minutes on:"
+                f" {'; '.join(one(r) for r in theirs)}. Cheapest cure: go on with work that doesn't stand on the"
+                f" ruling, or ask Trust's hub ({HEADS_KEEPER}) for a free reader. Said once for each.",
+            )
+        )
+    by_reader = {}
+    for r in waiting:
+        by_reader.setdefault(r.get("reader") or "no reader", []).append(r)
+    crowd = state.setdefault("readers", {})
+    for who in [w for w in crowd if len(by_reader.get(w, [])) < COSTS_THE_LEAD_AT]:
+        del crowd[who]
+    for reader, theirs in sorted(by_reader.items()):
+        if len(theirs) >= COSTS_THE_LEAD_AT and reader not in crowd:
+            crowd[reader] = now
+            due.append(
+                (
+                    LEAD,
+                    f"Cadence signal: {len(theirs)} heads wait on {reader} for a read, twenty minutes on or more:"
+                    f" {'; '.join(one(r) for r in theirs)}. Cheapest cure: a second reader for that zone, or the"
+                    " oldest handed to a free reader. Said once while three or more wait on it.",
+                )
+            )
+    return due
+
+
+def shares(rows: list, cells: list, state: dict, now: float) -> list:
+    """The changes ready to land that share files with one another, by
+    the CI seat's pairs: three or more joined so are one thing costing
+    three writers, since each landing sends the rest to a rebase. Said
+    once to the lead of them all for each such set; the record names no
+    writer, so a pair alone is said to no one. Its lists are as the CI
+    seat first read them, which the line says."""
+    del cells
+    joined = {}
+    paths = {}
+    for r in rows:
+        if r.get("a_state") == "ready" and r.get("b_state") == "ready":
+            joined.setdefault(r["a"], set()).add(r["b"])
+            joined.setdefault(r["b"], set()).add(r["a"])
+            paths[frozenset((r["a"], r["b"]))] = r.get("shared_paths", "?")
+    sets = []
+    seen = set()
+    for start in sorted(joined):
+        if start in seen:
+            continue
+        members, reach = set(), [start]
+        while reach:
+            change = reach.pop()
+            if change not in members:
+                members.add(change)
+                reach.extend(joined[change] - members)
+        seen |= members
+        if len(members) >= COSTS_THE_LEAD_AT:
+            sets.append(sorted(members))
+    said = state.setdefault("shares", {})
+    for key in [k for k in said if k not in {"+".join(members) for members in sets}]:
+        del said[key]
+    due = []
+    for members in sets:
+        key = "+".join(members)
+        if key in said:
+            continue
+        said[key] = now
+        pairs = [
+            f"{a} with {b} ({paths[frozenset((a, b))]} paths)"
+            for i, a in enumerate(members)
+            for b in members[i + 1 :]
+            if frozenset((a, b)) in paths
+        ]
+        due.append(
+            (
+                LEAD,
+                f"Cadence signal: {len(members)} changes ready to land share files with one another, by the CI"
+                f" seat's lists as it first read them: {'; '.join(pairs[:8])}. Each landing sends the rest to a"
+                f" rebase. Cheapest cure: one landing order for them, said by the CI seat ({SHARES_KEEPER}), before"
+                " the first merges. Said once for this set.",
+            )
+        )
+    return due
+
+
 def send(mycelium: str, to: str, text: str, intent: str) -> None:
     done = subprocess.run(
         [mycelium, "--realm", REALM, "send", "--from", KEEPER, "--intent", intent, "--text", "-", f"peer.{to.lower()}"],
@@ -410,6 +626,7 @@ def main() -> int:
     args.add_argument("--cells-file", type=Path, help="read the cells from a file, for a test")
     args.add_argument("--unanswered-file", type=Path, help="read the unanswered from a file, for a test")
     args.add_argument("--seats-file", type=Path, default=SEATS, help="the record of the seats asked for")
+    args.add_argument("--room-files", type=Path, default=ROOM_FILES, help="where the rooms' records are copied")
     args.add_argument("--now", type=float, default=None)
     a = args.parse_args()
     home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
@@ -463,6 +680,19 @@ def main() -> int:
         more.append(f"{len(questions)} unanswered read")
     except Exception as why:  # noqa: BLE001 - said, and the read goes on
         more.append(f"the unanswered went unread: {why}")
+    for name, first, what, say in (
+        ("staging-3-bookings.tsv", "id", "bookings", bookings),
+        ("trust-heads.tsv", "sha", "heads", heads),
+        ("ci-shares.tsv", "a", "shared pairs", shares),
+    ):
+        try:
+            rows = copied(a.room_files, name, first, now)
+            due += say(rows, cells, state, now)
+            more.append(f"{len(rows)} {what} read")
+        except FileNotFoundError:
+            more.append(f"no copy of the {what} yet")
+        except Exception as why:  # noqa: BLE001 - said, and the read goes on
+            more.append(f"the {what} went unread: {why}")
     print(
         f"fan-out signal: {len(rooms)} rooms read, {len(led(cells, LEAD))} sessions under {LEAD},"
         f" {len(state['machines'])} rooms over or with no room, {'; '.join(more)}; {len(due)} lines due",
