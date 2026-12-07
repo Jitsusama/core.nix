@@ -52,9 +52,11 @@ TOO_OLD = 600
 # A seat asked for, or an answer waited on, this many seconds costs its
 # asker: one look of this signal.
 WAITED = 600
-# The states of a seat asked for that wait on no room yet: 38 of 39 said
-# at 05:57Z waited on their own quest, which no room's owner can cure.
-NOT_YET_THE_ROOMS = ("waits-on-its-quest",)
+# The state of a seat asked for whose quest the rooms' owner's runner
+# has yet to lay: no asker owes anything for it, and one standing so
+# this many seconds is a fault of that runner, by its owner's word.
+RUNNER_LAYS = "waits-on-its-quest"
+RUNNER_BEHIND = 120
 QUEUES = Path.home() / ".cache/pi/agentic-harness.pi/quest-workspace/QEST-20261201-PUR3W9/queues"
 SEATS = QUEUES / "seats-status.json"
 # Where the rooms' owner copies the records kept on rooms, each five
@@ -262,7 +264,7 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
         a
         for a in asks
         if a["asked_at"] is not None
-        and a.get("state") not in ("seated", *NOT_YET_THE_ROOMS)
+        and a.get("state") != "seated"
         and not a.get("seated_at")
         and now - a["asked_at"] >= WAITED
     ]
@@ -277,6 +279,21 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
         return f"{a['id']} {a.get('state', 'in no state said')}{where} {round((now - a['asked_at']) / 60)} min"
 
     due = []
+    behind = [
+        a
+        for a in asks
+        if a["asked_at"] is not None and a.get("state") == RUNNER_LAYS and now - a["asked_at"] >= RUNNER_BEHIND
+    ]
+    if behind and not state.get("runner_behind"):
+        due.append(
+            (
+                ROOMS_KEEPER,
+                f"Cadence signal for the rooms' owner: runner-behind={len(behind)}"
+                f" oldest-seconds={round(max(now - a['asked_at'] for a in behind))} state={RUNNER_LAYS}"
+                f" asks={'+'.join(a['id'] for a in behind[:40])}. Said once while any stands so.",
+            )
+        )
+    state["runner_behind"] = bool(behind)
     by_hub = {}
     for a in fresh:
         by_hub.setdefault(a.get("by") or LEAD, []).append(a)
@@ -285,8 +302,8 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
             (
                 hub if hub in live else LEAD,
                 f"Cadence signal: {len(asks)} of the seats you asked for aren't seated ten minutes on:"
-                f" {'; '.join(one(a) for a in asks)}. Cheapest cure: one that waits on a room is the rooms'"
-                f" owner's, told by this same signal; one that failed is asked again once {ROOMS_KEEPER}'s"
+                f" {'; '.join(one(a) for a in asks)}. Cheapest cure: one that waits on a room or on its quest is"
+                f" the rooms' owner's, told by this same signal; one that failed is asked again once {ROOMS_KEEPER}'s"
                 " record says why. Said once for each.",
             )
         )
