@@ -5,5 +5,8 @@
   groups' rung above it but for the list's first; and the height Steady's tallFor gives the
   card's list is what the rows it shows stand, every gap and heading among them counted and
   none below them, within the screen's room and with no heading alone at its foot, a list
-  shorter than the card sized for the room
+  shorter than the card sized for the room; and a source catching up with an opening makes
+  its place, in its own order, only as Steady's making has it: a source that holds back
+  while shut, its first change since its own place opened, with no key taken since and soon
+  after its frame, the selection going to the first row where its own went
 ''

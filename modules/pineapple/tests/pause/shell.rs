@@ -213,7 +213,8 @@ pub(super) fn script_bare(home: &Path, said: &Value, act: &str, mycelium: Option
 
 /// As [`script_bare`], for the stop's `realm`, with each of `made` a
 /// program on that path by its name and script, in place of the real
-/// one where it names one the script needs. What a made mycelium writes
+/// one where it names one the script needs, and one made with no script
+/// left off that path. What a made mycelium writes
 /// to `asked` in its home is answered as what was asked of it.
 pub(super) fn script_bare_with(
     home: &Path,
@@ -246,7 +247,11 @@ pub(super) fn script_bare_with(
         let _ = std::os::unix::fs::symlink(found, bin.join(program));
     }
     for (name, script) in id.iter().chain(made) {
-        crate::shell_written::program(&bin.join(name), script);
+        if script.is_empty() {
+            let _ = fs::remove_file(bin.join(name));
+        } else {
+            crate::shell_written::program(&bin.join(name), script);
+        }
     }
     let began = test_pace::Timed::start();
     let ran = std::process::Command::new(bin.join("sh"))

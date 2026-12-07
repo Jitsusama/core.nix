@@ -55,6 +55,12 @@ pub fn run(mut args: impl Iterator<Item = String>, pen: &Pen) -> Result<(), Fail
     if asked.as_deref() == Some("--asked") {
         return asked::run(args);
     }
+    // No axis's name opens with a dash, so a word that does is a flag
+    // another command takes: refused here, it never reads as an axis
+    // nobody has.
+    if let Some(flag) = asked.as_deref().filter(|word| word.starts_with('-')) {
+        return Err(wrongly("axes", format!("{flag} isn't a flag it takes")));
+    }
     if args.next().is_some() {
         return Err(wrongly("axes", "cadence axes takes one axis at most"));
     }

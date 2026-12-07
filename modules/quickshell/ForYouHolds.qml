@@ -26,6 +26,10 @@ Singleton {
     property var wantsTaken: []
     // A session's own notices Now lists under its cell (Holding.js's joined).
     property var joined: []
+    // How many of those counted sit inside rows Joel took out of For You
+    // (launcher/Now.qml's takenOut), which the count leaves out, as Now
+    // last worked it out.
+    property int out: 0
     // The looks' stream, which Now takes them from and asks to settle one.
     readonly property var lookStream: toDo
 
@@ -64,5 +68,5 @@ Singleton {
         Hearing.read(() => "For You's holding after", from);
         return held;
     }
-    readonly property int count: Holding.count(holds)
+    readonly property int count: Holding.count(holds, out)
 }

@@ -435,11 +435,5 @@ impl Guard {
 /// not the path itself: a store root is a link into the store, which
 /// lies in the tree that holds the link.
 fn lies_in(path: &Path, tree: &Path) -> bool {
-    let resolved = match (path.parent(), path.file_name()) {
-        (Some(folder), Some(name)) => fs::canonicalize(folder).map(|folder| folder.join(name)),
-        _ => fs::canonicalize(path),
-    };
-    resolved
-        .unwrap_or_else(|_| path.to_path_buf())
-        .starts_with(tree)
+    super::surveying::where_it_lies(path).starts_with(tree)
 }

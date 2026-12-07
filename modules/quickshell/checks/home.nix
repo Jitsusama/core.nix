@@ -138,6 +138,9 @@
   the-launcher-shows-the-moment-in-now = nowShown {
     name = "the-launcher-shows-the-moment-in-now";
     test = ../tests/now-moment.qml;
+    # The margin's in-tray, the shell's own, which this case alone holds
+    # to For You's count.
+    before = "cp ${../pieces/ForYou.qml} pieces/ForYou.qml";
   };
 
   # An opening into a place that shows none of For You's rows places no
