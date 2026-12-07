@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
+use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
 use crate::reads::{self, Reads, Touched};
@@ -39,9 +40,17 @@ pub fn untouched(at: &Path, root: &str, base: &str, to: Option<&str>) -> bool {
 /// commit or, when none, the working tree at `root`: it's on one side, not
 /// both.
 pub fn came_or_went(root: &str, base: &str, to: Option<&str>, folder: &str) -> bool {
+    // Git says a side that lacks the folder on its standard error, which
+    // is the answer asked for here and no part of what a run says: let
+    // through, a run that passed said git's "fatal: path ... exists on
+    // disk, but not in ..." for each folder its change brought.
     let at = |commit: &str| {
         let named = format!("{commit}:{folder}");
-        crate::run("git", &["-C", root, "cat-file", "-e", &named]).is_ok()
+        Command::new("git")
+            .args(["-C", root, "cat-file", "-e", &named])
+            .stderr(Stdio::null())
+            .output()
+            .is_ok_and(|asked| asked.status.success())
     };
     at(base) != to.map_or_else(|| Path::new(root).join(folder).is_dir(), at)
 }

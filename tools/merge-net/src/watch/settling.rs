@@ -29,8 +29,9 @@ use serde_json::{Value, json};
 
 use super::{
     Bad, Confirming, Outcome, SPLITS, World, ask_before_settling, attempt, attempt_confirming,
-    clear_hold_of, failed_again, fixed_forward, last_failed, list_flaky_unless_mended,
-    listed_on_main, lock, pr_of, same_drv, search, searches_in, settle, tell,
+    clear_hold_of, failed_again, fixed_forward, holds_the_break, last_failed,
+    list_flaky_unless_mended, listed_on_main, lock, pr_of, same_drv, search, searches_in, settle,
+    tell,
 };
 use crate::state::{Ran, State, now, short};
 
@@ -587,7 +588,11 @@ impl<'a> Settler<'a> {
             return self.let_go(test, || Ok(()));
         };
         let failed_at = last_failed(&hold).unwrap_or(head);
-        if same_drv(world, newest, failed_at, test) {
+        // A run handed before a later round wrote where the test failed
+        // since is taken up at a head from before that one, where a pass
+        // clears nothing and a failure is written nowhere.
+        if same_drv(world, newest, failed_at, test) || !holds_the_break(world, state, &hold, newest)
+        {
             return self.let_go(test, || Ok(()));
         }
         match attempt(world, state, newest, test) {
@@ -595,7 +600,7 @@ impl<'a> Settler<'a> {
                 let passes = format!("passes at main's newest head {}", short(newest));
                 self.let_go(test, || clear_hold_of(world, state, test, newest, &passes))
             }
-            Outcome::Failed => self.let_go(test, || failed_again(state, test, newest)),
+            Outcome::Failed => self.let_go(test, || failed_again(world, state, test, newest)),
             _ => self.let_go(test, || Ok(())),
         }
     }

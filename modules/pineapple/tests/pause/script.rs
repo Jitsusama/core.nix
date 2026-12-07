@@ -156,12 +156,7 @@ fn script_against(home: &Path, said: &Value, act: &str, realm: Option<&str>, fak
         fs::write(says.join(format!("{name}.ends")), ends.to_string()).expect("its end");
     }
     let mycelium = bin.join("mycelium");
-    fs::write(&mycelium, FAKE).expect("a fake mycelium");
-    std::process::Command::new("chmod")
-        .arg("+x")
-        .arg(&mycelium)
-        .status()
-        .expect("chmod runs");
+    crate::shell_written::program(&mycelium, FAKE);
     let ran = std::process::Command::new("sh")
         .arg("-c")
         .arg(pause::script(said, act, realm))
@@ -207,12 +202,7 @@ fn script_bare(home: &Path, said: &Value, act: &str, mycelium: Option<&str>) -> 
         let _ = std::os::unix::fs::symlink(found, bin.join(program));
     }
     for (name, script) in made {
-        fs::write(bin.join(name), script).expect("a fake program");
-        std::process::Command::new("chmod")
-            .arg("+x")
-            .arg(bin.join(name))
-            .status()
-            .expect("chmod runs");
+        crate::shell_written::program(&bin.join(name), script);
     }
     let ran = std::process::Command::new(bin.join("sh"))
         .arg("-c")

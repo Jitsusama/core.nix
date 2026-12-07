@@ -55,7 +55,7 @@ pub fn alive(gate: &Gate) -> bool {
 
 /// When process `pid` started, in clock ticks since boot: the 22nd field
 /// of its `stat`, counted after the name, which may hold spaces.
-fn ticks(pid: u32) -> Option<u64> {
+pub(crate) fn ticks(pid: u32) -> Option<u64> {
     // A process with no stat is gone, so no gate of its id is going.
     let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let (_, after) = stat.rsplit_once(')')?;

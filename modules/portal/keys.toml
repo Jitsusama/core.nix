@@ -106,8 +106,67 @@ does = "Cancel a waiting key, a cell being opened, the finder or the command lin
 act = "back"
 group = "cells"
 
-# Normal has no cursor yet, so it has the keys Vim scrolls a window by,
-# over what the cell's screen has scrolled off its top.
+# Normal's cursor stands on the cell's screen and goes through what has
+# scrolled off its top, by the letters Vim moves one by, each after a
+# count where one is typed. A count is no key of its own, so none is
+# listed.
+
+[[key]]
+chord = "h"
+does = "Left a square"
+act = "left"
+group = "moving"
+
+[[key]]
+chord = "j"
+does = "Down a line"
+act = "down"
+group = "moving"
+
+[[key]]
+chord = "k"
+does = "Up a line"
+act = "up"
+group = "moving"
+
+[[key]]
+chord = "l"
+does = "Right a square"
+act = "right"
+group = "moving"
+
+[[key]]
+chord = "w"
+does = "To the next word's start"
+act = "word-on"
+group = "moving"
+
+[[key]]
+chord = "b"
+does = "Back to a word's start"
+act = "word-back"
+group = "moving"
+
+[[key]]
+chord = "e"
+does = "To a word's end"
+act = "word-end"
+group = "moving"
+
+[[key]]
+chord = "0"
+does = "To the line's start"
+act = "line-start"
+group = "moving"
+
+[[key]]
+chord = "$"
+does = "To the line's end"
+act = "line-end"
+group = "moving"
+
+# The keys Vim scrolls a window by take the cursor with them, over what
+# the cell's screen has scrolled off its top.
 
 [[key]]
 chord = "Ctrl+E"
