@@ -1282,15 +1282,46 @@ impl Unreadable {
     }
 }
 
+/// How far ahead of this machine's clock a done file may say it was
+/// written and be held to it: its harness reads the same clock, so a
+/// time further ahead is only its writer's word.
+const SAID_AHEAD: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
+
 /// Whether `session` wrote its done file in `handover` since `since`, as
 /// a session leaving does.
+///
+/// The time the done file says it was written, `at`, is what tells,
+/// where it says one: a file's change time may be stamped behind the
+/// clock ([`STAMPED_BEHIND`]), so until 7 December 2026 a session that
+/// left within that of its carry's start read as never having left,
+/// and a done file an earlier carry left, touched since, as leaving.
+/// A done file is held to that time only where it is its session's
+/// own by the name it says and the time is no further ahead of this
+/// machine's clock than [`SAID_AHEAD`]. Any other, one an older
+/// harness wrote among them, is judged by when it changed, as each
+/// was before.
+///
+/// It is opened as every reader of a done file opens it ([`plain`]),
+/// so a link, a pipe or a folder at its name is no session leaving.
 #[must_use]
 pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
-    fs::metadata(handover.join(format!("{session}{DONE}")))
-        .and_then(|file| file.modified())
+    let Ok(stands) = plain(&handover.join(format!("{session}{DONE}"))) else {
+        return false;
+    };
+    let changed = stands
+        .kind
+        .modified()
         .ok()
-        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
-        .is_some_and(|changed| changed >= since)
+        .and_then(|changed| jiff::Timestamp::try_from(changed).ok());
+    let now = jiff::Timestamp::now();
+    let said = stands
+        .whole()
+        .ok()
+        .and_then(|read| serde_json::from_slice::<Value>(&read).ok())
+        .filter(|done| done["session"] == session)
+        .and_then(|done| done["at"].as_str()?.parse::<jiff::Timestamp>().ok())
+        .filter(|at| at.duration_since(now) <= SAID_AHEAD);
+    said.or(changed).is_some_and(|at| at >= since)
 }
 
 /// The done files in `handover` not yet started ([`Handed`]), as the

@@ -2131,8 +2131,14 @@ The lines are:
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
-    wrote a refusal since. Those it asked another machine's node to
-    make and kept a line of (see A Carry an Orchestrator Orders) are
+    wrote a refusal since. When a done file was written is the time it
+    says, its `at`, where it names the session it is filed as and that
+    time is no more than two seconds ahead of this machine's clock;
+    one saying no such time, as an older harness writes it, was
+    written when its file changed. A link, a pipe or a folder at a done
+    file's name is no done file written. Those it asked another
+    machine's node to make and kept a line of (see A Carry an
+    Orchestrator Orders) are
     among them, each `left`, since that node answered that it carried.
     So is each it is asking another machine's node to make, from
     before the ask is sent until that node answers or the link to it
