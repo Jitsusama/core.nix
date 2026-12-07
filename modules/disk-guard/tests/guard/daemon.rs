@@ -6677,7 +6677,9 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
     ];
     let started = wall();
     let listening = listening(&READS);
-    within(20, || listening.read.load(Ordering::SeqCst) >= READS.len());
+    // Eight failed reads pause a second each; the rest of the wait is
+    // for a loaded builder, where twenty seconds saw seven reads.
+    within(120, || listening.read.load(Ordering::SeqCst) >= READS.len());
     assert!(
         listening.read.load(Ordering::SeqCst) >= READS.len(),
         "the listener stopped reading after {} reads, though none failed five in a row",
@@ -6700,7 +6702,9 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
 fn ends_deaf(reads: &'static [Read]) -> usize {
     let mut listening = listening(reads);
     let tries = u64::from(disk_guard::daemon::LISTEN_TRIES);
-    within(tries + 3, || listening.guard.hears().is_empty());
+    // A failed read pauses a second; the rest of the wait is for a
+    // loaded builder, where three seconds over fell short.
+    within(tries + 60, || listening.guard.hears().is_empty());
     let hears = listening.guard.hears();
     assert!(
         hears.is_empty(),
