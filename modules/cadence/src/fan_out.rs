@@ -783,10 +783,10 @@ fn unread(
         return Err(failed(why));
     }
     state.failed += 1;
-    if state.failed == FAILED_RUNNING {
-        if let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(why))) {
-            eprintln!("cadence fan-out: its keeper wasn't asked: {unsent}");
-        }
+    if state.failed == FAILED_RUNNING
+        && let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(why)))
+    {
+        eprintln!("cadence fan-out: its keeper wasn't asked: {unsent}");
     }
     keep(kept_at, state)?;
     Err(failed(why))
