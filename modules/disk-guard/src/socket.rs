@@ -9,8 +9,15 @@
 //! after hear each other, and to the byte when it isn't. Serde refuses
 //! such a path, so one root, one disk's mount or one open file so named
 //! failed the whole request or reply. A daemon from before reads such a
-//! path as one naming nothing, for the moments of a switch that the two
-//! differ.
+//! path as one naming nothing. Misread in what is asked of processes, a
+//! process sitting in such a folder would be vouched for as touching
+//! none of the asker's files, so for the moments of a switch that the
+//! two differ that ask sends neither one: an asker says it reads such a
+//! path (`raw`), a daemon from before refuses the word and is asked
+//! again without it and with no such root, and an asker from before,
+//! not saying it, is refused an answer that would hold one, as it
+//! always was. The other requests send one as it is: misread, it names
+//! a disk the daemon collects nothing on and a folder holding nothing.
 
 use crate::band::Band;
 use crate::vouch::Answer;
@@ -35,6 +42,15 @@ pub const TOO_SOON: &str = "too soon: ask at most twice a second";
 /// asker meets by asking again once that one has had time to end.
 pub const WALKING: &str = "another footprint is being walked: ask again soon";
 
+/// How the refusal of a request that won't parse opens, as a daemon from
+/// before answers a word it doesn't know.
+pub const WONT_READ: &str = "the request won't read";
+
+/// The refusal of an answer holding a path that isn't UTF-8, asked for
+/// by one that didn't say it reads such a path.
+pub const UNREAD_FORM: &str =
+    "a path in the answer isn't UTF-8, and the asker didn't say it reads one";
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Request {
@@ -46,6 +62,14 @@ pub enum Request {
         roots: Vec<PathBuf>,
         #[serde(default)]
         pids: Vec<u32>,
+        /// Whether the asker reads a path that isn't UTF-8 in the raw
+        /// form the guard's files keep one. One from before says nothing, reads
+        /// such a path as naming nothing, and so would judge a process
+        /// sitting in such a folder as touching none of its files; its
+        /// answer is refused whole when it would hold one, as it always
+        /// was, and it keeps what it can't judge.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        raw: bool,
     },
     /// A user daemon's heartbeat: the filesystems it watches, by a path on
     /// each. Answered with those the system collects garbage on, whose
@@ -173,8 +197,8 @@ impl Server {
         if !line.ends_with(b"\n") {
             return Err("a request is one line of at most 64 KiB".to_owned());
         }
-        let request: Request = serde_json::from_slice(&line)
-            .map_err(|error| format!("the request won't read: {error}"))?;
+        let request: Request =
+            serde_json::from_slice(&line).map_err(|error| format!("{WONT_READ}: {error}"))?;
         let now = Instant::now();
         let turn = (uid, request.kind());
         if self
