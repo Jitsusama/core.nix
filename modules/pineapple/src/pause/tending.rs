@@ -14,7 +14,7 @@ use std::io;
 use std::path::Path;
 
 use super::standing::{TIMERS, each_look, held_again, rests_on, starts_of};
-use super::{Plan, Runs, Tended, one_line, refused_again, said, tend};
+use super::{Plan, Runs, Tended, named, one_line, refused_again, said, tend};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
 /// an hour, so a machine gone that still lacks a standing stop, tried
@@ -231,7 +231,7 @@ impl Tending {
         if !tended.froze.is_empty() {
             lines.push(format!(
                 "paused agents' work started since: {}",
-                tended.froze.join(", ")
+                named(&tended.froze)
             ));
         }
         if !tended.stood.iter().any(|stop| self.stood.contains(stop)) {
@@ -348,13 +348,13 @@ impl Tending {
             .cloned()
             .partition(|timer| self.found_running.contains_key(timer));
         if !first.is_empty() {
-            lines.push(format!("{FOUND_RUNNING}: {}", first.join(", ")));
+            lines.push(format!("{FOUND_RUNNING}: {}", named(&first)));
         }
         if !again.is_empty() {
             let line = format!(
                 "<4>{FOUND_RUNNING}, as within the five minutes before: {}; something is \
                  starting what the stop stops, so a timer may fire between looks",
-                again.join(", ")
+                named(&again)
             );
             lines.extend(self.starting.tells(line, at));
         }

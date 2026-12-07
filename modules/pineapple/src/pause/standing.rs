@@ -12,7 +12,8 @@ use serde_json::{Value, json};
 
 use super::system::unanswered;
 use super::{
-    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, names, place_paused, reach, units, write_paused,
+    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, named, names, place_paused, reach, units,
+    write_paused,
 };
 
 /// What holding agents' work and timers again, while a stop stands,
@@ -127,7 +128,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
     if !timers.is_empty()
         && let Some((running, why)) = units::stop(plan, runs, &timers)
     {
-        let told = couldnt(&format!("stop agents' timers {}", running.join(", ")), &why);
+        let told = couldnt(&format!("stop agents' timers {}", named(&running)), &why);
         unheld.push(Unheld {
             what: TIMERS.to_owned(),
             why: format!("{told}; they are stopped again at each look"),
@@ -136,7 +137,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         found.retain(|one| !running.contains(one));
     }
     if let Some((unfrozen, why)) = units::settle(plan, runs, "freeze", &listed) {
-        let told = couldnt(&format!("freeze {}", unfrozen.join(", ")), &why);
+        let told = couldnt(&format!("freeze {}", named(&unfrozen)), &why);
         unheld.push(Unheld {
             what: FROZEN.to_owned(),
             why: format!("{told}; it is frozen again at each look"),

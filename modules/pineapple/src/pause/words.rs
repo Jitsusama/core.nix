@@ -73,8 +73,90 @@ pub(super) fn cut(whole: String, most: usize) -> String {
     format!("{start} ... {end}")
 }
 
-/// That the machine couldn't `what`, and the first line of `why`.
+/// That the machine couldn't `what`, and the first line of `why` that
+/// says something once [`one_line`] has made it plain: a line of
+/// nothing but blanks and characters never drawn, ahead of the cause,
+/// would be told as no cause at all. Where no line says a thing, it
+/// failed.
 pub(super) fn couldnt(what: &str, why: &str) -> String {
-    let why = one_line(why.lines().next().unwrap_or("it failed").trim(), " ");
+    let why = why
+        .lines()
+        .map(|line| one_line(line.trim(), " ").trim().to_owned())
+        .find(|line| !line.is_empty())
+        .unwrap_or_else(|| "it failed".to_owned());
     format!("couldn't {what}: {why}")
+}
+
+/// The most names [`named`] tells before it only counts the rest.
+pub(super) const NAMED_MOST: usize = 40;
+
+/// `names` as a journal line tells them, units or timers as systemd or
+/// a stop's record names them: each made plain by [`one_line`], and
+/// past [`NAMED_MOST`] of them the rest only counted, so however much
+/// of agents' work runs the line stays one journald keeps whole, and
+/// a name can't write a line of its own. Those told are cut to
+/// [`LINE_MOST`] characters together, as [`cut`] cuts.
+pub(super) fn named(names: &[String]) -> String {
+    let plain: Vec<String> = names
+        .iter()
+        .take(NAMED_MOST)
+        .map(|name| one_line(name, " "))
+        .collect();
+    let told = cut(plain.join(", "), LINE_MOST);
+    match names.len().saturating_sub(NAMED_MOST) {
+        0 => told,
+        more => format!("{told} and {more} more"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LINE_MOST, NAMED_MOST, couldnt, named};
+
+    #[test]
+    fn a_cause_is_the_first_line_that_says_something_made_plain() {
+        assert_eq!(
+            couldnt(
+                "stop",
+                "\u{200b}\u{1b}\n \t\n  its node\u{1b}is gone \nlater"
+            ),
+            "couldn't stop: its node is gone",
+            "lines of nothing drawn and of blanks are passed over for the first that \
+             says something, told plain and alone"
+        );
+        for nothing in ["", "\n", " \u{200b}\n\u{1b}\u{feff} \n"] {
+            assert_eq!(
+                couldnt("stop", nothing),
+                "couldn't stop: it failed",
+                "where no line says a thing, that it failed is all there is: {nothing:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn names_are_told_plain_and_past_the_most_only_counted() {
+        let names: Vec<String> = (0..NAMED_MOST + 3)
+            .map(|n| format!("work-{n}.scope"))
+            .collect();
+        let most = names[..NAMED_MOST].join(", ");
+        assert_eq!(
+            (named(&[]), named(&names[..NAMED_MOST]), named(&names)),
+            (String::new(), most.clone(), format!("{most} and 3 more")),
+            "as many as a line names are each told, and those past them counted"
+        );
+        assert_eq!(
+            named(&["a\nb.scope".to_owned(), "c\u{202e}.timer".to_owned()]),
+            "a b.scope, c .timer",
+            "a name's line break, and a mark that turns the line, are each told as a blank"
+        );
+        let wide: Vec<String> = vec!["\u{e9}".repeat(400); NAMED_MOST + 1];
+        let told = named(&wide);
+        assert!(
+            told.chars().count() == LINE_MOST + " ... ".len() + " and 1 more".len()
+                && told.ends_with("\u{e9} and 1 more"),
+            "names that are each as long as one may be are cut together, the count \
+             kept: {}",
+            told.chars().count()
+        );
+    }
 }

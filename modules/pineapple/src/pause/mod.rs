@@ -44,7 +44,7 @@ pub use tending::Tending;
 pub use words::{LINE_MOST, SAID_MOST, one_line};
 
 use reach::Reached;
-use words::{and, couldnt, cut};
+use words::{and, couldnt, cut, named};
 
 use crate::record;
 use crate::resume;
@@ -263,7 +263,7 @@ pub fn stop(
         );
     }
     if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
-        failed.push(couldnt(&format!("freeze {}", running.join(", ")), &why));
+        failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
     }
     let mut took = vec![Took {
         machine: host.to_owned(),
@@ -324,7 +324,7 @@ fn undo(
         .collect();
     let mut failed = Vec::new();
     let frozen = units::settle(plan, runs, "thaw", &froze).map_or_else(Vec::new, |(left, why)| {
-        failed.push(couldnt(&format!("thaw {}", left.join(", ")), &why));
+        failed.push(couldnt(&format!("thaw {}", named(&left)), &why));
         left
     });
     let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {

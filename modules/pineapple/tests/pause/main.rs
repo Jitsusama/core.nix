@@ -20,6 +20,7 @@ mod frozen;
 mod held;
 mod locked;
 mod look;
+mod named;
 mod reach;
 mod realms;
 mod script;
