@@ -58,7 +58,11 @@
 # 10772 main counted at 7d4691e5, below the figure it was held at, then
 # to 10750 that day as the screens cases took their shared steps into a
 # file of their own and their checks into one builder, and VM tests' lines
-# lowered that day to the 45993 counted, below the figure they were held at.
+# lowered that day to the 45993 counted, below the figure they were held at,
+# then raised by 25 on 7 December for the disk guard's store test saying
+# why when its wait fails: it twice waited out five minutes on a loaded
+# machine with nothing in the log to tell a slow listing from a held path,
+# and what tells is read from the machine only then.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -75,11 +79,11 @@
   held = {
     duplicated-lines = 10750;
     suppressions = 564;
-    vm-test-lines = 45993;
+    vm-test-lines = 46018;
   };
   setOn = {
     duplicated-lines = "2026-12-06";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-06";
+    vm-test-lines = "2026-12-07";
   };
 }

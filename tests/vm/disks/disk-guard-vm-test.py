@@ -460,11 +460,9 @@ def test_a_frozen_writer_thaws_by_itself_once_its_disk_has_room(
 def told_of_the_store(machine: BaseMachine) -> None:
     """Log what tells why the machine's guard left the store's garbage, failing on none of it.
 
-    On 7 December the store's test waited out its five minutes twice on a loaded machine, once
-    on a dead path and once on a generation's, with only the guard's pass lines to go by. What
-    would tell is here: the guard's own words and journal, the listing it kept with its date,
-    its length and how it dates the path waited on, how much the machine stalls, which a
-    listing short of nearly full waits on, and what holds temporary roots.
+    On 7 December the store's test twice waited out its five minutes on a loaded machine with
+    only the guard's pass lines to go by: these are its words, its journal, the listing it
+    kept, how far the machine stalls and what holds temporary roots.
     """
     waited_on = '[.dead[] | select(.path | test("-(junk|gen-[0-9])$"))]'
     listed = f"{{listed_at, took, dead: (.dead | length), waited_on: {waited_on}}}"
