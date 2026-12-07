@@ -11027,12 +11027,17 @@ impl<S: Store> End<S> {
     /// batch of messages is judged by the one the first of them to be
     /// judged took, held across each send, so a far end that reads
     /// slowly is judged for the rest of its batch by where sessions
-    /// lived then. What that holds back is judged again at the next
-    /// catch-up, but for a message over an hour old, which the keep
-    /// that follows a minute's catch-up sets aside as it does any
-    /// held that long ([`HELD_FOR`]); and what it sends for a peer
-    /// that stopped living at the far end since is sent once, to an
-    /// end that can't use it, and judged no more on this link.
+    /// lived then. That costs two things. What it holds back is
+    /// judged again at the next catch-up, unless a keep comes first
+    /// that finds the message sent over an hour before ([`HELD_FOR`],
+    /// counted from when it was sent and read at the keep, however
+    /// lately it was held): the keep after a minute's own catch-up,
+    /// or the one as the link ends, sets it aside, and a link that
+    /// follows judges it only within its own reach. And what it
+    /// sends that a judging then would hold back, for a peer gone
+    /// from the far end since or come to live on another machine, is
+    /// sent once, noted as sent so its sender is told nothing of it,
+    /// and judged no more on this link.
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());
@@ -16347,6 +16352,16 @@ mod tests {
         // Whatever this thread built before the links here is not theirs.
         built::taken("lives");
         let mut ends = linked_to_each(&skiff, &FAR, "s-first").await;
+        // A far end has heard of the first session before its link's
+        // opening catch-up, where a link holding a message would judge
+        // it. A link takes its frames in turn, so once skiff keeps a
+        // session each far end sends after, every such catch-up is over.
+        for ((_, _, far), own) in ends
+            .iter_mut()
+            .zip(["KESTR1", "OSPRE1", "TERN01", "WREN01"])
+        {
+            sends_its_own(&skiff, far, &format!("s-{own}"), own).await;
+        }
         let (unknown, known) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         let last = recent(0, "FIRST1", 3);
         // A link works out where sessions live only to judge a message,
@@ -16403,6 +16418,73 @@ mod tests {
         }
     }
 
+    // Proves the cost the comment on a link's `lives` names, which no
+    // test drove: a batch is judged by where sessions lived as its
+    // first message was judged. One for a peer known nowhere goes to
+    // every far end no worker's, and the rest of its batch go on so
+    // though the peer came to live here, where a judging then would
+    // hold them back, before they were judged.
+    #[tokio::test]
+    async fn a_batch_is_judged_throughout_by_where_sessions_lived_at_its_first_message() {
+        // More than the link's pipe holds, so the batch waits on the
+        // far end's reading with most of it yet to judge.
+        const MANY: usize = 200;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let presence = dir.path().join("mesh/presence");
+        lives_here(&presence, "s-first", "FIRST1");
+        // A first link reaches back to nothing, so kestrel is marked as
+        // linked a minute ago: the link below reaches the batch.
+        skiff
+            .mark_linked("kestrel", now() - 60_000)
+            .expect("kestrel marked as linked before");
+        let text = "words ".repeat(200);
+        for n in 0..MANY {
+            let id = recent(0, "FIRST1", n);
+            let body = json!({"id": id, "from": "FIRST1", "to": ["@NEWONE"], "text": text});
+            skiff.put_message(&id, &body).expect("the message kept");
+        }
+        let is_message = |frame: &Frame| matches!(frame, Frame::Message { .. });
+        // The link's opening catch-up is one batch of them all, said
+        // before this machine's sessions are.
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let store = skiff.clone();
+        let _end = tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                None,
+            )
+            .await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &opening("kestrel")).await;
+        let kestrels = &mut BufReader::new(far_reading).lines();
+        let first = heard_until(kestrels, is_message).await;
+        // The peer comes to live here, and skiff's reading says so.
+        lives_here(&presence, "s-new", "NEWONE");
+        let read = within_patience(async {
+            while !skiff.presences().iter().any(|one| one.session == "s-new") {
+                tokio::task::yield_now().await;
+            }
+        });
+        assert!(read.await.is_some(), "skiff never read the session begun");
+        // The catch-up says this machine's sessions once its batch is
+        // sent, so the new session's presence ends what the batch said.
+        let rest = heard_until(kestrels, |frame| presence_of(frame, "s-new")).await;
+        let sent = first.iter().chain(&rest).filter(|frame| is_message(frame));
+        assert_eq!(
+            sent.count(),
+            MANY,
+            "each message of the batch is sent by where sessions lived at its first"
+        );
+    }
+
     // Proves what is built once for every link on a thread is still
     // judged by each link's own far end: a message for a session
     // kestrel sent goes to kestrel alone, once.
@@ -16424,9 +16506,23 @@ mod tests {
         let (own, flush) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         said(&own, "@KESTR1");
         // Heard over kestrel's link before the next is kept, so the
-        // order a watch tells them in decides nothing. A wait that runs
-        // out here is kestrel's own link holding the message back.
-        heard_until(&mut ends[0].1, |frame| message_of(frame, &own)).await;
+        // order a watch tells them in decides nothing.
+        let kestrels = &mut ends[0].1;
+        let heard = within_patience(async {
+            while let Some(line) = kestrels.next_line().await.expect("the pipe reads") {
+                let frame = serde_json::from_str::<Frame>(&line).expect("a frame");
+                if message_of(&frame, &own) {
+                    return true;
+                }
+            }
+            false
+        });
+        assert_eq!(
+            heard.await,
+            Some(true),
+            "kestrel never heard the message for its own session: its link held it \
+             back, or the folder's watch never told of it"
+        );
         said(&flush, "#quest/any");
         for ((_, lines, _), machine) in ends.iter_mut().zip(FAR) {
             let heard = heard_until(lines, |frame| message_of(frame, &flush)).await;
