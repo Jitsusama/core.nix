@@ -363,27 +363,29 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
     ready::passes::merges(commit, files, said)
 }
 
-/// Whether each step of `commit`'s own before a merge is done, saying the
-/// first that isn't: `needs` asked of the change, each VM test it named
-/// passed at the head, and its pull request no draft. No run of
+/// Whether each step of `commit`'s own before a merge is done, saying
+/// what stands of each: its pull request no draft, `needs` asked of the
+/// change, and each VM test it named passed at the head. No run of
 /// changed-checks ends any of them, so a head whose run starts again is
 /// told them beside it (`ready/stale.rs`).
 fn own_steps(commit: &str, main: &str, passes: &[&str], files: &[String]) -> bool {
+    // A draft is its owner's word that it isn't to land yet, and GitHub
+    // merges none, so it isn't told it may merge. It is said whatever
+    // else stands: said only once the VM tests had passed, it was found
+    // after them.
+    let branch = git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
+    let drafted = (!branch.is_empty())
+        .then(|| pulls::drafted(&branch))
+        .flatten();
+    if let Some(said) = &drafted {
+        eprintln!("merge-net: {said}");
+    }
     if let Some(heard) = needs_heard(commit, main, passes, files) {
-        if !ready::passes::each_passed(commit, main, &heard) {
-            return false;
+        let tested = ready::passes::each_passed(commit, main, &heard);
+        if tested {
+            mark_skipped_macs(commit, passes);
         }
-        mark_skipped_macs(commit, passes);
-        // A draft is its owner's word that it isn't to land yet, and
-        // GitHub merges none, so it isn't told it may merge.
-        let branch = git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-        let drafted = (!branch.is_empty())
-            .then(|| pulls::drafted(&branch))
-            .flatten();
-        if let Some(said) = &drafted {
-            eprintln!("merge-net: {said}");
-        }
-        return drafted.is_none();
+        return tested && drafted.is_none();
     }
     eprintln!(
         "merge-net: merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
@@ -480,14 +482,13 @@ impl ready::stale::Asks for Stale<'_> {
         ready::passes::behind(self.commit, self.main, self.checked, self.shared)
     }
 
-    fn own_steps(&self) {
-        // Each says itself, and the run starts whatever they say.
+    fn own_steps(&self) -> bool {
         own_steps(
             self.commit,
             self.main,
             &[self.commit, self.checked],
             self.files,
-        );
+        )
     }
 
     fn run_again(&self) -> (bool, String) {

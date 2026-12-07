@@ -9,8 +9,16 @@
 //! on main has its run started, after each step of its own that still
 //! stands before the merge is said, so needs, a VM test it names or a
 //! draft are its writer's to settle beside the run's 13 minutes, not
-//! found out after them. A line saying it was sent to run again is kept
-//! only where this ask sent it (`rerun::Offered`).
+//! found out after them. Those steps say to run things at the head, and
+//! the run's line to start nothing in its tree, so where one stands the
+//! writer is told last where each is done. A line saying it was sent to
+//! run again is kept only where this ask sent it (`rerun::Offered`).
+
+/// What a writer is told last where a step of the head's own stands
+/// beside its run: the steps said to run things, and the run's line to
+/// start nothing in its tree.
+const WHERE: &str = "what is said above of the head's own steps is no part of that run: where \
+    a run goes in this tree, do them in another tree at this head, or here once it has ended";
 
 /// What settling a stale head asks of `ready` and its machine.
 pub trait Asks {
@@ -18,8 +26,9 @@ pub trait Asks {
     fn round(&self) -> Result<(), String>;
     /// What a head behind main is told.
     fn take_main_in(&self) -> String;
-    /// Say each step of the head's own that stands before its merge.
-    fn own_steps(&self);
+    /// Say each step of the head's own that stands before its merge:
+    /// whether none does.
+    fn own_steps(&self) -> bool;
     /// Start or find the head's run again: whether this ask sent it to
     /// run, and what its writer is told.
     fn run_again(&self) -> (bool, String);
@@ -40,12 +49,16 @@ pub fn settle(behind: bool, asks: &dyn Asks) {
         asks.tell(&asks.take_main_in());
         return;
     }
-    asks.own_steps();
+    // The run starts whatever they say.
+    let done = asks.own_steps();
     let (sent, said) = asks.run_again();
     if sent {
         asks.keep();
     }
     asks.tell(&said);
+    if !done {
+        asks.tell(WHERE);
+    }
 }
 
 #[cfg(test)]
@@ -54,10 +67,12 @@ mod tests {
     use std::cell::RefCell;
 
     /// A head whose round says `round`, whose run again was `sent` by
-    /// this ask or not, and which keeps each thing done in turn.
+    /// this ask or not, which `owes` a step of its own or not, and
+    /// which keeps each thing done in turn.
     struct Head {
         round: Result<(), String>,
         sent: bool,
+        owes: bool,
         did: RefCell<Vec<String>>,
     }
 
@@ -66,6 +81,7 @@ mod tests {
             Self {
                 round,
                 sent,
+                owes: false,
                 did: RefCell::default(),
             }
         }
@@ -89,8 +105,9 @@ mod tests {
         fn take_main_in(&self) -> String {
             "take main in".to_owned()
         }
-        fn own_steps(&self) {
+        fn own_steps(&self) -> bool {
             self.does("own steps");
+            !self.owes
         }
         fn run_again(&self) -> (bool, String) {
             self.does("run again");
@@ -127,7 +144,29 @@ mod tests {
         assert_eq!(
             Head::new(Ok(()), false).settled(false),
             ["round", "own steps", "run again", "tell: it runs"],
-            "a head whose run was found going, or unheard of, was counted as sent again"
+            "a head whose run was found going, or sent no start, was counted as sent again"
+        );
+    }
+
+    // The steps said tell the writer to run things at the head, and the
+    // run's line that follows to start no other run in its tree.
+    #[test]
+    fn a_head_owing_a_step_of_its_own_is_told_last_where_to_do_it() {
+        let head = Head {
+            owes: true,
+            ..Head::new(Ok(()), true)
+        };
+        assert_eq!(
+            head.settled(false),
+            [
+                "round",
+                "own steps",
+                "run again",
+                "keep",
+                "tell: it runs",
+                &format!("tell: {WHERE}")
+            ],
+            "a head owing a step beside its run wasn't told where the step is done, last"
         );
     }
 

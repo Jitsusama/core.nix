@@ -256,9 +256,10 @@ pub struct Offered {
     /// author.
     pub said: Option<String>,
     /// Whether this ask sent the change to run again: a run was started
-    /// for it, or it was left to its author to run. A run found going,
-    /// or one that failed, was counted by the ask that started it, and
-    /// one the manager said nothing of may never run.
+    /// for it, a start was sent that got no answer and may be taken
+    /// yet, or it was left to its author to run. A run found going, or
+    /// one that failed, was counted by the ask that started it, and a
+    /// manager silent at the first ask was sent no start.
     pub sent: bool,
 }
 
@@ -383,9 +384,11 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Offered {
                 sent: true,
             }
         }
+        // A start stopped at its bound may be taken yet, and the ask
+        // that then finds its run going keeps no line.
         Err(Failed::Silent(said)) => Offered {
             said: Some(unheard(&unit, &said)),
-            sent: false,
+            sent: true,
         },
     }
 }
@@ -864,7 +867,10 @@ mod tests {
     // `ready` keeps a line for a change sent to run again, which a day's
     // count reads. It kept one at every ask, whatever was done: while
     // the run it started went on, after that run failed, and where the
-    // manager said nothing, so nothing was known to run.
+    // manager said nothing, so nothing was known to run. A start that
+    // got no answer is counted, since it may be taken yet and the ask
+    // that finds it going keeps no line; the case of a manager that
+    // gave no answer holds that, and that a silent first ask isn't.
     #[test]
     fn a_change_is_sent_again_only_where_its_run_starts_or_is_left_to_its_author() {
         assert!(
@@ -880,6 +886,12 @@ mod tests {
                 .refuses_starts()),
             "a change no start was taken for, left to its author, wasn't counted as sent again"
         );
+        let another = format!("Description={AT}c0\nActiveState=active\nMainPID=7\n");
+        assert!(
+            sent("sent-restarted", true, |stand_ins, _| stand_ins
+                .shows(&another)),
+            "a change whose run was started over another commit's wasn't counted as sent again"
+        );
         let going = format!("Description={AT}c1\nActiveState=active\nMainPID=7\n");
         assert!(
             !sent("sent-going", true, |stand_ins, _| stand_ins.shows(&going)),
@@ -892,16 +904,6 @@ mod tests {
                 std::fs::write(&log, ending("c1", Some(1))).unwrap();
             }),
             "a change whose own run failed, which nothing runs again, was counted as sent"
-        );
-        let (offered, _) = offered_within_a_bound("sent-silent", StandIns::answers_slowly);
-        assert!(
-            !offered.sent,
-            "a change whose manager said nothing of any run was counted as sent again"
-        );
-        let (offered, _) = offered_within_a_bound("sent-start-silent", StandIns::starts_slowly);
-        assert!(
-            !offered.sent,
-            "a change whose start got no answer, and may never run, was counted as sent again"
         );
     }
 
@@ -923,7 +925,9 @@ mod tests {
     // The one thing `ready` still reads of the gates going on the
     // machine: a gate of its author's going in the asking tree leaves
     // the run to its author, and one that ended, or goes in another
-    // tree, doesn't.
+    // tree, doesn't. Only Linux says a process's start in /proc, and
+    // the Mac's development shell builds merge-net too.
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_gate_going_in_the_asking_tree_leaves_the_run_to_its_author() {
         let here = std::process::id();
@@ -1089,8 +1093,12 @@ mod tests {
     // at its bound may be taken yet.
     #[test]
     fn an_asker_whose_manager_gave_no_answer_is_told_to_start_no_run_and_ask_again() {
-        let (Offered { said, .. }, stand_ins) =
-            offered_within_a_bound("silent", StandIns::answers_slowly);
+        let (offered, stand_ins) = offered_within_a_bound("silent", StandIns::answers_slowly);
+        assert!(
+            !offered.sent,
+            "a change whose manager said nothing, and was sent no start, was counted as sent"
+        );
+        let said = offered.said;
         assert!(
             told_to_ask_again(said.as_deref()),
             "an asker whose manager gave no answer wasn't told to ask again: {said:?}"
@@ -1100,8 +1108,12 @@ mod tests {
             (1, 0),
             "a manager that gave no answer was asked again, or a run started through it"
         );
-        let (Offered { said, .. }, stand_ins) =
-            offered_within_a_bound("start-silent", StandIns::starts_slowly);
+        let (offered, stand_ins) = offered_within_a_bound("start-silent", StandIns::starts_slowly);
+        assert!(
+            offered.sent,
+            "a change whose start got no answer, and may be taken yet, wasn't counted as sent"
+        );
+        let said = offered.said;
         assert!(
             told_to_ask_again(said.as_deref()),
             "an asker whose start got no answer was told to run the change itself: {said:?}"
