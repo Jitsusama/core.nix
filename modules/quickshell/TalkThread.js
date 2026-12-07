@@ -36,7 +36,8 @@ function replyWords(line) {
 // One event as the thread says it: `text` in the words' ink where it's an
 // answer, else in the voice, saying who has it or how it ended; `by`, who
 // wrote it, and `side`, when, at its right; and `nerd`, what the void calls
-// it and the message it is, and what it answers or replaces, for the fold.
+// it and the message it is, what it answers or replaces, and the cell begun
+// by its address and who began it, for the fold.
 function stepOf(event, words) {
     // Who opens each of these, so keeps its capital, as the list's `by` does.
     const who = String(event.who ?? "");
@@ -52,7 +53,8 @@ function stepOf(event, words) {
     }[event.event] ?? String(event.event ?? "");
     const nerd = [String(event.event ?? ""), event.msg ? `msg ${event.msg}` : "",
         event.re ? `re ${event.re}` : "", event.supersedes ? `replaces ${event.supersedes}` : "",
-        event.owner ? `to ${event.owner}` : ""].filter(part => part !== "").join(" \u00b7 ");
+        event.owner ? `to ${event.owner}` : "", event.cell ? `at ${addressOf(event.cell)}` : "",
+        event.by ? `by ${event.by}` : ""].filter(part => part !== "").join(" \u00b7 ");
     return { text: answer || mine ? text : said, answer, mine, by: answer ? who : "",
         side: String(event.at ?? ""), nerd };
 }
@@ -184,7 +186,11 @@ function followable(thread, launcher) {
 // the void, which has no window to go to, and only a session still here, running or
 // parked, by its own title, else its address, a blank title too; null where there's
 // none, or no Agents. Whether that session has a window is Go To's to say as it goes, as
-// from its own rows.
+// from its own rows. A title is the session's to write, so one past LONGEST_TITLE letters
+// gives way at its end, and the step naming it stays a few lines however it wraps
+// (council 000001 over #8470).
+const LONGEST_TITLE = 80;
+const HALF_PAIR = /[\ud800-\udbff]$/;
 const LINE_ENDS = /[\n\r\u2028\u2029]/u;
 function reachedBy(agents, address) {
     if ((agents ?? null) === null || agents.isVoid(address)) {
@@ -194,7 +200,10 @@ function reachedBy(agents, address) {
     // Its first line with words, as the step it names says it on one (round -000418's F103).
     const title = String(session?.title ?? "").split(LINE_ENDS).map(line => line.trim())
         .find(line => line !== "") ?? "";
-    return session === null ? null : title || address;
+    // Cut by the units Qt's engine counts a string in, so never through a pair of them.
+    const said = title.length <= LONGEST_TITLE ? title
+        : `${title.slice(0, LONGEST_TITLE - 1).replace(HALF_PAIR, "").trim()}\u2026`;
+    return session === null ? null : said || address;
 }
 
 // What the journal says of a Ctrl+] once Go To answers (`going`, goToFor's answer, or

@@ -321,10 +321,15 @@ QtObject {
             Expect.same("each address is asked once, and with no thread none is, nor any event",
                 [askedOf, Thread.followed("", unread, counting), askedOf.length],
                 [["GONE1", "T1HE7S"], null, 2]);
-            Expect.same("a cell begun from the line is said in the thread",
-                Thread.threadOf(threaded, [began("FXLDGN", "Delta deploy")], threadWords)
-                    .steps.map(step => [step.text, step.side, step.answer]),
-                [["Delta deploy began from it", "20:35", false]]);
+            // Its fold names the cell by its address, in capitals, and who began it, where
+            // the void wrote either (council 000001 over #8470).
+            Expect.same("a cell begun from the line is said in the thread, its address folded",
+                Thread.threadOf(threaded, [began("fxldgn", "Delta deploy"),
+                    Object.assign({}, wroteBegun, { line: "2026-11-13 20:30" })], threadWords)
+                    .steps.map(step => [step.text, step.side, step.answer, step.nerd]),
+                [["Delta deploy began from it", "20:35", false, "spawned \u00b7 at FXLDGN"],
+                    ["Delta deploy began from it", "16:15", false,
+                        "spawned \u00b7 at FXLDGN \u00b7 by WCJQSG"]]);
             // Go To's reach as Agents answers it, over a stand-in holding the void and two
             // sessions, one with no title.
             const heldHere = { VOID: { title: "Void Quest" },
@@ -337,6 +342,16 @@ QtObject {
                     Thread.reachedBy(agents, "GONE"), Thread.reachedBy(agents, "BARE"),
                     Thread.reachedBy(agents, "BLANK"), Thread.reachedBy(agents, "LISTEN")],
                 [null, null, null, "BARE", "BLANK", "Listening Quest"]);
+            // A title is the session's own to write, so one past 80 letters gives way at its
+            // end, and the pinned step naming it never stands taller than a few lines.
+            const titled = title => Thread.reachedBy({ isVoid: () => false,
+                heldAt: () => ({ title }) }, "LONG");
+            const rockets = "\ud83d\ude80\ud83d\ude80\ud83d\ude80";
+            Expect.same("a title past 80 letters gives way at its end, no letter cut in half",
+                [titled("a".repeat(80)), titled("a".repeat(81)),
+                    titled(`${"a".repeat(76)} ${rockets}`), titled(`${"a".repeat(77)} ${rockets}`)],
+                ["a".repeat(80), `${"a".repeat(79)}\u2026`,
+                    `${"a".repeat(76)} \ud83d\ude80\u2026`, `${"a".repeat(77)}\u2026`]);
             // Nowhere is null itself, as the view asks it, never undefined, each way out.
             Expect.same("a thread that goes nowhere gives null",
                 [Thread.followed("2026-11-13 20:30", [], hereAre([])),
@@ -357,11 +372,11 @@ QtObject {
             Expect.same("the thread's last step says who Ctrl+] goes to, and if parked",
                 [onItSteps(listening, false), onItSteps(listening, true), onItSteps(null, true),
                     Thread.drawnOf(null, listening, threadWords)],
-                [[["Tern's fix began from it", "spawned", false],
+                [[["Tern's fix began from it", "spawned \u00b7 at LISTEN", false],
                     ["Listening Quest is on it now", "at LISTEN", true]],
-                    [["Tern's fix began from it", "spawned", false],
+                    [["Tern's fix began from it", "spawned \u00b7 at LISTEN", false],
                         ["Listening Quest is on it now, parked", "at LISTEN", true]],
-                    [["Tern's fix began from it", "spawned", false]], null]);
+                    [["Tern's fix began from it", "spawned \u00b7 at LISTEN", false]], null]);
             // A line answered or landed since is finished, and nobody is on it: a cell begun
             // from it that's still here is followed all the same, said as what it is, a
             // session that hasn't ended, never as work under way (council 000001 over #8470).
@@ -403,6 +418,15 @@ QtObject {
                     roomed(30, 10, 2, false), roomed(30, 10, 0, false), roomed(30, 2.5, 1, false),
                     roomed(5, 10, 0, false)],
                 [[2, 5, 0], [2, 8, 22], [3, 7, 23], [3, 7, 23], [0, 10, 20], [2, 1, 29], [0, 5, 0]]
+                    .map(([pinned, scrolled, furthest]) => ({ pinned, scrolled, furthest })));
+            // At a line of 20 and a gap of 6, as a screen's are unlike: the gap once, a line
+            // for each of the pin's and its fold, and the scrolled steps cut to whole lines.
+            const drawnRoomed = (room, lines, nerdy) => Thread.roomsOf({ whole: 600, room,
+                pitch: 20, gap: 6, lines, nerdy });
+            Expect.same("the room is shared in whole lines of the pitch, the gap taken once",
+                [drawnRoomed(205, 1, false), drawnRoomed(205, 1, true), drawnRoomed(205, 2, true),
+                    drawnRoomed(30, 1, false), drawnRoomed(205, 0, true)],
+                [[26, 160, 440], [46, 140, 460], [66, 120, 480], [26, 20, 580], [0, 200, 400]]
                     .map(([pinned, scrolled, furthest]) => ({ pinned, scrolled, furthest })));
             // Where it goes is held as text, the same while it is, read back whole.
             Expect.same("where Ctrl+] goes is said the same while it is, and read back",
