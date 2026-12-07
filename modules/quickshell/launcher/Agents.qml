@@ -1644,13 +1644,12 @@ Provider {
         return { whom, act };
     }
 
-    // The session running or parked at `address`, in capitals, as a link names it, by any
-    // address it goes by, as Sessions' parkedAs finds one: the void names a cell by the
-    // address its owner's reply gave, which needn't be its first (8GYNJ6 [fe9ee10c]), and
-    // Super+S says a cell not found ended. Null for none here.
+    // The session running or parked at `address`, in capitals, as a link names it: the one
+    // whose own address it is, else one that goes by it (TalkTo.js's sessionAt), since the
+    // void names a cell by the address its owner's reply gave, which needn't be its first
+    // (8GYNJ6 [fe9ee10c]), and Super+S says a cell not found ended. Null for none here.
     function heldAt(address) {
-        return Sessions.running.concat(Sessions.parked).find(one => (one.presence?.addresses
-            ?? [one.address]).some(each => String(each).toUpperCase() === address)) ?? null;
+        return TalkTo.sessionAt(Sessions.running.concat(Sessions.parked), address);
     }
 
     // Goes to the session whom `said` names, as `qs ipc call launcher goTo` asks it

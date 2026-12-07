@@ -5081,6 +5081,12 @@ Singleton {
     // Whether live, resting and ending have been made once, since each is
     // made again only when what it holds moves.
     property bool relived: false
+    // Whether the node's sessions were heard once: set as the source first sorts them and
+    // nowhere else. `relived` is set by a window's coming too (the windows daemon's first
+    // answer), which says nothing of the node's sessions, so what reads a session not here
+    // as one gone, as Super+S's line does of a cell, waits on this (council 000006 over
+    // #8517).
+    property bool heard: false
     // Each parked session's record, { file, presence, kitty, held }, as
     // `live` keeps the running ones'.
     property var resting: []
@@ -5303,6 +5309,7 @@ Singleton {
         target: PiSource
         function onSorted() {
             root.relive();
+            root.heard = true;
         }
     }
 

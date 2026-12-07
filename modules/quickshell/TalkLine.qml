@@ -67,13 +67,7 @@ Scope {
     readonly property var talks: Said.gathered(
         saidHere.filter(one => Thread.threadKeyOf(one.sent) === ""),
         servedLines.filter(one => Thread.threadKeyOf(one.sent) === ""), listed,
-        { seen: seen, keep: [root.heldAs(openedSince, openedSent),
-            root.heldAs(pickedSince, pickedSent)] })
-    // A line held by when he said it and its words, which is all the list needs to keep it,
-    // or the one the void keeps in its place; null for none.
-    function heldAs(since, sent) {
-        return since === 0 ? null : { since, sent };
-    }
+        { seen: seen, keep: [Thread.heldOf(openedHeld), Thread.heldOf(pickedHeld)] })
     readonly property var servedLines: heard.filter(one => !Said.unanswered(one))
         .map(one => Said.fromServed(hears.to, one))
     // The replies said here and those the void keeps, which their threads show.
@@ -182,8 +176,7 @@ Scope {
         window = null;
         commanding = false;
         picked = -1;
-        openedSince = 0;
-        openedSent = "";
+        openedHeld = "";
         nerdy = false;
         const kept = launcher.drafts.kept(key);
         prompt.text = kept.text;
@@ -392,11 +385,12 @@ Scope {
     // by value and read only while the line's up, so a session starting or parking remakes
     // the lines only when a cell begun goes (TalkThread.js's goneSaid and listedOf). A cell
     // is here by any address its session goes by, as the thread's key reaches one and never
-    // the void (reachedBy), and none reads as gone until the sessions have been heard once,
-    // since "ended" is then said on no evidence (council 000005 over #8517).
-    readonly property string goneSaid: root.up && Sessions.relived ? Thread.goneSaid(root.events,
-        address => Thread.reachedBy(root.agents() ?? null, address) === null ? null : address)
-        : ""
+    // the void (reachedBy), and none reads as gone until the node's sessions have been heard
+    // once (Sessions' heard), since "ended" is then said on no evidence (council 000005 over
+    // #8517).
+    readonly property string goneSaid: root.up ? Thread.goneSaid(root.events,
+        address => Thread.reachedBy(root.agents() ?? null, address) === null ? null : address,
+        Sessions.heard) : ""
     readonly property var listed: Thread.listedOf(root.events, root.goneSaid)
     // Each line as it shows.
     readonly property var exchanges: talks.map(one => Said.exchange(one, listed, said,
@@ -412,28 +406,31 @@ Scope {
     // #8517), and to a line just said as the void's kept one takes its place (council
     // 000004). The list keeps a picked line while it's picked, as it keeps an open thread's
     // (gathered's keep), so it never leaves under a Return on its way, which would then
-    // send what's typed (council 000005). Held by value, so holding it remakes no list.
-    property real pickedSince: 0
-    property string pickedSent: ""
-    function holdPicked() {
-        pickedSince = talks[picked]?.since ?? 0;
-        pickedSent = String(talks[picked]?.sent ?? "");
-    }
-    onPickedChanged: holdPicked()
-    onTalksChanged: {
+    // send what's typed (council 000005). Held as one text (TalkThread.js's heldSaid), so
+    // holding the same line again remakes no list. The list is made from what's held, so
+    // what's held is written only once the list has been made (rehold), never while it's
+    // being told of: written there it told the list again while it was still being made,
+    // which Qt says as a binding loop and answers by leaving the list as it was (council
+    // 000006).
+    property string pickedHeld: ""
+    // The line whose thread is open, held as the picked one is; "" for none.
+    property string openedHeld: ""
+    function rehold() {
+        pickedHeld = Thread.heldSaid(picked < 0 ? null : talks[picked]);
         // An open thread goes with its line to the one the void keeps in its place.
-        const still = Thread.openedOf(talks, heldAs(openedSince, openedSent));
-        if (still !== null && still.since !== openedSince)
-            openedSince = still.since;
-        if (picked < 0)
-            return;
-        picked = Thread.comingBack(picked, talks, pickedSince, heldAs(pickedSince, pickedSent));
-        holdPicked();
+        const still = Thread.openedOf(talks, Thread.heldOf(openedHeld));
+        if (still !== null)
+            openedHeld = Thread.heldSaid(still);
     }
-    property real openedSince: 0
-    property string openedSent: ""
+    onPickedChanged: Qt.callLater(root.rehold)
+    onTalksChanged: {
+        const held = Thread.heldOf(pickedHeld);
+        if (picked >= 0 && held !== null)
+            picked = Thread.comingBack(picked, talks, held.since, held);
+        Qt.callLater(root.rehold);
+    }
     property bool nerdy: false
-    readonly property var opened: Thread.openedOf(talks, heldAs(openedSince, openedSent))
+    readonly property var opened: Thread.openedOf(talks, Thread.heldOf(openedHeld))
     readonly property var thread: opened === null ? null
         : Thread.threadOf(opened, events, said, { dayOf: since => root.dayOf(since), replies })
 
@@ -445,8 +442,7 @@ Scope {
     function returned() {
         const since = Thread.opening(picked, talks, opened);
         if (since !== 0) {
-            openedSent = String(talks.find(one => one.since === since)?.sent ?? "");
-            openedSince = since;
+            openedHeld = Thread.heldSaid(talks.find(one => one.since === since));
             nerdy = false;
             prompt.typing();
         } else {
@@ -486,8 +482,10 @@ Scope {
             ? Thread.followed(root.thread.key, root.events,
                 address => Thread.reachedBy(root.agents() ?? null, address))
             : null;
-        return Thread.goingSaid(going,
-            going !== null && Sessions.parkedAs(going.address) !== null,
+        // Parked as the session Go To would go to is, the one whose own address it is
+        // before one that only goes by it (Agents' heldAt).
+        const session = going === null ? null : root.agents()?.heldAt(going.address) ?? null;
+        return Thread.goingSaid(going, session !== null && Sessions.parked.includes(session),
             going !== null && Thread.finished(root.thread.key, root.listed));
     }
     readonly property var follows: Thread.goingOf(root.followsSaid)
@@ -715,9 +713,10 @@ Scope {
                         onAccepted: root.returned()
                         // - back to the list from a thread, its line still picked.
                         onBackward: {
-                            const left = root.openedSince;
-                            root.openedSince = 0;
-                            root.picked = Thread.comingBack(root.picked, root.talks, left);
+                            const left = Thread.heldOf(root.openedHeld);
+                            root.openedHeld = "";
+                            root.picked = Thread.comingBack(root.picked, root.talks,
+                                left?.since ?? 0, left);
                         }
                         // Typing lets a picked line go but in its thread (afterTyping).
                         onTextChanged: {
