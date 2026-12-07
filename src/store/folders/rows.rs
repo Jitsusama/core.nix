@@ -11,7 +11,7 @@
 //! length, its mode and both its times, taken from the file as opened.
 //! Whatever writes a row moves one of them, a rename into place and a
 //! write in place alike, but two writes in one tick of the clock leave
-//! one stamp. So a row read within [`FRESH`] of its last change is read
+//! one stamp. So a row read too soon after its last change is read
 //! again at the next ask, and only one read later than that is kept.
 //! What didn't parse is kept as no machine, by the same stamp; what
 //! couldn't be opened or read is not kept, and is tried at each ask.
@@ -20,10 +20,20 @@
 //! renamed or taken away there moves, the claims and staged writes
 //! beside the rows among them: a listing then, with no row opened whose
 //! stamp stands. A name made in the tick the folder was last listed in
-//! leaves its stamp as it was, so a folder listed within [`FRESH`] of
-//! its last change is listed again at the next ask, as a row is read,
+//! leaves its stamp as it was, so a folder listed too soon after its
+//! last change is listed again at the next ask, as a row is read,
 //! and only a listing made later than that is kept. An entry the
 //! system can't say is passed over, and that listing is not kept.
+//!
+//! Too soon is judged by the stamp's own modified time, a row's or
+//! the folder's each by its own. One with no part of a second may be
+//! of a file system that keeps whole seconds, so [`FRESH`] is waited;
+//! one that shows a part of a second is of a file system that ticks at
+//! a jiffy or finer, so [`FRESH_FINE`] is. Either sets this machine's
+//! clock against the times its disk stamps, and the short one forgives
+//! no skew between two clocks: it rests on every store lying on its
+//! own machine's disk, never one another machine stamps. A stamp ahead
+//! of the clock counts as changed just now.
 //!
 //! Nothing here holds a mark the node laid on a machine: the store lays
 //! those on what this answers, at each ask.
@@ -43,10 +53,15 @@ use super::{SAID, plain_at};
 use crate::facts::Machine;
 
 /// How long after a file's last change, in nanoseconds, a reading of it
-/// may still miss a write: far longer than a tick of any clock a file's
-/// times are taken from, and short enough that a row is opened only a
-/// few times more for it.
+/// may still miss a write, where its modified time shows no part of a
+/// second: longer than the tick of a file system that keeps whole
+/// seconds, or two.
 const FRESH: i128 = 2_000_000_000;
+
+/// The same where its modified time shows a part of a second, which
+/// only a file system that ticks finer says: five times the slowest
+/// jiffy and how far the clock it stamps from may trail this one.
+const FRESH_FINE: i128 = 100_000_000;
 
 #[cfg(test)]
 thread_local! {
@@ -116,10 +131,17 @@ impl Stamp {
         }
     }
 
-    /// Whether it last changed within [`FRESH`] of `now`, or after it:
-    /// so lately that another change may bear the same stamp.
+    /// Whether it last changed within [`FRESH`] of `now`, within
+    /// [`FRESH_FINE`] where its modified time shows a part of a second,
+    /// or after `now`: so lately that another change may bear the same
+    /// stamp.
     fn fresh(&self, now: i128) -> bool {
-        now - self.modified.max(self.changed) < FRESH
+        let within = if self.modified % 1_000_000_000 == 0 {
+            FRESH
+        } else {
+            FRESH_FINE
+        };
+        now - self.modified.max(self.changed) < within
     }
 }
 
