@@ -2,9 +2,10 @@
 //! holds it, how many do, and that none does any more, soon after the
 //! keep is let go.
 
-use crate::daemon::{CALM, Home, nearly_full, wall};
+use crate::daemon::{CALM, Home, nearly_full, producer_heard, wall};
 use crate::producers::{NO_KEEP_NOW, band_run, held_by, podman_noting, runs};
 use crate::surveying::after;
+use disk_guard::clock::Tick;
 use disk_guard::keeps::{keep, unkeep};
 use serde_json::Value;
 use std::fs;
@@ -12,14 +13,16 @@ use std::fs;
 /// A command several keeps hold says how many and the first by name,
 /// so letting one go isn't thought to free it; and a kept folder's
 /// name is said with what would break a line of the log escaped, since
-/// a person names it. `disk-guard status` says the same of the status
+/// a person names it, and with a blank that ends it escaped, which
+/// `status` dropped as the end of its line. `disk-guard status` says
+/// the same of the status
 /// the guard wrote: the guard's key for it was renamed with no case
 /// holding the two together.
 #[test]
 fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
     let home = Home::new();
     let cache = home.root.join("cache");
-    fs::create_dir_all(cache.join("a\nb")).unwrap();
+    fs::create_dir_all(cache.join("a\nb ")).unwrap();
     fs::create_dir_all(cache.join("inner")).unwrap();
     let cache = cache.canonicalize().unwrap();
     let mut config = nearly_full(&home);
@@ -27,14 +30,14 @@ fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
     config.sources.insert("gc".to_owned(), source);
     let state = home.root.join("state");
     let start = wall().floor();
-    for kept in ["a\nb", "inner"] {
+    for kept in ["a\nb ", "inner"] {
         keep(&state, &cache.join(kept), "the only copies", start).unwrap();
     }
     let mut guard = home.guard(config);
     guard.step(&after(start, 0.0), &CALM).unwrap();
     let memory = home.memory();
     let both = format!(
-        "held by 2 keeps, first the one on {}/a\\nb",
+        "held by 2 keeps, first the one on {}/a\\nb\\u{{20}}",
         cache.display()
     );
     assert_eq!(
@@ -53,7 +56,7 @@ fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
     // With the first let go the other holds it still, and the status
     // names that one before any survey judges the command again.
     assert!(
-        unkeep(&state, &cache.join("a\nb")).unwrap(),
+        unkeep(&state, &cache.join("a\nb ")).unwrap(),
         "the keep wasn't there"
     );
     guard.step(&after(start, 10.0), &CALM).unwrap();
@@ -78,16 +81,20 @@ fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
     );
 }
 
-/// The status judges a keep's hold again only when the keeps or the
-/// memory's reasons change: it is made three times a step, and reading
-/// the keeps and resolving their folders each time stalled every step
-/// on a kept folder whose mount had stopped answering. So a command's
-/// folder that comes to lie elsewhere, the keeps as they were, changes
-/// nothing told. A command whose folder won't resolve is told as the
-/// memory has it, since keeps name their folders resolved and one
-/// unresolved would seem held by none.
+/// The status judges a keep's hold again when the keeps or the
+/// memory's reasons change, and not at each making: it is made three
+/// times a step, and reading the keeps and resolving their folders
+/// each time stalled every step on a kept folder whose mount had
+/// stopped answering. So a command's folder that comes to lie
+/// elsewhere, the keeps as they were, changes nothing told, until a
+/// survey, which judges the folders as they resolve, drops it. A
+/// command whose folder won't resolve is told as the memory has it,
+/// since keeps name their folders resolved and one unresolved would
+/// seem held by none; that is no answer, so it is judged again a
+/// minute from the step after the one that tried, and two minutes
+/// from the step after a second try that couldn't either.
 #[test]
-fn the_status_judges_a_keeps_hold_again_only_as_the_keeps_change() {
+fn the_status_judges_a_keeps_hold_as_keeps_change_at_a_survey_and_a_minute_on() {
     let home = Home::new();
     let cache = home.root.join("cache");
     fs::create_dir_all(cache.join("inner")).unwrap();
@@ -151,19 +158,83 @@ fn the_status_judges_a_keeps_hold_again_only_as_the_keeps_change() {
     // The folder is back, the keeps and the memory as they were. What
     // couldn't be judged was told as an answer until the next survey;
     // it stands a minute, so a folder that won't resolve isn't tried
-    // at every status.
+    // at every status, and the minute counts from the step after the
+    // one that tried, which may itself have taken a minute to fail.
+    // The folder gone again at the minute's end, the try that fails
+    // then stands twice as long: a mount that fails only by timing out
+    // stalls each step that tries it.
     std::os::unix::fs::symlink(&cache, &link).unwrap();
-    guard.step(&after(start, 90.0), &CALM).unwrap();
-    let soon = told(&home);
-    guard.step(&after(start, 150.0), &CALM).unwrap();
+    let mut soon = Vec::new();
+    for seconds in [90_u32, 145, 150, 155, 270] {
+        if seconds == 150 {
+            fs::remove_file(&link).unwrap();
+        }
+        guard
+            .step(&after(start, f64::from(seconds)), &CALM)
+            .unwrap();
+        soon.push(told(&home));
+        if seconds == 150 {
+            std::os::unix::fs::symlink(&cache, &link).unwrap();
+        }
+    }
+    guard.step(&after(start, 275.0), &CALM).unwrap();
     assert_eq!(
         (soon, told(&home), home.memory()["unrun_why"]["gc"].as_str()),
         (
-            Some(held.clone()),
+            vec![Some(held.clone()); 5],
             Some(NO_KEEP_NOW.to_owned()),
             Some(held.as_str())
         ),
-        "a hold that couldn't be judged was judged again at once, never, or by a survey"
+        "a hold that couldn't be judged was judged again inside its minute or the two after \
+         a second try, never, or by a survey"
+    );
+}
+
+/// A producers' survey drops what the status judged, as a whole one
+/// does: it finds the hold its memory has already, which changes
+/// neither the memory nor the keeps, so what was judged while the
+/// command's folder lay elsewhere stood past it.
+#[test]
+fn a_producers_survey_drops_what_the_status_judged_before_it() {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    fs::create_dir_all(home.root.join("other")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let (mut guard, due) = producer_heard(&home, &link);
+    let state = home.root.join("state");
+    let kept = cache.join("inner");
+    keep(&state, &kept, "the only copies", due.wall).unwrap();
+    guard.step(&due, &CALM).unwrap();
+    let on = |seconds: f64| Tick {
+        wall: due.wall + seconds,
+        monotonic: due.monotonic + seconds,
+        ..due.clone()
+    };
+    let told = |home: &Home| home.status()["wont_run"]["gc"].as_str().map(str::to_owned);
+    let held = told(&home);
+    // The link turned elsewhere and another keep made, the status
+    // judges the keeps with the link as it is.
+    fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(home.root.join("other"), &link).unwrap();
+    keep(&state, &home.root.join("elsewhere"), "unrelated", due.wall).unwrap();
+    guard.step(&on(5.0), &CALM).unwrap();
+    let elsewhere = told(&home);
+    // The link back, the producer is heard again an hour on.
+    fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    guard.step(&on(3605.0), &CALM).unwrap();
+    assert_eq!(
+        (held, elsewhere, told(&home), runs(&home.root.join("ran"))),
+        (
+            Some(held_by(&kept)),
+            Some(NO_KEEP_NOW.to_owned()),
+            Some(held_by(&kept)),
+            1
+        ),
+        "a producers' survey left what the status judged before it, or the command ran"
     );
 }
 

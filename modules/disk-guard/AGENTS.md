@@ -483,8 +483,8 @@ or launchd, and [`home.nix`][2] the account's.
   it frees: one written with a broad `path` to name its disk stops for
   any keep beneath it until it sets `leaves_files` or names the folder
   it clears. A `path` named through a link is offered where it lives,
-  as every root is: a pass refuses to open a link, so such a command
-  was offered and then failed at every pass. podman's prunes take images and build cache and never a
+  as a keep names its own folder: a pass refuses to open a link, so
+  such a command was offered and then failed at every pass. podman's prunes take images and build cache and never a
   volume, so a keep inside its storage's `volumes` holds neither, and
   one anywhere else in the storage, on it or around it holds both.
   Which keeps hold a command is told by what its offer is, a
@@ -518,7 +518,10 @@ or launchd, and [`home.nix`][2] the account's.
   three times a step and a kept folder's mount able to hang, and not
   at all while no keep is said to hold a command; keeps that won't
   read, or a command's folder that won't resolve, leave the memory's
-  word, which is no answer, so it is judged again a minute on. Each
+  word, which is no answer, so it is judged again a minute on, and
+  twice as long on after each try in a row that can't, up to half an
+  hour, since a mount that fails only by timing out stalls the step
+  that tries it. Each
   survey that says why a command is unoffered drops what the status
   last told, having judged the keeps against the folders as they
   resolve now: one that found the hold the memory had already changed
@@ -530,7 +533,8 @@ or launchd, and [`home.nix`][2] the account's.
   kit wouldn't draw as it is, by the kit's own word of which: a
   control, a mark that turns text about or breaks its line, or one
   that draws nothing, as a zero-width space, which `status` dropped,
-  so two kept folders read as one name. A status file is read by
+  so two kept folders read as one name, and a blank that ends the
+  name, as `\u{20}`, which `status` dropped as the end of its line. A status file is read by
   every account, so a kept folder that holds a command is named to
   all of them, knowingly: its holders name folders already, and a
   kept one's reason with it. The next whole or producers' survey to offer a

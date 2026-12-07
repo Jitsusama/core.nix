@@ -32,9 +32,9 @@ const WRITE_BUDGET: usize = 50_000;
 
 /// A producer's run, offered whatever it would free, since that is
 /// measured once it has run. Its folder is offered where it lives, as
-/// every root is: a pass opens the root of what it takes and refuses a
-/// link, so a command whose folder was named through one was offered,
-/// then failed at every pass.
+/// a keep names its own: a pass opens the root of what it takes and
+/// refuses a link, so a command whose folder was named through one was
+/// offered, then failed at every pass.
 pub(super) fn offer_producer(name: &str, source: &Source, world: &World, offers: &mut Vec<Offer>) {
     let Source::Producer {
         command,
