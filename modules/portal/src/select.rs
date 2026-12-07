@@ -9,9 +9,10 @@
 //! is for Vim's words (words.rs), so a paragraph the window wrapped
 //! over three rows is one line selected, and copies as one.
 
-use alacritty_terminal::index::{Boundary, Line, Side};
+use alacritty_terminal::index::{Boundary, Line, Point, Side};
 use alacritty_terminal::selection::{Selection, SelectionRange, SelectionType};
 use alacritty_terminal::term::Term;
+use alacritty_terminal::term::cell::LineLength;
 
 use crate::modes::Span;
 use crate::words;
@@ -64,9 +65,31 @@ pub fn follow<T>(screen: &mut Term<T>) {
     }
 }
 
+/// Whether the screen holds a selection: the cell takes one away by
+/// drawing over what was selected, and a window resized takes it too.
+pub fn held<T>(screen: &Term<T>) -> bool {
+    screen
+        .selection
+        .as_ref()
+        .is_some_and(|selection| selection.to_range(screen).is_some())
+}
+
+/// Where his editor leaves the cursor once it has copied a selection:
+/// on its first square, or for one by lines on its first line, in the
+/// column the cursor stands in.
+pub fn start<T>(screen: &Term<T>) -> Option<Point> {
+    let selection = screen.selection.as_ref()?;
+    let first = selection.to_range(screen)?.start;
+    if selection.ty == SelectionType::Lines {
+        return Some(Point::new(first.line, screen.vi_mode_cursor.point.column));
+    }
+    Some(first)
+}
+
 /// How much the screen's selection holds, while it holds one: the
 /// lines it reaches across, or within one line of a selection by
-/// letters its characters, a wide letter being one.
+/// letters its characters, a wide letter being one. A blank square
+/// past the line's last letter is none: it isn't lit, and isn't copied.
 pub fn picked<T>(screen: &Term<T>) -> Option<Picked> {
     let selection = screen.selection.as_ref()?;
     let SelectionRange { start, end, .. } = selection.to_range(screen)?;
@@ -80,7 +103,8 @@ pub fn picked<T>(screen: &Term<T>) -> Option<Picked> {
     let mut characters = 0;
     let mut point = start;
     loop {
-        if !words::spilt(screen, point) {
+        let ends = screen.grid()[point.line].line_length();
+        if point.column < ends && !words::spilt(screen, point) {
             characters += 1;
         }
         if point >= end {
@@ -93,7 +117,7 @@ pub fn picked<T>(screen: &Term<T>) -> Option<Picked> {
 #[cfg(test)]
 mod tests {
     use alacritty_terminal::event::VoidListener;
-    use alacritty_terminal::index::{Column, Point};
+    use alacritty_terminal::index::Column;
 
     use super::*;
     use crate::written::screen;
@@ -173,6 +197,18 @@ mod tests {
         begin(&mut screen, Span::Letters);
         stand(&mut screen, 2, 4);
         assert_eq!(picked(&screen), Some(Picked::Characters(3)));
+        // Squares past the line's last letter are no characters: on
+        // to the eleventh square it holds the two more that "ok" is.
+        stand(&mut screen, 2, 10);
+        assert_eq!(picked(&screen), Some(Picked::Characters(5)));
+        assert!(held(&screen), "it holds one");
+        assert_eq!(start(&screen), Some(Point::new(Line(2), Column(0))));
+        // By lines its start is its first line, in the cursor's column.
+        begin(&mut screen, Span::Lines);
+        stand(&mut screen, 0, 7);
+        assert_eq!(start(&screen), Some(Point::new(Line(0), Column(7))));
+        screen.selection = None;
+        assert_eq!((held(&screen), start(&screen)), (false, None));
     }
 
     #[test]

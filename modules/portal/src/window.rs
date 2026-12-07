@@ -337,6 +337,7 @@ impl<Out: Write> Window<Out> {
                     Event::Paste(_) => true,
                     _ => false,
                 };
+                let selecting = self.modes.selects().is_some();
                 let does = self.modes.take(&event, self.joined.mode(), at);
                 // Next goes on past a cell that couldn't be opened
                 // only while he does nothing else between: any other
@@ -352,7 +353,7 @@ impl<Out: Write> Window<Out> {
                         Does::Go(motion, times) => self.joined.go(motion, times),
                         Does::Scroll(by) => self.joined.scroll(by),
                         Does::Seek(seek) => self.seeks(&seek),
-                        Does::Select(span) => self.joined.select(span),
+                        Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
@@ -3588,38 +3589,66 @@ mod tests {
         let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
-        opened.type_in("k0lv");
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        // Where Normal first stands is a square past the cell's last
+        // letter: selected, it holds nothing, and his clipboard is
+        // left as it was.
+        opened.type_in("v");
+        assert_eq!(at_left(&opened.rows()[7]), " VIS 0 characters");
+        let before = opened.window.out.len();
+        opened.type_in("y");
+        let wrote = String::from_utf8_lossy(&opened.window.out[before..]).into_owned();
+        assert!(
+            !wrote.contains("\u{1b}]52;"),
+            "nothing was copied: {wrote:?}"
+        );
+        assert_eq!(at_right(&opened.rows()[7]), "nothing selected to yank");
+        opened.type_in("k0lve");
+        assert_eq!(stands(&opened), (4, 1));
         let before = opened.window.out.len();
         let copied = Instant::now();
         opened.pressed_at(KeyCode::Char('y'), copied);
         // His clipboard is asked of the window's terminal, in OSC 52.
         let wrote = String::from_utf8_lossy(&opened.window.out[before..]).into_owned();
-        assert!(wrote.contains("\u{1b}]52;c;aA==\u{1b}\\"), "{wrote:?}");
+        // "hree", as the clipboard is handed it.
+        assert!(wrote.contains("\u{1b}]52;c;aHJlZQ==\u{1b}\\"), "{wrote:?}");
+        // Under three lines nothing is said of it, as his editor says
+        // nothing, and the cursor is back where what he copied starts.
         let line = opened.rows().swap_remove(7);
-        assert_eq!(
-            (at_left(&line), at_right(&line)),
-            (" NOR", "1 character yanked")
-        );
+        assert_eq!(at_left(&line), " NOR");
+        assert_eq!(line.find("yanked"), None, "a copy of a word is said");
+        assert_eq!(stands(&opened), (1, 1), "the cursor isn't at its start");
         // What was copied stays lit for the language's moment.
-        assert_eq!(lit(&opened), [(1, 1)]);
+        assert_eq!(lit(&opened), [(1, 1), (2, 1), (3, 1), (4, 1)]);
         let until = copied + language::yank_flash();
         assert_eq!(opened.window.modes.wakes(), Some(until));
         opened.window.hear(Told::Woke(until)).expect("it hears");
         assert_eq!(lit(&opened), vec![], "it's lit past its moment");
         // By lines each goes with its end, and Ctrl+C copies too.
+        opened.type_in("gg2j");
         opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
-        opened.type_in("j");
+        opened.type_in("2k");
         let before = opened.window.out.len();
         opened.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
         let wrote = String::from_utf8_lossy(&opened.window.out[before..]).into_owned();
-        // "three four\nfive\n", as the clipboard is handed it.
-        let lines = "\u{1b}]52;c;dGhyZWUgZm91cgpmaXZlCg==\u{1b}\\";
+        // "one two\nthree four\nfive\n", as the clipboard is handed it.
+        let lines = "\u{1b}]52;c;b25lIHR3bwp0aHJlZSBmb3VyCmZpdmUK\u{1b}\\";
         assert!(wrote.contains(lines), "{wrote:?}");
-        assert_eq!(at_right(&opened.rows()[7]), "2 lines yanked");
-        assert_eq!(lit(&opened).len(), 11 + 5);
-        // A key puts it out sooner, and does what it does.
-        opened.type_in("k");
-        assert_eq!(lit(&opened), vec![], "a key left it lit");
+        assert_eq!(at_right(&opened.rows()[7]), "3 lines yanked");
+        assert_eq!(lit(&opened).len(), 8 + 11 + 5);
+        assert_eq!(
+            stands(&opened),
+            (0, 0),
+            "the cursor isn't on its first line"
+        );
+        // A key puts it out sooner, and does what it does: v within
+        // the moment selects from the cursor, and not what was copied.
+        opened.type_in("v");
+        assert_eq!(at_left(&opened.rows()[7]), " VIS 1 character");
+        assert_eq!(lit(&opened), [(0, 0)], "v took up what was copied");
     }
 
     #[test]
@@ -3633,23 +3662,24 @@ mod tests {
         opened.window.joined.write(b"\n".to_vec());
         // The screen shows what the cell drew a moment before the
         // window hears that it did, so the line's word is waited for.
-        opened.until("drew over");
+        opened.until("changed under");
         assert_eq!(opened.rows()[0], "new");
         let line = opened.rows().swap_remove(7);
         assert_eq!(at_left(&line), " NOR", "it's named selecting still");
-        assert_eq!(at_right(&line), "the cell drew over what was selected");
+        let changed = "the screen changed under what was selected";
+        assert_eq!(at_right(&line), changed);
         assert_eq!(lit(&opened), vec![]);
-        // Giving the keys back to the cell takes one with them.
+        // A window made narrower takes one too, with the same word.
         opened.type_in("k0v");
         assert_eq!(lit(&opened), [(0, 0)]);
-        opened.type_in(":");
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        opened.type_in("vi");
-        assert!(opened.window.modes.selects().is_some(), "i ended it");
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        opened.type_in("i");
-        assert_eq!(opened.window.modes.mode, Mode::Cell);
-        assert_eq!(opened.window.joined.picked(), None);
+        let narrower = Event::Resize(50, 8);
+        opened
+            .window
+            .hear(Told::Terminal(narrower, Instant::now()))
+            .expect("it hears");
+        let line = opened.rows().swap_remove(7);
+        assert_eq!((at_left(&line), at_right(&line)), (" NOR", changed));
+        assert!(!opened.window.joined.selects(), "the screen holds it still");
     }
 
     #[test]

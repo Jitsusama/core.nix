@@ -48,11 +48,11 @@ impl Modes {
     }
 
     /// Hears that the screen holds the selection no more: the cell
-    /// drew over it or cleared it, so nothing stands to copy, and the
+    /// drew over it or the window changed size, so nothing stands to copy, and the
     /// line says why the selection went with no key of his.
     pub fn unselected(&mut self) {
         if self.selects.take().is_some() {
-            self.note = Some(parts(&["the cell drew over what was selected"]));
+            self.note = Some(parts(&["the screen changed under what was selected"]));
         }
     }
 
@@ -276,6 +276,9 @@ mod tests {
         pressed(&mut modes, &[letter('v')]);
         modes.unselected();
         assert_eq!(modes.selects(), None);
-        assert_eq!(noted(&modes), ["the cell drew over what was selected"]);
+        assert_eq!(
+            noted(&modes),
+            ["the screen changed under what was selected"]
+        );
     }
 }
