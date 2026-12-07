@@ -1169,6 +1169,7 @@ fn gather(
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
     all.extend(measures::clean(&text(&state_home.join(CODE_HEALTH))));
     all.extend(measures::apps::read(state_home));
+    all.extend(measures::apps::timer::read());
     all.extend(measures::load::hour(state_home, now));
     all.extend(measures::wear::hour(folder, now, keeps));
     all.extend(met::met(state_home, now));
