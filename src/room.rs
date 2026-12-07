@@ -395,18 +395,45 @@ fn unlisted<T: serde::de::DeserializeOwned>(written: &serde_json::value::RawValu
     serde_json::from_str(written).ok()
 }
 
-/// Who holds the room whole and until when, as `record` says it: read
-/// by the change that follows.
+/// The longest a borrowing is believed to stand ahead, a day: the most
+/// a room's queue lends itself for, so a record that says longer is one
+/// its queue didn't write.
+const LENT_AT_MOST: i64 = 24 * 60 * 60;
+
+/// The most letters a borrower's name is read with.
+const BORROWER_AT_MOST: usize = 40;
+
+/// Who holds the room whole and until when, as `record`, a queue's,
+/// says in its `room` as `lent`, a `to` and an `until`: none where it
+/// says none, where the name isn't plain letters, digits, `.`, `_` and
+/// `-` from a letter or digit on, forty at most, since it is a
+/// session's word shown to people, and where the end is no time, isn't
+/// ahead of `now` in epoch seconds or is over a day ahead. The end is
+/// said as this node writes a time, whatever offset it was written by.
 fn lent(record: &[u8], now: i64) -> Option<Lent> {
-    let _ = (record, now);
-    None
+    #[derive(Deserialize)]
+    struct Written {
+        to: String,
+        until: String,
+    }
+    let Written { to, until } = room_part!(record, "lent")?;
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '.' | '_' | '-');
+    let named = to.len() <= BORROWER_AT_MOST
+        && to.starts_with(|first: char| first.is_ascii_alphanumeric())
+        && to.chars().all(plain);
+    let ends = until.parse::<jiff::Timestamp>().ok()?;
+    let ahead = ends.as_second().saturating_sub(now);
+    (named && ahead > 0 && ahead <= LENT_AT_MOST).then(|| Lent {
+        to,
+        until: ends.to_string(),
+    })
 }
 
-/// How old the newest main is that the room's store holds, as `record`
-/// says it: read by the change that follows.
+/// How old the newest main is that the room's store holds, in seconds,
+/// as `record`, a queue's, says in its `room` as `storeMainAge`: none
+/// where it says none or what it says is no whole count.
 fn store_main_age(record: &[u8]) -> Option<u64> {
-    let _ = record;
-    None
+    room_part!(record, "storeMainAge")
 }
 
 /// The heavy runs in hand that `record`, a queue's, says in its `room`,

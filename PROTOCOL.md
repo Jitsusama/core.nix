@@ -7877,6 +7877,29 @@ the host says, and said by both they would be counted twice. From a
 record the node is told of, it is as old as the record's heartbeat,
 which may be two minutes from the node's clock either way, whatever
 the room's `said_at`, which is then the kernel's.
+Its `lent` is who holds the room whole and until when, where its
+queue lent it to one run that must be alone: `to`, who borrowed it,
+as they named themselves to the queue, and `until`, when the
+borrowing ends, read from the record's `room` as `lent`, a `to` and
+an `until`. It is left out of a room nobody borrowed; where the name
+isn't letters, digits, `.`, `_` and `-` from a letter or digit on,
+forty at most, since it is a session's word shown to people; where
+the end is no time, isn't ahead of the node's clock, or is over a
+day ahead, the most such a queue lends its room for; and where the
+part is named twice or a list. The end is said as the node writes a
+time, whatever offset it was written by. A queue that lends its room
+turns every other run away until then and says every core as held
+in `cores`, so a run that names `cores` is placed elsewhere by those
+and nothing reads `lent` to place by: it says whom to ask for the
+room. Its `store_main_age` is how old, in seconds, the newest commit
+of the main line is that the room's store of sources holds, read
+from the record's `storeMainAge`: a tree cut from a store long
+behind waits on all that came since, so whoever seats work on a
+room reads it first. It is said as written and judged by nothing
+here, and left out where the harness read none or what it wrote is
+no whole count. Each is left out as `in_hand` is: by a machine
+within another, whose host says its own, by a node too old to pass
+it on, and where no record is told or found.
 Where no queue's record is written at all, as on a room made in the
 cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
@@ -7919,8 +7942,9 @@ hand, and with that where runs needing cores are sent: on a room its
 worker, and on a person's own machine the account whose login's record
 says its room already.
 Where it is told of one or finds one, the room
-is still its kernel's and only `takes` and `in_hand` are the record's,
-of none and left out where nobody keeps it: the record is a session's
+is still its kernel's and only `takes`, `in_hand`, `lent` and
+`store_main_age` are the record's, `takes` of none and the rest left
+out where nobody keeps it: the record is a session's
 word, so its memory, pressure and limits are never read. Such a record
 is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is

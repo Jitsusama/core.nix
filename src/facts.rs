@@ -981,12 +981,15 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         .and_then(|declared| declared.within.as_ref())
         .and_then(|within| within::told(&within.file, now));
     // The runs in hand stay its host's to say, whose queue has them:
-    // said by both, whatever sums them would count them twice.
+    // said by both, whatever sums them would count them twice. Who
+    // borrowed the host and how old its store is stay the host's too.
     let (power, room) = match host {
         Some(host) => (
             host.power,
             host.room.map(|room| Room {
                 in_hand: None,
+                lent: None,
+                store_main_age: None,
                 ..room
             }),
         ),
