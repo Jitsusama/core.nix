@@ -245,9 +245,10 @@ pub(super) fn hold_starts(
             what: SYNC.to_owned(),
             why: format!(
                 "couldn't sync the folder a stop's record is kept in: {error}; the record is \
-                 in place, but a power loss may leave an earlier one, and a realm that one \
-                 doesn't name, whose starts the stop refused since, would then stay refused \
-                 past its resume; it is synced again each time the record is written"
+                 in place, but a power loss may leave an earlier one, or none, and the \
+                 starts of any realm the stop refused that what is left doesn't name would \
+                 then stay refused past a resume; it is synced again each time the record \
+                 is written"
             ),
         });
     }
@@ -415,6 +416,9 @@ const RECORD: &str = "record";
 /// What a record an ask of agents' starts left in place, with its
 /// folder unsynced, is told as being of. It is told only at such an
 /// ask, and its end is said as a record's is, at one that fails neither.
+/// Each stop's ask tells its own: where several stand, one's sync isn't
+/// weighed against another's in the same look, nor against the sync of
+/// a look's note of work, though all are of the one folder.
 const SYNC: &str = "record's sync";
 
 /// Writes `paused` as the record of the stop `id`, as an ask of agents'
@@ -424,9 +428,12 @@ const SYNC: &str = "record's sync";
 /// too, and only what the ask's last record in place left is told. The
 /// record is in place, so the ask goes on as with one written; only a
 /// power loss could bring back an earlier one, the last whose folder
-/// was synced, whose resume would leave refused the starts of a realm
-/// it doesn't name. A write that fails leaves `unsynced` as it was, as
-/// it leaves the record.
+/// was synced, or none where none was, as under a failure that began
+/// before the stop; a resume would then leave refused the starts of
+/// any realm that what is left doesn't name. It is told whichever
+/// write was left unsynced, though where only the ask's last was,
+/// which only takes realms out, none is left unnamed. A write that
+/// fails leaves `unsynced` as it was, as it leaves the record.
 fn note(
     state: &Path,
     id: &str,

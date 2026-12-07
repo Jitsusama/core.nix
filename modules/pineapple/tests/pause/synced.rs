@@ -163,10 +163,10 @@ fn a_record_whose_folder_cant_be_synced_at_a_look_is_told_once_and_is_the_record
     assert!(
         why.starts_with("couldn't sync the folder a stop's record is kept in: ")
             && why.ends_with(
-                "; the record is in place, but a power loss may leave an earlier one, and \
-                 a realm that one doesn't name, whose starts the stop refused since, would \
-                 then stay refused past its resume; it is synced again each time the record \
-                 is written"
+                "; the record is in place, but a power loss may leave an earlier one, or \
+                 none, and the starts of any realm the stop refused that what is left \
+                 doesn't name would then stay refused past a resume; it is synced again \
+                 each time the record is written"
             ),
         "it says what a failed sync leaves, and when it is synced again: {why}"
     );
