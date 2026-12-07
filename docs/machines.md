@@ -724,12 +724,19 @@ A machine whose account imports `lock-follows` opens core.nix's lock pull
 requests by itself: every 15 minutes it compares the mycelium rev main locks
 with the commit mycelium's green branch names, the newest whose checks all
 passed, and once main is behind it opens a pull request locking mycelium
-alone there, ready for the merge train, which lands it once its checks pass
-with no person reading it. While one of its own is open ready it opens no
-other, and closing one by hand declines only that rev. One opened over two
-hours ago, or one main's lock moved under, is said stuck: the run fails,
-with a line on stderr naming it, every quarter hour until it lands or is
-closed. Setting
+alone there, ready, and lands it itself, as its writer, with no person
+reading it: it runs the gate once at the pull request's head, with each VM
+test `merge-net needs` names to run first, and merges it once `merge-net
+ready` passes there. It merges only its own commit, moving mycelium's rev,
+narHash and lastModified alone, to a rev at or behind the green ref on the
+first-parent line of the branch the lock follows, and says each merge in its
+run's line with both revs. A merge train landed these until 7 December 2026.
+What keeps one from merging is said as `held` in the run's line. While one of its
+own is open ready it opens no other, and closing one by hand declines only
+that rev. One opened over two hours ago, or one main's lock moved under, is
+said stuck: the run fails, with a line on stderr naming it, every quarter
+hour until it lands or is closed. Setting
+`jitsusama.lock-follows.merge = false` leaves each one opened to a hand, and
 `jitsusama.lock-follows.ready = false` puts a person back before each lands.
 Its inputs are `jitsusama.lock-follows.inputs`,
 the branch `jitsusama.lock-follows.green` (null follows the newest), and
