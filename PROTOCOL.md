@@ -1003,7 +1003,11 @@ The lines are:
    `senses` says it answers what a room asks to be told of an outside
    source its machine reads (`Senses`, below), or refuses it saying
    why; an end older than it would skip the frame, so it is never
-   sent one. `ways`
+   sent one. `views` says it reads the answer to a view asked of a
+   quest ([A Quest's Open View](#a-quests-open-view)), of whatever
+   kind; an end older than it can't read one and would end the link
+   at the frame it rides in, so it is asked none and answered none.
+   `ways`
    says it says the ways its machine holds to the other end's and
    keeps those it is said (`Ways`, below); an end older than it would
    skip the frame, so it is sent none. `many` says that, a worker, it
@@ -2145,7 +2149,11 @@ The lines are:
     which the other end answers of any quest its node holds, asking
     no mark of what this end reaches: one a person stopped sharing
     is answered as a view as one never shared is, and a quest is
-    kept from a view by keeping its documents home.
+    kept from a view by keeping its documents home. An end asks a
+    view only of one that said `views`, refusing the ask itself as
+    `<machine>'s mycelium is too old to answer a quest's view`, and
+    answers one only to an end that said `views`, refusing any other
+    as `<machine>'s link is too old to read a quest's view`.
     The other end answers where this end is its worker, or a
     machine its node made which its way in releases, as for a lend.
     A machine that declares itself a worker refuses it, as it does
@@ -12325,7 +12333,8 @@ works on it; its refusal, or why it couldn't be asked, is said as
 what came of asking it, and what it answers is remembered as no
 quest read elsewhere. It asks that machine alone, never one beside
 it, and takes its answer only where that is a view. A room that
-hangs from no machine answers a view from its own store alone.
+hangs from no machine answers a view from its own store alone, as
+any room does for an id not shaped as a quest's.
 
 A record the index doesn't hold is refused as
 `this node's index holds no such quest`, the index's word and not the
@@ -15954,12 +15963,13 @@ to every term a document is. The answer is
 `{"Ok": {"Hypha": {"record", "document": {"Open": view}}}}`, the
 quest's record as ever and a view of these fields:
 
-- `summary`: the first paragraph under the README's `Summary`
+- `summary`: the first paragraph under the README's `## Summary`
   heading, on one line and cut to 600 letters; null where it has
   none.
 - `documents`: each document the record names but `JOURNEY.md`, as
   `{"name", "stage", "items", "kept", "dropped"}`. `stage` is the
-  word its front matter says for `stage`, or null. `items` holds each
+  word its front matter says for `stage`, where that is one plain
+  word of letters, digits, `-` and `_`, or null. `items` holds each
   line that opens `- [ ]` outside a fenced block, as
   `{"line", "heading", "text", "cut"}`: the line it stands on counted
   from one, the heading it stands under cut to 160 letters, that
@@ -15979,7 +15989,8 @@ quest's record as ever and a view of these fields:
   node reads it, a session whose address is no address isn't named,
   and one that names a quest is said to work on it on its own word.
 - `home`: whether the quest keeps its documents home.
-- `more`: whether more stood open than the answer says.
+- `more`: whether more stood than the answer says: more open items,
+  as the bounds below say, or more holders than 64.
 
 Nothing else a document says is in a view. These bounds hold for
 every way one is asked (HBZALA, 7 December 2026):
@@ -16019,8 +16030,9 @@ reaches the quest ([A Link](#a-link)); every other ask keeps that
 reach. Since no mark was asked, the link lets only a view cross for
 a view's word: a node that answered one with a document's words,
 with a record alone, or with a record beside why a document is
-kept, has that refused at the link and never written to the end. The
-quest's record rides
+kept, has that refused at the link, as what a node of a build from
+before the view gives, and never written to the end. The quest's
+record rides
 with its view, as it rides with a document, so such an end learns of
 any quest what a record says: its id, title, status, priority and
 parent, and the names and sizes of its documents. Of a quest kept
@@ -16036,7 +16048,13 @@ quest's text.
 A node from before this view refuses the ask as a document its
 record doesn't name, or as a name no record lists, in those words;
 of a quest kept home it answers the record and that the documents
-stay home, which a link of this build lets cross to no end.
+stay home, which a link of this build lets cross to no end. A link's
+end from before this view can't read one, so one is asked and
+answered only between ends that say `views` ([A Link](#a-link)); an
+older end that answers for a node of this build says its node gave
+no answer. What a document or a view is said as, `Said`, `Kept` or
+`Open`, may be joined by kinds a later build says: an end or a node
+reads one it doesn't know as `"Otherwise"`, which is no view.
 `mycelium hyphae show ID --open` prints a view, and with `-o json`
 the answer as the node gave it.
 
