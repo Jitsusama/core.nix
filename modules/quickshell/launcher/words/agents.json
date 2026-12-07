@@ -69,7 +69,8 @@
       "verb": "later",
       "glyph": "queued",
       "act": "ending",
-      "ends": "put off"
+      "ends": "put off",
+      "lasts": true
     },
     {
       "id": "agents:landed",

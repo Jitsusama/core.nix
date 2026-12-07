@@ -180,8 +180,9 @@ function run(failures) {
     // after the colon instead, and still before - up.
     const restKeys = verb => [["\u21b5", "open"], ["Tab", "in"], ["-", "up"], ["d", verb],
         ["y", "copy"], [":", "commands"], ["Space ?", "keys"]];
-    const resting = (verb, lasting, room) => Standing.keysFitted(restKeys(verb), keysWide, room,
-        Standing.restYielding("in", [verb, "copy"], "commands", lasting))
+    const dAndY = (verb, ending) => [Standing.endingKey("d", verb, ending), ["y", "copy"]];
+    const resting = (verb, ending, room) => Standing.keysFitted(restKeys(verb), keysWide, room,
+        Standing.restYielding("in", dAndY(verb, ending), "commands"))
         .map(key => key[0]).join(" ");
     for (const [room, closing, clearing] of [
         [63, "\u21b5 Tab - d y : Space ?", "\u21b5 Tab - d y : Space ?"],
@@ -191,14 +192,27 @@ function run(failures) {
         [32, "\u21b5 : Space ?", "\u21b5 - Space ?"],
         [20, "\u21b5 Space ?", "\u21b5 Space ?"]
     ]) {
-        machine(`a row's keys at rest in ${room}`, resting("close", "", room), closing);
-        machine(`and with a d that lasts in ${room}`, resting("clear", "clear", room), clearing);
+        machine(`a row's keys at rest in ${room}`, resting("close", { ends: "close" }, room),
+            closing);
+        machine(`and with a d that lasts in ${room}`,
+            resting("clear", { ends: "clear", lasts: true }, room), clearing);
     }
+    // The mark rides on d's own key, so nothing matches an ending to its
+    // key by its word: two rows whose d says the same word differ by it.
+    machine("d's key is marked only where its ending says it lasts",
+        [Standing.endingKey("d", "clear", { lasts: true }),
+            Standing.endingKey("d", "clear", { ends: "clear" }),
+            Standing.endingKey("d", "clear", { lasts: "yes" })],
+        [["d", "clear", true], ["d", "clear"], ["d", "clear"]]);
     machine("a d that lasts gives way after y and the colon",
-        Standing.restYielding("in", ["clear", "copy"], "commands", "clear"),
+        Standing.restYielding("in", dAndY("clear", { lasts: true }), "commands"),
         ["in", "copy", "commands", "clear"]);
+    machine("one that doesn't leaves the colon out of what gives way",
+        Standing.restYielding("in", dAndY("clear", {}), "commands"), ["in", "clear", "copy"]);
+    machine("and so does a row with no d at all",
+        Standing.restYielding("in", [["y", "copy"]], "commands"), ["in", "copy"]);
     machine("and words a place leaves unsaid are left out",
-        Standing.restYielding(undefined, ["close"], undefined, ""), ["close"]);
+        Standing.restYielding(undefined, [["d", "close"]], undefined), ["close"]);
     // The foot is told the selected row's d and y again only where
     // they'd say something new.
     const notes = { name: "Notes" };

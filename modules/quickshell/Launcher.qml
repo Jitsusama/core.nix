@@ -3770,29 +3770,17 @@ Scope {
     // drawn furthest, then the operators' d and y, which Space ? lists,
     // so - up and : outlast them: in a step such as a filter of For You,
     // - is the one way back (VKCF3Z, 2026-11-08, on a look's foot at 2
-    // saying only "Space ? keys \u00b7 \u21b5 open"). A d that lasts gives
-    // way after the colon instead (Standing.restYielding). Other modes
-    // give way furthest from Return first.
+    // saying only "Space ? keys \u00b7 \u21b5 open"). A d marked as lasting
+    // gives way after the colon instead (Standing.restYielding). Other
+    // modes give way furthest from Return first.
     readonly property var footYielding: {
         const hints = Words.field.hints ?? {};
         if (prompt.mode === "find")
             return [hints.complete, hints.enough, hints.nextTime].filter(word => !!word);
-        if (prompt.modal && prompt.mode === "normal" && !visual) {
-            const words = (selected ? operatorKeys(selected) : []).map(key => key[1]);
-            return Standing.restYielding(hints.in, words, hints.commands,
-                selected !== null && selected === selectedActions.row ? selectedLasting : "");
-        }
+        if (prompt.modal && prompt.mode === "normal" && !visual)
+            return Standing.restYielding(hints.in, selected ? operatorKeys(selected) : [],
+                hints.commands);
         return [];
-    }
-    // The word of the selected row's d where its ending says it lasts on a
-    // foot short of room, as For You's Clear It does (Now.qml's clearIt);
-    // else none. From the actions read as the row was selected
-    // (selectedActions), so the foot's binding reads none itself.
-    readonly property string selectedLasting: {
-        const row = selectedActions.row;
-        const ending = row === null ? null : Operators.endingOf(row, selectedActions.actions);
-        return ending !== null && ending !== row && ending.lasts === true
-            ? ending.ends || verbOf(ending) : "";
     }
 
     // An ending row's keys: Return and the line it writes, "\u21b5 :disconnect";
@@ -3874,9 +3862,11 @@ Scope {
         const keys = [];
         // d says what it ends by, as the pending operator's room does
         // (pendingSaid): a window's close, a notice's read or forget, never
-        // the verb a row's own action may lack.
+        // the verb a row's own action may lack. Marked where it lasts on a
+        // foot short of room (Standing.endingKey).
         if (ending !== null && ending !== choice)
-            keys.push([keyOf("ending"), ending.ends || verbOf(ending)]);
+            keys.push(Standing.endingKey(keyOf("ending"), ending.ends || verbOf(ending),
+                ending));
         // A row whose own act is the copy says y only where Return goes in
         // instead, as an answer holding parts does, since there y is the one
         // way to copy it.

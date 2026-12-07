@@ -3033,6 +3033,10 @@ ShellRoot {
         Sessions.knowns = { WANTB: "WANTB question@1" };
         const askedB = forYou().find(row => row.key === "on:waiting:want:WANTB");
         const putOffB = askedB.verbs().find(act => act.key.startsWith("verb:on:waiting:notNow:"));
+        // It is how the row goes on d, so the foot keeps that d past the
+        // colon short of room, as a Clear It's (Standing.restYielding).
+        expect("an ask's Put It Off lasts on a foot short of room", putOffB.lasts === true,
+            putOffB.lasts);
         Sessions.knowns = { WANTB: "WANTB question@2" };
         // The row Joel read, pressed after the session asked anew, names
         // what it showed, so the daemon can refuse it.

@@ -2940,11 +2940,13 @@ find the completion first, then next time, and never Tab in, which is
 named wherever Tab goes in and nowhere it doesn't, Ctrl+] never; in
 normal Tab in first, then d and y, which Space ? lists, so - up and :
 outlast them, - being the one way back out of a step such as a filter
-(VKCF3Z, 2026-11-08). For You's Clear It is the one d that outlasts the
-colon, giving way after it and still before - up, since taking a row out
-is what its rows stand there for beside opening them: at 1440 by 900 its
-foot read "- up · : commands · Space ? keys · ↵ open" and never named
-the d (2026-12-07), a day after Joel called its rows "not removable". On held
+(VKCF3Z, 2026-11-08). The d by which a row leaves For You outlasts the
+colon, giving way after it and still before - up: Clear It, Put It Off,
+Not Now and the safe word's Resume and Leave It, each marked `lasts` in
+its words, since taking a row out is what its rows stand there for
+beside opening them. At 1440 by 900 its foot read "- up · : commands ·
+Space ? keys · ↵ open" and never named the d (2026-12-07), a day after
+Joel called its rows "not removable". On held
 notices d stays too, and the position gives way whole before any of them.
 Return's place holds the widest verb among the rows it may name: on the
 find those the text typed now lists, measured again at each letter or

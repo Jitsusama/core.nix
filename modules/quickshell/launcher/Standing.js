@@ -104,18 +104,32 @@ function keysFitted(keys, wide, room, yielding = []) {
     return kept;
 }
 
+// d's key for a row's ending as the foot holds it, a key and its word,
+// marked third where the ending says it lasts (Words.ending), so what
+// gives way (restYielding) reads that from the key itself and never
+// finds the ending a second time to match it by its word.
+function endingKey(key, word, ending) {
+    return ending?.lasts === true ? [key, word, true] : [key, word];
+}
+
 // Normal's words that give way first on a row at rest, short of room, in
-// order of need rather than as drawn: Tab's `into`, then d's and y's,
-// `operators`, which Space ? lists, so - up and the colon outlast them
-// (VKCF3Z, 2026-11-08). A d whose word is `lasting` gives way after the
-// colon's, `commands`, and still before - up: For You's Clear It, the
-// one act beside Return its rows stand there for. In a look taken at
-// 1440 by 900 For You's foot read "- up \u00b7 : commands \u00b7 Space ?
-// keys \u00b7 \u21b5 open" and never named the d that takes a row out
-// (2026-12-07), a day after Joel called its rows "not removable".
-function restYielding(into, operators, commands, lasting) {
-    const first = [into].concat(operators.filter(word => word !== lasting));
-    const order = lasting === "" ? first : first.concat([commands, lasting]);
+// order of need rather than as drawn: Tab's `into`, then the words of
+// d's and y's `keys`, which Space ? lists, so - up and the colon outlast
+// them (VKCF3Z, 2026-11-08). A d marked as lasting (endingKey) gives way
+// after the colon's, `commands`, and still before - up, the one way back
+// out of a step: the ending a row stands in For You to be given, the one
+// act beside Return it is there for. In a look taken at 1440 by 900 For
+// You's foot read "- up \u00b7 : commands \u00b7 Space ? keys \u00b7
+// \u21b5 open" and never named the d that takes a row out (2026-12-07),
+// a day after Joel called its rows "not removable". So at one narrow
+// room such a row keeps - up where another keeps the colon, which is
+// meant: the colon is typed from anywhere and Space ? lists it.
+function restYielding(into, keys, commands) {
+    const lasts = key => key[2] === true;
+    const words = held => held.map(key => key[1]);
+    const first = [into].concat(words(keys.filter(key => !lasts(key))));
+    const lasting = words(keys.filter(lasts));
+    const order = lasting.length === 0 ? first : first.concat([commands], lasting);
     return order.filter(word => !!word);
 }
 

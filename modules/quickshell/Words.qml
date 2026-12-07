@@ -103,14 +103,17 @@ Singleton {
     // says it does, "close" or "forget". One that ends something in use
     // but isn't d's, as a disconnect, carries `ends` alone, so Return typed
     // in insert leaves it be too (Catalogue.js's ends); any other carries
-    // nothing.
+    // nothing. An ending a row stands in For You to be given, as Clear It
+    // and Put It Off are, carries `lasts` as well: short of room the
+    // foot keeps its d past the colon (Standing.js's restYielding).
     // Each carries its command too, the key language's whole name for it
     // (Options.commands), whose flags say whether d asks first.
     function ending(id) {
         const entry = of(id);
         const command = (entry.command ?? "") !== "" ? { command: entry.command } : {};
         if (entry.act === "ending")
-            return Object.assign({ act: entry.act, ends: entry.ends ?? "" }, command);
+            return Object.assign({ act: entry.act, ends: entry.ends ?? "" },
+                entry.lasts === true ? { lasts: true } : {}, command);
         return (entry.ends ?? "") !== "" ? Object.assign({ ends: entry.ends }, command) : {};
     }
 

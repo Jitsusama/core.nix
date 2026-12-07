@@ -1501,9 +1501,19 @@ def draws_nothing_held_still(desktop: Desktop, who: str, on: str) -> None:
     )
 
 
-def d_outlasts_the_colon(shown: Json) -> bool:
-    """Say whether the foot names no colon where a d that clears the row gave way."""
-    return ": commands" not in shown["hints"] or "d clear" in shown["hints"]
+def foot_once_d_is_read(desktop: Desktop, scale: str) -> list[str]:
+    """Give the foot's keys once the selected row's d is among them, read as it stands at 2.
+
+    d's word is read as the row is selected, a frame after normal's other keys, so a foot
+    read at once may lack it. At 2 the test's screen, 636 across, has room for neither it nor
+    - up, and nothing there says d was read, so that foot is taken as it is.
+    """
+    foot = (
+        desktop.showing()
+        if scale == "2"
+        else desktop.launcher_until(lambda shown: "d clear" in shown["hints"])
+    )
+    return list(foot["hints"])
 
 
 def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desktop) -> None:
@@ -1577,9 +1587,8 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
             desktop.normal()
             # To Look At's d clears it, the one act beside Return it stands in For You for, so
             # short of room the colon gives way before it: a look at 1440 by 900 read "- up",
-            # ": commands" and never the d (Y2YBTS, 2026-12-07). Waited on, since d is read as
-            # the row is selected, a frame after normal's other keys.
-            whole = desktop.launcher_until(d_outlasts_the_colon)["hints"]
+            # ": commands" and never the d (Y2YBTS, 2026-12-07).
+            whole = foot_once_d_is_read(desktop, scale)
             desktop.machine.send_chars(":filter ")
             desktop.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "filter ")
             if scale != "1":
@@ -1596,10 +1605,14 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
             # the colon, and the d that clears it only after: at 1.5 those are - up and
             # d clear, the six keys being 505 against 413 of room; at 2 the test's screen,
             # 636 across, leaves room for neither, there or in For You.
-            hints = desktop.launcher_until(d_outlasts_the_colon)["hints"]
+            hints = foot_once_d_is_read(desktop, scale)
             assert {"- up", ": commands"} & set(whole) <= set(hints), (scale, whole, hints)
             if scale == "1.5":
-                assert {"- up", "d clear"} <= set(hints), (scale, hints)
+                # The colon gave way and d did not, in For You and in its filter alike.
+                assert all(
+                    {"- up", "d clear", ": commands"} & set(foot) == {"- up", "d clear"}
+                    for foot in (whole, hints)
+                ), (scale, whole, hints)
             if scale != "1":
                 desktop.shoot(f"launcher-for-you-filtered-at-{named}")
             else:
