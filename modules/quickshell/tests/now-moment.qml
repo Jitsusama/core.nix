@@ -4084,9 +4084,13 @@ ShellRoot {
         Sessions.wanting = both("07:00", "07:01");
         const steps = [says()];
         // The launcher has the keys as he presses d, and takes him on to
-        // another window.
+        // another window. The record says the moment of that d, which
+        // the twelve hours a session never seen at stays out run from.
         keys(null, 2);
         clear();
+        const keptAt = JSON.parse(now.givenGone[agentsKey])[0];
+        expect("a cleared ask is kept with the moment of his d",
+            keptAt === `cleared ${clock} want:STAYA:question:2026-12-06T07:00:00Z`, keptAt);
         keys(null, 5);
         keys(5, 1);
         steps.push(says());
