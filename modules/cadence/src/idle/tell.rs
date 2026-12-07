@@ -460,10 +460,7 @@ pub fn tell_idle(
         })
         .collect();
     let (gone, here) = (departed(&read), terminal_kit::environment::machine());
-    let rosters = mesh.rostered(now);
-    let there = |q: &Quiet, p: &Presence| there_to_lead(mesh, &rosters, &here, now, q, p);
-    let leading = leads(&quiet, &gone, there);
-    let each: Vec<Quiet> = helped(quiet, &leading)
+    let each: Vec<Quiet> = led(mesh, &here, now, quiet, &gone)
         .into_iter()
         .map(|q| placed(q, &alone, &told, now, &zone))
         .collect();
@@ -493,13 +490,36 @@ pub fn tell_idle(
     outcome
 }
 
+/// Each session of `quiet`, read with its presence at `now` on the
+/// machine `here`, as its lead's helper where that lead is there (see
+/// `there_to_lead`) and hasn't put its quest down, as `gone` lists
+/// (see `leads`), and as its presence alone says otherwise.
+fn led(
+    mesh: &Mesh,
+    here: &str,
+    now: i64,
+    quiet: Vec<(Quiet, &Presence)>,
+    gone: &BTreeMap<String, BTreeSet<String>>,
+) -> Vec<Quiet> {
+    let rosters = mesh.rostered(now);
+    let there = |q: &Quiet, p: &Presence| there_to_lead(mesh, &rosters, here, now, q, p);
+    let leading = leads(&quiet, gone, there);
+    helped(quiet, &leading)
+}
+
 /// Whether the session `p` describes, read as `q`, is there to lead its
 /// helpers at `now`: one mirrored from a machine other than `here` by
 /// its last word (see `put::there`), since its pid and boot are that
-/// machine's; one here while it is parked, since a question starts it
-/// again, or while its process runs and, hosted, its host's roster among
-/// `rosters` still holds it, since a host that dropped its conversation
-/// lives on under the same pid.
+/// machine's; one here that doesn't say it ended, while it is parked,
+/// since a question starts it again, or while its process runs and,
+/// hosted, its host's roster among `rosters` still holds it, since a
+/// host that dropped its conversation lives on under the same pid. One
+/// that says it ended is gone whatever runs under its pid: a host whose
+/// roster can't be read holds every session, so by the roster alone an
+/// ended lead in it led on. A mirrored lead's last word stands for half
+/// a day, as the hour reads it, since a session at rest writes no
+/// presence and a shorter wait would miss the lead of an idle helper;
+/// so a lead on a machine gone quiet leads until that wait is out.
 fn there_to_lead(
     mesh: &Mesh,
     rosters: &mesh::Rosters,
@@ -512,7 +532,8 @@ fn there_to_lead(
         return put::there(p, now);
     }
     let held = |h: &mesh::Hosted| rosters.holds(&h.host, &p.session);
-    mesh.is_parked(&p.session) || (q.running && p.hosted.as_ref().is_none_or(held))
+    let runs = q.running && p.hosted.as_ref().is_none_or(held);
+    p.state != "ended" && (mesh.is_parked(&p.session) || runs)
 }
 
 /// The quest's own cell `p` is, by its quest's short id in capitals: the
@@ -641,13 +662,22 @@ mod tests {
 
     const LEADS_QUEST: &str = "QEST-20261128-CGFUHT";
 
+    /// `p` as a conversation `host` holds.
+    fn hosted_on(mut p: Presence, host: &str) -> Presence {
+        p.hosted = Some(mesh::Hosted {
+            host: host.to_owned(),
+            conversation: p.session.clone(),
+        });
+        p
+    }
+
     /// A helper's case: the other sessions read beside it, those its
-    /// quest lists as detached, the one not there, who then leads it,
-    /// and what the case is.
+    /// quest lists as detached, those parked, who then leads it, and
+    /// what the case is.
     type Led<'a> = (
         &'a [&'a Presence],
         &'a [&'a str],
-        &'a str,
+        &'a [&'a str],
         Option<&'a str>,
         &'a str,
     );
@@ -679,31 +709,64 @@ mod tests {
             "QEST-20261201-XY9H5C",
             "#orchestration/XY9H5C",
         );
-        let led_by = |others: &[&Presence], gone: &[&str], away: &str| {
-            let quiet: Vec<(Quiet, &Presence)> = std::iter::once(&helper)
-                .chain(others.iter().copied())
-                .map(|p| (read_as(p, true), p))
-                .collect();
-            let left: BTreeSet<String> = gone.iter().map(|s| (*s).to_owned()).collect();
-            let gone = BTreeMap::from([(LEADS_QUEST.to_owned(), left)]);
-            let leading = leads(&quiet, &gone, |_, p| p.session != away);
-            let first = helped(quiet, &leading).into_iter().next();
-            first.and_then(|q| q.orchestrated_by)
-        };
-        let cases: [Led<'_>; 5] = [
-            (&[&lead], &[], "", Some("CGFUHT"), "its lead there"),
-            (&[], &[], "", None, "no other session"),
-            (&[&lead], &[], "s-lead", None, "its lead not there"),
-            (&[&lead], &["s-lead"], "", None, "its lead detached"),
-            (&[&namesake], &[], "", None, "only a namesake there"),
+        // Two more of the quest's own, each a conversation of the host
+        // h1, whose roster holds the first alone.
+        let own = |session: &str| seat(session, &["CGFUHT"], LEADS_QUEST, "#orchestration/CGFUHT");
+        let (kept, dropped) = (
+            hosted_on(own("s-held"), "h1"),
+            hosted_on(own("s-dropped"), "h1"),
+        );
+        let by_it = Some("CGFUHT");
+        let cases: [Led<'_>; 7] = [
+            (&[&lead], &[], &["s-lead"], by_it, "its lead parked"),
+            (&[], &[], &[], None, "no other session"),
+            (&[&lead], &[], &[], None, "its lead not there"),
+            (&[&lead], &["s-lead"], &["s-lead"], None, "it detached"),
+            (&[&namesake], &[], &["s-other"], None, "only a namesake"),
+            (&[&kept], &[], &[], by_it, "its lead on its host's roster"),
+            (&[&dropped], &[], &[], None, "its lead dropped by its host"),
         ];
-        for (others, gone, away, wanted, which) in cases {
+        for case in cases {
+            let (.., wanted, which) = case;
             assert_eq!(
-                led_by(others, gone, away).as_deref(),
+                led_beside(&helper, case).as_deref(),
                 wanted,
                 "with {which}, the helper was led wrongly"
             );
         }
+    }
+
+    /// Who leads `helper`, read beside a case's other sessions on a
+    /// scratch mesh as the tick reads them: only a hosted session's
+    /// process runs, so any other is there by being parked, and by
+    /// nothing the case hands in; the host h1's roster holds `s-held`
+    /// alone.
+    fn led_beside(helper: &Presence, (others, gone, parked, ..): Led<'_>) -> Option<String> {
+        let root = tempfile::tempdir().expect("a folder");
+        let mesh = Mesh {
+            root: root.path().to_path_buf(),
+        };
+        let (parks, rosters) = (
+            mesh.root.join("park-workflow/parked"),
+            mesh.root.join("host-rosters"),
+        );
+        fs::create_dir_all(&parks).expect("the parked folder");
+        fs::create_dir_all(&rosters).expect("the rosters' folder");
+        let roster = serde_json::json!({"sessions": [{"sessionId": "s-held"}]});
+        fs::write(rosters.join("h1.json"), roster.to_string()).expect("a roster");
+        for session in parked {
+            fs::write(parks.join(format!("{session}.json")), "{}").expect("parked");
+        }
+        let quiet: Vec<(Quiet, &Presence)> = std::iter::once(helper)
+            .chain(others.iter().copied())
+            .map(|p| (read_as(p, p.hosted.is_some()), p))
+            .collect();
+        let left: BTreeSet<String> = gone.iter().map(|s| (*s).to_owned()).collect();
+        let gone = BTreeMap::from([(LEADS_QUEST.to_owned(), left)]);
+        let first = led(&mesh, "desk", 1_893_456_000, quiet, &gone)
+            .into_iter()
+            .next();
+        first.and_then(|q| q.orchestrated_by)
     }
 
     /// A lead parked, or mirrored from another machine, was missed, so
@@ -718,21 +781,22 @@ mod tests {
         let parked = mesh.root.join("park-workflow/parked");
         fs::create_dir_all(&parked).expect("the parked folder");
         fs::write(parked.join("s-parked.json"), "{}").expect("parked");
+        // The host h1's roster holds one session; another host's can't
+        // be read now, and a third has none.
         let held = BTreeSet::from(["s-held".to_owned()]);
-        let rosters = mesh::Rosters(BTreeMap::from([("h1".to_owned(), Some(held))]));
+        let rosters = mesh::Rosters(BTreeMap::from([
+            ("h1".to_owned(), Some(held)),
+            ("torn".to_owned(), None),
+        ]));
         // 1 January 2030 at 00:00 UTC, when each presence says it was written.
         let now = 1_893_456_000;
         let own = |session: &str| seat(session, &["CGFUHT"], LEADS_QUEST, "#orchestration/CGFUHT");
-        let hosted = |session: &str| {
-            let mut p = own(session);
-            p.hosted = Some(mesh::Hosted {
-                host: "h1".to_owned(),
-                conversation: session.to_owned(),
-            });
-            p
-        };
+        let hosted = |session: &str, host: &str| hosted_on(own(session), host);
         let mut away = own("s-away");
         away.machine = Some("laptop".to_owned());
+        let (mut ended, mut away_ended) = (own("s-own"), away.clone());
+        ended.state = "ended".to_owned();
+        away_ended.state = "ended".to_owned();
         let there = |p: &Presence, runs: bool, now: i64| {
             there_to_lead(&mesh, &rosters, "desk", now, &read_as(p, runs), p)
         };
@@ -744,16 +808,28 @@ mod tests {
             ),
             (there(&own("s-own"), false, now), false, "not running"),
             (there(&own("s-parked"), false, now), true, "parked"),
+            (there(&ended, true, now), false, "that says it ended"),
             (
-                there(&hosted("s-held"), true, now),
+                there(&hosted("s-held", "h1"), true, now),
                 true,
                 "on its host's roster",
             ),
             (
-                there(&hosted("s-dropped"), true, now),
+                there(&hosted("s-dropped", "h1"), true, now),
                 false,
                 "dropped by its host",
             ),
+            (
+                there(&hosted("s-torn", "torn"), true, now),
+                true,
+                "in a host whose roster can't be read",
+            ),
+            (
+                there(&hosted("s-new", "h2"), true, now),
+                true,
+                "in a host with no roster",
+            ),
+            (there(&away_ended, false, now), false, "mirrored and ended"),
             (
                 there(&away, false, now),
                 true,
