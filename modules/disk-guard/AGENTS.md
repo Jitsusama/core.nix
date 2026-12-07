@@ -528,7 +528,10 @@ or launchd, and [`home.nix`][2] the account's.
   last told, having judged the keeps against the folders as they
   resolve now: one that found the hold the memory had already changed
   neither memory nor keeps, and what was told from a link that
-  pointed elsewhere stood past it. A kept folder's name is said
+  pointed elsewhere stood past it. It keeps how long a hold that
+  couldn't be judged stood, so the try at its step, failing, stands
+  twice as long: each survey of other commands began the tries from
+  a minute again. A kept folder's name is said
   on one line that names it alone, since a person names it and the
   log and a terminal show it: a backslash doubled, and escaped each
   byte that isn't UTF-8, as `\xe9`, and each character the terminal
