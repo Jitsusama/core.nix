@@ -295,3 +295,56 @@ async fn a_line_the_node_says_is_taken_as_a_folder_reads_it_back() {
         "and as the folder read it back, it is the line the node said"
     );
 }
+
+/// A question to the cell `SKIFF1` laid under the node's own name with
+/// an id that says it was sent a minute before now, as a line this
+/// node said in an earlier run reads once the node has started again.
+fn laid_earlier(shared: &Shared<Memory>) -> Message {
+    let (id, mut body) = mesh::written(&asking("mycelium@skiff", Intent::Question, None), 1);
+    let (sent, rest) = id
+        .split_once('-')
+        .expect("an id opens with when it was sent");
+    let sent: i64 = sent.parse().expect("in milliseconds");
+    let id = format!("{}-{rest}", sent - 60_000);
+    body["id"] = json!(id);
+    shared.store.send_here(&id, body.clone());
+    mesh::message(&body).expect("a message in shape")
+}
+
+#[tokio::test]
+async fn the_nodes_earlier_lines_spend_none_of_the_refusals_a_run_says() {
+    let shared = skiff();
+
+    let mut earlier = Vec::new();
+    for _ in 0..20 {
+        let laid = laid_earlier(&shared);
+        assert!(!shared.takes(&laid), "a line of an earlier run was taken");
+        earlier.push(laid.id);
+    }
+
+    let said = refusals_said();
+    assert_eq!(
+        said,
+        [format!(
+            "mycelium: a line kept as from mycelium@skiff, which only this node speaks as, was \
+             sent before this node started, so the node takes none of it: {}; it says no other \
+             sent before it started",
+            earlier[0]
+        )],
+        "the first is said and stands for the rest"
+    );
+
+    // One laid since is said by its own id, the first of sixteen.
+    let planted = laid(&shared, "mycelium@skiff", Intent::Question, None);
+    assert!(!shared.takes(&planted), "a question laid since was taken");
+    let said = refusals_said();
+    assert_eq!(said.len(), 2, "it is said too: {said:?}");
+    assert_eq!(
+        said[1],
+        format!(
+            "mycelium: a line kept as from mycelium@skiff, which only this node speaks as, isn't \
+             one it said this run as it is kept, so the node takes none of it: {}",
+            planted.id
+        )
+    );
+}
