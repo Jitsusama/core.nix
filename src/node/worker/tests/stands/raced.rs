@@ -377,3 +377,26 @@ async fn a_look_that_cant_list_its_holds_forgets_no_seat_being_started() {
         "a seat being started is woken again after a look that listed no holds"
     );
 }
+
+// The lines a node's store held as it started were in its room
+// before one that landed while it read them, though that read
+// brings them in behind it: where they fill the 256 kept, it is one
+// of them that goes, and the line that landed stays for its seat.
+#[tokio::test(start_paused = true)]
+async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_the_store_held() {
+    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    again.read_sessions();
+    for earlier in 1..=256 {
+        kept(&again, &sent(1_000 + earlier * 1_000, &["@9WRKR9"]));
+    }
+    let missed = lands(&again, &sent(1_000, &["@3WRKR5"])).await;
+    again.read_messages();
+    looked(&again).await;
+    assert_eq!(
+        woken_as_it_parks(&again, &hold).await,
+        Some(missed),
+        "a line that landed as the store was read was let go for landing first"
+    );
+}

@@ -66,3 +66,37 @@ async fn a_seat_the_count_left_after_a_long_stop_is_woken_by_the_node_started_ne
         "the seat the count left is passed over by the node started next"
     );
 }
+
+// Round council-20261207T030013611-000084 (F3, F4): in a node's
+// first minutes a line yet to be judged holds the floor where the
+// node before left it, no further back though the line was sent
+// before that, and no nearer; and once those minutes end the floor
+// moves on, so a node started after reads the stop's lines no more.
+#[tokio::test(start_paused = true)]
+async fn a_floor_held_where_the_node_before_left_it_moves_on_as_the_first_minutes_end() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (before, _holdings) = parked_room(room.path()).await;
+    // The node before left its floor twenty minutes back. Two lines
+    // landed for a seat that isn't here while none ran: one sent
+    // five minutes before that floor, and one five minutes after.
+    let left = floor_left(&before, 1_200_000);
+    kept(&before, &sent(1_500_000, &["@9WRKR9"]));
+    kept(&before, &sent(900_000, &["@9WRKR9"]));
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    let second = started_again(apart.path(), &before).await;
+    assert_eq!(
+        floor_kept(&second),
+        left,
+        "a line yet to be judged holds the floor elsewhere than the node before left it"
+    );
+
+    tokio::time::advance(Duration::from_secs(300)).await;
+    second.read_sessions();
+    looked(&second).await;
+    let now = jiff::Timestamp::now().as_millisecond();
+    assert!(
+        floor_kept(&second) > now - 60_000,
+        "past a node's first minutes a line no seat is owed holds the floor back {} ms",
+        now - floor_kept(&second)
+    );
+}
