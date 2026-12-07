@@ -51,16 +51,18 @@ impl Written {
         // said in its stead.
         let said = Said::deserialize(&raw).map_err(|unplaced| {
             let fault = unparsed(&unplaced);
-            let (also, at) = match serde_json::from_slice::<SaidOnce>(text) {
-                Err(twice) => (", and a key is said twice", Some(twice)),
-                Ok(SaidOnce) => ("", serde_json::from_slice::<Said>(text).err()),
-            };
-            match at.filter(|at| at.line() > 0) {
-                Some(at) => format!(
-                    "{fault}{also} at line {}, column {}",
-                    at.line(),
-                    at.column()
+            let (also, at) = match said_twice(text) {
+                Some(twice) => (", and a key is said twice", Some(twice)),
+                None => (
+                    "",
+                    serde_json::from_slice::<Said>(text)
+                        .err()
+                        .filter(|at| at.line() > 0)
+                        .map(|at| (at.line(), at.column())),
                 ),
+            };
+            match at {
+                Some((line, column)) => format!("{fault}{also} at line {line}, column {column}"),
                 None => fault,
             }
         })?;
@@ -209,11 +211,39 @@ impl Doubled<'_> {
         match self.prefix {
             Some(prefix) => format!(
                 "{lends} lends here say the prefix {prefix:?}, the longest that starts \
-                 {machine}{LENT_BY_NONE}"
+                 {machine:?}{LENT_BY_NONE}"
             ),
             None => format!("{lends} lends here name {machine:?} whole{LENT_BY_NONE}"),
         }
     }
+}
+
+/// The line and column at which `text`, a lend file's that was read as
+/// JSON, first says a key twice in one object, where it says one so:
+/// the end of the key's second saying, whatever stands between it and
+/// its colon, since whoever mends the file looks for the key. A text
+/// that is JSON fails this reading for a key said twice alone; of one
+/// that isn't, the place may be another fault's, so each caller hands
+/// it the text it read a lend's JSON from.
+pub(super) fn said_twice(text: &[u8]) -> Option<(usize, usize)> {
+    let twice = serde_json::from_slice::<SaidOnce>(text).err()?;
+    // The reading stood past the key and any white space after it when
+    // it was asked where it was: so what it had read is walked back to
+    // the key, and its lines and the last one's length counted again.
+    let lines_before: usize = text
+        .split_inclusive(|byte| *byte == b'\n')
+        .take(twice.line().checked_sub(1)?)
+        .map(<[u8]>::len)
+        .sum();
+    let read = text.get(..lines_before + twice.column())?;
+    let key = read
+        .iter()
+        .rposition(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'))?;
+    let read = &read[..=key];
+    Some((
+        read.split(|byte| *byte == b'\n').count(),
+        read.iter().rev().take_while(|byte| **byte != b'\n').count(),
+    ))
 }
 
 /// Any JSON, read of a lend's text only for whether an object in it,

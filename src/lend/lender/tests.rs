@@ -484,8 +484,8 @@ async fn a_machine_the_lend_names_none_for_or_two_for_is_refused() {
     // Its two longest say the same prefix, so neither is the one
     // meant, and the shorter beside them lends it nothing either: the
     // words name the prefix said twice, for whoever mends the file.
-    let twice = "2 lends here say the prefix \"agents-b\", the longest that starts agents-b1, \
-                 so it is lent by none";
+    let twice = "2 lends here say the prefix \"agents-b\", the longest that starts \
+                 \"agents-b1\", so it is lent by none";
     assert_eq!(
         lending.lender.looks_at("agents-b1").hand(),
         Err(Unhanded::Unread(twice.to_owned())),
@@ -764,12 +764,13 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
     }
 }
 
-// The place of a fault was found by reading the text again, which
+// The place of a fault is found by reading the text again, which
 // stops at a key said twice, though a lend is read with the last of
-// them: so a key said twice before the fault was given as its place,
-// and whoever mended the file was sent to the wrong lend first.
+// them: so a key said twice before the fault was once given as the
+// fault's place. It is placed still, in words that say it is a key
+// said twice, and the fault's own place waits until it is said once.
 #[tokio::test]
-async fn a_fault_is_placed_only_where_the_text_stops_at_it() {
+async fn a_key_said_twice_before_a_fault_is_placed_in_the_faults_stead() {
     let lending = Lending::new();
     let file = lending.folder.path().join("lend.json");
     let unread = |text: &str| {
@@ -794,6 +795,55 @@ async fn a_fault_is_placed_only_where_the_text_stops_at_it() {
         )),
         "a key said twice before it is no fault of the lend's, so the fault's place isn't \
          said, and the key's is"
+    );
+    assert_eq!(
+        unread(
+            "{\"vms\": [{\"prefix\": \"a\", \"pre\\u0066ix\": \"b\", \"budget\": 3}], \
+             \"budgets\": {}}"
+        ),
+        Err(Unhanded::Unread(
+            "it isn't a lend, and a key is said twice at line 1, column 38".to_owned()
+        )),
+        "a key spelt the second time with an escape is the same key, as the lend reads it"
+    );
+    // The place was where the reading stood once it had passed the
+    // white space after the key: a column on where the colon stood
+    // apart, and the start of the line below where it stood there.
+    for apart in [" ", "\t ", "\n", "\r\n  "] {
+        assert_eq!(
+            unread(&format!(
+                "{{\"vms\": [{{\"prefix\": \"a\", \"prefix\"{apart}: \"b\", \"budget\": 3}}], \
+                 \"budgets\": {{}}}}"
+            )),
+            Err(Unhanded::Unread(
+                "it isn't a lend, and a key is said twice at line 1, column 33".to_owned()
+            )),
+            "the key's own end is its place, whatever stands between it and its colon: \
+             {apart:?}"
+        );
+    }
+}
+
+// Each place tested stood in a file whose every key was said once in
+// the whole text, so a reading that took a key of a second entry for
+// one said twice would have passed them all.
+#[tokio::test]
+async fn a_key_two_entries_each_say_once_is_not_one_said_twice() {
+    let lending = Lending::new();
+    let file = lending.folder.path().join("lend.json");
+    fs::write(
+        &file,
+        "{\"vms\": [{\"prefix\": \"a-\", \"budget\": \"m\", \"requests_a_day\": 3}, \
+         {\"prefix\": \"b-\", \"budget\": \"m\", \"requests_a_day\": \"3\"}], \
+         \"budgets\": {\"m\": {\"paths\": []}, \"n\": {\"paths\": []}}}",
+    )
+    .expect("the lend is written");
+    assert_eq!(
+        lending.lender.looks_at("agents-1").hand(),
+        Err(Unhanded::Unread(
+            "it isn't a lend at line 1, column 116".to_owned()
+        )),
+        "the fault of the second entry is placed, though both say the same keys"
     );
 }
 
@@ -905,8 +955,8 @@ async fn three_lends_that_say_one_thing_of_a_machine_are_said_as_three() {
         refusal_and_why(&mut answers).await,
         (
             403,
-            "3 lends here say the prefix \"agents-\", the longest that starts agents-b2, so \
-             it is lent by none"
+            "3 lends here say the prefix \"agents-\", the longest that starts \"agents-b2\", \
+             so it is lent by none"
                 .to_owned()
         ),
         "the shorter prefix between them is no part of the count"
@@ -935,8 +985,8 @@ async fn a_longer_lend_is_a_machines_own_whatever_the_shorter_ones_say() {
         refusal_and_why(&mut answers).await,
         (
             403,
-            "2 lends here say the prefix \"agents-\", the longest that starts agents-b2, so it \
-             is lent by none"
+            "2 lends here say the prefix \"agents-\", the longest that starts \"agents-b2\", \
+             so it is lent by none"
                 .to_owned()
         ),
         "the machine the doubled prefix is longest for is refused, by words naming it"

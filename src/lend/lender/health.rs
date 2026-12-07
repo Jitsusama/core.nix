@@ -4,22 +4,30 @@
 
 use serde_json::json;
 
-use super::{EVERY, Lender, Source, Whom, Written, cuts};
+use super::{EVERY, Lender, Source, Whom, Written, cuts, named, text_of};
 
 impl Lender {
     /// How the lend stands, as the daemon interface's `health` names a
     /// source: `refused` with why while its file isn't taken, its cuts
     /// can't be read, every machine is cut off, a machine it lends to
-    /// names a budget it doesn't keep, or more than one of its lends
-    /// names one machine whole or says one prefix, the first of them
-    /// that holds, and `answering` otherwise. What stops every machine
-    /// is so said before what stops some, and whoever mends it mends
-    /// the wider fault first. Read
-    /// afresh at each ask and said nowhere else, since health is asked
-    /// often and the log already has each lend's why.
+    /// names a budget it doesn't keep, more than one of its lends
+    /// names one machine whole or says one prefix, or the file says a
+    /// key twice in one object, the first of them that holds, and
+    /// `answering` otherwise. What stops every machine is so said
+    /// before what stops some, and that before what may stop none: a
+    /// lend is read with the last saying of a key, so one said twice
+    /// drops what the first said and refuses nobody by itself. It may
+    /// be why a budget isn't kept or a lend is said twice, though, the
+    /// last saying being all those are judged by: so its place is said
+    /// beside either. Read afresh at each ask and said nowhere else,
+    /// since health is asked often and the log already has each
+    /// lend's why; a key said twice in a file that reads is in no log,
+    /// and is said here alone. So `refused` doesn't say nothing is
+    /// lent: a file whose only fault is a key said twice lends what
+    /// its last sayings hold, and whoever acts on `refused` reads why.
     #[must_use]
     pub fn health(&self) -> serde_json::Value {
-        let why = match (self.read(), cuts(&self.folder)) {
+        let why = match (self.read_placed(), cuts(&self.folder)) {
             (Err(why), _) => Some(format!("its file isn't taken: {why}")),
             (Ok(_), Err(error)) => Some(format!(
                 "its cuts can't be read, so it lends nothing: {error}"
@@ -27,7 +35,18 @@ impl Lender {
             (Ok(_), Ok(cut)) if cut.iter().any(|cut| cut == EVERY) => {
                 Some("every machine is cut off from it".to_owned())
             }
-            (Ok(written), Ok(_)) => unkept(&written).or_else(|| written.doubled()),
+            (Ok((written, twice)), Ok(_)) => {
+                let twice = twice.map(|(line, column)| {
+                    format!(
+                        "its file says a key twice at line {line}, column {column}, and it is \
+                         read with only the last saying of it"
+                    )
+                });
+                match (unkept(&written).or_else(|| written.doubled()), twice) {
+                    (Some(why), Some(twice)) => Some(format!("{why}; {twice}")),
+                    (why, twice) => why.or(twice),
+                }
+            }
         };
         // The node asks health only of a lender reading its file; one
         // handed its lend reads none, and names what it holds instead.
@@ -39,6 +58,20 @@ impl Lender {
             Some(why) => json!({"name": "lend", "file": file, "state": "refused", "why": why}),
             None => json!({"name": "lend", "file": file, "state": "answering"}),
         }
+    }
+
+    /// What may be lent as [`Self::read`] says it, beside where the
+    /// file's text first says a key twice in one object, for whoever
+    /// mends it. One read, held to the file's seal, serves both, so
+    /// the place is of the text the lend was read from; it is looked
+    /// for here alone and never at an ask.
+    fn read_placed(&self) -> Result<(Written, Option<(usize, usize)>), String> {
+        let Source::File(file, declarers) = &self.source else {
+            return self.read().map(|written| (written, None));
+        };
+        let text = text_of(file, declarers)?;
+        let (_, written) = Written::of_text(&text)?;
+        Ok((written, named::said_twice(&text)))
     }
 }
 
@@ -333,6 +366,139 @@ mod tests {
         assert!(
             why().starts_with("its file isn't taken: "),
             "and a file not taken is said before them, as it was"
+        );
+    }
+
+    // The order's last step had no test: a file that names a budget it
+    // doesn't keep and says a lend twice was written by none.
+    #[test]
+    fn a_budget_not_kept_is_said_before_a_lend_said_twice() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let mut lend = taken();
+        let mut entry = lend["vms"][0].clone();
+        lend["vms"] = json!([entry.clone(), entry.clone()]);
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let cuts = folder.path().join("state");
+        fs::create_dir(&cuts).expect("the cuts' folder");
+        let lender = Lender::new(
+            file.clone(),
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            cuts,
+            Some(folder.path().to_owned()),
+        );
+        let why = || lender.health()["why"].as_str().expect("why").to_owned();
+        assert!(
+            why().starts_with("2 lends here say the prefix "),
+            "with every budget kept, what is said twice is said"
+        );
+        entry["also"] = json!(["forge"]);
+        lend["vms"] = json!([entry.clone(), entry]);
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        assert_eq!(
+            why(),
+            "the machines agents-* name the budget forge, which it doesn't keep",
+            "a budget not kept is said before a lend said twice"
+        );
+    }
+
+    // A lend that reads is read with the last of a key said twice, and
+    // nothing said the first was dropped: a second `vms` pasted under
+    // the first read answering, and showed only as machines refused.
+    #[test]
+    fn a_lend_that_reads_with_a_key_said_twice_says_where() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let lend = taken();
+        let (vms, budgets) = (&lend["vms"], &lend["budgets"]);
+        let cuts = folder.path().join("state");
+        fs::create_dir(&cuts).expect("the cuts' folder");
+        let lender = Lender::new(
+            file.clone(),
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            cuts,
+            Some(folder.path().to_owned()),
+        );
+        fs::write(
+            &file,
+            format!("{{\n  \"vms\": [],\n  \"vms\"\n  : {vms},\n  \"budgets\": {budgets}\n}}"),
+        )
+        .expect("the lend is written");
+        let health = lender.health();
+        assert_eq!(
+            (health["state"].as_str(), health["why"].as_str()),
+            (
+                Some("refused"),
+                Some(
+                    "its file says a key twice at line 3, column 7, and it is read with only \
+                     the last saying of it"
+                )
+            ),
+            "the second saying's own place, though its colon stands on the line below"
+        );
+        let entry = vms[0].clone();
+        fs::write(
+            &file,
+            format!(
+                "{{\"vms\": [], \"vms\": {}, \"budgets\": {budgets}}}",
+                json!([entry.clone(), entry])
+            ),
+        )
+        .expect("the lend is written");
+        let why = lender.health()["why"].as_str().expect("why").to_owned();
+        assert!(
+            why.starts_with("2 lends here say the prefix "),
+            "a lend said twice stops a machine, so it is said before a key said twice: {why}"
+        );
+        assert!(
+            why.ends_with(
+                "; its file says a key twice at line 1, column 17, and it is read with only \
+                 the last saying of it"
+            ),
+            "and the key's place is said after it: {why}"
+        );
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        assert_eq!(state(&lender), "answering", "each key said once");
+    }
+
+    // A second `budgets` pasted under the first drops the first's, so
+    // a machine names a budget the file is read as not keeping while
+    // whoever opens it sees that budget there: only the key's place
+    // says why.
+    #[test]
+    fn a_budget_dropped_by_a_key_said_twice_is_said_with_the_keys_place() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let lend = taken();
+        let (vms, budgets) = (&lend["vms"], &lend["budgets"]);
+        let mut forge = budgets.clone();
+        forge["forge"] = forge["models"].take();
+        forge.as_object_mut().expect("the budgets").remove("models");
+        fs::write(
+            &file,
+            format!("{{\n\"vms\": {vms},\n\"budgets\": {budgets},\n\"budgets\": {forge}\n}}"),
+        )
+        .expect("the lend is written");
+        let cuts = folder.path().join("state");
+        fs::create_dir(&cuts).expect("the cuts' folder");
+        let lender = Lender::new(
+            file,
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            cuts,
+            Some(folder.path().to_owned()),
+        );
+        let health = lender.health();
+        assert_eq!(
+            (health["state"].as_str(), health["why"].as_str()),
+            (
+                Some("refused"),
+                Some(
+                    "the machines agents-* name the budget models, which it doesn't keep; its \
+                     file says a key twice at line 4, column 9, and it is read with only the \
+                     last saying of it"
+                )
+            ),
+            "the budget the last saying dropped, and the key that dropped it"
         );
     }
 
