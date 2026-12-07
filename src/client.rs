@@ -18,6 +18,16 @@ pub struct Client {
     whole: Option<(Duration, u64)>,
 }
 
+/// Whether `set`, the setting of a timeout on a socket, failed only
+/// because the socket's other end has gone: macOS refuses the
+/// setting as invalid once the other end has closed, where Linux
+/// takes it. The read or write that follows says at once how the
+/// end went, so it waits on nothing for want of the timeout.
+fn unset_for_an_end_gone(set: &io::Result<()>) -> bool {
+    cfg!(target_os = "macos")
+        && matches!(set, Err(error) if error.kind() == io::ErrorKind::InvalidInput)
+}
+
 /// Reads a line of `stream` through `reading`, its end with it,
 /// giving up once `within` has passed since it began, however often
 /// a little more of it came, and on one of more than `most` bytes
@@ -35,7 +45,10 @@ pub(crate) fn line_within(
         if left.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }
-        stream.set_read_timeout(Some(left))?;
+        let set = stream.set_read_timeout(Some(left));
+        if !unset_for_an_end_gone(&set) {
+            set?;
+        }
         let held = match reading.fill_buf() {
             Ok(held) => held,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
@@ -72,7 +85,10 @@ pub(crate) fn written_within(
         if left.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }
-        stream.set_write_timeout(Some(left))?;
+        let set = stream.set_write_timeout(Some(left));
+        if !unset_for_an_end_gone(&set) {
+            set?;
+        }
         match stream.write(bytes) {
             Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
             Ok(wrote) => bytes = &bytes[wrote..],
