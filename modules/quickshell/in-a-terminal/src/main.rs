@@ -211,9 +211,9 @@ fn awaited(shown: &Value, typed: &str, words: &Words) -> Option<String> {
 
 /// What `--json` prints: the desktop's answer as serde writes it, with each
 /// character the kit keeps from a terminal written as its JSON escape, as
-/// the kit writes a failure (`layout::json_escaped`): a name from outside,
-/// as a notice's summary is, reached the terminal as it came (council
-/// 000010 over #8548).
+/// the kit writes its own JSON (`layout::json_escaped`): before that a
+/// name from outside, as a notice's summary is, reached the terminal as
+/// it came (council 000010 over #8548).
 fn json_printed(shown: &Value) -> String {
     let written = serde_json::to_string_pretty(shown).unwrap_or_default();
     format!("{}\n", terminal_kit::layout::json_escaped(&written))

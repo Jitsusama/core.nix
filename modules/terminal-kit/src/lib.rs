@@ -126,7 +126,9 @@ impl Context {
     }
 
     /// The answer as one JSON object: pretty into a terminal, one line
-    /// into a pipe. Under `jsonl` it's the one line before `end`.
+    /// into a pipe. Under `jsonl` it's the one line before `end`. Each
+    /// character the kit keeps from a terminal is written as its JSON
+    /// escape (`layout::json_escaped`), into a pipe as into a terminal.
     pub fn answer(&self, value: &Value) -> io::Result<()> {
         self.answer_to(&mut io::stdout().lock(), value)
     }
@@ -143,12 +145,12 @@ impl Context {
             if let (Some(line), Some(fields)) = (line.as_object_mut(), value.as_object()) {
                 line.extend(fields.clone());
             }
-            return writeln!(out, "{line}");
+            return json_line(out, &line.to_string());
         }
         if self.environment.stdout {
-            writeln!(out, "{value:#}")
+            json_line(out, &format!("{value:#}"))
         } else {
-            writeln!(out, "{value}")
+            json_line(out, &value.to_string())
         }
     }
 
@@ -163,7 +165,7 @@ impl Context {
         if let (Some(line), Some(fields)) = (line.as_object_mut(), fields.as_object()) {
             line.extend(fields.clone());
         }
-        writeln!(out, "{line}")
+        json_line(out, &line.to_string())
     }
 
     /// Text for a person on stdout, as it's laid out.
@@ -490,6 +492,14 @@ fn asked_for_help(help: &Help, context: &mut Context) {
         context.args.remove(at);
         context.shared.help = true;
     }
+}
+
+/// JSON as serde wrote it, on a line of its own, with each character the
+/// kit keeps from a terminal as its escape. A pipe gets the same, since
+/// what reads a pipe may show it on a terminal, as an agent's harness
+/// does.
+fn json_line(out: &mut dyn Write, written: &str) -> io::Result<()> {
+    writeln!(out, "{}", layout::json_escaped(written))
 }
 
 /// How a run ends that failed: the failure said on stderr in the answer's

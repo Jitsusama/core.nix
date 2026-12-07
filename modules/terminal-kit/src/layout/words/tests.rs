@@ -430,6 +430,15 @@ fn every_mark_that_reorders_text_is_kept_from_the_terminal() {
         let words = format!("abc{mark}def");
         assert_eq!(drawn(&words), "abcdef", "{mark:?} reached the terminal");
         assert_eq!(one_line(&words), "abcdef", "{mark:?} reached the terminal");
+        // In JSON it's kept as its escape, which reads back as it was.
+        let written = serde_json::to_string(&words).unwrap_or_default();
+        let escaped = json_escaped(&written);
+        assert!(!escaped.contains(mark), "{mark:?} reached it in JSON");
+        assert_eq!(
+            serde_json::from_str::<String>(&escaped).ok(),
+            Some(words),
+            "{mark:?} read back from JSON as something else"
+        );
     }
     assert_eq!(
         drawn("a\u{2028}b\u{2029}c"),
@@ -446,5 +455,41 @@ fn every_mark_that_reorders_text_is_kept_from_the_terminal() {
         drawn(shaping),
         shaping,
         "a character that shapes was dropped"
+    );
+}
+
+#[test]
+fn json_keeps_its_own_escapes_beside_the_ones_the_kit_writes() {
+    // A quote, a backslash and an escape, which JSON's writer escapes,
+    // each beside a character it leaves and the kit doesn't: a backslash
+    // right before DEL, and the six letters of an escape typed out.
+    let words = "a\"\\\u{1b}[31m\u{9b}\\\u{7f}\"\u{202e}\\u202e \u{e9}\u{1f600}\u{e0001}";
+    let written = serde_json::to_string(words).unwrap_or_default();
+    let escaped = json_escaped(&written);
+    assert_eq!(
+        escaped,
+        "\"a\\\"\\\\\\u001b[31m\\u009b\\\\\\u007f\\\"\\u202e\\\\u202e \u{e9}\u{1f600}\\udb40\\udc01\""
+    );
+    assert_eq!(
+        serde_json::from_str::<String>(&escaped).ok().as_deref(),
+        Some(words),
+        "the words read back from JSON as something else"
+    );
+    // Every C1 control, DEL and the two Unicode line breaks.
+    for c in ('\u{7f}'..='\u{9f}').chain(['\u{2028}', '\u{2029}']) {
+        let written = serde_json::to_string(&format!("a{c}b")).unwrap_or_default();
+        let escaped = json_escaped(&written);
+        assert_eq!(
+            escaped,
+            format!("\"a\\u{:04x}b\"", u32::from(c)),
+            "{c:?} wasn't written as its escape"
+        );
+    }
+    // What holds nothing to escape is handed back as it came, laid out
+    // as it was.
+    let plain = "{\n  \"caf\u{e9}\": [\n    \"\u{1f600}\\n\"\n  ]\n}";
+    assert!(
+        matches!(json_escaped(plain), Cow::Borrowed(same) if same == plain),
+        "JSON with nothing the kit keeps was written anew"
     );
 }
