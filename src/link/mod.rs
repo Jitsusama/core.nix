@@ -18770,6 +18770,109 @@ mod tests {
         );
     }
 
+    /// Skiff's end of a link to tern, a sibling room, opened and
+    /// heard as far as skiff's session `lane01`, which says `first`,
+    /// and tern's machine kept.
+    async fn sibling_told_of(
+        store: &Memory,
+        dir: &std::path::Path,
+        first: Value,
+    ) -> (
+        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        WriteHalf<DuplexStream>,
+    ) {
+        store.start_here("lane01", first, true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(store, dir, &declares(true), (None, false));
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        says(&mut far, &said).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        until(store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+        (lines, far)
+    }
+
+    // A node takes a session as at work where its presence says so by
+    // `busy` or by `state` alone. One that said only `state` read as
+    // idle to a link, which then read when its last call ended, as a
+    // room's idle judge needs of an idle one: so it went to a sibling
+    // again at each call.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_no_step_of_a_session_at_work_by_its_state_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let by_state = |step: &str, at: &str, turns: u64| {
+            let mut body = at_work("lane01", &[], (step, at, turns), true);
+            body.as_object_mut().expect("an object").remove("busy");
+            body
+        };
+        let first = by_state("look", "2026-12-07T12:46:00Z", 1);
+        let (mut lines, _far) = sibling_told_of(&store, dir.path(), first).await;
+
+        let mut stepped = Vec::new();
+        for (turn, step) in (2..).zip(["bash", "edit", "read"]) {
+            time_passes(paced::PACE + LOOK_EVERY).await;
+            let at = format!("2026-12-07T12:46:{turn}0Z");
+            store.start_here("lane01", by_state(step, &at, turn), true);
+            let mark = format!("mark{turn:02}");
+            store.start_here(&mark, json!({"session": mark}), true);
+            stepped.extend(heard_until(&mut lines, |frame| presence_of(frame, &mark)).await);
+        }
+        assert!(
+            !stepped.iter().any(|frame| presence_of(frame, "lane01")),
+            "a sibling was told a session at work by its state again at each call: {stepped:?}"
+        );
+    }
+
+    // Of what only a launcher reads, a session's usage and the lines
+    // it pins tick as it works. The rest moves seldom, and a room's
+    // team records read whether a far session is paused: a pause said
+    // alone waited ten minutes to reach a sibling.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_on_the_pace_that_a_session_is_paused() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let said = |paused: bool| {
+            let mut body = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
+            body["paused"] = json!(paused);
+            body["trees"] = json!(["one"]);
+            body
+        };
+        let first = said(false);
+        let (mut lines, _far) = sibling_told_of(&store, dir.path(), first).await;
+
+        time_passes(paced::PACE).await;
+        store.start_here("lane01", said(true), true);
+        let paused_at = tokio::time::Instant::now();
+        let paused = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01" && body["paused"] == true)
+        };
+        heard_until(&mut lines, paused).await;
+        assert!(
+            tokio::time::Instant::now() < paused_at + paced::PACE,
+            "a pause waited on more than its pace"
+        );
+
+        time_passes(paced::PACE).await;
+        let mut moved = said(true);
+        moved["trees"] = json!(["one", "two"]);
+        store.start_here("lane01", moved, true);
+        let treed = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01" && body["trees"][1] == "two")
+        };
+        let moved_at = tokio::time::Instant::now();
+        heard_until(&mut lines, treed).await;
+        assert!(
+            tokio::time::Instant::now() < moved_at + paced::PACE,
+            "a tree taken waited on more than its pace"
+        );
+    }
+
     // A home tells a room whole each of its own sessions that shares a
     // quest with one of the room's, less what only a launcher reads:
     // its step and what it waits on went with it, at each step.
