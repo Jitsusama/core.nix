@@ -36,8 +36,9 @@ echo '{"check":"checks.aarch64-darwin.mycelium","dir":null}' \
   >> "${MERGE_GATE_PASSED}/${head}"
 expect merges "${head}" "a Mac built it" "a Mac's build is said"
 
-# A merge waits only for the checks that prove the join; the release builds
-# and their tests are left for main, and named so they aren't forgotten.
+# A merge waits only for the checks but the tests; the tests in a debug
+# build and the release builds with theirs are left for main, and named so
+# they aren't forgotten.
 left=$(printf ' checks.x86_64-linux.%s' "${left_for_main[@]}")
 left=${left# }
 code=0
@@ -83,11 +84,11 @@ pass_as_main "${first}" mycelium-needs-no-libraries
 gate_flag=--after expect refuses "${first}" \
   "checks.x86_64-linux.mycelium-needs-no-libraries. Build them at that commit, as nix-offload there github:Jitsusama/mycelium/${first} checks." \
   "main lacking a check left for it isn't to be taken, naming it and the commit to build"
-pass_as_main "${first}" mycelium-tests-pass-in-dev
-gate_flag=--after expect refuses "${first}" "checks.x86_64-linux.mycelium-tests-pass-in-dev. Build" \
+pass_as_main "${first}" mycelium-passes-clippy
+gate_flag=--after expect refuses "${first}" "checks.x86_64-linux.mycelium-passes-clippy. Build" \
   "nor is main lacking a check its merge waited for"
 # Main as it landed, on the checks a merge waits for alone, isn't to be
-# taken yet, and the refusal names the three left for it and no other.
+# taken yet, and the refusal names the four left for it and no other.
 pass "${first}"
 gate_flag=--after expect refuses "${first}" \
   "says these passed at ${first:0:12}: ${left}. Build them at that commit" \

@@ -185,11 +185,11 @@ PATH="${work}/without-timeout" expect refuses "${sha}" \
   "a machine with no timeout to bound the build says so, and builds nothing"
 PATH="${work}/without-nix" expect refuses "${sha}" "no nix command is on this machine's path" \
   "nor does one with no nix to build it"
-pass "${sha}" mycelium-tests-pass-in-dev
+pass "${sha}" mycelium-passes-clippy
 printf '%s\n' "${split_named}" > "${named_file}"
 rm -f "${asked_file}"
 said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" "${sha}" 2>&1 || true)
-if [[ ${said} != *"${sha:0:12}: checks.x86_64-linux.mycelium-tests-pass-in-dev. Build"* ||
+if [[ ${said} != *"${sha:0:12}: checks.x86_64-linux.mycelium-passes-clippy. Build"* ||
   ${said} == *"lets src/split.rs"* ]]; then
   echo "FAIL a rise on a head lacking a check isn't said as let through: ${said}" >&2
   failed=1

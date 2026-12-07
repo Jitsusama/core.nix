@@ -4,9 +4,10 @@ Programs run beside the repository rather than built into the command:
 
 - `merge-gate.sh`: whether a head may merge into main. It must hold main as
   it is now, and nix-offload's keeper must have kept every check a merge
-  waits for as passed at that very commit: the Linux checks that prove the
-  join, the tests in a debug build among them. The release builds and
-  their tests are left for main, and `merge-gate.sh --after SHA` says
+  waits for as passed at that very commit: the Linux checks but the
+  tests, which a change's writer runs for what it can break. The tests in
+  a debug build and the release builds with theirs are left for main, and
+  `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
   every Linux check passed at it. `merge-gate.sh --asks` names each check
   a merge waits for, and `--asks --after` each one left for main, so a

@@ -17,9 +17,14 @@
 # build took under six. The release tests have since been built in a
 # profile of their own (nix/checks.nix), and the three checks together
 # still took 15 to 17 minutes that day on a room building a tip beside
-# them, against 8 to 10 for the twelve a merge waits for. So a tip lands
-# on about ten minutes of checks, those that prove the join, and the
-# release builds stay left for main, named as a head merges, and --after
+# them, against 8 to 10 for the twelve a merge then waited for. Nor does
+# a merge wait any longer for the tests in a debug build: on 7 December
+# 2026 the trains ended, each writer merging its own change, and twelve
+# checks of 12 to 13 minutes at a tip that must hold main as it is let
+# one change land in that time and sent every other tip back to build
+# them again. The tests a change can break are its writer's to run
+# before it merges; the debug build's run of them all is left for main
+# with the release builds, named as a head merges, and --after
 # says whether main at SHA may be taken, by a lock in core.nix or by a
 # node: SHA is on main, and every Linux check passed there, those left
 # for main among them. Nothing takes a main
@@ -117,7 +122,6 @@ checks=(
   markdown-is-clean
   merge-gate-holds
   mycelium-passes-clippy
-  mycelium-tests-pass-in-dev
   names-stay-out
   nix-is-clean
   rust-is-formatted
@@ -129,6 +133,7 @@ after=(
   mycelium
   mycelium-as-shipped
   mycelium-needs-no-libraries
+  mycelium-tests-pass-in-dev
 )
 
 # The lists themselves, asked for by name: said before anything reads a
