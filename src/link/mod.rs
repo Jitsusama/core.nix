@@ -8556,8 +8556,12 @@ impl<S: Store> End<S> {
     /// room beside goes by ([`Self::lets_a_run`]): its maker's, kept
     /// on this machine's disk, and never the asking room's. That word
     /// names so many rooms a quest and no more, so a room past that
-    /// count is refused as one given nothing. Why the record couldn't
-    /// be read goes to the log alone.
+    /// count is refused as one given nothing. And this machine shares
+    /// the quest itself, as a sibling's read of one holds it to
+    /// ([`hyphae::reaches_beside`]): that word is kept for a quest
+    /// this machine only reaches too, holding none of it, and one a
+    /// person stopped here starts no seat either. Why the record
+    /// couldn't be read goes to the log alone.
     fn let_as_a_seats_own(
         &self,
         places: &Places,
@@ -8567,7 +8571,11 @@ impl<S: Store> End<S> {
         let (room, here) = (&self.other, &self.here);
         let cell = crate::carry::seats_own_arrival(start, asked)?;
         let quest = asked.arrives.quest;
+        let ledgers = places.ledgers();
         match places.sibling_given(room, quest) {
+            Ok(true) if ledgers.unshared(quest) || !ledgers.shares(quest) => Err(format!(
+                "{here} shares none of {quest} itself, so it starts no seat of it"
+            )),
             Ok(true) => Ok(format!(
                 "its seat's own, which it says {cell} ordered, on the word of the machine \
                  that made this one that {room} was given that quest"

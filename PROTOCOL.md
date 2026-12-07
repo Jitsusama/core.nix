@@ -3162,6 +3162,10 @@ Three seams shape a link:
   its maker's word and never the asking room's. A maker says so
   of at most 32 rooms a quest, the first by name (see A Shared
   Quest), so a room past those is refused as one given nothing.
+  And this machine shares the quest itself: that word is kept for
+  a quest it only reaches too, holding none of it, and there, or
+  where a person stopped sharing the quest here, no seat of it
+  starts.
   That word is read whatever a carry told of the quest missed, an
   hour gone by or another cell's order, and the log says what it
   missed beside the word that let the arrival. The handover's
