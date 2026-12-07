@@ -1484,6 +1484,14 @@ fn done_read(path: &Path) -> Result<String, String> {
     String::from_utf8(read).map_err(|_| "it holds no carry's done file".to_owned())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Whether every file this thread reads whole ([`Plain::whole`])
+    /// fails to read once open, as a disk that fails does: no file a
+    /// test can leave in a handover fails so on every system.
+    static READS_FAIL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// A file a session left in a handover, opened by its name ([`plain`])
 /// with what it was found to be once open.
 struct Plain {
@@ -1537,6 +1545,10 @@ impl Plain {
         use io::Read;
         if self.kind.len() > DONE_LARGEST {
             return Err(Unwhole::Long);
+        }
+        #[cfg(test)]
+        if READS_FAIL.get() {
+            return Err(Unwhole::Unread(io::Error::other("the disk failed")));
         }
         let mut read = Vec::new();
         self.file
@@ -5412,6 +5424,132 @@ mod tests {
         assert!(
             matches!(super::said(stands, unread), Ok(None)),
             "a read that failed says nothing of what its session meant"
+        );
+    }
+
+    /// What whoever asks how `s-odd`'s carry stands in `handover` is
+    /// told, a carry begun at `since`, with each error `heard`.
+    fn asked_of_odd(
+        handover: &Path,
+        since: jiff::Timestamp,
+        unreadable: &Unreadable,
+        heard: &std::cell::RefCell<Vec<String>>,
+    ) -> Option<String> {
+        refused(handover, "s-odd", since, unreadable, |error| {
+            heard.borrow_mut().push(error.to_owned());
+        })
+    }
+
+    // Our round on #1530 (2026-12-07, F1, F4, F6, F12): a refusal
+    // whose reading failed once open was taken as not there, which
+    // let go of what was held of it, so a file still naming another
+    // session was said again after each read that failed.
+    #[test]
+    fn a_refusal_whose_reading_fails_keeps_what_was_said_of_it_held() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || asked_of_odd(handover, began, &unreadable, &heard);
+        let another = ("s-since", "2026-11-15T16:00:01Z");
+        refusal_stamped(handover, "s-odd", another, Duration::ZERO);
+        assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL));
+        super::READS_FAIL.set(true);
+        assert_eq!(read(), None, "a read that failed says nothing it meant");
+        super::READS_FAIL.set(false);
+        assert_eq!(
+            read().as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "another's still"
+        );
+        assert_eq!(heard.borrow().len(), 1, "one outage, said once: {heard:?}");
+    }
+
+    // The same round (F6, F12): so did a read that failed of a file
+    // passed over, which is read only to learn whether what was held
+    // of it ended, and a read that fails says it did not.
+    #[test]
+    fn a_refusal_passed_over_whose_reading_fails_keeps_what_was_said_of_it_held() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let after = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = |since| asked_of_odd(handover, since, &unreadable, &heard);
+        let another = ("s-since", "2026-11-15T16:00:01Z");
+        refusal_stamped(handover, "s-odd", another, Duration::ZERO);
+        assert_eq!(read(began).as_deref(), Some(UNREADABLE_REFUSAL));
+        super::READS_FAIL.set(true);
+        assert_eq!(read(after), None, "changed before that carry was asked");
+        super::READS_FAIL.set(false);
+        assert_eq!(read(began).as_deref(), Some(UNREADABLE_REFUSAL));
+        assert_eq!(heard.borrow().len(), 1, "one outage, said once: {heard:?}");
+    }
+
+    // The same round (F1, F14, F21, F25, F30): nothing said that a
+    // refusal's reading failed, so one that kept failing hid what its
+    // session meant with no line anywhere to say why its carry waited.
+    #[test]
+    fn a_refusal_whose_reading_keeps_failing_is_said_once_until_it_reads() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || asked_of_odd(handover, began, &unreadable, &heard);
+        let own = ("s-odd", "2026-11-15T16:00:01Z");
+        refusal_stamped(handover, "s-odd", own, Duration::ZERO);
+        super::READS_FAIL.set(true);
+        assert_eq!(read(), None, "nothing is known of what its session meant");
+        assert_eq!(read(), None, "nor at the next judgement");
+        let said = heard.borrow().clone();
+        assert_eq!(said.len(), 1, "said once while it fails: {said:?}");
+        assert!(
+            said[0].contains("s-odd.refused.json") && said[0].contains("the disk failed"),
+            "naming the file and why: {said:?}"
+        );
+        super::READS_FAIL.set(false);
+        assert_eq!(read().as_deref(), Some("a lease"), "it reads");
+        super::READS_FAIL.set(true);
+        assert_eq!(read(), None, "and fails again");
+        assert_eq!(heard.borrow().len(), 2, "said again: {heard:?}");
+    }
+
+    // The same round (F1, F21): the hands waited out their patience
+    // on such a refusal and said only that its session didn't carry
+    // in time.
+    #[test]
+    fn a_refusal_the_hands_couldnt_read_is_said_as_their_patience_ends() {
+        use super::Hands;
+        let (_dir, at, mut hands) = hands_at("QEST-20261207-FAILED");
+        let refusal = r#"{"session": "s-odd", "why": "a lease", "at": "2999-01-01T00:00:00Z"}"#;
+        fs::write(at.join("s-odd.refused.json"), refusal).expect("a refusal");
+        let odd = json!({"id": "s-odd", "address": "ODD001", "machine": "skiff",
+                         "groups": [], "state": "idle", "at": "2026-12-07T17:00:00Z",
+                         "presence": {"session": "s-odd"}});
+        let odd: crate::record::Session = serde_json::from_value(odd).expect("a session");
+        let late = |hands: &mut super::Through| {
+            let refused = hands.refused().expect("the handover is read");
+            let said = crate::carry::not_in_time(hands, std::slice::from_ref(&odd), &["s-odd"]);
+            (refused, said)
+        };
+        super::READS_FAIL.set(true);
+        let (refused, said) = late(&mut hands);
+        assert!(refused.is_empty(), "nothing is known of it: {refused:?}");
+        assert!(
+            said.contains(
+                "ODD001 left a refusal nobody could read, since it can't be read (the disk failed)"
+            ),
+            "patience ended, it is said why nothing was heard of it: {said}"
+        );
+        super::READS_FAIL.set(false);
+        let (refused, said) = late(&mut hands);
+        assert_eq!(refused.len(), 1, "read, it refuses: {refused:?}");
+        assert!(
+            !said.contains("a refusal"),
+            "and nothing is left to say: {said}"
         );
     }
 
