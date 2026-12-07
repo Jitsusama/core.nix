@@ -61,6 +61,7 @@ pub mod hands;
 mod held_once;
 mod hyphae;
 mod interest;
+mod late;
 mod line;
 pub mod membership;
 mod outbox;
@@ -70,6 +71,7 @@ mod reached;
 pub mod refused;
 mod runs;
 mod said_again;
+mod set_aside;
 pub mod share_pace;
 #[cfg(test)]
 mod stand_in;
@@ -1764,6 +1766,7 @@ async fn run_paced(
         earlier: Earlier::Uncounted,
         unnamed: Unnamed::default(),
         said_again: said_again::SaidAgain::default(),
+        late: late::Late::default(),
         moving: BTreeMap::new(),
         longest_return: None,
         ended: VecDeque::new(),
@@ -1812,6 +1815,9 @@ async fn run_paced(
     let (store, other_machine) = (end.store.clone(), end.other.clone());
     let carrying = async {
         loop {
+            // At each turn, so what waited out an act is counted as the
+            // act ends and not once the loop has heard it all.
+            end.late.waiting(queued.frames.len() + frames.len());
             let step = tokio::select! {
                 frame = pull(&mut queued, &mut frames, end.homed.unheard()) => match frame {
                     Some(Ok(frame)) => end.hear(frame, &mut writing).await,
@@ -1872,6 +1878,9 @@ async fn run_paced(
         }
     };
     end.keep_tally(&writing.tally);
+    if let Some(line) = end.late.owed(&end.other) {
+        said!("{line}");
+    }
     end.keep_held_back();
     // What this process held back of the ledgers is written as the
     // link ends: no look of this link's comes after, and a link that
@@ -1926,6 +1935,34 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
         );
     }
     waiting
+}
+
+/// What an act of the share is doing ([`End::share`]), for the log.
+/// It is worded only once a minute of the act has passed: nearly
+/// every act ends in milliseconds, and one runs for each piece of a
+/// file that crosses.
+enum Doing {
+    /// Looking at what this machine shares.
+    Looking,
+    /// Taking a word of the other end's, of the quest it names or of
+    /// every quest.
+    Taking(Option<String>),
+    /// Reading a file the other end asked for, of this quest.
+    Reading(String),
+}
+
+impl Doing {
+    /// The words. A quest's name is the other end's word, so it is
+    /// said as the log quotes one.
+    fn said(&self) -> String {
+        use crate::declared::quoted;
+        match self {
+            Self::Looking => "looking at the quests shared".to_owned(),
+            Self::Taking(Some(quest)) => format!("taking what it said of {}", quoted(quest)),
+            Self::Taking(None) => "taking its word of the quests it shares".to_owned(),
+            Self::Reading(quest) => format!("reading a file it asked for of {}", quoted(quest)),
+        }
+    }
 }
 
 /// When a link keeps what it said, a minute on since the start has just
@@ -4343,6 +4380,9 @@ struct End<S: Store> {
     /// What the log said lately of the words a worker said back as
     /// it was told them ([`said_again`]).
     said_again: said_again::SaidAgain,
+    /// The messages this link kept long after they were sent, since
+    /// its log last said so ([`late`]).
+    late: late::Late,
     /// The sessions a worker spoke for while each stood through
     /// another worker ([`Moving`]): its word waits among the unkept
     /// for that one's end, no longer than [`MOVES_WITHIN`], and one
@@ -4642,7 +4682,7 @@ impl HeldBack {
     /// by, where there is one and the link has yet to keep all it may
     /// ([`MOST_KEPT_OF_HELD`]).
     fn hold(&mut self, id: String, aim: Option<usable::Aim>) {
-        let was = self.dropped(&id);
+        let was = self.dropped(&id).is_some();
         let by = match aim {
             Some(aim) if self.kept + aim.weight() <= MOST_KEPT_OF_HELD => {
                 self.kept += aim.weight();
@@ -4656,25 +4696,25 @@ impl HeldBack {
 
     /// Holds the message `id` back no more, as the other end holds it.
     fn let_go(&mut self, id: &str) {
-        self.changed |= self.dropped(id);
+        self.changed |= self.dropped(id).is_some();
     }
 
     /// Holds the message `id` back no more, as it is sent, keeping
     /// that it was let go where it was held.
     fn release(&mut self, id: &str) {
-        if self.dropped(id) {
+        if self.dropped(id).is_some() {
             self.released.insert(id.to_owned());
         }
     }
 
-    /// Takes the message `id` from those held, with what was kept of
-    /// it, and answers whether it was held.
-    fn dropped(&mut self, id: &str) -> bool {
+    /// Takes the message `id` from those held, and answers with what
+    /// it was held by, or nothing where it wasn't held.
+    fn dropped(&mut self, id: &str) -> Option<HeldBy> {
         let by = self.held.remove(id);
         if let Some(HeldBy::Aim(aim)) = &by {
             self.kept -= aim.weight();
         }
-        by.is_some()
+        by
     }
 
     /// Has what each held reply answers looked for again at its next
@@ -4690,14 +4730,20 @@ impl HeldBack {
 
     /// Sets aside each held back that wasn't sent since `held_since`,
     /// to be judged no more, and forgets each let go that wasn't sent
-    /// since `since`.
-    fn age(&mut self, held_since: i64, since: i64) {
+    /// since `since`. Answers with what it set aside, for the log.
+    fn age(&mut self, held_since: i64, since: i64) -> set_aside::SetAside {
         let aged: Vec<String> = (self.held.keys())
             .filter(|id| !store::folders::sent_since(id, held_since))
             .cloned()
             .collect();
+        let mut aside = set_aside::SetAside::default();
         for id in aged {
-            self.dropped(&id);
+            let by = self.dropped(&id);
+            let aim = match &by {
+                Some(HeldBy::Aim(aim)) => Some(aim),
+                _ => None,
+            };
+            aside.add(&id, aim);
             self.aged.insert(id);
         }
         self.released
@@ -4706,6 +4752,7 @@ impl HeldBack {
         if self.held.capacity() > 4 * self.held.len().max(64) {
             self.held.shrink_to_fit();
         }
+        aside
     }
 
     /// Holds back again, to be judged, what was set aside past the
@@ -5386,6 +5433,7 @@ impl<S: Store> End<S> {
             // sessions when it first came.
             let new = matches!(kept, Ok(true));
             if new {
+                self.late.kept(id, now());
                 self.wake_parked(id, body).await;
             }
             self.kept(id, kept.map(drop));
@@ -5563,10 +5611,7 @@ impl<S: Store> End<S> {
             Frame::Share(Say::Want { quest, file, at }) if self.outbox.paced() => {
                 self.outbox.ask(outbox::Wanted { quest, file, at });
             }
-            Frame::Share(say) => {
-                self.share(move |exchange| exchange.hear(say), writing)
-                    .await?;
-            }
+            Frame::Share(say) => self.hear_share(say, writing).await?,
             Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Ways { ways } => self.hear_ways(ways).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
@@ -6806,8 +6851,9 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let outbox::Wanted { quest, file, at } = wanted;
+        let doing = Doing::Reading(quest.clone());
         let want = Say::Want { quest, file, at };
-        self.share(move |exchange| exchange.hear(want), writing)
+        self.share(&doing, move |exchange| exchange.hear(want), writing)
             .await
     }
 
@@ -8920,7 +8966,7 @@ impl<S: Store> End<S> {
         self.end_held();
         self.follow_again(writing).await?;
         self.take_waiting(writing).await?;
-        self.share(Exchange::look, writing).await?;
+        self.share(&Doing::Looking, Exchange::look, writing).await?;
         self.judge_again().await;
         self.say_ways(writing).await?;
         let Some(mut following) = self.following.take() else {
@@ -10303,6 +10349,11 @@ impl<S: Store> End<S> {
         if let Some(line) = self.said_again.owed(tokio::time::Instant::now()) {
             said!("{line}");
         }
+        // What was kept long after it was sent is said with how many
+        // frames wait here unheard, so a link that hears late says so.
+        if let Some(line) = self.late.owed(&self.other) {
+            said!("{line}");
+        }
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
         let living = self.living().await?;
@@ -10407,7 +10458,7 @@ impl<S: Store> End<S> {
             }
             return Ok(());
         }
-        self.share(Exchange::look, writing).await?;
+        self.share(&Doing::Looking, Exchange::look, writing).await?;
         // A path this machine may not read, as a file a seat made for
         // itself alone, is something it holds and hasn't said, and so is
         // all a failed look would have said: the end told it had handed
@@ -10491,13 +10542,33 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Takes `say`, a word of the share the other end said, as an act
+    /// of the share ([`Self::share`]).
+    async fn hear_share(
+        &mut self,
+        say: Say,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let doing = Doing::Taking(say.quest().map(str::to_owned));
+        self.share(&doing, move |exchange| exchange.hear(say), writing)
+            .await
+    }
+
     /// Has the exchange act on the disk, away from the link's own work,
     /// and sends what it says. A quest that fails to share is told of and
     /// tried again at the next look, rather than ending the link, which
     /// would only meet it again at every redial. An end that carries no
     /// quest with the other now ([`Homed`]) neither looks nor hears.
+    ///
+    /// The link's loop waits here for the act, so until it ends the
+    /// link hears nothing and sends only what its machine is. Each
+    /// minute an act takes is said, with what it is `doing`, and then
+    /// its end with how long it took, or that the link ended first:
+    /// nothing said so, and a link held behind one act for minutes
+    /// read as up and quiet.
     async fn share(
         &mut self,
+        doing: &Doing,
         act: impl FnOnce(&mut Exchange) -> io::Result<Vec<Say>> + Send + 'static,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
@@ -10529,12 +10600,40 @@ impl<S: Store> End<S> {
         // its share went on.
         let mut keeping =
             tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
+        let began = tokio::time::Instant::now();
+        let mut minutes = 0_u64;
         let (mut exchange, says) = loop {
             tokio::select! {
                 acted = &mut acting => break acted.map_err(io::Error::other)?,
-                _ = keeping.tick() => self.send_machine(writing).await?,
+                _ = keeping.tick() => {
+                    minutes += 1;
+                    said!(
+                        "the link with {} has spent {minutes} min {}, and hears and sends \
+                         nothing else until that ends, but what this machine is each minute",
+                        self.other,
+                        doing.said()
+                    );
+                    self.send_machine(writing).await.inspect_err(|_| {
+                        said!(
+                            "the link with {} ends {minutes} min into {}, which runs on \
+                             apart from it until it ends",
+                            self.other,
+                            doing.said()
+                        );
+                    })?;
+                }
             }
         };
+        if minutes > 0 {
+            let spent = began.elapsed().as_secs();
+            said!(
+                "the link with {} spent {} min {} s {}",
+                self.other,
+                spent / 60,
+                spent % 60,
+                doing.said()
+            );
+        }
         // Written here, a finding reaches this machine's sessions and, as
         // any message does, the other's.
         for draft in exchange.findings() {
@@ -11810,10 +11909,15 @@ impl<S: Store> End<S> {
     /// hour it went; the next link takes each off once its Have says the
     /// far end holds it. The record is written only when what is held or
     /// let go moved, each minute and as the link ends, so a node killed
-    /// outright loses at most a minute's holds.
+    /// outright loses at most a minute's holds. What a keep sets aside
+    /// is said in one line ([`set_aside`]): a link that stands for
+    /// hours judges none of it again, and nothing else says so.
     fn keep_held_back(&mut self) {
         let since = now() - millis(REACH);
-        self.held_back.age(now() - millis(HELD_FOR), since);
+        let aside = self.held_back.age(now() - millis(HELD_FOR), since);
+        if let Some(line) = aside.said(&self.other, HELD_FOR, now()) {
+            said!("{line}");
+        }
         let Some(ids) = self.held_back.to_keep() else {
             return;
         };
@@ -20219,6 +20323,218 @@ mod tests {
         assert!(
             kept.contains(&held) && !kept.contains(&old),
             "only the one within the hour is kept: {kept:?}"
+        );
+    }
+
+    /// The lines this thread's log holds past its first `before` that
+    /// hold `words`.
+    fn said_past(before: usize, words: &str) -> Vec<String> {
+        let said = crate::lines::said().into_iter().skip(before);
+        said.filter(|line| line.contains(words)).collect()
+    }
+
+    // KP0L6A's d02868cf, 7 December 2026: a message held back past
+    // the hour was set aside with no line, so one that then reached
+    // nobody until a new link read as a quiet link. What a keep sets
+    // aside is said, once a keep: how many, when they were sent, the
+    // peers they name most, and the newest by its id.
+    #[tokio::test]
+    async fn what_a_keep_sets_aside_past_the_hour_is_said() {
+        let before = crate::lines::said().len();
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let older = recent(3 * 3_600_000, "16V6F4", 0);
+        said(&skiff, &older, "@20KSI7");
+        let old = recent(2 * 3_600_000, "16V6F4", 1);
+        said(&skiff, &old, "@20KSI7");
+        let marker = recent(0, "16V6F4", 2);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        let aside = said_past(before, "set aside 2 of the messages held back from kestrel");
+        assert_eq!(
+            aside.len(),
+            1,
+            "the two sent hours ago are said in one line as they are set aside: {:?}",
+            crate::lines::said()
+        );
+        let newest = format!("sent from 180 to 120 min ago, the newest {old}");
+        assert!(
+            aside[0].contains(&newest) && aside[0].contains("the peers they name most: 20KSI7 (2)"),
+            "with when they were sent, the newest's id and the peer they name: {aside:?}"
+        );
+    }
+
+    // KP0L6A's 17e1f18a, 7 December 2026: words home wrote to a Mac
+    // were not seen there for 45 minutes while its link stood, and
+    // nothing at the hearing end said so. A message kept here over a
+    // minute after its id says it was sent is counted, and said with
+    // each keep and as the link ends.
+    #[tokio::test]
+    async fn a_message_taken_up_minutes_after_it_was_sent_is_said() {
+        let before = crate::lines::said().len();
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let (skiff_end, mut far_writing, lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let message = |id: &str| Frame::Message {
+            id: id.to_owned(),
+            body: json!({"id": id, "from": "2AF2DH", "to": ["@16V6F4"], "text": "a word"}),
+            path: Vec::new(),
+        };
+        let latest = recent(45 * 60_000, "2AF2DH", 0);
+        let late = recent(5 * 60_000, "2AF2DH", 1);
+        let timely = recent(0, "2AF2DH", 2);
+        // The latest is said twice, as a link made anew says again what
+        // this end holds: one it held already is no late arrival.
+        let frames = [
+            message(&latest),
+            message(&late),
+            message(&latest),
+            message(&timely),
+        ];
+        says(&mut far_writing, &frames).await;
+        until(&skiff, |skiff| skiff.message(&timely).is_some()).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        let heard_late = said_past(before, "more than a minute after their sending");
+        assert_eq!(
+            heard_late.len(),
+            1,
+            "those kept minutes after they were sent are said in one line: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            heard_late[0].contains("2 of the messages kestrel said")
+                && heard_late[0].contains("the soonest 5 min after and the latest 45 min after")
+                && heard_late[0].contains(&latest),
+            "the two late and not the one in time, how late, and the latest's id: {heard_late:?}"
+        );
+    }
+
+    // Council 000079, 7 December 2026: only a link's end proved the
+    // line, and a link that stands says it at a keep or never. One
+    // kept late is said at the next keep, with the frames that waited
+    // here unheard, and at no keep after.
+    #[tokio::test(start_paused = true)]
+    async fn a_message_kept_late_is_said_once_at_the_next_keep_of_a_link_that_stands() {
+        let before = crate::lines::said().len();
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let (_skiff_end, mut far_writing, _lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let late = recent(5 * 60_000, "2AF2DH", 0);
+        let message = Frame::Message {
+            id: late.clone(),
+            body: json!({"id": late, "from": "2AF2DH", "to": ["@16V6F4"], "text": "a word"}),
+            path: Vec::new(),
+        };
+        says(&mut far_writing, &[message]).await;
+        until(&skiff, |skiff| skiff.message(&late).is_some()).await;
+
+        let words = "more than a minute after their sending";
+        let mut said = None;
+        for _ in 0..PATIENCE.as_secs() * 10 {
+            tokio::time::advance(KEEP_EVERY).await;
+            said = said_in_turns(before, words, Duration::from_millis(100)).await;
+            if said.is_some() {
+                break;
+            }
+        }
+        let said = said.expect("a keep says what was kept late");
+        assert!(
+            said.contains("1 of the messages kestrel said")
+                && said.contains("frames it said waiting here unheard"),
+            "how many, and what waited here unheard: {said}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let _ = said_in_turns(before, "nothing says this", Duration::from_millis(100)).await;
+        assert_eq!(
+            said_past(before, words).len(),
+            1,
+            "and the keep after says it no more: {:?}",
+            said_past(before, words)
+        );
+    }
+
+    /// Lets the link turn until this thread's log holds a line past its
+    /// first `before` with `words`, for as long as `patience` on the
+    /// machine's own clock: the link's clock stands still under a test
+    /// that holds a ledger, so no wait kept on it would end.
+    async fn said_in_turns(before: usize, words: &str, patience: Duration) -> Option<String> {
+        let until = std::time::Instant::now() + patience;
+        loop {
+            let found = said_past(before, words).into_iter().next();
+            if found.is_some() || std::time::Instant::now() >= until {
+                return found;
+            }
+            tokio::task::yield_now().await;
+        }
+    }
+
+    // KP0L6A's 38405890, 7 December 2026: while an act of the share
+    // runs, a link hears and sends nothing else but its machine each
+    // minute, and nothing said that an act had run for minutes, so a
+    // link behind one read as up and quiet. Each minute an act takes
+    // is said, with what the act is, and so is its end.
+    #[tokio::test(start_paused = true)]
+    async fn an_act_of_the_share_that_takes_minutes_is_said_each_minute_and_as_it_ends() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let home = top_and_child(dir.path(), None);
+        // Held as another link's look holds it, so this link's waits.
+        let held = home.ledgers().hold(CHILD).expect("its ledger held");
+        let before = crate::lines::said().len();
+        let (_lines, mut far_writing) = skiff_sharing(home, false);
+        let opening = [
+            Frame::Hello(realm("tern").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+        ];
+        says(&mut far_writing, &opening).await;
+
+        // Nothing says a look began, so a minute is let by until one
+        // has been said of it: the first to pass while it runs.
+        let first = "the link with tern has spent 1 min looking at the quests shared";
+        let mut said = None;
+        for _ in 0..PATIENCE.as_secs() * 10 {
+            tokio::time::advance(KEEP_EVERY).await;
+            said = said_in_turns(before, first, Duration::from_millis(100)).await;
+            if said.is_some() {
+                break;
+            }
+        }
+        let said = said.expect("a look's first minute is said");
+        assert!(
+            said.contains("hears and sends nothing else"),
+            "with what waits on it: {said}"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        let second = "the link with tern has spent 2 min looking at the quests shared";
+        let again = said_in_turns(before, second, PATIENCE).await;
+        assert!(again.is_some(), "and so is its second");
+
+        drop(held);
+        // By its words and not its minutes alone: a minute said late
+        // above has one more let by before the hold is dropped.
+        let end = "the link with tern spent ";
+        let ended = said_in_turns(before, end, PATIENCE).await;
+        let ended = ended.expect("the look's end is said");
+        assert!(
+            ended.contains("looking at the quests shared")
+                && !ended.contains("spent 0 min")
+                && !ended.contains("spent 1 min"),
+            "with how long it took, two minutes at the least: {ended}"
+        );
+        // The looks after it end within their minute, and say nothing.
+        tokio::time::advance(LOOK_EVERY * 3).await;
+        let _ = said_in_turns(before, "nothing says this", Duration::from_millis(100)).await;
+        assert_eq!(
+            said_past(before, end).len(),
+            1,
+            "a look that ends within a minute is not said: {:?}",
+            said_past(before, "the link with tern")
         );
     }
 

@@ -1359,7 +1359,11 @@ The lines are:
    sent within the hour. One
    sent over an hour ago is held, judged
    and kept no more, since a worker's link holds back nearly every
-   message. One let go stays kept, within the week, until a later
+   message. What a keep sets aside so is said in the node's log, in
+   one line a keep and never one a message: how many, when they were
+   sent, the three peers the most of them name, and the newest by its
+   id. One let
+   go stays kept, within the week, until a later
    link's Have lists it, since a link dropping as it was sent may not
    have delivered it. An older end sent every message.
 
@@ -1753,6 +1757,22 @@ The lines are:
    when one waited out all 128, with how many did since it last said
    so and how many were heard sooner and how far past their turns, a
    minute apart at the least.
+   An end that takes a `Share` up, or looks at what its machine
+   shares, hears nothing else of the link and sends only what its
+   machine is until that act on the disk ends. Each minute such an
+   act takes is said in the node's log, with what the act is, and so
+   is its end, with how long it took, or that the link ended first
+   and the act runs on apart from it. An end that keeps a message new
+   to it over a minute after its id says it was sent, and within a
+   week of that, counts it, and says with its next keep, and as the
+   link ends, how many came so, the soonest and the latest of them,
+   and the most frames the other end said that waited there unheard
+   at once since its last keep. The line says a message came late
+   and never why: one the other end held back comes so by design, as
+   does each a new link catches an end up with. The time in an id is
+   its writer's, by its machine's clock: a clock behind the keeping
+   end's reads as lateness, one ahead hides it, and a writer may say
+   any time.
    Until 7 December 2026
    nothing bounded how long a `Share` or `Machine` waited so, and
    an end that said of its sessions as fast as a busy node got round

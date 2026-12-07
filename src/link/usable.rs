@@ -273,6 +273,16 @@ impl Aim {
         (listed <= MOST_AIMED && bytes <= MOST_AIMED_BYTES).then_some(self)
     }
 
+    /// The peers it is sent to, each by its address, upper case: for
+    /// a line of the log that says whom a message set aside names
+    /// ([`super::set_aside`]). A group it is sent to is none of them.
+    pub fn peers(&self) -> impl Iterator<Item = &str> {
+        (self.to.iter().flatten().flatten()).filter_map(|target| match target {
+            Target::Address(address) => Some(address.as_str()),
+            Target::Group(_) => None,
+        })
+    }
+
     /// What keeping this counts for, in bytes, toward the most a link
     /// keeps: its names as the message spells them, [`NAME_WEIGHS`]
     /// more for each and [`AIM_WEIGHS`] for the message, which covers
