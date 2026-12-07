@@ -4,6 +4,7 @@
 
 use super::Plan;
 use super::system::{Runs, unanswered};
+use super::words::says;
 
 /// The slice agents' work runs in, and the slice beside it for their
 /// timed work. Joel's own terminal's work runs in another, the awaited
@@ -251,9 +252,14 @@ fn says_of(why: &str, unit: &str) -> bool {
         })
 }
 
-/// The first line of what a run said.
+/// The first line of what a run said that says something, as
+/// [`says`] has it, so a line of nothing drawn ahead of the cause
+/// isn't told in its place.
 fn first(said: &str) -> &str {
-    said.lines().next().unwrap_or_default().trim()
+    said.lines()
+        .map(str::trim)
+        .find(|line| says(line))
+        .unwrap_or_default()
 }
 
 /// Stops `timers`, and answers those still running with why where
