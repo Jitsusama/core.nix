@@ -31552,6 +31552,39 @@ mod tests {
         );
     }
 
+    // A worker's look may catch its own README half written, and a
+    // README here may be cut short by whatever wrote it. Neither says
+    // a mark, so the worker's next, whole, is taken as ever and mends
+    // both ends: a README that can't be read to say it holds the mark
+    // holds none a worker could take off.
+    #[test]
+    fn a_workers_whole_readme_mends_one_cut_short_that_held_no_mark() {
+        let whole = readme_marked("", "more\n");
+        for cut in [format!("---\nid: {QUEST}\n"), String::new()] {
+            // Cut short by the worker, over a README with no mark.
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&readme_marked("", ""));
+            kestrel.write("README.md", &cut);
+            talked_out(&mut near, &mut far);
+            kestrel.write("README.md", &whole);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                (skiff.read("README.md"), kestrel.read("README.md")),
+                (Some(whole.clone()), Some(whole.clone())),
+                "the worker's whole README mends the one it sent as {cut:?}"
+            );
+        }
+        // Cut short here from the first.
+        let cut = format!("---\nid: {QUEST}\n");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&cut);
+        kestrel.write("README.md", &whole);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            (skiff.read("README.md"), kestrel.read("README.md")),
+            (Some(whole.clone()), Some(whole)),
+            "and one cut short here"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
