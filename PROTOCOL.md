@@ -3694,10 +3694,24 @@ Three seams shape a link:
   machine stand, and the machine held off dials again as after any
   refusal, from 2 seconds doubling to a minute, and is admitted at
   the first dial past the time. Four limits.
-  The far machine isn't told why: an end that hangs up so says its
-  words only once its other end has let go, so that machine's log
-  says a link ended and its `health` that the link is down, and the
-  words are read on the machine that said the hold alone. An end
+  The far machine isn't told why over the link: an end that hangs up
+  so says its words only once its other end has let go. A dialled
+  end says them on its error output, though, which the way in that
+  reached it carries back, so the node that dialled reads there, in
+  a line that opens `mycelium:` and ends `(mycelium hold-off)`, that
+  it is held off, by which machine and until when. It keeps those
+  words as why that machine's link was refused, as it keeps a
+  refusal it heard, where they name this machine, the machine its
+  way in reaches and a time ahead of now by no more than 30
+  minutes; and while that time stands it says the machine stopped
+  on those words where it would say it out of reach, among the
+  machines it lists and in its `health`, so a hold of minutes
+  isn't read as a machine lost. Nothing else reads it so: the
+  machine's record and its sessions read out of reach as before,
+  and work is placed as with any machine out of reach. Where the
+  way in carries no error output back, or the machine that holds
+  is the one that dialled, the machine held off reads the link
+  down. An end
   says its own hello before it hears
   the other's, so the machine held off hears a hello at each dial and
   takes each for a link that stood and dropped at once. The word

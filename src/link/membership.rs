@@ -292,13 +292,31 @@ fn furthest(now: Timestamp) -> Option<Timestamp> {
         .ok()
 }
 
+/// What follows the machine held off in the words it is refused by
+/// ([`Holding`]), before the time its hold ends.
+const HELD_OFF_UNTIL: &str = " is held off until ";
+
+/// What follows that time, before the machine the hold was said on.
+const BY_A_WORD_ON: &str = " by a word said on ";
+
+/// What ends the words a machine held off is refused by, so its
+/// refusal is told from any other.
+pub const HOLD_OFF: &str = "(mycelium hold-off)";
+
 /// Until when `said`, the words a link was refused by, say the machine
-/// `held` is held off by a word said on the machine `by`, as of `now`.
-/// Nothing reads a hold from them yet.
+/// `held` is held off by a word said on the machine `by`, as of `now`:
+/// the words [`Holding`] refuses by, read on the machine held off. As
+/// on the machine that holds ([`HeldOff::until`]), a time that has
+/// come, or one further off than a hold can be set, holds nothing, so
+/// words kept from an earlier hold, or made up, hold no longer than a
+/// word could.
 #[must_use]
 pub fn held_off_until(said: &str, held: &str, by: &str, now: Timestamp) -> Option<Timestamp> {
-    let _ = (said, held, by, furthest(now));
-    None
+    let rest = said.strip_prefix(held)?.strip_prefix(HELD_OFF_UNTIL)?;
+    let (until, on) = rest.split_once(BY_A_WORD_ON)?;
+    let until: Timestamp = until.parse().ok()?;
+    let named = on.strip_suffix(HOLD_OFF)?.trim_end() == by;
+    (named && now < until && until <= furthest(now)?).then_some(until)
 }
 
 /// A membership that admits what `by` admits but for a machine held
@@ -336,7 +354,7 @@ impl<M: Membership> Holding<M> {
     fn held_off(&self, machine: &str) -> Option<String> {
         let until = self.holds.until(machine, Timestamp::now())?;
         Some(format!(
-            "{machine} is held off until {until} by a word said on {} (mycelium hold-off)",
+            "{machine}{HELD_OFF_UNTIL}{until}{BY_A_WORD_ON}{} {HOLD_OFF}",
             self.by.hello().machine
         ))
     }

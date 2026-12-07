@@ -3461,10 +3461,43 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
     }
 }
 
-/// Keeps what `said`, a way in's word of the machine `dial` reaches,
-/// says of a hold on `here`, this machine. Nothing is kept of it yet.
+/// Keeps, where `said`, a way in's word of the machine `dial` reaches,
+/// is that machine's own that it holds `here`, this machine, off, those
+/// words as why its link was refused ([`Store::refuse_link`]), so the
+/// node reads it held off on purpose while the time they name stands
+/// ([`Shared::held_off`]) and health gives them as the link's why. Its
+/// way in's line already said them to the log, so nothing more is said
+/// where they are kept. Only a hold of this machine that stands now is
+/// kept, so no other word of the far end's writes over a refusal. The
+/// machine goes by the name a link said over the way this run, or the
+/// one the way kept ([`Store::named_over`]), as one said stopped does
+/// ([`stood_aside`]). Kept again at each dial, since the far end says
+/// its hello before it hears this one's, which is taken for a link
+/// admitted and forgets what was kept.
 fn hold_kept(dial: &impl Dial, store: &impl Store, here: &str, said: Option<&refused::Said>) {
-    let _ = (dial.machine(), store.link_refused(here), said);
+    let Some(refused::Said::HeldOff(line)) = said else {
+        return;
+    };
+    let said = refused::held_off_by(line);
+    let kept = || dial.lasting().and_then(|way| store.named_over(&way));
+    let Some(machine) = dial.machine().or_else(kept) else {
+        said!(
+            "{} says its machine holds this one off, but no link over it has named its \
+             machine, so it reads as it did",
+            dial.describe()
+        );
+        return;
+    };
+    let now = jiff::Timestamp::now();
+    if link::membership::held_off_until(said, here, &machine, now).is_none() {
+        return;
+    }
+    if let Err(error) = store.refuse_link(&machine, said) {
+        said!(
+            "that {machine} holds this machine off isn't kept, so it reads out of reach: \
+             {error}"
+        );
+    }
 }
 
 /// Marks the machine `dial` reaches, where a link has named it, as no
@@ -9024,17 +9057,61 @@ impl<S: Store> Shared<S> {
                 "state": "stopped",
                 "why": machine.stopped.map(|stopped| stopped.by).unwrap_or_default(),
             }),
-            Readiness::Stopped | Readiness::Unreachable => serde_json::json!({
-                "name": machine.name,
-                "state": "refused",
-                // Why its last link was refused, as for another version,
-                // says what brings it back, which its last word doesn't.
-                "why": self.store.link_refused(&machine.name).unwrap_or_else(|| format!(
-                    "no link reaches it; it last said itself at {}",
-                    machine.measured_at
-                )),
-            }),
+            // Held off on purpose, for minutes, nothing is wrong either:
+            // it is said as one stopped is, in the words it refused by.
+            Readiness::Stopped | Readiness::Unreachable => match self.held_off(&machine.name) {
+                Some(why) => {
+                    serde_json::json!({"name": machine.name, "state": "stopped", "why": why})
+                }
+                None => serde_json::json!({
+                    "name": machine.name,
+                    "state": "refused",
+                    // Why its last link was refused, as for another version,
+                    // says what brings it back, which its last word doesn't.
+                    "why": self.store.link_refused(&machine.name).unwrap_or_else(|| format!(
+                        "no link reaches it; it last said itself at {}",
+                        machine.measured_at
+                    )),
+                }),
+            },
         }
+    }
+
+    /// The words `machine` holds this one off by, where it does now: why
+    /// its link was last refused, as its way in's output said it and the
+    /// node kept it ([`hold_kept`]), while the time they name stands, no
+    /// further off than a hold can be set. The words lie beside the
+    /// claims, where a session of this machine could write them too, so
+    /// the bound keeps out a stale hold, not a session set on faking
+    /// one, which reads a machine out of reach as stopped for half an
+    /// hour a word and no more.
+    fn held_off(&self, machine: &str) -> Option<String> {
+        let said = self.store.link_refused(machine)?;
+        let now = jiff::Timestamp::now();
+        link::membership::held_off_until(&said, &self.machine, machine, now).map(|_| said)
+    }
+
+    /// `one`, a machine out of reach, said stopped where it holds this
+    /// machine off now ([`Shared::held_off`]), on the words it refused
+    /// by and since its link last stood: to a person's lists alone, so
+    /// a hold of minutes isn't read as a machine lost. Its record isn't
+    /// touched, its sessions read as they did, and work is placed as
+    /// with any machine out of reach, which waits on its link.
+    fn as_held_off(&self, one: &mut facts::Machine) {
+        if one.state != Readiness::Unreachable {
+            return;
+        }
+        let Some(by) = self.held_off(&one.name) else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        let since = store::last_linked(&self.store, &one.name).map_or(now, |at| at / 1_000);
+        one.state = Readiness::Stopped;
+        one.stopped = Some(facts::Stopped {
+            since,
+            said: now,
+            by,
+        });
     }
 
     /// `machines`, each other one said to be heard this run where a link
@@ -9047,7 +9124,9 @@ impl<S: Store> Shared<S> {
     /// record outlives the node, and a session may write it ready. The
     /// marks lie beside the claims, where a session of this machine could
     /// write one too, so they keep out a stale record, not a session set on
-    /// faking a link. One stopped stays so only where [`Shared::stop_stands`].
+    /// faking a link. One stopped stays so only where [`Shared::stop_stands`],
+    /// and one out of reach that holds this machine off is said stopped
+    /// on its word ([`Shared::as_held_off`]).
     fn as_heard(&self, mut machines: Vec<facts::Machine>) -> Vec<facts::Machine> {
         for one in machines.iter_mut().filter(|one| one.name != self.machine) {
             one.heard = store::last_linked(&self.store, &one.name)
@@ -9057,6 +9136,7 @@ impl<S: Store> Shared<S> {
                 one.state = Readiness::Unreachable;
                 one.stopped = None;
             }
+            self.as_held_off(one);
         }
         machines
     }

@@ -109,6 +109,27 @@ pub enum Said {
     HeldOff(String),
 }
 
+/// What opens a line the far end's own program says as it ends, as the
+/// words it refused a hello by.
+const ITS_OWN: &str = "mycelium: ";
+
+/// Whether `line` is the far end's own word that it holds this machine
+/// off: one that opens as its program's own and ends as a hold's
+/// refusal does. Whose hold it is, and whether its time stands, is for
+/// whoever reads it to judge ([`super::membership::held_off_until`]).
+fn holds_off(line: &str) -> bool {
+    line.strip_prefix(ITS_OWN)
+        .is_some_and(|said| said.trim_end().ends_with(super::membership::HOLD_OFF))
+}
+
+/// What a way in's `line` saying the far end holds this machine off
+/// says without the mark of whose line it is: the words that end
+/// refused this machine's hello by.
+#[must_use]
+pub fn held_off_by(line: &str) -> &str {
+    line.strip_prefix(ITS_OWN).unwrap_or(line).trim()
+}
+
 /// Which of a node's ways in carries each machine now, so a second way
 /// to one machine gives way rather than be dialled. Each link took
 /// the other's over as a newer link from its machine, for as long as
@@ -440,14 +461,16 @@ impl Refusals {
 /// Passes on each line `said` holds, as SSH's own error output, answering
 /// the first that says the other machine turned this one away, or else
 /// the first that says it is gone, or else the first that says it is
-/// stopped, once all of it has been said. A refusal wins, since it is the
-/// one a person must act on, and a machine gone can't be started again.
+/// stopped, or else the first in which it says it holds this machine
+/// off, once all of it has been said. A refusal wins, since it is the
+/// one a person must act on, and a machine gone can't be started again;
+/// a hold comes last, since it ends by itself.
 /// Each line is said behind `from`, the source the node names, such as
 /// `link to kestrel`, so none reads as a line of the node's own; it is
 /// matched as it came.
 pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<Said> {
     let mut said = BufReader::new(said);
-    let (mut refused, mut gone, mut stopped) = (None, None, None);
+    let (mut refused, mut gone, mut stopped, mut held) = (None, None, None, None);
     let mut bytes = Vec::new();
     // Read as bytes, since a line that isn't UTF-8 would end a reading of
     // text, leaving every line after it unread and SSH's pipe closed.
@@ -482,6 +505,8 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
             gone = Some(escaped);
         } else if stopped.is_none() && line.starts_with(STOPPED) {
             stopped = Some(escaped);
+        } else if held.is_none() && holds_off(&line) {
+            held = Some(escaped);
         }
         // A line longer than is read at once is read past to its end, once
         // what was kept of it is said, so what follows its cut is never
@@ -500,6 +525,7 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         .map(Said::TurnedAway)
         .or(gone.map(Said::Gone))
         .or(stopped.map(Said::Stopped))
+        .or(held.map(Said::HeldOff))
 }
 
 /// Says that no more could be read from `from`, and why: a pipe that
