@@ -102,26 +102,31 @@ onLinux {
   # says nothing of the terminal Joel opens it in. Here it runs in the
   # account's kitty, with the account's own configuration, on the
   # account's niri nested in the sandbox (tests/lib/nested-niri.sh),
-  # against a node and a cell standing in, and wtype's keys reach it as
-  # his keyboard's do: the window is titled by the cell that needs him,
-  # Shift+Escape, a search, V and y put the line searched for on the
-  # desktop's clipboard, and :q closes the window
-  # (tests/portal-in-kitty-on-niri.py). The screen after each step is its
-  # output, a picture each at the scale of his laptop's screen, for a
-  # person to look at: the check reads none of them.
+  # against a node and a cell standing in, and wtype types at it,
+  # Shift+Escape with Shift held as his keyboard sends it: the window is
+  # titled by the cell that needs him, Shift+Escape gives Normal, a
+  # search, V and y put the line searched for on the desktop's clipboard,
+  # and :q closes the window (tests/portal-in-kitty-on-niri.py). The
+  # screen after each step is its output, a picture each at the scale of
+  # his laptop's screen, for a person to look at: the check reads none of
+  # them. It's no local build as the desktop's other checks on niri are,
+  # since their output is empty and this one's is worth fetching.
   portal-takes-keys-in-kitty-on-niri =
     let
+      home = account graphical;
+      # The theme, which is all of the account's own the portal reads, and
+      # what kitty and niri are set up by.
       files = lib.filterAttrs (
         name: _:
-        lib.any (folder: lib.hasPrefix folder name) [
-          "jitsusama/"
+        name == "jitsusama/theme.json"
+        || lib.any (folder: lib.hasPrefix folder name) [
           "kitty/"
           "niri/"
         ]
-      ) (account graphical).xdg.configFile;
+      ) home.xdg.configFile;
       inherit (pkgs) mesa;
     in
-    pkgs.runCommandLocal "portal-takes-keys-in-kitty-on-niri"
+    pkgs.runCommand "portal-takes-keys-in-kitty-on-niri"
       {
         nativeBuildInputs = [
           graphical.config.programs.niri.package
@@ -151,6 +156,7 @@ onLinux {
         mkdir $out
         ${lib.getExe pkgs.bash} ${../../tests/lib/nested-niri.sh} niri/config.kdl logs \
           python3 ${./tests/portal-in-kitty-on-niri.py} ${./tests/node-standing-in.py} $out \
+            ${lib.escapeShellArg home.jitsusama.theme.marks.portal.glyph} \
             ${lib.getExe pkgs.bash} ${./tests/cell-standing-in.sh}
       '';
 }

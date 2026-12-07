@@ -5,6 +5,11 @@
 # with the cursor left on the prompt. It stays until it's ended.
 set -euo pipefail
 
+# What pi asks of its terminal: keys told apart, each key's release and its
+# other spellings, and a paste in brackets. The portal asks its own terminal
+# for what its cell asked, so kitty is in the mode a session of his puts it in.
+printf '\e[>7u\e[?2004h'
+
 muted=$'\e[2m'
 strong=$'\e[1m'
 plain=$'\e[0m'
