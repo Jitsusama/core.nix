@@ -60682,8 +60682,22 @@ esac
 
     /// What the log is told as such a wait ends, the room fed, and as
     /// its time runs out.
-    const FED: &str = "was handed what its room lacked";
+    const FED: &str = "no longer says a session there would lack";
     const UNFED: &str = "wasn't handed what its room lacks";
+
+    /// Waits until this test's log is told a line holding `words`, as
+    /// what watches a room left unfed tells it, in a turn of its own.
+    async fn until_told(words: &str) {
+        // Nothing tells a test when a line is said, so it looks again
+        // every few milliseconds until it is.
+        tokio::time::timeout(PATIENCE, async {
+            while !told(words) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("the log is told `{words}`: {:?}", crate::lines::said()));
+    }
 
     /// Osprey woken for a start asked of `skiff`, linked with its room
     /// lacking `lacks` and left so for the time `skiff` gives a room
@@ -60719,7 +60733,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, dials).await;
         osprey_links_lacking(skiff, &["delta"]);
-        let waits = format!("{WAITS_FOR_DELTA} it was woken for waits 900s at most");
+        let waits = format!("{WAITS_FOR_DELTA} it linked for waits 900s at most");
         turn(&mut placed).await.is_none() && told(&waits)
     }
 
@@ -60764,10 +60778,10 @@ esac
         assert!(
             told(
                 "osprey linked, its room saying a session there would lack delta, so the \
-                 start it was woken for waits 1s at most for it to be handed that"
+                 start it linked for waits 1s at most for it to be handed that"
             ) && told(
-                "osprey wasn't handed what its room lacks within 1s, so the start it was \
-                 woken for is judged on what it says now"
+                "osprey wasn't handed what its room lacks within 1s, so the start it \
+                 linked for is judged on what it says now"
             ),
             "the log is told as the wait begins and as it runs out, since the asker has \
              left by then: {:?}",
@@ -60812,10 +60826,10 @@ esac
             "it was placed on osprey and asked there: {said}"
         );
         assert!(
-            told("osprey was handed what its room lacked after")
-                && told("so the start it was woken for goes on")
-                && !told("wasn't handed"),
-            "the log is told the room was fed: {:?}",
+            told("osprey's room no longer says a session there would lack delta and github, ")
+                && told("s on, so the start it linked for goes on")
+                && !told(UNFED),
+            "the log is told what the room says no longer: {:?}",
             crate::lines::said()
         );
     }
@@ -60845,7 +60859,7 @@ esac
             "it was placed on osprey and asked there: {said}"
         );
         assert!(
-            !told("so the start it was woken for waits"),
+            !told("so the start it linked for waits"),
             "and the log is told of no wait: {:?}",
             crate::lines::said()
         );
@@ -60887,7 +60901,7 @@ esac
             "the refusal says both, and nothing of a time it was never given: {refused}"
         );
         assert!(
-            !told("so the start it was woken for waits"),
+            !told("so the start it linked for waits"),
             "and the log is told of no wait: {:?}",
             crate::lines::said()
         );
@@ -60986,17 +61000,18 @@ esac
                 .await
                 .expect("a room that lacks the same still is waited for no more")
                 .expect_err("a room that lacks a thing takes no start");
-            let before = format!(
-                "its room was given {}s before to be handed what it lacks, and lacks the \
-                 same still",
-                FED_WITHIN.as_secs()
+            let before = "its room was given 1s before to be handed what it lacks, and \
+                          lacks the same still";
+            assert!(
+                refused.contains("would lack delta") && refused.contains(before),
+                "the next start it links for is refused at once, and told why, by the \
+                 time it was given and not the time a room is given now: {refused}"
             );
             assert!(
-                refused.contains("would lack delta") && refused.contains(&before),
-                "the next start it is woken for is refused at once, and told why: {refused}"
-            );
-            assert!(
-                told("would lack delta still") && told("waits for nothing"),
+                told(
+                    "would lack delta still, as when it was given 1s to be handed it, so \
+                     the start it linked for waits for nothing"
+                ),
                 "and the log is told it waited for nothing: {:?}",
                 crate::lines::said()
             );
@@ -61012,7 +61027,7 @@ esac
         osprey_links_lacking(&skiff, &["github"]);
         let waited = turn(&mut placed).await;
         assert!(
-            waited.is_none() && told("would lack github, so the start it was woken for waits"),
+            waited.is_none() && told("would lack github, so the start it linked for waits"),
             "a room that lacks another thing was handed the first, so it is waited for \
              again: {waited:?}"
         );
@@ -61060,15 +61075,199 @@ esac
                 "it waits while the room lacks: {waited:?}"
             );
             osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
-            tokio::time::timeout(PATIENCE, &mut placed)
+            let refused = tokio::time::timeout(PATIENCE, &mut placed)
                 .await
                 .expect("it waits no longer than a room has to be fed")
                 .expect_err("a room out of reach takes no start");
+            assert!(
+                refused.contains(
+                    "its room was given 1s to be handed what it lacks, and it was out of \
+                     reach as they ran out"
+                ) && told("osprey was out of reach as the 1s its room was given")
+                    && !told(UNFED),
+                "neither the refusal nor the log says it wasn't handed the thing, which \
+                 nothing showed: {refused}"
+            );
         }
         assert!(
             waits_to_be_fed_delta(&skiff, &mut dials).await,
             "a room away as its time ran out may have been fed since, so it is given \
              its time again: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Our council on the wait to be fed (2026-12-07): a room left
+    // unfed was kept so for its hour whatever it said after, and its
+    // first word at a link is always that it lacks what it has not yet
+    // been handed. So one late feed cost a room an hour of starts
+    // refused at once as lacking "the same still", though it was
+    // handed the thing in between. Seen to say another thing, it is
+    // given its time again.
+    #[tokio::test]
+    async fn a_room_seen_fed_since_its_time_ran_out_is_waited_for_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let refused = left_unfed(&skiff, &mut dials, &["delta"]).await;
+        assert!(refused.contains("was given 1s to be handed what it lacks"));
+        // The feed comes late: the room, up still, says it lacks nothing.
+        osprey_links_lacking(&skiff, &[]);
+        until_told(
+            "osprey's room says a session there would lack nothing, where it lacked \
+             delta as the time it was given to be handed that ran out",
+        )
+        .await;
+        assert!(
+            waits_to_be_fed_delta(&skiff, &mut dials).await,
+            "its feed works, so the next start it links for waits for it: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_room_seen_fed_in_part_since_its_time_ran_out_is_waited_for_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
+        // Away and back saying the same shows nothing.
+        osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
+        osprey_links_lacking(&skiff, &["delta", "github"]);
+        // A turn for what watches it, which no clock is asked for.
+        tokio::task::yield_now().await;
+        assert!(
+            !told("as the time it was given to be handed that ran out"),
+            "saying the same again, it was handed nothing: {:?}",
+            crate::lines::said()
+        );
+        osprey_links_lacking(&skiff, &["github"]);
+        until_told(
+            "osprey's room says a session there would lack github, where it lacked \
+             delta and github as the time it was given to be handed that ran out",
+        )
+        .await;
+        assert!(
+            waits_to_be_fed_delta(&skiff, &mut dials).await,
+            "handed one of the two, its feed works: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Our council on the wait to be fed (2026-12-07): the wait went on
+    // through any way of being away, as through a link that dropped.
+    // A machine stopped again, or one that is the realm's no more, is
+    // reached by no feed, so the start held its whole time for it, a
+    // made machine paid for meanwhile, and was then told its room
+    // wasn't handed the thing. It waits no longer, and says why.
+    #[tokio::test]
+    async fn a_start_waits_no_longer_for_a_room_stopped_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        {
+            let at = jiff::Timestamp::now().as_millisecond();
+            let mut placed = std::pin::pin!(skiff.placed(
+                (start_of_osprey(true), at),
+                None,
+                Screen::Ground,
+                false
+            ));
+            until_dialled(&mut placed, &mut dials).await;
+            osprey_links_lacking(&skiff, &["delta"]);
+            let waited = turn(&mut placed).await;
+            assert!(
+                waited.is_none(),
+                "it waits while the room lacks: {waited:?}"
+            );
+            osprey_is_stopped_again(&skiff);
+            let refused = turn(&mut placed)
+                .await
+                .expect("stopped again, it is waited for no longer")
+                .expect_err("a stopped room takes no start");
+            assert!(
+                refused
+                    .contains("it was stopped again as its room waited to be handed what it lacks")
+                    && !refused.contains("was given"),
+                "the refusal says why the wait ended, and nothing of a time: {refused}"
+            );
+            assert!(
+                told("osprey was stopped again ")
+                    && told("where no feed reaches it, so the start it linked for waits no longer")
+                    && !told(UNFED),
+                "and so does the log: {:?}",
+                crate::lines::said()
+            );
+        }
+        assert!(
+            waits_to_be_fed_delta(&skiff, &mut dials).await,
+            "it was never given its time, so nothing is kept of it: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_start_waits_no_longer_for_a_machine_that_left_the_realm() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none(),
+            "it waits while the room lacks: {waited:?}"
+        );
+        osprey_reads(&skiff, |osprey| {
+            let left = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
+            osprey.declared.as_mut().expect("declared").leaves_at = Some(left);
+        });
+        let refused = turn(&mut placed)
+            .await
+            .expect("gone, it is waited for no longer")
+            .expect_err("a machine that left takes no start");
+        assert!(
+            refused.contains(
+                "it is no machine of the realm's any more as its room waited to be handed \
+                 what it lacks"
+            ) && !refused.contains("was given"),
+            "the refusal says why the wait ended: {refused}"
+        );
+    }
+
+    // Our council on the wait to be fed (2026-12-07): a room that
+    // stops saying what it lacks takes the start, as a room that says
+    // none of it does, and the log was told it "was handed what its
+    // room lacked", which nothing showed. It is told what the room
+    // says no longer.
+    #[tokio::test]
+    async fn a_room_that_stops_saying_what_it_lacks_is_not_said_to_be_fed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none(),
+            "it waits while the room lacks: {waited:?}"
+        );
+        osprey_reads(&skiff, |osprey| {
+            osprey.room.as_mut().expect("a room").lacks = None;
+        });
+        let asked = tokio::time::timeout(PATIENCE, &mut placed)
+            .await
+            .expect("a room that says nothing of what it lacks takes the start");
+        let said = asked.expect_err("no link reaches osprey in this test");
+        assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
+        assert!(
+            told("osprey's room no longer says a session there would lack delta, ")
+                && !told("was handed"),
+            "the log says what the room no longer says, not that it was handed a \
+             thing: {:?}",
             crate::lines::said()
         );
     }
@@ -61097,7 +61296,7 @@ esac
             "the refusal says nothing of a time it was never given: {refused}"
         );
         assert!(
-            !told("so the start it was woken for waits"),
+            !told("so the start it linked for waits"),
             "and the log is told of no wait: {:?}",
             crate::lines::said()
         );
