@@ -229,8 +229,9 @@ const TAKING = ["taking", "taken", "told"];
 // whoever took it up said something (QCXZEB [203d9e2c]); one with no words is dropped.
 const ANSWERING = ["answered", "landed", "taken"];
 // The events after which someone has the line and it waits on them; his reply, which the
-// void sends on to whoever has it and writes under their name (8GYNJ6 [0543317b]), too.
-const HOLDING = ["routed", "taken", "replied"];
+// void sends on to whoever has it and writes under their name (8GYNJ6 [0543317b]), too, and
+// a cell the void began for it (`spawned`), which has it by the name the void gave it.
+const HOLDING = ["routed", "taken", "replied", "spawned"];
 
 // Whether a line is still open: it has an answer he hasn't seen, nobody has answered it yet,
 // or he's taking it back and the void hasn't said; `seen` holds how many of each line's
@@ -375,8 +376,8 @@ function past(events, key) {
     const last = own.length > 0 ? own[own.length - 1] : { event: "", who: "" };
     const answers = answersIn(own);
     // A reply after its answers waits in its thread, never here: a thanks nobody answers
-    // would read as work left for good (Joel, 2026-11-13 23:39).
-    const waits = HOLDING.includes(last.event) && !(last.event === "replied" && answers.length > 0);
+    // would read as work left for good (Joel, 2026-11-13 23:39), as would a cell begun then.
+    const waits = (answers.length > 0 ? ["routed", "taken"] : HOLDING).includes(last.event);
     return { answers, last: last.event, waiting: waits ? midSentence(last.who) : "",
         lastWho: midSentence(last.who) };
 }

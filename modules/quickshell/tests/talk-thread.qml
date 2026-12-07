@@ -125,6 +125,21 @@ QtObject {
                     Said.past(repliedTo, lineKey).waiting], [false, false, ""]);
             Expect.same("his reply to a line nobody has answered waits on whom it went to",
                 Said.past(routedFirst.concat([replyWritten]), replyKey).waiting, "Delta");
+            // A cell the void began for a line has it as one routed to does, by the name the
+            // void gave it, so in the list the line stays open and waits on that cell rather
+            // than on nobody; one begun after its answers, as the void writes one it learns
+            // of late, leaves the line as it was, as his reply does.
+            const begunFor = { line: replyKey, event: "spawned", cell: "FXLDGN",
+                who: "Delta deploy", at: "20:35" };
+            const begunLast = routedFirst.concat([begunFor]);
+            Expect.same("a line a cell was begun for stays open, waiting on that cell",
+                [Said.open(threaded, [begunFor], {}), Said.past([begunFor], lineKey).waiting,
+                    Said.open(threaded, begunLast, {}), Said.past(begunLast, lineKey).waiting,
+                    Said.exchange(threaded, begunLast, threadWords).waiting],
+                [true, "Delta deploy", true, "Delta deploy", "waiting on Delta deploy"]);
+            Expect.same("a cell begun after a line's answers leaves it waiting on nobody",
+                [Said.open(threaded, held.concat([begunFor]), seenAll),
+                    Said.past(held.concat([begunFor]), lineKey).waiting], [false, ""]);
             // The void may keep what was attached under his words (TalkLine.js's said).
             const withAttached = Object.assign({}, replyWritten,
                 { text: Said.said("and now?", [{ kind: "clip", sent: "a note" }]) });
