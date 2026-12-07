@@ -2925,10 +2925,14 @@ async fn taking_a_turn(
     if !dial.takes_a_turn() {
         return None;
     }
+    // Kept from before the wait to when the turn is given back, so
+    // nobody is told meanwhile that the machine is out of reach
+    // ([`nowhere`]).
+    let first = (dial.machine()).and_then(|machine| bringing.first_turn(&machine));
     let held = bringing.turn(&dial.describe()).await;
     let (dial, store) = (Arc::clone(dial), store.clone());
     Some(HeldTurn(tokio::spawn(async move {
-        let _held = held;
+        let (_held, _first) = (held, first);
         let said_hello = || {
             let machine = dial.machine();
             machine.is_some_and(|machine| store.claimed_here().contains(&machine))
@@ -4874,6 +4878,9 @@ struct Shared<S> {
     /// The lines kept whose senders are told if they reach nobody
     /// ([`nowhere`]).
     nowhere: Arc<Mutex<nowhere::Watched>>,
+    /// The turns the node's ways in take to be dialled: a line for a
+    /// machine whose way is in its first is told of only after it.
+    bringing: refused::Bringing,
 }
 
 /// What changes each time the node's sessions or the realm's machines may
@@ -6968,6 +6975,7 @@ impl<S: Store> Shared<S> {
             judged,
             judgements: Arc::default(),
             nowhere: Arc::default(),
+            bringing: refusals.bringing.clone(),
         };
         let kept = Kept {
             sharing,

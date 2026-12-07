@@ -94,6 +94,20 @@
 //! its node takes its word. A word that comes once its line was
 //! judged changes nothing told.
 //!
+//! A node that starts brings up a few of a provider's programs at a
+//! time ([`link::refused::Bringing`]), so a machine late in that
+//! queue is dialled a minute or more on, and reads as out of reach
+//! until its link says hello. On 7 December 2026 a line said three
+//! seconds after a node's start was told of at the minute, twelve
+//! seconds before its session's room linked and took it. So a line
+//! for a session on a machine whose way still waits for its first
+//! turn since the node started, or holds it, or gave it back under
+//! [`TOLD_AFTER`] ago, is watched for another [`TOLD_AFTER`] and
+//! judged then ([`Shared::in_a_first_turn`]): the queue's own end
+//! bounds it, since each turn is given back in time, and only a
+//! way's first turn counts, so a machine that never answers is
+//! told of once its first dial is over.
+//!
 //! What is told is bounded, since any session can send to an address
 //! nobody holds. Only a line whose every target is an address, or a
 //! peer's own group, which counts as its address, is watched, from a
@@ -123,7 +137,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::time::Instant;
 
-use self::judged::{maybe_read, past_its_worker, standing_here, why};
+use self::judged::{machines_of, maybe_read, past_its_worker, standing_here, why};
 use self::line::{Line, addressed};
 use super::Shared;
 use super::asker::{self, Processes};
@@ -773,6 +787,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let marked = self.store.apart_until();
         let machines = std::cell::OnceCell::new();
         let (mut unsaid, mut past) = (0, 0);
+        let mut later = Vec::new();
         let mut senders: Vec<(String, Vec<Reached>)> = Vec::new();
         for line in lines {
             let Some(far) = self.store.far_has(&line.id) else {
@@ -798,6 +813,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 past += 1;
                 continue;
             }
+            if self.in_a_first_turn(&line, presences) {
+                later.push(line);
+                continue;
+            }
             let whys: Option<Vec<String>> = (line.to.iter().enumerate())
                 .map(|(at, to)| {
                     let stood = line.stood_for(at);
@@ -815,6 +834,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         for (from, lines) in senders {
             self.tell_sender(&from, lines);
         }
+        self.watch_on(later);
         if unsaid > 0 {
             said!(
                 "mycelium: {unsaid} lines kept a minute are told of to nobody, as the links \
@@ -827,6 +847,38 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             watched.past += past;
+        }
+    }
+
+    /// Whether `line` names a session, by `presences`, on a machine
+    /// whose way in is in its first turn since the node started, or
+    /// was under [`TOLD_AFTER`] ago ([`link::refused::Bringing`]):
+    /// the node has yet to dial that machine, or to hear its hello
+    /// and send it what it lacks, so it can't say the line reached
+    /// nobody there.
+    fn in_a_first_turn(&self, line: &Line, presences: &[Presence]) -> bool {
+        let first = |machine: &str| self.bringing.in_its_first_turn(machine, TOLD_AFTER);
+        (line.to.iter()).any(|to| machines_of(to, presences).any(first))
+    }
+
+    /// Watches each of `lines` for another [`TOLD_AFTER`], as one
+    /// kept now is, so it is judged again then; one past
+    /// [`WATCHED_MOST`] is counted as any kept past them is.
+    fn watch_on(&self, lines: Vec<Line>) {
+        if lines.is_empty() {
+            return;
+        }
+        let mut watched = self
+            .nowhere
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let due = Instant::now() + TOLD_AFTER;
+        for line in lines {
+            if watched.lines.len() >= WATCHED_MOST {
+                watched.unwatched += 1;
+            } else {
+                watched.lines.push_back(Line { due, ..line });
+            }
         }
     }
 
