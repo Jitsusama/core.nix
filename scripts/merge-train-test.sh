@@ -534,6 +534,13 @@ pass "${late}"
 rode goes "main is now ${remade:0:12}" \
   "a train main moved past lands, made again, on the pass kept at it" land "${late}"
 points refs/heads/main "${remade}" "main moves to the tip made again"
+# The tip made again was pushed when the old pass didn't carry, and is
+# found here: what was built there isn't what this landing rests on.
+if [[ ${said} == *"so the checks built there count"* ]]; then
+  echo "FAIL a landing made again doesn't say the checks built at the tip" \
+    "made again count, since none was: ${said}" >&2
+  failed=1
+fi
 parents=$(git rev-parse "${remade}^1^1" "${remade}^1^2" "${remade}^2")
 if [[ ${parents} != "${west}"$'\n'"${east}"$'\n'"${far}" ]]; then
   echo "FAIL the tip made again is main's merge of the same heads in their" \
@@ -550,6 +557,11 @@ for words in "main moved under ${late:0:12}, so its heads are laid again" \
   fi
 done
 points "refs/heads/train/${remade:0:12}" "" "the landed tip's branch goes"
+# Landed again, as one whose first landing wasn't heard of is, it says
+# main holds its heads, as a train landed as it was made says.
+rode goes "main already holds each head ${late:0:12} laid" \
+  "a train landed made again, landed again, says main holds its heads" land "${late}"
+points refs/heads/main "${remade}" "and main stays at the tip made again"
 # A head that clashes with what main gained can't be laid again: it is
 # its writer's to rebase, and nothing lands.
 git checkout -q -b sayer "${remade}"
@@ -583,6 +595,85 @@ points refs/heads/main "${west}" "main stays where it was again"
 pass "${teller}"
 rode refuses "isn't a train made on a main of main's own line" \
   "a head named to land, which main moved past, is no train to make again" land "${teller}"
+
+# Main is the remote's branch, whatever else in the checkout shares its
+# name: a tag named origin/main outranks the branch when asked for so,
+# and until 7 December 2026 the train made its tip on what the tag named.
+git tag origin/main "${base}"
+tagged=$(adds "${west}" tagged)
+rode goes "on main ${west:0:12}, riding ${tagged:0:12}" \
+  "a train is made on the remote's main, whatever tag shares its name" make "${tagged}"
+west=$(made)
+pass "${west}"
+rode goes "main is now ${west:0:12}" "and lands there" land "${west}"
+git tag -d origin/main > /dev/null
+
+# Main moves once more while a tip made again is judged: its heads are
+# laid onto that main too, since the pass still carries, rather than
+# the writer be told to build the checks again. Main's gate here moves
+# main on by a commit of its own before it judges, the first time it is
+# asked, or each time where MOVES_ALWAYS is set.
+git checkout -q -b moving "${west}"
+cat > scripts/merge-gate.sh << 'GATE'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -n ${MOVES_ALWAYS:-} || ! -e ${MOVES_ONCE} ]]; then
+  : > "${MOVES_ONCE}"
+  git fetch -q origin main
+  at=$(git rev-parse refs/remotes/origin/main)
+  on=$(git commit-tree "${at}^{tree}" -p "${at}" -m "main moves on")
+  git push -q origin "${on}:refs/heads/main"
+fi
+bash "${RACE_GATE}" "$@"
+GATE
+git add scripts/merge-gate.sh
+git commit -q -m "a gate that moves main"
+moving=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+export RACE_GATE=${gate} MOVES_ONCE="${work}/moved-once"
+once=$(adds "${moving}" once)
+rode goes "riding ${once:0:12}" "a train is made on the main that will move twice" make "${once}"
+twice=$(made)
+pass "${twice}"
+west=$(moves "${moving}")
+rode goes "main moved again under" \
+  "a train main moves under once more as it lands made again is laid again and lands" \
+  land "${twice}"
+git fetch -q origin main
+landed=$(git rev-parse refs/remotes/origin/main)
+under=$(git log -1 --format='%P %s' "${landed}^1")
+if [[ ${under} != "${west} main moves on" ]]; then
+  echo "FAIL it lands on the main that moved last, the one the gate's move" \
+    "made on ${west:0:12}: ${under}" >&2
+  failed=1
+fi
+if [[ $(git rev-parse -q --verify "${landed}^2" || true) != "${once}" ]]; then
+  echo "FAIL and lays the same head there: ${said}" >&2
+  failed=1
+fi
+# A main that moves every time ends the laying after three more, told
+# to land the passed tip again, never to build what already passed.
+ever=$(adds "${landed}" ever)
+rode goes "riding ${ever:0:12}" "a train is made on the main that never rests" make "${ever}"
+restless=$(made)
+pass "${restless}"
+moves "${landed}" > /dev/null
+MOVES_ALWAYS=1 rode refuses "land ${restless} again" \
+  "a train main keeps moving under stops being laid again, and is told to land again" \
+  land "${restless}"
+if [[ ${said} == *"build the checks there"* ]]; then
+  echo "FAIL a train main only moved under isn't told to build its checks" \
+    "again: ${said}" >&2
+  failed=1
+fi
+laid_again=$(grep -c "main moved again under" <<< "${said}") || laid_again=0
+if [[ ${laid_again} != 3 ]]; then
+  echo "FAIL it is laid again three times more and no further, not" \
+    "${laid_again}: ${said}" >&2
+  failed=1
+fi
+git fetch -q origin main
+west=$(git rev-parse refs/remotes/origin/main)
 
 # Main moves while the gate judges: the push that would land refuses
 # rather than force, and main keeps what came first. Main's gate here
