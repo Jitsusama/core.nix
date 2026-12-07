@@ -2885,6 +2885,7 @@ async fn linking(
             Err(error) => (Err(error), None),
         };
         drop(turn);
+        hold_kept(&*dial, &store, &here, said.as_ref());
         // A dial that can't even start fails at once, here, so it keeps
         // to a minute's waits rather than being taken as never up.
         let up = !matches!(&ended, Err(error) if link::never_up(error));
@@ -3456,8 +3457,14 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
             );
             Heeded::Redials
         }
-        Some(refused::Said::TurnedAway(_)) | None => Heeded::Redials,
+        Some(refused::Said::TurnedAway(_) | refused::Said::HeldOff(_)) | None => Heeded::Redials,
     }
+}
+
+/// Keeps what `said`, a way in's word of the machine `dial` reaches,
+/// says of a hold on `here`, this machine. Nothing is kept of it yet.
+fn hold_kept(dial: &impl Dial, store: &impl Store, here: &str, said: Option<&refused::Said>) {
+    let _ = (dial.machine(), store.link_refused(here), said);
 }
 
 /// Marks the machine `dial` reaches, where a link has named it, as no
@@ -5158,29 +5165,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             .machines()
             .into_iter()
             .filter(|machine| machine.name != self.machine)
-            .map(|machine| match machine.state {
-                Readiness::Ready => {
-                    serde_json::json!({"name": machine.name, "state": "answering"})
-                }
-                // Stopped on purpose, nothing is wrong: "refused" is read as
-                // broken, which told a person a stopped machine was lost.
-                // Only where the stop stands, as the machines list says it.
-                Readiness::Stopped if self.stop_stands(&machine) => serde_json::json!({
-                    "name": machine.name,
-                    "state": "stopped",
-                    "why": machine.stopped.map(|stopped| stopped.by).unwrap_or_default(),
-                }),
-                Readiness::Stopped | Readiness::Unreachable => serde_json::json!({
-                    "name": machine.name,
-                    "state": "refused",
-                    // Why its last link was refused, as for another version,
-                    // says what brings it back, which its last word doesn't.
-                    "why": self.store.link_refused(&machine.name).unwrap_or_else(|| format!(
-                        "no link reaches it; it last said itself at {}",
-                        machine.measured_at
-                    )),
-                }),
-            })
+            .map(|machine| self.source_of(machine))
             .chain(self.served.health())
             .chain(self.builders.health())
             .chain(self.murmurs.health())
@@ -9022,6 +9007,34 @@ impl<S: Store> Shared<S> {
             .collect();
         self.demand.cordon_over(now, &self.machine, &mut others);
         others
+    }
+
+    /// What health says of `machine`, another machine of the realm, as a
+    /// source of this node's.
+    fn source_of(&self, machine: facts::Machine) -> serde_json::Value {
+        match machine.state {
+            Readiness::Ready => {
+                serde_json::json!({"name": machine.name, "state": "answering"})
+            }
+            // Stopped on purpose, nothing is wrong: "refused" is read as
+            // broken, which told a person a stopped machine was lost.
+            // Only where the stop stands, as the machines list says it.
+            Readiness::Stopped if self.stop_stands(&machine) => serde_json::json!({
+                "name": machine.name,
+                "state": "stopped",
+                "why": machine.stopped.map(|stopped| stopped.by).unwrap_or_default(),
+            }),
+            Readiness::Stopped | Readiness::Unreachable => serde_json::json!({
+                "name": machine.name,
+                "state": "refused",
+                // Why its last link was refused, as for another version,
+                // says what brings it back, which its last word doesn't.
+                "why": self.store.link_refused(&machine.name).unwrap_or_else(|| format!(
+                    "no link reaches it; it last said itself at {}",
+                    machine.measured_at
+                )),
+            }),
+        }
     }
 
     /// `machines`, each other one said to be heard this run where a link

@@ -292,6 +292,15 @@ fn furthest(now: Timestamp) -> Option<Timestamp> {
         .ok()
 }
 
+/// Until when `said`, the words a link was refused by, say the machine
+/// `held` is held off by a word said on the machine `by`, as of `now`.
+/// Nothing reads a hold from them yet.
+#[must_use]
+pub fn held_off_until(said: &str, held: &str, by: &str, now: Timestamp) -> Option<Timestamp> {
+    let _ = (said, held, by, furthest(now));
+    None
+}
+
 /// A membership that admits what `by` admits but for a machine held
 /// off ([`HeldOff`]), which it refuses in words saying until when, and
 /// which withdraws the machine it admitted once that is held off.

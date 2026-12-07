@@ -105,6 +105,8 @@ pub enum Said {
     Gone(String),
     /// Its provider says it is stopped, in the line that said so.
     Stopped(String),
+    /// It holds this machine off for a while, in the line that said so.
+    HeldOff(String),
 }
 
 /// Which of a node's ways in carries each machine now, so a second way
