@@ -63,6 +63,8 @@ mod notices;
 mod opens;
 mod pace;
 mod pass;
+#[cfg(target_os = "linux")]
+mod pass_keeps;
 mod pass_lines;
 mod pass_skips;
 mod plan;

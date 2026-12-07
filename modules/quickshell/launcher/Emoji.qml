@@ -160,11 +160,13 @@ Provider {
         target: provider.launcher
 
         function onOpenChanged() {
-            if (provider.launcher.open)
-                return;
-            ready.ended();
-            ready.letGoInside();
+            if (!provider.launcher.open)
+                provider.searchRests();
         }
+    }
+    function searchRests() {
+        ready.ended();
+        ready.letGoInside();
     }
 
     // Every emoji's name, and how many there are, as Desktop's row for

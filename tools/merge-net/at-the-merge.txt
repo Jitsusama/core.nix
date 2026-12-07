@@ -13,9 +13,11 @@
 # machine waits for the net, which runs after the merge. Those that run
 # code-health build it first where the store lacks it. A check a merge
 # no longer has is passed over there, so one is renamed or dropped in
-# the change that takes its line from here.
+# the change that takes its line from here, and a check of this folder
+# (checks.nix) fails where a line here names no check the flake has.
 no-change-raises-a-held-count
 every-long-file-says-why
 every-test-function-lives-once
 docs-name-what-exists
 comments-name-what-exists
+every-check-weighed-at-the-merge-exists

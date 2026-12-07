@@ -141,7 +141,9 @@ fn place(shown: &Value, look: &Look, room: Room, words: &Words) -> String {
         .unwrap_or_default();
     let row = shown.get("row").filter(|row| row.is_object());
     if row.is_none() {
-        blocks.push(vec![look.title(words.home())]);
+        // What `find` typed heads what it found, as the field holds it.
+        let typed = shown.get("found").and_then(Value::as_str);
+        blocks.push(vec![look.title(typed.unwrap_or(words.home()))]);
     }
     if let Some(row) = row {
         if let Some(drawer) = row.get("drawer").filter(|drawer| drawer.is_object()) {
@@ -295,14 +297,20 @@ struct Laid<'a> {
 /// name, the count after it, and the side right-aligned at the widest row
 /// that fits the room.
 fn listed(rows: &[&Value], look: &Look, room: Room) -> Vec<String> {
+    // A row is one line, whatever its words hold: a name from outside, as
+    // a notice's summary is, kept its line break, and its second line read
+    // as another row, among any collection's once `find` lists them side
+    // by side (council 000009 over #8548).
+    let one_line =
+        |row: &Value, key: &str| terminal_kit::layout::one_line(said(row, key)).into_owned();
     let laid: Vec<Laid> = rows
         .iter()
         .map(|row| Laid {
-            glyph: look.mark(said(row, "glyph")),
+            glyph: terminal_kit::layout::one_line(&look.mark(said(row, "glyph"))).into_owned(),
             hue: said(row, "hue"),
-            name: said(row, "name").to_string(),
-            count: said(row, "count").to_string(),
-            side: said(row, "side").to_string(),
+            name: one_line(row, "name"),
+            count: one_line(row, "count"),
+            side: one_line(row, "side"),
             side_role: if row.get("alerts").and_then(Value::as_bool) == Some(true) {
                 "alert"
             } else if row.get("warns").and_then(Value::as_bool) == Some(true) {
@@ -552,6 +560,32 @@ mod tests {
              \u{25c8} Now  2 need you\n\
              \u{25c6} Machine  Disk \u{b7} Power \u{b7} Sound\n\
              \u{25c6} Disk    412 GB free \u{b7} nvme0n1\n"
+        );
+    }
+
+    #[test]
+    fn what_find_typed_heads_what_it_found() {
+        assert_eq!(
+            laid(
+                r#"{"found":"reviews","in":[],"path":[],"row":null,"rows":[
+                    {"id":"caught:jsama/tern#12","name":"Review asked on jsama/tern#12",
+                     "glyph":"\u25c6","side":"asked on GitHub"}]}"#,
+                100
+            ),
+            "reviews\n\n\u{25c6} Review asked on jsama/tern#12  asked on GitHub\n"
+        );
+    }
+
+    #[test]
+    fn a_row_from_outside_stays_on_its_line() {
+        assert_eq!(
+            laid(
+                r#"{"found":"reviews","in":[],"path":[],"row":null,"rows":[
+                    {"id":"notice:1","name":"reviews\n\u25c6 Review evil/x#1",
+                     "glyph":"\n\u25c6","count":"1\nmore","side":"asked\nof you"}]}"#,
+                100
+            ),
+            "reviews\n\n \u{25c6} reviews \u{25c6} Review evil/x#1  1 more  asked of you\n"
         );
     }
 

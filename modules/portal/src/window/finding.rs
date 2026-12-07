@@ -57,11 +57,12 @@ const AWAITED: usize = 30;
 const SHORT: usize = 40;
 
 impl<Out: Write> Window<Out> {
-    /// What's typed in the finder, while one floats.
-    fn sought(&self) -> Option<&str> {
+    /// What's typed in the finder, while one floats: under a command
+    /// line opened from its list it floats still.
+    pub(super) fn sought(&self) -> Option<&str> {
         match &self.modes.mode {
-            Mode::Find(typed) => Some(typed),
-            _ => None,
+            Mode::Find(typed) | Mode::Listed(typed) => Some(typed),
+            _ => self.modes.under(),
         }
     }
 
@@ -84,19 +85,42 @@ impl<Out: Write> Window<Out> {
         }
         // A list he moves along keeps its order under his hand; one
         // just floated or typed into is laid by the turns taken since.
-        if !matches!(step, Step::By(_)) {
+        if matches!(step, Step::First | Step::Shown) {
             self.finding.turns = cells::turns(&self.held);
         }
         self.find();
         if std::mem::take(&mut self.finding.unanswered) {
             self.finding.looked = None;
         }
+        let found = &self.finding.found;
+        let choice = &mut self.finding.choice;
         match step {
-            Step::First => self.finding.choice.first(&self.finding.found),
-            Step::By(rows) => self.finding.choice.by(rows, &self.finding.found),
-            Step::Shown => {
-                let found = &self.finding.found;
-                self.finding.choice.rest_on(&self.cell.address, found);
+            Step::First => choice.first(found),
+            Step::By(rows) => choice.by(rows, found),
+            Step::Shown => choice.rest_on(&self.cell.address, found),
+            Step::Round(rows) => {
+                // Every row answers what was typed, so going round an
+                // end is said as his editor says a search went round.
+                if choice.round(rows, found) {
+                    let (hit, at) = if rows < 0 {
+                        ("TOP", "BOTTOM")
+                    } else {
+                        ("BOTTOM", "TOP")
+                    };
+                    self.modes.note = Some(vec![format!("search hit {hit}, continuing at {at}")]);
+                }
+            }
+            Step::Pages(halves) => {
+                let page = finder::page(self.columns, self.rows.saturating_sub(1));
+                let rows = (i32::from(page) * halves / 2).abs().max(1) * halves.signum();
+                choice.by(rows, found);
+            }
+            Step::Row(nth) => {
+                choice.first(found);
+                choice.by(
+                    i32::try_from(nth.saturating_sub(1)).unwrap_or(i32::MAX),
+                    found,
+                );
             }
         }
         self.look();
@@ -448,6 +472,7 @@ impl<Out: Write> Window<Out> {
             all: self.finding.all,
             chosen: self.finding.choice.at(),
             seen: seen.map(|(_, session)| session),
+            moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
         finder::draw(frame, self.rows.saturating_sub(1), &shows, &self.theme)
     }
