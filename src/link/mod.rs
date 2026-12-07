@@ -9925,11 +9925,10 @@ impl<S: Store> End<S> {
             .as_ref()
             .and_then(|declared| declared.leaves_at);
         // Written only where it says more than the last written did
-        // ([`stubs::unlinked`]); one the store refused is put again.
-        let bare = stubs::unlinked(&said);
-        if self.linked.kept.as_ref() != Some(&bare) {
+        // ([`stubs::Written`]); one the store refused is put again.
+        if !(self.linked.kept.as_ref()).is_some_and(|kept| kept.holds(&said)) {
             let put = self.store.put_machine(&said);
-            self.linked.kept = put.is_ok().then_some(bare);
+            self.linked.kept = put.is_ok().then(|| stubs::Written::of(&said));
             self.kept(&said.name, put);
         }
         relinked
@@ -30260,7 +30259,8 @@ mod tests {
     // says its machine again, as it last said it, each time the
     // machines it links itself move. Those who read them of the
     // record judge by the minute, which the next keep's write is
-    // within.
+    // within, and a word that links one more is written as heard
+    // (the case after the next).
     #[tokio::test]
     async fn a_machine_said_again_linking_no_more_is_not_kept_again() {
         let mut tern = tern_undeclared();
