@@ -19,7 +19,7 @@
 //! share one lock and one record on disk, so a job's rest, hold or end
 //! can't be read apart from the queue that takes it up.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::thread::Scope;
@@ -31,7 +31,7 @@ use super::{
     Bad, Confirming, Marked, Outcome, SPLITS, World, ask_before_settling, attempt,
     attempt_confirming, breaks_at, clear_hold_of, fixed_forward, last_failed,
     list_flaky_unless_mended, listed_on_main, lock, mark_failed_again, mark_of, pr_of, same_drv,
-    search, searches_in, settle, tell, unplaced,
+    search, searches_in, settle, stands_unplaced, tell,
 };
 use crate::state::{Owed, Ran, State, now, short};
 
@@ -158,6 +158,11 @@ const UNRUN: u64 = 24 * 60 * 60;
 /// head against the hold's mark: a day, past which a head that hasn't
 /// reached main's line, as one of a branch since rewritten, won't.
 const OWED_FOR: u64 = 24 * 60 * 60;
+
+/// What next hands a held test's run at main's head, said where one
+/// came to nothing: a round does at each test's end where main's head
+/// isn't the one it began at, and not for a move it saw as it began.
+const ROUND_HANDS: &str = "a round whose head isn't main's newest hands its run";
 
 /// How long a Mac's comparison that compared nothing rests before it's
 /// taken up again: as long as it has waited, from ten minutes to an hour.
@@ -295,6 +300,12 @@ pub struct Settler<'a> {
     /// Each failure owed that this build has said git can't place, a
     /// test and a head, so it is said once and not at every write.
     unplaced: Mutex<Vec<(String, String)>>,
+    /// The line this build last said of each held test's run that came
+    /// to nothing (`forward`), with the hold it was said of, so the
+    /// same one isn't said each time its head is handed again. A line
+    /// that says a run begins forgets it (`announce`): the run's end
+    /// is then said whatever was said before.
+    came_to_nothing: Mutex<BTreeMap<String, (Value, String)>>,
 }
 
 impl<'a> Settler<'a> {
@@ -309,6 +320,7 @@ impl<'a> Settler<'a> {
             first_error: Mutex::new(None),
             unwritten: Mutex::new(state.unwritten()),
             unplaced: Mutex::default(),
+            came_to_nothing: Mutex::default(),
         }
     }
 
@@ -434,6 +446,11 @@ impl<'a> Settler<'a> {
     /// clear the hold with its pass. It is kept on disk too, so a net
     /// that leaves before the next write hands it to the build after.
     pub fn owe(&self, test: &str, head: &str) {
+        self.owe_since(test, head, now());
+    }
+
+    /// `owe`, for a failure first owed at `at`.
+    pub(super) fn owe_since(&self, test: &str, head: &str, at: u64) {
         let mut unwritten = lock(&self.unwritten);
         if unwritten
             .iter()
@@ -444,7 +461,7 @@ impl<'a> Settler<'a> {
         unwritten.push(Owed {
             test: test.to_owned(),
             head: head.to_owned(),
-            at: now(),
+            at,
         });
         self.keep_owed(&unwritten);
     }
@@ -578,20 +595,27 @@ impl<'a> Settler<'a> {
         let Some(hold) = self.state.hold_of(test) else {
             return;
         };
-        let unasked = |why: &str| {
+        let unasked_until = |why: &str, then: &str| {
             self.state.say(&format!(
                 "the hold on {test} isn't asked of again now, though what was owed to it is \
-                 given up, as {why}; a round that sees main move hands its run"
+                 given up, as {why}; {then}"
             ));
         };
+        let unasked = |why: &str| unasked_until(why, ROUND_HANDS);
         // Main's head as it was last fetched. This runs inside the
         // hold's write, and asked of the remote, a fetch that hung held
         // that write and every write waiting behind it.
         let Some(newest) = self.world.fetched() else {
             return unasked("main's head isn't known here yet");
         };
+        // A round's run is let go by the failure still owed as this
+        // one would be, so the reader isn't sent to wait for it.
         if let Some(past) = self.owed_past(test, &newest) {
-            return unasked(&past.said());
+            return unasked_until(
+                &past.said(),
+                "it is asked of again once that failure is given up, and needs no ask once \
+                 it is written",
+            );
         }
         // The run is let go where it builds what the test last failed
         // as, so a hold naming no head it failed at gives it nothing
@@ -600,13 +624,19 @@ impl<'a> Settler<'a> {
             return unasked("its hold names no head its test failed at");
         };
         if self.holds(test) {
+            // The line points at that job, so its end is said whatever
+            // was said of the test's run before.
+            self.forget(test);
             return unasked("a job for the test is in hand already");
         }
-        self.state.say(&format!(
-            "{test} runs at main's newest head, {}, as what was owed to its hold and held \
-             back its clear is given up",
-            short(&newest)
-        ));
+        self.announce(
+            test,
+            &format!(
+                "{test} runs at main's newest head, {}, as what was owed to its hold and \
+                 held back its clear is given up",
+                short(&newest)
+            ),
+        );
         self.hand(Job::Forward {
             head: head.to_owned(),
             newest,
@@ -769,7 +799,7 @@ impl<'a> Settler<'a> {
             if queue.held.iter().any(|held| held == job.test()) {
                 continue;
             }
-            self.state.say(&format!("taking up {} again", job.test()));
+            self.announce(job.test(), &format!("taking up {} again", job.test()));
             queue.held.push(job.test().to_owned());
             queue.waiting.push_back(job);
         }
@@ -889,6 +919,13 @@ impl<'a> Settler<'a> {
         // writes, this run's own write at its end pays first instead.
         self.write_unless_busy(|| ());
         let Some(hold) = state.hold_of(test) else {
+            // A round can clear the hold while its run waits, a job a
+            // restart cut short among them, which is said to be taken
+            // up again.
+            state.say(&format!(
+                "{test}'s run at {} is let go unrun, as no hold on it stands now",
+                short(newest)
+            ));
             return self.let_go(test, || Ok(()));
         };
         // A run handed before a later round wrote where the test failed
@@ -899,57 +936,132 @@ impl<'a> Settler<'a> {
         match breaks_at(world, &hold, newest) {
             Ok(true) => {}
             Ok(false) => {
-                state.say(&format!(
-                    "{test}'s run at {} is let go unrun, as its hold says it failed at {} since",
-                    short(newest),
-                    short(mark_of(&hold).unwrap_or_default())
-                ));
+                self.say_came_to_nothing(
+                    &hold,
+                    format!(
+                        "{test}'s run at {} is let go unrun, as its hold says it failed at {} \
+                         since",
+                        short(newest),
+                        short(mark_of(&hold).unwrap_or_default())
+                    ),
+                );
                 return self.let_go(test, || Ok(()));
             }
             Err(why) => {
-                unplaced(state, &hold, newest, &why);
+                self.say_came_to_nothing(&hold, stands_unplaced(&hold, newest, &why));
                 return self.let_go(test, || Ok(()));
             }
         }
         // What is owed the hold and couldn't be paid above, a settle
         // writing, is kept in memory all the same.
         if let Some(past) = self.owed_past(test, newest) {
-            state.say(&format!(
-                "{test}'s run at {} is let go unrun, as {}",
-                short(newest),
-                past.said()
-            ));
+            self.say_came_to_nothing(
+                &hold,
+                format!(
+                    "{test}'s run at {} is let go unrun, as {}",
+                    short(newest),
+                    past.said()
+                ),
+            );
             return self.let_go(test, || Ok(()));
         }
         // Each way the run ends without a pass or a failure is said: a
         // hold asked of again (`ask_again`) is said to run, and a run
-        // let go with no word sent its reader to look for one.
+        // let go with no word sent its reader to look for one. Each is
+        // said once for a head: a hold that stands is handed its run by
+        // every round whose head isn't main's, one taken up again among
+        // them, and most heads build a test as the one before did.
         let failed_at = last_failed(&hold).unwrap_or(head);
+        let at = short(newest);
+        if newest == failed_at {
+            self.say_came_to_nothing(
+                &hold,
+                format!("{test}'s run at {at} is let go unrun, as {at} is where it last failed"),
+            );
+            return self.let_go(test, || Ok(()));
+        }
         if same_drv(world, newest, failed_at, test) {
-            state.say(&format!(
-                "{test}'s run at {at} is let go unrun, as {at} builds it as {} does, where \
-                 it last failed",
-                short(failed_at),
-                at = short(newest)
-            ));
+            self.say_came_to_nothing(
+                &hold,
+                format!(
+                    "{test}'s run at {at} is let go unrun, as {at} builds it as {} does, \
+                     where it last failed",
+                    short(failed_at)
+                ),
+            );
             return self.let_go(test, || Ok(()));
         }
         let unsettled = match attempt(world, state, newest, test) {
-            Outcome::Passed => {
-                let passes = format!("passes at main's newest head {}", short(newest));
-                return self.let_go(test, || self.clear(test, newest, &passes));
-            }
+            Outcome::Passed => return self.let_go(test, || self.passed(test, newest)),
             Outcome::Failed => return self.let_go(test, || self.failed_again(test, newest)),
             Outcome::Flaky => "it failed there and then passed",
             Outcome::Unsent => "no builder took it",
             Outcome::Stalled => "it was stopped twice before it ended",
         };
-        state.say(&format!(
-            "{test}'s run at {} came to neither a pass nor a failure, as {unsettled}, so its \
-             hold stands as it was; a round that sees main move hands its run again",
-            short(newest)
-        ));
+        // A stall or a failure and a pass is read back from the record
+        // when the head is handed again, with nothing run. The line
+        // speaks for this run alone: a round may have cleared the hold
+        // while it waited.
+        self.say_came_to_nothing(
+            &hold,
+            format!(
+                "{test}'s run at {at} came to neither a pass nor a failure, as {unsettled}, \
+                 so it changes nothing of its hold; {ROUND_HANDS} again"
+            ),
+        );
         self.let_go(test, || Ok(()))
+    }
+
+    /// Clear the hold on `test`, whose run at `newest` passed, as the
+    /// hold's writer. A pass that clears nothing says so: the hold as it
+    /// stands at the write may be gone, or say the test failed since, a
+    /// round having written it while the run went, and `clear` leaves
+    /// either with no word.
+    fn passed(&self, test: &str, newest: &str) -> Result<(), String> {
+        let at = short(newest);
+        match self.state.hold_of(test) {
+            None => self.state.say(&format!(
+                "{test} passed at {at}, which clears nothing, as no hold on it stands now"
+            )),
+            Some(hold) if matches!(breaks_at(self.world, &hold, newest), Ok(false)) => {
+                self.state.say(&format!(
+                    "{test} passed at {at}, which clears nothing, as its hold says it failed \
+                     at {} since",
+                    short(mark_of(&hold).unwrap_or_default())
+                ));
+            }
+            Some(_) => {}
+        }
+        let passes = format!("passes at main's newest head {at}");
+        self.clear(test, newest, &passes)
+    }
+
+    /// Say `line` of a run of `hold`'s test, unless it is what this
+    /// build last said of a run of that test that came to nothing, and
+    /// said of this same hold: one made after it is another break.
+    fn say_came_to_nothing(&self, hold: &Value, line: String) {
+        let test = hold["test"].as_str().unwrap_or_default();
+        let last = (hold.clone(), line);
+        let mut said = lock(&self.came_to_nothing);
+        if said.get(test) == Some(&last) {
+            return;
+        }
+        self.state.say(&last.1);
+        said.insert(test.to_owned(), last);
+    }
+
+    /// Say `line`, which says a run of `test` begins, and forget what
+    /// was last said of one that came to nothing: said to begin and
+    /// then let go with no word, it sent its reader to look for a run.
+    fn announce(&self, test: &str, line: &str) {
+        self.state.say(line);
+        self.forget(test);
+    }
+
+    /// Forget what was last said of a run of `test` that came to
+    /// nothing, so the next such line is said.
+    fn forget(&self, test: &str) {
+        lock(&self.came_to_nothing).remove(test);
     }
 
     /// Compare a Mac's checks at `merge` as `check`, and tell the merge's
