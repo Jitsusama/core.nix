@@ -128,8 +128,11 @@ judge_build() {
 # Says a line for the journal. What a link names is whatever was laid
 # there, and the journal reads a line's opening for its level, so a
 # byte that ends a line or steers a terminal is said as a question
-# mark and no target writes a line of its own.
+# mark and no target writes a line of its own. Read as bytes, so the
+# same ones go whatever locale the unit runs under and whether or not
+# the target is text in it.
 say() {
+	local LC_ALL=C
 	local words=$*
 	echo "starts-its-link: ${words//[[:cntrl:]]/?}" >&2
 }
@@ -144,9 +147,18 @@ counted=1
 # would have gone back to all the same.
 run_back=
 if [ -L "$links/mycelium.was" ]; then
-	# A count is whatever stands there, a link that names nothing too:
-	# read as none, the start would be counted by writing through it.
-	if [ -L "$links/mycelium.started" ] || [ -e "$links/mycelium.started" ]; then
+	# A link that names nothing is no count, since no node lays one. It
+	# goes before the start is counted, which never writes through a
+	# link: read as a count, it would have a build pointed back that
+	# never ran.
+	if [ -L "$links/mycelium.started" ] && [ ! -e "$links/mycelium.started" ]; then
+		if rm -f -- "$links/mycelium.started"; then
+			say "a count that is a link naming nothing is taken away"
+		else
+			couldnt "take away a count that is a link naming nothing"
+		fi
+	fi
+	if [ -e "$links/mycelium.started" ]; then
 		from=$(names "$link")
 		was=$(names "$links/mycelium.was")
 		# Said before the link moves, so a point-back cut short after it
@@ -213,7 +225,11 @@ if [ -L "$links/mycelium.was" ]; then
 			fi
 		fi
 	else
-		: 2>/dev/null >"$links/mycelium.started" || {
+		# Made only where nothing stands, a link least of all.
+		(
+			set -o noclobber
+			: >"$links/mycelium.started"
+		) 2>/dev/null || {
 			counted=0
 			couldnt "count a start on trial, so the node counts it itself"
 		}

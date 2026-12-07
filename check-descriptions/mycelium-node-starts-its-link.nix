@@ -2,6 +2,7 @@
   a Linux node's start script runs the build its own link names, or its unit's own where the link
   names none or a build that's gone, counts a first start on a build on trial and points a second
   back to what was there, or to its own build where nothing was, clears a count or an onward word
-  left with no trial and says so, starts the node uncounted where it couldn't count, and gives the
-  node its own build and take key, refusing words not set apart by --
+  left with no trial and says so, says no control byte that a link names, never counts a start
+  through a link, starts the node uncounted where it couldn't count, and gives the node its own
+  build and take key, refusing words not set apart by --
 ''
