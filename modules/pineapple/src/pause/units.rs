@@ -192,7 +192,8 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
 /// are all left and why is what it came to. A timer systemd says
 /// nothing of is asked with the rest and left where they are, and where
 /// it won't say of any, or gave the start no answer and so isn't asked,
-/// every one is.
+/// every one is. What systemd shows is taken as it stands at that one
+/// look, so a timer it shows gone then isn't asked after again.
 pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     if timers.is_empty() {
         return None;

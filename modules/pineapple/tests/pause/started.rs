@@ -119,6 +119,37 @@ fn a_timer_masked_since_is_left_and_doesnt_keep_the_rest_from_starting() {
 }
 
 #[test]
+fn each_timer_systemd_hasnt_loaded_is_told_with_what_its_unit_is() {
+    let (state, mut here) = stopped("start-two-unloaded");
+    here.unloaded.push(("cadence.timer", "masked"));
+    here.unloaded.push(("cadence-day.timer", "bad-setting"));
+    assert_eq!(
+        undone(&state, &mut here),
+        (
+            "resuming every session on here and mac; here couldn't start agents' timers: \
+             cadence.timer is masked, cadence-day.timer is bad-setting, tried again each \
+             minute"
+                .to_owned(),
+            vec![
+                ALL.to_owned(),
+                "systemctl --user start -- pain-hear.timer".to_owned()
+            ]
+        ),
+        "Joel is told of each timer left what systemd says its unit is, in the order \
+         the stop stopped them, and the one systemd has loaded is asked started alone"
+    );
+    assert_eq!(
+        (here.timers.as_slice(), pause::left(&state)),
+        (
+            ["pain-hear.timer".to_owned()].as_slice(),
+            vec!["cadence.timer, cadence-day.timer stopped".to_owned()]
+        ),
+        "that one runs again and both of the others are left"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_stop_that_stopped_no_timer_has_its_resume_ask_no_start() {
     let state = scratch("start-none");
     let mut here = machine();
@@ -194,7 +225,12 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
         ),
         (
             "start-show-refused",
-            |here| here.refusing = Some("--user s"),
+            |here| {
+                // A show that answered would say this one is gone, and
+                // the rest would be asked started without it.
+                here.gone.push("cadence-day.timer");
+                here.refusing = Some("--user s");
+            },
             (UNSTARTED, &[EVERY], (1, 1)),
         ),
         (
