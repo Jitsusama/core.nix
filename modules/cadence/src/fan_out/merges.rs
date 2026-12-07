@@ -2,9 +2,10 @@
 //! this machine lays: tab-separated with a header row opening
 //! `change`, and beside it a stamp file as the copied records have
 //! (copies.rs). A row is a change's newest request: `change` (its
-//! number alone, since a row opening `#` is a note), `branch`, `asked` and `ended` (times, `ended` empty or `-` while it
-//! stands), `code` (why it ended, or `-`), `asked_head` and `head`
-//! (the head it was asked at and the change's head now) and `blockers`
+//! number alone, since a row opening `#` is a note), `branch`, `asked`
+//! and `ended` (times, `ended` empty or `-` while it stands), `code`
+//! (why it ended, or `-`), `asked_head` and `head` (the head it was
+//! asked at and the change's head now) and `blockers`
 //! (how many things still bar the merge, `-` where that went unread).
 //!
 //! Two ways a request costs its writer, counted over one account's
@@ -15,7 +16,10 @@
 //! only by looking. A request that waits on an approval is nobody's to
 //! press and is never said, nor is one its writer took out, nor one
 //! whose change has a new head since, which its writer is on, nor one
-//! that ended a day ago or more, which its writer has left.
+//! that ended a day ago or more, which its writer has left. A part
+//! the reader couldn't read, a dash, says nothing either way: a
+//! refusal with either head unread is left unsaid, and a standing
+//! request whose blockers went unread once stays said as it was.
 //!
 //! The table names no session. A request is told to the hub the heads'
 //! table names for its change, where that is a session under the
@@ -72,16 +76,27 @@ pub fn numbered(change: &str) -> String {
     change.chars().filter(char::is_ascii_digit).collect()
 }
 
-/// What a row costs its writer at `now`, or nothing where it costs
-/// nothing a line would cure.
-fn wait(row: &Row, now: i64) -> Option<Wait> {
+/// The key a row's request is kept by, with its change's number and
+/// when it was asked, or nothing where it names no change or no time.
+fn keyed(row: &Row) -> Option<(String, String, i64)> {
     let change = numbered(cell(row, "change"));
     let asked = cell(row, "asked");
     let asked_at = stamped(asked)?;
-    if change.is_empty() {
-        return None;
-    }
-    let key = format!("{change}:{asked}");
+    (!change.is_empty()).then(|| (format!("{change}:{asked}"), change, asked_at))
+}
+
+/// The key of a request that still stands and whose blockers went
+/// unread this time, so what was said of it is neither said again nor
+/// let go.
+fn unjudged(row: &Row) -> Option<String> {
+    let stands = matches!(cell(row, "ended"), "" | "-") && cell(row, "blockers") == "-";
+    keyed(row).filter(|_| stands).map(|(key, ..)| key)
+}
+
+/// What a row costs its writer at `now`, or nothing where it costs
+/// nothing a line would cure.
+fn wait(row: &Row, now: i64) -> Option<Wait> {
+    let (key, change, asked_at) = keyed(row)?;
     let branch = cell(row, "branch");
     let (named, stands) = match cell(row, "ended") {
         "" | "-" => {
@@ -97,8 +112,8 @@ fn wait(row: &Row, now: i64) -> Option<Wait> {
             let head = cell(row, "head");
             let code = cell(row, "code");
             let waited_on = (LEFT..LONG_LEFT).contains(&age);
-            if !waited_on || code == TAKEN_OUT || head.is_empty() || head != cell(row, "asked_head")
-            {
+            let unread = matches!(head, "" | "-");
+            if !waited_on || code == TAKEN_OUT || unread || head != cell(row, "asked_head") {
                 return None;
             }
             let why = match code {
@@ -130,9 +145,10 @@ pub fn lines(
     state: &mut State,
 ) -> Vec<Line> {
     let waits: Vec<Wait> = rows.iter().filter_map(|row| wait(row, look.now)).collect();
+    let held: Vec<String> = rows.iter().filter_map(unjudged).collect();
     state
         .merges
-        .retain(|kept, _| waits.iter().any(|wait| wait.key == *kept));
+        .retain(|kept, _| held.contains(kept) || waits.iter().any(|wait| wait.key == *kept));
     let keeper = look.who.keepers.get("merges").map(String::as_str);
     let mut by_hub: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut hubless: Vec<&str> = Vec::new();

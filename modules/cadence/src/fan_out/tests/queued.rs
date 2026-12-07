@@ -82,6 +82,16 @@ fn a_request_standing_forty_minutes_with_nothing_to_approve_is_said_once_to_its_
     }
     let again = lines(&scene.look(NOW + 600), &asked, &hubs, &mut state);
     assert_eq!(again, Vec::new(), "a request already said was said again");
+    // A read that leaves its bars unread says nothing either way: the
+    // request stays said, and isn't said again once they read anew.
+    let unread = rows(&[standing("201", 2500, "-")]);
+    let blind = lines(&scene.look(NOW + 660), &unread, &hubs, &mut state);
+    let seen = lines(&scene.look(NOW + 720), &asked, &hubs, &mut state);
+    assert_eq!(
+        (blind, seen),
+        (Vec::new(), Vec::new()),
+        "a request said before was said again once its bars read anew"
+    );
     // Asked again ten minutes on: another request, due once it too has
     // stood forty minutes.
     let anew = rows(&[standing("201", -600, "0")]);
@@ -113,6 +123,8 @@ fn a_request_refused_and_left_thirty_minutes_goes_to_its_hub_or_the_keeper_of_me
         ended("215", 2000, "-", "aaa"),
         ended("216", 2000, "ci_failure", "aaa"),
         ended("217", 90_000, "ci_failure", "aaa"),
+        // Neither head read: nothing says its writer left it.
+        ended("218", 2000, "ci_failure", "-").replace("\taaa\t-\t-", "\t-\t-\t-"),
     ]);
     let mut state = State::default();
     let due = lines(&scene.look(NOW), &asked, &hubs, &mut state);
@@ -152,11 +164,11 @@ fn a_request_refused_and_left_thirty_minutes_goes_to_its_hub_or_the_keeper_of_me
         "{}",
         due[0].text
     );
-    for theirs in ["#212", "#213", "#214", "#217"] {
+    for theirs in ["#212", "#213", "#214", "#217", "#218"] {
         assert!(
             !due[0].text.contains(theirs),
-            "one with a new head, taken out by its writer, or ended ten minutes or a day ago \
-             was said: {}",
+            "one with a new head or its heads unread, taken out by its writer, or ended ten \
+             minutes or a day ago was said: {}",
             due[0].text
         );
     }

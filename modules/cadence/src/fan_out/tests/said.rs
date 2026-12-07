@@ -218,18 +218,33 @@ fn what_went_unsent_is_not_kept_as_said_and_a_state_unread_is_set_aside() {
     );
     let folder = tempfile::tempdir().expect("a folder");
     let kept_at = folder.path().join(KEPT);
+    // Whether a read of what was kept, for a run or for `--show`, gave
+    // nothing said, or the state kept.
+    let nothing = |show: bool| kept(&kept_at, show).is_ok_and(|state| !state.many_asks);
     assert!(
-        !kept(&kept_at).many_asks && fs::read_dir(folder.path()).expect("it").next().is_none(),
+        nothing(false) && fs::read_dir(folder.path()).expect("it").next().is_none(),
         "no state yet wasn't read as nothing said, or laid a file"
     );
     fs::write(&kept_at, "{\"many_asks\": tr").expect("a torn state");
     let aside = folder.path().join("fan-out-signal.json.unread");
     assert!(
-        !kept(&kept_at).many_asks && aside.exists() && !kept_at.exists(),
-        "a state that couldn't be read wasn't set aside for a start anew"
+        nothing(true) && kept_at.exists() && !aside.exists(),
+        "a look that keeps nothing moved a state it couldn't read"
     );
     assert!(
-        keep(&kept_at, &moved).is_ok() && kept(&kept_at).many_asks,
+        nothing(false) && aside.exists() && !kept_at.exists(),
+        "a state that couldn't be read wasn't set aside for a start anew"
+    );
+    // A state that is there and can't be read at all, as a folder in
+    // its place can't, is left as it is and the run fails.
+    fs::create_dir(&kept_at).expect("a folder in its place");
+    assert!(
+        kept(&kept_at, false).is_err() && kept_at.exists(),
+        "a state the disk wouldn't give was set aside as a torn one"
+    );
+    fs::remove_dir(&kept_at).expect("the folder goes");
+    assert!(
+        keep(&kept_at, &moved).is_ok() && !nothing(false),
         "what was kept wasn't read back"
     );
 }

@@ -1,0 +1,209 @@
+From: Joel Gerber <Jitsusama@users.noreply.github.com>
+Subject: [PATCH] Compile each QML file after what it imports is made
+
+qmlcachegen reads, for every module a QML file imports, the module's
+type file (its .qmltypes) and its QML files as copied beside its
+qmldir. With either not made yet it reports nothing and exits 0,
+having compiled fewer of the file's functions ahead of time. The
+build ordered a module's compile steps only after the modules its
+target links, so a file importing any other module saw that module's
+files in one build and not in the next: FileDialog.qml kept three
+fewer of its functions compiled without Qt.labs.folderlistmodel's
+type file, and two builds of the same source gave libraries that
+differed (NixOS/nixpkgs issue 463706).
+
+Each module whose files import a module it doesn't link now waits
+for that module's type registration and for its copied QML files,
+and for those of each module that one's qmldir or its own QML files
+import, since the compiler reads such a file, with what it imports,
+once a type of it is used. A wait is left out where the imported
+module itself waits for the importing one, as a style does for its
+implementation: there the compile never sees the type file, in any
+build. A wait naming a target the build doesn't have stops the
+configure, since the race it closed would be open again.
+
+---
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -68,3 +68,181 @@
+     return()
+ endif()
+ qt_build_repo()
++
++# Each ahead-of-time compile of a QML file reads the type file and the
++# copied QML files of every module the file imports, and with one of
++# them not made yet it compiles fewer of the file's functions and says
++# nothing. A module waited only for the modules it links, so what a
++# file imported from any other was there in one build and not in the
++# next, and the libraries built differed. Each wait named here is one
++# the build lacked: a module's files are compiled once the type files
++# are written and the QML files copied of each module they import, by
++# name or through a module's qmldir or its QML files. A wait naming a
++# target that isn't one stops the configure rather than being passed
++# by, since the race it closed would be open again.
++function(qt_internal_qml_compiles_after target)
++    foreach(made IN LISTS ARGN)
++        if(NOT TARGET ${target} OR NOT TARGET ${made})
++            message(FATAL_ERROR
++                "${target} can't wait for ${made}: one of them is no target")
++        endif()
++        add_dependencies(${target} ${made})
++    endforeach()
++endfunction()
++
++qt_internal_qml_compiles_after(LabsStyleKit
++    LabsStyleKitImpl_copy_qml
++    QuickControls2BasicStyleImpl_copy_qml
++    QuickControls2BasicStyleImpl_qmltyperegistration
++    QuickControls2Basic_copy_qml
++    QuickControls2Basic_qmltyperegistration
++    QuickEffects_copy_qml
++    QuickEffects_qmltyperegistration
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++)
++qt_internal_qml_compiles_after(LabsStyleKitImpl
++    QuickControls2BasicStyleImpl_copy_qml
++    QuickControls2BasicStyleImpl_qmltyperegistration
++    QuickControls2Basic_copy_qml
++    QuickControls2Basic_qmltyperegistration
++    QuickEffects_copy_qml
++    QuickEffects_qmltyperegistration
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2Basic
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2BasicStyleImpl
++    QuickControls2Basic_copy_qml
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2FluentWinUI3
++    QuickEffects_copy_qml
++    QuickEffects_qmltyperegistration
++    QuickLayouts_copy_qml
++    QuickLayouts_qmltyperegistration
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2FluentWinUI3StyleImpl
++    QuickControls2BasicStyleImpl_copy_qml
++    QuickControls2BasicStyleImpl_qmltyperegistration
++    QuickControls2Basic_copy_qml
++    QuickControls2Basic_qmltyperegistration
++    QuickControls2FluentWinUI3_copy_qml
++    QuickControls2FusionStyleImpl_copy_qml
++    QuickControls2FusionStyleImpl_qmltyperegistration
++    QuickControls2Fusion_copy_qml
++    QuickControls2Fusion_qmltyperegistration
++    QuickControls2Impl_copy_qml
++    QuickControls2Impl_qmltyperegistration
++    QuickControls2_copy_qml
++    QuickControls2_qmltyperegistration
++    QuickEffects_copy_qml
++    QuickEffects_qmltyperegistration
++    QuickLayouts_copy_qml
++    QuickLayouts_qmltyperegistration
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2Fusion
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2FusionStyleImpl
++    QuickControls2BasicStyleImpl_copy_qml
++    QuickControls2BasicStyleImpl_qmltyperegistration
++    QuickControls2Basic_copy_qml
++    QuickControls2Basic_qmltyperegistration
++    QuickControls2Fusion_copy_qml
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2Imagine
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2ImagineStyleImpl
++    QuickControls2BasicStyleImpl_copy_qml
++    QuickControls2BasicStyleImpl_qmltyperegistration
++    QuickControls2Basic_copy_qml
++    QuickControls2Basic_qmltyperegistration
++    QuickControls2Imagine_copy_qml
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2Material
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2MaterialStyleImpl
++    QuickControls2BasicStyleImpl_copy_qml
++    QuickControls2BasicStyleImpl_qmltyperegistration
++    QuickControls2Basic_copy_qml
++    QuickControls2Basic_qmltyperegistration
++    QuickControls2Material_copy_qml
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2Universal
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickControls2UniversalStyleImpl
++    QuickControls2BasicStyleImpl_copy_qml
++    QuickControls2BasicStyleImpl_qmltyperegistration
++    QuickControls2Basic_copy_qml
++    QuickControls2Basic_qmltyperegistration
++    QuickControls2Universal_copy_qml
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickDialogs2QuickImpl
++    LabsFolderListModel_copy_qml
++    LabsFolderListModel_qmltyperegistration
++    QuickDialogs2_copy_qml
++    QuickShapes_copy_qml
++    QuickShapes_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(QuickTest
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)
++qt_internal_qml_compiles_after(qml_tool
++    QmlMeta_copy_qml
++    QmlMeta_qmltyperegistration
++    QmlModels_copy_qml
++    QmlModels_qmltyperegistration
++    QmlWorkerScript_copy_qml
++    QmlWorkerScript_qmltyperegistration
++    Quick_copy_qml
++    Quick_qmltyperegistration
++    quickwindow_copy_qml
++    quickwindow_qmltyperegistration
++)

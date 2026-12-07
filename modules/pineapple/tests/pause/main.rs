@@ -15,6 +15,7 @@
 mod again;
 mod carry;
 mod held;
+mod locked;
 mod look;
 mod reach;
 mod realms;

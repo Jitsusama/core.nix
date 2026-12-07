@@ -5,7 +5,7 @@ use std::fs;
 
 use super::*;
 use crate::fan_out::copies::{self, table};
-use crate::fan_out::runs::{lines, record};
+use crate::fan_out::runs::{lines, record, untimed};
 
 const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\tasked\tstate\t\
                       room\tsince\ttold\thop\tdone\twhy";
@@ -152,6 +152,36 @@ fn a_run_refused_is_said_once_with_its_why_though_its_wait_was_said_before() {
     );
     let again = lines(&scene.look(NOW + 1200), &refused, &mut state);
     assert_eq!(again, Vec::new(), "a refusal already said was said again");
+}
+
+#[test]
+fn a_refusal_a_day_old_is_left_and_a_row_whose_time_doesnt_read_is_counted_not_said() {
+    let scene = Scene::new();
+    let taken = jiff::Timestamp::from_second(NOW - 700)
+        .expect("a time")
+        .to_string();
+    let road = asked(&[
+        ask("old", "WORK01", "refused", 90_000, "no such bundle"),
+        // A time written as a count of seconds reads as one.
+        ask("secs", "WORK02", "waiting", 700, "-").replace(&taken, &(NOW - 700).to_string()),
+        ask("odd", "WORK01", "refused", 700, "-").replace(&taken, "yesterday"),
+        ask("going", "WORK01", "running", 700, "-").replace(&taken, "yesterday"),
+    ]);
+    let mut state = State::default();
+    let due = lines(&scene.look(NOW), &road, &mut state);
+    assert_eq!(told(&due), ["HUBAAA"], "{due:?}");
+    assert!(
+        due[0]
+            .text
+            .contains("now, 1: ask-000001-secs, asked by WORK02"),
+        "a refusal a day old, or a row with no time that reads, was said: {}",
+        due[0].text
+    );
+    assert_eq!(
+        untimed(&road),
+        1,
+        "the rows that cost someone and give no time weren't counted as they are"
+    );
 }
 
 #[test]

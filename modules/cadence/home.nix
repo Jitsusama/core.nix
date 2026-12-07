@@ -675,6 +675,12 @@ in
             && !blank cfg.fanOut.roomsOwner;
           message = "jitsusama.cadence.fanOut: `lead` is set with no `roomsOwner`, or one of the two is empty words, and the signal is refused without both addresses: name a session's address in each, or leave `lead` null.";
         }
+        # A keeper set as empty words: its lines would be written to no
+        # one and kept as said.
+        {
+          assertion = !lib.any blank (lib.attrValues cfg.fanOut.keepers);
+          message = "jitsusama.cadence.fanOut.keepers: a record's keeper is set as empty words, and a line to it would reach no one: name a session's address, or leave that record out.";
+        }
         # An address set as empty words reads as set and names nobody: a
         # line to it is written without error and read by no one, so
         # every line for the orchestrator, or the watcher, went nowhere

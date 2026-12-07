@@ -193,6 +193,14 @@ let
   # about 230 of 347 of the launcher's first frames since a boot came
   # with four or five other windows' within 0.2 ms
   # (qtdeclarative-animations-wake-only-their-windows.patch).
+  # Its build compiles each of its QML files ahead of time only once what
+  # the file imports is made, since a module waited only for the modules
+  # it links and a file compiled before another's types were written kept
+  # fewer of its functions compiled, with no word said: the build the
+  # cache held and two rebuilds each gave different libraries
+  # (qtdeclarative-qml-compiled-after-what-it-imports.patch, held by
+  # qt-compiles-qml-after-what-it-imports, which names any wait a newer Qt
+  # lacks in the words the patch takes).
   # Its Wayland client focuses the window a sync asks for even while an
   # earlier change is still queued, since a leave and an enter close
   # together left the launcher holding the keys yet never active
@@ -230,6 +238,7 @@ let
             ./qtdeclarative-room-after-every-sweep.patch
             ./qtdeclarative-chunks-fullest-filled-first.patch
             ./qtdeclarative-animations-wake-only-their-windows.patch
+            ./qtdeclarative-qml-compiled-after-what-it-imports.patch
           ];
         });
       }
@@ -287,9 +296,10 @@ in
             "${heap}/${prev.qt6.qtbase.qtQmlPrefix}"
           ];
           # So the checks read the heap module the shell loads, its test run
-          # on the shell's own Qt, whose heap's pages it gives back.
+          # on the shell's own Qt, whose heap's pages it gives back, and that
+          # Qt itself, whose build one of them reads.
           passthru = (old.passthru or { }) // {
-            inherit heap;
+            inherit heap qt6;
           };
         });
       wf-recorder = prev.wf-recorder.overrideAttrs (old: {
