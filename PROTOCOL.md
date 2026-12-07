@@ -12730,9 +12730,11 @@ token away: one link holds a machine's name at a time, so the link
 carries it alone, and that take-back, carrying none, asked the
 machine to drop each token a link before it had fed. It is said
 again at the first look once its pace of ten minutes is out, or as
-a link to the machine comes up anew, and the cut brings it no
-sooner, where the cut of a machine a link feeds is said at the
-next look. The worker's log says of each
+a link that hands to the machine comes up anew, and the cut brings
+it no sooner, where the cut of a machine a link feeds is said at
+the next look. A link that takes the machine's name and hands it
+nothing says none, so under it such a token stands until its own
+time runs out. The worker's log says of each
 token so taken away that a take-back fed this machine nothing. A
 node takes its hands and its
 looks on one thread, and a hand's turn waits on nothing, so no

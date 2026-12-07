@@ -95,8 +95,8 @@ impl Looked {
     /// time (`link::takeover`), so any take-back this one said before
     /// the cut, carrying none, asked the machine to drop each token a
     /// link before it had fed; one the machine didn't heed is said
-    /// again as the pace runs out or as a link to it comes up anew,
-    /// the cut bringing it no sooner.
+    /// again as the pace runs out or as a link that hands to it comes
+    /// up anew, the cut bringing it no sooner.
     #[must_use]
     pub const fn over_a_link(mut self, feeding: bool) -> Self {
         self.fed = self.fed && feeding;
