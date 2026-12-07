@@ -228,8 +228,11 @@ reader.
   for its maker's pinned key alone, the words its node says join the
   hold over its own link, telling any other key only that it isn't
   the maker's with no session read, and keeping each refusal whole;
-  and `attach --through ROOM CELL` dialling the room by the way its
-  node says and asking it for that hold
+  the room asked as a plain command in a word of its own, running
+  those words on a terminal it holds raw and leaves as found, for
+  what answers in a folder its login's alone; and `attach --through
+  ROOM CELL` reaching the room by the way its node says, SSH or a
+  provider's program, and asking it for that hold
 - `tray.rs`: `mycelium receptors found` handing a node its input's
   lines, as many at once as a node takes, printing what became of
   them and ending 1 where any was refused, and `mycelium sensed`

@@ -11492,6 +11492,49 @@ mod tests {
             );
         }
 
+        // Round council-20261207T055706156-000066 (F5, F10, F14, F17):
+        // the word a room is asked in goes with a machine and a hold
+        // and nothing else, which nothing held: with the conflicts
+        // gone, words after `--` were dropped unsaid.
+        #[test]
+        fn the_word_a_room_is_asked_in_goes_with_a_machine_and_a_hold_alone() {
+            let parsed = |said: &str| {
+                let line = ["mycelium", "--realm", "work"];
+                Command::try_parse_from(line.into_iter().chain(said.split(' ')))
+                    .map_err(|error| error.kind())
+                    .map(|parsed| parsed.action.expect("a command"))
+            };
+            let Ok(Action::Attach(asked)) = parsed("attach --on tern 7bf12940 --through-here")
+            else {
+                panic!("attach --on MACHINE ID --through-here is an attach");
+            };
+            assert_eq!(
+                (asked.through_here, asked.on.as_deref(), asked.id.join(" ")),
+                (true, Some("tern"), "7bf12940".to_owned()),
+                "read as the word, its machine and its hold"
+            );
+            assert!(
+                tree(&Action::Attach(asked)).is_none(),
+                "which no hold or cell here is joined for"
+            );
+            for both in [
+                "attach --on tern 7bf12940 --through-here -- ssh tern",
+                "attach --on tern 7bf12940 --through-here --host work-attended",
+                "attach --on tern 7bf12940 --through-here --first-wait 5",
+            ] {
+                assert_eq!(
+                    parsed(both).err(),
+                    Some(clap::error::ErrorKind::ArgumentConflict),
+                    "{both}"
+                );
+            }
+            assert_eq!(
+                parsed("attach --through-here 7bf12940").err(),
+                Some(clap::error::ErrorKind::MissingRequiredArgument),
+                "and never without a machine"
+            );
+        }
+
         // Round council-20261207T055706156-000066 (F2, F16): the word
         // a room is asked in is no person's, and typed at a shell it
         // took that shell's terminal, so no help lists it.

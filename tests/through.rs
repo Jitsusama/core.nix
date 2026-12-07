@@ -458,6 +458,107 @@ fn a_room_asked_plainly_from_a_terminal_holds_it_raw_while_the_join_runs_and_lea
     );
 }
 
+// Round council-20261207T055706156-000066 (F6, F9, F17): no maker is
+// looked for on the plain path because no key can say its word, and
+// nothing held that: a pinned key saying it, the maker's own among
+// them, is refused as no ask a key makes, with no session read.
+#[test]
+fn a_pinned_key_that_says_the_plain_commands_word_is_refused_and_nothing_is_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, asked) = stood(dir.path(), SKIFF);
+    fs::write(dir.path().join("state").join("made-by"), "kestrel\n").expect("laid");
+    let plain = format!("{TERNS} --through-here");
+
+    for from in ["kestrel", "osprey"] {
+        let (ran, said) = asking(dir.path(), &socket, from, &plain);
+        assert_eq!(
+            ran.status.code(),
+            Some(1),
+            "{from}'s key is refused: {said}"
+        );
+    }
+
+    assert_eq!(ssh_runs(dir.path()), [""; 0], "nothing is run");
+    let asked = asked.lock().expect("what it was asked");
+    assert!(
+        asked.iter().all(|line| line != r#""Sessions""#),
+        "and no session is read for either: {asked:?}"
+    );
+}
+
+// Round council-20261207T055706156-000066 (F5, F10, F23): the one
+// wrong use run was stopped by the command line's own reading, with
+// the code alone read; the refusal worded here, for a machine named
+// and no hold, was run by nothing.
+#[test]
+fn a_room_asked_plainly_with_no_hold_named_says_what_the_word_takes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, asked) = stood(dir.path(), SKIFF);
+
+    let (ran, said) = attach(dir.path(), &socket, &["--on", "tern", "--through-here"]);
+
+    assert_eq!(ran.status.code(), Some(64), "it is asked wrongly: {said}");
+    assert!(
+        said.contains("attach --through-here takes --on, a machine, and a hold's id"),
+        "and says what it takes: {said}"
+    );
+    let (ran, said) = attach(dir.path(), &socket, &["--through-here", "5e55aaaa"]);
+    assert_eq!(
+        ran.status.code(),
+        Some(64),
+        "as it is with no machine: {said}"
+    );
+    assert!(said.contains("--on"), "which it says it needs: {said}");
+    assert_eq!(
+        asked.lock().expect("what it was asked").len(),
+        0,
+        "the node is asked nothing"
+    );
+    assert_eq!(ssh_runs(dir.path()), [""; 0], "and nothing is run");
+}
+
+// Round council-20261207T055706156-000066 (F4, F11, F20): a provider's
+// program names no code for a way that dropped, so through a room it
+// reaches the join is tried again only where the program itself ends
+// as a dropped way does, 255, and any other code ends it.
+#[test]
+fn a_join_through_a_programs_room_is_tried_again_only_where_the_program_ends_as_a_drop() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let by_a_program = Node {
+        sessions: ON_KESTREL_BY_A_PROGRAM,
+        ..KESTREL
+    };
+    let (socket, _) = stood(dir.path(), by_a_program);
+    let (runs, drops) = (dir.path().join("link-runs"), dir.path().join("drops"));
+    let link = format!(
+        "printf '%s\\n' \"$*\" >> '{runs}'\n\
+         if [ -e '{drops}' ]; then rm '{drops}'; exit 255; fi\n\
+         exit 7\n",
+        runs = runs.display(),
+        drops = drops.display(),
+    );
+    program(dir.path(), "skiff-link", &link);
+    fs::write(&drops, "").expect("the way drops the once");
+
+    let (ran, said) = attach(dir.path(), &socket, &["--through", "skiff", "FAR001"]);
+
+    assert_eq!(
+        ran.status.code(),
+        Some(7),
+        "it ends as the second try did: {said}"
+    );
+    assert!(
+        said.contains("Reconnecting to tern."),
+        "the drop is said: {said}"
+    );
+    let asked = "run sandbox-1 -- mycelium --realm work attach --on tern 5e55aaaa --through-here";
+    assert_eq!(
+        fs::read_to_string(&runs).unwrap_or_default(),
+        format!("{asked}\n{asked}\n"),
+        "skiff is asked again after the drop, and no more once a try ends otherwise"
+    );
+}
+
 // Round council-20261207T055706156-000066 (F12, F22): what answers at
 // the socket chooses the words a plain ask runs, and a provider's
 // program may name the command no runtime folder, so it looks in the
