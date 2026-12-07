@@ -681,25 +681,34 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
     let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
     let lend = folder.join("lend");
     let unfed = Lender::new(file.clone(), declarers.clone(), lend.clone(), None);
-    assert!(!unfed.feeds_to("tern-1"), "nothing is fed without feeds");
+    assert!(
+        !unfed.looks_at("tern-1").is_fed(),
+        "nothing is fed without feeds"
+    );
     let fed = feeds::Feeds::new(feeding.feeds.file().to_owned(), declarers.clone());
     let lender = Lender::new(file, declarers, lend.clone(), None).feeding(Some(fed));
-    assert!(lender.feeds_to("tern-1"), "a machine it lends to is fed");
-    assert!(!lender.feeds_to("wren-1"), "one it doesn't lend to isn't");
     assert!(
-        lender.feeds_to("tern-2"),
+        lender.looks_at("tern-1").is_fed(),
+        "a machine it lends to is fed"
+    );
+    assert!(
+        !lender.looks_at("wren-1").is_fed(),
+        "one it doesn't lend to isn't"
+    );
+    assert!(
+        lender.looks_at("tern-2").is_fed(),
         "one a longer lend names whole is fed, that lend being its own"
     );
     assert!(
-        !lender.feeds_to("kestrel-1"),
+        !lender.looks_at("kestrel-1").is_fed(),
         "and one whose longest prefix two lends say is lent by none, so fed nothing"
     );
     assert!(
-        lender.feeds_to("osprey-1") && !lender.feeds_to("osprey-10"),
+        lender.looks_at("osprey-1").is_fed() && !lender.looks_at("osprey-10").is_fed(),
         "one a lend names whole is fed, and no other its name starts"
     );
     cut(&lend, &Cut::Machine("tern-1".to_owned())).expect("cut");
-    assert!(!lender.feeds_to("tern-1"), "nor one cut off");
+    assert!(!lender.looks_at("tern-1").is_fed(), "nor one cut off");
 }
 
 // A feed follows being named, whatever the entry lends: a forge's
@@ -722,9 +731,9 @@ fn a_machine_lent_no_requests_a_day_is_fed_all_the_same() {
     let fed = feeds::Feeds::new(feeding.feeds.file().to_owned(), declarers.clone());
     let lender = Lender::new(file, declarers, lend.clone(), None).feeding(Some(fed));
     assert!(
-        lender.feeds_to("skiff-1"),
+        lender.looks_at("skiff-1").is_fed(),
         "a machine its entry lends nothing a day is named, so fed"
     );
     cut(&lend, &Cut::Machine("skiff-1".to_owned())).expect("cut");
-    assert!(!lender.feeds_to("skiff-1"), "until it is cut off");
+    assert!(!lender.looks_at("skiff-1").is_fed(), "until it is cut off");
 }

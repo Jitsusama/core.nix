@@ -9984,6 +9984,10 @@ impl<S: Store> Shared<S> {
                 "{from} isn't the machine this one borrows from, so it hands nothing here"
             ));
         }
+        // A hand carried for a link the other machine dialled can come
+        // before any link of this node's starts, and a lender not told
+        // how its hander is seen ends nothing and says no lapse.
+        self.sees_its_lender();
         let fed = std::mem::take(&mut hands.feeds);
         let hand = if hands.is_taken_back() {
             crate::lend::lender::feeds::Hand::TakenBack
@@ -9991,37 +9995,13 @@ impl<S: Store> Shared<S> {
             crate::lend::lender::feeds::Hand::Feeds(&fed)
         };
         self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
-        // Each word is of what the lender says the hand changed, from
-        // its one look. A take-back is said apart from a lend handed,
-        // and once: the machine it borrows from says one again every
-        // ten minutes while it hands nothing. What isn't a lend
-        // replaces what was handed with nothing, so it fails closed,
-        // said once as it goes rather than each time after.
+        // The lender says what the hand changed in the log itself, in
+        // its turn, so two hands that come together are said in the
+        // order they were taken.
         match self.handed.heard(hands) {
-            Heard::Lend => said!(
-                "mycelium: {from} handed this machine a lend of its own, so its sessions' \
-                 calls go straight up"
-            ),
-            Heard::TakenBack => said!(
-                "mycelium: {from} took back the lend it handed this machine, so it holds \
-                 none and borrows each from {from}"
-            ),
-            Heard::NoneAnew => said!(
-                "mycelium: {from} hands this machine no lend of its own, so it borrows each \
-                 from {from}"
-            ),
-            Heard::LendAgain | Heard::NoneAgain => {}
-            Heard::NoLend { why, stood } => {
-                if stood {
-                    said!(
-                        "mycelium: what {from} handed this machine isn't a lend, so it \
-                         holds none and borrows each from {from}: {why}"
-                    );
-                }
-                return Err(why);
-            }
+            Heard::NoLend { why, .. } => Err(why),
+            _ => Ok(Response::Handed),
         }
-        Ok(Response::Handed)
     }
 
     /// What a link over `dial` carries starts with: this node's `node`
@@ -38675,6 +38655,73 @@ exec sleep 30 >/dev/null 2>&1
         take(hands());
         assert_eq!(said(handed), 2, "one handed after is said again");
         assert_eq!((said(none), said(back)), (1, 1), "and nothing else");
+    }
+
+    // No link of this node's has started, as where the hand is carried
+    // for a link the other machine dialled: the lender is told who
+    // hands it as the hand is taken, or it names nobody and ends
+    // nothing.
+    #[test]
+    fn what_isnt_a_lend_is_said_where_one_stood_and_not_where_none_did() {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let hands = |key: &str| crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key(key.to_owned()),
+            feeds: Vec::new(),
+        };
+        let said = |words: &str| {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains(words))
+                .count()
+        };
+        let no_lend = "mycelium: what osprey handed this machine isn't a lend, so it holds none \
+                       and borrows each from osprey: ";
+        let none = "osprey hands this machine no lend of its own, so it borrows each from osprey";
+        assert!(shared.take_hands("osprey", hands("")).is_err());
+        assert_eq!(said(no_lend), 0, "where none stood it changed nothing");
+        assert_eq!(
+            shared.take_hands("osprey", crate::lend::Hands::taken_back()),
+            Ok(Response::Handed)
+        );
+        assert_eq!(
+            said(none),
+            1,
+            "so the log hasn't said it holds none, and a take-back says so"
+        );
+        assert_eq!(
+            shared.take_hands("osprey", hands("Bearer handed-key")),
+            Ok(Response::Handed)
+        );
+        assert!(shared.take_hands("osprey", hands("")).is_err());
+        assert_eq!(said(no_lend), 1, "where a lend stood, the log says it went");
+        assert!(shared.take_hands("osprey", hands("")).is_err());
+        assert_eq!(said(no_lend), 1, "once, not each time after");
+        assert_eq!(
+            shared.take_hands("osprey", crate::lend::Hands::taken_back()),
+            Ok(Response::Handed)
+        );
+        assert_eq!(said(none), 1, "and a take-back after adds no line");
     }
 
     // Round 2's F24: any client of a room's socket could name the machine

@@ -1,0 +1,189 @@
+//! One look at what a lender hands one machine: its cuts and its lend
+//! file read once, and all a link's handing asks of them answered from
+//! that reading. So whether the machine is handed a budget, why where
+//! it isn't, whether it is fed, and the lend and key command its hand
+//! is made of never disagree, as they could when each was read apart.
+
+use serde_json::json;
+
+use super::named::{Named, Vm};
+use super::{
+    Hands, Key, LENDS_NOTHING_TO, Lender, Source, Unhanded, Written, key, raw, spend_watch_allows,
+    unparsed,
+};
+
+/// What a lender's cuts and file say of handing one machine a budget
+/// ([`Looked::hand`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hand {
+    /// It is handed one.
+    Budget,
+    /// It is handed none, and why where the cuts or the file say: none
+    /// where this machine reads no lend file, so hands none anything.
+    Nothing(Option<String>),
+}
+
+/// What a look finds to hand one machine.
+enum ToHand {
+    /// The key command and the lend it is handed.
+    Budget(Vec<String>, serde_json::Value),
+    /// Nothing, as [`Hand::Nothing`] says.
+    Nothing(Option<String>),
+}
+
+/// What one look at a lender's cuts and lend file found for one machine
+/// ([`Lender::looks_at`]).
+pub struct Looked {
+    /// What it is handed, or why that can't be told.
+    found: Result<ToHand, Unhanded>,
+    /// Whether it is fed beside its hand.
+    fed: bool,
+}
+
+impl Looked {
+    /// A look that found `found`, of a machine fed nothing.
+    const fn unfed(found: Result<ToHand, Unhanded>) -> Self {
+        Self { found, fed: false }
+    }
+
+    /// Whether the machine is handed a budget, and where it is handed
+    /// none, why: it is cut off, the file names no lend for it, or the
+    /// lend it names hands it nothing.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be read or names the machine by more than
+    /// one lend, so it says nothing of the machine, or the budget it
+    /// hands is missing, names no key, or isn't let be spent here,
+    /// each said apart ([`Unhanded`]).
+    pub fn hand(&self) -> Result<Hand, Unhanded> {
+        match &self.found {
+            Ok(ToHand::Budget(..)) => Ok(Hand::Budget),
+            Ok(ToHand::Nothing(why)) => Ok(Hand::Nothing(why.clone())),
+            Err(why) => Err(why.clone()),
+        }
+    }
+
+    /// Whether the machine is fed what the lender feeds, beside its
+    /// hand: only where the lender feeds, its lend file read and one
+    /// lend in it was the machine's, and it wasn't cut off, so a cut
+    /// stops its tokens as it stops its model calls, and a machine the
+    /// file doesn't lend to is fed nothing.
+    #[must_use]
+    pub const fn is_fed(&self) -> bool {
+        self.fed
+    }
+
+    /// What the lender hands the machine to lend itself from, as this
+    /// look found it: a lend naming the machine alone, with its budget's
+    /// paths, prices and upstream as the file said them, the day's most
+    /// it may make and spend, and the key that budget's command prints
+    /// here now. None where the look found it handed nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::hand`], or when the key can't be had.
+    pub async fn handing(self) -> Result<Option<Hands>, String> {
+        let ToHand::Budget(command, lend) = self.found.map_err(Unhanded::into_why)? else {
+            return Ok(None);
+        };
+        let key = key(&command).await.map_err(|refusal| refusal.why)?;
+        Ok(Some(Hands {
+            lend,
+            key: Key(key),
+            feeds: Vec::new(),
+        }))
+    }
+}
+
+impl Lender {
+    /// Looks once at what this machine hands `machine`, a machine it
+    /// lends to: its cuts, then its lend file, each read once, cheap
+    /// enough to ask each minute since no key is had. A machine cut off
+    /// here is handed nothing whatever the lend file says or fails to,
+    /// so a cut holds even while the file can't be read. A lender that
+    /// reads no lend file hands no machine anything.
+    #[must_use]
+    pub fn looks_at(&self, machine: &str) -> Looked {
+        let Source::File(file, declarers) = &self.source else {
+            return Looked::unfed(Ok(ToHand::Nothing(None)));
+        };
+        if let Some(why) = self.cut_off_why(machine) {
+            return Looked::unfed(Ok(ToHand::Nothing(Some(why))));
+        }
+        let read = raw(file, declarers).and_then(|raw| {
+            serde_json::from_value::<Written>(raw.clone())
+                .map(|written| (raw, written))
+                .map_err(|error| unparsed(&error))
+        });
+        let (raw, written) = match read {
+            Ok(read) => read,
+            Err(why) => return Looked::unfed(Err(Unhanded::Unread(why))),
+        };
+        // A lend that reads and names no lend for the machine hands it
+        // nothing; one that names it by more than one can't say which,
+        // so it says why.
+        match written.names(machine) {
+            Named::ByNone => Looked::unfed(Ok(ToHand::Nothing(Some(format!(
+                "{LENDS_NOTHING_TO}{machine}"
+            ))))),
+            Named::BySeveral(doubled) => Looked::unfed(Err(Unhanded::Unread(doubled.why(machine)))),
+            Named::By(vm) => Looked {
+                found: self.hands_of(machine, vm, &written, &raw),
+                fed: self.feeds.is_some(),
+            },
+        }
+    }
+
+    /// The key command and the lend `vm`, the one lend of `written`
+    /// that is `machine`'s, hands it, before the key is had; nothing
+    /// where it names no budget to hand.
+    fn hands_of(
+        &self,
+        machine: &str,
+        vm: &Vm,
+        written: &Written,
+        raw: &serde_json::Value,
+    ) -> Result<ToHand, Unhanded> {
+        let Some(name) = &vm.hands else {
+            return Ok(ToHand::Nothing(Some(format!(
+                "its lend here names no budget to hand it, so {machine} borrows each here"
+            ))));
+        };
+        let handed = written.budgets.get(name).ok_or_else(|| {
+            Unhanded::Refused(format!("the budget {name} isn't in this machine's lend"))
+        })?;
+        // The machine handed the budget has no spend-watch of its own, so
+        // it is handed only while this one's would let it be spent here.
+        if let Some(watched) = &handed.spend_watch {
+            spend_watch_allows(self.runtime.as_deref(), watched).map_err(|refusal| {
+                Unhanded::Refused(format!(
+                    "spend-watch won't let {name} be spent: {}",
+                    refusal.why
+                ))
+            })?;
+        }
+        let command = handed
+            .key
+            .clone()
+            .ok_or_else(|| Unhanded::Refused(format!("the budget {name} names no key to hand")))?;
+        let mut budget = raw["budgets"][name].clone();
+        if let Some(budget) = budget.as_object_mut() {
+            budget.remove("key");
+            // Spend-watch is this machine's own, and the machine handed the
+            // budget has none; the day's cap and count hold it there, and
+            // this machine takes it back while its spend-watch refuses.
+            budget.remove("spend_watch");
+        }
+        let lend = json!({
+            "vms": [{
+                "prefix": machine,
+                "budget": name,
+                "requests_a_day": vm.requests_a_day,
+                "usd_a_day": vm.usd_a_day,
+            }],
+            "budgets": {name.as_str(): budget},
+        });
+        Ok(ToHand::Budget(command, lend))
+    }
+}

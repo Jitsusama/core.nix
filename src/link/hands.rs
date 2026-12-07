@@ -77,7 +77,12 @@ impl Handing {
     /// Why is said in the log each time it changes, never once a turn
     /// nor again at each link-up, since the lender notes what was said
     /// of the machine last ([`Lender::notes_anew`]),
-    /// where a cut or the file hands it nothing as where one refuses.
+    /// where a cut or the file hands it nothing as where one refuses;
+    /// this handing keeps what it said last too, so a machine past the
+    /// most the lender notes is said once a link-up, never once a look.
+    /// Each look reads the cuts and the file once
+    /// ([`Lender::looks_at`]), and its hand, its reason and whether it
+    /// is fed all come of that reading.
     /// A lender that reads no lend file hands no machine anything, and
     /// says nothing of it.
     pub(super) fn start_paced(
@@ -93,14 +98,18 @@ impl Handing {
             // budget or took one back, so a link that comes up with
             // nothing to hand takes back what an older link handed.
             let mut said_last: Option<Said> = None;
+            // Why this handing last said the machine is handed nothing.
+            let mut noted = Noted::of(lender.clone(), &machine);
             loop {
                 looking.tick().await;
                 let handing_now = |said: &Said| said.handed && said.at.elapsed() < every;
-                let said = match lender.hand_for(&machine) {
+                let looked = lender.looks_at(&machine);
+                let fed = looked.is_fed();
+                let said = match looked.hand() {
                     Ok(Hand::Budget) if said_last.as_ref().is_some_and(handing_now) => None,
-                    Ok(Hand::Budget) => match lender.handing(&machine).await {
+                    Ok(Hand::Budget) => match looked.handing().await {
                         Ok(Some(hands)) => {
-                            lender.notes_none(&machine);
+                            noted.none();
                             said_last = Some(Said::now(true));
                             Some(hands)
                         }
@@ -108,25 +117,25 @@ impl Handing {
                         // A key not had leaves what was handed standing,
                         // and is asked again at the next look.
                         Err(why) => {
-                            note(&lender, &machine, &why);
+                            noted.note(&why);
                             None
                         }
                     },
+                    // A lender that reads no lend file says no reason.
                     Ok(Hand::Nothing(why)) => {
-                        match why {
-                            Some(why) => note(&lender, &machine, &why),
-                            None => lender.notes_none(&machine),
+                        if let Some(why) = why {
+                            noted.note(&why);
                         }
                         taken_back(&mut said_last, every)
                     }
-                    Err(why) => unhanded(&lender, &machine, why, &mut said_last, every),
+                    Err(why) => unhanded(&mut noted, why, &mut said_last, every),
                 };
                 if let Some(mut said) = said {
                     // A mint runs only when a token is due, within its
                     // command's 30 s, and the hand waits for it. A cut
                     // machine's take-back is fed nothing.
                     if feeding
-                        && lender.feeds_to(&machine)
+                        && fed
                         && let Some(feeds) = lender.feeds()
                     {
                         said.feeds = feeds.fed(jiff::Timestamp::now().as_second()).await;
@@ -169,35 +178,69 @@ fn taken_back(said_last: &mut Option<Said>, every: Duration) -> Option<Hands> {
     })
 }
 
-/// What a look says where the lender hands `machine` nothing it can tell,
-/// as `why` says, given what was `said` last: a lend file that can't be
-/// read says nothing of this machine, so what was handed stands until it
-/// lapses, and a bad edit on the maker never stops every room's model
-/// calls at once; one that reads and refuses takes it back.
+/// What a look says where the lender hands the machine `noted` is of
+/// nothing it can tell, as `why` says, given what was `said` last: a
+/// lend file that can't be read says nothing of this machine, so what
+/// was handed stands until it lapses, and a bad edit on the maker never
+/// stops every room's model calls at once; one that reads and refuses
+/// takes it back.
 fn unhanded(
-    lender: &Lender,
-    machine: &str,
+    noted: &mut Noted,
     why: Unhanded,
     said_last: &mut Option<Said>,
     every: Duration,
 ) -> Option<Hands> {
     match why {
         Unhanded::Unread(why) => {
-            note(lender, machine, &why);
+            noted.note(&why);
             None
         }
         Unhanded::Refused(why) => {
-            note(lender, machine, &why);
+            noted.note(&why);
             taken_back(said_last, every)
         }
     }
 }
 
-/// Says in the log why `machine` is handed nothing, where it differs from
-/// what `lender` last said of it.
-fn note(lender: &Lender, machine: &str, why: &str) {
-    if lender.notes_anew(machine, why) {
-        said!("mycelium: {machine} is handed no lend: {why}");
+/// Why one link's handing last said its machine is handed nothing.
+struct Noted {
+    lender: Arc<Lender>,
+    machine: String,
+    /// The reason it said last, none once a budget is handed.
+    why: Option<String>,
+}
+
+impl Noted {
+    /// What a handing of `lender`'s to `machine` notes, nothing said
+    /// yet.
+    fn of(lender: Arc<Lender>, machine: &str) -> Self {
+        Self {
+            lender,
+            machine: machine.to_owned(),
+            why: None,
+        }
+    }
+
+    /// Says in the log why the machine is handed nothing, where it
+    /// differs from what this handing said last and from what the
+    /// lender last said of it. The lender notes only so many machines
+    /// ([`crate::lend::lender::NOTED_MOST`]), so past them what this
+    /// handing said last is all that keeps a reason from every look.
+    fn note(&mut self, why: &str) {
+        if self.why.as_deref() == Some(why) {
+            return;
+        }
+        self.why = Some(why.to_owned());
+        if self.lender.notes_anew(&self.machine, why) {
+            said!("mycelium: {} is handed no lend: {why}", self.machine);
+        }
+    }
+
+    /// Forgets the reason, here and at the lender, as a budget is
+    /// handed, so one that comes back is said again.
+    fn none(&mut self) {
+        self.why = None;
+        self.lender.notes_none(&self.machine);
     }
 }
 
@@ -261,7 +304,7 @@ mod tests {
     #[test]
     fn a_lend_that_cant_be_read_leaves_the_hand_and_one_that_refuses_takes_it_back() {
         let every = Duration::from_secs(3600);
-        let lender = Lender::handed(false, false);
+        let mut here = Noted::of(Arc::new(Lender::handed(false, false)), "skiff");
         let noted = || {
             crate::lines::said()
                 .iter()
@@ -271,7 +314,7 @@ mod tests {
         let mut said_last = Some(Said::now(true));
         let unread = || Unhanded::Unread("a lend isn't JSON".to_owned());
         assert!(
-            unhanded(&lender, "skiff", unread(), &mut said_last, every).is_none(),
+            unhanded(&mut here, unread(), &mut said_last, every).is_none(),
             "a lend that can't be read says nothing"
         );
         assert!(
@@ -280,12 +323,12 @@ mod tests {
         );
         assert_eq!(noted(), 1, "and why is said");
         assert!(
-            unhanded(&lender, "skiff", unread(), &mut said_last, every).is_none(),
+            unhanded(&mut here, unread(), &mut said_last, every).is_none(),
             "as at the next look"
         );
         assert_eq!(noted(), 1, "where the same why is said no more");
         let refused = Unhanded::Refused("spend-watch won't let room be spent".to_owned());
-        let taken = unhanded(&lender, "skiff", refused, &mut said_last, every);
+        let taken = unhanded(&mut here, refused, &mut said_last, every);
         assert!(
             taken.is_some_and(|hands| hands.is_taken_back()),
             "a lend that reads and refuses takes it back"
@@ -294,11 +337,62 @@ mod tests {
             said_last.as_ref().is_some_and(|said| !said.handed),
             "and that is what was said last"
         );
-        assert!(unhanded(&lender, "skiff", unread(), &mut said_last, every).is_none());
+        assert!(unhanded(&mut here, unread(), &mut said_last, every).is_none());
         assert_eq!(
             noted(),
             2,
             "a why that comes back after another is said again"
+        );
+    }
+
+    #[test]
+    fn past_the_most_a_lender_notes_a_reason_is_said_once_a_link_and_none_is_forgotten() {
+        use crate::lend::lender::NOTED_MOST;
+
+        let lender = Arc::new(Lender::handed(false, false));
+        for kept in 0..NOTED_MOST {
+            assert!(
+                lender.notes_anew(&format!("wren-{kept}"), "a lend isn't JSON"),
+                "each machine's reason is noted up to the most"
+            );
+        }
+        let said = || {
+            crate::lines::said()
+                .iter()
+                .filter(|said| **said == "mycelium: skiff is handed no lend: a lend isn't JSON")
+                .count()
+        };
+        let mut here = Noted::of(lender.clone(), "skiff");
+        here.note("a lend isn't JSON");
+        here.note("a lend isn't JSON");
+        here.note("a lend isn't JSON");
+        assert_eq!(
+            said(),
+            1,
+            "a machine past the most is said once for its link, not at each look"
+        );
+        Noted::of(lender.clone(), "skiff").note("a lend isn't JSON");
+        assert_eq!(
+            said(),
+            2,
+            "and once more at its next link, the lender having noted nothing of it"
+        );
+        assert!(
+            !lender.notes_anew("wren-0", "a lend isn't JSON")
+                && !lender.notes_anew(&format!("wren-{}", NOTED_MOST - 1), "a lend isn't JSON"),
+            "and no machine noted before is forgotten, so none is said again"
+        );
+        assert!(
+            lender.notes_anew("wren-0", "its lend here names no budget to hand it")
+                && !lender.notes_anew("wren-0", "its lend here names no budget to hand it"),
+            "while a machine it notes still has each new reason noted"
+        );
+        here.none();
+        here.note("a lend isn't JSON");
+        assert_eq!(
+            said(),
+            3,
+            "and a reason forgotten as a budget is handed is said again"
         );
     }
 }
