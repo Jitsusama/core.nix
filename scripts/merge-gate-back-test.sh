@@ -545,6 +545,42 @@ expect refuses "${recrack_tip}" "${owed}, ${recrack:0:12}" \
 expect refuses "${recrack_tip}" \
   "${recrack:0:12} says it takes back ${alone:0:12}, ${other} ${both:0:12}" \
   "and is told that main has gone back from what it leaves"
+# A git that fails saying what a commit of the line brought, or
+# whether main held what that takes back, has said nothing of
+# whether main went back, so the gate judges nothing.
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" log --no-show-signature --format=%B ${both}..${alone} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't read what ${alone:0:12} brought onto ${both:0:12}" \
+  "a git that fails reading what a commit brought is no yes and no refusal"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" rev-parse --verify --quiet ${cracked}^{commit} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't say whether ${both:0:12} holds ${cracked:0:12}" \
+  "nor one that fails saying whether it holds the commit taken back"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" merge-base --is-ancestor ${cracked} ${both} "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't say whether ${both:0:12} holds ${cracked:0:12}" \
+  "nor one that fails saying whether main held it by then"
 fresh=$(head_on "${alone}" src/share/exchange.rs)
 freshened=$(lands "${alone}" "${fresh}")
 stale=$(taken_back "${freshened}" "${freshened}")
