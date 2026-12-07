@@ -496,6 +496,49 @@ tests_kept "${quiet}"
 expect merges "${remedy_tip}" \
   "${came} ${relaid:0:12}, ${kept_at} ${quiet:0:12}, ${unleft} ${first:0:12}" \
   "a taking back to a folder laid again after main went back from it owes no tests"
+# A third taking back in a row to one folder still rests on the
+# tests kept before the first: main came back to it each time, and
+# the record is dropped only where main went back between two
+# comings, not at the coming itself.
+git push -q -f origin "${first}:main"
+seat=$(head_on "${first}" src/share/exchange.rs)
+tests_kept "${seat}"
+rung=$(lands "${first}" "${seat}")
+for file in src/share/ledger.rs src/share/exchange.rs; do
+  tried=$(head_on "${rung}" "${file}")
+  rung=$(lands "${rung}" "${tried}")
+  untried=$(taken_back "${rung}" "${rung}")
+  rung=$(lands "${rung}" "${untried}")
+done
+tried=$(head_on "${rung}" src/share/third.rs)
+third=$(lands "${rung}" "${tried}")
+thrice=$(taken_back "${third}" "${third}")
+thrice_tip=$(laid "${third}" "${thrice}")
+pass "${thrice_tip}"
+expect merges "${thrice_tip}" \
+  "${came} ${rung:0:12}, ${kept_at} ${seat:0:12}, ${unleft} ${first:0:12}" \
+  "a third taking back in a row rests on the tests kept before the first"
+# A break taken back with another change there left standing leaves
+# a folder main never held, and that taking back pays its tests: a
+# later change taken back from it is a way back to what it left.
+git push -q -f origin "${first}:main"
+crack=$(head_on "${first}" src/share/ledger.rs)
+cracked=$(lands "${first}" "${crack}")
+atop=$(head_on "${cracked}" src/share/exchange.rs)
+tests_kept "${atop}"
+both=$(lands "${cracked}" "${atop}")
+apart=$(taken_back "${both}" "${cracked}")
+tests_kept "${apart}"
+alone=$(lands "${both}" "${apart}")
+fresh=$(head_on "${alone}" src/share/exchange.rs)
+freshened=$(lands "${alone}" "${fresh}")
+stale=$(taken_back "${freshened}" "${freshened}")
+stale_tip=$(laid "${freshened}" "${stale}")
+pass "${stale_tip}"
+expect merges "${stale_tip}" \
+  "${came} ${alone:0:12}, ${kept_at} ${apart:0:12}, ${unleft} ${first:0:12}" \
+  "a taking back to what a break's taking back left, its tests paid, owes none"
+git push -q -f origin "${alone}:main"
 # A merge that joined its head to a change there the head didn't hold
 # left a folder the tests ran on at neither: it doesn't count.
 git push -q -f origin "${first}:main"
