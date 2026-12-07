@@ -848,16 +848,21 @@ held_by() {
 # What the tree of `$2` holds of the folders beyond the tree of `$1`,
 # as git's id of that patch, left in `patch`, and nothing where they
 # hold the same there. `$3` says what is asked where git can't say.
+# Its id of the patch's letters alone, the spaces left out, is left
+# in `coarse`.
 patch=""
+coarse=""
 patch_of() {
   local diff
   if ! diff=$(git diff-tree -p "$1" "$2" -- "${suites_for[@]}") ||
-    ! patch=$(git patch-id --verbatim <<< "${diff}"); then
+    ! patch=$(git patch-id --verbatim <<< "${diff}") ||
+    ! coarse=$(git patch-id --stable <<< "${diff}"); then
     echo "merge-gate: git couldn't say what $3 changed in ${suites_for[*]}," \
       "failing as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
   patch=${patch%% *}
+  coarse=${coarse%% *}
 }
 # A commit of the gate's own that holds the folders alone, as commit
 # `$1` holds them, left in `alone`: what a merge of three is made of
@@ -1071,7 +1076,13 @@ takes_back() {
 # oldest did what `$1` did, the folders held those lines before any
 # commit here laid them: one taken out by hand, laid again, and
 # that laying taken back by git's own line took a break out, and
-# until the same change the laying spared it.
+# until the same change the laying spared it. What `$1` did is held
+# against a commit by the letters of the two alone, spaces left
+# out: from the seventh change after 7 December 2026 that reads
+# those words until the eighth it was held as the lines stand, so
+# where the line was laid again by hand after one two off was
+# spaced anew, the taking out no longer read as the same, and the
+# laying taken back was spared.
 #
 # A commit made on one that doesn't hold `$3` can't be told from a
 # twin of a change the folders were made of, or from main merged
@@ -1088,7 +1099,7 @@ its_own() {
   undone=${patch}
   [[ -n ${undone} ]] || return 0
   patch_of "${before}" "$1" "the taking back ${1:0:12}"
-  did=${patch}
+  did=${coarse}
   if ! lines=$(git rev-list --topo-order --parents "$1" "^$2"); then
     echo "merge-gate: git couldn't list what ${1:0:12} holds that ${2:0:12}" \
       "doesn't, failing as it says above, so the gate judged nothing. Ask once more." >&2
@@ -1100,7 +1111,7 @@ its_own() {
     if [[ ${patch} == "${undone}" ]]; then
       found=${at}
       found_on=${on}
-    elif [[ ${patch} == "${did}" ]]; then
+    elif [[ ${coarse} == "${did}" ]]; then
       found=""
     fi
   done <<< "${lines}"
