@@ -4929,6 +4929,9 @@ fn run_link(
     far: Option<String>,
     awaited: (std::time::Duration, std::time::Duration),
 ) -> io::Result<()> {
+    // Before anything is watched: what it shares is watched a path a
+    // folder, and a Mac counts those against its limit on open files.
+    raise_open_files();
     let began = std::time::Instant::now();
     // A folder the link is told itself stands; the rest are its node's,
     // or its own environment's where its node is from before the ask.
@@ -5092,7 +5095,10 @@ fn same_folder(one: &Path, other: &Path) -> bool {
 /// Raises this process's limit on open files as far as it goes, saying
 /// so: a node holds a descriptor for each link, hold, watch and client,
 /// so it takes all its hard limit allows, whatever soft limit its service
-/// manager started it with.
+/// manager started it with. A link's end does too, whatever limit SSH
+/// started it with: macOS's watcher starts its stream only while it holds
+/// no more paths than a twelfth of that limit, which under launchd's 256
+/// is 21, where a link watches a path for each folder it shares.
 fn raise_open_files() {
     match mycelium::open_files::raise() {
         Ok(Some(raised)) => tell!(

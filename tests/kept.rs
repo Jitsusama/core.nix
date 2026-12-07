@@ -301,6 +301,55 @@ fn a_link_dialled_before_its_node_serves_waits_for_it() {
 }
 
 #[test]
+fn a_link_raises_its_own_limit_on_open_files() {
+    let home = tempfile::tempdir().expect("a home");
+    // Started with a soft limit of 256, as a Mac's SSH starts a link's
+    // end, and with no node to wait for: it says what it raised its
+    // limit to before anything else.
+    let plain = mycelium(home.path(), &["link"]);
+    let mut lowered = std::process::Command::new("sh");
+    lowered
+        .args(["-c", "ulimit -S -n 256 && exec \"$@\"", "sh"])
+        .arg(plain.get_program())
+        .args(plain.get_args())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    for (name, value) in plain.get_envs() {
+        match value {
+            Some(value) => lowered.env(name, value),
+            None => lowered.env_remove(name),
+        };
+    }
+    let mut end = Running(lowered.spawn().expect("the link starts"));
+    let says = BufReader::new(end.0.stderr.take().expect("what it says is kept"));
+    let (telling, told) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in says.lines().map_while(Result::ok) {
+            if telling.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let until = Instant::now() + PATIENCE;
+    let mut heard = Vec::new();
+    let rose = loop {
+        match told.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            Ok(line) if line.contains("open files: the soft limit rose from 256 to ") => {
+                break true;
+            }
+            Ok(line) => heard.push(line),
+            Err(_) => break false,
+        }
+    };
+    assert!(
+        rose,
+        "a link's end started with a soft limit of 256 open files never said it \
+         raised it: {heard:?}"
+    );
+}
+
+#[test]
 fn a_link_whose_node_cant_say_its_folders_ends() {
     let home = tempfile::tempdir().expect("a home");
     let home = home.path();
