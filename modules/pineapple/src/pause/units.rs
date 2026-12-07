@@ -42,6 +42,12 @@ pub struct Shown {
 /// systemd that answers nothing costs one limit more than the one show
 /// did; one that answers every part costs what it takes to, at most a
 /// limit a part, and all of it is spent under the stop's lock.
+///
+/// Nothing is kept from one listing to the next, so that is paid at
+/// the stop and again at every look, for each stop that stands, in
+/// the daemon's one loop, for as long as the one show fails; and a
+/// look freezes nothing until its last part is asked. A look that had
+/// to show them in parts says so, though every part was shown.
 const PART: usize = 32;
 
 /// Agents' work among the running units systemd showed.
@@ -49,8 +55,18 @@ const PART: usize = 32;
 pub struct Work {
     /// Each unit of agents' work among those shown.
     pub shown: Vec<Shown>,
-    /// The running units it wouldn't show, where it showed some of them
-    /// and not all.
+    /// How they came to be shown in parts, where one show of them all
+    /// failed.
+    pub parted: Option<Parted>,
+}
+
+/// Running units shown in parts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Parted {
+    /// Why the one show of them all failed.
+    pub why: String,
+    /// Those systemd wouldn't show in parts either, where it showed
+    /// some parts and not all.
     pub unshown: Option<Unshown>,
 }
 
@@ -62,6 +78,8 @@ pub struct Unshown {
     /// Each of them, agents' work or not: those of each part it
     /// wouldn't show, and of each never asked once one got no answer.
     pub units: Vec<String>,
+    /// How many units ran, shown or not.
+    pub running: usize,
 }
 
 /// Why agents' work couldn't be listed, in the words systemd or the run
@@ -139,7 +157,7 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 /// shown again in parts. Where some part is shown, that is no failure
 /// to list: the work among the parts shown is answered, with the units
 /// that weren't and why; and where every part is shown, all of it is,
-/// and nothing is told of the show that failed.
+/// with why the one show failed.
 pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
     let listed = user(
         &[
@@ -159,15 +177,17 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
     if units.is_empty() {
         return Ok(Work::default());
     }
-    let (all, unshown) = match show(plan, runs, &units) {
+    let (all, parted) = match show(plan, runs, &units) {
         Ok(all) => (all, None),
-        Err(why) => in_parts(plan, runs, &units).ok_or_else(|| {
-            Unlisted::Shown(if unanswered(&why) {
-                format!("systemd named the running units, and showing them all got {why}")
-            } else {
-                why
-            })
-        })?,
+        Err(why) => match in_parts(plan, runs, &units) {
+            Some((all, unshown)) => (all, Some(Parted { why, unshown })),
+            None if unanswered(&why) => {
+                let why =
+                    format!("systemd named the running units, and showing them all got {why}");
+                return Err(Unlisted::Shown(why));
+            }
+            None => return Err(Unlisted::Shown(why)),
+        },
     };
     let shown = all
         .into_iter()
@@ -176,7 +196,7 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
         })
         .filter(|unit| !plan.keep.iter().any(|kept| matches(kept, &unit.id)))
         .collect();
-    Ok(Work { shown, unshown })
+    Ok(Work { shown, parted })
 }
 
 /// Each of `units` systemd shows when asked them in parts of [`PART`],
@@ -204,8 +224,11 @@ fn in_parts(
             }
             Err(why) => {
                 let ends = unanswered(&why);
-                let units = Vec::new();
-                let left = unshown.get_or_insert(Unshown { why, units });
+                let left = unshown.get_or_insert(Unshown {
+                    why,
+                    units: Vec::new(),
+                    running: units.len(),
+                });
                 left.units.extend_from_slice(part);
                 if ends {
                     break;

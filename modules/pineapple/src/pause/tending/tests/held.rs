@@ -84,32 +84,102 @@ fn a_look_where_what_it_rests_on_fails_says_nothing_of_what_couldnt_be_held() {
             "what a stop notes of agents' starts can be written again",
         ),
     ] {
-        let mut tending = Tending::default();
-        assert_eq!(
-            tending.lines(&failing(&[what]), 0),
-            vec![told_of(what, 1)],
-            "{what} that couldn't be held is told"
-        );
-        assert_eq!(
-            tending.lines(&failing(&[on]), MINUTE),
-            vec![told_of(on, 1)],
-            "a look where {on} fails looked at none of {what}, so nothing says it is \
-             held again"
-        );
-        assert!(
-            tending.lines(&failing(&[what, on]), 2 * MINUTE).is_empty(),
-            "nor has it ended: failing after in the same words, it is held back as \
-             told within the hour"
-        );
-        let mut both = tending.lines(&failing(&[]), 3 * MINUTE);
-        both.sort();
-        let mut each = vec![over.to_owned(), back.to_owned()];
-        each.sort();
-        assert_eq!(
-            both, each,
-            "and a look where neither fails says each is held again"
-        );
-        assert!(tending.lines(&failing(&[]), 4 * MINUTE).is_empty(), "once");
+        rests(what, on, over, back);
+    }
+}
+
+/// Holds that `what` rests on `on`: a look where `on` fails says
+/// nothing of `what`, whose end is `over`, as `back` is `on`'s.
+fn rests(what: &str, on: &str, over: &str, back: &str) {
+    let mut tending = Tending::default();
+    assert_eq!(
+        tending.lines(&failing(&[what]), 0),
+        vec![told_of(what, 1)],
+        "{what} that couldn't be held is told"
+    );
+    assert_eq!(
+        tending.lines(&failing(&[on]), MINUTE),
+        vec![told_of(on, 1)],
+        "a look where {on} fails looked at none of {what}, so nothing says it is \
+         held again"
+    );
+    assert!(
+        tending.lines(&failing(&[what, on]), 2 * MINUTE).is_empty(),
+        "nor has it ended: failing after in the same words, it is held back as \
+         told within the hour"
+    );
+    let mut both = tending.lines(&failing(&[]), 3 * MINUTE);
+    both.sort();
+    let mut each = vec![over.to_owned(), back.to_owned()];
+    each.sort();
+    assert_eq!(
+        both, each,
+        "and a look where neither fails says each is held again"
+    );
+    assert!(tending.lines(&failing(&[]), 4 * MINUTE).is_empty(), "once");
+}
+
+/// Holds that `what`, whose end is `over`, rests on nothing of `other`.
+fn rests_on_none_of(what: &str, other: &str, over: &str) {
+    let mut tending = Tending::default();
+    tending.lines(&failing(&[what]), 0);
+    assert_eq!(
+        tending.lines(&failing(&[other]), MINUTE),
+        vec![over.to_owned(), told_of(other, 1)],
+        "{what} rests on nothing of {other}, so a look where that fails says \
+         {what} is held again, before what fails"
+    );
+}
+
+const UNNOTED: &str = "none of agents' work or timers started since the stop is left unnoted";
+const UNFROZEN: &str = "none of agents' work systemd lists as running is left unfrozen";
+const LISTED: &str = "agents' work is listed again";
+const SHOWN: &str = "systemd shows every running unit again";
+const ONE_ASK: &str = "systemd shows the running units in one ask again";
+
+#[test]
+fn a_look_that_showed_a_part_says_no_end_of_what_it_didnt_see_whole() {
+    for (what, on, over, back) in [
+        ("work", "work's show", UNNOTED, SHOWN),
+        ("work's freeze", "work's show", UNFROZEN, SHOWN),
+        ("work's show", "work's list", SHOWN, LISTED),
+        ("work's parts", "work's list", ONE_ASK, LISTED),
+        ("work's parts", "work's show", ONE_ASK, SHOWN),
+    ] {
+        rests(what, on, over, back);
+    }
+}
+
+#[test]
+fn a_show_in_part_or_in_parts_holds_back_no_end_it_says_nothing_of() {
+    for (what, other, over) in [
+        ("work's list", "work's show", LISTED),
+        ("work's list", "work's parts", LISTED),
+        ("work's show", "work's freeze", SHOWN),
+        ("work's show", "work", SHOWN),
+        ("work's show", "timers' list", SHOWN),
+        ("work's show", "work's parts", SHOWN),
+        ("work's parts", "work's freeze", ONE_ASK),
+        ("work's parts", "work", ONE_ASK),
+        ("work's freeze", "work's parts", UNFROZEN),
+        ("work", "work's parts", UNNOTED),
+        (
+            "timers",
+            "work's show",
+            "none of agents' timers is left running",
+        ),
+        (
+            "timers",
+            "work's parts",
+            "none of agents' timers is left running",
+        ),
+        (
+            "timers' list",
+            "work's show",
+            "agents' timers are listed again",
+        ),
+    ] {
+        rests_on_none_of(what, other, over);
     }
 }
 
@@ -185,14 +255,7 @@ fn a_look_where_something_else_fails_still_says_what_is_held_again() {
             "agents' starts in late stand refused",
         ),
     ] {
-        let mut tending = Tending::default();
-        tending.lines(&failing(&[what]), 0);
-        assert_eq!(
-            tending.lines(&failing(&[other]), MINUTE),
-            vec![over.to_owned(), told_of(other, 1)],
-            "{what} rests on nothing of {other}, so a look where that fails says \
-             {what} is held again, before what fails"
-        );
+        rests_on_none_of(what, other, over);
     }
 }
 

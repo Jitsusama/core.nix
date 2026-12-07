@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause::{self, Tending};
+use pineapple::pause::{self, Runs, Tending};
 
 use super::standing::{tended, whys};
 use super::{FROZEN, Machine, asked_with, json, machine, plan, running, scratch};
@@ -20,9 +20,11 @@ const ALL: &str = "kitty-s.scope work-33-1.scope";
 const FIRST: &str = "LoadState -- ox4wfv-gate.service";
 const SECOND: &str = "work-33-1.scope kitty-z.scope";
 
-/// What a stop and a look tell where a part went unshown.
-const AT_STOP: &str = "couldn't show every running unit: refused here, so agents' work among \
-                       those not shown isn't frozen until a look lists it";
+/// What a look tells where a part went unshown, and where every part
+/// was shown.
+const IN_PARTS: &str = "couldn't show the running units in one ask: refused here, so each \
+                        look shows them in parts and takes longer, though agents' work is \
+                        held all the same; one ask is tried again at each look";
 const AT_LOOK: &str = "couldn't show every running unit: refused here, so agents' work among \
                        those not shown runs on, but for what the stop's record names; it is \
                        listed again at each look";
@@ -73,8 +75,36 @@ fn in_three() -> Machine {
         here.units.push(running(own, "app.slice"));
     }
     here.units.push(running("work-65-1.scope", "jobs.slice"));
-    here.units.push(running("kitty-y.scope", "app.slice"));
+    here.units.push(running("fill-y.scope", "app.slice"));
     here
+}
+
+/// What a stop tells where `some` of `all` running units went unshown
+/// for `why`.
+fn at_stop(some: usize, all: usize, why: &str) -> String {
+    format!(
+        "couldn't show {some} of {all} running units: {why}, so agents' work among them \
+         isn't frozen until a look lists it"
+    )
+}
+
+/// A machine whose show of them all fails for `why`, a reason of its
+/// own, whatever each part comes to.
+struct Whole {
+    machine: Machine,
+    why: &'static str,
+}
+
+impl Runs for Whole {
+    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
+        let asked = args.join(" ");
+        if asked.contains(ALL) {
+            let program = program.to_string_lossy();
+            self.machine.asked.push(format!("{program} {asked}"));
+            return Err(self.why.to_owned());
+        }
+        self.machine.run(program, args)
+    }
 }
 
 /// The units a stop's record says it froze.
@@ -141,10 +171,12 @@ fn a_show_of_them_all_refused_is_asked_again_in_parts_and_all_their_work_frozen(
          show that failed, as every unit was shown"
     );
     let look = tended(&plan(), &state, 2, &mut here);
+    let whats: Vec<&str> = look.unheld.iter().map(|one| one.what.as_str()).collect();
     assert_eq!(
-        (whys(&look).len(), shows(&here)),
-        (0, 3),
-        "nor at a look, which asks the same three"
+        (whys(&look), whats, shows(&here)),
+        (vec![IN_PARTS], vec!["work's parts"], 3),
+        "a look asks the same three, and says that it took parts and that the work is \
+         held, as a thing of its own"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -157,9 +189,10 @@ fn a_part_systemd_wont_show_is_told_and_the_work_in_the_parts_it_shows_is_held()
     let took = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     assert_eq!(
         (took[0].failed.as_slice(), froze(&state)),
-        ([AT_STOP.to_owned()].as_slice(), work_and(&[])),
-        "the stop freezes the work in the part systemd showed and says that work among \
-         the rest isn't frozen, where one show of them all refused froze none"
+        ([at_stop(2, 34, "refused here")].as_slice(), work_and(&[])),
+        "the stop freezes the work in the part systemd showed and says how many went \
+         unshown and that work among them isn't frozen, where one show of them all \
+         refused froze none"
     );
     // Work starts in the part systemd shows, in the place of one of
     // Joel's own, and the record's is thawed.
@@ -201,6 +234,8 @@ fn a_part_systemd_wont_show_is_told_and_the_work_in_the_parts_it_shows_is_held()
 fn the_first_part_refused_hides_none_of_the_parts_after_it() {
     let state = scratch("parts-first-unshown");
     let mut here = crowded();
+    // One more than a part holds, the fewest shown in parts.
+    here.units.truncate(33);
     here.refusing = Some(FIRST);
     let took = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     assert_eq!(
@@ -211,7 +246,7 @@ fn the_first_part_refused_hides_none_of_the_parts_after_it() {
             here.unit("work-1-2.scope").map(|unit| unit.frozen)
         ),
         (
-            [AT_STOP.to_owned()].as_slice(),
+            [at_stop(32, 33, "refused here")].as_slice(),
             vec![LATE.to_owned()],
             Some(true),
             Some(false)
@@ -262,12 +297,7 @@ fn a_part_given_no_answer_ends_the_asking_and_a_part_refused_doesnt() {
         (shows(&here), took[0].failed.as_slice(), froze(&state)),
         (
             3,
-            [
-                "couldn't show every running unit: no answer in 6 s, so agents' work among \
-              those not shown isn't frozen until a look lists it"
-                    .to_owned()
-            ]
-            .as_slice(),
+            [at_stop(34, 66, "no answer in 6 s")].as_slice(),
             work_and(&[])
         ),
         "the second part got no answer, so the third isn't asked and its work goes \
@@ -282,7 +312,7 @@ fn a_part_given_no_answer_ends_the_asking_and_a_part_refused_doesnt() {
         (shows(&here), took[0].failed.as_slice(), froze(&state)),
         (
             4,
-            [AT_STOP.to_owned()].as_slice(),
+            [at_stop(32, 66, "refused here")].as_slice(),
             work_and(&["work-65-1.scope"])
         ),
         "where it is refused, which costs no wait, the third is asked and its work frozen"
@@ -455,8 +485,18 @@ fn a_look_that_shows_only_a_part_says_no_end_it_didnt_see_and_none_of_its_own_un
     here.refusing = Some(SECOND);
     assert_eq!(
         told(8, &mut here),
-        Vec::<String>::new(),
-        "and a look that shows a part again doesn't say the work is listed again"
+        ["agents' work is listed again"],
+        "a look that shows a part again says the list's failing ended, and nothing more \
+         of the part not shown, told within the hour and never said to have ended"
+    );
+    here.refusing = Some("list-units --type=service,scope");
+    let again = told(9, &mut here);
+    assert!(
+        again.len() == 1
+            && again[0].starts_with("<4>couldn't list agents' work: ")
+            && again[0].ends_with("line 2 of at most 4 in the last hour"),
+        "so the list failing after is told again, and the journal's last word isn't of \
+         a part held: {again:?}"
     );
     here.refusing = None;
     assert_eq!(
@@ -467,6 +507,149 @@ fn a_look_that_shows_only_a_part_says_no_end_it_didnt_see_and_none_of_its_own_un
             "systemd shows every running unit again"
         ],
         "the look that shows them all says each end"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn two_parts_refused_beside_one_shown_are_both_unshown() {
+    let state = scratch("parts-two-unshown");
+    let mut here = in_three();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    for thawed in [LATE, "work-65-1.scope"] {
+        here.unit(thawed).expect("frozen at the stop").frozen = false;
+    }
+    // Joel's own that fill the second part and end the third.
+    here.refusing = Some("fill-");
+    let look = tended(&plan(), &state, 2, &mut here);
+    assert_eq!(
+        (
+            whys(&look),
+            shows(&here),
+            here.unit(LATE).map(|unit| unit.frozen),
+            here.unit("work-65-1.scope").map(|unit| unit.frozen)
+        ),
+        (vec![AT_LOOK], 4, Some(true), Some(true)),
+        "each part is asked, and the record's work in the later part refused is frozen \
+         again as that in the first refused is"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_parts_own_reason_ends_the_asking_or_doesnt_and_is_the_one_told() {
+    let state = scratch("parts-own-reason");
+    let mut here = Whole {
+        machine: in_three(),
+        why: "no answer in 6 s",
+    };
+    here.machine.refusing = Some(SECOND);
+    let took = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        (
+            shows(&here.machine),
+            took[0].failed.as_slice(),
+            froze(&state)
+        ),
+        (
+            4,
+            [at_stop(32, 66, "refused here")].as_slice(),
+            work_and(&["work-65-1.scope"])
+        ),
+        "the show of them all got no answer and the second part was refused: the third \
+         is asked all the same, and the part's reason is the one told"
+    );
+    let _ = fs::remove_dir_all(&state);
+    let state = scratch("parts-own-wait");
+    let mut here = Whole {
+        machine: in_three(),
+        why: "the bus is gone",
+    };
+    here.machine.refusing = Some(SECOND);
+    here.machine.refusal = Some("no answer in 6 s");
+    let took = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        (
+            shows(&here.machine),
+            took[0].failed.as_slice(),
+            froze(&state)
+        ),
+        (
+            3,
+            [at_stop(34, 66, "no answer in 6 s")].as_slice(),
+            work_and(&[])
+        ),
+        "and where the show of them all was refused and the second part got no answer, \
+         the asking ends there"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn where_no_part_is_shown_the_reason_told_is_the_show_of_them_alls() {
+    let state = scratch("parts-whole-reason");
+    let mut here = Whole {
+        machine: crowded(),
+        why: "the bus is gone",
+    };
+    here.machine.refusing = Some("--user show");
+    let took = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        (shows(&here.machine), took[0].failed.as_slice()),
+        (
+            3,
+            [
+                "couldn't list agents' work: the bus is gone, so none is frozen until a \
+                 look lists it"
+                    .to_owned()
+            ]
+            .as_slice()
+        ),
+        "each part was refused in words of its own, and what is told is why the one \
+         show failed, as before parts were asked"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_show_that_takes_parts_is_journalled_once_and_ends_once_one_ask_shows_them() {
+    let state = scratch("parts-taken-journalled");
+    let mut here = crowded();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let mut tending = Tending::default();
+    let mut told = |at: u64, here: &mut Machine| {
+        let look = tended(&plan(), &state, at, here);
+        tending.lines(&look, at)
+    };
+    here.refusing = Some(ALL);
+    let taken: Vec<String> = (2..5).flat_map(|at| told(at, &mut here)).collect();
+    assert_eq!(
+        taken,
+        [format!(
+            "<4>{IN_PARTS}; told again hourly while it fails the same way, line 1 of at \
+             most 4 in the last hour"
+        )],
+        "three looks that each took parts and showed them all cost one line"
+    );
+    here.refusing = Some(SECOND);
+    let part = told(6, &mut here);
+    assert!(
+        part.len() == 1 && part[0].starts_with(&format!("<4>{AT_LOOK}; ")),
+        "a look that shows only a part says that, and not that one ask shows them \
+         again: {part:?}"
+    );
+    here.refusing = Some(ALL);
+    assert_eq!(
+        told(8, &mut here),
+        ["systemd shows every running unit again"],
+        "a look that takes parts and shows them all says so, and nothing more of the \
+         parts it took, told within the hour"
+    );
+    here.refusing = None;
+    assert_eq!(
+        told(10, &mut here),
+        ["systemd shows the running units in one ask again"],
+        "and once one ask shows them, that is said"
     );
     let _ = fs::remove_dir_all(&state);
 }
