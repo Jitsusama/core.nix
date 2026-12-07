@@ -11321,7 +11321,11 @@ impl<S: Store> End<S> {
                 .as_deref()
                 .and_then(|held| self.starters.of(held))
                 .map(str::to_owned);
-            let read = self.pacing.read(&session, &body);
+            // An end told as a worker is, or a session told as who it
+            // is alone, reads no step, and ticks as to a worker, which
+            // acts on no far `at`.
+            let lightly = light || self.sends_to_a_worker();
+            let read = self.pacing.read(&session, &body, lightly);
             let leases = if stub || light {
                 Vec::new()
             } else {
@@ -11339,13 +11343,7 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                // One told as who it is alone ticks as to a worker,
-                // which acts on no far `at`.
-                going
-                    if !self
-                        .pacing
-                        .allows(&session, now, going.after(self.worker || light)) =>
-                {
+                going if !self.pacing.allows(&session, now, going.after(lightly)) => {
                     continue;
                 }
                 _ => {}
@@ -18521,6 +18519,312 @@ mod tests {
             last_said_of_kept(&heard),
             Some(&row_on("kept", KEPT_HOME, "A Title Kept Home")),
             "a room, to the worker that made it, of a session on a quest kept home: {heard:?}"
+        );
+    }
+
+    /// A session at work as its machine says it: in `step` since `at`,
+    /// `turns` turns into its day, and `busy` or not.
+    fn at_work(
+        session: &str,
+        groups: &[&str],
+        (step, at, turns): (&str, &str, u64),
+        busy: bool,
+    ) -> Value {
+        json!({
+            "session": session, "addresses": [], "groups": groups,
+            "state": if busy { "busy" } else { "idle" }, "busy": busy,
+            "at": at, "step": step,
+            "stepDetail": {"kind": "tool", "name": step, "since": at},
+            "usage": {"turns": {"today": turns, "last": {"at": at}}},
+            "waits": [], "strip": [format!("now: {step}")],
+        })
+    }
+
+    /// What `lines` hears while skiff's session `lane` takes three
+    /// steps, each a pace and a look after the last, up to a marker
+    /// said after each: its id sorts after the lane's, so a pass that
+    /// sent the lane sent it first.
+    async fn heard_as_it_steps(
+        store: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        (lane, groups): (&str, &[&str]),
+    ) -> Vec<Frame> {
+        let mut heard = Vec::new();
+        for (turn, step) in (2..).zip(["bash", "edit", "read"]) {
+            time_passes(paced::PACE + LOOK_EVERY).await;
+            let at = format!("2026-12-07T12:46:{turn}0Z");
+            let stepped = at_work(lane, groups, (step, &at, turn), true);
+            store.start_here(lane, stepped, true);
+            let mark = format!("mark{turn:02}");
+            store.start_here(&mark, json!({"session": mark}), true);
+            heard.extend(heard_until(lines, |frame| presence_of(frame, &mark)).await);
+        }
+        heard
+    }
+
+    // On 7 December 2026 a room where nobody worked had 198 of its 460
+    // presence files written whole in 24 seconds, each heard by every
+    // link's watch of its store: about 150 had moved nothing but a
+    // session's step, its clock and what it had used. Each room told
+    // each sibling it links every session whole at each step, a pace
+    // apart, and nothing on a room reads a far session's step but a
+    // list a session may ask for. What a far machine acts on still
+    // goes as it moves, with the latest of the rest.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_a_session_again_only_as_what_it_acts_on_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let first = ("look", "2026-12-07T12:46:00Z", 1);
+        store.start_here("lane01", at_work("lane01", &[], first, true), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        says(&mut far, &said).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+
+        let stepped = heard_as_it_steps(&store, &mut lines, ("lane01", &[])).await;
+        assert!(
+            !stepped.iter().any(|frame| presence_of(frame, "lane01")),
+            "a sibling was told a session again for its step, clock and usage alone: {stepped:?}"
+        );
+
+        time_passes(paced::PACE).await;
+        let idle = at_work("lane01", &[], ("read", "2026-12-07T12:47:00Z", 5), false);
+        store.start_here("lane01", idle, true);
+        let idle_at = tokio::time::Instant::now();
+        let moved = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        assert!(
+            tokio::time::Instant::now() < idle_at + paced::PACE,
+            "a session gone idle waited on more than its pace"
+        );
+        assert!(
+            matches!(
+                moved.last(),
+                Some(Frame::Presence { body, .. })
+                    if body["busy"] == false && body["step"] == "read"
+                        && body["at"] == "2026-12-07T12:47:00Z"
+            ),
+            "what a far machine acts on goes as it moves, with the latest of the rest: {moved:?}"
+        );
+    }
+
+    // A worker's node reads of a far session's waits only whether it
+    // holds any, to tell no lane idle that waits: so that goes on the
+    // pace. A second wait beside the first, with a step and a clock,
+    // went to a sibling as soon, and a tick alone each minute.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_that_a_session_waits_and_not_each_thing_it_waits_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let first = ("look", "2026-12-07T12:46:00Z", 1);
+        store.start_here("lane01", at_work("lane01", &[], first, true), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        says(&mut far, &said).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+        let waiting = |jobs: &[&str], at: &str| {
+            let mut body = at_work("lane01", &[], ("bash", at, 2), true);
+            body["waits"] = (jobs.iter())
+                .map(|job| json!({"job": job, "label": "a build"}))
+                .collect();
+            body
+        };
+
+        time_passes(paced::PACE).await;
+        store.start_here("lane01", waiting(&["j1"], "2026-12-07T12:46:10Z"), true);
+        let waits_at = tokio::time::Instant::now();
+        let told = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        assert!(
+            tokio::time::Instant::now() < waits_at + paced::PACE,
+            "a session come to wait waited on more than its pace"
+        );
+        assert!(
+            matches!(
+                told.last(),
+                Some(Frame::Presence { body, .. }) if body["waits"][0]["job"] == "j1"
+            ),
+            "a sibling is told what a session came to wait on: {told:?}"
+        );
+
+        time_passes(paced::PACE).await;
+        let more = waiting(&["j1", "j2"], "2026-12-07T12:46:20Z");
+        store.start_here("lane01", more, true);
+        time_passes(paced::REFRESH + paced::PACE).await;
+        store.start_here("mark", json!({"session": "mark"}), true);
+        let after = heard_until(&mut lines, |frame| presence_of(frame, "mark")).await;
+        assert!(
+            !after.iter().any(|frame| presence_of(frame, "lane01")),
+            "a sibling was told a session again for a second thing it waits on: {after:?}"
+        );
+
+        time_passes(paced::WORKER_REFRESH).await;
+        let refreshed = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        assert!(
+            matches!(
+                refreshed.last(),
+                Some(Frame::Presence { body, .. }) if body["waits"][1]["job"] == "j2"
+            ),
+            "all it waits on goes once ten minutes have passed: {refreshed:?}"
+        );
+    }
+
+    // A room's link to the machine that made it sends as to no
+    // worker: a launcher may run there, and it hears each step on the
+    // pace, with what the session has used.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_the_machine_that_made_it_each_step_on_the_pace() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let first = ("look", "2026-12-07T12:46:00Z", 1);
+        store.start_here("lane01", at_work("lane01", &[], first, true), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (Some("tern"), true));
+        let said = maker_opening(Some(tern_declaring(Some(declares(true)))));
+        says(&mut far, &said).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+
+        let stepped = heard_as_it_steps(&store, &mut lines, ("lane01", &[])).await;
+        let steps: Vec<(Option<&str>, Option<u64>)> = (stepped.iter())
+            .filter_map(|frame| match frame {
+                Frame::Presence { session, body, .. } if session == "lane01" => Some((
+                    body["step"].as_str(),
+                    body["usage"]["turns"]["today"].as_u64(),
+                )),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            steps,
+            [
+                (Some("bash"), Some(2)),
+                (Some("edit"), Some(3)),
+                (Some("read"), Some(4))
+            ],
+            "the machine that made a room hears each step on the pace: {stepped:?}"
+        );
+    }
+
+    // A room's node dates a far lane's idleness by when its last turn
+    // ended. A turn that came and went inside one pace leaves the
+    // session idle as it was last said, with nothing else moved, and
+    // still goes on the pace.
+    #[tokio::test(start_paused = true)]
+    async fn a_sibling_is_told_on_the_pace_of_a_turn_that_came_and_went_inside_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let idle = |at: &str| at_work("lane01", &[], ("look", at, 1), false);
+        store.start_here("lane01", idle("2026-12-07T09:00:00Z"), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        says(&mut far, &said).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+
+        time_passes(paced::PACE).await;
+        let mut touched = idle("2026-12-07T09:00:00Z");
+        touched["title"] = json!("a lane");
+        store.start_here("lane01", touched, true);
+        let titled = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01" && body["title"] == "a lane")
+        };
+        heard_until(&mut lines, titled).await;
+        let said_at = tokio::time::Instant::now();
+        let turn = ("bash", "2026-12-07T12:00:01Z", 1);
+        let mut working = at_work("lane01", &[], turn, true);
+        working["title"] = json!("a lane");
+        store.start_here("lane01", working, true);
+        time_passes(LOOK_EVERY * 2).await;
+        let mut ended = idle("2026-12-07T12:00:03Z");
+        ended["title"] = json!("a lane");
+        store.start_here("lane01", ended, true);
+        let turned = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01"
+                    && body["usage"]["turns"]["last"]["at"] == "2026-12-07T12:00:03Z")
+        };
+        heard_until(&mut lines, turned).await;
+        assert!(
+            tokio::time::Instant::now() < said_at + paced::PACE * 2,
+            "when an idle session's last turn ended waited on more than its pace"
+        );
+    }
+
+    // A home tells a room whole each of its own sessions that shares a
+    // quest with one of the room's, less what only a launcher reads:
+    // its step and what it waits on went with it, at each step.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_is_told_a_session_it_works_with_again_only_as_what_it_acts_on_moves() {
+        let skiff = Memory::default();
+        let shared: &[&str] = &["#quest/shared"];
+        let first = ("look", "2026-12-07T12:46:00Z", 1);
+        skiff.start_here("lane01", at_work("lane01", shared, first, true), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let terns = Frame::Presence {
+            session: "tern01".to_owned(),
+            body: json!({"session": "tern01", "addresses": [], "groups": shared}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &opens_saying("tern", vec![terns])).await;
+        until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let whole = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01" && body["step"] == "look")
+        };
+        heard_until(&mut lines, whole).await;
+
+        let stepped = heard_as_it_steps(&skiff, &mut lines, ("lane01", shared)).await;
+        assert!(
+            !stepped.iter().any(|frame| presence_of(frame, "lane01")),
+            "a worker was told a session again for its step and clock alone: {stepped:?}"
+        );
+        time_passes(paced::REFRESH + paced::PACE).await;
+        skiff.start_here("mark", json!({"session": "mark"}), true);
+        let minute = heard_until(&mut lines, |frame| presence_of(frame, "mark")).await;
+        assert!(
+            !minute.iter().any(|frame| presence_of(frame, "lane01")),
+            "a worker was told a step alone a minute on: {minute:?}"
+        );
+
+        time_passes(paced::WORKER_REFRESH).await;
+        let refreshed = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        assert!(
+            matches!(
+                refreshed.last(),
+                Some(Frame::Presence { body, .. })
+                    if body["step"] == "read" && body["at"] == "2026-12-07T12:46:40Z"
+            ),
+            "its latest step goes once ten minutes have passed: {refreshed:?}"
         );
     }
 
