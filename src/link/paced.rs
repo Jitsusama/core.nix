@@ -9,8 +9,8 @@
 //! of presences left saying they run, which no launcher reads and which
 //! ten minutes' lag leaves true enough. So does a worker's link to a
 //! sibling it links, and to either what a session's step, what it
-//! waits on and what only a launcher reads say is unread as its `at`
-//! is ([`WORKER_UNREAD`]): on 7 December 2026 a room where nobody
+//! has used, the lines it pins and what it waits on say is unread as
+//! its `at` is ([`WORKER_UNREAD`]): on 7 December 2026 a room where nobody
 //! worked had 198 of its 460 presence files written whole in 24
 //! seconds, about 150 of them for a step, a clock and a usage alone.
 //! So a lease that moved may stand there beside an older step, until
@@ -62,7 +62,6 @@ use std::sync::Arc;
 use serde_json::Value;
 use tokio::time::{Duration, Instant};
 
-use super::interest::LAUNCHER;
 use crate::mesh;
 use crate::networks::kept::{self, Kept};
 
@@ -82,14 +81,17 @@ pub const WORKER_REFRESH: Duration = Duration::from_secs(10 * 60);
 /// The fields of a presence no far reader takes as news.
 const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 
-/// The fields of a presence whose words nothing on a worker acts on,
-/// beside [`UNREAD`] and what only a launcher reads
-/// (`interest::LAUNCHER`): what a session does this moment. Whether
-/// it says each is read, so one a worker comes to be told whole goes
-/// on the pace. The harness's list of peers reads `stepDetail` to
-/// say how long a step has run, so there a step reads up to a span
-/// old.
-const WORKER_UNREAD: [&str; 2] = ["step", "stepDetail"];
+/// The fields of a presence that tick as its session works and
+/// whose words nothing on a worker acts on, beside [`UNREAD`]: what
+/// it does this moment, what it has used, and the lines it pins
+/// above its window. Whether it says each is read, so one a worker
+/// comes to be told whole goes on the pace. The harness's list of
+/// peers reads `stepDetail` to say how long a step has run, so there
+/// a step reads up to a span old. What else only a launcher reads
+/// (`interest::LAUNCHER`) moves seldom and is read as said: a
+/// worker's node counts a far session `paused` as stuck, and one
+/// said alone waited ten minutes to reach a sibling.
+const WORKER_UNREAD: [&str; 4] = ["step", "stepDetail", "usage", "strip"];
 
 /// What a session waits on of its own, of which a worker's node reads
 /// only whether there is any, to tell no lane idle that waits: so
@@ -99,10 +101,19 @@ const WAITS: &str = "waits";
 /// Where a presence's usage says when its session's last model call
 /// ended, which a worker's node dates a far lane's idleness by. It
 /// moves at each call while a session works, and is read there only
-/// of one not at work: a turn that came and went inside one pace
-/// leaves a session idle as it was last said, and its end must still
-/// go, or a lane that just ran is told idle for hours.
+/// of one not at work ([`at_work`]): a turn that came and went inside
+/// one pace leaves a session idle as it was last said, and its end
+/// must still go, or a lane that just ran is told idle for hours.
 const LAST_TURN: &str = "/turns/last/at";
+
+/// Whether a presence's `fields` say its session is at work, by
+/// `busy` or by `state` alone, as the node takes either
+/// (`mesh::session`). One that says neither reads as not at work, so
+/// when its last turn ended is read.
+fn at_work(fields: &serde_json::Map<String, Value>) -> bool {
+    fields.get("busy") == Some(&Value::Bool(true))
+        || fields.get("state").and_then(Value::as_str) == Some("busy")
+}
 
 /// The fields of a presence a far end routes messages by.
 const ROUTED: [&str; 3] = ["addresses", "groups", "stops"];
@@ -257,10 +268,10 @@ impl Going {
 
 /// What of a presence's `body` far readers read: all but its unread
 /// fields, and of its usage only what the launcher's lists show. Where
-/// the far end is told as a `worker` is, what its step and what only
-/// a launcher reads say is unread too, but for when the last turn of
-/// one not at work ended, and of what it waits on only whether there
-/// is any.
+/// the far end is told as a `worker` is, what its step, its usage
+/// and the lines it pins say is unread too, but for when the last
+/// turn of one not at work ended, and of what it waits on only
+/// whether there is any.
 #[must_use]
 pub fn read(body: &Value, worker: bool) -> Value {
     let mut read = body.clone();
@@ -269,11 +280,11 @@ pub fn read(body: &Value, worker: bool) -> Value {
             fields.remove(name);
         }
         if worker {
-            let ended = (fields.get("busy") != Some(&Value::Bool(true)))
+            let ended = (!at_work(fields))
                 .then(|| fields.get("usage")?.pointer(LAST_TURN).cloned())
                 .flatten();
-            for name in WORKER_UNREAD.iter().chain(&LAUNCHER) {
-                if let Some(said) = fields.get_mut(*name) {
+            for name in WORKER_UNREAD {
+                if let Some(said) = fields.get_mut(name) {
                     *said = Value::Null;
                 }
             }
@@ -452,10 +463,19 @@ mod tests {
                 "usage": {"turns": {"today": 3, "last": {"at": turn}}},
             })
         };
-        let idle = |turn: &str| {
+        let idle = |turn: &str, today: u64| {
             json!({"session": "16V6F4", "busy": false,
+                   "usage": {"turns": {"today": today, "last": {"at": turn}}}})
+        };
+        // One that says it is at work by its state alone, and one
+        // that says neither way, which reads as not at work.
+        let by_state = |turn: &str| {
+            json!({"session": "16V6F4", "state": "busy",
                    "usage": {"turns": {"last": {"at": turn}}}})
         };
+        let silent =
+            |turn: &str| json!({"session": "16V6F4", "usage": {"turns": {"last": {"at": turn}}}});
+        let paused = |paused: bool| json!({"session": "16V6F4", "paused": paused});
         let one = working("a", json!([{"job": "j1"}]), "18:00:00");
         let two = working("b", json!([{"job": "j1"}, {"job": "j2"}]), "18:00:09");
         let none = working("a", json!([]), "18:00:00");
@@ -465,8 +485,23 @@ mod tests {
         assert_ne!(read(&one, false), read(&two, false));
         assert_ne!(read(&one, true), read(&none, true));
         assert_ne!(read(&unsaid, true), read(&stepping, true));
-        assert_eq!(read(&idle("18:00:00"), true), read(&idle("18:00:00"), true));
-        assert_ne!(read(&idle("18:00:00"), true), read(&idle("18:00:09"), true));
+        assert_eq!(
+            read(&idle("18:00:00", 3), true),
+            read(&idle("18:00:00", 9), true)
+        );
+        assert_ne!(
+            read(&idle("18:00:00", 3), true),
+            read(&idle("18:00:09", 3), true)
+        );
+        assert_eq!(
+            read(&by_state("18:00:00"), true),
+            read(&by_state("18:00:09"), true)
+        );
+        assert_ne!(
+            read(&silent("18:00:00"), true),
+            read(&silent("18:00:09"), true)
+        );
+        assert_ne!(read(&paused(false), true), read(&paused(true), true));
     }
 
     #[test]
