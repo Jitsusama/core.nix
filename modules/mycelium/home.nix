@@ -651,11 +651,11 @@ in
         its next start, since no switch restarts it. To go back from a
         take by hand and stay back, set this to null and switch, then
         stop the node, remove links/mycelium and the trial's files beside
-        it in the node's state folder (mycelium.was, mycelium.started and
-        mycelium.pointed-back), start it, which then starts as its own
-        build with no key, and only then remove mycelium.taken and
-        mycelium.before, the roots of the taken build and the one before
-        it, as the script's help says. A Mac's node
+        it in the node's state folder (mycelium.was, mycelium.started,
+        mycelium.onward and mycelium.pointed-back), start it, which then
+        starts as its own build with no key, and only then remove
+        mycelium.taken and mycelium.before, the roots of the taken build
+        and the one before it, as the script's help says. A Mac's node
         reads none of this yet, so it is left unset there.
       '';
     };
