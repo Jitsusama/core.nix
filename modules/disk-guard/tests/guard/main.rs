@@ -69,6 +69,7 @@ mod pool;
 mod procargs;
 #[cfg(target_os = "linux")]
 mod procs;
+#[cfg(target_os = "linux")]
 mod producers;
 mod quest_heard;
 mod quest_temp;
