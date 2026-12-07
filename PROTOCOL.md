@@ -2181,6 +2181,19 @@ The lines are:
     `<machine>'s mycelium is too old to answer a quest's view`, and
     answers one only to an end that said `views`, refusing any other
     as `<machine>'s link is too old to read a quest's view`.
+    Where `document` is `cell` or `cells`, `quest` names no quest
+    but a cell, by its id or an address, or a machine, and the
+    answer is how those cells stand ([A Cell's Open
+    View](#a-cells-open-view)), beside a null record. It is asked
+    and answered between ends that said `views` as a quest's view
+    is, with no mark asked; and it is answered only to this
+    machine's worker or a machine its node made, never to a machine
+    beside it, refused as `<here> says how cells stand to its own
+    workers and the machines it made, never to a machine beside it,
+    as <machine> is`. Only a cell's view beside no record crosses
+    for either word, and one past what a link writes in one line
+    is refused as `the view of cells is past what a link answers in
+    one line`.
     The other end answers where this end is its worker, or a
     machine its node made which its way in releases, as for a lend.
     A machine that declares itself a worker refuses it, as it does
@@ -12470,6 +12483,27 @@ it, and takes its answer only where that is a view. A room that
 hangs from no machine answers a view from its own store alone, as
 any room does for an id not shaped as a quest's.
 
+Two more name no document, and no quest: `{"Hyphae": {"quest":
+machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,
+"document": "cell"}}`, how each cell of a machine stands, or the one
+known by that id or address ([A Cell's Open
+View](#a-cells-open-view)). Each is asked by a session in a hold, as
+every read here is, so a strict hold and a process in no hold are
+refused it. A room's node answers itself where it is asked of its own
+machine's cells, or of a cell it holds that runs on it still, since
+only it can say whether such a cell still holds a process. Any
+other it asks of the machine it hangs from, alone: one that ended
+here too, which may run elsewhere since, as a carried session does.
+It takes that machine's answer only where it is a cell's view beside
+no record; what that machine refuses is said as `the view of a
+machine's cells is asked of <machine>, the machine this node hangs
+from, which holds each session's own word: <why>`. A room that
+hangs from no machine answers from what its own node holds. A name
+many cells go by, as a quest's address is, is so answered by the
+room alone where one of its own that runs goes by it. The log says
+which hold read which view, and from which machine, never what it
+was asked of or what it held.
+
 A record the index doesn't hold is refused as
 `this node's index holds no such quest`, the index's word and not the
 store's, which may hold one made since the last look or one the index
@@ -16230,6 +16264,110 @@ writes in one line crosses as nothing, refused as `the quest's view
 is past what a link answers in one line`.
 `mycelium hyphae show ID --open` prints a view, and with `-o json`
 the answer as the node gave it.
+
+#### A Cell's Open View
+
+A cell on a room reads of a far cell only what its own machine's
+node was told of it: of the machine the room hangs from with no
+last turn, of a machine the room has no link to nothing at all,
+since it hears of those sessions only as stubs, and of none whether
+it still holds a process. So it asks, as it asks for a quest's open
+view, with a word where a document's name would stand and a name
+where a quest's id would:
+`{"Hypha": {"quest": "kestrel", "document": "cells"}}` for each cell
+of a machine, and `{"Hypha": {"quest": "7WRKR1", "document":
+"cell"}}` for the one known by that id or address. Only the word
+whole and as written asks for the view, and the name is letters,
+digits, `-` and `_`, 64 at most, or the ask is refused as
+`no machine is named so` or `no cell goes by an id or an address
+so`. The answer is
+`{"Ok": {"Hypha": {"record": null, "document": {"Cells": view}}}}`:
+it is of no quest, so no record rides with it. The view holds:
+
+- `machine`: the machine whose node answered.
+- `cells`: each session asked for that the answering node holds a
+  whole presence of, 256 at most, those that run before those
+  ended, then by machine and id. A session a stub alone tells of is
+  no row. Each is `{"id", "addresses", "machine", "state", "since",
+  "last_turn", "title", "process", "memory"}`. `addresses` lists
+  those its presence lists that are addresses, eight at most.
+  `state`, `since` and `last_turn` are as a quest's view says them
+  of who works on it. `title` is its title on one line, cut to 120
+  letters as a stub's is, or null. `process` is whether its hold
+  still runs a program and `memory` the bytes that program and
+  every process below it hold resident, added up; each is null
+  where the answering node can't say it of its own knowledge.
+- `more`: whether that node holds more of them than it said.
+
+Nothing else of a cell is in the view: not its quest, its log, its
+folder, its fence or the line it tells its peers. These bounds hold
+for every way one is asked (HBZALA, 7 December 2026):
+
+- A session writes its own presence, so each time is said as the
+  node reads it and never as it was written, a cell whose id or
+  machine holds something shaped like a token is no row, and a
+  title that does is null.
+- Which process is a session's is never the session's to say.
+  `process` and `memory` are said only by the node of the machine
+  the cell runs on, of a hold that node keeps: the program is the
+  one the holder's own record names, and it is said to run only
+  where the kernel names that holder as its parent as the answer is
+  made, so a number the kernel has since given another is unsaid.
+  A status the node can't read is unsaid too, never said gone:
+  `process` is false only where the hold is parked or the kernel
+  holds no such program. A hold says only the one session found in
+  it that runs still, or the one found in it at all where none
+  does, as a parked one is: where two that run are found in one
+  hold neither is said, whichever is asked for, and one that ended
+  there says nothing once another runs. A session that says a host
+  runs it, in any shape, is never said, since its process is the
+  host's and the hold that joins it to a window runs none of it;
+  nor is any on a machine whose kernel tells none, as a Mac. On a
+  room, which hold a session runs in is the node's own word, read
+  from the peer the kernel names on the session's socket. On a
+  machine where sessions run as the node's account it is matched
+  from the presence against the holder's record. A session there
+  that says another's hold blanks both where that one's own
+  session runs; where the hold has no session of its own, as one
+  that holds a host or a plain program, it is told that hold's
+  program runs and what it holds resident, a number of that
+  machine said to a session already on it.
+- What runs below a hold's program is the session's to choose, so
+  at most 8,192 of the kernel's processes are read to add it up,
+  off the thread the node serves on: past that `process` is said
+  and `memory` is null, never nought, as it is where any listed
+  process can't be read. Each look takes one of the turns the node
+  reads its documents in, four at once, and an ask no turn comes
+  for is told `this node is reading as many documents as it reads
+  at once; ask again`.
+- The log says who asked for which view and how it went, never what
+  it was asked of, which is the asker's to choose, nor a word of
+  the answer.
+
+A node says how cells stand to whoever may ask it a quest's view on
+its own socket or its worker socket ([The Worker
+Socket](#the-worker-socket)), and over a link only to its own
+workers and the machines it made, which hang from it ([A
+Link](#a-link)): no unit and no machine beside it. So the road is
+one hop. A room's node answers for its own cells; every other cell
+it asks of the machine it hangs from, which answers from what its
+own node holds and passes nothing on. That machine holds the own
+word of each session on a machine it links, so a cell on a machine
+the room has no link to is said by it, naming that machine, with
+its state and last turn, and with `process` and `memory` null:
+only that machine's own node could say those, and nothing is asked
+of it through another.
+
+A node or a link's end from before this view knows neither word:
+it takes one as a document's name, and refuses the ask in the words
+it refuses a quest it doesn't hold or reach. Such an end hands on no
+`Cells` answer either, which it reads as `"Otherwise"`. So a room
+reads a cell's view of the machine it hangs from only once both run
+a build that says it, which `views` in a hello doesn't tell; an end
+from before `views` is asked none. `mycelium hyphae show NAME cells`
+draws a machine's cells a line each, `mycelium hyphae show NAME
+cell` the one, and with `-o json` either prints the answer as the
+node gave it.
 
 ## A Held Session
 
