@@ -592,7 +592,8 @@ expect merges "${stale_tip}" \
 git push -q -f origin "${alone}:main"
 # A taking back elsewhere, which leaves the folder as it was, is no
 # going back from it; nor is a commit a head takes back that main
-# never held, as where a writer undid a slip of the head's own.
+# never held, as where a writer undid a slip of the head's own, or
+# names one this checkout doesn't hold.
 git push -q -f origin "${first}:main"
 hush=$(head_on "${first}" src/other.rs)
 hushed=$(lands "${first}" "${hush}")
@@ -616,6 +617,7 @@ slip=$(commit "a slip")
 git revert --no-edit "${slip}" > /dev/null
 echo "and what was meant" >> src/share/exchange.rs
 git add src/share/exchange.rs
+commit "This reverts commit 0123456789012345678901234567890123456789." > /dev/null
 wobble=$(commit "what was meant")
 wobbled=$(lands "${plinthed}" "${wobble}")
 steady=$(taken_back "${wobbled}" "${wobbled}")
