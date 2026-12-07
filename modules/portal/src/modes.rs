@@ -2095,6 +2095,26 @@ mod tests {
             [Does::Go(Motion::Down, 1)],
             "a count from before the cell had the keys was kept"
         );
+        // Nor is one typed before the window itself moves the keys or
+        // stands on another cell, with no key of his between.
+        let ways: [fn(&mut Modes); 3] = [
+            |modes| modes.stand(&["no cell before this one"]),
+            |modes| modes.keep(),
+            |modes| {
+                modes.give_back(None);
+                pressed(modes, &[key(KeyCode::Esc, SHIFT)]);
+            },
+        ];
+        for way in ways {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter('6')]);
+            way(&mut modes);
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)],
+                "a count outlived the keys being moved"
+            );
+        }
     }
 
     #[test]

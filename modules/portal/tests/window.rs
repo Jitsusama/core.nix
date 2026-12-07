@@ -44,13 +44,6 @@ fn names_normal(line: &str) -> bool {
     line == " NOR" || line.starts_with(" NOR ")
 }
 
-/// What the portal's line says at its right, after the squares that
-/// part its two sides, or all it says where it has one side.
-fn at_right(line: &str) -> &str {
-    line.rsplit_once("  ")
-        .map_or(line.trim(), |(_, right)| right)
-}
-
 /// The portal running in a terminal of the test's own.
 struct Running {
     terminal: Joined,
@@ -342,9 +335,10 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         .say
         .send(json!({"changed": [{"key": "cell:MIRROR", "standing": "needs-you"}]}))
         .expect("the stand-in hears");
-    // The whole line: nothing of the cell shown is said beside it.
+    // All of the line's right side, after the squares that part its
+    // two: nothing of the cell shown is said beside it.
     running.until("a cell elsewhere needing him, and the key to it", |rows| {
-        at_right(&rows[23]) == "\u{25cf} 1 needs you \u{b7} Alt+n next"
+        rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
     });
 
     // Escape is the cell's, which says it back as a terminal draws it;
@@ -397,7 +391,7 @@ fn alt_n_as_a_terminal_sends_it_opens_the_next_cell_that_needs_him_and_types_int
     ]);
     let running = asked(&["gate", "room"], cells, sessions, None);
     running.until("the gate at rest, and the key to the mirror", |rows| {
-        rows[0] == "the gate" && at_right(&rows[23]) == "\u{25cf} 1 needs you \u{b7} Alt+n next"
+        rows[0] == "the gate" && rows[23].ends_with("  \u{25cf} 1 needs you \u{b7} Alt+n next")
     });
     // The chord as the terminal sends it in the modes the portal
     // asked for, read back by the portal's own reader of its keys.
@@ -600,7 +594,7 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
     // gone before it, and names no key to the next: the one other
     // that needs him is the one that couldn't be joined.
     let rows = running.until("the cell that needs him", |rows| {
-        rows[0] == "the mirror" && at_right(&rows[23]) == "\u{25cf} 2 of 2 need you"
+        rows[0] == "the mirror" && rows[23].ends_with("  \u{25cf} 2 of 2 need you")
     });
     assert!(
         !rows
