@@ -186,7 +186,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let told = if each.starts {
             draft.from = self.speaker();
             draft.intent = Some(Intent::Question);
-            self.send(&draft).map(drop)
+            self.say(&draft).map(drop)
         } else {
             self.speak(&draft).map_err(|why| why.to_string())
         };
