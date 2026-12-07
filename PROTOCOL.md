@@ -12383,9 +12383,12 @@ every reason but a key not had. That one a key had ends, or another
 reason said in its place: the node keeps one reason a machine, so
 where another was said and ended while the key is still not had,
 the key not had is said once more by the next link to ask the key
-that didn't find it not had at its own last asking, said or not:
-one still up that holds a hand, as its pace runs out, one still up
-that holds none, at its next look, or one that comes up. Until then,
+whose own last look didn't find it not had, said or not: one still
+up within its pace, as that runs out, one still up past its pace or
+holding no hand, at its next look, or one that comes up. A look that
+finds another reason asks no key, so the link that said the key not
+had is such a link itself once a look of its own found the other.
+Until then,
 which where no such link is left is until one comes up, the log's
 last word of the machine is the reason since ended. It keeps them
 of 1,024 machines: past

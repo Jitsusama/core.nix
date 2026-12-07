@@ -247,11 +247,13 @@ fn unhanded(
     }
 }
 
-/// Why one link's handing last said its machine is handed nothing.
+/// Why one link's handing last found its machine handed nothing,
+/// said by it or not.
 struct Noted {
     lender: Arc<Lender>,
     machine: String,
-    /// The reason it said last, none once a budget is handed.
+    /// The reason its last look found, said or not, none once a
+    /// budget is handed or a look finds it standing.
     why: Option<String>,
 }
 
@@ -309,7 +311,8 @@ impl Noted {
     }
 
     /// Whether `why` is to be said: it differs from what this handing
-    /// said last, and from what the lender last said of the machine.
+    /// found last, said or not, and from what the lender last said of
+    /// the machine.
     /// One that stands as this handing said it is counted by the lender
     /// as a look all the same ([`Lender::notes_still`]), so the machine
     /// keeps its place among those the lender notes while its link
