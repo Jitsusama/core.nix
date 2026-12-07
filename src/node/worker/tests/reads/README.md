@@ -13,3 +13,10 @@ made as its hold's session said strict is sent. And how a reader waits
 for its turn: what it sends then is kept, it keeps the place it waited
 in, a turn given to one found gone goes back, and a line that is no
 text costs the ask in hand no turn.
+
+`stood.rs` holds what the worker socket takes of a build's take, a
+module of `../reads.rs` too. It moves no build and lays no mark,
+whatever a hold reads: a take, a stay mark and an update are no ask
+of it. A hold that reads the realm asks how its own room's take went
+and a room beside's over the link, one seat at a time, and a hold
+that reads its own machine alone is told nothing of either.

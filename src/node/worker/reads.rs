@@ -1,8 +1,8 @@
 //! The realm as a room's session reads it, where it can't open the node's
 //! own socket: every session, machine and builder, where work would go,
-//! and the records a read of the cells lists, each as the node's own socket
-//! answers it (Joel, 4 December: every cloud machine does everything).
-//! They start, end and steer nothing.
+//! how a room's take went, and the records a read of the cells lists,
+//! each as the node's own socket answers it (Joel, 4 December: every
+//! cloud machine does everything). They start, end and steer nothing.
 //!
 //! Who reads is never what the ask says. The kernel names the asking
 //! process, the node's record of its holds names the one it runs in, and
@@ -37,7 +37,7 @@ use crate::declared::Kind;
 use crate::placement::Work;
 use crate::receptor;
 use crate::store::Store;
-use crate::wire::{By, Reply, Request};
+use crate::wire::{Answer, By, Reply, Request};
 
 /// The kinds a read of the cells lists, as `mycelium cells` asks them of
 /// a node's own socket: no other kind is held here.
@@ -65,6 +65,13 @@ pub(super) enum Wire {
     /// Which machine of the realm this work should go to, counting
     /// nothing.
     Place(Work),
+    /// How the take of the build `machine` runs went, as that machine
+    /// says it ([`Shared::stood`]): whoever judges whether a build is
+    /// good for every room runs on any of them (KP0L6A 4b166023).
+    Stood {
+        /// The machine asked of, this one or one a link reaches.
+        machine: String,
+    },
 }
 
 impl Wire {
@@ -75,6 +82,7 @@ impl Wire {
             Self::Machines => "the realm's machines",
             Self::Builders => "the realm's builders",
             Self::Place(_) => "where work would go",
+            Self::Stood { .. } => "how a room's take went",
         }
     }
 }
@@ -278,6 +286,22 @@ const READS_AT_ONCE: usize = 4;
 /// The turns [`READS_AT_ONCE`] gives out.
 pub(super) static TURNS: Semaphore = Semaphore::const_new(READS_AT_ONCE);
 
+/// How many asks of how another room's take went are with the node
+/// at once across every connection here. Each crosses the link to
+/// that room, whose far end hands its node two at once and refuses
+/// any past them ([`crate::link`]'s `stood`), and is waited on for as
+/// long as a link's ask is, and as long again where the link dropped
+/// under it and it is asked once more. So the sessions' account has
+/// one, which leaves the other to whoever asks at the node's own
+/// socket while that room's node answers inside the wait: one it
+/// doesn't answer may still be with it when the next is handed. A
+/// seat that asks and asks again waits behind itself. An ask of the
+/// node's own room crosses no link and takes no turn of these.
+const STOOD_AT_ONCE: usize = 1;
+
+/// The turns [`STOOD_AT_ONCE`] gives out.
+pub(super) static STOOD_TURNS: Semaphore = Semaphore::const_new(STOOD_AT_ONCE);
+
 /// What a reader has sent since its last ask, heard while that ask
 /// waited its turn.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -354,6 +378,43 @@ async fn in_turn<S: Store>(
     Some(node.line_apart(request).await)
 }
 
+/// The line that says how the take of the build `machine` runs went,
+/// as the node's own socket answers it ([`Shared::stood`]); none
+/// where its reader hung up waiting its turn ([`turn`]). The node's
+/// own machine is read from what it kept, in a turn of [`TURNS`] as
+/// the sessions are, so it waits on no other room. Another is asked
+/// over its link in the one turn of [`STOOD_TURNS`], and only for a
+/// reader still there in the hold `reads` names, still reading the
+/// realm once the turn is had: one that sent a line more and hung
+/// up, or whose session said strict as it waited, has no link asked
+/// for it. It changes nothing here or there, and the node passes on
+/// another machine's answer whole or not at all, so a session reads
+/// no word of it the node's own socket wouldn't say.
+async fn stood_in_turn<S: Store>(
+    node: &Shared<S>,
+    (held, kind): (&str, Kind),
+    machine: &str,
+    lines: &mut Lines<BufReader<OwnedReadHalf>>,
+    writing: &OwnedWriteHalf,
+    next: &mut Next,
+) -> Option<std::io::Result<Vec<u8>>> {
+    if machine == node.machine {
+        let _turn = turn(&TURNS, lines, writing, next).await?;
+        return Some(as_line(&Answer::from(node.stood(machine).await)));
+    }
+    let _turn = turn(&STOOD_TURNS, lines, writing, next).await?;
+    // Looked at again now the turn is had: a reader heard to send its
+    // next line is listened to no more while it waits, so one gone
+    // since would have a room asked for nobody.
+    if !reads_on(writing).await {
+        return None;
+    }
+    if !still(node, held, kind) {
+        return Some(as_line(&strict_since(held)));
+    }
+    Some(as_line(&Answer::from(node.stood(machine).await)))
+}
+
 /// What a connection that read hears once its hold's session has said
 /// strict.
 fn strict_since(held: &str) -> Reply {
@@ -366,7 +427,8 @@ fn strict_since(held: &str) -> Reply {
 /// Answers the read `first` opens with, and each after it on `lines`,
 /// for the process `asker` names, until it hangs up or asks anything else; one that
 /// may not read the realm is refused once and hung up on. The sessions
-/// and the machines are made in their turn ([`in_turn`]), and nothing
+/// and the machines are made in their turn ([`in_turn`]), how a room's
+/// take went is asked in its own ([`stood_in_turn`]), and nothing
 /// made is sent to a hold that has said strict since ([`still`]).
 pub(super) async fn keep<S: Store>(
     first: First,
@@ -437,6 +499,15 @@ pub(super) async fn keep<S: Store>(
             }
             Wire::Builders => Some(as_line(&node.answer(Request::Builders))),
             Wire::Place(work) => Some(as_line(&node.place_asked(&work, Counts::Never).await)),
+            Wire::Stood { machine } => {
+                // Said for a connection that opened with another read
+                // too, so the log names each hold that asked it.
+                told(format!(
+                    "the worker's session in {held} reads how a room's take went"
+                ));
+                let reads = (held.as_str(), kind);
+                stood_in_turn(&node, reads, &machine, &mut lines, &writing, &mut next).await
+            }
         };
         let Some(Ok(line)) = line else {
             return;

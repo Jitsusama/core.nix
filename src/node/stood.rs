@@ -3,7 +3,7 @@
 
 use super::Shared;
 use crate::store::Store;
-use crate::wire::{Reply, Response};
+use crate::wire::{NO_SUCH_ASK, Reply, Response};
 
 impl<S: Store> Shared<S> {
     /// How the take of the build `machine` runs went: this machine's
@@ -18,7 +18,10 @@ impl<S: Store> Shared<S> {
     /// a word out of the shape a room says it in
     /// ([`crate::take::stood::Stood::whole`]), and an answer to
     /// anything else. Why that machine answered nothing is heard as
-    /// it said it.
+    /// it said it, under that machine's name where it begins as a
+    /// worker socket's words for a line it doesn't know, which
+    /// `mycelium stood` reads as the node it asked being from before
+    /// the ask.
     pub(super) async fn stood(&self, machine: &str) -> Reply {
         if machine != self.machine {
             return match self.asks.stood(machine).await {
@@ -35,6 +38,9 @@ impl<S: Store> Shared<S> {
                     "{machine} answered how its take went with an answer to something else, \
                      so nothing of it is passed on"
                 )),
+                Err(why) if why.starts_with(NO_SUCH_ASK) => {
+                    Err(format!("{machine} answered: {why}"))
+                }
                 Err(why) => Err(why),
             };
         }
