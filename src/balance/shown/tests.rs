@@ -1442,9 +1442,14 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
 }
 
 /// What ends a sentence where a machine doesn't say what its runs in
-/// hand take: what makes one say it.
-const RUNS_SAID: &str = "; a machine says what its runs in hand take only where its node reads \
-                         its queue's record, the file `--queue-record` names";
+/// hand take: each way they stay unsaid, as README says them. A
+/// council (2026-12-07) found the words before sent a reader to
+/// `--queue-record` alone, which names one of the three records a
+/// node reads them from and mends none of the passing causes.
+const RUNS_SAID: &str = "; runs in hand stay unsaid for good where a machine's node reads no \
+                         queue's record or is too old to pass them on, or its harness is too \
+                         old to say them, and otherwise until its room is heard again or a run \
+                         in hand that named no cores is done";
 
 /// A pack of `machines` weighed with no verdict, each of `unsaid`
 /// lacking what it is beside.
