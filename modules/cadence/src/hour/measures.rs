@@ -41,6 +41,7 @@ pub mod site;
 pub mod spent;
 pub mod to_see;
 pub mod unbilled;
+pub mod uncarried;
 pub mod unresolved;
 pub mod way_out;
 pub mod wear;
