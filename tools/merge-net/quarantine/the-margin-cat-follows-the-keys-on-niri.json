@@ -11,5 +11,17 @@
       "test_a_row_closed_under_it_has_it_fall_at_once"
     ],
     "test": "the-margin-cat-follows-the-keys-on-niri"
+  },
+  {
+    "at": 1796681235,
+    "commit": "bf085906faffacea7db65d1c6f184b8ad7410e5e",
+    "due": "2026-12-09",
+    "owner_pr": 8727,
+    "owner_session": "orchestrator",
+    "reason": "failed, then passed, at bf085906faff",
+    "subtests": [
+      "test_keys_back_on_its_column_ride_it_back_with_its_window"
+    ],
+    "test": "the-margin-cat-follows-the-keys-on-niri"
   }
 ]
