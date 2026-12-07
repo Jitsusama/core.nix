@@ -251,3 +251,33 @@ async fn a_room_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds
         "a view read of osprey's quest is listed as none read elsewhere: {index}"
     );
 }
+
+// HBZALA 50648724: a process below any hold is judged by that hold,
+// so a strict one is refused a view as it is everything, with no
+// look at the store; and a process in no hold is refused it too,
+// since nothing yet tells one from a process that left a strict hold
+// behind (our council 000099).
+#[tokio::test]
+async fn a_strict_hold_and_a_process_in_no_hold_are_refused_a_view() {
+    let strict = tempfile::tempdir().expect("a temporary folder");
+    let room = roomed(strict.path(), "\"strict\"", Some(P4242));
+    let refused = answered(&room, view_of(KESTRL)).await;
+    assert!(
+        (refused["Err"].as_str()).is_some_and(|why| why.contains("runs in the strict fence")),
+        "a strict hold reads no view: {refused}"
+    );
+    assert!(
+        room.hyphae.records().is_empty(),
+        "nor is the store looked at for it"
+    );
+
+    let none = tempfile::tempdir().expect("a temporary folder");
+    let room = roomed(none.path(), "\"fence\"", None);
+    let refused = answered(&room, view_of(KESTRL)).await;
+    assert_eq!(
+        refused,
+        json!({"Err": "this process runs in no hold here"}),
+        "a process in no hold reads no view"
+    );
+    assert!(room.hyphae.records().is_empty(), "nor is the store read");
+}
