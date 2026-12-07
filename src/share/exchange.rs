@@ -3993,7 +3993,6 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        let deleted_whole = SentDeleted::at_the_word_of(&other);
         // Boxed, so the talk a link holds is no larger for it.
         let no_body = Box::new(SentNoBody::by(&other));
         // Unread, none is known to be staged, so each is asked from its
@@ -4006,6 +4005,7 @@ impl Exchange {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
             machine,
+            deleted_whole: SentDeleted::at_the_word_of(&other),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
@@ -4059,7 +4059,6 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
-            deleted_whole,
             no_body,
             living_there: BTreeSet::new(),
             above_again: true,
