@@ -16,6 +16,8 @@
 //! waits. A line saying it was sent to run again is kept only where
 //! this ask sent it (`rerun::Offered`).
 
+use super::own::Stands;
+
 /// What a writer is told where a step of the head's own stands beside
 /// its run, between the two: the steps said to run things, and the
 /// run's line to start nothing in its tree.
@@ -30,8 +32,8 @@ pub trait Asks {
     /// What a head behind main is told.
     fn take_main_in(&self) -> String;
     /// Say each step of the head's own that stands before its merge:
-    /// whether none does.
-    fn own_steps(&self) -> bool;
+    /// what stands, and whether something to run was said.
+    fn own_steps(&self) -> Stands;
     /// Start or find the head's run again: whether this ask sent it to
     /// run, and what its writer is told.
     fn run_again(&self) -> (bool, String);
@@ -53,7 +55,7 @@ pub fn settle(behind: bool, asks: &dyn Asks) {
         return;
     }
     // The run starts whatever they say.
-    if !asks.own_steps() {
+    if !asks.own_steps().none() {
         asks.tell(WHERE);
     }
     let (sent, said) = asks.run_again();
@@ -69,12 +71,12 @@ mod tests {
     use std::cell::RefCell;
 
     /// A head whose round says `round`, whose run again was `sent` by
-    /// this ask or not, which `owes` a step of its own or not, and
+    /// this ask or not, of whose own steps `stands` what does, and
     /// which keeps each thing done in turn.
     struct Head {
         round: Result<(), String>,
         sent: bool,
-        owes: bool,
+        stands: Stands,
         did: RefCell<Vec<String>>,
     }
 
@@ -83,7 +85,7 @@ mod tests {
             Self {
                 round,
                 sent,
-                owes: false,
+                stands: Stands::default(),
                 did: RefCell::default(),
             }
         }
@@ -107,9 +109,9 @@ mod tests {
         fn take_main_in(&self) -> String {
             "take main in".to_owned()
         }
-        fn own_steps(&self) -> bool {
+        fn own_steps(&self) -> Stands {
             self.does("own steps");
-            !self.owes
+            self.stands
         }
         fn run_again(&self) -> (bool, String) {
             self.does("run again");
@@ -158,7 +160,11 @@ mod tests {
     #[test]
     fn a_head_owing_a_step_of_its_own_is_told_where_to_do_it_before_its_runs_line() {
         let head = Head {
-            owes: true,
+            stands: Stands {
+                owed: true,
+                asked: true,
+                ..Stands::default()
+            },
             ..Head::new(Ok(()), true)
         };
         assert_eq!(
@@ -173,6 +179,49 @@ mod tests {
             ],
             "a head owing a step beside its run wasn't told where the step is done, or its \
              run's line wasn't the last"
+        );
+    }
+
+    #[test]
+    fn a_head_whose_only_step_is_its_draft_is_told_of_no_other_tree() {
+        // A draft is marked ready, and nothing of it is run in a tree.
+        let head = Head {
+            stands: Stands {
+                draft: true,
+                ..Stands::default()
+            },
+            ..Head::new(Ok(()), true)
+        };
+        assert_eq!(
+            head.settled(false),
+            ["round", "own steps", "run again", "keep", "tell: it runs"],
+            "a head whose only step is its draft was told where to do steps it doesn't have"
+        );
+    }
+
+    #[test]
+    fn a_head_told_to_run_a_test_main_excuses_is_told_where_too() {
+        // Such a test holds no merge, so the steps counted as done, and
+        // "run it all the same" stood beside a run that says to start
+        // nothing in its tree, with no word of where.
+        let head = Head {
+            stands: Stands {
+                asked: true,
+                ..Stands::default()
+            },
+            ..Head::new(Ok(()), true)
+        };
+        assert_eq!(
+            head.settled(false),
+            [
+                "round",
+                "own steps",
+                &format!("tell: {WHERE}"),
+                "run again",
+                "keep",
+                "tell: it runs"
+            ],
+            "a head told to run a test main excuses wasn't told where beside its run"
         );
     }
 

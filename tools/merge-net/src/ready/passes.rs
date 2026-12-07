@@ -207,9 +207,34 @@ fn held_at(
     held(commit, heard.named.as_ref(), &kept(commit), list, root)
 }
 
-/// Whether each VM test the `heard` needs named for `commit` passed at
-/// it, here or brought from another machine, saying why not ([`held`]).
-pub fn each_passed(commit: &str, main: &str, heard: &Heard) -> bool {
+/// What the VM tests `needs` named for a head came to there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tests {
+    /// Each passed.
+    Passed,
+    /// None holds the merge, but one main's quarantine list names whole
+    /// kept no pass, and was asked for all the same.
+    Excused,
+    /// A pass is owed, or `needs` named none a pass can be held against.
+    Owed,
+}
+
+/// What the tests `named` came to by `records` and main's quarantine
+/// `list`, where [`held`] `refused` or not.
+fn came_to(refused: bool, named: Option<&Named>, records: &[String], list: &Value) -> Tests {
+    if refused {
+        Tests::Owed
+    } else if named.is_some_and(|named| !owed(named, records, list).listed.is_empty()) {
+        Tests::Excused
+    } else {
+        Tests::Passed
+    }
+}
+
+/// What the VM tests the `heard` needs named for `commit` came to at
+/// it, here or brought from another machine, saying why where a pass
+/// is owed ([`held`]).
+pub fn each_passed(commit: &str, main: &str, heard: &Heard) -> Tests {
     let root = State::from_env().root;
     // Main's list, as `needs` reads it, so a branch can't excuse itself.
     let list = quarantine::at(&crate::git, main).unwrap_or_else(|why| {
@@ -217,13 +242,12 @@ pub fn each_passed(commit: &str, main: &str, heard: &Heard) -> bool {
         Value::Null
     });
     // The commit's record holds what was brought beside this machine's own.
-    let held = held_at(commit, heard, &list, &root, &|commit| {
-        vec![super::record(commit)]
-    });
+    let kept = |commit: &str| vec![super::record(commit)];
+    let held = held_at(commit, heard, &list, &root, &kept);
     if let Some(said) = &held {
         eprintln!("merge-net: {said}");
     }
-    held.is_none()
+    came_to(held.is_some(), heard.named.as_ref(), &kept(commit), &list)
 }
 
 /// What `ready` says of `commit` while no pass is kept for what is

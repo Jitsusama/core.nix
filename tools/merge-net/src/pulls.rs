@@ -123,16 +123,31 @@ fn refused_as_draft(pull: &Pull) -> String {
     )
 }
 
+/// What `ready` says where GitHub couldn't be asked, for `why`, whether
+/// `commit`'s pull request is a draft.
+fn unasked_as_draft(commit: &str, why: &str) -> String {
+    format!(
+        "GitHub couldn't be asked whether {}'s pull request is a draft, so that isn't said \
+         here; GitHub merges no draft all the same: {why}",
+        crate::state::short(commit)
+    )
+}
+
 /// Why `commit`'s change may not merge as a draft, if its pull request
-/// is one; none when it isn't, or GitHub can't say. The pull request is
+/// is one; none when it isn't; `Err` with what its writer is told when
+/// GitHub can't say. The pull request is
 /// the one `numbered` reads findings by (`pull_for`): asked by the
 /// tree's `branch` alone, `ready` asked of another change's head said
 /// this branch's draft of it, and from a tree on no branch said none.
-#[must_use]
-pub fn drafted(branch: &str, commit: &str) -> Option<String> {
-    let slug = slug_of(&crate::git(&["remote", "get-url", "origin"]).ok()?);
-    let pull = pull_for(&slug, branch, commit).ok()??;
-    pull.draft.then(|| refused_as_draft(&pull))
+pub fn drafted(branch: &str, commit: &str) -> Result<Option<String>, String> {
+    let asked = crate::git(&["remote", "get-url", "origin"])
+        .and_then(|origin| pull_for(&slug_of(&origin), branch, commit));
+    match asked {
+        Ok(pull) => Ok(pull
+            .filter(|pull| pull.draft)
+            .map(|pull| refused_as_draft(&pull))),
+        Err(why) => Err(unasked_as_draft(commit, &why)),
+    }
 }
 
 /// The repository and number of the open pull request `commit` is of:
