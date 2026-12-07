@@ -287,9 +287,10 @@ in
             "${heap}/${prev.qt6.qtbase.qtQmlPrefix}"
           ];
           # So the checks read the heap module the shell loads, its test run
-          # on the shell's own Qt, whose heap's pages it gives back.
+          # on the shell's own Qt, whose heap's pages it gives back, and that
+          # Qt itself, whose build one of them reads.
           passthru = (old.passthru or { }) // {
-            inherit heap;
+            inherit heap qt6;
           };
         });
       wf-recorder = prev.wf-recorder.overrideAttrs (old: {

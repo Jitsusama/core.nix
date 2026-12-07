@@ -100,6 +100,31 @@
     command = "${lib.getExe pkgs.bash} ${../tests/still-windows-draw-nothing-as-animations-start-on-niri.sh} quickshell logs";
   };
 
+  # The shell's own Qt compiles each of its QML files ahead of time only once
+  # what the file imports is made, as
+  # modules/quickshell/tests/qt-compiles-qml-after-what-it-imports.py reads
+  # from the graph Qt's build is run by. A file compiled before a module it
+  # imports had its types written kept fewer of its functions compiled, with
+  # no word said, so Qt's libraries differed between two builds whenever the
+  # builder was busy. The graph is read rather than Qt built twice, since two
+  # builds agree by luck more often than not while the graph lacks its waits
+  # every time: Qt is unpacked, patched and configured as the shell's is, and
+  # nothing of it is built.
+  qt-compiles-qml-after-what-it-imports = graphical.pkgs.quickshell.qt6.qtdeclarative.overrideAttrs {
+    name = "qt-compiles-qml-after-what-it-imports";
+    outputs = [ "out" ];
+    # Nothing is built for its symbols to be split from.
+    separateDebugInfo = false;
+    # Read as soon as it's written, the build's own phase left as Qt's is
+    # so the graph is the one ninja would be given.
+    postConfigure = ''
+      ${lib.getExe pkgs.python3} ${../tests/qt-compiles-qml-after-what-it-imports.py} .
+    '';
+    dontBuild = true;
+    installPhase = "touch $out";
+    dontFixup = true;
+  };
+
   # The wallpaper's picture is read at its screen's own pixels, by niri's scale
   # for the output, as modules/quickshell/tests/wallpaper.qml holds Wallpaper.js
   # to, in Qt's engine.
