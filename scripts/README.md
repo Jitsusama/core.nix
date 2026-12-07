@@ -84,15 +84,23 @@ Programs run beside the repository rather than built into the command:
   pin a later commit rewrote, or one whose name another commit adds
   too, is judged as any test is, and so is every pin where any `test`
   commit in the range touches a Rust file other than as a test's
-  alone, since no `test` commit is reverted. A commit that says it
+  alone, or a file of another kind a build could read, since no
+  `test` commit is reverted: the line that says so names the file and
+  the way out. A Rust file built for tests alone, as a stand-in
+  declared straight under `#[cfg(test)]`, is a test's whole, and what
+  a commit touches is read in the tree the pins run in. A file of
+  another kind stands where it is cargo's own, where Rust there names
+  it for the compiler to read, or where it lies under `src` or
+  `benches` and is no folder's `README.md`. A commit that says it
   pins and adds no test the script can name is said, and nothing of
-  it is counted. The last line of a run that ends 0 says how many
-  were red first and how many pins passed before.
+  it is counted. A pin that fails is told what the run said of it.
+  The last line of a run that ends 0 says how many were red first and
+  how many pins passed before.
   Where `CARGO_TARGET_DIR` is set it builds into a folder under that
   one of the tree's own, so a build folder trees share never holds
   main's code as a tree's build.
 - `red-first-test.sh`: its cases, with a stand-in cargo, which
-  `merge-gate-holds` runs
+  `merge-gate-holds` runs, and runs again under the one true awk
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-train-test.sh`: the train's cases, in a repository of its own,
