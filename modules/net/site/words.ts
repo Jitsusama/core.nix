@@ -214,14 +214,17 @@ function shellWord(word: string): string {
 const SHAPING = String.raw`\u00ad\u1160\u180b-\u180f\u200c\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}`;
 
 /**
- * A flag its tags spell, as the kit keeps one: the waving flag, then a
- * region's code of three to seven tags, each a small letter or a digit,
- * then the tag that ends it. A tag anywhere else, U+E0020 to U+E007F,
- * draws nothing and spells words all the same, so a name could carry a
- * sentence nobody sees into the line pasted; it's unseen like any other
- * mark that draws nothing.
+ * A flag its tags spell, as the kit keeps one: the waving flag, the
+ * tags that spell England's code, Scotland's or Wales's (gbeng, gbsct,
+ * gbwls), the three a font draws a flag for, and the tag that ends
+ * them. A tag anywhere else, U+E0020 to U+E007F, or in any other code
+ * after a flag, draws nothing and spells words all the same, so a name
+ * could carry a sentence nobody sees into the line pasted; it's unseen
+ * like any other mark that draws nothing. For `replace` alone: a
+ * global expression keeps its place between two calls of `test`.
  */
-const FLAG = /\u{1f3f4}[\u{e0030}-\u{e0039}\u{e0061}-\u{e007a}]{3,7}\u{e007f}/gu;
+const FLAG =
+  /\u{1f3f4}\u{e0067}\u{e0062}(?:\u{e0065}\u{e006e}\u{e0067}|\u{e0073}\u{e0063}\u{e0074}|\u{e0077}\u{e006c}\u{e0073})\u{e007f}/gu;
 
 /**
  * What a terminal could be handed besides the words it shows: a control
@@ -274,7 +277,8 @@ const OPENS_BARE = new RegExp(
  * Whether a word pastes into a terminal just as the page shows it:
  * something to read, with nothing unseen, no run of spaces, since a page
  * shows a run as one, and nothing that draws nothing where a word starts.
- * A flag is read without the tags that spell it, which are its own.
+ * A flag is read without the tags that spell it, which are its own; the
+ * flag itself stays, so what stood either side of it isn't joined.
  */
 function pastesAsRead(word: string): boolean {
   const drawn = word.replace(FLAG, "\u{1f3f4}");
