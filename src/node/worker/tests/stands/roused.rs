@@ -69,7 +69,7 @@ pub(super) fn made_again(dir: &Path, before: &Shared<Memory>) -> Shared<Memory> 
 /// store first, the reverse of a node's start, so nothing held the
 /// floor where the node before left it until the store was read,
 /// nor the look that read asks.
-async fn started_again(dir: &Path, before: &Shared<Memory>) -> Shared<Memory> {
+pub(super) async fn started_again(dir: &Path, before: &Shared<Memory>) -> Shared<Memory> {
     let again = made_again(dir, before);
     again.read_sessions();
     again.read_messages();
@@ -86,7 +86,7 @@ fn settled(shared: &Shared<Memory>) -> Vec<String> {
 
 /// The floor the node of `shared` kept beside its holds, in
 /// milliseconds.
-fn floor_kept(shared: &Shared<Memory>) -> i64 {
+pub(super) fn floor_kept(shared: &Shared<Memory>) -> i64 {
     let said = fs::read_to_string(shared.held.join("roused")).expect("what it settled is kept");
     let floor = said
         .lines()
@@ -388,21 +388,23 @@ async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
 
 // Round council-20261207T015113089-000078 (F4, F12, F16): every line
 // stays to be judged in a node's first minutes, so more than the 256
-// kept may wait, and the oldest, those its store held as it started,
-// were let go with no word. The journal says so once, with how many
-// went then.
+// kept may wait, and the first to reach the room were let go with
+// no word. The journal says so once, with how many went then.
 #[test]
 fn a_node_says_once_that_it_let_go_lines_yet_to_be_judged() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = reads::room(room.path(), None);
     shared.read_sessions();
+    // A node reads its store before a line lands, and its first
+    // minutes run from that read.
+    shared.read_messages();
     // No runtime runs here, so each look is made on this thread.
     for n in 0..258 {
         let id = kept(&shared, &line(n, "@9WRKR9", "question"));
         shared.read_message(&id);
     }
-    let let_go = "let 1 lines go that were yet to be judged against a seat, the first sent \
-                  of more than the 256 this node keeps for that";
+    let let_go = "let 1 lines go that were yet to be judged against a seat, the first to \
+                  reach this room of more than the 256 this node keeps for that";
     assert_eq!(says(let_go), 1, "at the first let go, and not at the next");
 }
 
