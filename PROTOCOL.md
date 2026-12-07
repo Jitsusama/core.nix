@@ -2279,12 +2279,28 @@ The lines are:
     way is taken a build of `mycelium` alone, which the node holds to
     its own key and floor whoever asked, and only where the take says
     `passed`, which a node says, as `true`, of a build its own health
-    proved as it passes it on and of no other take: one a process asked
-    at a room's socket says none, so the room beside it refuses it,
+    proved as it passes it on and of no other take, or where the take
+    names this room among the rooms it goes onward to (`to`), as one a
+    process asked at the other room's socket does (below). Any other
+    is refused,
     `HERE takes a build of mycelium from OTHER, a room beside it, only
-    where OTHER's node says it proved the build and passes it on, which
-    this take doesn't say: one asked at OTHER's socket is none, and a
-    node older than that word says it of none`. Its `harness` is
+    where OTHER's node says it proved the build and passes it on, or
+    where the take names HERE among the rooms it goes onward to, and
+    this take does neither: one asked at OTHER's socket of every room,
+    or of rooms HERE isn't among, is none, and a node older than both
+    words says neither`. One handed on that only names the room is
+    said so in the end's log, `take: OTHER asked it at its own socket
+    and named HERE: no room is said to have proved the build, and HERE
+    takes it as one passed on, which its mark holds`, and the room's
+    node is told of either that a room beside it asks, so the mark that
+    keeps the room on the build it runs holds both. A take that names
+    the room is told so from any other end too, the machine that made
+    the room alone left out, since a take is heard ahead of the facts
+    said before it and the room may hold its asker as no room yet:
+    `take: OTHER asked it and named HERE, though OTHER has not said it
+    is a room beside HERE: HERE takes a build that names it as one
+    passed on, which its mark holds, from every machine but the one
+    that made it`. Its `harness` is
     refused, as no room passes one on, and a sibling nothing proved is
     refused every take and told which proof it lacked. Each take an end
     refuses a sibling is said with why in the log of the node that
@@ -7604,7 +7620,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -7745,6 +7761,14 @@ link here is too old to be asked how a take went`. A link says
 `stays` as it connects too, since one older can't
 read a `Stays`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a brake's word`.
+A link says `beside` as it connects too: its end holds a take its
+node says was asked by name (`named`, which the node says of a take
+of `mycelium` it let by only for naming the machine asked among the
+rooms it goes onward to) to a room beside this one (Taking a Build),
+which an end from before that hold sends on whatever the machine is.
+To a link that doesn't say it the node answers such a take itself
+as `<machine>'s link here is too old to carry a build asked of it by
+name`, and hands it every other take as before.
 The link that is
 too old runs on the machine that says so, where the named machine's
 dial started it, so this machine is the one to renew, not the one
@@ -11393,13 +11417,18 @@ second hold beside the word, for the rooms that don't. So the node of a
 machine that declares
 itself a worker sends a `"Take"` asked at its socket to another machine
 only where its own link, since the node started, said that machine is a
-worker of its own by its way in, which no room beside it is; any other
+worker of its own by its way in, which no room beside it is, or where
+the take is of `mycelium` and names that machine among the rooms it
+goes onward to; any other
 it refuses, `HERE declares itself a worker, and a worker asks another
 machine to take a build only where a link this node dialled says that
 machine is a worker of this one's, which none says of MACHINE now: if
 MACHINE is one, its link says so as it comes back after this node
-starts, so ask again then; if not, ask at MACHINE itself, or at a
-machine that declares itself no worker, which this holds to nothing`,
+starts, so ask again then; if it is a room beside this one, ask it a
+build of mycelium and name it among the rooms the build goes onward to,
+`--onward MACHINE`, which it takes as one passed on; if neither, ask at
+MACHINE itself, or at a machine that declares itself no worker, which
+this holds to nothing`,
 and its log says who asked. Only this node's own
 dial of a worker it made lays that mark: a machine that dialled this
 one, and one it dialled by a line of its SSH file, never has it, so the
@@ -11414,6 +11443,24 @@ and it turns away takes that crossed before, of each machine that is no
 worker of the asking machine's by its way in: a lasting machine it
 dialled and a machine it made for the person are two, since a machine
 that costs money declares itself a worker whether or not it is a room.
+A take of `mycelium` that names such a machine among the rooms it goes
+onward to is let by here, the node keeping no word of what a machine
+declares, and only once the node read that this machine declares
+itself a worker; it is turned away by the end of the link it would
+leave over, which heard that machine say what it is (below). The node
+tells that end the take was asked by name, a word (`named`) that
+stands only between a node and the end of its own link: no request at
+a socket and no frame on a link holds it. The one machine the node
+does keep word of, the one its own record says made this machine, is
+asked none: `HERE asks MACHINE to take no build by name: MACHINE made
+HERE, by HERE's own record, and a worker asks a build by name only of a
+room beside it; ask at MACHINE itself, or at a machine that declares
+itself no worker`; and where that record stands and can't be read,
+`HERE can't read which machine made it (WHY), so whether MACHINE is a
+room beside it can't be said, and it is asked no build by name`. A
+machine this node made for the person, which declares itself a worker
+and didn't make this one, reads to the end as a room beside it; it is
+held by what proved the link, and a provider's program proves no name.
 That holds a session on a room for as long as the room's own declaration
 stands: one that fails to read holds as a worker's does, the refusal
 then opening `HERE can't read what it declares at FILE: WHY; it may be
@@ -11495,11 +11542,57 @@ can't be looked at, holds too. The mark holds a build from going out of
 the room it stands on and nothing from coming in: a marked room is still
 asked by a room beside it that passes a build on, and takes it and
 restarts on it. So whoever holds a build back from rooms that pass one
-on marks each room that takes it first, before its take. What comes in
+on marks each room that takes it first, before its take.
+
+A room asks a room beside it for a first take too, the machine that made
+them asked nothing: `mycelium take ROOM mycelium PATH --onward
+ROOM,ROOM` at any room's socket, the room asked among the rooms named.
+The asking room's node sends it only so named, and the end of its link
+sends it only to a room beside it: a machine that declares itself a
+worker, as the asker does, and didn't make the asker. The machine that
+made the asker takes it as a plain take, which no mark holds, and so
+does any build from before a room held every take that names it (A
+Link, above), so of the machine
+that made it, of one that declares itself no worker and of one that
+declares nothing the asker hears `HERE asks MACHINE to take no build by
+name: MACHINE made HERE` (or `declares itself no worker`, or `declares
+nothing`)`, and a worker asks a build by name only of a room beside it,
+which declares itself a worker as it does; ask at MACHINE itself, or at
+a machine that declares itself no worker`. While either end has yet to
+say what it is nothing is asked yet, and the asker hears `MACHINE has
+yet to say what it declares, so whether it is a room beside HERE isn't
+known and it is asked no build by name yet; ask again`, or `HERE's end
+of its link to MACHINE has yet to say that HERE is a worker, as HERE's
+node read that it is, so whether MACHINE is a room beside it isn't known
+and MACHINE is asked no build by name yet; ask again`. Which take was
+asked by name is the node's to say, which reads what its machine
+declares at each ask, and the end never works it out: an end that takes
+its machine for anything but a worker is behind its node, and asks
+nothing until it has said so. The end sends it only over a link that
+proved the room asked, by its key or
+by a line's dial, and only to an end that says `stays`, so one the brake
+of the machine that made it can hold: of an older end the asker hears
+`MACHINE's mycelium is too old to be asked a build by a room beside it:
+it hands on no brake, so nothing but a hand at MACHINE could hold it
+there`, of an end nothing proved `HERE asks MACHINE, a room beside it,
+to take no build: nothing proved it is MACHINE, neither the key this
+link came in by nor this node's dial of a line of its SSH file`. In each
+case nothing crosses. A room asks so only from a build that holds all of
+this: an older node refuses the take at its socket as a worker's, and an
+older room that is asked refuses it as one no node passed on.
+The room asked takes it as a build passed on: held to the one key and
+its floor, left where it is of the revision the room runs, answered as
+on trial where it is, and refused while the room's mark stands. No room
+has proved such a build, so the first room it restarts is its proof, and
+it goes on from there only to the rooms named. Every room such a take
+restarts is one its asker named.
+
+What comes in
 is held by a mark of its own: while `links/mycelium.stays` stands beside
 a node's link, the room takes no build a room beside it passes on. It is
 refused, `PATH is passed on and not taken: MARK stands, and keeps this
-room on the build it runs until one is asked of it by name`, which the
+room on the build it runs until its maker or its own socket asks one of
+it`, which the
 room that passed it reads as any refusal before a trial and so asks the
 next room, and which this room's log says as that take's end. The mark
 is read before anything is fetched, so a room that stays looks at no
@@ -11519,8 +11612,8 @@ which is so of a mark that can't be looked at as of one laid. A mark
 laid after the last read holds the next take and not this one, and the
 node's log says so as it restarts: `mycelium: took PATH, and restarts on
 it, though MARK stands, and keeps this room on the build it runs until
-one is asked of it by name; the read before the link was pointed found
-none, so
+its maker or its own socket asks one of it; the read before the link was
+pointed found none, so
 that holds the next build passed on and not this one`. A mark that is no
 file, or that can't be looked at, holds as it does for the other, and is
 said there in its own words. Two builds passed on are answered and not

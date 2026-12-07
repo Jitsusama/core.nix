@@ -277,6 +277,7 @@ async fn a_harness_is_asked_of_its_unit_by_its_path_and_the_hash_nix_gives_it() 
         kind: Kind::Harness,
         path: path.clone(),
         onward: Onward::No,
+        named: false,
     };
     let asked = asked_of_its_unit(&tern, &take).await;
     assert_eq!(
@@ -307,6 +308,7 @@ async fn a_harness_waits_while_a_build_of_mycelium_proves_itself() {
         kind: Kind::Harness,
         path: path.clone(),
         onward: Onward::No,
+        named: false,
     };
     let ended = tokio::time::timeout(Duration::from_secs(30), here(&tern.given, &take)).await;
     assert_eq!(
@@ -345,6 +347,7 @@ async fn a_harness_whose_hash_nix_spells_otherwise_is_asked_of_no_unit() {
             kind: Kind::Harness,
             path: path.clone(),
             onward: Onward::No,
+            named: false,
         };
         let ended = tokio::time::timeout(Duration::from_secs(30), here(&tern.given, &take)).await;
         assert_eq!(

@@ -10235,8 +10235,16 @@ impl<S: Store> Shared<S> {
         // end judged who asked it. Whatever names another is a
         // process's word at this socket, `from` among it.
         let linked = from.is_some() && machine == self.machine;
-        let refused =
-            crate::take::word::refused(&take, linked).or_else(|| self.refuses_a_take_of(machine));
+        // Whether it is asked by name is this node's to say, and no
+        // word of whoever asked: it is said to the end of the link
+        // that carries the take, which holds it by that word.
+        let judged = crate::take::word::refused(&take, linked)
+            .map_or_else(|| self.judges_a_take_of(machine, &take), Err);
+        let (refused, named) = match judged {
+            Ok(named) => (None, named),
+            Err(why) => (Some(why), false),
+        };
+        let take = crate::take::Take { named, ..take };
         // A room beside this one passed it on, as the end of its
         // link heard it say: a word a process here may write too,
         // which only has less taken.
@@ -10349,15 +10357,33 @@ impl<S: Store> Shared<S> {
     /// back after the node started, so the refusal says to ask again
     /// of a machine that is one (our council 000127, F20), and names
     /// for any other the two ways on that hold in each case.
-    fn refuses_a_take_of(&self, machine: &str) -> Option<String> {
+    ///
+    /// A build of mycelium whose take names its rooms, and `machine`
+    /// among them, is let by where this node read that it declares
+    /// itself a worker, and answered `true`: asked by name. What
+    /// `machine` is this node keeps no word of but which machine
+    /// made this one, which is asked none ([`Self::by_name`]); the
+    /// end of the link holds the take to a room beside it, and asks
+    /// one only as that room can be held ([`crate::link`]), by this
+    /// node's word that it was asked by name, since the end knows
+    /// what this machine is only as of when it last said it. A link
+    /// that runs apart from this node is handed one only where it
+    /// says its end holds it so ([`link::carried::Newer::Beside`]).
+    /// A declaration that can't be read holds such a take as it
+    /// holds any: the end reads the same file as declaring nothing,
+    /// and would let it by (council 000167).
+    fn judges_a_take_of(&self, machine: &str, take: &crate::take::Take) -> Result<bool, String> {
         if machine == self.machine || self.store.is_worker(machine) {
-            return None;
+            return Ok(false);
         }
         let here = &self.machine;
         let held = match self.declares() {
             Ok(declared) => {
                 if !declared.is_some_and(|said| said.is_worker()) {
-                    return None;
+                    return Ok(false);
+                }
+                if take.kind == crate::take::Kind::Mycelium && take.onward.names(machine) {
+                    return self.by_name(machine).map(|()| true);
                 }
                 format!("{here} declares itself a worker")
             }
@@ -10367,13 +10393,40 @@ impl<S: Store> Shared<S> {
                 crate::take::told::plain(&why)
             ),
         };
-        Some(format!(
+        Err(format!(
             "{held}, and a worker asks another machine to take a build only where a link this \
              node dialled says that machine is a worker of this one's, which none says of \
              {machine} now: if {machine} is one, its link says so as it comes back after this \
-             node starts, so ask again then; if not, ask at {machine} itself, or at a machine \
-             that declares itself no worker, which this holds to nothing"
+             node starts, so ask again then; if it is a room beside this one, ask it a build \
+             of mycelium and name it among the rooms the build goes onward to, `--onward \
+             {machine}`, which it takes as one passed on; if neither, ask at {machine} \
+             itself, or at a machine that declares itself no worker, which this holds to \
+             nothing"
         ))
+    }
+
+    /// Why `machine` is asked no build by name, where it isn't: it
+    /// is the machine this node's own record says made this one, or
+    /// that record stands and can't be read. The end of a link
+    /// tells its maker by that machine's hello, which a link this
+    /// node dialled reads as unsaid, so the record is what holds
+    /// here, as it holds a build passed on
+    /// ([`crate::take::passed::whom`]; council 000167, F17).
+    fn by_name(&self, machine: &str) -> Result<(), String> {
+        let here = &self.machine;
+        match self.shares.as_deref().map_or(Ok(None), Places::maker) {
+            Ok(Some(maker)) if maker == machine => Err(format!(
+                "{here} asks {machine} to take no build by name: {machine} made {here}, by \
+                 {here}'s own record, and a worker asks a build by name only of a room beside \
+                 it; ask at {machine} itself, or at a machine that declares itself no worker"
+            )),
+            Ok(_) => Ok(()),
+            Err(error) => Err(format!(
+                "{here} can't read which machine made it ({}), so whether {machine} is a \
+                 room beside it can't be said, and it is asked no build by name",
+                crate::take::told::plain(&error.to_string())
+            )),
+        }
     }
 
     /// Has `machine` take the signed build `take` names: this one itself
@@ -18804,6 +18857,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             stood,
             stays,
             held,
+            beside,
         }) = request
         {
             let said = link::carried::Carries::of([
@@ -18815,6 +18869,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
                 (link::carried::Newer::Stood, stood),
                 (link::carried::Newer::Stays, stays),
                 (link::carried::Newer::Held, held),
+                (link::carried::Newer::Beside, beside),
             ]);
             carry_to_link(&shared, (&machine, said), lines, writing).await;
             return;
@@ -18926,7 +18981,12 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             passed,
             onward,
         }) => {
-            let take = crate::take::Take { kind, path, onward };
+            let take = crate::take::Take {
+                kind,
+                path,
+                onward,
+                named: false,
+            };
             shared
                 .take_build(&machine, take, (from, passed))
                 .await
@@ -36745,6 +36805,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         proved(&builds, &take);
         let asked = async {
@@ -36898,6 +36959,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("proved")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         proved(&builds, &take);
         let first = async {
@@ -36924,9 +36986,11 @@ exec sleep 30 >/dev/null 2>&1
             "skiff declares itself a worker, and a worker asks another machine to take a \
              build only where a link this node dialled says that machine is a worker of \
              this one's, which none says of {machine} now: if {machine} is one, its link \
-             says so as it comes back after this node starts, so ask again then; if not, \
-             ask at {machine} itself, or at a machine that declares itself no worker, \
-             which this holds to nothing"
+             says so as it comes back after this node starts, so ask again then; if it is \
+             a room beside this one, ask it a build of mycelium and name it among the rooms \
+             the build goes onward to, `--onward {machine}`, which it takes as one passed \
+             on; if neither, ask at {machine} itself, or at a machine that declares itself \
+             no worker, which this holds to nothing"
         )
     }
 
@@ -36953,6 +37017,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::No,
+            named: false,
         };
         assert_eq!(
             never_left(&shared, "tern", &take).await.as_deref(),
@@ -36980,6 +37045,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::No,
+            named: false,
         };
         shared.asks.taking_no_ask_as("wren");
         assert_eq!(
@@ -37077,6 +37143,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -37131,6 +37198,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         let fact = |ended: &str, at: &str| {
             json!({"kind": "mycelium", "path": take.path, "ended": ended,
@@ -37226,6 +37294,7 @@ exec sleep 30 >/dev/null 2>&1
                 kind: crate::take::Kind::Mycelium,
                 path: dir.path().join("store").join(store_entry("mycelium")),
                 onward: crate::take::Onward::All,
+                named: false,
             };
             let socket = bind(&dir.path().join("node").join("work.sock")).expect("it binds");
             let mut taking = tokio::spawn(take_clients(
@@ -37297,6 +37366,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -37328,6 +37398,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -37432,6 +37503,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -37610,6 +37682,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         proved(&builds, &take);
         let said = said_opening("take passed on no further: ").await;
@@ -37641,6 +37714,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: dir.path().join("store").join(store_entry("mycelium")),
             onward: crate::take::Onward::All,
+            named: false,
         };
         let _passing = passing_on(&shared);
         proved(&shared.builds, &take);
@@ -38110,6 +38184,7 @@ exec sleep 30 >/dev/null 2>&1
             kind: crate::take::Kind::Mycelium,
             path: build.clone(),
             onward: crate::take::Onward::No,
+            named: false,
         };
 
         let asked = take_of_kestrel(take.kind, &build);

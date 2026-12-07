@@ -66,6 +66,7 @@ async fn a_build_that_stands_unproved_is_tried_again_whatever_was_taken_since() 
         kind: Kind::Harness,
         path: tern.path("xxx-harness"),
         onward: Onward::No,
+        named: false,
     };
     keep(&tern.given.kept, &Taken::now(&harness, TOOK, None));
 

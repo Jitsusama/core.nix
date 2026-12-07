@@ -322,10 +322,13 @@ pub enum Request {
         /// itself. It is logged with the take, and decides nothing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<String>,
-        /// Whether the node of `from` proved the build by its own
-        /// health and passes it on, as the link's end handing it heard
-        /// of a room beside this machine. A build of the revision this
-        /// node runs is then left, so it only ever has less taken.
+        /// Whether a room beside this machine asks it, as the link's
+        /// end handing it heard: the node of `from` proved the build
+        /// by its own health and passes it on, or a client of that
+        /// node named this machine among the rooms the build goes
+        /// onward to. A build of the revision this node runs is then
+        /// left, and the mark that keeps this machine on the build
+        /// it runs holds it, so it only ever has less taken.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
         /// Whether the build is to go onward, and to which rooms: once
@@ -444,6 +447,12 @@ pub enum Request {
         /// a link that doesn't say is handed none.
         #[serde(default)]
         held: bool,
+        /// Whether the link's end holds a take of mycelium that
+        /// names its machine to a room beside this one, which one
+        /// older than that hold sends on whatever the machine is; a
+        /// link that doesn't say is handed none.
+        #[serde(default)]
+        beside: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:

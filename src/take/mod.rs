@@ -189,6 +189,15 @@ pub struct Take {
     /// node asks those of them beside it to take it too ([`passed`]).
     #[serde(flatten)]
     pub onward: Onward,
+    /// Whether this machine's node, a worker's, let the take by only
+    /// because it names the machine asked among the rooms it goes
+    /// onward to, so the end of its link holds it to a room beside
+    /// this one ([`crate::link`]). The node says it of a take as it
+    /// hands it to that end and nowhere else: a request at a socket
+    /// and a frame on a link have no such field, so no client and no
+    /// other machine says it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub named: bool,
 }
 
 /// How a take ended, as a machine's `taken` fact says it.

@@ -170,6 +170,14 @@ impl Onward {
         matches!(self, Self::To(_) | Self::All)
     }
 
+    /// Whether this word names `room` among the rooms its build goes
+    /// onward to, which only a word that names its rooms does
+    /// ([`Self::To`]): every room named is one whoever asked chose.
+    #[must_use]
+    pub fn names(&self, room: &str) -> bool {
+        matches!(self, Self::To(rooms) if rooms.contains(room))
+    }
+
     /// Whether a build may be passed on to `room` by this word.
     #[must_use]
     pub fn reaches(&self, room: &str) -> bool {
@@ -377,6 +385,7 @@ pub(super) fn keep(links: &Path, path: &Path, onward: &Onward) -> io::Result<()>
         kind: Kind::Mycelium,
         path: path.to_owned(),
         onward: onward.clone(),
+        named: false,
     };
     let next = links.join(NAMED_NEXT);
     super::pointed::gone(&next)?;

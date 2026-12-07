@@ -552,7 +552,8 @@ enum Action {
     /// and prints what stands there after; refused or unanswered it
     /// prints nothing and fails, saying why. A room hears this only
     /// from the machine that made it, over a link its key proved; a
-    /// build asked of the room by name is taken all the same.
+    /// build that machine or the room's own socket asks of it is
+    /// taken all the same.
     #[command(after_help = "Example:\n  mycelium stays tern --lift")]
     Stays {
         /// The room, such as `tern`.
@@ -584,6 +585,8 @@ enum Action {
         /// node asks those of them beside it to take it too, and each
         /// that does asks those beside itself. Said with no rooms it
         /// is refused. Without this the take is of the one machine.
+        /// A room asks a room beside it only so, naming it: `take
+        /// wren mycelium PATH --onward wren,osprey`.
         #[arg(long, value_name = "ROOMS", num_args = 0..=1, value_delimiter = ',')]
         onward: Option<Vec<String>>,
         /// Has the build go onward to every room in reach of each

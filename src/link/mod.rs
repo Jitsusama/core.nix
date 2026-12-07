@@ -48,6 +48,7 @@
 //! How an end is reached is [`dial`]'s, and which ends to reach is
 //! [`discovery`]'s.
 
+mod beside;
 mod brake;
 mod build_said;
 #[cfg(test)]
@@ -5855,6 +5856,7 @@ impl<S: Store> End<S> {
                 kind,
                 path,
                 onward: onward.clone(),
+                named: false,
             };
             said!("{}", handed((room, here), &take, Some(said)));
         }
@@ -6815,10 +6817,8 @@ impl<S: Store> End<S> {
             let _ = ask.answer.send(Err(why));
             return Ok(());
         }
-        if matches!(ask.asked, Asked::Passed(_))
-            && let Some(why) = self.passed_no_build_because()
-        {
-            // Answered as a room that refused it would answer, so the
+        if let Some(why) = self.asks_no_build_because(&ask.asked) {
+            // Answered as a room that refused it would answer, so a
             // passing goes on to the next room at once.
             let _ = ask.answer.send(Err(why));
             return Ok(());
@@ -9748,7 +9748,12 @@ impl<S: Store> End<S> {
                 passed,
                 onward,
             } => {
-                let take = crate::take::Take { kind, path, onward };
+                let take = crate::take::Take {
+                    kind,
+                    path,
+                    onward,
+                    named: false,
+                };
                 self.take_build(ask, &from, take, passed);
             }
             _ => {}
@@ -9803,14 +9808,23 @@ impl<S: Store> End<S> {
     /// why a take was refused in words of its own, never the asker's.
     ///
     /// A room beside this one is handed on for only where it says its
-    /// node `passed` the build on, having proved it: what its node
-    /// was asked at its socket is refused, as an older build of it
-    /// wouldn't. That word adds to what proved the room and stands in
-    /// for none of it, and of any other end it is heard as unsaid, so
-    /// the machine that made this one moves it as it always did.
+    /// node `passed` the build on, having proved it, or where the take
+    /// names this machine among the rooms it goes onward to
+    /// ([`beside`]): what its node was asked at its socket otherwise
+    /// is refused, as an older build of it wouldn't. Either word adds
+    /// to what proved the room and stands in for none of it, and of
+    /// any other end it is heard as unsaid, so the machine that made
+    /// this one moves it as it always did. This machine's node is
+    /// told of either that a room beside it asks, so its mark holds
+    /// both ([`crate::take::passed::stays`]), and it is told the same
+    /// of a take that names this machine from any other end but the
+    /// machine that made it: the asker's end sends one only to a
+    /// room beside it, and what this end holds the asker as may be
+    /// behind that ([`beside::named_by_no_room`]).
     fn take_build(&self, ask: u64, from: &str, take: crate::take::Take, passed: bool) {
         use crate::take::told::handed;
         let answering = self.answering.clone();
+        let named = take.onward.names(&self.here);
         let between = (self.other.as_str(), self.here.as_str());
         // A sibling a line alone proved passes on a build of mycelium
         // alone, which this says for itself. A keyed sibling's harness
@@ -9829,18 +9843,8 @@ impl<S: Store> End<S> {
                     self.here
                 ),
             ))
-        } else if sibling && !passed {
-            Err((
-                "it wasn't said to be one its node proved and passes on",
-                format!(
-                    "{here} takes a build of mycelium from {other}, a room beside it, only \
-                     where {other}'s node says it proved the build and passes it on, which \
-                     this take doesn't say: one asked at {other}'s socket is none, and a \
-                     node older than that word says it of none",
-                    here = self.here,
-                    other = self.other
-                ),
-            ))
+        } else if sibling && !(passed || named) {
+            Err(beside::neither(&self.here, &self.other))
         } else if from != self.other {
             Err((
                 "it was handed on for another machine",
@@ -9868,12 +9872,23 @@ impl<S: Store> End<S> {
             }
         };
         said!("{}", handed(between, &take, None));
-        let between = (self.here.clone(), self.other.clone());
-        // Heard only of a room beside this one: the word of any other
+        // Told of a room beside this one, whichever of its two words
+        // it said, and of any other end but the machine that made
+        // this one whose take names this machine: the asking end
+        // sends such a take only to a room beside it, by what each
+        // end last said, and this end hears a take ahead of the
+        // facts said before it, so it may hold the asker as no room
+        // yet (council 000173, F17). The word `passed` of any other
         // end has nothing kept that would else be taken.
-        let passed = passed && sibling;
+        let held = sibling || (named && !self.homed.made);
+        if sibling && !passed {
+            said!("{}", beside::named(&self.here, &self.other));
+        } else if held && !sibling {
+            said!("{}", beside::named_by_no_room(&self.here, &self.other));
+        }
+        let between = (self.here.clone(), self.other.clone());
         tokio::spawn(async move {
-            let reply = starts::take(node, between, take, passed).await;
+            let reply = starts::take(node, between, take, held).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -25033,6 +25048,7 @@ mod tests {
                 kind,
                 path: "/nix/store/abc-build".into(),
                 onward: crate::take::Onward::No,
+                named: false,
             };
             let between = ("kestrel".to_owned(), "tern".to_owned());
             starts::take(node.to_owned(), between, take, false)
@@ -25530,6 +25546,7 @@ mod tests {
                 kind: crate::take::Kind::Harness,
                 path: "/nix/store/abc-harness".into(),
                 onward: crate::take::Onward::No,
+                named: false,
             })
         };
         assert_eq!(cannot_carry(&take(), &realm("kestrel").hello()), None);
@@ -42424,21 +42441,23 @@ mod tests {
             far: "tern".to_owned(),
         };
         let unsaid = "skiff takes a build of mycelium from tern, a room beside it, only where \
-                      tern's node says it proved the build and passes it on, which this take \
-                      doesn't say: one asked at tern's socket is none, and a node older than \
-                      that word says it of none";
+                      tern's node says it proved the build and passes it on, or where the \
+                      take names skiff among the rooms it goes onward to, and this take does \
+                      neither: one asked at tern's socket of every room, or of rooms skiff \
+                      isn't among, is none, and a node older than both words says neither";
         // An end older than the word, and one whose node was asked
         // the take at its socket, each say none.
         for said in [None, Some(false)] {
-            let before = said_times("it wasn't said to be one its node proved and passes on");
+            let before =
+                said_times("it was neither passed on by that room's node nor names this one");
             let take = a_take_said(said);
             let (reply, taken) =
                 a_room_asked_to_take(proven(), |end| end, (true, false), take).await;
             assert_eq!((reply, taken), (Err(unsaid.to_owned()), None), "{said:?}");
             assert_eq!(
                 said_times(&format!(
-                    "tern asked skiff to take mycelium at {}, refused: it wasn't said to be \
-                     one its node proved and passes on",
+                    "tern asked skiff to take mycelium at {}, refused: it was neither passed \
+                     on by that room's node nor names this one",
                     a_build()
                 )),
                 before + 1,
@@ -45513,6 +45532,7 @@ mod tests {
             kind: crate::take::Kind::Mycelium,
             path: a_build().into(),
             onward: crate::take::Onward::No,
+            named: false,
         };
         let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
         // The word as the frame writes it, which is what crosses.

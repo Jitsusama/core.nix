@@ -231,6 +231,7 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         kind: crate::take::Kind::Harness,
         path: PathBuf::from("/nix/store/harness"),
         onward: crate::take::Onward::No,
+        named: false,
     };
     assert_eq!(
         shared.asks.take("tern", take).await,
@@ -355,6 +356,7 @@ async fn a_take_is_handed_only_to_a_link_that_says_it_carries_it() {
         kind: crate::take::Kind::Mycelium,
         path: PathBuf::from("/nix/store/abc-mycelium"),
         onward: crate::take::Onward::No,
+        named: false,
     };
     let older = json!({"Carry": {
         "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
