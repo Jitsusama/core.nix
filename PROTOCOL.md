@@ -14594,13 +14594,17 @@ receptor's record does.
 The node's own name, `mycelium@<machine>`, is held the same way on its
 own machine, read as a receptor's is: `mycelium` before the `@` once
 case, digits and punctuation are set aside, and this machine after it
-whatever its case. The node takes a message under that name, on a
-watch, to a link or to wake a parked seat, only when it said it since
+whatever its case. The node takes a message under that name, to serve
+it on a watch or to wake a parked seat, only when it said it since
 it started and the message still says all the node said: to whom, with
 what intent, in answer to what and in what words. A file rewritten
 under an id the node said is refused as one it never said is, and so
 is a receptor's. So a question laid in the messages folder under the
-node's name starts no cell's turn through the node. One kind is taken
+node's name starts no cell's turn on this machine through the node.
+A link asks the node nothing of a line: it carries what the messages
+folder holds, a line under this node's name among them, and the node
+at the other end takes it, as it holds only its own machine's name
+so. One kind is taken
 unsaid, since a link and a share tell a sender of a refusal so by
 paths of their own: a finding that answers nothing, replaces nothing,
 ends no hold, crosses no realm and invites nobody, which wakes no
@@ -14608,7 +14612,10 @@ parked seat. After a restart the node's earlier questions and answers
 drop out of what it serves, as its signals do, and a desk's standing
 change is asked of its cell again at the next pass. The node's log
 says each line it refuses under its own name, by the first 80
-characters of its sender and of its id, the first sixteen of a run.
+characters of its sender and of its id: the first sixteen of a run
+whose ids say they were sent since the node started, and of those
+sent before it, which are as a rule what it said in an earlier run,
+the first alone, so a start spends none of the sixteen.
 Another machine's node's name is not held so yet. As with a
 receptor's, a reader of the messages folder itself reads whatever was
 written there.
