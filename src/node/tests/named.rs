@@ -296,6 +296,50 @@ fn a_cells_view_asked_on_the_nodes_own_socket_says_each_cell_of_a_machine_it_hea
     });
 }
 
+// WCJQSG, for the person, 7 December 2026: a view of a quest kept
+// home says its id alone. Who works on it is said of no such quest:
+// a session's row says its quest's title already, so naming the
+// session beside the id would name the quest.
+#[test]
+fn a_view_of_a_quest_kept_home_names_nobody_who_works_on_it() {
+    reading_on_one().block_on(async {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff(dir.path());
+        fs::write(
+            dir.path().join("quests").join(QUEST).join(README),
+            "---\ndocuments: home\nstatus: active\n---\n# Row\n",
+        )
+        .expect("its README, kept home");
+        let presence = json!({
+            "session": "01a1",
+            "addresses": ["7WRKR1"],
+            "quest": QUEST,
+            "at": "2026-12-07T01:00:00Z",
+        });
+        (shared.store)
+            .put_presence("01a1", "tern", &presence)
+            .expect("a session the node hears of");
+        shared.read_sessions();
+        let asked = json!({"Hypha": {"quest": QUEST, "document": "open"}});
+        let view = heard(&shared, asked).await;
+        let view = serde_json::to_value(&view).expect("an answer the wire says");
+        let hypha = &view["Ok"]["Hypha"];
+        let record = json!({
+            "id": QUEST, "key": format!("hypha:{QUEST}"), "kind": "hypha", "documents": [],
+        });
+        assert_eq!(
+            (&hypha["document"]["Open"]["home"], &hypha["record"]),
+            (&json!(true), &record),
+            "kept home, it says its id alone: {view}"
+        );
+        assert_eq!(
+            hypha["document"]["Open"]["holders"],
+            json!([]),
+            "and nobody who works on it: {view}"
+        );
+    });
+}
+
 // KP0L6A's term (3a8e57f3): a seat's own say is never written as a
 // link's end's word. Where a person works the sessions run as the
 // node's own account and can open its socket, so the account alone

@@ -128,6 +128,35 @@ fn the_open_view_says_nothing_of_a_token_shaped_document_or_a_quest_kept_home() 
     );
 }
 
+// WCJQSG, for the person, 7 December 2026: the titles of quests kept
+// home are themselves the matter, so a view of one says its id and
+// that it is kept home, and no word its README says of it: no title,
+// status, priority or parent, which rode in the record beside it.
+#[test]
+fn the_view_of_a_quest_kept_home_says_its_id_alone() {
+    let front = "---\ndocuments: home\nstatus: active\npriority: driving\n\
+                 parent: QEST-20261116-PARENT\n---\n";
+    let (_dir, documents) = kept(front, "- [ ] hold\n");
+    let got = (documents.got("tern", KESTRL, "open")).expect("its open view");
+    // Its key and kind say no more than its id does, and a room's
+    // node knows its lender's answer by the key (our council 000107).
+    assert_eq!(
+        got.record,
+        json!({
+            "id": KESTRL, "key": format!("hypha:{KESTRL}"), "kind": "hypha", "documents": [],
+        }),
+        "its record says which quest it is and no more"
+    );
+    // One that keeps nothing home says its record whole, as ever.
+    let (_dir, documents) = kept("---\nstatus: active\n---\n", "- [ ] hold\n");
+    let got = (documents.got("tern", KESTRL, "open")).expect("its open view");
+    assert_eq!(
+        (&got.record["title"], &got.record["status"]),
+        (&json!("Teach Kestrel to Hover"), &json!("active")),
+        "a quest that keeps nothing home says its record whole"
+    );
+}
+
 // The log says which quest's open view was asked for, never what it
 // said.
 #[test]

@@ -674,3 +674,52 @@ async fn a_cells_view_crosses_only_as_its_own_answer_and_to_no_machine_beside() 
     );
     assert!(unasked.try_recv().is_err(), "and its node is asked nothing");
 }
+
+// Our council 000107: a view of a quest kept home was cut to its id
+// by the node alone, and a link's end is a process of its own, so
+// one of this build beside a node of the build before let the title
+// and who works on the quest cross to any end. A view that says its
+// quest is kept home crosses as the id, whatever its node said.
+#[tokio::test]
+async fn a_view_that_says_its_quest_is_kept_home_crosses_as_its_id_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let older = dir.path().join("older.sock");
+    let (_opened, open) = watch::channel(true);
+    let _asks = node(&older, open, |asked| {
+        let Request::Hypha { quest, .. } = asked else {
+            panic!("a link asks its node for a quest alone: {asked:?}");
+        };
+        let record = json!({
+            "id": quest, "key": format!("hypha:{quest}"), "kind": "hypha",
+            "title": "A Title Kept Home", "status": "active", "priority": "driving",
+            "parent": ABOVE, "heard": 1, "documents": [{"name": "README.md", "size": 40}],
+        });
+        let holder = json!({"address": "7WRKR1", "machine": "tern", "state": "busy"});
+        let view = json!({
+            "home": true, "summary": "What it is about.", "holders": [holder], "more": true,
+        });
+        let answer = json!({"Hypha": {"record": record, "document": {"Open": view}}});
+        Ok(serde_json::from_value(answer).expect("an answer the wire says"))
+    });
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    ask(
+        &answering,
+        Ok((older.as_path(), &places)),
+        (STRANGER, Some("open"), "5e551011"),
+        &replies,
+    );
+    let crossed = written(&answering, &mut answers).await;
+    let record = json!({
+        "id": STRANGER, "key": format!("hypha:{STRANGER}"), "kind": "hypha", "documents": [],
+    });
+    let view = json!({
+        "summary": null, "documents": [], "holders": [], "home": true, "more": false,
+    });
+    assert_eq!(
+        json!(crossed),
+        json!({"Ok": {"Hypha": {"record": record, "document": {"Open": view}}}}),
+        "no title, status, parent, summary or holder crosses"
+    );
+}
