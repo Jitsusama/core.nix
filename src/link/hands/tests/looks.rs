@@ -28,7 +28,7 @@ async fn two_links_handed(lender: &Arc<Lender>) -> (Link, Link) {
 /// Whether `lender` notes anew that the lend isn't read, of `machine`,
 /// a reason a look ends.
 fn unread_noted(lender: &Lender, machine: &str) -> bool {
-    lender.notes_anew(machine, "a lend isn't JSON")
+    lender.notes_anew(machine, "a lend isn't JSON", EndedBy::ALook)
 }
 
 /// A pace no look of a test is past.

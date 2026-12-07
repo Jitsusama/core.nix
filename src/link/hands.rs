@@ -32,7 +32,7 @@ use tokio::sync::{mpsc, watch};
 use super::runs::RunSaid;
 use crate::client::Client;
 use crate::lend::Hands;
-use crate::lend::lender::{HANDED_LASTS, Hand, Handed, Lender, Looked, Unhanded};
+use crate::lend::lender::{EndedBy, HANDED_LASTS, Hand, Handed, Lender, Looked, Unhanded};
 use crate::wire::{Request, Response};
 
 /// How often a lend is handed again over a link that stays up: soon
@@ -160,13 +160,13 @@ async fn to_say(
         // A key not had leaves what was handed standing, and is asked
         // again at the next look.
         Ok(Handed::Keyless(why)) => {
-            noted.note_standing((&why, true), said_last.as_ref());
+            noted.note_standing(&why, EndedBy::AKeyHad, said_last.as_ref());
             None
         }
         // A lender that reads no lend file says no reason.
         Ok(Handed::Nothing(why)) => {
             if let Some(why) = why {
-                noted.note(&why);
+                noted.note(&why, EndedBy::ALook);
             }
             taken_back(said_last, every)
         }
@@ -224,11 +224,11 @@ fn unhanded(
 ) -> Option<Hands> {
     match why {
         Unhanded::Unread(why) => {
-            noted.note_standing((&why, false), said_last.as_ref());
+            noted.note_standing(&why, EndedBy::ALook, said_last.as_ref());
             None
         }
         Unhanded::Refused(why) => {
-            noted.note(&why);
+            noted.note(&why, EndedBy::ALook);
             taken_back(said_last, every)
         }
     }
@@ -259,8 +259,8 @@ impl Noted {
     /// ([`crate::lend::lender::NOTED_MOST`]) and past them forgets the
     /// one it was asked of longest ago, so what this handing said last is
     /// all that keeps the reason of a machine forgotten from every look.
-    fn note(&mut self, why: &str) {
-        if self.anew(why, false) {
+    fn note(&mut self, why: &str, ended_by: EndedBy) {
+        if self.anew(why, ended_by) {
             said!("mycelium: {} is handed no lend: {why}", self.machine);
         }
     }
@@ -275,10 +275,10 @@ impl Noted {
     /// a take-back, before this link said anything, or once its hand
     /// has lapsed as a fault outlasts it, the machine may hold none or
     /// what another link handed, so the log says only that nothing is
-    /// taken back. The lender notes a `keyless` reason as one no look
-    /// sees ([`Lender::notes_keyless`]).
-    fn note_standing(&mut self, (why, keyless): (&str, bool), said_last: Option<&Said>) {
-        if !self.anew(why, keyless) {
+    /// taken back. The lender notes what the reason is `ended_by`, a
+    /// key not had being one no look sees ([`Lender::notes_anew`]).
+    fn note_standing(&mut self, why: &str, ended_by: EndedBy, said_last: Option<&Said>) {
+        if !self.anew(why, ended_by) {
             return;
         }
         if said_last.is_some_and(Said::may_stand) {
@@ -301,17 +301,13 @@ impl Noted {
     /// as a look all the same ([`Lender::notes_still`]), so the machine
     /// keeps its place among those the lender notes while its link
     /// stands.
-    fn anew(&mut self, why: &str, keyless: bool) -> bool {
+    fn anew(&mut self, why: &str, ended_by: EndedBy) -> bool {
         if self.why.as_deref() == Some(why) {
             self.lender.notes_still(&self.machine);
             return false;
         }
         self.why = Some(why.to_owned());
-        if keyless {
-            self.lender.notes_keyless(&self.machine, why)
-        } else {
-            self.lender.notes_anew(&self.machine, why)
-        }
+        self.lender.notes_anew(&self.machine, why, ended_by)
     }
 
     /// Forgets the reason, here and at the lender, as a budget is
@@ -324,10 +320,11 @@ impl Noted {
     /// Forgets the reason a look sees over, here and at the lender,
     /// whichever link noted it: as a look finds the budget the
     /// machine's own with no key asked, its lend is read and one lend
-    /// names it. A key not had, which no look sees and only a key had
-    /// ends, stays noted at the lender for the link that asked it: a
-    /// handing that asked one is past its pace until a key is had, so
-    /// none it noted itself is forgotten here.
+    /// names it. A key not had, which no look sees, stays noted at the
+    /// lender for the link that asked it until a key is had or another
+    /// reason is said in its place: a handing that asked one is past
+    /// its pace until a key is had, so none it noted itself is
+    /// forgotten here.
     fn none_a_look_sees(&mut self) {
         self.why = None;
         self.lender.notes_none_a_look_sees(&self.machine);
@@ -574,16 +571,20 @@ mod tests {
 
         let lender = Arc::new(Lender::handed(false, false));
         for kept in 0..NOTED_MOST {
-            assert!(lender.notes_anew(&format!("wren-{kept}"), "a lend isn't JSON"));
+            assert!(lender.notes_anew(
+                &format!("wren-{kept}"),
+                "a lend isn't JSON",
+                EndedBy::ALook
+            ));
         }
         let (no_budget, most) = ("its lend here names no budget to hand it", NOTED_MOST);
         assert!(
-            lender.notes_anew("wren-5", no_budget)
-                && !lender.notes_anew("wren-0", "a lend isn't JSON"),
+            lender.notes_anew("wren-5", no_budget, EndedBy::ALook)
+                && !lender.notes_anew("wren-0", "a lend isn't JSON", EndedBy::ALook),
             "a machine among the most, noted again, takes no other's place"
         );
         assert!(
-            lender.notes_anew("wren-0", no_budget),
+            lender.notes_anew("wren-0", no_budget, EndedBy::ALook),
             "a machine noted has each new reason noted, which is then the latest"
         );
         let said = || {
@@ -593,45 +594,53 @@ mod tests {
                 .count()
         };
         assert!(
-            !lender.notes_anew("wren-1", "a lend isn't JSON"),
+            !lender.notes_anew("wren-1", "a lend isn't JSON", EndedBy::ALook),
             "a machine asked of again is said nothing new, and is the latest asked of"
         );
         let mut here = Noted::of(lender.clone(), "skiff");
-        here.note("a lend isn't JSON");
-        here.note("a lend isn't JSON");
+        here.note("a lend isn't JSON", EndedBy::ALook);
+        here.note("a lend isn't JSON", EndedBy::ALook);
         assert_eq!(said(), 1, "a machine past the most is said once");
-        Noted::of(lender.clone(), "skiff").note("a lend isn't JSON");
+        Noted::of(lender.clone(), "skiff").note("a lend isn't JSON", EndedBy::ALook);
         assert_eq!(
             said(),
             1,
             "and not again at its next link, the lender having noted it"
         );
         assert!(
-            lender.notes_anew("wren-2", "a lend isn't JSON"),
+            lender.notes_anew("wren-2", "a lend isn't JSON", EndedBy::ALook),
             "in place of the machine asked of longest ago, which is said anew when next asked"
         );
         assert!(
-            !lender.notes_anew("wren-1", "a lend isn't JSON")
-                && !lender.notes_anew("wren-0", no_budget)
-                && !lender.notes_anew(&format!("wren-{}", most - 1), "a lend isn't JSON"),
+            !lender.notes_anew("wren-1", "a lend isn't JSON", EndedBy::ALook)
+                && !lender.notes_anew("wren-0", no_budget, EndedBy::ALook)
+                && !lender.notes_anew(
+                    &format!("wren-{}", most - 1),
+                    "a lend isn't JSON",
+                    EndedBy::ALook
+                ),
             "while those noted later are kept, one whose reason changed among them"
         );
         // Skiff's own turn to be forgotten comes: the handing that said
         // its reason keeps it from every look, and its next link says
         // it once more.
         for later in 0..most {
-            assert!(lender.notes_anew(&format!("tern-{later}"), "a lend isn't JSON"));
+            assert!(lender.notes_anew(
+                &format!("tern-{later}"),
+                "a lend isn't JSON",
+                EndedBy::ALook
+            ));
         }
-        here.note("a lend isn't JSON");
+        here.note("a lend isn't JSON", EndedBy::ALook);
         assert_eq!(
             said(),
             1,
             "forgotten by the lender, it isn't said at a look"
         );
-        Noted::of(lender, "skiff").note("a lend isn't JSON");
+        Noted::of(lender, "skiff").note("a lend isn't JSON", EndedBy::ALook);
         assert_eq!(said(), 2, "and is said once more at its next link");
         here.none();
-        here.note("a lend isn't JSON");
+        here.note("a lend isn't JSON", EndedBy::ALook);
         assert_eq!(
             said(),
             3,

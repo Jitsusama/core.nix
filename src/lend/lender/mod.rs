@@ -61,6 +61,7 @@ use spend::{Meter, dollars, millionths, spend_watch_allows, usd};
 
 pub use drain::{LENDS_DRAIN_WITHIN, STOPPING};
 pub use looked::{Hand, Handed, Looked};
+pub use noted::EndedBy;
 
 /// How much of its day's most a machine lends the rooms beside it, of
 /// what it was handed: until its day, its own lends and theirs, has
@@ -919,23 +920,15 @@ impl Lender {
     /// grow without end and a machine that never links again holds no
     /// place among them. One forgotten is said anew when next asked:
     /// its link keeps what it said last itself, so that is once a
-    /// link-up and never once a look.
-    pub fn notes_anew(&self, machine: &str, why: &str) -> bool {
+    /// link-up and never once a look. Whoever asks says what the
+    /// reason is `ended_by`: a look that finds the budget standing
+    /// forgets one a look ends and leaves a key not had
+    /// ([`Self::notes_none_a_look_sees`]).
+    pub fn notes_anew(&self, machine: &str, why: &str, ended_by: EndedBy) -> bool {
         self.noted
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .anew(machine, why, false)
-    }
-
-    /// Notes a key not had as [`Self::notes_anew`] notes a reason: one
-    /// no look at the lend sees, so a look that finds the budget
-    /// standing leaves it ([`Self::notes_none_a_look_sees`]) and only a
-    /// key had ends it.
-    pub fn notes_keyless(&self, machine: &str, why: &str) -> bool {
-        self.noted
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .anew(machine, why, true)
+            .anew(machine, why, ended_by)
     }
 
     /// Counts a look at `machine` whose reason stands as its link last
@@ -951,8 +944,11 @@ impl Lender {
 
     /// Forgets why `machine` was last handed nothing where a look that
     /// finds its budget standing sees that reason over, whichever link
-    /// noted it: a lend not read, more than one naming it, or none. A
-    /// key not had is kept, since such a look asks no key.
+    /// noted it: each noted as one a look ends ([`EndedBy::ALook`]),
+    /// which is that it is cut off, its lend not read, more than one
+    /// lend naming it or none, a lend naming no budget to hand it, or
+    /// a budget refused it. A key not had is kept, since such a look
+    /// asks no key.
     pub fn notes_none_a_look_sees(&self, machine: &str) {
         self.noted
             .lock()
