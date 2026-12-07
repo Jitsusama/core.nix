@@ -25,7 +25,11 @@
 //! one. Three or more waiting under the lead at once are one thing,
 //! said once a spell to the lead of them all; rows that may wait so
 //! with a part unread hold a spell open, alone for a day and no
-//! longer.
+//! longer. A row that names no ask may be any of those said, and holds
+//! them all for a day and no longer too. A state the signal doesn't
+//! know costs no one and is counted on the run's own line
+//! ([`unknown_of`]), since a road that renamed its states would else
+//! read as one with nothing waiting.
 //!
 //! The road rewrites the table whole, by a move, as each ask changes
 //! state, so the table's age says nothing and it has no stamp: a road
@@ -37,7 +41,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::copies::{Row, cell, table, there};
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, WAITED, lapse, stamped};
+use super::{COSTS_THE_LEAD_AT, Line, Look, State, WAITED, holds_all, lapse, stamped};
 
 /// The first name of the table's header.
 const FIRST: &str = "set";
@@ -102,18 +106,29 @@ fn unjudged(row: &Row) -> bool {
     !timed || said(row, "set").is_none() || said(row, "asker").is_none()
 }
 
-/// How many rows had a part unread, so they were judged neither way:
-/// for the run's own line, since a road that writes its times another
-/// way, or leaves a part out, would else read as costing no one.
+/// How many rows had a part unread, so nothing new is said of them
+/// and what was said of them stays said: for the run's own line, since
+/// a road that writes its times another way, or leaves a part out,
+/// would else read as costing no one.
 pub fn unjudged_of(rows: &[Row]) -> usize {
     rows.iter().filter(|row| unjudged(row)).count()
 }
 
+/// How many rows are in a state the signal doesn't know, which cost
+/// no one by its reading: for the run's own line.
+pub fn unknown_of(rows: &[Row]) -> usize {
+    let known = ["waiting", "placed", "running", "ended", "refused"];
+    rows.iter()
+        .filter(|row| said(row, "state").is_some_and(|state| !known.contains(&state)))
+        .count()
+}
+
 /// Whether a row that went unjudged may be an ask under the lead that
-/// has waited ten minutes: it waits, since a time unread or one ten
-/// minutes old, and its asker is unread or one `led` places there.
+/// has waited ten minutes: it waits, or its state went unread so it
+/// may, since a time unread or one ten minutes old, and its asker is
+/// unread or one `led` places there.
 fn might_wait(row: &Row, now: i64, led: impl Fn(&str) -> bool) -> bool {
-    cell(row, "state") == "waiting"
+    matches!(cell(row, "state"), "waiting" | "" | "-")
         && unjudged(row)
         && timed(row).is_none_or(|asked| now - asked >= WAITED)
         && said(row, "asker").is_none_or(led)
@@ -168,16 +183,18 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
 pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
     let asks: Vec<Costs> = rows.iter().filter_map(|row| costs(row, look.now)).collect();
     // A row unjudged holds what was said of its ask, waiting or
-    // refused; one that names no ask may be any of them, and holds all.
-    let held: Vec<&str> = rows
+    // refused; one that names no ask may be any of them, and holds all
+    // while such rows have been there under a day.
+    let blind: Vec<&Row> = rows.iter().filter(|row| unjudged(row)).collect();
+    let held: Vec<&str> = blind
         .iter()
-        .filter(|row| unjudged(row))
-        .map(|row| said(row, "set").unwrap_or(""))
+        .copied()
+        .filter_map(|row| said(row, "set"))
         .collect();
+    let all = holds_all(&mut state.runs_nameless, held.len() < blind.len(), look.now);
     state.runs.retain(|kept, _| {
         let set = kept.strip_suffix(":refused").unwrap_or(kept);
-        held.iter().any(|ask| ask.is_empty() || *ask == set)
-            || asks.iter().any(|ask| ask.key == *kept)
+        all || held.contains(&set) || asks.iter().any(|ask| ask.key == *kept)
     });
     let lead = look.who.lead.as_str();
     let hub = |asker: &str| {
@@ -229,7 +246,9 @@ fn many(look: &Look, waiting: &[&str], may_wait: usize, state: &mut State) -> Op
     if waiting.len() < COSTS_THE_LEAD_AT {
         let counted = (waiting.len(), may_wait);
         let (spell, unproven) = (&mut state.runs_waited, &mut state.runs_unproven);
-        lapse(spell, unproven, counted, look.now);
+        if let Some(did) = lapse(spell, unproven, counted, look.now) {
+            did.say("three runs waiting");
+        }
         return None;
     }
     state.runs_unproven = None;
