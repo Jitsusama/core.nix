@@ -8,8 +8,8 @@ use serde_json::json;
 
 use super::named::{Named, Vm};
 use super::{
-    Hands, Key, LENDS_NOTHING_TO, Lender, Source, Unhanded, Written, key, raw, spend_watch_allows,
-    unparsed,
+    Hands, Key, LENDS_NOTHING_TO, Lender, Source, Unhanded, Written, key, lend_of,
+    spend_watch_allows,
 };
 
 /// What a lender's cuts and file say of handing one machine a budget
@@ -111,18 +111,14 @@ impl Lender {
         if let Some(why) = self.cut_off_why(machine) {
             return Looked::unfed(Ok(ToHand::Nothing(Some(why))));
         }
-        let read = raw(file, declarers).and_then(|raw| {
-            serde_json::from_value::<Written>(raw.clone())
-                .map(|written| (raw, written))
-                .map_err(|error| unparsed(&error))
-        });
-        let (raw, written) = match read {
+        let (raw, written) = match lend_of(file, declarers) {
             Ok(read) => read,
             Err(why) => return Looked::unfed(Err(Unhanded::Unread(why))),
         };
         // A lend that reads and names no lend for the machine hands it
-        // nothing; one that names it by more than one can't say which,
-        // so it says why.
+        // nothing; one where more than one names it whole, or says the
+        // longest prefix that starts its name, can't say which is its
+        // own, so it says why.
         match written.names(machine) {
             Named::ByNone => Looked::unfed(Ok(ToHand::Nothing(Some(format!(
                 "{LENDS_NOTHING_TO}{machine}"

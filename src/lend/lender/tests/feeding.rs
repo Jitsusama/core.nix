@@ -697,7 +697,7 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
     );
     assert!(
         lender.looks_at("tern-2").is_fed(),
-        "one a longer lend names whole is fed, that lend being its own"
+        "one a longer prefix starts is fed, that lend being its own"
     );
     assert!(
         !lender.looks_at("kestrel-1").is_fed(),
