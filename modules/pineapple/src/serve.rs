@@ -837,9 +837,23 @@ mod tests {
         fs::remove_dir_all(&state).expect("the state folder goes");
     }
 
+    /// Writes `script` as the program `path` by a shell's hand, so this
+    /// process never holds it open to write: a test beside this one
+    /// that starts a program meanwhile would carry that hold into it
+    /// until it runs, and running the stand-in then fails as a file
+    /// busy, as it did on 6 and 7 December 2026.
+    fn stand_in(path: &Path, script: &str) {
+        let written = Command::new("/bin/sh")
+            .args(["-c", r#"printf %s "$1" > "$0" && chmod 755 "$0""#])
+            .arg(path)
+            .arg(script)
+            .status()
+            .expect("a shell runs");
+        assert!(written.success(), "a stand-in is written");
+    }
+
     #[test]
     fn a_look_writes_every_new_row_down_before_it_knocks_any() {
-        use std::os::unix::fs::PermissionsExt;
         let state =
             std::env::temp_dir().join(format!("pineapple-written-first-{}", std::process::id()));
         let _ = fs::remove_dir_all(&state);
@@ -852,8 +866,7 @@ mod tests {
             "#!/bin/sh\ncase $(cat {}) in *slack:C5:1.0*slack:C6:1.0*) exit 0 ;; esac\nexit 1\n",
             would.display()
         );
-        fs::write(&notify, script).expect("a stand-in is written");
-        fs::set_permissions(&notify, fs::Permissions::from_mode(0o755)).expect("it runs");
+        stand_in(&notify, &script);
         let knocking = Knocking {
             notify: Some(&notify),
             busctl: None,

@@ -29,8 +29,9 @@ use serde_json::{Value, json};
 
 use super::{
     Bad, Confirming, Outcome, SPLITS, World, ask_before_settling, attempt, attempt_confirming,
-    clear_hold_of, fixed_forward, list_flaky_unless_mended, listed_on_main, lock, pr_of, same_drv,
-    search, searches_in, settle, tell,
+    clear_hold_of, failed_again, fixed_forward, holds_the_break, last_failed,
+    list_flaky_unless_mended, listed_on_main, lock, pr_of, same_drv, search, searches_in, settle,
+    tell,
 };
 use crate::state::{Ran, State, now, short};
 
@@ -202,7 +203,7 @@ impl Queue {
     /// The first job waiting that may start: up to `searches` searches,
     /// `ASKS` asks for searches left without room, one list at a time,
     /// since two lists' PRs change one file, and one held test's run at a
-    /// time, since only one test is held.
+    /// time, however many are held.
     fn next(&mut self, searches: usize) -> Option<(Job, Lane)> {
         let (index, lane) = self.waiting.iter().enumerate().find_map(|(index, job)| {
             let lane = match job {
@@ -576,25 +577,32 @@ impl<'a> Settler<'a> {
 
     /// Run `test` at `newest` and clear the hold if it passes there, unless
     /// the hold no longer names it, or `newest` builds the very derivation
-    /// the test failed as: at the head its hold names, which for a hold
-    /// the quick look made isn't the round's `head`, or at the round's
-    /// for a hold that names none.
+    /// the test last failed as: at the head its hold names (`last_failed`),
+    /// which for a hold the quick look made isn't the round's `head`, or
+    /// at the round's for a hold that names none. One that fails there
+    /// again has that written to its hold, so the next head that builds
+    /// it the same isn't run.
     fn forward(&self, head: &str, newest: &str, test: &str) -> Result<(), String> {
         let (world, state) = (self.world, self.state);
         let Some(hold) = state.hold_of(test) else {
             return self.let_go(test, || Ok(()));
         };
-        let failed_at = ["failed_at", "head"]
-            .iter()
-            .find_map(|key| hold[*key].as_str())
-            .unwrap_or(head);
-        if same_drv(world, newest, failed_at, test)
-            || attempt(world, state, newest, test) != Outcome::Passed
+        let failed_at = last_failed(&hold).unwrap_or(head);
+        // A run handed before a later round wrote where the test failed
+        // since is taken up at a head from before that one, where a pass
+        // clears nothing and a failure is written nowhere.
+        if same_drv(world, newest, failed_at, test) || !holds_the_break(world, state, &hold, newest)
         {
             return self.let_go(test, || Ok(()));
         }
-        let passes = format!("passes at main's newest head {}", short(newest));
-        self.let_go(test, || clear_hold_of(state, test, newest, &passes))
+        match attempt(world, state, newest, test) {
+            Outcome::Passed => {
+                let passes = format!("passes at main's newest head {}", short(newest));
+                self.let_go(test, || clear_hold_of(world, state, test, newest, &passes))
+            }
+            Outcome::Failed => self.let_go(test, || failed_again(world, state, test, newest)),
+            _ => self.let_go(test, || Ok(())),
+        }
     }
 
     /// Compare a Mac's checks at `merge` as `check`, and tell the merge's

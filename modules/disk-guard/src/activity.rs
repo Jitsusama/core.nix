@@ -282,8 +282,11 @@ impl<'a> Workplaces<'a> {
 }
 
 /// One process as the platform reads it. It crosses the system daemon's
-/// socket, where a path that isn't UTF-8 won't go, and the asker then
-/// keeps the process unknown.
+/// socket with each path as the guard's files keep one, to the byte:
+/// told as serde tells a path, one file named in another encoding
+/// refused the whole answer, every process asked about stayed
+/// unjudged, and the asker kept every candidate it had while that
+/// one lived.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Process {
     pub pid: u32,
@@ -291,14 +294,18 @@ pub struct Process {
     /// When it started, in clock ticks since boot.
     pub start_ticks: u64,
     pub name: String,
+    #[serde(default, with = "crate::state::paths::maybe")]
     pub exe: Option<PathBuf>,
+    #[serde(default, with = "crate::state::paths::maybe")]
     pub cwd: Option<PathBuf>,
     pub cmdline: Vec<OsString>,
     /// The build variables in its environment.
     pub env: Vec<(OsString, OsString)>,
     /// Files it holds open.
+    #[serde(with = "crate::state::paths::each")]
     pub files: Vec<PathBuf>,
     /// Files it has mapped, executables and libraries among them.
+    #[serde(with = "crate::state::paths::each")]
     pub maps: Vec<PathBuf>,
     /// Whether everything above could be read; a process that hides its
     /// files, cwd or maps can't be judged.

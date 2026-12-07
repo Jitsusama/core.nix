@@ -256,6 +256,58 @@ fn the_trees_side_takes_no_place_while_the_base_is_owed_first_call() {
     );
 }
 
+// A base whose run was carried from an earlier head is evaluated whole
+// again, on the same thread, where a chunk of what main moved failed
+// (`alone::past`). Counting that try's chunks ended what the failure
+// owed the base's side, so once each had begun the tree's side took
+// places again: beside a base that had failed once already, on a
+// machine that had just killed an evaluation. It takes none until the
+// base's thread has ended.
+#[test]
+fn the_trees_side_waits_out_a_base_tried_again_once_a_chunk_of_its_failed() {
+    let slots = Arc::new(Slots::of(2));
+    let base = slots.side(true, 1);
+    let one = base.take(|| true, going).expect("the base's chunk");
+    base.failed();
+    drop(one);
+    drop(base);
+    let again = slots.side(true, 1);
+    let begun = again
+        .take(|| true, going)
+        .expect("the base's chunk, tried again");
+    let waiting = asking(&slots, false, || true, going);
+    std::thread::sleep(Duration::from_millis(200));
+    let ended = Instant::now();
+    drop(begun);
+    drop(again);
+    slots.ended(true);
+    assert_eq!(
+        heard(&waiting).map(|took| took.map(|took| took >= ended)),
+        Some(Ok(true)),
+        "the tree's side took a place while a base that had failed was tried again, or \
+         had none once the base's thread had ended with its base"
+    );
+}
+
+// Only a failed chunk of the base's holds the tree's side back until
+// the base's thread has ended. One of the tree's own holds no place
+// from its side: its chunks are told of it themselves, by what each
+// asks with.
+#[test]
+fn a_failed_chunk_of_the_trees_holds_no_place_back_from_its_side() {
+    let slots = Arc::new(Slots::of(2));
+    let tree = slots.side(false, 1);
+    tree.failed();
+    drop(tree);
+    let waiting = asking(&slots, false, || true, going);
+    assert_eq!(
+        heard(&waiting).map(|took| took.is_ok()),
+        Some(true),
+        "a chunk of the tree's had no place once another of its own had failed, though \
+         no base's thread held it back"
+    );
+}
+
 // A worker takes its chunk and then waits for a place. Once another
 // chunk of its side failed it still had its place in turn and
 // evaluated, for a side that had failed already: on a machine that

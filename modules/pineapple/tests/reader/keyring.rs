@@ -25,19 +25,10 @@ pub(super) fn reading_with_keyring(home: &Path, origin: &str, script: &str) -> R
     }});
     let printed = format!("printf '%s\\n' '{sign_in}'");
     let keyring = home.join("keyring");
-    // Written by a shell of its own, never by this process: a case forking
-    // beside this one would hold it open for writing until its child ran,
-    // and running it meanwhile fails as a text file busy.
-    let written = Command::new("/bin/sh")
-        .args(["-c", r#"printf '%s\n' "$2" > "$1" && chmod 755 "$1""#, "sh"])
-        .arg(&keyring)
-        .arg(format!(
-            "#!/bin/sh\n{}",
-            script.replace("{sign_in}", &printed)
-        ))
-        .status()
-        .expect("the keyring's shell runs");
-    assert!(written.success(), "the keyring wasn't written");
+    crate::shell_written::program(
+        &keyring,
+        &format!("#!/bin/sh\n{}\n", script.replace("{sign_in}", &printed)),
+    );
     Command::new(env!("CARGO_BIN_EXE_pineapple-slack"))
         .args(["run", "--origin", origin, "--every", PACE])
         .env_remove("SAFE_WORD_WAITING")

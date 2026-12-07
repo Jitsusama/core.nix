@@ -7,15 +7,13 @@
 //! once it's resumed, and one that couldn't be sent is sent again.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use daemon_client::{Daemon, until};
 use serde_json::{Value, json};
 
-/// What modes a stand-in program is written with, so it runs.
-const RUNS: u32 = 0o755;
+mod shell_written;
 
 fn state(case: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("pineapple-serve-{case}-{}", std::process::id()));
@@ -157,8 +155,7 @@ fn stand_in(dir: &Path, name: &str, heard: &Path, says: &str) -> PathBuf {
         "#!/bin/sh\necho \"$*\" >> {}\necho {says}\n",
         heard.display()
     );
-    fs::write(&program, script).expect("a stand-in is written");
-    fs::set_permissions(&program, fs::Permissions::from_mode(RUNS)).expect("it runs");
+    shell_written::program(&program, &script);
     program
 }
 
@@ -172,8 +169,7 @@ fn busctl(dir: &Path, server: &Path, closed: &Path) -> PathBuf {
         server.display(),
         closed.display()
     );
-    fs::write(&program, script).expect("a stand-in is written");
-    fs::set_permissions(&program, fs::Permissions::from_mode(RUNS)).expect("it runs");
+    shell_written::program(&program, &script);
     program
 }
 
@@ -293,8 +289,7 @@ fn a_stops_notice_that_couldnt_be_sent_is_sent_again_and_told_once() {
          [ \"$(grep -c 'stopped agents' {heard})\" -gt 2 ] || exit 1 ;;\nesac\necho 7\n",
         heard = notified.display()
     );
-    fs::write(&program, script).expect("a stand-in is written");
-    fs::set_permissions(&program, fs::Permissions::from_mode(RUNS)).expect("it runs");
+    shell_written::program(&program, &script);
     let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
     command
         .args(["serve", "--socket"])

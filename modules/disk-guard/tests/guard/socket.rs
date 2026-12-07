@@ -76,6 +76,60 @@ fn a_request_is_answered_and_its_asker_known() {
     assert_eq!(request, roots());
 }
 
+// A path that is UTF-8 crosses as it always did, so a daemon from before
+// and one from after hear each other; one that isn't crosses as the
+// guard's files keep it, where serde refused the whole request or reply.
+#[test]
+fn a_path_crosses_the_socket_as_text_and_one_that_isnt_utf8_to_the_byte() {
+    let wire = |request: &Request| serde_json::to_value(request).unwrap();
+    assert_eq!(
+        (
+            wire(&roots()),
+            wire(&Request::Collect {
+                path: PathBuf::from("/home"),
+                band: Band::NearlyFull,
+            }),
+            serde_json::to_value(Reply::Answer(told())).unwrap()["answer"]["touching"][0]["cwd"]
+                .clone(),
+        ),
+        (
+            serde_json::json!({"processes": {"roots": ["/home/u/src"], "pids": []}}),
+            serde_json::json!({"collect": {"path": "/home", "band": "nearly-full"}}),
+            serde_json::json!("/home/u/src/app"),
+        ),
+        "a path that is UTF-8 no longer crosses as it did"
+    );
+    let odd = PathBuf::from("/home/u").join(crate::odd(b"caf\xe9"));
+    let (_dir, path, asked, _) = serving(Duration::ZERO, 2);
+    let watching = Request::Watching {
+        paths: vec![odd.clone(), PathBuf::from("/home")],
+    };
+    assert_eq!(
+        ask(&path, &watching, SECOND).unwrap_or_else(|error| panic!("it wasn't asked: {error}")),
+        Reply::Collects(vec![odd.clone(), PathBuf::from("/home")]),
+    );
+    assert_eq!(asked.recv().unwrap().1, watching);
+    let footprint = Request::Footprint {
+        paths: vec![odd.clone()],
+    };
+    ask(&path, &footprint, SECOND).unwrap_or_else(|error| panic!("it wasn't asked: {error}"));
+    assert_eq!(asked.recv().unwrap().1, footprint);
+    let process = Process {
+        exe: Some(odd.join("bin")),
+        cwd: Some(odd.clone()),
+        files: vec![odd.join("open")],
+        maps: vec![odd.join("lib.so")],
+        ..Default::default()
+    };
+    let reply = Reply::Answer(Answer {
+        vouched: vec![],
+        touching: vec![process],
+    });
+    let sent = serde_json::to_string(&reply)
+        .unwrap_or_else(|error| panic!("an answer naming such paths won't go: {error}"));
+    assert_eq!(serde_json::from_str::<Reply>(&sent).unwrap(), reply);
+}
+
 #[test]
 fn an_asker_may_ask_once_a_second() {
     let (_dir, path, _asked, _) = serving(Duration::from_secs(60), 2);

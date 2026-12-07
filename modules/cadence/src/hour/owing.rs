@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::DAY;
 use crate::card::one_line;
 use crate::findings::Entry;
+use crate::mesh::stamped_at;
 use crate::owe::{self, Owed};
 
 pub mod shown;
@@ -641,12 +642,12 @@ fn on_the_way_asked(m: &Measure, what: &str, says: String) -> Filed {
 }
 
 /// The ask to the keeper of the open work about its counts gone unread.
-/// It names the stop it tells of (`uncarried::stop`), so the next stop
-/// is asked of anew though this one was answered within the day, and
-/// the file, which only the machine's settings say. The sweep running
-/// again is the fix itself, so it closes the hour the counts are read
-/// with no fix to name: held to a fix shown, a sweep back was only
-/// marked back, and its next stop inside the week asked no one.
+/// It names the file, which only the machine's settings say. The sweep
+/// running again is the fix itself, so it closes the hour the counts
+/// are read with no fix to name: held to a fix shown, a sweep back
+/// stayed open, marked back, until its keeper named a fix or a week
+/// passed. It names no stop: each after a read is asked of anew
+/// (`unheard`).
 fn counts_asked(m: &Measure, yours: &str, says: String) -> Filed {
     let from = uncarried::file(m).map_or_else(String::new, |file| {
         format!(" They are read from {}.", quoted(file))
@@ -654,7 +655,7 @@ fn counts_asked(m: &Measure, yours: &str, says: String) -> Filed {
     Filed {
         key: format!("hour:{}", m.key),
         owner: m.owner.clone(),
-        names: uncarried::stop(m).into_iter().collect(),
+        names: Vec::new(),
         text: format!(
             "cadence hour: {yours}, {says}.{from} Until they're read the card can't say \
              how much open work no live session carries. Please reply with what stopped \
@@ -1153,7 +1154,8 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
 /// not, so a site gone from the hour is one no longer sampled. Whether
 /// the open-work counts were read is said each hour a file is named for
 /// them, so that line gone from the hour is a machine whose settings
-/// name none now. A figure of
+/// name none now: an hour sent by hand and told nothing of the file
+/// keeps the line, unjudged (`uncarried::read`). A figure of
 /// his apps gone from an hour that read their file was renamed or dropped
 /// by its owner; an unread file leaves only its one line, never a figure,
 /// so none is gone then.
@@ -1311,15 +1313,77 @@ fn unheard(ledger: &[Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i
         let last = heard.entry(name.clone()).or_insert(at);
         *last = (*last).max(at);
     }
-    // A line naming nothing is held by its key's own ask within the day.
-    let held_by_day = if one.names.is_empty() {
+    // The open work's sweep is owed at each stop, whatever closed its
+    // line before: held by the day as others are, a sweep that stopped
+    // again that day was asked of by no one and left no line open. How
+    // often its keeper is asked in a day is held apart (`asked_out`). Any
+    // other line naming nothing is held by its key's own ask within the
+    // day.
+    let heard_today = if one.names.is_empty() {
         under.iter().filter(holds).any(|e| now < e.last_to + DAY)
     } else {
         one.names.iter().all(|n| heard.contains_key(n))
     };
-    let owed_already =
-        under.iter().any(|e| e.open) || held_by_day || fixed_lately(ledger, &one.key, now);
+    let held_by_day = heard_today && !of_the_sweep(one);
+    let open = under.iter().any(|e| e.open) && !owed_unasked(&under, one);
+    let owed_already = open || held_by_day || fixed_lately(ledger, &one.key, now);
     (!owed_already).then_some(heard)
+}
+
+/// Whether `one` is the ask of the open work's counts gone unread.
+fn of_the_sweep(one: &Filed) -> bool {
+    one.key.strip_prefix("hour:") == Some(uncarried::UNREAD)
+}
+
+/// How long before a day is out an ask of the sweep's leaves its count:
+/// a question is stamped as it is sent, seconds after its hour began,
+/// so counted to the second it held the hour a day on, and the day's
+/// asks came back an hour late.
+const SENT_WITHIN: i64 = 3600;
+
+// The day's asks are counted from the questions a line keeps, so it has
+// to keep a day of them, and as many as a day may hold.
+const _: () = assert!(
+    crate::findings::ASKED_FOR >= DAY && crate::findings::ASKED_AT_MOST >= uncarried::ASKED_A_DAY,
+    "a line keeps too few of its questions to count a day's asks of the sweep"
+);
+
+/// Whether the keeper of the open work was asked of its sweep as often as
+/// a day allows, by the questions its line keeps, so the stop `one`
+/// files is owed, its line open, and asked of no one: a file that flaps
+/// by the hour would otherwise ask twelve times a day. Left unfiled, the
+/// stop past the day's asks was said nowhere, and three closes in a
+/// morning silenced the rest of the day.
+fn asked_out(ledger: &[Entry], one: &Filed, now: i64) -> bool {
+    let since = (now - DAY + SENT_WITHIN) * 1000;
+    let today = |id: &&String| stamped_at(id).is_some_and(|ms| ms > since);
+    let asked = ledger
+        .iter()
+        .filter(|e| e.key == one.key)
+        .flat_map(|e| &e.asked);
+    of_the_sweep(one) && asked.filter(today).count() >= uncarried::ASKED_A_DAY
+}
+
+/// Whether the sweep's line is open and was asked of no one, as a stop
+/// past its day's asks leaves it: such a line is filed again each hour,
+/// so its keeper is asked the hour the day's asks free while the sweep is
+/// still stopped, and its due moves on with it, so it goes late to nobody
+/// before it was ever asked.
+fn owed_unasked(under: &[&Entry], one: &Filed) -> bool {
+    of_the_sweep(one) && under.iter().any(|e| e.open && e.unasked.is_some())
+}
+
+/// What a line owed and asked of no one says, after what it found.
+const ASKED_OUT: &str = "asked of as often as a day allows, so owed and not asked again";
+
+/// What the ledger says of `one`, which adds that it was asked of no one
+/// when it is `unasked`.
+fn said_of(says: String, unasked: bool) -> String {
+    if unasked {
+        format!("{says} · {ASKED_OUT}")
+    } else {
+        says
+    }
 }
 
 /// The keys of `filings` whose open line moves to a new owner this hour:
@@ -1684,6 +1748,8 @@ pub fn file_asking(
             continue;
         }
         let (key, due) = (one.key.clone(), now + one.due_in(m.class));
+        // A stop of the sweep's past its day's asks is owed and not asked.
+        let unasked = asked_out(ledger, &one, now);
         owe::file(
             ledger,
             Owed {
@@ -1691,7 +1757,7 @@ pub fn file_asking(
                 axis: m.class.name().to_owned(),
                 owner: one.owner.clone(),
                 due: Some(due),
-                says: one.says,
+                says: said_of(one.says, unasked),
                 kind: DRAG.to_owned(),
             },
             by_the_hour(m),
@@ -1702,6 +1768,7 @@ pub fn file_asking(
         // it within the day, beside what it names now, asked now.
         if let Some(e) = ledger.iter_mut().rev().find(|e| e.open && e.key == key) {
             e.red = red(m, rank(m) == Some(0));
+            e.unasked = unasked.then_some(now);
             e.most_told = worse::kept(m);
             e.names = heard;
             e.names
@@ -1715,7 +1782,7 @@ pub fn file_asking(
         } else {
             one.text
         };
-        told.push((one.owner, text));
+        told.extend((!unasked).then_some((one.owner, text)));
     }
     shown::keep_the_unfiled_fallen(ledger, now);
     told

@@ -50,14 +50,24 @@ pub struct Memory {
     /// so only something new makes it due again.
     #[serde(default)]
     pub said: std::collections::BTreeMap<String, u64>,
-    /// When each producer's news last set off a pass that didn't run it,
-    /// by name, in wall seconds: its folder gone, no folder or kept, or a
-    /// run its pass can't take. What it heard is kept, so it runs once it
+    /// When each producer's news last set off a survey that offered it
+    /// nothing, by name, in wall seconds: its folder gone, no folder,
+    /// kept or holding a keep. What it heard is kept, so it runs once it
     /// can, but heard again only an hour on, as after a run, rather than
     /// surveyed for nothing each minute. Kept, so a guard started
     /// meanwhile waits too.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub unrun: std::collections::BTreeMap<String, f64>,
+    /// Why each command its last survey offered nothing didn't run, by
+    /// the name its offer goes by: a producer in `unrun`, or one a
+    /// whole survey held off for a keep, podman's prunes among them,
+    /// which isn't rested. What the guard's log said when it last
+    /// changed, kept so a guard started meanwhile doesn't say it again,
+    /// and so it can be read here once the log is gone; it goes when a
+    /// whole or a producers' survey next offers the command. Apart from
+    /// `unrun`, so a guard from before it was kept reads that as it did.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub unrun_why: std::collections::BTreeMap<String, String>,
     /// The last run linking the store's identical files that finished.
     #[serde(default)]
     pub deduped: Option<crate::dedupe::Deduped>,
@@ -170,6 +180,7 @@ impl Default for Memory {
             ran: std::collections::BTreeMap::new(),
             said: std::collections::BTreeMap::new(),
             unrun: std::collections::BTreeMap::new(),
+            unrun_why: std::collections::BTreeMap::new(),
             deduped: None,
             frozen: Vec::new(),
             spared: Vec::new(),

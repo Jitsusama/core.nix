@@ -326,7 +326,9 @@ fn a_gate_whose_change_reaches_what_the_vm_tests_read_evaluates_them() {
 
         let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
 
-        assert!(ran.status.success(), "{}", text(&ran.stderr));
+        // Git's word for a folder one side lacks is no part of a run's.
+        let said = text(&ran.stderr);
+        assert!(ran.status.success() && !said.contains("fatal:"), "{said}");
         assert_eq!(
             text(&ran.stdout),
             "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",
@@ -337,10 +339,9 @@ fn a_gate_whose_change_reaches_what_the_vm_tests_read_evaluates_them() {
         let whole = "flake.lock's change from 0123456789ab to the working tree reaches every \
                      check, since there's no flake.lock in the working tree to read";
         assert_eq!(
-            text(&ran.stderr).matches(whole).count(),
+            said.matches(whole).count(),
             usize::from(diff.contains("flake.lock")),
-            "{diff:?}'s lock line, said once: {}",
-            text(&ran.stderr)
+            "{diff:?}'s lock line, said once: {said}"
         );
     }
 }

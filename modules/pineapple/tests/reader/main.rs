@@ -23,6 +23,8 @@ mod keyring;
 mod late;
 mod live;
 mod said;
+#[path = "../shell_written/mod.rs"]
+mod shell_written;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;

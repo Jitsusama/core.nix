@@ -1,6 +1,7 @@
 ''
   cadence asks the session keeping the cycle fast once about each missed target or overdue card,
-  gives the net's revert the time its checks take before calling it stuck, keeps a must a
+  says each test the net holds main on once it has stood forty minutes and lets its question go
+  once that hold is gone, though not while the holds can't be read, keeps a must a
   quest owes open until its owner says it's done, tells the orchestrator above it when that session doesn't answer or is gone, tells an
   orchestrator of a session idle two hours by its log's last write, revives a crashed
   orchestrator while leaving one that was ended, marks each of Joel's axes past its bar
