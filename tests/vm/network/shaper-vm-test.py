@@ -635,12 +635,14 @@ def test_real_time(connection: Connection) -> None:
     Datagrams an app sends past 443 are a call's, in the video tin, and a few hundred in a
     second are as many as a call's audio sends; the shaper looks once a second. A typed pi's
     video, just before, still counts, as a typed turn's, and a call seen meanwhile still
-    reads as a call.
+    reads as a call. A second a typed turn ended in reads as the turn's, so they go over four,
+    as a call's do: one burst a second after the last test's turn is read as that turn's.
     """
     client = connection.client
     flows = "real-time traffic flows: a call or a screen share"
     since = client.succeed("date +%s").strip()
-    connection.run("app.slice", connection.datagrams(9000, n=600))
+    talk = f"for s in 1 2 3 4; do {connection.datagrams(9000, n=150)}; {BIN}/sleep 1; done"
+    connection.run("app.slice", talk)
     # grep reads it all: one that stops at the match leaves the status writing to nothing.
     client.wait_until_succeeds(f"shaper status | grep '{flows}'", timeout=SHAPING)
     client.succeed(f"journalctl -u shaper --since @{since} | grep -q '{flows}'")

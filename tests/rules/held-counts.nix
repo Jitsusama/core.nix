@@ -75,7 +75,9 @@
 # it reading agents' policer, the one thing that holds the cap on an
 # empty line, and waiting for the line to be empty before it reads one,
 # and 2 for its downloads ending by a bound, since one waited 18 minutes
-# for good.
+# for good, and 2 for the network's test sending a call's datagrams over
+# four seconds, since one burst in the second the last test's typed turn
+# ended in reads as the turn's, by design, and twice failed its wait.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -92,7 +94,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46357;
+    vm-test-lines = 46359;
   };
   setOn = {
     duplicated-lines = "2026-12-07";
