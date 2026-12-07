@@ -187,6 +187,20 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_probe_of_a_kind_unknown_here_never_answers() {
+        let said = serde_json::json!({
+            "reach": [], "outlives": [], "costs_money": false, "taints": [],
+            "probes": {"home": {"ping": "192.0.2.1"}},
+        });
+        let heard: declared::Declared = serde_json::from_value(said).expect("it reads");
+        assert_eq!(
+            probe(&heard.probes).await,
+            BTreeMap::from([("home".to_owned(), false)]),
+            "nothing here knows how to ask it"
+        );
+    }
+
     #[test]
     fn a_record_says_what_was_reached_only_while_it_is_kept() {
         let folder = tempfile::tempdir().expect("a temporary folder");

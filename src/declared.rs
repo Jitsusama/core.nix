@@ -2271,30 +2271,38 @@ mod tests {
         );
     }
 
+    // A probe's name is what keeps its network the person's own, and a
+    // room reaching Aquifer a worker, so one of a later build's kind
+    // keeps its name and is written on as it was said.
     #[test]
-    fn a_probe_of_a_kind_unknown_here_is_left_out_with_its_network() {
+    fn a_probe_of_a_kind_unknown_here_is_kept_as_it_was_said() {
         let said = serde_json::json!({"probes": {
             "home": {"ping": "192.0.2.1"},
             "lab": {"connect": "192.0.2.2:22"},
+            "office": {"connect": 22},
             "yard": "always",
         }});
+        let probes = heard(&said).map(|declared| declared.probes);
         assert_eq!(
-            heard(&said).map(|declared| declared.probes),
-            Ok(BTreeMap::from([(
-                "lab".to_owned(),
-                Probe::Connect("192.0.2.2:22".to_owned())
-            )])),
-            "the one known here is kept"
+            probes.as_ref().map(|probes| probes.get("lab")),
+            Ok(Some(&Probe::Connect("192.0.2.2:22".to_owned()))),
+            "the one known here reads as it did"
         );
         assert_eq!(
+            probes.map(|probes| serde_json::json!({ "probes": probes })),
+            Ok(said),
+            "and each this build doesn't know keeps its network, written on as said"
+        );
+        let line = |kind: &str| {
+            format!(
+                "a network's probe was said as `{kind}`, which this build doesn't know and is \
+                 kept as said, so its network reads as its machine says it reached"
+            )
+        };
+        assert_eq!(
             lines_with("probe"),
-            [
-                "a network's probe was said as `ping`, which this build doesn't know and is \
-                 left out, so its network reads as unreached",
-                "a network's probe was said as `always`, which this build doesn't know and is \
-                 left out, so its network reads as unreached",
-            ],
-            "and each left out is said by its kind"
+            [line("ping"), line("connect"), line("always")],
+            "and each kept so is said by its kind"
         );
     }
 

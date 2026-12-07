@@ -2403,7 +2403,10 @@ mod tests {
             "osprey refusing as hard as any taint does"
         );
         assert_eq!(its.outlives, [declared::Outlives::Sleep]);
-        assert!(its.probes.is_empty(), "and its network unreached");
+        assert!(
+            its.probes.contains_key("home"),
+            "and its network kept by name, whatever its probe's kind"
+        );
     }
 
     #[test]

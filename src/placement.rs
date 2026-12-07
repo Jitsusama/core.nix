@@ -7578,6 +7578,31 @@ pub(crate) mod tests {
         );
     }
 
+    // A probe's name alone is what keeps a network the person's own, so
+    // one of a kind a later build knows keeps it.
+    #[test]
+    fn a_network_probed_in_a_later_builds_way_is_still_the_persons_own() {
+        let mut laptop = machine("skiff", "linux", 8, &["internet"]);
+        let said = serde_json::json!({
+            "reach": [], "outlives": [], "costs_money": false, "taints": [],
+            "probes": {"home": {"ping": "192.0.2.1"}},
+        });
+        let heard: Declared = serde_json::from_value(said).expect("it reads");
+        laptop.declared.as_mut().expect("declared").probes = heard.probes;
+        assert_eq!(
+            lasting_reach(std::slice::from_ref(&laptop)),
+            BTreeSet::from(["home", "internet"]),
+            "so work needing it names no worker"
+        );
+        laptop.reached.insert("home".to_owned(), true);
+        let home = needing(vec![Need::Reach("home".to_owned())]);
+        assert_eq!(
+            placed(&place(&home, std::slice::from_ref(&laptop))),
+            Some("skiff"),
+            "and it is met as its machine says it reached it"
+        );
+    }
+
     #[test]
     fn a_network_reached_now_and_then_is_met_while_its_probe_answers() {
         let mut laptop = machine("skiff", "linux", 8, &["internet"]);
