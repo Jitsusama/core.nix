@@ -52,9 +52,12 @@ use tokio::sync::Semaphore;
 
 use super::hyphae::{self, Hyphae};
 use super::{Processes, Shared, link_end};
+use crate::record::Session;
 use crate::store::Store;
-use crate::wire::{AskedBy, Document, Hypha, Kept, Reply, Response};
+use crate::wire::{AskedBy, Document, Hypha, Kept, Open, Reply, Response, View};
 use crate::{daemon, forage};
+
+mod open;
 
 #[cfg(test)]
 mod tests;
@@ -256,6 +259,10 @@ impl Documents {
                 &format!("{what} while the quest store can't be read: {error}")
             }
             Ok(Sent::Record(_)) => &format!("{quest}'s record, which was sent"),
+            Ok(Sent::Open(_, open)) if open.home => {
+                &format!("{quest}'s open view, sent less its documents, which it keeps home")
+            }
+            Ok(Sent::Open(_, _)) => &format!("{quest}'s open view, which was sent"),
             Ok(Sent::Whole(_, _)) => &format!("{quest}'s {name}, which was sent"),
             Ok(Sent::Home(_)) => &format!("a document of {quest}, which keeps its documents home"),
             Ok(Sent::Long(_)) => {
@@ -340,11 +347,11 @@ impl Documents {
 
 /// What an ask names: a document, or with none named its quest's
 /// record, in the log's words.
-const fn asked_for(name: Option<&str>) -> &'static str {
-    if name.is_some() {
-        "a document"
-    } else {
-        "a quest's record"
+fn asked_for(name: Option<&str>) -> &'static str {
+    match name.map(View::named) {
+        Some(Some(View::Open)) => "a quest's open view",
+        Some(None) => "a document",
+        None => "a quest's record",
     }
 }
 
@@ -354,6 +361,8 @@ const fn asked_for(name: Option<&str>) -> &'static str {
 enum Sent {
     /// The record alone, as asked for.
     Record(Value),
+    /// The quest's open view, as asked for.
+    Open(Value, Box<Open>),
     /// The document, whole.
     Whole(Value, String),
     /// The quest keeps its documents home.
@@ -370,6 +379,7 @@ impl Sent {
     fn answer(self) -> Hypha {
         let (record, document) = match self {
             Self::Record(record) => (record, None),
+            Self::Open(record, open) => (record, Some(Document::Open(open))),
             Self::Whole(record, text) => (record, Some(Document::Said(text))),
             Self::Home(record) => (record, Some(Document::Kept(Kept::Home))),
             Self::Long(record) => (record, Some(Document::Kept(Kept::Long))),
@@ -398,6 +408,9 @@ fn sent(
     let Some(name) = name else {
         return Ok(Sent::Record(record));
     };
+    if View::named(name) == Some(View::Open) {
+        return open::view(&folder, readme, record);
+    }
     if marked_home(readme)? {
         return Ok(Sent::Home(record));
     }
@@ -408,21 +421,44 @@ fn sent(
     {
         return Err(Missing::Document);
     }
+    Ok(match text_of(&folder, name)? {
+        Text::Said(text) => Sent::Whole(record, text),
+        Text::Long => Sent::Long(record),
+        Text::Token(shape) => Sent::Token(record, shape),
+    })
+}
+
+/// What a document a quest's hypha names holds, read within the terms
+/// every document is sent on.
+enum Text {
+    /// Its text, whole.
+    Said(String),
+    /// It is past [`MOST_SENT`].
+    Long,
+    /// It holds something shaped like a token, and which shape.
+    Token(&'static str),
+}
+
+/// What the document `name`, which its quest's hypha names, holds in
+/// the quest's `folder`: opened from the folder holding it and never
+/// through a link, read to [`MOST_SENT`] at most, and kept where its
+/// name or its text holds something shaped like a token.
+fn text_of(folder: &fs::File, name: &str) -> Result<Text, Missing> {
     let (within, file) = name
         .rsplit_once('/')
         .map_or((None, name), |(within, file)| (Some(within), file));
     if crate::carry::secrets::names_a_secret(file) {
-        return Ok(Sent::Token(record, "its name says it holds a secret"));
+        return Ok(Text::Token("its name says it holds a secret"));
     }
     let within = match within {
-        Some(within) => &folder_in(&folder, within)?.ok_or(Missing::Document)?,
-        None => &folder,
+        Some(within) => &folder_in(folder, within)?.ok_or(Missing::Document)?,
+        None => folder,
     };
     let document = file_in(within, file)?.ok_or(Missing::Document)?;
     let mut bytes = Vec::new();
     document.take(MOST_SENT + 1).read_to_end(&mut bytes)?;
     if u64::try_from(bytes.len()).is_ok_and(|read| read > MOST_SENT) {
-        return Ok(Sent::Long(record));
+        return Ok(Text::Long);
     }
     // Text written two bytes a letter holds a byte of nothing between
     // each, which would hide every shape from the walk.
@@ -431,8 +467,8 @@ fn sent(
     }
     let text = String::from_utf8(bytes).map_err(|_| Missing::Text)?;
     Ok(match shape_of(&text) {
-        Some(shape) => Sent::Token(record, shape),
-        None => Sent::Whole(record, text),
+        Some(shape) => Text::Token(shape),
+        None => Text::Said(text),
     })
 }
 
@@ -878,10 +914,26 @@ impl<S: Store> Shared<S> {
                 machine: cut(&machine),
                 by: cut(&by),
             });
+        let holding = quest.clone();
         Arc::clone(&self.documents)
             .asked_for_one((asker, named), quest, name)
             .await
-            .map(|hypha| Response::Hypha(Box::new(hypha)))
+            .map(|hypha| Response::Hypha(Box::new(self.held_by(&holding, hypha))))
+    }
+
+    /// `hypha`, this node's answer for the quest `quest`, with the
+    /// sessions this node knows work on that quest named in its open
+    /// view, where it holds one ([`open::holders`]): of a quest that
+    /// keeps its documents home too, since who works on a quest is no
+    /// word of its documents.
+    fn held_by(&self, quest: &str, mut hypha: Hypha) -> Hypha {
+        if let Some(Document::Open(view)) = &mut hypha.document {
+            let works_on = |session: &&Session| session.quest.as_deref() == Some(quest);
+            let inner = self.lock();
+            let sessions: Vec<&Session> = inner.state.each_session().filter(works_on).collect();
+            (view.holders, view.more) = open::holders(&sessions, view.more);
+        }
+        hypha
     }
 
     /// Why who asks is no end of a link, whose word of who asked the
@@ -937,8 +989,10 @@ impl<S: Store> Shared<S> {
         quest: String,
         name: String,
     ) -> Result<Hypha, String> {
+        let holding = quest.clone();
         Arc::clone(&self.documents)
             .asked(asker, quest, Some(name))
             .await
+            .map(|hypha| self.held_by(&holding, hypha))
     }
 }
