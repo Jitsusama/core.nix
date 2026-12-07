@@ -123,16 +123,36 @@ How this repository keeps Joel's repository standard:
   A change that alters words the program says (a refusal, a log line,
   a sentence fed to a session, a command's answer) greps the newest
   main for the old words before it merges, main fetched first into
-  the name it is read by, as a merge fetches it: `git fetch -q
-  --no-tags origin +refs/heads/main:refs/remotes/origin/main`, then
-  `git grep -F 'WORDS' refs/remotes/origin/main -- src tests scripts
-  nix`, once for each of two or three short runs of the old words
-  that no line break or filled-in value cuts in the source, since a
-  test may wrap the sentence where the source does not. It mends what
-  it finds in the same pull, and says in the landing line, the note
-  it sends as it lands, each pattern it grepped, the sha of the main
-  it grepped at and "no test held the changed words", or which it
-  moved, so a reader can run the same again.
+  the name it is read by, as a merge fetches it, and its sha read
+  once, so the main grepped is the one said:
+
+  ```sh
+  git fetch -q --no-tags origin \
+    +refs/heads/main:refs/remotes/origin/main &&
+    main=$(git rev-parse refs/remotes/origin/main) &&
+    git grep -F -e "WORDS" "${main}" -- :/src :/tests :/scripts :/nix
+  ```
+
+  The words go in double quotes, since most of them hold an
+  apostrophe, with a `"`, a `$` or a backtick among them escaped; the
+  paths are read from the top wherever it is run. It runs the grep
+  once for each short run of the old words that no line break or
+  filled-in value cuts in the source, as many as the words allow, up
+  to three, each taking in words that changed, since a test may wrap
+  the sentence where the source does not. At main the source's own
+  line still holds the old words, so a run that finds nothing is a
+  wrong pattern, not a pass. It mends what it finds in the same pull,
+  and says in the landing line, the note it sends as it lands, each
+  pattern it grepped, the sha of the main it grepped at and "no test
+  held the changed words", which means the source's own line alone
+  was found, or which test it moved, so a reader can run the same
+  again. No grep is run again before the landing, which would hold a
+  head on a main that keeps moving; but where `land` laid the head
+  onto a main that moved, it runs the same grep once after, at the
+  main it landed as, and the landing line says that sha and what it
+  found. A find there it mends forward at once, ahead of its next
+  change, and says to whoever builds the checks left for main, so a
+  red there is expected.
   No merge waits for the tests, in `src/` or of the command as its own
   process, and on 7 December 2026 eight mains stood red on two that
   held a refusal's old words. Main is grepped since a test it gained
