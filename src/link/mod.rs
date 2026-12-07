@@ -1186,9 +1186,18 @@ impl Homed {
     /// whose node is slow to answer, and one that declares itself a
     /// worker is one, whichever end dialled and whatever its hello
     /// says of who made whom: each is told as a room is, the first
-    /// two until their word comes.
-    const fn reads_all(&self) -> bool {
+    /// two until their word comes. Nor does one read all that
+    /// declares nothing only because it `hears` no facts, and so
+    /// can say none: its hello's word is no node's answer, and this
+    /// end withholds each quest above from it for good.
+    ///
+    /// A room whose record names no machine that made it takes the
+    /// other end's hello at its word there, as the share does, and
+    /// an end that says falsely it is no worker is taken at its
+    /// word too: each is shared every quest with, so each reads all.
+    const fn reads_all(&self, hears: bool) -> bool {
         matches!(self.now(), Some(Carrying::AsMade))
+            && (hears || !matches!(self.there, There::Nothing))
     }
 
     /// Whether this end tells the other, no worker by its way in, the
@@ -1704,8 +1713,7 @@ async fn run_paced(
         heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
-        read_all: None,
-        told_as_a_room: None,
+        told_home: ToldHome::default(),
         places,
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
@@ -3684,6 +3692,20 @@ type Sent = paced::Said;
 /// a holder here keeps it by, if one does.
 type Living = BTreeMap<String, (Arc<Value>, Option<String>)>;
 
+/// How an end that is no worker by its way in was last told a
+/// session on a quest kept home ([`End::as_read`]).
+#[derive(Default)]
+struct ToldHome {
+    /// Whether it read such a session as it reads any when it was
+    /// last told of one, if it has been, so what either end says of
+    /// itself after that tells it anew where that moves
+    /// ([`End::reads_moved`]).
+    all: Option<bool>,
+    /// Whether the log was told that it is told as a room is while
+    /// either end has yet to say what it is: it is said once a link.
+    logged: bool,
+}
+
 /// How long a link passes over the sessions that didn't move before
 /// a pass judges every one again, whatever moved. Nothing arms a
 /// pass for it: the minute's keep judges every one again whatever
@@ -3910,16 +3932,9 @@ struct End<S: Store> {
     /// ([`interest`]), and what any end this one wouldn't share
     /// every quest with reads of one on a quest kept home.
     cuts: interest::Cuts,
-    /// Whether the other end read a session on a quest kept home as
-    /// it reads any when it was last told of one
-    /// ([`Self::as_read`]), if it has been, so what either end
-    /// says of itself after that tells it anew where that moves
-    /// ([`Self::retell`]).
-    read_all: Option<bool>,
-    /// When the log was told that the other end, no worker by its
-    /// way in, is told as a room is while it has yet to say what it
-    /// is ([`Self::as_read`]), if it was: it is said once a link.
-    told_as_a_room: Option<tokio::time::Instant>,
+    /// How the other end, where it is no worker by its way in, was
+    /// last told a session on a quest kept home.
+    told_home: ToldHome,
     /// Where this machine keeps the quests it shares, if it shares
     /// any, for what a worker is told of a session on one kept home
     /// ([`Self::reads`]): held beside the exchange, which is taken
@@ -9913,6 +9928,10 @@ impl<S: Store> End<S> {
         // A node that hasn't answered by this keep is waited on no more.
         if self.homed.kept() {
             self.rehome();
+            // Which may be what the other end waited on to read all.
+            if self.reads_moved() {
+                self.send_presence(writing).await?;
+            }
         }
         self.hand_over(writing).await?;
         self.keep_tally(&writing.tally);
@@ -10804,7 +10823,7 @@ impl<S: Store> End<S> {
         now: tokio::time::Instant,
     ) -> (u64, Vec<String>) {
         let few = (self.homed.tells_few(), self.most_between_workers());
-        let all = self.homed.reads_all();
+        let all = self.homed.reads_all(self.said.facts);
         let by = &mut self.judging;
         let same = by.interest.as_ref() == interest
             && (Arc::ptr_eq(&by.carried, carried) || by.carried == *carried)
@@ -10988,17 +11007,8 @@ impl<S: Store> End<S> {
         let moved = few != self.homed.tells_few();
         let more = most != self.most_between_workers();
         // What a quest kept home keeps from an end moves with what
-        // the end is known to be: one that turns out to read all is
-        // told at once what was kept from it, on no pace, since it
-        // may have waited on nothing but its own node's answer.
-        let reads_all = self.homed.reads_all();
-        let read_moved = !self.worker && self.read_all.is_some_and(|read| read != reads_all);
-        if read_moved {
-            self.read_all = Some(reads_all);
-        }
-        if read_moved && reads_all {
-            self.pacing.unsent();
-        }
+        // the end is known to be.
+        let read_moved = self.reads_moved();
         if read_moved
             || ((moved || more) && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM))
         {
@@ -11038,7 +11048,7 @@ impl<S: Store> End<S> {
         let there = stubs::There {
             name: &self.other,
             worker: self.worker,
-            bare: self.worker || !self.homed.reads_all(),
+            bare: self.worker || !self.homed.reads_all(self.said.facts),
             links: &self.linked.there,
         };
         let told = stubs::told_of(
@@ -11099,8 +11109,8 @@ impl<S: Store> End<S> {
         (stub, light): (bool, bool),
     ) -> Arc<Value> {
         let home = interest::Reads::Home;
-        let all = self.homed.reads_all();
-        self.read_all = Some(all);
+        let all = self.homed.reads_all(self.said.facts);
+        self.told_home.all = Some(all);
         match interest {
             Some(_) if stub && !light => Arc::clone(body),
             Some(interest) => {
@@ -11112,8 +11122,10 @@ impl<S: Store> End<S> {
                 self.cuts.of(session, body, reads)
             }
             // An end that is no worker by its way in and may be a
-            // room all the same, which wants every session whole.
-            None if !stub && !all && self.reads(body, true) == home => {
+            // room all the same. No gift opens a session to it: a
+            // gift is to a machine by its name, which only a
+            // worker's way in holds an end to.
+            None if !stub && !all && self.reads(body, false) == home => {
                 self.say_told_as_a_room();
                 self.cuts.of(session, body, home)
             }
@@ -11123,26 +11135,49 @@ impl<S: Store> End<S> {
 
     /// Tells the log, once a link, that the other end is told a
     /// session on a quest kept home as a room is though it is no
-    /// worker by its way in, where it has yet to say what it is: the
-    /// person's other machine, its node slow to answer or its
-    /// declaration unread, then goes without the words of each such
-    /// session until it says, and nothing else would show why. An
-    /// end that says it is a worker is told so as a matter of course.
+    /// worker by its way in, where that isn't settled: either end
+    /// has yet to say what its machine is, or the other end can say
+    /// nothing. The person's other machine, its node or this one
+    /// slow to answer or a declaration unread, then goes without
+    /// the words of each such session, and nothing else would show
+    /// why, or which end to look at. Nothing is said of the pass
+    /// made as a link opens, before the other end could have said
+    /// its machine, nor of an end that says it is a worker, which is
+    /// told so as a matter of course.
     fn say_told_as_a_room(&mut self) {
-        let unsaid = matches!(
-            self.homed.there,
-            There::Awaited | There::Unsaid | There::Nothing
+        let settled = matches!(
+            self.homed.now(),
+            Some(Carrying::AsWorker | Carrying::ForCarries)
         );
-        if unsaid && self.told_as_a_room.is_none() {
-            self.told_as_a_room = Some(tokio::time::Instant::now());
+        let opening = matches!(self.homed.there, There::Unheard);
+        if !settled && !opening && !std::mem::replace(&mut self.told_home.logged, true) {
             said!(
                 "{}, no worker by its way in, is told each session on a quest kept home \
-                 as a room is, without its title or its own words, until it says what \
-                 its machine declares: it is {} still",
+                 as a room is, without its title or its own words, while what both \
+                 machines declare isn't settled: this one is {}, and it is {}",
                 self.other,
+                self.homed.here.word(),
                 self.homed.there.word()
             );
         }
+    }
+
+    /// Whether what a quest kept home keeps from the other end has
+    /// moved since it was last told of presence
+    /// ([`Homed::reads_all`]), for it to be told anew: only over a
+    /// link that is no worker's. One that turns out to read all is
+    /// told what was kept from it at once, on no pace, since it may
+    /// have waited on nothing but a node's answer.
+    fn reads_moved(&mut self) -> bool {
+        let reads_all = self.homed.reads_all(self.said.facts);
+        let moved = !self.worker && self.told_home.all.is_some_and(|read| read != reads_all);
+        if moved {
+            self.told_home.all = Some(reads_all);
+        }
+        if moved && reads_all {
+            self.pacing.unsent();
+        }
+        moved
     }
 
     /// How far the room at the other end reads the session of this

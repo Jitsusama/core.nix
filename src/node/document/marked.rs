@@ -35,11 +35,14 @@ pub(crate) enum Mark {
     /// It keeps them home, by its mark or because what is there can't
     /// be read to say it doesn't, as every reading of the mark takes
     /// it: a README torn, a folder with none, a link, a store that
-    /// won't open.
+    /// won't open. An id that can be no quest's reads so too, and
+    /// names no file: a session says its quest in its own words, a
+    /// room's session in the room's, and nothing is looked for by
+    /// words that may be a path.
     Home,
     /// It keeps nothing home: its README reads so.
     Open,
-    /// This machine holds nothing by that id, or the id can be no
+    /// This machine holds nothing by that id, which could be a
     /// quest's, so no mark is here to read. Whoever asks says what
     /// that means: of a session living here it says nothing the quest
     /// may be told by, and a quest a room began that nobody took up
@@ -67,7 +70,7 @@ thread_local! {
 /// ([`marked_home`]).
 pub(crate) fn mark_here(store: &Path, quest: &str) -> Mark {
     if !forage::is_quest_id(quest) {
-        return Mark::Absent;
+        return Mark::Home;
     }
     READ.with_borrow_mut(|read| {
         if read.store != store {
