@@ -458,7 +458,7 @@ fn a_look_passed_over_while_the_pause_folder_is_held_says_so_and_asks_nothing() 
         early.is_empty()
             && late.len() == 1
             && late[0].starts_with("<4>what a stop paused has gone unlooked at for five minutes")
-            && late[0].contains("a new stop on everything, where none stands, waits on the"),
+            && late[0].contains("a new stop-all, where none stands, waits on the same lock;"),
         "looks passed over for five minutes on end are journalled: {early:?} {late:?}"
     );
     lock.unlock().expect("let go");

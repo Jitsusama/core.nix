@@ -72,10 +72,12 @@ const PASSED_GAP_MS: u64 = 60_000;
 /// at each telling.
 const UNLOOKED: &str = "<4>what a stop paused has gone unlooked at for five minutes or more: \
                         its lock is held, paused/.lock in pineapple's state folder, as by a \
-                        stop or a resume that hangs, so nothing agents start while a stop \
-                        stands is paused, a resume ends its stop but leaves what it paused \
-                        as it is until the lock is let go, and a new stop on everything, \
-                        where none stands, waits on the same lock";
+                        stop or a resume that hangs, so while a stop stands nothing agents \
+                        start is paused and nothing it paused that has since come loose is \
+                        paused again, a resume ends its stop here but leaves what it \
+                        paused, and the stop on each machine it reached, as they are until \
+                        the lock is let go, and a new stop-all, where none stands, waits \
+                        on the same lock";
 
 /// What is said once looks are no longer passed over.
 const LOOKED: &str = "what a stop paused is no longer passed over";
