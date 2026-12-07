@@ -51680,10 +51680,10 @@ mod tests {
         heard
     }
 
-    /// A skiff among rooms, linked a minute ago with each machine it
-    /// comes to link: its own session answers to TIDE01, and it holds
-    /// a session of wren's, which answers to WREN09.
-    fn skiff_among_rooms() -> Memory {
+    /// A skiff that has linked no machine yet: its own session
+    /// answers to TIDE01, and it holds a session of wren's, which
+    /// answers to WREN09.
+    fn skiff_never_linked() -> Memory {
         let skiff = Memory::default();
         let tide = json!({"session": "tide01", "addresses": ["TIDE01"]});
         skiff.start_here("tide01", tide, true);
@@ -51691,6 +51691,14 @@ mod tests {
         skiff
             .put_presence("lane-9", "wren", &lane)
             .expect("a memory store puts");
+        skiff
+    }
+
+    /// A skiff among rooms, linked a minute ago with each machine it
+    /// comes to link: its own session answers to TIDE01, and it holds
+    /// a session of wren's, which answers to WREN09.
+    fn skiff_among_rooms() -> Memory {
+        let skiff = skiff_never_linked();
         for machine in ["tern", "wren", "osprey"] {
             skiff
                 .mark_linked(machine, now() - 60_000)
@@ -52130,6 +52138,50 @@ mod tests {
             1,
             "a reading its home was never heard after wasn't read again: {heard:?}"
         );
+    }
+
+    // The same ruling bounds the reading: it is for the machine that
+    // made this one, on a link after one with it. A machine this one
+    // never linked is reached back to nothing, so no link with it
+    // sends a line from before the first, though that one ended
+    // before it kept a thing (council 000106, F4). One that says it
+    // made this machine is read as that by the record laid as the
+    // machine was made, never by its word (F17): a room beside this
+    // one says the word as readily, and one no key proved is read as
+    // nothing by it. And a machine a person works at that made
+    // nobody here is sent what a link holds and no more.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_reads_nothing_back_for_one_never_linked_nor_read_as_its_maker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (name, skiff, far, laid) in [
+            ("never", skiff_never_linked(), MAKER, true),
+            ("its word alone", skiff_among_rooms(), MAKER, false),
+            ("no key proved it", skiff_among_rooms(), HOME, true),
+            ("a desk", skiff_among_rooms(), DESK, true),
+        ] {
+            let room = dir.path().join(name);
+            if laid {
+                made_by_tern(&room);
+            }
+            let old = own_said_ago(&skiff, 3 * HOUR, 0);
+            let before = crate::lines::said().len();
+            let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let first = through_keeps(&mut lines, 1).await;
+            end.abort();
+            let _ = end.await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let second = through_keeps(&mut lines, 4).await;
+            assert_eq!(
+                times(&first, &old) + times(&second, &old),
+                0,
+                "{name}: a line from before the links' reach went: {first:?} {second:?}"
+            );
+            assert_eq!(
+                said_read_back(before),
+                [""; 0],
+                "{name}: and a reading was said"
+            );
+        }
     }
 
     // The same read: the cured room's log said it judged again the 0
