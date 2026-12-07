@@ -137,7 +137,8 @@ pub struct Tended {
     /// Whether the look was passed over, a stop or a resume under way
     /// holding the pause folder: nothing here says what stands.
     pub skipped: bool,
-    /// Agents' work started since the stop, frozen now.
+    /// Agents' work started since the stop, frozen now, each named
+    /// once though two stops froze it.
     pub froze: Vec<String>,
     /// Agents' timers a stop had noted, found running and stopped, each
     /// named once though two stops found it.
@@ -419,7 +420,11 @@ pub fn tend(
             // look after it, and a resume waiting on the pause folder,
             // by up to three asks' wait once a minute, as it does a stop.
             let again = standing::hold(plan, state, &mut paused, runs);
-            tended.froze.extend(again.paused);
+            for unit in again.paused {
+                if !tended.froze.contains(&unit) {
+                    tended.froze.push(unit);
+                }
+            }
             for timer in again.found {
                 if !tended.found_running.contains(&timer) {
                     tended.found_running.push(timer);

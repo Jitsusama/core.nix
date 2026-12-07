@@ -43,9 +43,9 @@ mv "$d/$file.new" "$d/$file.json"
 
 # The login's name only where id ends well: GNU's and busybox's, where
 # it can't name the login, says its number in the name's place and
-# fails. An id that says the number and ends well, as BSD's is recalled
-# to, has it taken as a name, whose profile isn't there and is passed
-# over.
+# fails. An id that says the number and ends well has it taken as a
+# name: the profile it names, not being there, is passed over, and
+# where no mycelium is then found nothing is said of id.
 who=$(id -un 2>/dev/null) || who=
 m=
 for c in "$(command -v mycelium || true)" \

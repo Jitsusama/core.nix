@@ -20,10 +20,17 @@ pub const SAID_MOST: usize = 400;
 /// kept, since how a run ended, its exit status, is said last.
 const SAID_LAST: usize = 100;
 
-/// The most characters a line [`said`] keeps, however many machines it
-/// names: each part is cut to [`SAID_MOST`], and thirty-odd of them in
-/// characters four bytes wide would pass journald's 48K a line.
+/// The most characters a line [`said`](super::said) keeps, however many
+/// machines it names: each part is cut to [`SAID_MOST`], and thirty-odd
+/// of them in characters four bytes wide would pass journald's 48K a
+/// line.
 pub const LINE_MOST: usize = 8_000;
+
+/// The most characters of names [`named`] tells, five parts' worth: a
+/// line that names them has its cause and its count beside them, and
+/// one [`said`](super::said) cuts to [`LINE_MOST`] has other machines'
+/// parts too, which names given the whole of it would push out.
+const NAMES_MOST: usize = 2_000;
 
 /// `said` on one short line, as the journal is told what another machine
 /// said or calls itself: each run of characters that [`breaks`] becomes
@@ -73,17 +80,22 @@ pub(super) fn cut(whole: String, most: usize) -> String {
     format!("{start} ... {end}")
 }
 
+/// Whether a line of what a run said says something once [`one_line`]
+/// has made it plain: one of nothing but blanks and characters never
+/// drawn says nothing, though a blank stands between two of them.
+pub(super) fn says(line: &str) -> bool {
+    !one_line(line, " ").trim().is_empty()
+}
+
 /// That the machine couldn't `what`, and the first line of `why` that
-/// says something once [`one_line`] has made it plain: a line of
-/// nothing but blanks and characters never drawn, ahead of the cause,
-/// would be told as no cause at all. Where no line says a thing, it
-/// failed.
+/// [`says`] something, made plain: a line that says nothing, ahead of
+/// the cause, would be told as no cause at all. Where no line says a
+/// thing, it failed.
 pub(super) fn couldnt(what: &str, why: &str) -> String {
-    let why = why
-        .lines()
-        .map(|line| one_line(line.trim(), " ").trim().to_owned())
-        .find(|line| !line.is_empty())
-        .unwrap_or_else(|| "it failed".to_owned());
+    let why = why.lines().find(|line| says(line)).map_or_else(
+        || "it failed".to_owned(),
+        |line| one_line(line.trim(), " ").trim().to_owned(),
+    );
     format!("couldn't {what}: {why}")
 }
 
@@ -92,39 +104,51 @@ pub(super) const NAMED_MOST: usize = 40;
 
 /// `names` as a journal line tells them, units or timers as systemd or
 /// a stop's record names them: each made plain by [`one_line`], and
-/// past [`NAMED_MOST`] of them the rest only counted, so however much
-/// of agents' work runs the line stays one journald keeps whole, and
-/// a name can't write a line of its own. Those told are cut to
-/// [`LINE_MOST`] characters together, as [`cut`] cuts.
+/// only the first of them told, as many as [`NAMED_MOST`] and as fit
+/// whole in [`NAMES_MOST`] characters with what parts them, so however
+/// much of agents' work runs the line stays one journald keeps whole,
+/// and a name can't write a line of its own. Every name not told is
+/// counted, so those told and the count are all there were, and no
+/// name is told in part past what [`one_line`] keeps of it.
 pub(super) fn named(names: &[String]) -> String {
-    let plain: Vec<String> = names
-        .iter()
-        .take(NAMED_MOST)
-        .map(|name| one_line(name, " "))
-        .collect();
-    let told = cut(plain.join(", "), LINE_MOST);
-    match names.len().saturating_sub(NAMED_MOST) {
-        0 => told,
-        more => format!("{told} and {more} more"),
+    let mut told: Vec<String> = Vec::new();
+    let mut spent = 0;
+    for name in names.iter().take(NAMED_MOST) {
+        let plain = one_line(name, " ");
+        spent += plain.chars().count() + ", ".len();
+        if spent > NAMES_MOST {
+            break;
+        }
+        told.push(plain);
+    }
+    let listed = told.join(", ");
+    match names.len() - told.len() {
+        0 => listed,
+        more => format!("{listed} and {more} more"),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{LINE_MOST, NAMED_MOST, couldnt, named};
+    use super::{NAMED_MOST, couldnt, named};
 
     #[test]
     fn a_cause_is_the_first_line_that_says_something_made_plain() {
         assert_eq!(
             couldnt(
                 "stop",
-                "\u{200b}\u{1b}\n \t\n  its node\u{1b}is gone \nlater"
+                "\u{200b}\u{1b}\n \t\n\u{200b} \u{1b}\n\u{1b}  its node\u{1b}is gone \nlater"
             ),
             "couldn't stop: its node is gone",
-            "lines of nothing drawn and of blanks are passed over for the first that \
-             says something, told plain and alone"
+            "lines of nothing drawn, of blanks, and of a blank between two never drawn \
+             are passed over for the first that says something, told plain and alone"
         );
-        for nothing in ["", "\n", " \u{200b}\n\u{1b}\u{feff} \n"] {
+        for nothing in [
+            "",
+            "\n",
+            " \u{200b}\n\u{1b}\u{feff} \n",
+            "\u{200b} \u{200b}",
+        ] {
             assert_eq!(
                 couldnt("stop", nothing),
                 "couldn't stop: it failed",
@@ -149,14 +173,25 @@ mod tests {
             "a b.scope, c .timer",
             "a name's line break, and a mark that turns the line, are each told as a blank"
         );
-        let wide: Vec<String> = vec!["\u{e9}".repeat(400); NAMED_MOST + 1];
-        let told = named(&wide);
-        assert!(
-            told.chars().count() == LINE_MOST + " ... ".len() + " and 1 more".len()
-                && told.ends_with("\u{e9} and 1 more"),
-            "names that are each as long as one may be are cut together, the count \
-             kept: {}",
-            told.chars().count()
+        // Names of 398 characters come, with what parts them, to the
+        // most told in five, and names of 400 pass it in five.
+        for (long, fit) in [(398, 5), (400, 4)] {
+            let wide: Vec<String> = (0..NAMED_MOST)
+                .map(|n| format!("{n:0>2}{}", "\u{e9}".repeat(long - 2)))
+                .collect();
+            assert_eq!(
+                named(&wide),
+                format!("{} and {} more", wide[..fit].join(", "), NAMED_MOST - fit),
+                "of long names only as many as fit whole are told, none in part, and \
+                 every one untold is counted: {long}"
+            );
+        }
+        let long = "\u{e9}".repeat(3_000);
+        assert_eq!(
+            named(&[long.clone(), "b.scope".to_owned()]),
+            format!("{}, b.scope", super::one_line(&long, " ")),
+            "and a name longer than all a line tells is cut as any part is, so the \
+             first is always named"
         );
     }
 }
