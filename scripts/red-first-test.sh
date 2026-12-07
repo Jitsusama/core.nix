@@ -1668,6 +1668,7 @@ done
 git checkout -q -b named-in-prose-base main
 printf '%s\n' '// Read with include_str!( once the build knows where.' \
   '/// As include_str!("../tests/near.txt") would.' '/* or include_bytes!(' \
+  '   include_str!("../tests/near.txt") as one wholly within would,' \
   '   "../tests/near.txt") */ const NEAR: usize = 1;' >> src/bare.rs
 mkdir -p tests
 echo 'words' > tests/near.txt
@@ -1883,6 +1884,20 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 1 wide-base rode-wide "touches tests/wide.rs, which isn't a test's alone" \
   "a file a reverted commit moved there and back under a test's add and delete sets every pin aside"
+# Nor where one that is no `test` commit laid the path before the
+# `test` commit that changed it, whoever took it away:
+git checkout -q -b laid-by-code main
+mkdir -p tests
+echo '// cases' > tests/laid.rs
+commit 'feat(laid): a file for cases'
+echo '// more' >> tests/laid.rs
+commit 'test(laid): it says more'
+git rm -q tests/laid.rs
+commit 'test(laid): and it goes'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main laid-by-code "touches tests/laid.rs, which isn't a test's alone" \
+  "a file a reverted commit laid, changed and dropped by test commits, sets every pin aside"
 # Where a commit that is no `test` commit laid it again after, the
 # file is there only by a commit reverted here, and stands as before:
 git checkout -q -b cases-laid-again cases-dropped
