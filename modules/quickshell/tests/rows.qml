@@ -421,6 +421,22 @@ ShellRoot {
             // markup, and one of the letter alone, to hold it drawn as typed.
             Choice { id: markupHeading; width: root.panel; name: "<b>x</b>"; heading: true }
             Choice { id: letterHeading; width: root.panel; name: "x"; heading: true }
+            // A row whose words after its name look like markup, as a
+            // window's title or the word that found it can, and one of the
+            // letters alone.
+            Choice { id: markupDetail; width: root.panel; name: "zsh"; also: "<b>x</b>" }
+            Choice { id: letterDetail; width: root.panel; name: "zsh"; also: "x" }
+            // A row at rest whose name looks like markup, as a saved network's
+            // can in a command's line, one of the letter alone, and one handed
+            // its name with the launcher's marks beside it.
+            Choice { id: markupName; width: root.panel; name: "<b>x</b>" }
+            Choice { id: letterName; width: root.panel; name: "x" }
+            Choice {
+                id: marksName
+                width: root.panel
+                name: "<b>x</b>"
+                markedName: "&lt;b>x&lt;/b>"
+            }
             // Rows whose line is read with their mark: one whose mark is set
             // to stand past its name's line, one with no glyph, and a heading
             // given one, to hold a row's line to its mark's ink alone.
@@ -1035,6 +1051,45 @@ ShellRoot {
             `${markup?.implicitWidth} against ${letter?.implicitWidth}`);
     }
 
+    // What a row says after its name is drawn as typed too, never as
+    // markup: the word that found it, what it holds and a noun's side can
+    // be another program's words, and Qt left to judge takes words that
+    // look like markup for it, hiding their tags and fetching a picture
+    // they name (round 000017 on the row echo, 2026-12-07).
+    function detailPlain() {
+        const markup = textItem(markupDetail, "\u201c<b>x</b>\u201d");
+        const letter = textItem(letterDetail, "\u201cx\u201d");
+        expect("a row's words in markup draw their tags", markup !== null && letter !== null
+            && markup.textFormat === Text.PlainText
+            && markup.implicitWidth > 2 * letter.implicitWidth,
+            `format ${markup?.textFormat}, ${markup?.implicitWidth} against `
+                + `${letter?.implicitWidth}`);
+    }
+
+    // A row's name is drawn as typed as well: only the name the launcher
+    // hands with its own marks, its letters escaped, is read as markup. A
+    // command's line names a saved network, and a row an ask covers a
+    // window's title, and both were handed as they came to a name read as
+    // markup at rest (round 000019, 2026-12-07).
+    function namePlain() {
+        // The Text that draws the words, not the box that reads them on.
+        const drawn = (item, words) => textItemsOf(item, [])
+            .find(text => text.visible && text.text === words);
+        const markup = drawn(markupName, "<b>x</b>");
+        const letter = drawn(letterName, "x");
+        expect("a row's name in markup draws its tags", markup !== undefined
+            && letter !== undefined && markup.textFormat === Text.PlainText
+            && markup.implicitWidth > 3 * letter.implicitWidth,
+            `format ${markup?.textFormat}, ${markup?.implicitWidth} against `
+                + `${letter?.implicitWidth}`);
+        const marks = drawn(marksName, "&lt;b>x&lt;/b>");
+        expect("a name handed with marks is drawn by them", marks !== undefined
+            && marks.textFormat === Text.StyledText
+            && Math.abs(marks.implicitWidth - markup.implicitWidth) <= 0.5,
+            `format ${marks?.textFormat}, ${marks?.implicitWidth} against `
+                + `${markup?.implicitWidth}`);
+    }
+
     // A row's line runs from the top of its name's and its mark's ink to
     // the foot of either (Choice.qml's drawnFrom and drawnTo), so a mark
     // standing past its name's line is drawn whole; a row with no glyph, or
@@ -1078,7 +1133,7 @@ ShellRoot {
             unglyphed.drawnFrom === bare.from && unglyphed.drawnTo === bare.to,
             `line ${bare.from} to ${bare.to}, its mark at ${markIn(unglyphed).inkFrom}, `
                 + `drawn ${unglyphed.drawnFrom} to ${unglyphed.drawnTo}`);
-        const headText = textItem(headedGlyph, headedGlyph.plainName);
+        const headText = textItem(headedGlyph, headedGlyph.name);
         expect("a heading keeps its name's line, glyph or not", headText !== null
             && headedGlyph.drawnFrom === headText.y
             && headedGlyph.drawnTo === headText.y + headText.height,
@@ -1760,6 +1815,8 @@ ShellRoot {
             root.sideItemsHold();
             root.headMarkHolds();
             root.headingPlain();
+            root.detailPlain();
+            root.namePlain();
             root.inkLinesHold();
             turns.begin();
         } catch (error) {

@@ -29,6 +29,7 @@ mod standing;
 mod system;
 mod tending;
 mod units;
+mod words;
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
@@ -40,8 +41,10 @@ pub use cgroup::agents_cgroup;
 pub use reach::{script, session_ids, sessions};
 pub use system::{Runs, System, unstarted};
 pub use tending::Tending;
+pub use words::{LINE_MOST, SAID_MOST, one_line};
 
 use reach::Reached;
+use words::{and, couldnt, cut, named};
 
 use crate::record;
 use crate::resume;
@@ -114,7 +117,8 @@ pub struct Took {
     pub realm: Option<String>,
 }
 
-/// What a stop standing couldn't hold again at a look, and why.
+/// What a stop standing couldn't hold again at a look, and why; or
+/// its record's folder that an ask couldn't sync, though the stop holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unheld {
     /// What it is of: a realm's starts, one way agents' work or timers
@@ -133,20 +137,25 @@ pub struct Tended {
     /// Whether the look was passed over, a stop or a resume under way
     /// holding the pause folder: nothing here says what stands.
     pub skipped: bool,
-    /// Agents' work started since the stop, frozen now.
+    /// Agents' work started since the stop, frozen now, each named
+    /// once though two stops froze it.
     pub froze: Vec<String>,
+    /// Agents' timers a stop had noted, found running and stopped, each
+    /// named once though two stops found it.
+    pub found_running: Vec<String>,
     /// The realms whose agents' starts, open while a stop stands, are
     /// refused now; mycelium's own realm is the empty name.
     pub refused: Vec<String>,
     /// What a stop standing couldn't hold again: agents' starts open
     /// that couldn't be refused, or work and timers that couldn't be
-    /// listed, written down, frozen or stopped.
+    /// listed, written down, frozen or stopped; and a record's folder
+    /// that couldn't be synced.
     pub unheld: Vec<Unheld>,
     /// Whether agents' starts were listed this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
     pub asked_starts: bool,
-    /// Each stop standing, by its id, so a failure of one that wasn't at
-    /// the last look is told afresh.
+    /// Each stop standing, by its id, so what was told is told afresh
+    /// once none of the last look's stands.
     pub stood: Vec<String>,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
@@ -210,12 +219,12 @@ pub fn stop(
     write_paused(state, id, &paused)?;
     let mut failed = Vec::new();
     let timers = units::active_timers(plan, runs).unwrap_or_else(|why| {
-        failed.push(couldnt("list agents' timers", &why));
+        failed.push(standing::unlisted_at_stop("timers", &why));
         Vec::new()
     });
     let work: Vec<String> = units::agents_work(plan, runs).map_or_else(
         |why| {
-            failed.push(couldnt("list agents' work", &why));
+            failed.push(standing::unlisted_at_stop("work", why.why()));
             Vec::new()
         },
         |work| work.into_iter().map(|unit| unit.id).collect(),
@@ -254,9 +263,8 @@ pub fn stop(
             &mut failed,
         );
     }
-    let running = units::settle(plan, runs, "freeze", &work);
-    if !running.is_empty() {
-        failed.push(format!("couldn't freeze {}", running.join(", ")));
+    if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
+        failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
     }
     let mut took = vec![Took {
         machine: host.to_owned(),
@@ -316,12 +324,15 @@ fn undo(
         .filter_map(Reached::from_kept)
         .collect();
     let mut failed = Vec::new();
-    let frozen = units::settle(plan, runs, "thaw", &froze);
-    if !frozen.is_empty() {
-        failed.push(format!("couldn't thaw {}", frozen.join(", ")));
-    }
+    let frozen = units::settle(plan, runs, "thaw", &froze).map_or_else(Vec::new, |(left, why)| {
+        failed.push(couldnt(&format!("thaw {}", named(&left)), &why));
+        left
+    });
     let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {
-        failed.push(couldnt("start agents' timers", &why));
+        failed.push(couldnt(
+            &format!("start agents' timers {}", named(&left)),
+            &why,
+        ));
         left
     });
     let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
@@ -400,6 +411,7 @@ pub fn tend(
     let standing = standing_ids(state);
     let held = stands(state).is_some();
     let mut tended = Tended::default();
+    let mut starts = standing::Gathered::default();
     for (_, mut paused) in pauses(state) {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {
@@ -411,12 +423,19 @@ pub fn tend(
             // look after it, and a resume waiting on the pause folder,
             // by up to three asks' wait once a minute, as it does a stop.
             let again = standing::hold(plan, state, &mut paused, runs);
-            tended.froze.extend(again.paused);
+            for unit in again.paused {
+                if !tended.froze.contains(&unit) {
+                    tended.froze.push(unit);
+                }
+            }
+            for timer in again.found {
+                if !tended.found_running.contains(&timer) {
+                    tended.found_running.push(timer);
+                }
+            }
             tended.unheld.extend(again.unheld);
             if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
-                tended.refused.extend(asked.refused);
-                tended.unheld.extend(asked.failed);
-                tended.asked_starts |= asked.listed;
+                starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
@@ -563,77 +582,6 @@ pub fn refused_again(realms: &[String]) -> String {
     }
 }
 
-fn and(names: &[&str]) -> String {
-    let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
-    match plain.as_slice() {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
-}
-
-/// The most characters of any one part another machine may shape, its
-/// name or its words, that a journal line keeps: well under journald's
-/// 48K a line, past which it cuts a record of its own.
-pub const SAID_MOST: usize = 400;
-
-/// How many of the last characters of a part cut to [`SAID_MOST`] are
-/// kept, since how a run ended, its exit status, is said last.
-const SAID_LAST: usize = 100;
-
-/// The most characters a line [`said`] keeps, however many machines it
-/// names: each part is cut to [`SAID_MOST`], and thirty-odd of them in
-/// characters four bytes wide would pass journald's 48K a line.
-pub const LINE_MOST: usize = 8_000;
-
-/// `said` on one short line, as the journal is told what another machine
-/// said or calls itself: each run of characters that [`breaks`] becomes
-/// `gap`, so its words can't write journal lines or priorities of their
-/// own or turn the line around as it's read, and past [`SAID_MOST`]
-/// characters only its start and its end are kept.
-#[must_use]
-pub fn one_line(said: &str, gap: &str) -> String {
-    let whole = said
-        .split(breaks)
-        .filter(|piece| !piece.is_empty())
-        .collect::<Vec<_>>()
-        .join(gap);
-    cut(whole, SAID_MOST)
-}
-
-/// Whether a character another machine says breaks its words rather than
-/// being shown: a control character, which can end a journal line or
-/// move a terminal's cursor, or one that is never drawn but changes how
-/// the rest reads, a direction mark, override or isolate, a zero-width
-/// one, a line or paragraph separator, or a tag.
-fn breaks(character: char) -> bool {
-    character.is_control()
-        || matches!(
-            character,
-            '\u{061C}'
-                | '\u{180E}'
-                | '\u{200B}'..='\u{200F}'
-                | '\u{2028}'..='\u{202E}'
-                | '\u{2060}'..='\u{206F}'
-                | '\u{FEFF}'
-                | '\u{FFF9}'..='\u{FFFB}'
-                | '\u{E0000}'..='\u{E007F}'
-        )
-}
-
-/// `whole` as it is when it holds at most `most` characters, and past
-/// that its start and its last [`SAID_LAST`] characters, counted by
-/// character so no cut lands inside one.
-fn cut(whole: String, most: usize) -> String {
-    let count = whole.chars().count();
-    if count <= most {
-        return whole;
-    }
-    let start: String = whole.chars().take(most - SAID_LAST).collect();
-    let end: String = whole.chars().skip(count - SAID_LAST).collect();
-    format!("{start} ... {end}")
-}
-
 /// Whether a stop-all stands under `state`: one whose record isn't resumed
 /// and whose pause isn't undone.
 #[must_use]
@@ -681,11 +629,6 @@ fn names(value: &Value, key: &str) -> Vec<String> {
         .filter_map(Value::as_str)
         .map(str::to_owned)
         .collect()
-}
-
-fn couldnt(what: &str, why: &str) -> String {
-    let why = one_line(why.lines().next().unwrap_or("it failed").trim(), " ");
-    format!("couldn't {what}: {why}")
 }
 
 /// Runs `program`, noting in `failed` that it couldn't `what` when it
@@ -739,10 +682,23 @@ fn paused_file(state: &Path, id: &str) -> PathBuf {
 }
 
 fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
+    place_paused(state, id, paused, File::sync_all).map(|_unsynced| ())
+}
+
+/// Puts `paused` in place as the record of the stop `id`, and answers
+/// why `sync` couldn't sync its folder after, where it couldn't. A sync
+/// that fails isn't a record unwritten: it is in place, so answering
+/// that it failed would have its caller act on the old one; only an
+/// ask of agents' starts tells it, and all else goes on.
+fn place_paused(
+    state: &Path,
+    id: &str,
+    paused: &Value,
+    sync: fn(&File) -> io::Result<()>,
+) -> io::Result<Option<io::Error>> {
     let path = paused_file(state, id);
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
+    let folder = state.join(PAUSED);
+    fs::create_dir_all(&folder)?;
     let written = path.with_extension("new");
     let mut file = File::create(&written)?;
     file.write_all(format!("{paused:#}\n").as_bytes())?;
@@ -752,14 +708,9 @@ fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
     file.sync_all()?;
     fs::rename(&written, &path)?;
     // And its folder, so a realm written down before it is asked is still
-    // written down after a power loss that its node's hold outlasts. A
-    // sync that fails isn't a record unwritten: it is in place, where each
-    // look reads it, so answering that it failed would have its caller
-    // act on the old one.
-    if let Some(folder) = path.parent().and_then(|folder| File::open(folder).ok()) {
-        let _ = folder.sync_all();
-    }
-    Ok(())
+    // written down after a power loss that its node's hold outlasts.
+    let synced = File::open(&folder).and_then(|folder| sync(&folder));
+    Ok(synced.err())
 }
 
 /// An id as the file its record is kept in, as [`record::keep`] names it.

@@ -62,8 +62,10 @@ pub struct Ask {
 ///
 /// # Errors
 ///
-/// When the record can't be read, isn't JSON, or was written more
-/// than [`TOO_OLD`] seconds before `now`.
+/// When the record can't be read, isn't JSON, names no time it was
+/// written, or names one more than [`TOO_OLD`] seconds before `now`
+/// or after it: a record timed that far ahead would else read as
+/// fresh for as long as its writer had stopped.
 pub fn record(path: &Path, now: i64) -> Result<Option<Vec<Ask>>, String> {
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
@@ -71,11 +73,24 @@ pub fn record(path: &Path, now: i64) -> Result<Option<Vec<Ask>>, String> {
         Err(err) => return Err(err.to_string()),
     };
     let read: Value = serde_json::from_str(&text).map_err(|err| err.to_string())?;
-    let written = seconds(&read["at"]).unwrap_or(0);
+    let Some(written) = timed(&read["at"]) else {
+        return Err("it names no time it was written".to_owned());
+    };
     if now - written > TOO_OLD {
         return Err(format!("it is {} min old", (now - written) / 60));
     }
+    if written - now > TOO_OLD {
+        let ahead = (written - now) / 60;
+        return Err(format!("it says it was written {ahead} min from now"));
+    }
     Ok(Some(asks(&read)))
+}
+
+/// A time the record gives, in seconds: nothing where it gives none,
+/// or one at or before the epoch's start. No seat was asked for then,
+/// and an age taken from a time that far off is past counting.
+fn timed(at: &Value) -> Option<i64> {
+    seconds(at).filter(|seconds| *seconds > 0)
 }
 
 /// The asks a record names; one with no id is passed over.
@@ -88,10 +103,10 @@ pub fn asks(record: &Value) -> Vec<Ask> {
             Some(Ask {
                 id: ask["id"].as_str()?.to_owned(),
                 by: ask["by"].as_str().map(str::to_owned),
-                asked_at: seconds(&ask["asked_at"]),
+                asked_at: timed(&ask["asked_at"]),
                 state: state.to_owned(),
                 room: ask["room"].as_str().map(str::to_owned),
-                seated_at: seconds(&ask["seated_at"]),
+                seated_at: timed(&ask["seated_at"]),
                 seated: state == "seated" || !ask["seated_at"].is_null(),
             })
         })

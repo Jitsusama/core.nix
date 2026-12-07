@@ -202,20 +202,11 @@ fn facts_that_place_nothing_start_an_unsaid_spell_over_and_the_newest_balance_is
 }
 
 #[test]
-fn what_went_unsent_is_not_kept_as_said_and_a_state_unread_is_set_aside() {
-    let before = State::default();
+fn a_state_unread_is_set_aside_and_what_was_kept_is_read_back() {
     let moved = State {
         many_asks: true,
         ..State::default()
     };
-    assert!(
-        to_keep(&before, &moved, 2, 1).many_asks && to_keep(&before, &moved, 0, 0).many_asks,
-        "a read with a line sent, or with none due, wasn't kept as it moved"
-    );
-    assert!(
-        !to_keep(&before, &moved, 2, 2).many_asks,
-        "a read whose every line went unsent was kept as said"
-    );
     let folder = tempfile::tempdir().expect("a folder");
     let kept_at = folder.path().join(KEPT);
     // Whether a read of what was kept, for a run or for `--show`, gave
@@ -388,6 +379,120 @@ fn a_queue_at_the_nodes_pace_is_said_as_the_pace_and_a_stale_record_is_unread() 
         Err("it is 20 min old".to_owned()),
         "a record its writer stopped writing was read"
     );
+}
+
+// A time the seats' record gives at or before the epoch's start is no
+// time: a record so timed names no time it was written, and an ask so
+// timed has no age, so neither is past counting nor read as fresh. A
+// record timed well ahead is no fresher: it would read so for as long
+// as its writer had stopped.
+#[test]
+fn a_seats_time_too_far_off_to_count_from_is_no_time() {
+    let scene = Scene::new();
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("seats-status.json");
+    let mut record = seats_record(NOW);
+    record["at"] = json!(i64::MIN);
+    fs::write(&path, record.to_string()).expect("the record written");
+    assert_eq!(
+        seats::record(&path, NOW),
+        Err("it names no time it was written".to_owned()),
+        "a record timed past counting from was read, or said to be an age no record is"
+    );
+    record["at"] = json!(NOW + 1200);
+    fs::write(&path, record.to_string()).expect("the record written");
+    assert_eq!(
+        seats::record(&path, NOW),
+        Err("it says it was written 20 min from now".to_owned()),
+        "a record timed well ahead was read as fresh"
+    );
+    record["at"] = json!(NOW + 600);
+    fs::write(&path, record.to_string()).expect("the record written");
+    assert!(
+        seats::record(&path, NOW).is_ok_and(|asks| asks.is_some()),
+        "a record timed ten minutes ahead, at the bound, was refused"
+    );
+    let far = json!({"asks": [
+        {"id": "HUBAAA-F", "by": "HUBAAA", "asked_at": i64::MIN, "state": "starting"},
+    ]});
+    let due = seats::lines(&scene.look(NOW), &seats::asks(&far), &mut State::default());
+    assert_eq!(
+        due,
+        Vec::new(),
+        "an ask timed past counting from was said as waiting"
+    );
+}
+
+// Each record beyond the node is counted apart: two unread three reads
+// running are each asked of the keeper, in the words of its own read.
+// One that reads, or is no longer there, is counted no more.
+#[test]
+fn each_record_unread_is_counted_apart_and_one_gone_is_counted_no_more() {
+    let scene = Scene::new();
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("seats-status.json");
+    fs::write(&path, "{\"asks\": []}").expect("a record that names no time");
+    let unit = Asked {
+        seats: Some(path.clone()),
+        ..Asked::default()
+    };
+    let mut state = State::default();
+    // What a read that finds both unread has due.
+    let blind_read = |state: &mut State| {
+        let slow = Err("the node was slow");
+        further(&unit, &scene.look(NOW), state, slow).0
+    };
+    let before = [blind_read(&mut state), blind_read(&mut state)];
+    assert!(
+        before.iter().all(Vec::is_empty),
+        "the keeper was asked before the third read running: {before:?}"
+    );
+    let third = blind_read(&mut state);
+    let to_keeper: Vec<&str> = third
+        .iter()
+        .filter(|line| line.to == KEEPER && line.asks)
+        .map(|line| line.text.as_str())
+        .collect();
+    let [of_seats, of_waits] = to_keeper.as_slice() else {
+        panic!("the keeper wasn't asked of each record apart: {third:?}");
+    };
+    assert!(
+        of_seats.contains("its read of the seats' record has failed 3 reads running")
+            && of_seats.ends_with("That read's last words: it names no time it was written"),
+        "the keeper wasn't asked of the seats' record in its own read's words: {of_seats}"
+    );
+    assert!(
+        of_waits.contains("its read of the unanswered has failed 3 reads running")
+            && of_waits.ends_with("That read's last words: the node was slow"),
+        "the keeper wasn't asked of the unanswered in its own read's words: {of_waits}"
+    );
+    fs::remove_file(&path).expect("the record goes");
+    let (_, read_as) = further(&unit, &scene.look(NOW), &mut state, Ok(""));
+    assert!(
+        state.blind.is_empty() && read_as.iter().any(|read| read == "no seats' record"),
+        "a record gone, or one that read, was still counted unread: {:?}, {read_as:?}",
+        state.blind
+    );
+}
+
+// A spell's kept `since` is whatever the state's file holds. One yet
+// to come, as a clock set back leaves one, or too far off to count
+// from says no minutes: none it could say would be true.
+#[test]
+fn a_spell_kept_since_no_time_that_counts_says_no_minutes() {
+    let scene = Scene::new();
+    let machines = rooms::machines(&balance()).expect("the balance reads");
+    for since in [NOW + 9000, i64::MIN, 0] {
+        let as_kept = json!({"reads": 1, "since": since, "said": false});
+        let spell: rooms::Spell = serde_json::from_value(as_kept).expect("a spell as kept");
+        let mut spells = BTreeMap::from([("room-000001".to_owned(), spell)]);
+        let due = rooms::lines(&scene.look(NOW), &machines, &mut spells, false);
+        let hub = line_to(&due, "HUBAAA");
+        assert!(
+            hub.contains("has read over for 2 reads running (0 min)"),
+            "a spell kept since {since} said minutes that couldn't be true: {hub}"
+        );
+    }
 }
 
 fn unanswered(from: &str, put_to: &[&str], age: i64, text: &str) -> String {

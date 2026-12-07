@@ -69,17 +69,25 @@ const MAKING_WITHIN = 500;
 // A place just opened, for making: `keys` how many keys the prompt had
 // taken as it was asked for, the launcher's opening or a step into it,
 // and `place` the one source a step opened, or null for the launcher's
-// opening, which opens them all. `drawn` is when its frame was, null
-// until it is, and `heard` the sources that have changed since.
-function opened(keys, place, drawn) {
-    return { keys, place: place ?? null, drawn: drawn ?? null, heard: [] };
+// opening, which opens them all. `at` is when it opened where no frame
+// is awaited, and null where one is; `drawn` is when its frame was, null
+// until it is.
+function opened(keys, at, place, drawn) {
+    return { keys, at: at ?? null, place: place ?? null, drawn: drawn ?? null };
 }
 
-// The opening once its frame is drawn at `at`; one drawn already keeps
-// its own.
-function drawnAt(opening, at) {
+// The time an opening or a step has to go by as it's made: none while
+// the launcher awaits the frame of an opening asked for at `asked`, which
+// is below zero where none was, and `now` otherwise.
+function unawaited(asked, now) {
+    return asked >= 0 ? null : now;
+}
+
+// The opening once its frame is drawn at `frame`; one drawn already
+// keeps its own.
+function drawnAt(opening, frame) {
     return opening === null || opening.drawn !== null ? opening
-        : Object.assign({}, opening, { drawn: at });
+        : Object.assign({}, opening, { drawn: frame });
 }
 
 // Whether a source's change is its catching up with the opening, the
@@ -91,32 +99,41 @@ function drawnAt(opening, at) {
 // started meanwhile, which came last. The daemon tells what it held back
 // as it tells any change, so nothing on the wire says which this is, and
 // it's bounded instead: only a source that holds back while shut
-// (`heard.catches`, Provider.qml's catchesUp); only its first change
-// since the place opened; with no key taken since, a move or a letter
-// alike (`heard.keys`, how many have been); and soon after its frame
-// (MAKING_WITHIN, or `heard.within` where a check sets it, none
-// switching it off). Past any of those he is reading the rows, and they
-// hold still.
+// (`heard.catches`, Provider.qml's catchesUp); with no key taken since
+// the place opened, a move or a letter alike (`heard.keys`, how many
+// have been); and soon after its frame (MAKING_WITHIN, or `heard.within`
+// where a check sets it, none switching it off). Past any of those he is
+// reading the rows, and they hold still.
+// Each change inside those is the place being made, not the first alone:
+// the catch-up comes in more than one. The daemon tells what the watch
+// held back, then what it makes on hearing the launcher open, which is
+// where a session that ended in the last second is; and a change of the
+// source's own, or another watch of its answering, can come before
+// either. Taken once, whichever came first spent it, and the ended
+// stood dimmed among the live as before.
+// An opening nobody asked for awaits no frame (one a walk from outside
+// leaves open at home), and with each change now taken, one with no
+// time to go by would be made afresh under him until he pressed a key:
+// its bound runs from when the place opened. One whose frame is awaited
+// makes until it's drawn, however long that is, and the bound runs from
+// the frame: his chord's frame has been half a second off and more, and
+// held to when it opened, a catch-up in that wait stood still for the
+// whole opening.
 function making(opening, name, heard) {
     const within = makingBound(heard.within);
     if (opening === null || heard.catches !== true || heard.keys !== opening.keys) {
         return false;
     }
-    if ((opening.place !== null && opening.place !== name) || opening.heard.includes(name)) {
+    if (opening.place !== null && opening.place !== name) {
         return false;
     }
-    return within > 0 && (opening.drawn === null || heard.now - opening.drawn <= within);
+    const from = opening.drawn ?? opening.at;
+    return within > 0 && (from === null || heard.now - from <= within);
 }
 
 // The bound making goes by: `within` where a check set one, else its own.
 function makingBound(within) {
     return within ?? MAKING_WITHIN;
-}
-
-// The opening once the sources `names` have changed.
-function heardSince(opening, names) {
-    return opening === null || names.length === 0 ? opening
-        : Object.assign({}, opening, { heard: opening.heard.concat(names) });
 }
 
 // Whether `source`'s place is the one shown, under `steps`, those held:

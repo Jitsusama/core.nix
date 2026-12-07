@@ -51,10 +51,13 @@ in
 
   # The pieces the chooser of files makes and imports, beside it in the
   # launcher's folder, where QML finds a type and an import by their own
-  # folder: the file-preview it keeps for an ask, and the desktop's kinds
-  # of file its filters are matched by.
+  # folder: the file-preview it keeps for an ask, the desktop's kinds of
+  # file its filters are matched by, and how a path or a link a program
+  # asks with is read, which the ask what to open something with imports
+  # beside it too.
   xdg.configFile."quickshell/launcher/FilePreview.qml".source = ./FilePreview.qml;
   xdg.configFile."quickshell/launcher/FileKinds.js".source = ./FileKinds.js;
+  xdg.configFile."quickshell/launcher/Asked.js".source = ./Asked.js;
 
   # Capture's Recent asks the same of what was taken, for a picture's
   # dimensions and a recording's length and frame in its drawer, through

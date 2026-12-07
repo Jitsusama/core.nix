@@ -526,3 +526,157 @@ fn the_roads_table_is_read_as_it_stands_and_a_row_naming_no_asker_costs_no_one()
         "words that are no table were read as one"
     );
 }
+
+// One why that refused the runs of three sessions under the lead is
+// one thing costing them all, which no asker's own line shows: the
+// lead hears of it once while a run stands refused for it, through a
+// read that leaves every state unread and through a fall to two
+// sessions and a rise to three again, and anew once none had.
+#[test]
+fn one_why_refusing_the_runs_of_three_sessions_is_said_once_to_the_lead() {
+    let scene = Scene::new();
+    let why = "bundle 000001 is not in the store";
+    let stand = |state: &str, askers: &[(&str, &str)]| {
+        let each: Vec<String> = askers
+            .iter()
+            .map(|(tag, asker)| ask(tag, asker, state, 120, why))
+            .collect();
+        asked(&each)
+    };
+    // Two sessions under the lead, one of them twice, and one outside.
+    let two = [
+        ("a", "WORK01"),
+        ("b", "WORK02"),
+        ("d", "WORK02"),
+        ("z", "OUTSID"),
+    ];
+    let mut three = two.to_vec();
+    three.push(("c", "WORK04"));
+    let mut state = State::default();
+    let few = lines(&scene.look(NOW), &stand("refused", &two), &mut state);
+    assert_eq!(
+        told(&few),
+        ["HUBAAA"],
+        "two sessions' refusals, or one from outside, reached the lead: {few:?}"
+    );
+    let due = lines(
+        &scene.look(NOW + 600),
+        &stand("refused", &three),
+        &mut state,
+    );
+    assert_eq!(told(&due), ["LEAD01", "LEAD01"], "{due:?}");
+    let leads = &due[1].text;
+    assert!(
+        leads.contains(
+            "runs asked by 3 sessions under you were refused for one why (bundle 000001 is not \
+             in the store): WORK01, WORK02, WORK04. Cheapest cure: one mend"
+        ) && leads.contains("the road's keeper is the one to ask"),
+        "{leads}"
+    );
+    for (after, in_state, askers, what) in [
+        (1200, "refused", &three[..], "at the next read"),
+        (1800, "-", &three[..], "with every state unread"),
+        (2400, "refused", &three[..], "once every state read anew"),
+        (3000, "refused", &two[..], "with two sessions left refused"),
+    ] {
+        let said = lines(
+            &scene.look(NOW + after),
+            &stand(in_state, askers),
+            &mut state,
+        );
+        assert!(
+            said.is_empty() && state.runs_refused_for.contains_key(why),
+            "something was said, or the why let go, {what}: {said:?}"
+        );
+    }
+    // The third session's ask, let go while it wasn't in the table, is
+    // said anew as its own; the why, kept through the two, is not.
+    let third = lines(
+        &scene.look(NOW + 3300),
+        &stand("refused", &three),
+        &mut state,
+    );
+    assert!(
+        told(&third) == ["LEAD01"] && !third[0].text.contains("for one why"),
+        "a why kept at two sessions was said again at three: {third:?}"
+    );
+    let placed = lines(
+        &scene.look(NOW + 3600),
+        &stand("placed", &three),
+        &mut state,
+    );
+    assert!(
+        placed.is_empty() && state.runs_refused_for.is_empty() && state.runs.is_empty(),
+        "a why no run stands refused for, or a run placed, was said or kept: {state:?}"
+    );
+    let anew = lines(
+        &scene.look(NOW + 4200),
+        &stand("refused", &three),
+        &mut state,
+    );
+    assert_eq!(
+        told(&anew),
+        ["HUBAAA", "LEAD01", "LEAD01"],
+        "a why that refused three sessions anew went unsaid: {anew:?}"
+    );
+}
+
+// Refusals the road gives no why for may be three faults as easily as
+// one, so three sessions refused so are no one thing for the lead.
+#[test]
+fn refusals_the_road_gives_no_why_for_are_no_one_why() {
+    let scene = Scene::new();
+    let unsaid = [("p", "WORK01"), ("q", "WORK03"), ("r", "WORK04")]
+        .map(|(tag, asker)| ask(tag, asker, "refused", 240, "-"));
+    let mut state = State::default();
+    let due = lines(&scene.look(NOW), &asked(&unsaid), &mut state);
+    assert_eq!(
+        told(&due),
+        ["HUBAAA", "LEAD01"],
+        "refusals with no why reached the lead as one: {due:?}"
+    );
+    assert!(
+        state.runs_refused_for.is_empty() && due[0].text.contains("(the road gives no why)"),
+        "a why the road never gave was kept as said, or not told as none: {state:?}"
+    );
+}
+
+// The road's words are another's and go into a line a session reads:
+// a control character in them would redraw that session's screen, so
+// each is told as a space, in the asker's line and the lead's, and so
+// is a mark that breaks a line, in the ask's name as in its why. The
+// why is kept as said under its cleaned words, which a row is matched
+// to it by.
+#[test]
+fn a_control_character_in_the_roads_words_is_told_as_a_space() {
+    let scene = Scene::new();
+    let why = "no\u{1b}[2Jbundle";
+    let road = [("s\u{2028}x", "WORK01"), ("t", "WORK02"), ("u", "WORK03")]
+        .map(|(tag, asker)| ask(tag, asker, "refused", 180, why));
+    let mut state = State::default();
+    let due = lines(&scene.look(NOW), &asked(&road), &mut state);
+    assert_eq!(told(&due), ["HUBAAA", "LEAD01"], "{due:?}");
+    assert!(
+        state.runs_refused_for.contains_key("no [2Jbundle"),
+        "a why wasn't kept under its cleaned words: {:?}",
+        state.runs_refused_for
+    );
+    assert!(
+        due[0].text.contains("was refused (no [2Jbundle)")
+            && due[0].text.contains("ask-000001-s x, asked by WORK01")
+            && due[1]
+                .text
+                .contains("for one why (no [2Jbundle): WORK01, WORK02, WORK03")
+            && due.iter().all(|line| !line.text.contains(char::is_control)),
+        "a control character of the road's reached a line: {due:?}"
+    );
+    // A row unjudged is matched to the why said by its own why as
+    // cleaned: its words as the road wrote them are not the key.
+    let unread = asked(&[ask("s", "WORK01", "-", 180, why)]);
+    let held = lines(&scene.look(NOW + 600), &unread, &mut state);
+    assert!(
+        held.is_empty() && state.runs_refused_for.contains_key("no [2Jbundle"),
+        "a row unjudged didn't hold the why said that its own cleans to: {held:?} {:?}",
+        state.runs_refused_for
+    );
+}

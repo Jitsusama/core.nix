@@ -194,6 +194,16 @@ fn a_login_id_cant_name_is_looked_past_and_told_only_where_none_is_found() {
             "and an id that {how} is on that path only where it is made with a script"
         );
     }
+    // An id that says the number and ends well, where the login has no
+    // name: the number is taken as a name.
+    let numbered = "#!/bin/sh\necho 7\n";
+    let stop = script_bare_with(&home, &said, "stop", None, &[("id", numbered)]);
+    assert_eq!(
+        (stop.ended, stop.said.as_str()),
+        (Some(127), "pineapple: begun there\nno mycelium here\n"),
+        "where id says a number and ends well, the profile that names isn't there and \
+         is passed over, and nothing is said of id"
+    );
     let profile = home.join(".nix-profile/bin");
     fs::create_dir_all(&profile).expect("a profile's folder");
     let fake = "#!/bin/sh\necho \"$@\" >>\"$HOME/asked\"\ncase \"$2\" in\n\

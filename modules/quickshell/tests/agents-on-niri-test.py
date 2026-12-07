@@ -5520,7 +5520,8 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
     holds rows too: its foot says d clears it, dd takes it out with nothing it holds ended, and
     For You's row counts what it held no longer, since a count he can't clear demands him as
     the row did. u puts it back. Out, each session is still found in Agents, asking as it was.
-    A session asking anew brings the row back whole, and the count with it.
+    A session that wasn't there asking brings the row back holding that one alone, and the count
+    is one more: what he cleared stays out, whoever else asks (WCJQSG, 2026-12-07).
     """
     fold = "on:waitingOnYou:kind:agent"
     since = datetime.now(UTC).isoformat()
@@ -5563,16 +5564,16 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
         # Nothing it held is ended: each is found in Agents by typing, asking as it was.
         found = asking_in_agents(shell, "out one", "Out One Quest")
         assert found == ("Which one?", "alert"), found
-        # A third asks, one that wasn't there: the row is back with all three, and counted.
+        # A third asks, one that wasn't there: the row is back with it alone, and it's counted.
         in_for_you(shell)
         lay("OUTMORE", "Out More Quest", wanting("Which more?"))
         shell.launcher_until(lambda shown: "Agents" in shown["rows"])
         shell.normal()
         shell.down_to("Agents")
-        shell.launcher_until(on_agents("3"))
+        shell.launcher_until(on_agents("1"))
         shell.close_launcher()
         back = to_do_now(shell)
-        assert back == both + 1, (both, back)
+        assert back == out + 1, (out, back)
     finally:
         for laid in ("outone", "outtwo", "outmore"):
             (PRESENCE / f"{laid}.json").unlink(missing_ok=True)
@@ -5605,10 +5606,16 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
     catches up once its frame is drawn. Held still as a change under his eyes is, the ended
     stood dimmed among the sessions and the one begun came last, below Start New Work, until
     his next key (the launcher's lead, 2026-12-07). The catching up is the place still being
-    made: it lists the one begun among the sessions with the ended gone. A session ending
-    after that, with Agents open and no key pressed, still dims where it stood.
+    made: it lists the one begun among the sessions with the ended gone. The catching up
+    comes in more than one change (the daemon tells what the watch held back, then what it
+    makes as it hears the launcher open), so one more ending inside the bound, no key
+    pressed, goes too: taken once, the first change spent it and a session ended in the
+    last second stood dimmed. A session ending past that half second, with Agents open
+    and no key pressed, still dims where it stood.
     """
     went = ("WENTONE", "WENTTWO", "WENTMORE")
+    last = "WENTLAST"
+    every = (*went, last, "CAMENEW")
     since = datetime.now(UTC).isoformat()
     asks = {"kind": "question", "since": since, "said": "Which now?"}
     # The harness switched the making off as the shell started; asked by nobody, the shell
@@ -5618,7 +5625,7 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
     # judges a time, so the bound, off for every other case, is set far out; Steady's own
     # cases hold it.
     shell.as_account(shell.ipc("makingWithin", "600000"))
-    for address in went:
+    for address in (*went, last):
         lay(address, f"{address.title()} Quest", {"state": "listening", "busy": False})
     try:
         shell.as_account(shell.ipc("collection", "agents"))
@@ -5640,8 +5647,17 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
             time.sleep(0.1)
         shell.as_account(shell.ipc("collection", "agents"))
         shell.launcher_ready()
-        at = agents_stand(shell, theirs, "agent:CAMENEW")
-        # It ends now, open and no key pressed: a change under his eyes, dimmed where it stood.
+        agents_stand(shell, theirs, "agent:CAMENEW")
+        # One more ends, a later change inside the bound and no key pressed: it goes too.
+        (PRESENCE / f"{last.lower()}.json").unlink()
+        left_the_node(f"s-{last.lower()}")
+        at = agents_stand(shell, {*theirs, f"agent:{last}"}, "agent:CAMENEW")
+        # It ends now, open, no key pressed and past the bound, which this builder's far one
+        # stands in for by coming down to a millisecond: a change under his eyes, dimmed
+        # where it stood. Not off, which holds still whatever the launcher goes by: at a
+        # millisecond it holds still only where the launcher bounds by the time since this
+        # opening's frame. An opening that awaits no frame is the table's (steady.qml).
+        shell.as_account(shell.ipc("makingWithin", "1"))
         (PRESENCE / "camenew.json").unlink()
         shell.launcher_until(
             lambda shown: (
@@ -5650,12 +5666,12 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
         )
     finally:
         shell.as_account(shell.ipc("makingWithin", "0"))
-        for address in (*went, "CAMENEW"):
+        for address in every:
             (PRESENCE / f"{address.lower()}.json").unlink(missing_ok=True)
         shell.close_launcher()
-        for address in (*went, "CAMENEW"):
+        for address in every:
             left_the_node(f"s-{address.lower()}")
-        heard_leave(shell, *went, "CAMENEW")
+        heard_leave(shell, *every)
 
 
 def no_words_come_back(shell: Shell, drawn: Callable[[Json], bool], why: str) -> None:

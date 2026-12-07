@@ -61,6 +61,26 @@
       touch $out
     '';
 
+  # What a program asks the launcher with is read in a time its length
+  # alone sets, as modules/quickshell/tests/asked.qml holds open-with's
+  # Asked.js to it in Qt's own engine: the folder its chooser of files
+  # starts in, a path typed there, and the name its ask what to open
+  # something with says, each past a run of two million slashes.
+  a-path-asked-is-read-at-once =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "a-path-asked-is-read-at-once" { } ''
+      cp ${../tests/asked.qml} asked.qml
+      cp ${../../open-with/Asked.js} Asked.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml asked.qml
+      touch $out
+    '';
+
   # The launcher chooses the files a program opens or saves, as open-with asks
   # it (modules/quickshell/tests/file-chooser.qml): in folders made here, with
   # the files opened lately listed by a stand-in for recent-files, the desktop's
@@ -106,6 +126,7 @@
       cp ${../../open-with/FileChooser.qml} launcher/FileChooser.qml
       cp ${../../open-with/FilePreview.qml} launcher/FilePreview.qml
       cp ${../../open-with/FileKinds.js} launcher/FileKinds.js
+      cp ${../../open-with/Asked.js} launcher/Asked.js
       cp ${../tests/file-chooser.qml} shell.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       mkdir -m 700 $XDG_RUNTIME_DIR

@@ -198,13 +198,21 @@ impl Carried {
 }
 
 /// Landing `one`'s repository, by its name alone, and its merge's number,
-/// where its ref names one.
+/// where its ref names one. The harness says the repository only as it
+/// keeps a landing (its landing-history.ts); one read from a session's
+/// presence says none, and its name is then the part of its ref before
+/// the `#`, as the harness reads it there. Taken as no repository's, a
+/// landing of core's read that way waited for no switch.
 fn numbered(one: &Value) -> (&str, Option<u64>) {
+    let said = one["ref"].as_str().unwrap_or("");
     let repo = one["repo"].as_str().unwrap_or("");
-    let name = repo.rsplit('/').next().unwrap_or("");
-    let number = one["ref"]
-        .as_str()
-        .and_then(|said| said.strip_prefix(name)?.strip_prefix('#'))
+    let name = match repo.rsplit('/').next() {
+        Some(name) if !name.is_empty() => name,
+        _ => said.rsplit_once('#').map_or("", |(before, _)| before),
+    };
+    let number = said
+        .strip_prefix(name)
+        .and_then(|rest| rest.strip_prefix('#'))
         .and_then(|number| number.parse::<u64>().ok());
     (name, number)
 }
@@ -448,6 +456,16 @@ mod tests {
                 landing("core.nix", "core.nix#4178"),
                 false,
                 "core named alone is core",
+            ),
+            (
+                landing("", "core.nix#4178"),
+                false,
+                "one saying no repository is core's by its ref",
+            ),
+            (
+                landing("", "core.nix#4177"),
+                true,
+                "and is carried once its merge runs",
             ),
             (
                 landing("Jitsusama/mycelium", "mycelium#154"),
