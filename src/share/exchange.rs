@@ -18976,6 +18976,189 @@ mod tests {
         );
     }
 
+    // An ask the other end refuses is answered with nothing, and held
+    // one of its quest's eight turns until the link had been quiet two
+    // minutes, which a busy link never is. An end answers a quest's
+    // asks in the order they were made, so an ask not yet answered at
+    // all as the first answer to one made after it comes was passed
+    // over, and gives its turn up then.
+    #[test]
+    fn an_ask_passed_over_gives_its_turn_up_as_one_asked_after_it_is_answered() {
+        let (_skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        let before = crate::lines::said().len();
+        // The first asked is never answered, as one refused is; the
+        // second is.
+        let next = wanted_of(answered(&mut near, &mut far, &asked[1]));
+        let first = (QUEST.to_owned(), asked[0].clone());
+        assert!(
+            !far.wanted.contains_key(&first) && far.unanswered.contains(&first),
+            "the ask passed over holds no turn, and is waited on still"
+        );
+        assert_eq!(
+            next,
+            [
+                "record/attachments/note-08.md",
+                "record/attachments/note-09.md"
+            ],
+            "its turn and the answered one's go to the next two"
+        );
+        let said: Vec<String> = crate::lines::said()[before..].to_vec();
+        let passed: Vec<&String> = (said.iter())
+            .filter(|line| line.contains("went unanswered"))
+            .collect();
+        let line = format!(
+            "1 file of {QUEST} asked of skiff, record/attachments/note-00.md, went \
+             unanswered as it answered record/attachments/note-01.md, asked after it, so it \
+             gives its turn up"
+        );
+        assert_eq!(
+            passed,
+            [&line],
+            "said once, by what was passed over and by what"
+        );
+        assert!(
+            asked[2..].iter().all(|key| holds_turn(&far, key)),
+            "those asked after the one answered keep their turns"
+        );
+
+        // Its answer, come late, is taken still.
+        answered(&mut near, &mut far, &asked[0]);
+        assert_eq!(
+            kestrel.read("attachments/note-00.md").as_deref(),
+            Some("note 0\n"),
+            "a late answer lands"
+        );
+        assert!(
+            !far.unanswered.contains(&first),
+            "and it is waited on no more"
+        );
+
+        // Another passed over within the while is given up unsaid.
+        answered(&mut near, &mut far, &asked[3]);
+        let third = (QUEST.to_owned(), asked[2].clone());
+        assert!(far.unanswered.contains(&third), "the third is passed over");
+        let said = crate::lines::said();
+        assert_eq!(
+            times(&said[before..], "went unanswered as"),
+            1,
+            "and the log says no second line of the quest so soon"
+        );
+    }
+
+    // The answer to an ask given up may still be on its way as the
+    // file is asked again, and comes where it was first asked: asked
+    // again so, a file has no place in the order asked, and its
+    // answer says nothing of the asks made between the two.
+    #[test]
+    fn an_ask_made_again_while_its_first_may_be_answered_passes_over_none() {
+        let (skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        answered(&mut near, &mut far, &asked[1]);
+        let first = (QUEST.to_owned(), asked[0].clone());
+        assert!(far.unanswered.contains(&first), "the first is passed over");
+        let before = crate::lines::said().len();
+
+        // Said again, it waits for a turn, and takes the next freed.
+        skiff.write("attachments/note-00.md", "note 0, written again\n");
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("kestrel hears");
+        }
+        let next = wanted_of(answered(&mut near, &mut far, &asked[2]));
+        assert_eq!(
+            next,
+            [asked[0].clone()],
+            "it is asked again in a turn freed"
+        );
+
+        // The answer to its first ask comes, ahead of those asked since.
+        answered(&mut near, &mut far, &asked[0]);
+        assert_eq!(
+            kestrel.read("attachments/note-00.md").as_deref(),
+            Some("note 0, written again\n"),
+            "it lands"
+        );
+        let since = [
+            "record/attachments/note-08.md",
+            "record/attachments/note-09.md",
+        ];
+        let kept = asked[3..].iter().map(String::as_str).chain(since);
+        let lost: Vec<&str> = kept.filter(|key| !holds_turn(&far, key)).collect();
+        assert!(
+            lost.is_empty(),
+            "those asked since its first ask keep their turns: {lost:?}"
+        );
+        let said = crate::lines::said();
+        assert_eq!(
+            times(&said[before..], "went unanswered"),
+            0,
+            "and none is said gone"
+        );
+    }
+
+    // A large file's first piece is its first answer: an ask made
+    // before it and not answered is passed over then, and the large
+    // file, begun, is passed over by no file answered after it.
+    #[test]
+    fn a_first_piece_passes_over_an_ask_and_a_file_begun_keeps_its_turn() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let big = "attachments/00-big.md";
+        let length = usize::try_from(4 * PIECE).expect("a size");
+        skiff.write("README.md", "# Many\n");
+        skiff.write(big, &"x".repeat(length));
+        for n in 1..20 {
+            skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        wants.retain(|say| matches!(say, Say::Want { .. }));
+        let asked = wanted_of(wants.clone());
+        let key = format!("record/{big}");
+        let at = asked.iter().position(|file| *file == key);
+        let at = at.expect("the big file is among the first asked");
+        assert!(
+            at > 0 && at + 1 < asked.len(),
+            "one is asked before it and one after: {asked:?}"
+        );
+        let passed = |far: &Exchange, key: &String| {
+            let file = (QUEST.to_owned(), key.clone());
+            !far.wanted.contains_key(&file) && far.unanswered.contains(&file)
+        };
+
+        // Its first piece comes, and nothing of what was asked before.
+        for answer in near.hear(wants[at].clone()).expect("skiff answers") {
+            far.hear(answer).expect("kestrel hears the piece");
+        }
+        assert!(
+            asked[..at].iter().all(|key| passed(&far, key)),
+            "what was asked before the first piece is passed over: {:?}",
+            far.unanswered
+        );
+        assert_eq!(
+            far.asked_of(QUEST),
+            ASKED_AT_ONCE,
+            "and no more are asked at once"
+        );
+        // A small file asked after it is answered whole.
+        for answer in near.hear(wants[at + 1].clone()).expect("skiff answers") {
+            far.hear(answer).expect("kestrel hears the file");
+        }
+        assert_eq!(
+            far.asked_of(QUEST),
+            ASKED_AT_ONCE,
+            "nor as the small file lands"
+        );
+        assert!(
+            holds_turn(&far, &key) && !passed(&far, &key),
+            "and the file begun keeps its turn as one asked after it is answered"
+        );
+    }
+
     // What is named past a handover has no file before the handover's
     // to go by, and is found past all of them.
     #[test]
