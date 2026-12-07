@@ -272,7 +272,9 @@ pub struct Folders {
 /// made its own until 7 December, when a room of 36 links ran 36
 /// watchers' handlers, each a stat and a read of the record, for every
 /// presence written there, some eight a second, and spent over three
-/// cores on it with nobody at work on the room.
+/// cores on it with nobody at work on the room. Nothing locks the
+/// `Mutex`: it is there so readers on many threads may share what
+/// is only `Send`.
 type Watching = Mutex<Box<dyn Send>>;
 
 /// What every clone of a folders store shares of its reading of the
@@ -2794,9 +2796,10 @@ impl Folders {
 }
 
 /// Moves `reading`'s generation where `event` may have changed a record
-/// in `presence`, the folder it reads, presence or the leases: once for
-/// every watch that sees it, as each record's stamp is new to only the
-/// first. A failed or overflowing watch may have missed one, so moves it
+/// in `presence`, the folder it reads, presence or the leases: once
+/// however many watches see it, as each record's stamp is new to only
+/// the first. A store's readers share one watch, so two see a change
+/// only while one is let go as the next is made. A failed or overflowing watch may have missed one, so moves it
 /// outright. A stamp given new permissions moves it too, as a record the
 /// store can't read reads as none.
 fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
@@ -5746,8 +5749,8 @@ mod tests {
         let (_dir, store) = store();
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
-        // Each link watches for itself, so two watches stand, each told
-        // of every change.
+        // Two readers, as two links are, each told of every change by
+        // the one watch they share.
         let clones = [store.clone(), store.clone()];
         let watches = [
             clones[0].changes().expect("the store tells its changes"),
@@ -5947,7 +5950,8 @@ mod tests {
     async fn a_presence_there_before_every_watch_is_gone_from_every_clone_once_removed() {
         // Proves a presence that stood before any watch began, removed by
         // its session unchanged, leaves the reading every clone shares:
-        // once both links' watches tell it gone, neither serves it.
+        // once the watch both links share tells it gone, neither
+        // serves it.
         let (_dir, store) = store();
         let session = json!({"session": "s-old"});
         write_whole(&store.presence(), "s-old.json", &session).expect("written");

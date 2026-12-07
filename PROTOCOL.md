@@ -801,6 +801,9 @@ told the moment it ends: on Linux the node holds each session's process
 by a pidfd, which wakes it as the process exits, so nothing is judged on a
 timer; a Mac judges every session again each few seconds until it has a
 way of its own. A process that has exited but not been reaped has ended.
+Should a Linux node become unable to wait on those processes, its log
+says so, as a session's end may then go untold until the node starts
+again.
 A process that holds a `Present` connection to its node (see The Socket)
 is told ended the moment that connection closes, on either system, since
 the kernel closes it however the process ends; without one, or between
