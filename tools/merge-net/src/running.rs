@@ -14,27 +14,34 @@ use crate::watch::World;
 pub fn lets_through(bad: &str, test: &str) -> String {
     format!(
         "the machine already runs {}, which broke {test}, so the hold lets switches through \
-         while its revert is decided",
+         while it is mended",
         short(bad)
     )
 }
 
-/// Let switches through a hold whose bad merge the machine has come to
+/// Let switches through each hold whose bad merge the machine has come to
 /// run since it was written, as a switch past the hold by hand brings it.
+/// One that still stops them stands before it (`state/holds.rs`).
 pub fn let_through_once_it_runs(world: &dyn World, state: &State) -> Result<(), String> {
-    let Some(mut hold) = state.hold() else {
-        return Ok(());
-    };
-    let Some(bad) = hold["bad"].as_str().map(str::to_owned) else {
-        return Ok(());
-    };
-    if hold["unsettled"] == true || hold["already_runs"] == true || !world.runs(&bad) {
+    let mut holds = state.holds();
+    let mut through = Vec::new();
+    for hold in &mut holds {
+        let Some(bad) = hold["bad"].as_str().map(str::to_owned) else {
+            continue;
+        };
+        if hold["unsettled"] == true || hold["already_runs"] == true || !world.runs(&bad) {
+            continue;
+        }
+        hold["already_runs"] = json!(true);
+        through.push((bad, hold["test"].as_str().unwrap_or_default().to_owned()));
+    }
+    if through.is_empty() {
         return Ok(());
     }
-    hold["already_runs"] = json!(true);
-    state.set_hold(&hold)?;
-    let test = hold["test"].as_str().unwrap_or_default();
-    state.say(&lets_through(&bad, test));
+    state.set_holds(holds)?;
+    for (bad, test) in through {
+        state.say(&lets_through(&bad, &test));
+    }
     Ok(())
 }
 

@@ -184,8 +184,8 @@ filled them was runs that told nobody anything new.
   move rather than go: the net builds them itself after the merge, about
   an hour of its round at the rate below. A second bump of the same input
   that lands before that round ends rewrites the same lock lines, so the
-  first won't revert, and a test it breaks goes on the quarantine list
-  with its PR as owner instead. Every other
+  first no longer reverts cleanly, and whoever merged it fixes it forward
+  instead. Every other
   flake.lock change runs `changed-checks` and the VM tests `merge-net
   needs` names, whole, first.
 
