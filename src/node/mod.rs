@@ -61270,6 +61270,58 @@ esac
         );
     }
 
+    // A carry noted lets the cell its session arrived with go, and no
+    // watch is told until the cells are next read, a minute on at most.
+    // The session here goes by the name its cell had, so no name moves
+    // either: nothing but the carry's noting says the ties changed.
+    #[tokio::test]
+    async fn a_cell_carried_in_again_leaves_the_ties_before_any_watch_is_told() {
+        const QUEST: &str = "QEST-20261112-HARBOR";
+        const TIE: &str = "tie:HARBOR~KELP01";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let present = [
+            ("s-harbour", "HARBOR", json!({"quest": QUEST}), true),
+            ("s-gull", "GULL01", json!({}), true),
+        ];
+        let (mut shared, _store) = skiff_woven(dir.path(), &present);
+        let handover = scratch.path().join(QUEST).join("handover/tern");
+        fs::create_dir_all(&handover).expect("a handover");
+        let heard = jiff::Timestamp::now().as_millisecond() - 60_000;
+        let brought = json!({
+            "session": "s-harbour", "cell": "HARBOR",
+            "ties": [{"key": TIE, "kind": "tie", "heard": heard, "strength": 2.0}],
+        });
+        fs::write(handover.join("s-harbour.cell.json"), brought.to_string()).expect("written");
+        shared.scratch = Some(scratch.path().to_owned());
+        let carried = || arrival::Carried {
+            quest: QUEST.to_owned(),
+            from: "tern".to_owned(),
+            at: jiff::Timestamp::now().as_millisecond(),
+        };
+        shared.arrivals.carried("s-harbour", carried());
+        shared.read_arrivals();
+        let names = shared.who();
+        assert!(
+            shared.tie_records().contains_key(TIE),
+            "the tie its cell brought is among the ties"
+        );
+        let ties = daemon::Holds::told(&shared, tie::KIND).expect("a kind told of");
+        let told = *ties.borrow();
+
+        shared.arrivals.carried("s-harbour", carried());
+
+        assert_eq!(
+            (*ties.borrow(), shared.who()),
+            (told, names),
+            "carried in again, no watch of the ties is told and no name moves"
+        );
+        assert!(
+            !shared.tie_records().contains_key(TIE),
+            "yet the ties, asked, have let go of what the cell it came with before brought"
+        );
+    }
+
     /// Skiff holding the sessions `present` says, each by its session,
     /// its address, what more its presence says and whether it lives,
     /// after KELP01 and TERN01 talked each way: the two weave as one
