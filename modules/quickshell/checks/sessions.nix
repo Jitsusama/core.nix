@@ -180,8 +180,9 @@ in
   # reopens itself beside those kept with it, and begins the next session
   # only while the machine queue says there's room, as
   # modules/quickshell/tests/places.qml holds Places.js, Reopening.js and
-  # Viewers.js to it in Qt's own engine, and GivingBack.js to which window
-  # is Joel's as sessions join a walk.
+  # Viewers.js to it in Qt's own engine, GivingBack.js to which window is
+  # Joel's as sessions join a walk, and SessionLines.js to journal lines
+  # that keep outside words in them.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -192,6 +193,7 @@ in
         "GivingBack.js"
         "Places.js"
         "Reopening.js"
+        "SessionLines.js"
         "Viewers.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

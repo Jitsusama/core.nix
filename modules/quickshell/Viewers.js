@@ -248,11 +248,11 @@ function controlCharacter(c) {
 // by unit, where the standard reads it by code point, and this reads the
 // same in either, so a pair drawn as a letter stays whole. The classes
 // hold only characters of the first plane, and a half left alone, which
-// both read alike. A selector that picks an
-// emoji's or a letter's form stays whole after the one it changes, but
-// one opening the words or following another is escaped, as a run of
-// them could carry bytes behind one letter too; lookalike letters stay
-// whole, being letters.
+// both read alike. A selector that picks an emoji's or a symbol's form
+// stays whole after the one it changes, but one following another, or
+// any character of ASCII (the opening quote among them), none of which
+// takes a form, is escaped, as a run of them, or one behind each letter,
+// could carry bytes too; lookalike letters stay whole, being letters.
 const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]/gu;
 // Those that combine with the one before, kept out of a class, where
 // they'd read as joined to the mark beside them.
@@ -276,19 +276,35 @@ function unseenCharacter(character) {
     return UNSEEN_PAST_THE_FIRST_PLANE.some(([from, to]) => character >= from && character <= to);
 }
 const SELECTORS = /[\ufe00-\ufe0f]+/gu;
-// The opening quote JSON puts before the words.
-const OPENING = 1;
+// The units a form is kept behind: every unit from the general
+// punctuation on, and the copyright and registered signs. Below U+2000 no
+// letter takes these forms but a few Myanmar and Phags-pa bases, which
+// lose only the form, so one behind a letter, a digit or a lookalike there
+// is escaped; a keycap's digit is said as its digit. From U+2000 on the
+// symbols and pictographs take them, emoji's halves among them, and so do
+// CJK's ideographs; the letters past it, fullwidth and astral lookalikes
+// among them, still keep the first of a run, one of sixteen a letter, cut
+// with the words at what's shown, rather than a table of every base.
+const FORMS_FROM = "\u2000";
+const FORMS_ALSO = ["\u00a9", "\u00ae"];
+function takesForm(unit) {
+    return unit >= FORMS_FROM || FORMS_ALSO.includes(unit);
+}
 function quoted(words) {
     const json = JSON.stringify(words)
-        .replace(SELECTORS, (run, at) =>
-            at === OPENING ? unitsEscaped(run) : run[0] + unitsEscaped(run.slice(1)),
-        )
         .replace(UNSEEN, unitsEscaped)
         .replace(UNSEEN_MARK, unitsEscaped)
         .replace(UNSEEN_FORMAT, unitsEscaped);
+    // Selectors last, so one behind a mark escaped above, which now ends
+    // in a digit, goes too.
     return charactersOf(json)
         .map(character => (unseenCharacter(character) ? unitsEscaped(character) : character))
-        .join("");
+        .join("")
+        .replace(SELECTORS, (run, at, all) =>
+            takesForm(all.charAt(at - 1))
+                ? run[0] + unitsEscaped(run.slice(1))
+                : unitsEscaped(run),
+        );
 }
 // A unit as JSON escapes it: four hexadecimal digits.
 const HEX = 16;
@@ -425,46 +441,6 @@ function windowStartSaid(quest, words, shown) {
         `sessions: ${idSaid(quest, shown)} starts in a window, ` +
         `since ${wordsSaid(words, shown)}`
     );
-}
-
-// What of a session's record's `env` it's started with again (Sessions's
-// startedWith): each name in `passed` whose value is a plain word, as
-// NAME=value, and the journal line saying what was left out, or "" when
-// nothing was. The names left out come from the record as the harness
-// wrote it, so the line says them quoted (wordsSaid), cut at `shown`.
-// Those `passed` names, a fence among them, are always said, first, so
-// one that didn't survive is never hidden; of the rest, the first
-// NAMES_SAID and how many more, so a record of many can't make one line
-// past what the journal takes whole. An env that's no object names only
-// itself, said as its JSON, never its toString.
-const PLAIN_VALUE = /^[A-Za-z0-9._-]+$/u;
-const NAMES_SAID = 5;
-function startedAgain(id, given, passed, shown) {
-    if (given === undefined || given === null) {
-        return { kept: [], said: "" };
-    }
-    const names =
-        typeof given === "object" && !Array.isArray(given) ? Object.keys(given) : [given];
-    const kept = passed.filter(
-        name =>
-            names.includes(name) &&
-            typeof given[name] === "string" &&
-            PLAIN_VALUE.test(given[name]),
-    );
-    const left = names.filter(name => !kept.includes(name));
-    const others = left.filter(name => !passed.includes(name));
-    const named = left
-        .filter(name => passed.includes(name))
-        .concat(others.slice(0, NAMES_SAID))
-        .map(name => wordsSaid(name, shown));
-    const more = others.length > NAMES_SAID ? ` and ${others.length - NAMES_SAID} more` : "";
-    const said =
-        left.length === 0
-            ? ""
-            : `sessions: ${idSaid(id, shown)} started without ${named.join(", ")}${more} ` +
-              `from its record, since only ${passed.join(" and ")}, each a plain word, ` +
-              "are passed on";
-    return { kept: kept.map(name => `${name}=${given[name]}`), said };
 }
 
 // The words a hosted session's viewer runs while its host isn't serving

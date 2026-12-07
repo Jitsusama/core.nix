@@ -29,15 +29,19 @@ fn a_give_that_cant_be_noted_is_held_in_memory_until_it_can_be() {
         first.len() == 3
             && first[0] == gave(C1, "mac", Gift::Stop)
             && first[1].machine.is_empty()
-            && first[1].failed.as_deref().is_some_and(|why| {
-                ["carried/", "kept in mind", "a restart", "ungiven"]
-                    .iter()
-                    .all(|part| why.contains(part))
-            })
+            && first[1].failed.is_some()
             && first[2] == gave(C2, "mac", Gift::Stop),
         "the Mac takes the first stop, what it holds can't be noted, and the next stop \
          still reaches it in the same look: {first:?}"
     );
+    let why = first[1].failed.as_deref().unwrap_or_default();
+    for part in ["carried/", "kept in mind", "a restart", "ungiven"] {
+        assert!(
+            why.contains(part),
+            "the line says what to free, that the give is held in mind and what a restart \
+             loses, but lacks {part:?}: {why}"
+        );
+    }
     let asked = runs_on_mac(&here);
     for at in [5_000, AGAIN_MS, 2 * AGAIN_MS] {
         let later = carry(&mut carrier, &state, at, &mut here);

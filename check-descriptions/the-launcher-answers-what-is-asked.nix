@@ -6,5 +6,7 @@
   saying who set each, its TLS and DNS a step in; what it read while shown sparks Round Trip,
   Loss and Traffic, each with a drawer over the tunnel, one read sparking nothing; and its
   switch says who holds it, when WARP always on comes back, and a switch held or refused; and
-  each command's worked example with a fixed answer says the headline it gives
+  each command's worked example with a fixed answer says the headline it gives; and a
+  session's row is listed among the open launcher's rows or those a terminal's show saw, a
+  shut launcher's rows left unread
 ''

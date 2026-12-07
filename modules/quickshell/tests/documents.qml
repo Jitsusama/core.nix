@@ -341,6 +341,20 @@ ShellRoot {
             borrower.search("road");
             Expect.expect("answered once asked again, its words are asked anew",
                 link.asked === unheld + 1, link.asked - unheld);
+            // SearchStands.js reads each part off the rows and their link by name, so one
+            // renamed there would read as nothing rather than throw. Asked and unanswered
+            // on a wired link, each part reads as something a missing name wouldn't give.
+            const state = borrower.searchState();
+            const named = ["asking", "reasked", "lostTwice", "foundWords", "keysHeld", "foundAll",
+                "lost", "typedAsking", "typedReasked", "typedLost", "ended", "searchless", "asked",
+                "awaiting", "wire", "heard"];
+            Expect.expect("a real place's search says each of its sixteen parts, none left unsaid",
+                JSON.stringify(Object.keys(state)) === JSON.stringify(named)
+                    && named.every(part => state[part] !== undefined)
+                    && state.asking === "road" && state.asked === link.asked
+                    && state.awaiting.includes(`find-${link.asked}`) && state.wire === true
+                    && state.heard === link.linesHeard && typeof state.heard === "number",
+                JSON.stringify(state));
             // Its answer let go of what was asked again, so lost now, it waits for the next
             // hello as any lost search does rather than being held back as lost twice.
             link.gone();

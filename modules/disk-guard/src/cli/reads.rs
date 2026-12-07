@@ -404,8 +404,11 @@ pub(super) fn journal(
                 if entry["event"] == "begin" {
                     continue;
                 }
+                // A start is sorted by its step's time, and says when it
+                // truly began.
+                let began = entry["began"].as_f64().unwrap_or(at);
                 let mut row = vec![
-                    format!("{} ago", span(now - at)),
+                    format!("{} ago", span(now - began)),
                     whose.to_owned(),
                     // A walk is of no one disk, so it has no band to say.
                     match entry["band"].as_str() {

@@ -71,14 +71,18 @@ pub enum Line {
         read: Option<u64>,
         survey_read: Option<u64>,
     },
-    /// A pass at work, written as its first step begins, its survey or its
-    /// judging, on the disk mounted at `path`, in `band`, for `why`. Its
-    /// own line comes only as it ends, and one on 6 December surveyed and
-    /// judged for 18 minutes with nothing to say it was at work. One with
-    /// no pass line after it was cut short, or its disk needed no pass
-    /// once surveyed.
+    /// A pass at work, written once as its survey begins, or its judging
+    /// when another's survey served it, on the disk mounted at `path`, in
+    /// `band`, for `why`. Its own line comes only as it ends, and one on 6
+    /// December surveyed and judged for 18 minutes with nothing to say it
+    /// was at work. One with no pass line after it was cut short, or its
+    /// disk needed no pass once surveyed. `at` is its step's, as its pass
+    /// line's is, so the journal sorted by time keeps it first, and
+    /// `began` when it truly began: a step's second disk waits out the
+    /// first one's pass.
     Start {
         at: f64,
+        began: f64,
         band: Band,
         path: PathBuf,
         why: &'static str,
@@ -176,11 +180,13 @@ impl Line {
             }
             Line::Start {
                 at,
+                began,
                 band,
                 path,
                 why,
             } => json!({
-                "event": "start", "at": at, "band": band, "path": path, "why": why,
+                "event": "start", "at": at, "began": began, "band": band, "path": path,
+                "why": why,
             }),
             Line::Begin { at, path, root } => {
                 json!({ "event": "begin", "at": at, "path": path, "root": root })

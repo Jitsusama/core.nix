@@ -49,18 +49,25 @@ pub(super) const UNNAMED: &str = "the machines past the most named";
 pub(super) const MACHINES_UNNAMED: &str =
     "the nodes here list more machines than a person's realms hold, so the rest go unnamed";
 
-/// The thing the records under no host name are counted under, as one,
-/// whatever they say, since nothing tells their machines apart: one saying
-/// a call is on holds every switch, and the switch keeps none of
-/// a-call-is-on's words beside its answer (update-to-main's busy.rs), so
-/// the day is where it's said. Like [`UNNAMED`], no machine's name can
-/// mend it.
+/// The thing the records under no host name that say nothing of a call
+/// are counted under, as one, since nothing tells their machines apart.
+/// Like [`UNNAMED`], no machine's name can mend it.
 pub(super) const NAMELESS: &str = "the records under no name";
 
 /// What the day calls those records.
-pub(super) const RECORDS_NAMELESS: &str = "records under no host name are listed, so a call \
-     on their machines may go unseen, or hold a switch with no machine named; a-call-is-on says \
-     what they hold";
+pub(super) const RECORDS_NAMELESS: &str = "records under no host name say nothing of a \
+     call, so a call on their machines may go unseen; a-call-is-on counts them";
+
+/// The thing a call under no host name is counted under, apart from the
+/// silent records, so a day that counted them still says when one held
+/// every switch: the switch keeps none of a-call-is-on's words beside its
+/// answer (update-to-main's busy.rs), so the day is where it's said. No
+/// machine's name can mend it either.
+pub(super) const NAMELESS_CALL: &str = "a call under no name";
+
+/// What the day calls it.
+pub(super) const CALL_NAMELESS: &str = "a record under no host name says a call is on, so \
+     every switch waits with no machine named; a-call-is-on says so";
 
 impl Follower {
     /// Ask the mycelium nodes under `runtimes` whose calls go unheard.
@@ -151,7 +158,7 @@ pub(super) struct Stretch {
 /// realm's record says, since the strongest wins; and the nodes, once
 /// every node here answered. The machines past the most named never mend
 /// by going unsaid, since a node restarting lists few or none, nor do the
-/// records under no name, which no machine is.
+/// records under no name or a call among them, which no machine is.
 pub(super) fn mended(heard: &Heard) -> Vec<String> {
     let mut mended: Vec<String> = heard
         .calls
@@ -168,8 +175,8 @@ pub(super) fn mended(heard: &Heard) -> Vec<String> {
 /// Whose calls `heard` says go unheard, each a thing and what's said of
 /// it: each machine under `calls on` and its name, apart from any service
 /// of the same name, the nodes here as one, the machines past the most
-/// named as one, and the records under no name as one, a call among them
-/// or not.
+/// named as one, the silent records under no name as one, and a call
+/// under no name apart.
 pub(super) fn unheard(heard: &Heard) -> Vec<(String, &'static str)> {
     let mut unheard: Vec<(String, &str)> = heard
         .unseen
@@ -194,8 +201,11 @@ pub(super) fn unheard(heard: &Heard) -> Vec<(String, &'static str)> {
     if heard.unnamed > 0 {
         unheard.push((UNNAMED.to_owned(), MACHINES_UNNAMED));
     }
-    if heard.nameless > 0 || heard.nameless_call {
+    if heard.nameless > 0 {
         unheard.push((NAMELESS.to_owned(), RECORDS_NAMELESS));
+    }
+    if heard.nameless_call {
+        unheard.push((NAMELESS_CALL.to_owned(), CALL_NAMELESS));
     }
     unheard
 }

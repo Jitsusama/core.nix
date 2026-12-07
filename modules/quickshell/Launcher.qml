@@ -9801,8 +9801,15 @@ Scope {
 
         // How the search of the source by this name stands with its daemon
         // (Provider's searchState), or null, for a check waiting on its rows
-        // to say why they never came.
+        // to say why they never came. Only where a test reads reports:
+        // Programs, Code, Taken and Tabs never end their search as the
+        // launcher shuts, so in Joel's own session this said the words he
+        // last searched each by, long after, to any process of his.
         function searching(name: string): string {
+            if (!Options.reports) {
+                console.info("launcher: searching refused, as this shell doesn't report");
+                return "refused";
+            }
             return JSON.stringify(root.sourcesNamed[name]?.searchState?.() ?? null);
         }
 
@@ -11191,14 +11198,17 @@ Scope {
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
             // How the held place's own search of its daemon stands, by its
-            // turns alone, or null at home (SearchStands.placeTurns), so a
-            // check whose rows never came inside a place says why. Its
-            // link's counters move with every line, so only the searching
-            // call says those. It can hold words typed earlier, asked again
-            // or lost with the daemon, and for a source that never ends its
-            // search as the launcher shuts, those of the opening before:
-            // the searching call already gives the same by a source's name.
-            placeSearch: SearchStands.placeTurns(root.held),
+            // place and its turns alone, or null at home
+            // (SearchStands.placeTurns), so a check whose rows never came
+            // inside a place says why. Its link's counters move with every
+            // line, so only the searching call says those. It can hold
+            // words typed earlier, asked again or lost with the daemon, and
+            // for a source that never ends its search as the launcher
+            // shuts, those of the opening before, which a place stepped
+            // into with nothing typed still holds. So it's said only where
+            // a test reads reports, as the searching call is: the showing
+            // call answers any process of Joel's.
+            placeSearch: Options.reports ? SearchStands.placeTurns(root.held) : null,
             // Whether, closed, it holds home kept for the next opening.
             kept: root.homeHeld,
             // Whether the screen may be shared, as it may until niri has

@@ -78,8 +78,17 @@ fn each_line_is_one_json_record() {
             spared: None,
         })
         .unwrap();
+    journal
+        .write(&Line::Start {
+            at: 1_760_000_030.0,
+            began: 1_760_000_040.0,
+            band: Band::Filling,
+            path: PathBuf::from("/home"),
+            why: "reach",
+        })
+        .unwrap();
     let read = lines(&path);
-    assert_eq!(read.len(), 4);
+    assert_eq!(read.len(), 5);
     assert_eq!(read[2]["seconds"], 42.5);
     assert_eq!(read[0]["event"], "action");
     assert_eq!(read[0]["path"], "/home/u/src/app/target");
@@ -107,6 +116,21 @@ fn each_line_is_one_json_record() {
     assert!(
         read[3]["read"].is_null(),
         "a walk that couldn't tell said it read something"
+    );
+    assert_eq!(
+        (
+            &read[4]["event"],
+            &read[4]["band"],
+            &read[4]["began"],
+            &read[4]["path"]
+        ),
+        (
+            &serde_json::json!("start"),
+            &serde_json::json!("filling"),
+            &serde_json::json!(1_760_000_040.0),
+            &serde_json::json!("/home")
+        ),
+        "a start's line didn't say its band, when it began and its disk"
     );
 }
 
