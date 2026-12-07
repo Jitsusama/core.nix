@@ -88,6 +88,9 @@ keys=${3-}
 key=${keys%% *}
 also=
 [ "$key" = "$keys" ] || also=${keys#* }
+# Keys beside no first are none: a node with no first key takes no
+# build, whatever build of mycelium reads the rest.
+[ -n "$key" ] || also=
 [ "${4-}" = -- ] || {
 	echo "starts-its-link: asked wrongly: words go after STATE OWN KEYS and --" >&2
 	echo "  usage: starts-its-link STATE OWN KEYS -- WORDS..." >&2
@@ -295,7 +298,8 @@ say "starts $program"
 if [ "$counted" = 1 ]; then
 	export MYCELIUM_START_COUNTED=1
 fi
-# Each is set whatever it holds, so nothing the service manager's
-# environment names stands in for what the unit gave.
+# Each of the three is set whatever it holds, so nothing the service
+# manager's environment names for a build or a key stands in for what
+# the unit gave.
 export MYCELIUM_OWN_BUILD="$own" MYCELIUM_TAKE_KEY="$key" MYCELIUM_TAKE_KEY_ALSO="$also"
 exec "$program" "$@"

@@ -90,11 +90,20 @@ ran=$(MYCELIUM_TAKE_KEY_ALSO=stray-2:key= start "cache-1:key=")
 [ "$ran" = "own --realm here node counted=1 own=$own key=cache-1:key= also=" ] ||
 	fail "with one key and another in its environment it ran: $ran"
 
-# Keys beside no first: the first is told as none, and the rest stand.
+# Keys beside no first are none, as the unit refuses them before any
+# start: a node with no first key takes no build.
 fresh
 ran=$(start " cache-2:key=")
-[ "$ran" = "own --realm here node counted=1 own=$own key= also=cache-2:key=" ] ||
+[ "$ran" = "own --realm here node counted=1 own=$own key= also=" ] ||
 	fail "with keys beside no first it ran: $ran"
+
+# And with no key given, a key the service manager's environment
+# names is written over by none: the one stray that would have a node
+# that takes nothing take.
+fresh
+ran=$(MYCELIUM_TAKE_KEY=stray-1:key= MYCELIUM_TAKE_KEY_ALSO=stray-2:key= start "")
+[ "$ran" = "own --realm here node counted=1 own=$own key= also=" ] ||
+	fail "with no key and two in its environment it ran: $ran"
 
 # A link to a build: that build.
 fresh

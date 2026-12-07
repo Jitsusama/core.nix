@@ -695,7 +695,10 @@ in
         signed, make that one takeKey and leave this empty. A build of
         mycelium from before a node could hold more keys than one reads
         takeKey alone, so until a node has taken a build that reads
-        these it takes by takeKey as before. They stand only beside
+        these it takes by takeKey as before. A node is given its keys
+        as it starts, so a key named or taken away here counts on each
+        node only from its next start: a key taken away is trusted by a
+        node still running until then. They stand only beside
         takeKey: a node with no takeKey takes no build, so naming keys
         here with takeKey unset is refused.
       '';
@@ -866,7 +869,7 @@ in
         }
         {
           assertion = cfg.takeKeysAlso != [ ] -> cfg.takeKey != null;
-          message = "jitsusama.mycelium.takeKeysAlso names keys beside jitsusama.mycelium.takeKey, which is unset: a node with no takeKey takes no build, so name the first key there.";
+          message = "jitsusama.mycelium.takeKeysAlso names keys beside jitsusama.mycelium.takeKey, which is unset: a node with no takeKey takes no build, so name the first key there, or name no keys here to have the node take none.";
         }
         {
           assertion = linking -> cfg.realm != null;

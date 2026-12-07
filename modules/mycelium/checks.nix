@@ -2230,9 +2230,15 @@ onLinux {
           "cache-3:key="
         ];
       };
-      alsoAlone = lib.any (
-        check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKeysAlso" check.message
-      ) (linux (links // { takeKeysAlso = [ "cache-2:key=" ]; })).assertions;
+      refusesAlso =
+        given:
+        lib.any (check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKeysAlso" check.message)
+          (linux (links // given)).assertions;
+      alsoAlone = refusesAlso { takeKeysAlso = [ "cache-2:key=" ]; };
+      alsoBeside = refusesAlso {
+        takeKey = "cache-1:key=";
+        takeKeysAlso = [ "cache-2:key=" ];
+      };
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       # Each start opens with the script, then the node's state folder,
       # its own build and its key, and roots that build: its string
@@ -2259,6 +2265,7 @@ onLinux {
         && opens keyed "%S/mycelium" "'cache-1:key='"
         && lib.hasInfix " 'cache-1:key= cache-2:key= cache-3:key=' -- " alsoKeyed
         && alsoAlone
+        && !alsoBeside
       );
 
   # A take key is one key as nix writes it, NAME:KEY, so a key with a
@@ -2307,12 +2314,15 @@ onLinux {
       ];
     in
     holds "mycelium-takes-one-key-as-nix-writes-it"
-      "A take key not one key as nix writes it was let into the node's unit, or the one it takes was refused: ${lib.concatStringsSep ", " letIn}"
+      "A take key not one key as nix writes it was let into the node's unit, first or beside the first, or the one it takes was refused: ${
+        lib.concatStringsSep ", " (letIn ++ map (key: "beside the first, ${key}") alsoLetIn)
+      }"
       (
         letIn == [ ]
         && alsoLetIn == [ ]
         && starts "cache-1:key="
         && starts "cache.example.org-1:6NCHdD59X431o0gWypbM+rAU/bJ16ZPMQFGspcDShjY="
+        && startsAlso "cache.example.org-2:6NCHdD59X431o0gWypbM+rAU/bJ16ZPMQFGspcDShjY="
       );
 
   # Every act Joel takes on his cells is on all four of his surfaces, the
