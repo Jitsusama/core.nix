@@ -1622,6 +1622,7 @@ async fn run_paced(
         stubs_lapse: None,
         untold: HashSet::new(),
         light: HashSet::new(),
+        judging: Judging::default(),
         unended: BTreeSet::new(),
         told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
@@ -3661,6 +3662,34 @@ type Sent = paced::Said;
 /// a holder here keeps it by, if one does.
 type Living = BTreeMap<String, (Arc<Value>, Option<String>)>;
 
+/// How long a link passes over the sessions that didn't move before
+/// it judges every one again, whatever moved: what one is judged by
+/// beside its own presence and what [`Judging`] keeps shows this much
+/// later at the latest.
+const JUDGED_ANEW_EVERY: Duration = Duration::from_secs(30);
+
+/// What an end judged its machine's sessions by, beside each one's own
+/// presence, in the passes numbered `pass`: while none of it moves, a
+/// session whose presence is the body last judged is told as it was,
+/// and is passed over. A node's links share one thread, and each
+/// judging every living session at every change to any was most of
+/// what that thread did.
+#[derive(Default)]
+struct Judging {
+    /// The number of the passes that judge by what is kept here.
+    pass: u64,
+    /// What the other end's own sessions work in, if it is a worker.
+    interest: Option<interest::Interest>,
+    /// The leases this machine's sessions hold.
+    carried: Arc<store::Carried>,
+    /// Each session told as who it is alone.
+    light: HashSet<String>,
+    /// Whether the other end is told few, and how many.
+    few: (bool, usize),
+    /// When every session is judged again whatever moved.
+    anew: Option<tokio::time::Instant>,
+}
+
 /// Where an end runs, which says whether its node sees the link drop.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Housed {
@@ -3987,6 +4016,10 @@ struct End<S: Store> {
     /// past those it is told whole ([`Self::fewer`]), and each that
     /// ended so until its end is said.
     light: HashSet<String>,
+    /// What this end last judged its sessions by beside each one's
+    /// own presence, so a pass looks again only at those that moved
+    /// ([`Self::judging`]).
+    judging: Judging,
     /// Those of them this link never told, left out while the other end
     /// had yet to say its machine: each is said ended once that end is
     /// heard to be a worker ([`Self::retell`]), and never where it
@@ -10617,6 +10650,7 @@ impl<S: Store> End<S> {
         }
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
+        let (pass, due) = self.judging(interest.as_ref(), &carried, now);
         // Those a Have left unnamed are ended at the other end until
         // it hears of them, so they go ahead of the rest, in the order
         // they would have been named, which lets no id longer than a
@@ -10628,10 +10662,14 @@ impl<S: Store> End<S> {
             .partition(|(session, _)| self.told_first.remove(session));
         first.sort_by_cached_key(|(session, _)| taken_in_a_have(session));
         for (session, (body, held)) in first.into_iter().chain(rest) {
+            if self.judged(&session, &body, held.as_deref(), pass) && !due.contains(&session) {
+                continue;
+            }
             // A stub is cut to who its session is already, and one a
             // worker is told past those it is told whole is cut to that.
             let stub = stubbed.contains(&session);
             let light = self.light.contains(&session);
+            let whole = Arc::clone(&body);
             let body = match &interest {
                 _ if light => self.cuts.of(&session, &body, false),
                 Some(interest) if !stub => self.cuts.of(&session, &body, interest.wants(&body)),
@@ -10647,7 +10685,8 @@ impl<S: Store> End<S> {
             } else {
                 carried.get(&session).cloned().unwrap_or_default()
             };
-            let said = Sent::of(body, read, leases, held, started_by);
+            let mut said = Sent::of(body, read, leases, held, started_by);
+            said.judge(&whole, pass);
             // A session new, or whose leases, holder or starter moved,
             // goes at once; one whose far read moved goes when its pace
             // allows, and one that only ticked when a minute does, or ten
@@ -10669,37 +10708,92 @@ impl<S: Store> End<S> {
                 }
                 _ => {}
             }
-            let body = unclaimed(&said.body);
-            // To an end that takes patches, a session it was said goes as
-            // what moved of it since ([`patch`]).
-            let moved = self
-                .sent
-                .get(&session)
-                .filter(|_| self.said.patches)
-                .and_then(|before| patch::between(&unclaimed(&before.body), &body));
-            let frame = match moved {
-                Some(moved) => Frame::Patch {
-                    session: session.clone(),
-                    set: moved.set,
-                    unset: moved.unset,
-                    leases: Some(said.leases.clone()),
-                    held: said.held.clone(),
-                    started_by: said.started_by.clone(),
-                },
-                None => Frame::Presence {
-                    session: session.clone(),
-                    body,
-                    leases: Some(said.leases.clone()),
-                    held: said.held.clone(),
-                    started_by: said.started_by.clone(),
-                },
-            };
-            send(writing, &frame).await?;
+            send(writing, &self.saying(&session, &said)).await?;
             self.pacing.sent(&session, now);
             let said = said.going_after(self.sent.get(&session));
             self.sent.insert(session, said);
         }
         Ok(())
+    }
+
+    /// The frame that says `said` of `session`: its presence, or, to
+    /// an end that takes patches, of a session it was said, what
+    /// moved of it since ([`patch`]).
+    fn saying(&self, session: &str, said: &Sent) -> Frame {
+        let body = unclaimed(&said.body);
+        let moved = self
+            .sent
+            .get(session)
+            .filter(|_| self.said.patches)
+            .and_then(|before| patch::between(&unclaimed(&before.body), &body));
+        match moved {
+            Some(moved) => Frame::Patch {
+                session: session.to_owned(),
+                set: moved.set,
+                unset: moved.unset,
+                leases: Some(said.leases.clone()),
+                held: said.held.clone(),
+                started_by: said.started_by.clone(),
+            },
+            None => Frame::Presence {
+                session: session.to_owned(),
+                body,
+                leases: Some(said.leases.clone()),
+                held: said.held.clone(),
+                started_by: said.started_by.clone(),
+            },
+        }
+    }
+
+    /// The number of the pass now made, and each session held back
+    /// whose time has come by `now`. The number moves where anything
+    /// a session is judged by beside its own presence has moved
+    /// since the last pass: what the other end's sessions work in,
+    /// its `interest`; the leases `carried`; which sessions are told
+    /// as who they are alone; whether the other end is told few; and
+    /// time, each [`JUDGED_ANEW_EVERY`].
+    fn judging(
+        &mut self,
+        interest: Option<&interest::Interest>,
+        carried: &Arc<store::Carried>,
+        now: tokio::time::Instant,
+    ) -> (u64, Vec<String>) {
+        let few = (self.homed.tells_few(), self.most_between_workers());
+        let by = &mut self.judging;
+        let same = by.interest.as_ref() == interest
+            && (Arc::ptr_eq(&by.carried, carried) || by.carried == *carried)
+            && by.light == self.light
+            && by.few == few
+            && by.anew.is_some_and(|anew| now < anew);
+        if !same {
+            by.pass += 1;
+            by.interest = interest.cloned();
+            by.carried = Arc::clone(carried);
+            by.light.clone_from(&self.light);
+            by.few = few;
+            by.anew = Some(now + JUDGED_ANEW_EVERY);
+        }
+        (by.pass, self.pacing.due_by(now))
+    }
+
+    /// Whether `session` was judged in this `pass`'s number by the
+    /// very `body` it says now, held as it is now and started by
+    /// whom its node names now, so nothing it is told by has moved;
+    /// one that wasn't is marked as judged so now, before it is.
+    /// One never sent is judged, as is one whose last send was
+    /// forgotten so that it is said again.
+    fn judged(&mut self, session: &str, body: &Arc<Value>, held: Option<&str>, pass: u64) -> bool {
+        let started_by = held.and_then(|held| self.starters.of(held));
+        let Some(before) = self.sent.get_mut(session) else {
+            return false;
+        };
+        let same = before.judged(body, pass)
+            && before.held.as_deref() == held
+            && before.started_by.as_deref() == started_by;
+        if !same {
+            before.judge(body, pass);
+        }
+        same
     }
 
     /// Leaves in `living`, this machine's sessions, no more than a
