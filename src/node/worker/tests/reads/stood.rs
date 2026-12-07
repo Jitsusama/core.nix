@@ -2,6 +2,8 @@
 //! the worker socket: what that socket never takes of a build, who is
 //! answered, and how an ask of a room beside crosses the link.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -496,4 +498,217 @@ async fn a_refusal_a_room_chose_is_never_read_as_this_sockets_own() {
         json!({"Err": format!("curlew answered: {chosen}")}),
         "said as curlew's, so it begins as no word of this socket"
     );
+}
+
+/// How long what a node does at once is given, far less than a link's
+/// ask is waited on.
+const SOON: Duration = Duration::from_secs(10);
+
+/// What `doing` comes to, failing where it isn't done [`SOON`].
+async fn soon<T>(doing: impl Future<Output = T>) -> T {
+    tokio::time::timeout(SOON, doing)
+        .await
+        .expect("it is done at once, waiting on no ask of another room")
+}
+
+// Council 000199 (F1, F21), 7 December 2026: one turn held every ask
+// of a room beside, so a room that answers nothing, as one a take
+// left hung, kept whoever judges a build from every other room's
+// word for as long as a link's ask is waited on. What the turn
+// leaves free is each link's own, so the turn is each room's.
+#[tokio::test]
+async fn an_ask_of_one_room_waits_on_no_ask_of_another() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut silent, mut to_silent) = carried(&room, &beside("stint")).await;
+    let (mut lines, mut writing) = carried(&room, &beside("ruff")).await;
+    let mut first = asked(&room, json!({"Stood": {"machine": "stint"}}));
+    assert_eq!(
+        handed(&mut silent, &mut first).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "stint's link is handed the first seat's ask"
+    );
+    let mut second = asked(&room, json!({"Stood": {"machine": "ruff"}}));
+    assert_eq!(
+        soon(handed(&mut lines, &mut second)).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "ruff's link is handed the second's while stint answers nothing"
+    );
+    said(&mut writing, &json!({"ask": 0, "reply": went("ruff")})).await;
+    assert_eq!(second.await.expect("the seat's run"), went("ruff"));
+    said(&mut to_silent, &json!({"ask": 0, "reply": went("stint")})).await;
+    assert_eq!(first.await.expect("the seat's run"), went("stint"));
+}
+
+// Council 000199 (F1), 7 December 2026: an ask of a machine no link
+// reaches crosses none, yet it waited its turn behind every ask that
+// does. It is refused the moment it is asked, whatever else is.
+#[tokio::test]
+async fn a_room_no_link_reaches_is_refused_at_once_whatever_else_is_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&room, &beside("sanderling")).await;
+    let mut first = asked(&room, json!({"Stood": {"machine": "sanderling"}}));
+    assert_eq!(
+        handed(&mut lines, &mut first).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "sanderling's link is handed the first seat's ask"
+    );
+    let of_egret = json!({"Stood": {"machine": "egret"}});
+    assert_eq!(
+        soon(handed_nothing(&mut lines, refused(&room, &of_egret))).await,
+        "no link reaches egret now",
+        "said while sanderling answers nothing, and no link is asked for it"
+    );
+    said(
+        &mut writing,
+        &json!({"ask": 0, "reply": went("sanderling")}),
+    )
+    .await;
+    assert_eq!(first.await.expect("the seat's run"), went("sanderling"));
+}
+
+// Council 000199 (F15), 7 December 2026: nothing bounded how many
+// asks of a room waited, so one hold that asked and asked again kept
+// every seat behind it for a link's wait apiece. A room has four in
+// hand at most, one with it and three waiting, and one past them is
+// told so at once.
+#[tokio::test]
+async fn a_fifth_ask_of_a_room_with_four_in_hand_is_refused_at_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&room, &beside("turnstone")).await;
+    let of_turnstone = json!({"Stood": {"machine": "turnstone"}});
+    let mut first = asked(&room, of_turnstone.clone());
+    assert_eq!(
+        handed(&mut lines, &mut first).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "turnstone's link is handed the first seat's ask"
+    );
+    let mut behind = Vec::new();
+    for _ in 0..3 {
+        let mut seat = client_of(&room);
+        seat.say(&of_turnstone);
+        // A read of the realm answered after, so the node has had
+        // this seat's line before the next asks.
+        let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+            .await
+            .expect("the seat's run");
+        assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
+        assert!(unanswered(&seat), "it waits behind the first");
+        behind.push(seat);
+    }
+    assert_eq!(
+        soon(handed_nothing(&mut lines, refused(&room, &of_turnstone))).await,
+        "4 asks of how turnstone's take went are with this node or wait on it already, \
+         through its worker socket: ask again once one is answered",
+        "the fifth is told so and takes no place"
+    );
+    said(&mut writing, &json!({"ask": 0, "reply": went("turnstone")})).await;
+    assert_eq!(first.await.expect("the seat's run"), went("turnstone"));
+    // Each that waited has its turn, in the order it asked; and one
+    // asked once they are answered is taken, so no place is kept.
+    let mut seats: Vec<JoinHandle<Value>> = Vec::new();
+    for (ask, seat) in (1..).zip(behind) {
+        let mut seat = next(seat);
+        assert_eq!(
+            handed(&mut lines, &mut seat).await,
+            json!({"ask": ask, "asked": "Stood"}),
+            "turnstone's link is handed the next seat's ask"
+        );
+        said(
+            &mut writing,
+            &json!({"ask": ask, "reply": went("turnstone")}),
+        )
+        .await;
+        seats.push(seat);
+    }
+    for seat in seats {
+        assert_eq!(seat.await.expect("the seat's run"), went("turnstone"));
+    }
+    let mut after = asked(&room, of_turnstone);
+    assert_eq!(
+        handed(&mut lines, &mut after).await,
+        json!({"ask": 4, "asked": "Stood"}),
+        "one asked after them is taken"
+    );
+    said(&mut writing, &json!({"ask": 4, "reply": went("turnstone")})).await;
+    assert_eq!(after.await.expect("the seat's run"), went("turnstone"));
+}
+
+// Council 000199 (F17), 7 December 2026: what a room answers is held
+// to a shape, yet why it answered nothing was passed on as that room
+// chose it, any length and any character, into a session's reading
+// and the terminal of whoever runs `mycelium stood`. HBZALA eadc98b1
+// keeps it under its row of a far end's words read as the node's own
+// until it is plain and bounded.
+#[tokio::test]
+async fn a_refusal_a_room_chose_reaches_a_session_plain_and_no_longer_than_its_bound() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&room, &beside("whimbrel")).await;
+    let mut seat = asked(&room, json!({"Stood": {"machine": "whimbrel"}}));
+    assert_eq!(
+        handed(&mut lines, &mut seat).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "whimbrel's link is handed the seat's ask"
+    );
+    // A line of its own, a terminal's escape and a mark that turns
+    // the way a line reads, then far more than a refusal says.
+    let chosen = format!("no\nword\u{1b}[2J of\u{202e}it{}", "x".repeat(2000));
+    said(&mut writing, &json!({"ask": 0, "reply": {"Err": chosen}})).await;
+    let plain = format!("no word [2J of it{} (cut short)", "x".repeat(583));
+    assert_eq!(plain.chars().count(), 600 + " (cut short)".len());
+    assert_eq!(
+        seat.await.expect("the seat's run"),
+        json!({"Err": plain}),
+        "each such character is said as a space, and 600 of it are passed on"
+    );
+}
+
+// Council 000199 (F9, F18), 7 December 2026: the node's log was said
+// to name each hold that asked, which nothing held, and the line
+// named no room, so a hold that read every room left one line a
+// minute that told none apart. It names the room an ask is taken
+// for, a name the node's own links hold, and never a name a seat
+// chose nor a word of the answer.
+#[tokio::test]
+async fn the_log_says_which_hold_read_how_which_rooms_take_went_and_nothing_it_heard() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&room, &beside("phalarope")).await;
+    let mut seat = client_of(&room);
+    let mut answers = tokio::task::spawn_blocking(move || {
+        // Opened with another read, so its first says nothing of a take.
+        let read = seat.ask(&json!("Builders"));
+        let unreached = seat.ask(&json!({"Stood": {"machine": "bittern"}}));
+        let reached = seat.ask(&json!({"Stood": {"machine": "phalarope"}}));
+        (read, unreached, reached)
+    });
+    assert_eq!(
+        handed(&mut lines, &mut answers).await,
+        json!({"ask": 0, "asked": "Stood"}),
+        "phalarope's link is handed the seat's ask"
+    );
+    said(&mut writing, &json!({"ask": 0, "reply": went("phalarope")})).await;
+    let (read, unreached, reached) = answers.await.expect("the seat's run");
+    assert_eq!(read, json!({"Ok": {"Builders": []}}), "it reads the realm");
+    assert_eq!(unreached, json!({"Err": "no link reaches bittern now"}));
+    assert_eq!(reached, went("phalarope"), "what phalarope said");
+    let said = crate::lines::said();
+    let of_takes: Vec<&String> = (said.iter())
+        .filter(|line| line.contains("take went"))
+        .collect();
+    assert_eq!(
+        of_takes,
+        ["the worker's session in 5e551011 reads how phalarope's take went"],
+        "one line, naming the hold that asked and the room it is asked for: {said:?}"
+    );
+    let commit = "2".repeat(40);
+    for unsaid in ["bittern", "/nix/store", commit.as_str()] {
+        assert!(
+            !said.iter().any(|line| line.contains(unsaid)),
+            "{unsaid} is in no line: a name no link holds, or what was answered: {said:?}"
+        );
+    }
 }

@@ -65,6 +65,8 @@ fn stood_prints_what_a_room_says_of_its_take_alone_and_fails_where_none_is_said(
             let read = BufReader::new(&stream).read_line(&mut line);
             let answer = if line.contains("\"tern\"") {
                 format!("{{\"Ok\":{{\"Stood\":{STOOD}}}}}\n")
+            } else if line.contains("\"gull\"") {
+                format!("{{\"Err\":\"{OLDER}\"}}\n")
             } else {
                 format!("{{\"Err\":\"{UNREACHED}\"}}\n")
             };
@@ -108,6 +110,27 @@ fn stood_prints_what_a_room_says_of_its_take_alone_and_fails_where_none_is_said(
     );
     let failed = String::from_utf8_lossy(&ended.stderr);
     assert!(failed.contains(UNREACHED), "and says why: {failed}");
+    // Council 000199 (F2, F16, F23): at a node's own socket those
+    // words are a room's, passed on by a node from before it said
+    // them under the room's name, and say nothing of a worker socket
+    // here, so nobody is told to restart this node.
+    let ended = mycelium(home.path(), &["stood", "gull"])
+        .output()
+        .expect("the command runs");
+    assert_eq!(
+        asked.recv_timeout(PATIENCE).as_deref(),
+        Ok("{\"Stood\":{\"machine\":\"gull\"}}\n"),
+        "the node is asked for a third room"
+    );
+    let failed = String::from_utf8_lossy(&ended.stderr);
+    assert!(
+        !ended.status.success() && ended.stdout.is_empty() && failed.contains(OLDER),
+        "it fails, prints no line and says what was answered: {failed}"
+    );
+    assert!(
+        !failed.contains("a hand restarts it"),
+        "a node's own socket is never said to want a restart for it: {failed}"
+    );
 }
 
 // KP0L6A 4b166023, 7 December 2026: whoever judges a build good for
