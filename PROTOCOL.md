@@ -3104,14 +3104,22 @@ Three seams shape a link:
   as when its next link says again one that waited here and was taken
   meanwhile, or when another machine passed the worker's word on
   before the worker said it here itself: where this node heard what
-  it holds is no part of its words. One it holds as another's word,
-  said on another worker or by no worker, is let go as any other
-  words under its id are, and the log names the first, with whose
-  word it is kept as, and counts those that follow within ten
-  minutes: the count is said with the next such line, or as the link
-  ends. An end of a worker older than the rule that it passes on no
-  word it heard says back each word it is told, and its home's log
-  held a line for each. One still waiting here whose
+  it holds is no part of its words. One said back as this node tells
+  what it holds, the label it keeps it by and all, is let go as any
+  other words under its id are, and the log names the first, with
+  whose word it is kept as, and counts those that follow within ten
+  minutes. The count is said with the next such line; or by itself
+  at the first keep of the link's, one each minute, once ten minutes
+  are up with no such line, so a burst that stops is dated within
+  eleven minutes of its first line; or as the link ends. An end of a
+  worker older than the rule that it passes on no word it heard says
+  back each word it is told, and a line for each was 1,038 in six
+  minutes on one home. Other words under an id held as another's
+  word, said on another worker or by no worker, are a try at writing
+  over that word: each is named in the log as it comes, with whose
+  word it is kept as, and none is counted. A worker a label names is
+  shown there no longer than any word another end chose is. One
+  still waiting here whose
   words this node came to hold is let go too once its sender's
   presence stands, and the log
   says it waits no more; before that it ends as any that waits does.
