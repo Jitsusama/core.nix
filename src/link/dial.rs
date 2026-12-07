@@ -115,6 +115,14 @@ pub trait Dial: Send + Sync + 'static {
         None
     }
 
+    /// Whether a node dials it only in its turn
+    /// ([`refused::Bringing`]): a way whose every dial starts a
+    /// program that costs its machine much to start, as a provider's
+    /// does. SSH takes no turn, nor does any other way.
+    fn takes_a_turn(&self) -> bool {
+        false
+    }
+
     /// What names the way past a restart of its node and an update, which
     /// moves a program's path, where it keeps its machine's name
     /// ([`Dial::machine`]); none for a way that doesn't.
@@ -368,6 +376,10 @@ impl Dial for Program {
         self.named.get().cloned()
     }
 
+    fn takes_a_turn(&self) -> bool {
+        true
+    }
+
     fn lasting(&self) -> Option<String> {
         // Its file name alone, as an update moves the rest of its path.
         let program = std::path::Path::new(&self.program)
@@ -473,6 +485,13 @@ impl Dial for Way {
         match self {
             Self::Ssh(ssh) => ssh.machine(),
             Self::Program(program) => program.machine(),
+        }
+    }
+
+    fn takes_a_turn(&self) -> bool {
+        match self {
+            Self::Ssh(ssh) => ssh.takes_a_turn(),
+            Self::Program(program) => program.takes_a_turn(),
         }
     }
 

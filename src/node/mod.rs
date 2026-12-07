@@ -2688,6 +2688,54 @@ async fn carrying_alone(
     }
 }
 
+/// How often a way that holds a turn looks whether its link has said
+/// hello.
+const TURN_LOOKED_EVERY: Duration = Duration::from_secs(1);
+
+/// A way's turn to be dialled ([`refused::Bringing`]), given back as
+/// it is dropped, where what holds it hasn't given it back already.
+struct HeldTurn(tokio::task::JoinHandle<()>);
+
+impl Drop for HeldTurn {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Takes a turn for the way `dial` before it is dialled, where its
+/// dial starts a provider's program ([`Dial::takes_a_turn`]), waiting
+/// for one where all are held; none for any other way, which is
+/// dialled at once. The turn is held apart from the link, so it is
+/// given back at the first of three: the way's machine is claimed
+/// here, which a link does as it admits the hello, looked at every
+/// [`TURN_LOOKED_EVERY`]; what is returned is dropped, as the link
+/// ends; or [`refused::BROUGHT_UP_WITHIN`] has passed, so a program
+/// that hangs holds one turn that long and no longer. It is taken
+/// after a way has given way or rested, so one that waits on another
+/// link holds none.
+async fn taking_a_turn(
+    dial: &Arc<impl Dial>,
+    store: &impl Store,
+    bringing: &refused::Bringing,
+) -> Option<HeldTurn> {
+    if !dial.takes_a_turn() {
+        return None;
+    }
+    let held = bringing.turn(&dial.describe()).await;
+    let (dial, store) = (Arc::clone(dial), store.clone());
+    Some(HeldTurn(tokio::spawn(async move {
+        let _held = held;
+        let said_hello = || {
+            let machine = dial.machine();
+            machine.is_some_and(|machine| store.claimed_here().contains(&machine))
+        };
+        let until = tokio::time::Instant::now() + refused::BROUGHT_UP_WITHIN;
+        while !said_hello() && tokio::time::Instant::now() < until {
+            tokio::time::sleep(TURN_LOOKED_EVERY).await;
+        }
+    })))
+}
+
 /// Keeps a link up for as long as the node runs, dialling again after each
 /// drop, carrying the quests shared and starts. A link whose way in turned
 /// this machine away waits until its refusal is withdrawn instead, logging
@@ -2698,7 +2746,9 @@ async fn carrying_alone(
 /// may still come, isn't released as it hands over but dialled again, so
 /// what keeps it lets it go once it has stood empty. A way to a room
 /// beside this one whose name sorts first isn't dialled while a link
-/// here carries that room ([`resting_on_its_dial`]).
+/// here carries that room ([`resting_on_its_dial`]). A way whose dial
+/// starts a provider's program is dialled in its turn
+/// ([`taking_a_turn`]).
 async fn linking(
     dial: Arc<impl Dial>,
     store: impl Store,
@@ -2719,6 +2769,7 @@ async fn linking(
         carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let beside = |room: &str| beside(room, &store, shares.as_ref(), &starting, whose);
         resting_on_its_dial(&*dial, &store, &here, beside).await;
+        let turn = taking_a_turn(&dial, &store, &refusals.bringing).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
         // while its way in was saying it is stopped is dialled again.
@@ -2741,6 +2792,7 @@ async fn linking(
             }
             Err(error) => (Err(error), None),
         };
+        drop(turn);
         // A dial that can't even start fails at once, here, so it keeps
         // to a minute's waits rather than being taken as never up.
         let up = !matches!(&ended, Err(error) if link::never_up(error));
