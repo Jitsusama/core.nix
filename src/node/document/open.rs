@@ -34,25 +34,29 @@ const SUMMARY_MOST: usize = 600;
 /// The most sessions an open view names as working on its quest.
 const HOLDERS_MOST: usize = 64;
 
-/// The most letters said of a holder's address, and of its machine.
+/// The most letters said of a holder's machine.
 const NAME_MOST: usize = 64;
 
 /// The sessions `sessions`, each of which works on one quest, as that
 /// quest's open view names them, and whether more stood open than the
 /// view says, as `more` said before them: those that run still before
 /// those ended, then by address, [`HOLDERS_MOST`] at most. Each is its
-/// address and machine, cut and on one line, how it stands, since when
+/// address, its machine cut and on one line, how it stands, since when
 /// where that reads as a time, and when its last turn ended where its
 /// presence says a time for it: never when it was last heard, which is
-/// no word of whether it works. One whose address or machine holds
-/// something shaped like a token isn't named.
+/// no word of whether it works. A session writes its own presence, so
+/// each time is said as this node reads it and never as it was
+/// written, and one whose address is no address
+/// ([`forage::is_address`]), or whose machine holds something shaped
+/// like a token, isn't named.
 pub(super) fn holders(sessions: &[&Session], more: bool) -> (Vec<Holder>, bool) {
     let timed = |said: Option<&str>| {
-        said.filter(|said| said.parse::<jiff::Timestamp>().is_ok())
-            .map(str::to_owned)
+        said.and_then(|said| said.parse::<jiff::Timestamp>().ok())
+            .map(|at| at.to_string())
     };
     let named = |said: &str| plain(said).map(|said| cut(&said, NAME_MOST).0);
     let mut held: Vec<Holder> = (sessions.iter())
+        .filter(|session| forage::is_address(&session.address))
         .filter_map(|session| Some((session, named(&session.address)?, named(&session.machine)?)))
         .map(|(session, address, machine)| Holder {
             address,
@@ -103,7 +107,10 @@ fn fence(text: &str) -> Option<(char, usize)> {
         .next()
         .filter(|letter| matches!(letter, '`' | '~'))?;
     let long = text.chars().take_while(|next| *next == letter).count();
-    (long >= 3).then_some((letter, long))
+    // Backticks that open a fence are followed by none on their line:
+    // such a line is code in a line of prose.
+    let in_a_line = letter == '`' && text[long..].contains('`');
+    (long >= 3 && !in_a_line).then_some((letter, long))
 }
 
 /// The heading `line` is, if it is one: how deep, and what it says.
@@ -290,7 +297,9 @@ pub(super) fn view(
             }
             Ok(Text::Long) => kept(Kept::Long),
             Ok(Text::Token(_)) => kept(Kept::Token),
-            Err(Missing::Document | Missing::Text) => continue,
+            // One gone since the look, one that isn't text and one
+            // the store wouldn't give fail no view, which says only
+            // that more stands open than it says.
             Err(_) => {
                 unsaid = true;
                 continue;
