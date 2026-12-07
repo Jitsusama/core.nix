@@ -701,24 +701,44 @@ git clone -q --shared --no-checkout --template= -c core.hooksPath=/dev/null \
 # named before, in every folder above the one it runs in, and a
 # config names programs it runs; it reads a `Cargo.toml` there
 # too, for a workspace the crate is of, which sets what is built
-# and from where. One above the repository too is the writer's
-# own surroundings, as a config in cargo's home is, wherever the
-# seat's `.cargo` leads; one above the clone alone lies under a
-# folder others may write. They are looked for here and again as
-# cargo is about to run: until the change after 7 December 2026's
-# fifth the one look came before the reverts, so one laid during
-# them was read, and a `Cargo.toml` wasn't looked for.
-cargo_home=$(CDPATH="" cd -- "${CARGO_HOME:-${HOME:-}/.cargo}" 2> /dev/null && pwd -P) ||
-  cargo_home=""
+# and from where; and a cargo that is rustup's reads a toolchain
+# file there, which may name a folder of programs to run. One
+# above the repository too is the writer's own surroundings; one
+# above the clone alone lies under a folder others may write.
+# They are looked for here and again as cargo is about to run:
+# until the change after 7 December 2026's fifth the one look
+# came before the reverts, so one laid during them was read, and
+# a `Cargo.toml` wasn't looked for.
+#
+# A config in cargo's home is the writer's own too, and it is
+# known by the folder that home is named in, read through any
+# link, with the name `.cargo` in it, whether that is a link or
+# not. Until the change after 7 December 2026's sixth it was known
+# by where a folder's `.cargo` led, so a link to the writer's
+# cargo home that another laid above the clone had the config
+# passed, which cargo then read as that folder's: a path such a
+# config names is read from the folder its `.cargo` is in. A home
+# named otherwise than `.cargo`, or by no path from the root, has
+# no config that cargo finds by going up, so none is passed.
+home_named=${CARGO_HOME:-${HOME:-}/.cargo}
+while [[ ${home_named} == */ ]]; do
+  home_named=${home_named%/}
+done
+homes_in=""
+if [[ ${home_named} == /* && ${home_named##*/} == .cargo ]] &&
+  homes_in=$(CDPATH="" cd -- "${home_named%.cargo}" 2> /dev/null && pwd -P); then
+  [[ ${homes_in} == / ]] || homes_in+=/
+fi
 clone_at=$(CDPATH="" cd -- "${red}" && pwd -P)
 anothers() {
-  local above=${clone_at} kept file
+  local above=${clone_at} file
   while [[ -n ${above} ]]; do
     above=${above%/*}
     [[ "${top}/" != "${above}/"* ]] || continue
-    kept=$(CDPATH="" cd -- "${above}/.cargo" 2> /dev/null && pwd -P) || kept=""
-    for file in "${above}/Cargo.toml" "${above}/.cargo/config.toml" "${above}/.cargo/config"; do
-      if [[ ${file} != */Cargo.toml && ${kept} == "${cargo_home}" ]]; then
+    for file in "${above}/Cargo.toml" "${above}/rust-toolchain" \
+      "${above}/rust-toolchain.toml" "${above}/.cargo/config.toml" \
+      "${above}/.cargo/config"; do
+      if [[ ${file} == "${above}/.cargo/"* && "${above}/" == "${homes_in}" ]]; then
         continue
       fi
       if [[ -e ${file} || -L ${file} ]]; then
