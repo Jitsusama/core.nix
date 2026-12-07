@@ -106,14 +106,20 @@ How this repository keeps Joel's repository standard:
   taking back made by hand or worded otherwise isn't seen. Name
   the merge as main's own line holds it, `git log --first-parent
   origin/main`, and take back one commit in each commit, nothing
-  else beside it: a commit that says so and changes the folder
-  counts as main going back from it unless it exactly undoes one
-  commit it names that was made on the last main to hold the
-  folder so, and the way back from it then pays the tests. So cut
-  a head that changes `src/share`, or takes back a commit of its
-  own there, on the
-  newest main where you can: its tests then run on the very folder
-  it lands, and a later way back may rest on it. Tests kept at a
+  else beside it. A commit that says so counts as main going back
+  from the folder where it names a commit main held when the
+  folder last stood so and either of the two changed the folder.
+  One that changes the folder and names none main held then
+  counts as well, whatever it names, unless its change there
+  exactly undoes one commit its head holds that was made since
+  the main the folder came to stand so at. So a slip a head took
+  back at once is spared however its commits were laid again
+  since, and one taken back after the lines beside it changed
+  counts, as does one in a head cut before that main. Where a
+  taking back counts, the way back from it pays the tests. A
+  head that changes `src/share` and is cut on the newest main
+  has its tests run on the very folder it lands, and a later way
+  back may rest on them. Tests kept at a
   tip answer only for the merges under it that hold the folder as
   that tip does.
   Those four are built on main right after it lands, and no lock in
