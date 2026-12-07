@@ -133,12 +133,14 @@ onLinux {
       touch $out
     '';
 
-  # Two builds of Spotify's client on one machine hold the same patched
-  # page, which two machines that each build it need before they can hold
-  # the same client. Spicetify wrote the theme's colours in the order Go
-  # walks a map, which changes from run to run, and is patched to write
-  # them by name. Only what Spicetify writes is compared: the rest of the
-  # client names its own store path, which differs between the two.
+  # Two builds of Spotify's client hold the same patched page, which two
+  # machines that each build it need before they can hold the same client.
+  # Spicetify wrote the theme's colours in the order Go walks a map, which
+  # changes from run to run, and is patched to write them by name, which
+  # patched-the-same-twice.sh reads as well, since two unpatched builds
+  # agree by luck now and then. Only what Spicetify writes is compared: the
+  # rest of the client names its own store path, which differs between the
+  # two.
   spotify-patches-its-client-the-same-twice =
     let
       client = (account graphical).programs.spicetify.spicedSpotify;
@@ -146,11 +148,11 @@ onLinux {
       again = client.overrideAttrs { again = true; };
       page = "share/spotify/Apps/xpui";
     in
+    # Were the second build the first, the two would agree whatever it wrote.
+    assert client.drvPath != again.drvPath;
     pkgs.runCommandLocal "spotify-patches-its-client-the-same-twice" { } ''
-      diff -r ${client}/${page} ${again}/${page} || {
-        echo "two builds of Spotify's client differ in what Spicetify wrote"
-        exit 1
-      }
+      ${lib.getExe pkgs.bash} ${./patched-the-same-twice.sh} \
+        ${client}/${page} ${again}/${page}
       touch $out
     '';
 
