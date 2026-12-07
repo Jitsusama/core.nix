@@ -385,13 +385,13 @@ Rectangle {
         font.pointSize: Theme.level.name.pointSize
     }
 
-    // What the row holds, or its note, in the serif upright at the name's
-    // size, as the reader sets its text, so the eye finds the name, in the
-    // mono, first (look 3's gap 1; no sans, 4 November). Muted,
-    // and on the selection the text colour, since muted there reads under
-    // the Lc 60 any text needs.
+    // What the row holds, or its note, in the serif upright at the name's size, as the reader sets
+    // its text, so the eye finds the name, in the mono, first (look 3's gap 1; no sans, 4 Nov).
+    // Muted, and on the selection the text colour, since muted there reads under the Lc 60 any text
+    // needs. Plain, never markup: its words can be another program's, and Qt would fetch a picture.
     Text {
         id: countText
+        textFormat: Text.PlainText
         x: nameBox.x + nameBox.width + Theme.space.rung.apart
         // As much as the name leaves whole, which may be none.
         readonly property real room: Math.max(0, row.ends - x - Theme.space.rung.groups)

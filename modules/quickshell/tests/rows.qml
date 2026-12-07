@@ -421,6 +421,11 @@ ShellRoot {
             // markup, and one of the letter alone, to hold it drawn as typed.
             Choice { id: markupHeading; width: root.panel; name: "<b>x</b>"; heading: true }
             Choice { id: letterHeading; width: root.panel; name: "x"; heading: true }
+            // A row whose words after its name look like markup, as a
+            // window's title or the word that found it can, and one of the
+            // letters alone.
+            Choice { id: markupDetail; width: root.panel; name: "zsh"; also: "<b>x</b>" }
+            Choice { id: letterDetail; width: root.panel; name: "zsh"; also: "x" }
             // Rows whose line is read with their mark: one whose mark is set
             // to stand past its name's line, one with no glyph, and a heading
             // given one, to hold a row's line to its mark's ink alone.
@@ -1032,6 +1037,20 @@ ShellRoot {
         expect("a heading's name in markup draws its tags", markup !== null && letter !== null
             && markup.textFormat === Text.PlainText
             && markup.implicitWidth > 3 * letter.implicitWidth,
+            `${markup?.implicitWidth} against ${letter?.implicitWidth}`);
+    }
+
+    // What a row says after its name is drawn as typed too, never as
+    // markup: the word that found it, what it holds and a noun's side can
+    // be another program's words, and Qt left to judge takes words that
+    // look like markup for it, hiding their tags and fetching a picture
+    // they name (round 000017 on the row echo, 2026-12-07).
+    function detailPlain() {
+        const markup = textItem(markupDetail, "\u201c<b>x</b>\u201d");
+        const letter = textItem(letterDetail, "\u201cx\u201d");
+        expect("a row's words in markup draw their tags", markup !== null && letter !== null
+            && markup.textFormat === Text.PlainText
+            && markup.implicitWidth > 2 * letter.implicitWidth,
             `${markup?.implicitWidth} against ${letter?.implicitWidth}`);
     }
 
@@ -1760,6 +1779,7 @@ ShellRoot {
             root.sideItemsHold();
             root.headMarkHolds();
             root.headingPlain();
+            root.detailPlain();
             root.inkLinesHold();
             turns.begin();
         } catch (error) {
