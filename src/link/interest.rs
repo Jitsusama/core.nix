@@ -29,9 +29,10 @@
 //! it is paused and when its last turn ended, which a room's node reads
 //! of the lanes its hub started on the rooms beside it. And it works
 //! with one more kind of session: one that names a session of its own
-//! as what started, orchestrates or stewards it ([`Interest::leads`]).
-//! The opening pass of a link still goes whole, since the other end
-//! has yet to say its machine and may be a lasting one.
+//! as what orchestrates or stewards it, or that this machine's node
+//! says one of its own started ([`Interest::works_with`]). The opening
+//! pass of a link still goes whole, since the other end has yet to say
+//! its machine and may be a lasting one.
 //!
 //! Both cut bandwidth, not what a worker may know: a worker says its own
 //! sessions' groups, so it can make any session wanted. Two things are
@@ -185,9 +186,18 @@ impl Interest {
     /// Whether `named`, an address or a session's id, is a session
     /// of the room beside this one: whether that room leads what
     /// names it so, as its starter, its orchestrator or its steward.
-    #[must_use]
-    pub fn leads(&self, named: &str) -> bool {
+    fn leads(&self, named: &str) -> bool {
         self.own.contains(&named.to_ascii_uppercase())
+    }
+
+    /// Whether the other machine's sessions work with the session
+    /// saying `body`, which this machine's node says `started_by`
+    /// started: one they want ([`Self::wants`]), or one a session of
+    /// a room beside this one started. A session doesn't say its
+    /// starter itself; its node's book does.
+    #[must_use]
+    pub fn works_with(&self, body: &Value, started_by: Option<&str>) -> bool {
+        self.wants(body) || started_by.is_some_and(|by| self.leads(by))
     }
 
     /// Whether a worker reads the session saying `body` whole.
@@ -470,10 +480,17 @@ mod tests {
         let beside = Interest::beside(&reading(), "tern");
         assert!(beside.wants(&led), "a session tern's lane orchestrates");
         assert!(beside.wants(&stewarded), "one it stewards, however spelled");
-        assert!(beside.leads("LANE"), "one it started, by the node's book");
         assert!(
-            !beside.leads("other"),
-            "osprey's session is no room's beside"
+            beside.works_with(&elsewhere, Some("Lane")),
+            "one it started, by the node's book"
+        );
+        assert!(
+            !beside.works_with(&elsewhere, Some("other")) && !beside.works_with(&elsewhere, None),
+            "one osprey's session started, or nobody, is as it was"
+        );
+        assert!(
+            !interest.works_with(&elsewhere, Some("lane")),
+            "a worker by its way in reads no more for what it started"
         );
         assert!(beside.wants(&hub) && !beside.wants(&elsewhere));
         assert!(!interest.wants(&led) && !interest.leads("lane"));

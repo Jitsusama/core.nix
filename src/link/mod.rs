@@ -11329,7 +11329,7 @@ impl<S: Store> End<S> {
         }
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
-        let (pass, due, turned) = self.judging(interest.as_ref(), &carried, now);
+        let (pass, due) = self.judging(interest.as_ref(), &carried, now);
         // Those a Have left unnamed are ended at the other end until
         // it hears of them, so they go ahead of the rest, in the order
         // they would have been named, which lets no id longer than a
@@ -11377,11 +11377,7 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                // An end that turned out to be a room beside this one,
-                // or to be none, is told each anew now, on no pace:
-                // what the opening pass told it whole isn't its to
-                // hold once it says it is a worker.
-                going if !turned && !self.pacing.allows(&session, now, going.after(lightly)) => {
+                going if !self.pacing.allows(&session, now, going.after(lightly)) => {
                     continue;
                 }
                 _ => {}
@@ -11436,13 +11432,10 @@ impl<S: Store> End<S> {
         interest: Option<&interest::Interest>,
         carried: &Arc<store::Carried>,
         now: tokio::time::Instant,
-    ) -> (u64, Vec<String>, bool) {
+    ) -> (u64, Vec<String>) {
         let few = (self.homed.tells_few(), self.most_between_workers());
         let all = self.homed.reads_all(self.said.facts);
         let by = &mut self.judging;
-        // Whether the other end went, since the pass before, between
-        // one told by what its own sessions work in and one told all.
-        let turned = by.anew.is_some() && by.interest.is_some() != interest.is_some();
         let same = by.interest.as_ref() == interest
             && (Arc::ptr_eq(&by.carried, carried) || by.carried == *carried)
             && by.light == self.light
@@ -11458,7 +11451,7 @@ impl<S: Store> End<S> {
             by.all = all;
             by.anew = Some(now + JUDGED_ANEW_EVERY);
         }
-        (by.pass, self.pacing.due_by(now), turned)
+        (by.pass, self.pacing.due_by(now))
     }
 
     /// Whether `session` was judged in this `pass`'s number by the
@@ -11627,14 +11620,29 @@ impl<S: Store> End<S> {
         // What a quest kept home keeps from an end moves with what
         // the end is known to be.
         let read_moved = self.reads_moved();
-        // The opening pass told an end yet to say its machine whole:
-        // one heard to be a room beside this one is told again now.
-        let turned = self.judging.interest.is_some() != (self.worker || self.homed.siblings());
+        // The opening pass told an end yet to say its machine whole.
+        // One heard since to be a room beside this one, or to be one
+        // no longer, is told each session again now and on no pace:
+        // what it was told whole isn't its to hold as a room. Not so
+        // before a pass was made, when this end has yet to say its
+        // own machine, which goes ahead of its sessions.
+        let turned = !self.worker
+            && self.judging.anew.is_some()
+            && self.judging.interest.is_some() != self.homed.siblings();
+        if turned {
+            self.pacing.unsent();
+        }
         if read_moved
             || turned
             || ((moved || more) && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM))
         {
             self.send_presence(writing).await?;
+        }
+        if turned {
+            // What a room beside works with shows only as its own
+            // sessions are heard, a frame or so on: those it was
+            // just told as stubs go whole on no pace either.
+            self.pacing.unsent();
         }
         if self.homed.tells_few() && !self.homed.unheard() {
             for session in std::mem::take(&mut self.unended) {
@@ -11741,8 +11749,7 @@ impl<S: Store> End<S> {
                 // A room beside this one works with what one of its
                 // own started, by this node's book, as with what
                 // names one as leading it.
-                let wanted =
-                    interest.wants(body) || started_by.is_some_and(|by| interest.leads(by));
+                let wanted = interest.works_with(body, started_by);
                 let reads = self.reads(body, !light && wanted);
                 let reads = if self.worker { reads } else { reads.beside() };
                 self.cuts.of(session, body, reads)
