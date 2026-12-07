@@ -2964,6 +2964,8 @@ async fn linking(
         };
         drop(turn);
         hold_kept(&*dial, &store, &here, said.as_ref());
+        let noted = (said.as_ref(), refused_here(&ended));
+        hold_noted(&*dial, &refusals.holds, &here, noted);
         // A dial that can't even start fails at once, here, so it keeps
         // to a minute's waits rather than being taken as never up.
         let up = !matches!(&ended, Err(error) if link::never_up(error));
@@ -3576,6 +3578,26 @@ fn hold_kept(dial: &impl Dial, store: &impl Store, here: &str, said: Option<&ref
              {error}"
         );
     }
+}
+
+/// Whether a link `ended` because this end refused the other's hello,
+/// or its machine as not the one its way in reaches: it never stood,
+/// though the other end answered.
+fn refused_here(ended: &io::Result<link::Ending>) -> bool {
+    matches!(ended, Err(error) if link::never_stood(error) && !link::never_up(error))
+}
+
+/// Notes in `holds` what `said`, a way in's word of the machine `dial`
+/// reaches as a dial of it ended, says of a hold on `here`, this
+/// machine, where this end didn't refuse the link itself, as
+/// `refused` says. Nothing is noted yet.
+fn hold_noted(
+    dial: &impl Dial,
+    holds: &refused::Holds,
+    here: &str,
+    (said, refused): (Option<&refused::Said>, bool),
+) {
+    let _ = (dial.machine(), holds, here, said, refused);
 }
 
 /// Marks the machine `dial` reaches, where a link has named it, as no
