@@ -114,7 +114,7 @@ use crate::listed::{self, Why};
 use crate::mesh;
 use crate::own_health;
 use crate::record::Intent;
-use crate::share::exchange::{Exchange, Made, Marking, Places, Say};
+use crate::share::exchange::{Exchange, GIFTS_WAIT, Made, Marking, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Draft, Fare, Ran, Reply, Response, Run, Start, Started};
@@ -1649,6 +1649,7 @@ async fn run_paced(
         starters,
         answering,
         marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
+        marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
         asks: HashMap::new(),
         runs,
         runless,
@@ -3775,6 +3776,9 @@ struct End<S: Store> {
     /// The turns of the arrivals whose marks this end makes at once
     /// ([`MARKS_AT_ONCE`]).
     marks: Arc<tokio::sync::Semaphore>,
+    /// The places of the arrivals this end keeps in hand
+    /// ([`MARKS_IN_HAND`]).
+    marks_in_hand: Arc<tokio::sync::Semaphore>,
     /// Starts asked of the other machine and not yet answered.
     asks: HashMap<u64, oneshot::Sender<Reply>>,
     /// The runs and lends this end carries, either way.
@@ -4461,10 +4465,29 @@ impl Handover {
 /// How many arrivals of the other end's a link's end makes the
 /// marks of at once ([`End::hand_on_marked`]). Each may hold a thread
 /// that blocks for as long as a person's word waits on this machine's
-/// gifts, and a room carries its sessions one after another, so a
-/// fifth waiting is a room repeating itself while the gifts are
-/// stuck: it is refused, to be carried again.
+/// gifts; one asked while as many are made waits its turn, which
+/// takes no thread.
 const MARKS_AT_ONCE: usize = 4;
+
+/// How many rounds of marks the arrivals a link's end keeps in hand
+/// make, [`MARKS_AT_ONCE`] at a time ([`MARKS_IN_HAND`]).
+const MARK_ROUNDS: u32 = 4;
+
+/// How many arrivals of the other end's a link's end keeps in hand
+/// at most, their marks being made or waiting their turn
+/// ([`End::hand_on_marked`]). A room carries its sessions one after
+/// another, and several carries at once ask a few together, so one
+/// past this many is a room repeating itself while the gifts are
+/// stuck: it is refused, to be carried again. With the gifts stuck
+/// the last in hand is refused once each round before it has waited
+/// for them as long as a person's word does.
+const MARKS_IN_HAND: usize = MARKS_AT_ONCE * MARK_ROUNDS as usize;
+
+// The last arrival in hand is answered, with the gifts stuck, inside
+// half of what the room that asked it waits for a start's answer.
+const _: () = assert!(
+    GIFTS_WAIT.saturating_mul(MARK_ROUNDS).as_secs() * 2 <= starts::START_ANSWERED_WITHIN.as_secs()
+);
 
 /// What hands a start the other end asked to this machine's node,
 /// as its link stood when it was let ([`End::handing`]).
@@ -8629,10 +8652,11 @@ impl<S: Store> End<S> {
     /// gifts, which may be another's for as long as a person's word
     /// waits on them, and an end a node dials answers where that
     /// node serves every link and client. A mark that can't be made
-    /// refuses the arrival as one this end never handed on, and so
-    /// is one asked while as many of the other end's as this end
-    /// marks at once wait for theirs ([`MARKS_AT_ONCE`]). The log
-    /// says which it was once the mark is made or refused, as
+    /// refuses the arrival as one this end never handed on. Four
+    /// marks are made at once ([`MARKS_AT_ONCE`]); an arrival asked
+    /// meanwhile waits its turn, and one asked while this end keeps
+    /// as many in hand as it may ([`MARKS_IN_HAND`]) is refused. The
+    /// log says which it was once the mark is made or refused, as
     /// `arrival` names it.
     fn hand_on_marked(&self, ask: u64, start: Start, arrival: String, marking: Marking) {
         let opens = if self.said.seats {
@@ -8646,19 +8670,35 @@ impl<S: Store> End<S> {
         } else {
             "a carry"
         };
-        let Ok(turn) = Arc::clone(&self.marks).try_acquire_owned() else {
+        let Ok(place) = Arc::clone(&self.marks_in_hand).try_acquire_owned() else {
+            let named = arrival
+                .split_once(", ")
+                .map_or(&*arrival, |(named, _)| named);
+            // A carry is carried again; a seat asks its own again.
+            let again = if marking.is_a_seats_own() {
+                "ask"
+            } else {
+                "carry"
+            };
             let waiting = format!(
-                "{MARKS_AT_ONCE} arrivals {} asked already wait for their marks here, as many \
-                 as this end makes at once: carry it again once one has ended",
+                "{MARKS_IN_HAND} arrivals {} asked already wait for their marks here, as many \
+                 as this end keeps in hand, so {named} is refused: {again} it again once one \
+                 has ended",
                 self.other
             );
             return handing.refuse_unmarked(ask, opens, what, &waiting);
         };
+        let turns = Arc::clone(&self.marks);
         tokio::spawn(async move {
+            // Its turn comes as an earlier mark is made or refused, and
+            // waiting for it takes no thread. The turns are never
+            // closed, so one always comes.
+            let turn = turns.acquire_owned().await;
             let marked = tokio::task::spawn_blocking(move || marking.make()).await;
-            // Its turn is another arrival's once its mark is made or
-            // refused: handing the start on blocks no thread.
-            drop(turn);
+            // Its turn and its place are another arrival's once its
+            // mark is made or refused: handing the start on blocks no
+            // thread.
+            drop((turn, place));
             let marked = match marked {
                 Ok(marked) => marked.map_err(|error| error.to_string()),
                 Err(stopped) => Err(format!("the marking stopped: {stopped}")),

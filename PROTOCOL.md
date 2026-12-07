@@ -3333,9 +3333,10 @@ Three seams shape a link:
   the start is handed on once the mark is made. Where another
   holds the lock still, as a command stopped does, the arrival
   is refused. An end makes the marks of four arrivals of one
-  room's at once, and refuses a fifth asked while those wait,
-  so a room that repeats itself while the lock is stuck takes
-  no more threads than four. A room
+  room's at once; one asked meanwhile waits its turn, taking
+  no thread, and one asked while 16 are in hand is refused, so
+  a room that repeats itself while the lock is stuck takes no
+  more threads than four. A room
   asks an arrival once, so one refused either way is judged
   anew only when it is carried again, as each refusal says.
   Nothing removes the time;

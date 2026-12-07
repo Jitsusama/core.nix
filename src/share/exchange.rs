@@ -2231,7 +2231,7 @@ const BEGAN_FOR_A_CARRY: &str = "began it for this carry\n";
 /// this machine's gifts where another holds them
 /// ([`Places::holds_gifts`]): each holds them for a few writes, so
 /// one still held after this is held by a command that was stopped.
-const GIFTS_WAIT: Duration = Duration::from_secs(5);
+pub const GIFTS_WAIT: Duration = Duration::from_secs(5);
 
 /// What one that waited [`gifts_wait`] for this machine's gifts says
 /// of who holds them still.
