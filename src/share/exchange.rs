@@ -9953,7 +9953,16 @@ impl Exchange {
     /// here are those. Said back at the next look, so a wait there for
     /// the quest to reach this machine reads the file held, and what
     /// this end changes next is a change to that copy, not one written
-    /// apart from it. A worker's word raises no version here.
+    /// apart from it. So too where the two were written apart and
+    /// hold the same bytes: this end's is entered at the version
+    /// joining the two, as the other end's is as it hears this one's,
+    /// so the two are one file. Left apart, what the end that settles
+    /// wrote next was never taken by the other, which leaves two
+    /// written apart to it, and what the other wrote next was put
+    /// beside on the end that settles and written over where it was
+    /// written by the bytes both had held. A worker's word raises no
+    /// version here, and one beside this machine joins none written
+    /// apart.
     fn held_newer(
         &mut self,
         (id, key): (&str, &str),
@@ -9962,10 +9971,16 @@ impl Exchange {
         theirs: &State,
     ) -> bool {
         let alike = ours.hash.is_some() && ours.hash == theirs.hash;
-        if self.worker || !alike || ours.version.against(&theirs.version) != Standing::Older {
+        let joins = match ours.version.against(&theirs.version) {
+            Standing::Older => true,
+            Standing::Apart => !self.sibling(),
+            Standing::Same | Standing::Newer => false,
+        };
+        if self.worker || !alike || !joins {
             return false;
         }
-        let entry = standing_at(ledger, key, theirs.version.clone());
+        // Of one behind theirs, the join is theirs.
+        let entry = standing_at(ledger, key, ours.version.joined(&theirs.version));
         ledger.enter(key.to_owned(), entry);
         self.unsay(id, key);
         true

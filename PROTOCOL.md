@@ -6049,7 +6049,11 @@ A file changed on one end is taken by the other. One changed on both is
 settled by the machine whose name sorts first, so the two never chase
 each other: the journey and the log keep both ends' entries, and any
 other file keeps the far end's beside it as `<file>.from-<machine>`,
-written and told once for each copy that comes. Where one copy only
+written and told once for each copy that comes. Two copies written
+apart that hold the same bytes are one file: between two nodes
+each holds it from then at the version that has seen both, said
+back, so what either changes next is a change to it. Where one
+copy only
 begins the other, both holding something, the shorter is behind the
 longer and not apart from it, as a room's copy of a day's journal is
 that home has added to since: the longer stands on both ends, nothing
