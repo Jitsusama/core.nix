@@ -29462,6 +29462,9 @@ esac
         };
         store.start_here("s-steward", presence("s-steward"), false);
         store.start_here("s-steward-2", presence("s-steward-2"), true);
+        // The node learns of it on a turn of its own, and an order is
+        // judged by the sessions it has listed.
+        listed_as(socket.clone(), "s-steward-2", |_| true).await;
         let read = || {
             asks_below(&socket, P7001);
             ask(socket.clone(), Request::Orchestrating)
@@ -29477,12 +29480,10 @@ esac
             }),
             "the new session holds what the old one claimed, though it never claimed it"
         );
+        let ordered = orders_harbour(&socket, P7001).await;
         assert!(
-            matches!(
-                orders_harbour(&socket, P7001).await,
-                Ok(Response::Steered { .. })
-            ),
-            "so the chain of its ordered carry is still found"
+            matches!(ordered, Ok(Response::Steered { .. })),
+            "so the chain of its ordered carry is still found: {ordered:?}"
         );
         assert!(
             claims(&socket, P7003, Some("QEST-20261007-WCJQSG"), &[])
