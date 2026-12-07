@@ -4815,7 +4815,7 @@ onLinux {
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file or its look at a hand asks, the reading of those lines takes a run with a line added, moved or missing or a count that is off, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file or its look at a hand asks, a lend that names a machine whole is its own where its name was only said, a line of those two files says whether it was proved and is neither a line of code held whole nor a comment saying it once in a way counted, the reading of those lines takes a run with a line added, moved or missing, a count that is off or such a line, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -5344,10 +5344,11 @@ onLinux {
           # Whether each of FILE's LINES that says WORD, in letters small
           # or capital, is read: a comment, a line `//` opens, saying it
           # once and holding exactly one of NOTED's ways; any other line
-          # being, whole, one of CODED's lines. And whether each way or
+          # being, whole, one of CODED's lines. WORD's letters count
+          # wherever they stand, within a longer word too. And each way or
           # line stands as many times as it is given. The first line
           # that is off is given where not, with how it was read, or
-          # else the first way or line whose count is.
+          # else the first way or line whose count is, and no more.
           oneWayScan =
             file: lines: word: noted: coded:
             let
@@ -5812,17 +5813,20 @@ onLinux {
           # nothing, or the file said unread, there too. A lend that
           # names the machine whole is its own only where the function
           # is told its name was proved: told it was only said, the
-          # request is refused and the look hands nothing. A lend by
-          # prefix, the one kind core writes, is its machine's whether
-          # its name was proved or only said. Each run is read from
-          # its function's first line, so the name asked of is the one
-          # the function is given, as given. Where its caller has that
-          # name from, and how it knows the name was proved, is not
-          # read by any line here; the look that is told neither takes
-          # the name as proved. As mycelium stood when these lines
-          # were read, the lender is told proved where a key the link
-          # came in by proved the name, or a make of the lending node's
-          # booked it and that node's dial pinned it.
+          # request is refused and the look hands nothing. That
+          # refusal falls on no lend by prefix, the one kind core
+          # writes, which these lines ask no proof of the name for;
+          # what else either function refuses is not read. Each run
+          # is read from its function's first line, so the name asked
+          # of is the one the function is given, as given. Where its
+          # caller has that name from, and how it knows the name was
+          # proved, is not read by any line here; the look that is
+          # told neither takes the name as proved. As mycelium stood
+          # at 09580ab9, where these lines were read, the lender is
+          # told proved where a key the link came in by proved the
+          # name, or a make of the lending node's booked it and that
+          # node's dial pinned it: that is said here alone, held by
+          # no line, and is to be read again at each lock.
           lends = [
             "fn allowed("
             "    lender: &Lender,"
@@ -5985,6 +5989,17 @@ onLinux {
                   "         that name: no key the link came in by proved it, and no make of this machine's \\" = 1;
                 }
             )
+            # Each function that takes the word is named in as many
+            # lines as counted, its own first and each call of it: so
+            # a call more, handing a word of its own where these hand
+            # `proved`, fails here though it says the word nowhere.
+            # Three calls hand it as true and say it nowhere, those
+            # of the functions whose asker is taken to be the machine
+            # its name says; whoever calls those is not read here.
+            && reading (countScan "mod.rs" lines "answering(" 5)
+            && reading (countScan "mod.rs" lines "lent(" 2)
+            && reading (countScan "mod.rs" lines "allowed(" 2)
+            && reading (countScan "looked.rs" looking "looks_at_named(" 2)
             && reading (countScan "mod.rs" lines "/*" 2)
             && runsIn "mod.rs" lines [
               "/// Whether `path` is `allowed`, or below it where `allowed` ends `/*`,"
@@ -6031,10 +6046,10 @@ onLinux {
           # one way, and each other line saying it is one read whole,
           # and refused, saying the first such line and how it was
           # read, where code says it bare, in capitals, as a comment
-          # does, or with more before, after or in a comment beside a
-          # line read whole, or a comment says it as code does, twice
-          # or in no way, and saying the way or line where one stands
-          # more times or fewer.
+          # does, with more before or after a line read whole, or in
+          # a comment after other code, or a comment says it as code
+          # does, twice or in no way, and saying the line that stands
+          # a time more or the way that stands in a line fewer.
           trio = [
             "one"
             "between"
@@ -7778,7 +7793,18 @@ onLinux {
         # `stood`, since one older would skip a frame it can't read: that
         # word is the link end's own and no condition on who is answered,
         # and a link end whose node is older than the word hands the
-        # asker that node's refusal of an ask it can't read. The answer
+        # asker that node's refusal of an ask it can't read. And it
+        # sends it only where something held the other machine to its
+        # name before it said one: the key its link came in by, or this
+        # node's own dial through a provider's program to a place that
+        # is that name, which tells that dial from the same program's
+        # to a place that isn't. So none is sent over a line of the SSH
+        # file, over a program's dial of a place that isn't the name
+        # said, over an `--ssh` word, or over a link the other machine
+        # dialled that no key proved. The asking node passes an answer
+        # on whole or not at all: one that says another machine's name,
+        # one with a word out of the shape a room says it in, and an
+        # answer to anything else are refused there. The answer
         # holds this machine's name and clock; the build its node runs,
         # by store path, commit and the commit's time; when the node
         # began; when the take pointed its link and whether a room beside
@@ -7792,24 +7818,10 @@ onLinux {
         # two such asks with its node at once and refuses one past them.
         # Read at mycelium e8658844, where it came in, and named with the
         # lock at 9069eb1c; read again at 3397dfbf, the lock after it,
-        # which these words are from, and at 09580ab9, the lock after
-        # that. There who is answered is as it was, and three things
-        # beside it moved. An asker sends the frame only where something
-        # held the other machine to its name before it said one: the key
-        # its link came in by, or this node's own dial through a
-        # provider's program to a place that is that name. So none is
-        # sent over a line of the SSH file, over a program's dial of a
-        # place that isn't the name said, over an `--ssh` word, or over
-        # a link the other machine dialled that no key proved. The
-        # asking node passes an answer on whole or not at all: one that
-        # says another machine's name, one with a word out of the shape
-        # a room says it in, and an answer to anything else are refused
-        # there. And a dial through a provider's program is told apart
-        # by whether the place it dialled is the name its far end said.
-        # What a lender is told of a name is worked out beside the code
-        # that answers this ask and read by none of it: it is told
-        # proved where a key the link came in by proved the name, or a
-        # make of this node's booked it and this node's dial pinned it.
+        # and at 09580ab9, the lock after that, which these words are
+        # from. Who is answered is as it was at each. Where an asker
+        # sends the frame past the hello's word, and what it passes on,
+        # came in between the last two.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -7828,9 +7840,11 @@ onLinux {
         # and that what this machine declares is a worker's. So a
         # machine nothing made lays no mark at any link's word. Of its
         # own the ask holds only whether the mark is laid or lifted: it
-        # starts, steers and ends no session and moves no build. A mark
-        # that stands already is left as it is, whoever laid it, and one
-        # laid so says in its file which machine asked. An asker sends
+        # starts, steers and ends no session and moves no build. Asked
+        # to lay it, the node leaves a mark that stands already as it
+        # is, whoever laid it, and a mark it lays says in its file which
+        # machine asked. Asked to lift it, the node takes down the mark
+        # that stands, whoever laid it. An asker sends
         # the frame only to a link end whose hello says `stays`. It came
         # in at mycelium 8c0b0344; read at 09580ab9, the lock it is
         # named with.

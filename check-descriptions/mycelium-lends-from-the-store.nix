@@ -31,14 +31,15 @@
   and the second handing the machine nothing or saying the file unread, where no one lend is
   the machine's, the first refusing it and the second handing nothing too where the one lend
   names the machine whole and the function is told its name was only said, the look that is
-  told neither taking the name as proved, and a lend by prefix, the one kind core writes,
-  being its machine's whether its name was proved or only said, each asking whether it was
+  told neither taking the name as proved, and that refusal falling on no lend by prefix,
+  the one kind core writes, for which neither asks proof of the name, each asking whether it was
   proved in one line, every line of theirs that says the word, in letters small or
   capital, being read, a line of code as one of the lines held here whole, each as many
   times as counted, and a comment as saying it once in one way of a comment's, each way in
   as many lines as counted, neither file opening a block comment, the two lines of the main
-  file that hold one's opening read whole, and the lender's files beside them, tests aside,
-  not saying it,
+  file that hold one's opening read whole, each function that takes it named in as many
+  lines as counted, so that none is called once more with a word of its own, and the
+  lender's files beside them, tests aside, not saying it,
   by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
