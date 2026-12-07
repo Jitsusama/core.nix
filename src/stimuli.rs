@@ -442,6 +442,25 @@ pub fn speaks_as_receptor(from: &str) -> bool {
         })
 }
 
+/// Whether `from` reads as the name `machine`'s node speaks as:
+/// `mycelium` before its `@` once case, digits and punctuation are set
+/// aside, as a receptor's name is read, and `machine` after it,
+/// whatever its case and whichever of `-` and `_` it is spelled with.
+#[must_use]
+pub fn speaks_as_node(from: &str, machine: &str) -> bool {
+    from.split_once('@').is_some_and(|(said, of)| {
+        let letters: String = said
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        letters == "mycelium"
+            && of
+                .replace('-', "_")
+                .eq_ignore_ascii_case(&machine.replace('-', "_"))
+    })
+}
+
 /// What each receptor last said, or was first seen at, so a count is said
 /// only as it climbs.
 #[derive(Debug, Default)]

@@ -4785,7 +4785,10 @@ impl<S: Store> End<S> {
     /// Keeps a message the other end sent, unless its body names another
     /// id or it speaks as a receptor, which only its own machine's node
     /// does, and says whether this kept it: a line held already, as one
-    /// that came first by another way, is no line this frame kept.
+    /// that came first by another way, is no line this frame kept. One
+    /// under this machine's node's own name is kept and wakes nobody:
+    /// only that node says such a line, so it is the node's to refuse
+    /// as it reads it, and no seat's to be woken for before then.
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
         self.has.insert(id.to_owned());
         // Noted before it is kept, so the node, which looks a minute
@@ -4803,7 +4806,11 @@ impl<S: Store> End<S> {
             // A message carried again, as after a link drops, woke its
             // sessions when it first came.
             let new = matches!(kept, Ok(true));
-            if new {
+            let as_this_node = body
+                .get("from")
+                .and_then(Value::as_str)
+                .is_some_and(|from| stimuli::speaks_as_node(from, &self.here));
+            if new && !as_this_node {
                 self.wake_parked(id, body).await;
             }
             self.kept(id, kept.map(drop));

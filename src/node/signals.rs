@@ -6,8 +6,10 @@
 //! `mycelium@<machine>`, is held the same way on this machine, but for
 //! a finding that answers nothing, which a link and a share write by
 //! paths of their own. A link asks the node nothing of a line under
-//! that name and carries it as any other. What reads the store's folder
-//! itself, as a session does, isn't the node's to vouch for.
+//! that name: it carries one as any other, and one carried in to the
+//! machine whose node it names is kept and wakes no parked seat. What
+//! reads the store's folder itself, as a session does, isn't the node's
+//! to vouch for.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -167,17 +169,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// receptor's name is read, and this machine after it, whatever its
     /// case.
     fn reads_as_itself(&self, from: &str) -> bool {
-        from.split_once('@').is_some_and(|(said, machine)| {
-            let letters: String = said
-                .chars()
-                .filter(char::is_ascii_alphabetic)
-                .map(|c| c.to_ascii_lowercase())
-                .collect();
-            letters == "mycelium"
-                && machine
-                    .replace('-', "_")
-                    .eq_ignore_ascii_case(&self.machine.replace('-', "_"))
-        })
+        crate::stimuli::speaks_as_node(from, &self.machine)
     }
 
     /// Whether `message` is one the node takes: any but one from a
