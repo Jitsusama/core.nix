@@ -2910,9 +2910,7 @@ struct Doubt {
 
 /// What a link keeps of the READMEs a worker sent that would have
 /// taken the mark that keeps a quest's documents home off, each
-/// refused and put beside this end's ([`Exchange::keeping_mark`]),
-/// and of those taken over one of this end's that said nothing
-/// certain of it.
+/// refused and put beside this end's ([`Exchange::keeping_mark`]).
 #[derive(Default)]
 struct MarkKept {
     /// The quests the log said it of, which it says once a quest.
@@ -2922,10 +2920,6 @@ struct MarkKept {
     /// ([`Exchange::put_beside`]), which takes it: the quest's
     /// sessions are told why that copy is beside.
     beside: Option<String>,
-    /// The quests whose README here said nothing certain of the mark
-    /// as a worker's was taken over it, which the log says once a
-    /// quest ([`Exchange::mends_unsure`]).
-    mended: BTreeSet<String>,
 }
 
 /// This end's part in the talk.
@@ -4915,11 +4909,17 @@ impl Exchange {
     /// worker says it again. Its harness log and a deletion are never asked
     /// for, and nor is a copy this end already put beside its own, nor
     /// the copy of this end's the worker last held ([`only_behind`]):
-    /// those are outranked instead ([`Self::outrank`]).
+    /// those are outranked instead ([`Self::outrank`]). None is asked
+    /// of a quest whose record here waits to move aside.
     fn written_by_worker(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let Ok(ledger) = self.places.ledgers().read(id) else {
             return Vec::new();
         };
+        // A record that waits to move aside for a lasting machine's
+        // copy takes no file of a worker's ([`Self::moves_none_aside`]).
+        if ledger.aside {
+            return Vec::new();
+        }
         let quest = self.quest(id, &ledger);
         let mut wants = Vec::new();
         let mut beside = BTreeMap::new();
@@ -9032,7 +9032,8 @@ impl Exchange {
         Ok(wants)
     }
 
-    /// Starts sharing `id` as the other end does, if this end doesn't yet,
+    /// Starts sharing `id` as the other end does, if this end doesn't yet
+    /// and the other end is no worker, whose word begins no share here,
     /// and says whether it shares it. This end's own record of it stays
     /// where it is, neither read nor said, until the other end's copy
     /// first comes, and only then moves aside ([`Self::aside_first`]), so
@@ -9056,6 +9057,13 @@ impl Exchange {
         }
         if ledgers.shares(id) {
             return self.takes_shared(id);
+        }
+        // No worker's word begins a share here, or sets a record to
+        // wait: what a worker says it holds of a quest given it is
+        // answered before this ([`Self::heard_of_gate`]), and asks
+        // nothing of a quest this machine doesn't share.
+        if self.worker {
+            return Ok(false);
         }
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)
@@ -9106,14 +9114,8 @@ impl Exchange {
         }
         held.ledger.above = above;
         // A worker beside this one sends nothing of the record, so this
-        // machine's own never waits to move aside for its copy. Nor
-        // does it for a worker's this machine made: what a worker
-        // writes is weighed against this machine's, file by file, its
-        // README for the mark that keeps a quest's documents home
-        // ([`Self::keeping_mark`]), which a record moved aside first
-        // would never be.
-        let lasting = !self.sibling() && !self.worker;
-        held.ledger.aside = lasting && self.places.record(id).exists();
+        // machine's own never waits to move aside for its copy.
+        held.ledger.aside = !self.sibling() && self.places.record(id).exists();
         held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
         held.keep()?;
         Ok(true)
@@ -9152,6 +9154,18 @@ impl Exchange {
             }
             kept.insert(file.clone(), state.clone());
         }
+    }
+
+    /// Whether what came of a record's file, `body`, moves no record
+    /// that waits aside: a deletion, which writes nothing, and any
+    /// file of a worker's, this machine's or one beside it. The wait
+    /// is the quest's, kept in its ledger for every link, and it is
+    /// for a lasting machine's copy: a record moved for a worker's
+    /// file would leave that worker's README with nothing to be
+    /// weighed against ([`Self::keeping_mark`]), so the file is let
+    /// be until the copy waited for has come.
+    fn moves_none_aside(&self, body: Option<&[u8]>) -> bool {
+        body.is_none() || self.worker || self.sibling()
     }
 
     /// Moves this end's own record of `id` aside, if it still waits for
@@ -10886,8 +10900,8 @@ impl Exchange {
     /// isn't there says none, and one that holds
     /// nothing or is cut short before any mark says nothing certain,
     /// so the worker's whole one mends it as ever, though an answer
-    /// keeps such a quest home, and the log says that mend once a
-    /// link a quest ([`Self::mends_unsure`]). What would
+    /// keeps such a quest home, and the log says each such mend
+    /// ([`Self::mends_unsure`]). What would
     /// land keeps the mark only in a front matter that closes, or a
     /// README cut short would take it off in two steps, and one left
     /// open would lose it to whoever closes it.
@@ -10950,20 +10964,21 @@ impl Exchange {
         Ok(Whole::As(Settled::Beside))
     }
 
-    /// Says, once a link a quest, that a worker's README of quest
-    /// `id` is taken over this machine's, which said nothing certain
-    /// of the mark that keeps the quest's documents home: an answer
-    /// kept them home while it stood so, and what is taken, which
-    /// says the mark or not as `says` has it, decides it from here.
-    /// Nothing is said of a README that stands or goes beside, as
-    /// `whole` has it, since this machine's is then as it was.
-    fn mends_unsure(&mut self, id: &str, whole: &Whole, says: bool) {
-        let taken = matches!(whole, Whole::As(Settled::Take) | Whole::Merged(..));
-        if taken && self.untaken.mark.mended.insert(id.to_owned()) {
+    /// Says that a worker's README of quest `id` is taken over this
+    /// machine's, which said nothing certain of the mark that keeps
+    /// the quest's documents home: an answer kept them home while it
+    /// stood so, and what is taken, which says the mark or not as
+    /// `says` has it, decides it from here. It is said of each, as
+    /// each take is: said once a link a quest, the line would be a
+    /// worker's to spend on a mend that takes nothing off. Nothing
+    /// is said of a README that stands or goes beside, as `whole`
+    /// has it, since this machine's is then as it was.
+    fn mends_unsure(&self, id: &str, whole: &Whole, says: bool) {
+        if matches!(whole, Whole::As(Settled::Take) | Whole::Merged(..)) {
             said!(
                 "{}, a worker, sent a README of {} that is taken over this machine's, which \
-                 said nothing certain of the mark that keeps its documents home, cut short \
-                 or empty as it was: the one taken {}",
+                 said nothing certain of the mark that keeps its documents home, being cut \
+                 short, empty or no text: the one taken {}",
                 self.other,
                 crate::declared::controls_escaped(id),
                 if says { "says it" } else { "says none" },
@@ -11043,9 +11058,10 @@ impl Exchange {
         // The other end's copy has come, so this end's own record moves
         // aside before anything of it is written in its place. A deletion
         // writes nothing, and a waiting record holds nothing of the
-        // quest's to delete, so it waits on.
+        // quest's to delete, so it waits on, as it does for a worker's
+        // file ([`Self::moves_none_aside`]).
         if shared.place == Place::Record {
-            if body.is_none() && held.ledger.aside {
+            if held.ledger.aside && self.moves_none_aside(body) {
                 return Ok(Vec::new());
             }
             // One whose own record can't move aside is refused, as a quest
