@@ -6073,6 +6073,34 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Why `asked` is answered at this end and never framed, where it
+    /// is a take that says the bare word, and nothing otherwise. This
+    /// build's node refuses the bare word and hands a link none. A
+    /// node from before a take named its rooms hands it on as it
+    /// always did, and an end from before reads it as every room, so
+    /// the end that would write it answers it instead, and its log
+    /// says so. The words are this end's own, and name nothing the
+    /// asker chose.
+    fn frames_no_bare_word(&self, asked: &Asked) -> Option<String> {
+        let (Asked::Take(take) | Asked::Passed(take)) = asked else {
+            return None;
+        };
+        if take.onward != crate::take::Onward::Bare {
+            return None;
+        }
+        said!(
+            "take: this link's end was handed a take for {} that says the bare word, as a \
+             node from before a take named its rooms hands one on; it is answered here and \
+             nothing crosses",
+            self.other
+        );
+        Some(format!(
+            "{}; so {} is asked nothing",
+            crate::take::word::UNNAMED,
+            self.other
+        ))
+    }
+
     /// Asks the other machine to start what this machine's node placed
     /// there, or answers why it can't be asked ([`cannot_carry`]).
     async fn ask(
@@ -6083,6 +6111,11 @@ impl<S: Store> End<S> {
         if let Some(cannot) = cannot_carry(&ask.asked, &self.said) {
             let why = format!("{}'s mycelium is too old to {cannot}", self.other);
             self.too_old(&ask.asked, why, ask.answer);
+            return Ok(());
+        }
+        if let Some(why) = self.frames_no_bare_word(&ask.asked) {
+            // The asker may have given up; then nobody hears it.
+            let _ = ask.answer.send(Err(why));
             return Ok(());
         }
         if matches!(ask.asked, Asked::Hypha { .. })
