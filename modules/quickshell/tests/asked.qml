@@ -34,10 +34,12 @@ QtObject {
             [true, false, true]);
         // The file's own name is no folder: one in the deepest folder
         // the chooser reads is held there, one a folder deeper nowhere.
+        // A path a slash ends names no file, and is held by its folder.
         same("the folder holding a file asked is said the same, where the chooser could stand",
             ["/srv/notes//a.md", "/a.md", "/", "", "a.md", `${deepest}a.md`, `${deepest}a/a.md`,
-                `${longest}/a.md`].map(Asked.holding),
-            ["/srv/notes", "/", "/", "", "", Asked.tidy(deepest), "", ""]);
+                `${longest}/a.md`, "/srv/notes/", "/srv//notes//"].map(Asked.holding),
+            ["/srv/notes", "/", "/", "", "", Asked.tidy(deepest), "", "", "/srv/notes",
+                "/srv/notes"]);
         same("what's asked is named by its last part, its end's slashes left off",
             ["file:///home/skiff/godwit.txt", "/home/skiff/notes/", "godwit.txt", "/srv//"]
                 .map(Asked.named),
@@ -55,16 +57,18 @@ QtObject {
             Asked.named("/srv/100%"), "100%");
         same("what names nothing is said whole", ["", "///", "?x", "file://"].map(Asked.named),
             ["", "///", "?x", "file://"]);
-        // Said first, so a pattern put back, which would outlast the
-        // minute this check is given, leaves the case's name as its last
-        // line. That minute is the bar: a shorter one counted here could
-        // fail only on a busy builder.
-        console.log("next: a run of two million slashes is read at once");
+        // Each said first, so a pattern put back, which would outlast
+        // the minute this check is given, leaves the case's name as its
+        // last line. That minute is the bar: a shorter one counted here
+        // could fail only on a busy builder.
         const slashes = "/".repeat(2000000);
+        console.log("next: a run of two million slashes is said tidy at once");
         same("a long run of slashes inside a path and ending it is one slash, or none",
             Asked.tidy(`/srv${slashes}notes${slashes}`), "/srv/notes");
+        console.log("next: a run of two million slashes is refused at once");
         same("a path past the kernel's longest is no folder's, nor holds a file, however it's made",
             [Asked.stands(`/srv${slashes}`), Asked.holding(`/srv${slashes}a.md`)], [false, ""]);
+        console.log("next: what's past a run of two million slashes is named at once");
         same("what's asked is named past a long run inside it, ending it and before its mark",
             [`https://example.org${slashes}godwit.txt${slashes}?${slashes}`, `/srv${slashes}`,
                 `${slashes}srv`].map(Asked.named),

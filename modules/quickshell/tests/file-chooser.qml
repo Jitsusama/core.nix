@@ -614,17 +614,20 @@ ShellRoot {
     // takes, or more folders deep than the chooser reads, is none it
     // stands in: the ask starts in the folder of the file it saves over,
     // else at home. The long one here is one folder deep and the deep
-    // one short, so each bar is held apart from the other.
+    // one short, so each bar is held apart from the other; and a folder
+    // it stands in is taken before the saved file's.
     function saidAsOnTheWay() {
         const far = `/${"a".repeat(4096)}`;
         const deep = `/${"a/".repeat(129)}`;
         const starts = [{ folder: "/srv//notes///" }, { folder: "///" },
             { folder: far, current: "/srv/notes//a.md" }, { folder: far, current: `${far}/a.md` },
-            { folder: deep }, { folder: deep, current: `${deep}a.md` }, { folder: "notes" }]
+            { folder: deep }, { folder: deep, current: `${deep}a.md` }, { folder: "notes" },
+            { folder: "/srv//notes/", current: "/tmp/a.md" }]
             .map(one => theChooser.startOf(one)).join(" ");
         expect("an ask starts in the folder asked for as it's said on the way, or the saved"
             + " file's, or home",
-            starts === `/srv/notes / /srv/notes ${home} ${home} ${home} ${home}`, starts);
+            starts === `/srv/notes / /srv/notes ${home} ${home} ${home} ${home} /srv/notes`,
+            starts);
         const start = theChooser.startOf({ folder: "/srv//notes/" });
         const way = theChooser.onTheWay(start);
         expect("the folder it starts in is the last on the way to it",

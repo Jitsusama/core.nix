@@ -47,13 +47,15 @@ function tidy(path) {
 }
 
 // The folder holding the file a program's path names, said tidy, where
-// the chooser could stand in it; nothing where it couldn't. The file's
-// own name is no folder, so it isn't counted in how deep its folder is.
+// the chooser could stand in it; nothing where it couldn't. It's what
+// comes before the path's last slash, as it was before this file, so a
+// path a slash ends is held by the folder it names. The file's own name
+// is no folder, so it isn't counted in how deep its folder is.
 function holding(path) {
     if (!fits(path)) {
         return "";
     }
-    const above = parts(path).slice(0, -1);
+    const above = parts(path.slice(0, path.lastIndexOf("/")));
     return above.length <= DEEPEST ? `/${above.join("/")}` : "";
 }
 
