@@ -180,7 +180,7 @@ fn watching(
     // What a round found settles beside the rounds after it, so a merge
     // waits behind the round's tests alone. The net ends only once the
     // settler has finished what it was handed.
-    let settler = watch::Settler::new(&world, &state);
+    let settler = watch::Settler::new(&world, &state).trailing(!once);
     let done = AtomicBool::new(false);
     let ended = std::thread::scope(|scope| {
         settler.start(scope);
@@ -542,8 +542,9 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                 on_main,
             };
             match ready::overlap::weighs_here(&here) {
-                Ok(named) => {
-                    let said = ready::overlap::said(&stands, &checked, &shared, named.len());
+                Ok((named, added)) => {
+                    let built = (named.len(), added);
+                    let said = ready::overlap::said(&stands, &checked, &shared, built);
                     return Ok(may_merge_with(commit, main, &passes, &files, &named, &said));
                 }
                 Err(why) if why.ends_the_ask() => return Ok(ExitCode::FAILURE),

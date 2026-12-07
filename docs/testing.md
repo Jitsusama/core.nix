@@ -271,12 +271,16 @@ pass of its own, where a gate goes in the tree asked from or a run
 wasn't heard or named a VM test for a head
 behind main that the merge builds otherwise than the head does or
 that nix didn't answer for, where
-main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
-file among those that left it stale, where the
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
 change took a path away, which a file main moved may name, or where the
-run named a check nix can't be handed. A check main added since, or one
-renamed or first made to read the change's files in a nix file outside
-the crates the change shares with main, isn't built, and the net runs it
+run named a check nix can't be handed. Where a nix file is among those
+main moved that left the pass stale, `ready` asks nix for the names of
+the checks at the commit that passed and at what the head lands as, and
+builds each the merge has that the pass lacked too, wherever main made
+it, VM tests apart. A check main first made to read the change's files
+under the name it had isn't built, nor, where main moved no such nix
+file, one it added or renamed outside the crates the change shares with
+main, and the net runs it
 after the merge, as it does for a head whose files main left alone. A
 head that holds main is asked
 for a pass there of each VM test `needs` named, as any head is, and what
@@ -598,7 +602,12 @@ A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A search with no room asks there, not in the round, whether main's
+again. A test whose newest pass took twenty minutes or more runs behind its
+round the same way: the round ends on its other tests and says which go on
+behind it, and what such a test comes to is settled as the round's own are, a
+failure by a search and a flake by a list handed on in its place. Up to three
+such tests run at once, over the count a round runs at.
+A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
 it mid-round loses every run in flight; once its new build is installed, it
 starts no more runs and ends when those under way have, and the new build

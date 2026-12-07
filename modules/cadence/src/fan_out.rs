@@ -44,8 +44,8 @@
 //! each is due again at the next: the mesh's folder mostly takes all
 //! or none. Where it takes some, each line unsent is kept and tried
 //! again at every read until it goes, since the read kept it as said
-//! and no later one would find it due; half an hour unsent it is
-//! given up, as its words say what cost a session then.
+//! and no later one would find it due; unsent at three more reads it
+//! is given up, as its words say what cost a session then.
 //!
 //! A line's words hold what records say, and some are written on
 //! rooms by whoever keeps them: each line is cleaned of control
@@ -61,7 +61,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use terminal_kit::Failure;
 
@@ -229,7 +229,7 @@ pub struct State {
     /// The lines of earlier reads that went unsent where another went,
     /// oldest first: each is tried again at every read until it goes,
     /// or until what it says is too old to send ([`OWED_FOR`]).
-    #[serde(default)]
+    #[serde(default, deserialize_with = "owed_lines")]
     unsent: Vec<Owed>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
@@ -551,9 +551,12 @@ fn sends(mesh: &Mesh, before: State, mut moved: State, due: &[Line], now: i64) -
     let (fresh, stale): (Vec<Owed>, Vec<Owed>) = std::mem::take(&mut moved.unsent)
         .into_iter()
         .partition(|owed| owed.fresh(now));
-    for gone in &stale {
-        let to = &gone.line.to;
-        eprintln!("cadence fan-out: a line to {to}, owed since too long ago, is given up");
+    for Owed { since, line } in &stale {
+        let (to, text) = (&line.to, &line.text);
+        eprintln!(
+            "cadence fan-out: a line to {to}, first due at {since} and unsent at {now}, is \
+             given up: {text}"
+        );
     }
     let owed: Vec<Owed> = fresh
         .into_iter()
@@ -576,18 +579,38 @@ fn goes(mesh: &Mesh, line: &Line) -> bool {
     false
 }
 
-/// How long a line unsent is tried again, in seconds: three reads. Its
-/// words say what cost a session at the read it was due, and a line
-/// sent hours on would say so of what had since ended.
-const OWED_FOR: i64 = 1800;
+/// How long a line unsent is tried again, in seconds: at the three
+/// reads after the one it was due at, ten minutes apart, and not at
+/// the fourth, with half a read's room for a timer that fires late.
+/// Its words say what cost a session at the read it was due, and a
+/// line sent hours on would say so of what had since ended.
+const OWED_FOR: i64 = 2100;
 
 impl Owed {
     /// Whether it is still to be tried at `now`: first due under
     /// [`OWED_FOR`] ago, and at no time yet to come, as a clock set
-    /// back leaves one, whose age nothing tells.
+    /// back leaves one, whose age nothing tells. A kept time so far
+    /// off that its age is past counting is no fresher.
     fn fresh(&self, now: i64) -> bool {
-        (0..OWED_FOR).contains(&(now - self.since))
+        now.checked_sub(self.since)
+            .is_some_and(|owed_for| (0..OWED_FOR).contains(&owed_for))
     }
+}
+
+/// The lines kept as owed, each that reads as one. A line kept in an
+/// earlier form, or one torn, is left out and said on stderr, and so
+/// is a list that reads as none: the whole state set aside for it
+/// would say every standing spell again, for a line too old to send.
+fn owed_lines<'de, D: Deserializer<'de>>(kept: D) -> Result<Vec<Owed>, D::Error> {
+    let Value::Array(lines) = Value::deserialize(kept)? else {
+        return Ok(Vec::new());
+    };
+    let as_owed = |line: Value| {
+        let read = serde_json::from_value::<Owed>(line);
+        read.inspect_err(|why| eprintln!("cadence fan-out: a line kept as owed is left out: {why}"))
+            .ok()
+    };
+    Ok(lines.into_iter().filter_map(as_owed).collect())
 }
 
 /// How many lines unsent are kept to be tried again: a disk that takes
@@ -732,8 +755,22 @@ fn further(
     (due, read_as)
 }
 
+/// The most of the node's last words the keeper is asked with.
+const FAULT_AT_MOST: usize = 300;
+
+/// What the keeper is asked once the node's read has failed
+/// [`FAILED_RUNNING`] runs running. The node's last words are
+/// another's: cleaned as every line's are, and cut to [`FAULT_AT_MOST`].
+fn failing(why: &str) -> String {
+    let last: String = clean(why).chars().take(FAULT_AT_MOST).collect();
+    format!(
+        "The fan-out signal's read of the node has failed {FAILED_RUNNING} runs running, so \
+         it says nothing of any room until it reads again. The last: {last}"
+    )
+}
+
 /// A read of the node that failed: said on stderr, counted, and the
-/// keeper asked once it has failed [`FAILED_RUNNING`] runs running.
+/// keeper asked ([`failing`]) once it has failed that many running.
 fn unread(
     asked: &Asked,
     state: &mut State,
@@ -746,14 +783,10 @@ fn unread(
         return Err(failed(why));
     }
     state.failed += 1;
-    if state.failed == FAILED_RUNNING {
-        let text = format!(
-            "The fan-out signal's read of the node has failed {FAILED_RUNNING} runs running, so \
-             it says nothing of any room until it reads again. The last: {why}"
-        );
-        if let Err(unsent) = mesh.send(&message(KEEPER, "question", text)) {
-            eprintln!("cadence fan-out: its keeper wasn't asked: {unsent}");
-        }
+    if state.failed == FAILED_RUNNING
+        && let Err(unsent) = mesh.send(&message(KEEPER, "question", failing(why)))
+    {
+        eprintln!("cadence fan-out: its keeper wasn't asked: {unsent}");
     }
     keep(kept_at, state)?;
     Err(failed(why))
