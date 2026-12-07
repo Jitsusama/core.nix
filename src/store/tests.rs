@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod beat;
 mod laid;
 mod reached;
 mod stopped;
@@ -38,8 +39,10 @@ async fn waiting_changes_are_told_once_each() {
             Change::Carries("wren".to_owned()),
         ])
     );
-    telling.send(Change::Presence).expect("the change is told");
-    assert_eq!(changes.gathered().await, Some(vec![Change::Presence]));
+    // A message, which waits on no beat as presence told again would.
+    let next = Change::Message("m2".to_owned());
+    telling.send(next.clone()).expect("the change is told");
+    assert_eq!(changes.gathered().await, Some(vec![next]));
     drop(telling);
     assert_eq!(changes.gathered().await, None);
 }
