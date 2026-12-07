@@ -20,7 +20,9 @@
 //!   the bookings of shared machines, the heads handed to a reader, and
 //!   the changes that share files (copies.rs);
 //! - the merge requests of the lead's changes, from a table a reader
-//!   on this machine lays (merges.rs).
+//!   on this machine lays (merges.rs);
+//! - the runs asked of a run road, from the table its placer keeps on
+//!   this machine (runs.rs).
 //!
 //! A line goes to the session that leads the one slowed, and to the
 //! lead of them all only where one thing costs three or more: that
@@ -61,6 +63,7 @@ mod copies;
 mod led;
 mod merges;
 mod rooms;
+mod runs;
 mod seats;
 #[cfg(test)]
 mod tests;
@@ -105,7 +108,7 @@ pub struct Who {
     /// The session that keeps the rooms and the queue of seats.
     pub rooms_owner: String,
     /// Who keeps each record, by the record's name: `bookings`,
-    /// `heads` or `shares`, copied from a room, or `merges`.
+    /// `heads` or `shares`, copied from a room, `merges` or `runs`.
     pub keepers: BTreeMap<String, String>,
     /// The machines that are no room, which the signal passes over.
     pub no_room: Vec<String>,
@@ -172,6 +175,11 @@ pub struct State {
     /// When the queue's own slowness was said, while its spell lasts.
     #[serde(default)]
     queue_stood: Option<Value>,
+    #[serde(default)]
+    runs: BTreeMap<String, Value>,
+    /// When three or more runs waiting at once were said, while they do.
+    #[serde(default)]
+    runs_waited: Option<Value>,
 }
 
 /// What `cadence fan-out` was asked.
@@ -182,6 +190,7 @@ struct Asked {
     seats: Option<PathBuf>,
     copies: Option<PathBuf>,
     merges: Option<PathBuf>,
+    runs: Option<PathBuf>,
     show: bool,
 }
 
@@ -204,6 +213,7 @@ fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, String> {
             "--seats" => asked.seats = Some(PathBuf::from(value)),
             "--copies" => asked.copies = Some(PathBuf::from(value)),
             "--merges" => asked.merges = Some(PathBuf::from(value)),
+            "--runs" => asked.runs = Some(PathBuf::from(value)),
             "--keeper" => {
                 let Some((record, address)) = value.split_once('=') else {
                     return Err(format!("--keeper takes RECORD=ADDRESS, not {value}"));
@@ -410,6 +420,15 @@ fn further(
             }
             Err(why) => read_as.push(format!("the merge requests went unread: {why}")),
         }
+    }
+    let asked_runs = asked.runs.as_deref().map(runs::record);
+    match asked_runs {
+        None | Some(Ok(None)) => read_as.push("no table of runs asked for".to_owned()),
+        Some(Ok(Some(rows))) => {
+            read_as.push(format!("{} runs asked for read", rows.len()));
+            due.extend(runs::lines(look, &rows, state));
+        }
+        Some(Err(why)) => read_as.push(format!("the runs asked for went unread: {why}")),
     }
     (due, read_as)
 }

@@ -109,6 +109,19 @@ pub fn table(text: &str, first: &str) -> Result<Vec<Row>, String> {
         .collect())
 }
 
+/// The text of the file at `path`, or nothing where none is there.
+///
+/// # Errors
+///
+/// When a file is there and can't be read.
+pub fn there(path: &Path) -> Result<Option<String>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
 /// The rows of `name` as last copied into `folder`, or nothing where
 /// no copy is there yet.
 ///
@@ -122,12 +135,7 @@ pub fn copied(
     first: &str,
     now: i64,
 ) -> Result<Option<Vec<Row>>, String> {
-    let read = |path: &Path| match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(err) if err.kind() == ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err.to_string()),
-    };
-    let Some(stamp) = read(&folder.join(format!("{name}.read")))? else {
+    let Some(stamp) = there(&folder.join(format!("{name}.read")))? else {
         return Ok(None);
     };
     let read_at = stamp
@@ -141,7 +149,7 @@ pub fn copied(
             (now - read_at) / 60
         ));
     }
-    let Some(text) = read(&folder.join(name))? else {
+    let Some(text) = there(&folder.join(name))? else {
         return Ok(None);
     };
     table(&text, first).map(Some)

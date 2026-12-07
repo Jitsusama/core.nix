@@ -198,9 +198,10 @@ fn fan_out() -> Help {
     .option("--seats PATH", "the record of the seats asked for")
     .option("--copies PATH", "where the rooms' records are copied")
     .option("--merges PATH", "the table of its merge requests")
+    .option("--runs PATH", "the table of the runs asked for")
     .option(
         "--keeper RECORD=ADDRESS",
-        "who keeps bookings, heads, shares or merges",
+        "who keeps bookings, heads, shares, merges or runs",
     )
     .option("--show", "say what is due; send and keep nothing")
     .exit(
@@ -351,6 +352,8 @@ mod tests {
             "/kept/room-files",
             "--merges",
             "/kept/merge-asks.tsv",
+            "--runs",
+            "/kept/ask-runs.state.tsv",
             "--keeper",
             "bookings=B",
         ],

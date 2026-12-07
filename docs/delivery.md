@@ -67,7 +67,10 @@ orchestration, and the records `fanOut.copies` holds of shared machines
 booked, heads waiting on a reader and changes that share files. Given
 `fanOut.merges`, a table of their merge requests, it also says a request
 that stands in the queue forty minutes with nothing left to approve, and
-one refused and left thirty minutes with no new head. It reads records
+one refused and left thirty minutes with no new head. Given
+`fanOut.runs`, the table a run road's placer keeps of the runs asked of
+it, it says an ask still waiting for a room ten minutes on, and one
+refused, with the road's own words. It reads records
 and asks no session anything. Each thing is said once for its
 spell, to the session leading the one slowed, and to the lead only where
 it costs three or more; it says nothing while nothing slows them.
