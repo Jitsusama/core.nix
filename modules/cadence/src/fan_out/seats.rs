@@ -7,6 +7,11 @@
 //! anything of its asker. The rooms' owner hears the lot in one fielded
 //! line, and the lead of them all while three or more wait.
 //!
+//! The queue seats for whoever asks, so an asker is told, and its ask
+//! counted for the lead, only where it is the lead or a session under
+//! it. An ask by anyone else, or by a session that runs no more, is
+//! the rooms' owner's alone, whose line counts every one.
+//!
 //! On 7 December, the first night it ran, forty-five asks stood ten
 //! minutes on and no room was short: the node lets one cell start so
 //! many sessions an hour and the queue had reached that. So where the
@@ -112,6 +117,11 @@ impl Ask {
         }
     }
 
+    /// Whether it was asked by the lead or a session under it.
+    fn under(&self, look: &Look) -> bool {
+        self.by.as_deref().is_some_and(|by| look.under(by))
+    }
+
     /// The ask as a line names it: its id, state, room and minutes.
     fn named(&self, now: i64) -> String {
         let room = self
@@ -168,12 +178,11 @@ pub fn lines(look: &Look, asks: &[Ask], state: &mut State) -> Vec<Line> {
     let (seated, cure) = cure(look, asks);
     let mut due = behind(look, asks, state);
     let mut by_asker: BTreeMap<&str, Vec<&Ask>> = BTreeMap::new();
-    for ask in &fresh {
-        let asker = ask.by.as_deref().filter(|by| look.runs(by));
-        by_asker
-            .entry(asker.unwrap_or(&look.who.lead))
-            .or_default()
-            .push(ask);
+    for ask in fresh.iter().copied().filter(|ask| ask.under(look)) {
+        let Some(by) = ask.by.as_deref() else {
+            continue;
+        };
+        by_asker.entry(by).or_default().push(ask);
     }
     for (asker, theirs) in &by_asker {
         let each: Vec<String> = theirs.iter().map(|ask| ask.named(look.now)).collect();
@@ -190,14 +199,19 @@ pub fn lines(look: &Look, asks: &[Ask], state: &mut State) -> Vec<Line> {
     if !fresh.is_empty() {
         due.push(owner_line(look, &waiting, &fresh, seated));
     }
-    let many = waiting.len() >= COSTS_THE_LEAD_AT;
+    let under: Vec<&Ask> = waiting
+        .iter()
+        .copied()
+        .filter(|ask| ask.under(look))
+        .collect();
+    let many = under.len() >= COSTS_THE_LEAD_AT;
     if many && !state.many_asks {
-        let each: Vec<String> = waiting
+        let each: Vec<String> = under
             .iter()
             .take(NAMED_AT_MOST)
             .map(|ask| ask.named(look.now))
             .collect();
-        let more = if waiting.len() > NAMED_AT_MOST {
+        let more = if under.len() > NAMED_AT_MOST {
             " and more"
         } else {
             ""
@@ -207,7 +221,7 @@ pub fn lines(look: &Look, asks: &[Ask], state: &mut State) -> Vec<Line> {
             format!(
                 "Cadence signal: {} seats asked for under you aren't seated ten minutes on: \
                  {}{more}. Cheapest cure: {cure}. Said once while three or more wait.",
-                waiting.len(),
+                under.len(),
                 each.join("; ")
             ),
         ));

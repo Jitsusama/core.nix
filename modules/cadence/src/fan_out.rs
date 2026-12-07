@@ -18,7 +18,11 @@
 //!   unanswered, from the node (waits.rs);
 //! - three records kept on rooms and copied here by the rooms' owner:
 //!   the bookings of shared machines, the heads handed to a reader, and
-//!   the changes that share files (copies.rs).
+//!   the changes that share files (copies.rs);
+//! - the merge requests of the lead's changes, from a table a reader
+//!   on this machine lays (merges.rs);
+//! - the runs asked of a run road, from the table its placer keeps on
+//!   this machine (runs.rs).
 //!
 //! A line goes to the session that leads the one slowed, and to the
 //! lead of them all only where one thing costs three or more: that
@@ -27,12 +31,23 @@
 //! `fan-out-signal.json` in cadence's folder. Nothing is said while
 //! nothing slows them. A read of the node failing three runs running is
 //! said to cadence's keeper, once, so its silence isn't read as all
-//! being well.
+//! being well. A read that names no session at all is such a failure:
+//! taken as good, it would let go of every spell said.
+//!
+//! A line is told only to the lead or a session under it, to the
+//! rooms' owner, or to a record's keeper as the settings name one: the
+//! copied records are written on rooms by whoever keeps them, and a
+//! name in one is no reason to tell it. The merge requests' table
+//! names no session, so each goes by the hub the heads' record names
+//! for its change. Where every line of a read
+//! goes unsent, what was said stays as it was before that read, so
+//! each is due again at the next: the mesh's folder takes all or none.
 //!
 //! `cadence fan-out --show` says what it would send now, sends nothing
 //! and keeps nothing.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -46,7 +61,9 @@ use crate::{KEEPER, command, failed, folders, message, now_ms, wrongly};
 
 mod copies;
 mod led;
+mod merges;
 mod rooms;
+mod runs;
 mod seats;
 #[cfg(test)]
 mod tests;
@@ -90,8 +107,8 @@ pub struct Who {
     pub lead: String,
     /// The session that keeps the rooms and the queue of seats.
     pub rooms_owner: String,
-    /// Who keeps each record copied from a room, by the record's name:
-    /// `bookings`, `heads` or `shares`.
+    /// Who keeps each record, by the record's name: `bookings`,
+    /// `heads` or `shares`, copied from a room, `merges` or `runs`.
     pub keepers: BTreeMap<String, String>,
     /// The machines that are no room, which the signal passes over.
     pub no_room: Vec<String>,
@@ -117,16 +134,17 @@ pub struct Look<'a> {
 }
 
 impl Look<'_> {
-    /// Whether `address` runs a session now, so a line to it is read.
-    fn runs(&self, address: &str) -> bool {
-        self.cells.iter().any(|cell| cell.name == address)
+    /// Whether `address` is the lead or a session under it: the only
+    /// sessions a name in a record has told.
+    fn under(&self, address: &str) -> bool {
+        address == self.who.lead || self.leads.contains_key(address)
     }
 }
 
 /// What was said and not yet let go, so each spell is said once. Its
 /// stamps are kept as they were written, the first cut's being
 /// fractions of a second.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct State {
     #[serde(default)]
     failed: u32,
@@ -152,6 +170,16 @@ pub struct State {
     readers: BTreeMap<String, Value>,
     #[serde(default)]
     shares: BTreeMap<String, Value>,
+    #[serde(default)]
+    merges: BTreeMap<String, Value>,
+    /// When the queue's own slowness was said, while its spell lasts.
+    #[serde(default)]
+    queue_stood: Option<Value>,
+    #[serde(default)]
+    runs: BTreeMap<String, Value>,
+    /// When three or more runs waiting at once were said, while they do.
+    #[serde(default)]
+    runs_waited: Option<Value>,
 }
 
 /// What `cadence fan-out` was asked.
@@ -161,6 +189,8 @@ struct Asked {
     realm: Option<String>,
     seats: Option<PathBuf>,
     copies: Option<PathBuf>,
+    merges: Option<PathBuf>,
+    runs: Option<PathBuf>,
     show: bool,
 }
 
@@ -182,6 +212,8 @@ fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, String> {
             "--realm" => asked.realm = Some(value),
             "--seats" => asked.seats = Some(PathBuf::from(value)),
             "--copies" => asked.copies = Some(PathBuf::from(value)),
+            "--merges" => asked.merges = Some(PathBuf::from(value)),
+            "--runs" => asked.runs = Some(PathBuf::from(value)),
             "--keeper" => {
                 let Some((record, address)) = value.split_once('=') else {
                     return Err(format!("--keeper takes RECORD=ADDRESS, not {value}"));
@@ -237,7 +269,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let asked = asking(args).map_err(|why| wrongly("fan-out", why))?;
     let (_, state_home, folder) = folders().map_err(failed)?;
     let kept_at = folder.join(KEPT);
-    let mut state: State = read_kept(&kept_at).map_err(failed)?;
+    let mut state = kept(&kept_at);
     let now = now_ms() / 1000;
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
@@ -259,7 +291,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         Ok((machines, cells)) => (machines, led::sessions(&cells)),
         Err(why) => return unread(&asked, &mut state, &kept_at, &mesh, &why),
     };
+    if cells.is_empty() {
+        let why = "the node named no session";
+        return unread(&asked, &mut state, &kept_at, &mesh, why);
+    }
     state.failed = 0;
+    let before = state.clone();
     let leads = led::led(&cells, &asked.who.lead);
     let look = Look {
         who: &asked.who,
@@ -291,13 +328,43 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         }
         return Ok(());
     }
+    let mut unsent = 0_usize;
     for line in &due {
         // One line unsent stops no other.
         if let Err(why) = mesh.send(&message(&line.to, "fyi", line.text.clone())) {
             eprintln!("cadence fan-out: a line to {} went unsent: {why}", line.to);
+            unsent += 1;
         }
     }
-    keep(&kept_at, &state)
+    keep(&kept_at, to_keep(&before, &state, due.len(), unsent))
+}
+
+/// What is kept once a read's lines have gone out: the state as the
+/// read moved it, or as it stood before the read where lines were due
+/// and not one went, since nothing was said then.
+fn to_keep<'a>(before: &'a State, moved: &'a State, due: usize, unsent: usize) -> &'a State {
+    if due > 0 && unsent == due {
+        before
+    } else {
+        moved
+    }
+}
+
+/// What was said and not yet let go, as last kept. A file that can't
+/// be read as that is set aside beside itself, said on stderr, and the
+/// signal starts anew: each standing spell is then said once more,
+/// which costs less than a signal that fails at every run and tells no
+/// one.
+fn kept(kept_at: &Path) -> State {
+    read_kept(kept_at).unwrap_or_else(|why| {
+        let aside = kept_at.with_extension("json.unread");
+        let moved = match fs::rename(kept_at, &aside) {
+            Ok(()) => format!("set aside as {}", aside.display()),
+            Err(err) => format!("and it couldn't be set aside: {err}"),
+        };
+        eprintln!("cadence fan-out: what it had said went unread, {moved}; it starts anew: {why}");
+        State::default()
+    })
 }
 
 /// What the records beyond the rooms give: the lines due, and how each
@@ -330,18 +397,38 @@ fn further(
         }
         Err(why) => read_as.push(format!("the unanswered went unread: {why}")),
     }
-    let Some(folder) = asked.copies.as_deref() else {
-        return (due, read_as);
-    };
-    for copy in copies::ALL {
-        match copies::copied(folder, copy.file, copy.first, look.now) {
-            Ok(None) => read_as.push(format!("no copy of the {}", copy.what)),
-            Ok(Some(rows)) => {
-                read_as.push(format!("{} {} read", rows.len(), copy.what));
-                due.extend((copy.lines)(look, &rows, state));
+    let folder = asked.copies.as_deref();
+    if let Some(folder) = folder {
+        for copy in copies::ALL {
+            match copies::copied(folder, copy.file, copy.first, look.now) {
+                Ok(None) => read_as.push(format!("no copy of the {}", copy.what)),
+                Ok(Some(rows)) => {
+                    read_as.push(format!("{} {} read", rows.len(), copy.what));
+                    due.extend((copy.lines)(look, &rows, state));
+                }
+                Err(why) => read_as.push(format!("the {} went unread: {why}", copy.what)),
             }
-            Err(why) => read_as.push(format!("the {} went unread: {why}", copy.what)),
         }
+    }
+    if let Some(path) = asked.merges.as_deref() {
+        let hubs = folder.map_or_else(BTreeMap::new, |folder| copies::hubs(folder, look.now));
+        match merges::record(path, look.now) {
+            Ok(None) => read_as.push("no merge requests' table".to_owned()),
+            Ok(Some(rows)) => {
+                read_as.push(format!("{} merge requests read", rows.len()));
+                due.extend(merges::lines(look, &rows, &hubs, state));
+            }
+            Err(why) => read_as.push(format!("the merge requests went unread: {why}")),
+        }
+    }
+    let asked_runs = asked.runs.as_deref().map(runs::record);
+    match asked_runs {
+        None | Some(Ok(None)) => read_as.push("no table of runs asked for".to_owned()),
+        Some(Ok(Some(rows))) => {
+            read_as.push(format!("{} runs asked for read", rows.len()));
+            due.extend(runs::lines(look, &rows, state));
+        }
+        Some(Err(why)) => read_as.push(format!("the runs asked for went unread: {why}")),
     }
     (due, read_as)
 }

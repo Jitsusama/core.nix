@@ -31,8 +31,9 @@ struct Last {
 }
 
 /// When a judgement couldn't be made, in wall seconds: the step it was
-/// tried at, the first step after, once there is one, and how long it
-/// stands from then.
+/// tried at, the step its span counts from, once there is one, and how
+/// long it stands from then. That step is the first after the try, or
+/// a later one that found the clock before it.
 struct Unjudged {
     tried: f64,
     next: Option<f64>,
@@ -55,13 +56,17 @@ impl Unjudged {
     /// the step that tried, and its span from the first step after it.
     /// Counted from the step that tried, a folder on a mount that takes
     /// a minute to fail was tried again at every step, each stalled as
-    /// long, its own start being a minute gone by its end.
+    /// long, its own start being a minute gone by its end. A clock
+    /// set back counts the span from the step that finds it so: a time
+    /// before the span began read as the span waited out, so the folder
+    /// was tried at once and a try that failed stood twice as long.
     fn stands(&mut self, now: f64) -> bool {
         if now.to_bits() == self.tried.to_bits() {
             return true;
         }
-        let next = *self.next.get_or_insert(now);
-        (0.0..self.span).contains(&(now - next))
+        let next = self.next.get_or_insert(now);
+        *next = next.min(now);
+        (0.0..self.span).contains(&(now - *next))
     }
 }
 

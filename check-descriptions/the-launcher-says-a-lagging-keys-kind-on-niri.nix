@@ -3,8 +3,9 @@
   Return, out by - and in by a word and a space by its arrow and the key of the launcher's own
   place it took, never the place's name; a key listed without the notices' answer, and their
   answer late, say what was typed by how many letters; a program's lagging drawer is said by
-  its desktop entry's id, never by its name; and asked to say every arrow's move, to hold
-  open the quiet Agents' wrapping gives a key, or how a source's search stands, as a case asks
+  its desktop entry's id, never by its name; and asked to say every arrow's move, to move
+  the bound a place still being made goes by, to hold open the quiet Agents' wrapping gives
+  a key, or how a source's search stands, as a case asks
   a shell that reports, it refuses, saying so in its journal for the last two, and its head
   says no search of the place it holds; and asked what its sources made it counts their rows
   and names none, and asked for its traces it gives none
