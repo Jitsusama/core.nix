@@ -20,6 +20,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
     Load {
         machine: name.to_owned(),
         ready: true,
+        stopped: None,
         memory: Some(0.5),
         stall: Some(0.1),
         processor: Some(load),

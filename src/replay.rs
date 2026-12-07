@@ -278,6 +278,7 @@ mod tests {
                 .map(|&(machine, load)| Carried {
                     machine: machine.to_owned(),
                     ready: true,
+                    stopped: None,
                     memory: Some(load),
                     stall: Some(0.0),
                     processor: Some(0.0),

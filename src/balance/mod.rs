@@ -36,7 +36,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::facts::{Machine, Readiness};
+use crate::facts::{Machine, Readiness, Stopped};
 use crate::placement;
 use crate::record::{Session, State};
 use crate::room::Limit;
@@ -184,6 +184,16 @@ pub struct Load {
     pub machine: String,
     /// Whether it takes work.
     pub ready: bool,
+    /// What its way in said where that says it is stopped, as a cloud
+    /// machine someone stopped is, so it is told from one out of
+    /// reach: its provider's own words, kept as [`why_kept`] keeps a
+    /// why, and empty where it said no more. Never said of one that
+    /// holds the node's own off for a while ([`Stopped::holds_off`]),
+    /// which runs still and reads as out of reach, as the machines
+    /// that cost money count it ([`Paid::stopped`]). Left out where it
+    /// isn't stopped, so a row kept before it was said reads so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<String>,
     /// The share of its memory in use, 0 to 1, where known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub memory: Option<f64>,
@@ -412,9 +422,13 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .parse::<jiff::Timestamp>()
         .ok()
         .map(|measured| now.duration_since(measured).as_secs());
+    let said = machine.stopped.as_ref();
+    let stopped = (machine.state == Readiness::Stopped && !said.is_some_and(Stopped::holds_off))
+        .then(|| why_kept(said.map_or("", |said| said.by.as_str())));
     Load {
         machine: machine.name.clone(),
         ready: machine.state == Readiness::Ready,
+        stopped,
         memory,
         stall,
         processor,
