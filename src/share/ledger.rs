@@ -24,7 +24,7 @@ use std::io::{self, Read as _};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rustix::fs::FlockOperation;
 use serde::{Deserialize, Serialize};
@@ -788,25 +788,118 @@ impl Held {
     ///
     /// When the ledger can't be written.
     pub(super) fn keep_anew(&self) -> io::Result<()> {
-        #[cfg(test)]
-        KEPT.with(|kept| kept.set(kept.get() + 1));
-        let staged = self.path.with_extension("json.mycelium.tmp");
-        let text = serde_json::to_vec_pretty(&self.ledger).map_err(io::Error::other)?;
-        fs::write(&staged, text)?;
-        fs::rename(staged, &self.path)?;
-        // Read after the rename, which moves a file's change time, and
-        // while the ledger is held, so no other writer comes between. The
-        // ledger is written by then, so a stamp that can't be read only
-        // leaves the next hold to parse it.
-        match fs::metadata(&self.path) {
-            Ok(metadata) => read_before().insert(
-                self.path.clone(),
-                (Stamp::of(&metadata), Arc::new(self.ledger.clone())),
-            ),
-            Err(_) => read_before().remove(&self.path),
-        };
-        Ok(())
+        write_whole(&self.path, Arc::new(self.ledger.clone()))
     }
+
+    /// Keeps the ledger as [`Self::keep`] does, for a change made only
+    /// of what a worker was sent or says it holds, which comes once a
+    /// file a worker.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::keep`].
+    pub fn keep_soon(&self) -> io::Result<()> {
+        self.keep()
+    }
+}
+
+/// Writes `ledger` to `path`, whose lock its caller holds, by rename
+/// so no reader sees half of it, and keeps it as read, so the next
+/// hold need not parse what was written. Nothing of it is held back
+/// unwritten after ([`Held::keep_soon`]).
+fn write_whole(path: &Path, ledger: Arc<Ledger>) -> io::Result<()> {
+    #[cfg(test)]
+    KEPT.with(|kept| kept.set(kept.get() + 1));
+    let staged = path.with_extension("json.mycelium.tmp");
+    let text = serde_json::to_vec_pretty(&*ledger).map_err(io::Error::other)?;
+    fs::write(&staged, text)?;
+    fs::rename(staged, path)?;
+    unwritten().remove(path);
+    // Read after the rename, which moves a file's change time, and
+    // while the ledger is held, so no other writer comes between. The
+    // ledger is written by then, so a stamp that can't be read only
+    // leaves the next hold to parse it.
+    match fs::metadata(path) {
+        Ok(metadata) => read_before().insert(path.to_owned(), (Stamp::of(&metadata), ledger)),
+        Err(_) => read_before().remove(path),
+    };
+    Ok(())
+}
+
+/// How long a ledger changed only by what a worker was sent or says
+/// it holds may stay unwritten ([`Held::keep_soon`]).
+const UNWRITTEN_FOR: Duration = Duration::from_secs(2);
+
+/// The ledgers this process changed and has yet to write
+/// ([`Held::keep_soon`]), by path: since when, and the ledger, which
+/// is the one kept as read.
+static UNWRITTEN: LazyLock<Mutex<Unwritten>> = LazyLock::new(Mutex::default);
+
+/// Each ledger held back unwritten, by its path.
+type Unwritten = HashMap<PathBuf, (Instant, Arc<Ledger>)>;
+
+/// The ledgers held back unwritten, whatever a holder that panicked
+/// left: each entry is put whole.
+fn unwritten() -> std::sync::MutexGuard<'static, Unwritten> {
+    UNWRITTEN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How long a test has its own thread leave a ledger unwritten
+    /// ([`unwritten_for_here`]).
+    static UNWRITTEN_FOR_HERE: std::cell::Cell<Option<Duration>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Has the thread that calls it leave a ledger unwritten for `wait`
+/// and no longer, so a test of that wait ends in a moment.
+#[cfg(test)]
+pub(crate) fn unwritten_for_here(wait: Duration) {
+    UNWRITTEN_FOR_HERE.set(Some(wait));
+}
+
+/// How long this thread leaves a ledger unwritten: [`UNWRITTEN_FOR`].
+#[cfg(not(test))]
+const fn unwritten_for() -> Duration {
+    UNWRITTEN_FOR
+}
+
+/// How long this thread leaves a ledger unwritten: [`UNWRITTEN_FOR`],
+/// but what a test asked of its own thread.
+#[cfg(test)]
+fn unwritten_for() -> Duration {
+    UNWRITTEN_FOR_HERE.get().unwrap_or(UNWRITTEN_FOR)
+}
+
+/// Writes the ledger at `path`, read as `ledger` by a caller that
+/// holds its lock, where this process held it back unwritten
+/// ([`Held::keep_soon`]) for as long as it may, or `whenever` it did.
+/// One another process wrote or took away meanwhile isn't the one
+/// held back: what was held back is dropped and said, since the next
+/// look says it again. One of a quest a person stopped sharing since
+/// is left unwritten, as a keep of it is ([`Held::keep`]).
+fn write_held_back(path: &Path, ledger: &Arc<Ledger>, whenever: bool) -> io::Result<()> {
+    let Some((since, kept)) = unwritten().get(path).cloned() else {
+        return Ok(());
+    };
+    if !Arc::ptr_eq(&kept, ledger) {
+        unwritten().remove(path);
+        said!(
+            "what a worker was sent and holds of {}, held back to be written once, was dropped: \
+             the ledger was written or taken away meanwhile, and the next look says it again",
+            path.display()
+        );
+        return Ok(());
+    }
+    if !whenever && since.elapsed() < unwritten_for() {
+        return Ok(());
+    }
+    if !ledger.above && marked(&path.with_extension("unshared")) {
+        unwritten().remove(path);
+        return Ok(());
+    }
+    write_whole(path, Arc::clone(ledger))
 }
 
 #[cfg(test)]
@@ -1385,7 +1478,31 @@ impl Ledgers {
         rustix::fs::flock(&lock, FlockOperation::LockExclusive)?;
         let path = self.folder.join(format!("{quest}.json"));
         let ledger = read_ledger(&path)?.unwrap_or_default();
+        // What this process held back of it long enough is written by
+        // whoever holds it next, as each link's look does.
+        write_held_back(&path, &ledger, false)?;
         Ok(Looked { ledger, path, lock })
+    }
+
+    /// Writes each of these ledgers this process holds back unwritten
+    /// ([`Held::keep_soon`]), however lately it was changed, as a node
+    /// does when it stops. One that can't be written is said and left.
+    pub fn write_unwritten(&self) {
+        let held_back: Vec<PathBuf> = (unwritten().keys())
+            .filter(|path| path.starts_with(&self.folder))
+            .cloned()
+            .collect();
+        for path in held_back {
+            let written = || -> io::Result<()> {
+                let lock = fs::File::open(path.with_extension("lock"))?;
+                rustix::fs::flock(&lock, FlockOperation::LockExclusive)?;
+                let ledger = read_ledger(&path)?.unwrap_or_default();
+                write_held_back(&path, &ledger, true)
+            };
+            if let Err(error) = written() {
+                said!("{} is left unwritten: {error}", path.display());
+            }
+        }
     }
 
     /// Holds `quest`'s ledger as [`Self::hold`] does where this machine
