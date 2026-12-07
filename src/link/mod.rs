@@ -19120,6 +19120,40 @@ mod tests {
         }
     }
 
+    // A hub on one room starts lanes on the rooms beside it, and its
+    // node dates each lane's idleness by when its last turn ended,
+    // holds its idle notice while it waits on something of its own,
+    // and counts it stuck where it is paused. So the hub's room reads
+    // whole a lane that names the hub as what orchestrates it, though
+    // they share no quest.
+    #[tokio::test(start_paused = true)]
+    async fn a_hubs_room_reads_whole_the_lane_that_names_it_on_a_room_beside() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
+        lane["orchestratedBy"] = json!("hub001");
+        lane["waits"] = json!(["a build"]);
+        lane["paused"] = json!(true);
+        store.start_here("lane01", lane, true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let hub = json!({"session": "tern01", "addresses": ["HUB001"], "groups": []});
+        says(&mut far, &sibling_opening(hub)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let told = last_said_of(&heard, "lane01");
+        assert_eq!(
+            told["waits"],
+            json!(["a build"]),
+            "what it waits on: {told}"
+        );
+        assert_eq!(told["paused"], true, "whether it is paused: {told}");
+        assert_eq!(
+            told["usage"]["turns"]["last"]["at"], "2026-12-07T12:46:00Z",
+            "when its last turn ended: {told}"
+        );
+    }
+
     // A gift is to a machine by its name, which only a worker's way
     // in holds an end to. So no gift opens a session on a quest kept
     // home to a sibling, though a session of the sibling's own says
