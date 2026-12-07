@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use super::super::{Flag, IMBALANCE, Load, Reading, why_kept};
+use super::super::{Flag, IMBALANCE, Load, Reading, STALE_SECONDS, why_kept};
 use super::{aged, named, percent};
 use crate::swarm::unmarked;
 
@@ -46,13 +46,14 @@ pub(super) fn flagged(reading: &Reading) -> Vec<(&'static str, String)> {
 /// have room, how many of those are cordoned, and the one or two new
 /// work should go to, as placement orders them: those not cordoned
 /// before those that are, the least loaded first. One that refuses is
-/// no place for new work, so it is neither counted nor named.
+/// no place for new work, so it is neither counted nor named; nor is
+/// one the reading holds no row of, which nothing shows takes work.
 fn hot_while(hot: &str, cools: &[&str], reading: &Reading) -> (&'static str, String) {
     let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
     let is_cordoned = |name: &str| load(name).is_some_and(|one| one.cordoned.is_some());
     let weight = |name: &str| load(name).and_then(|one| one.load).unwrap_or(f64::INFINITY);
     let mut takers: Vec<&str> = (cools.iter().copied())
-        .filter(|name| load(name).is_none_or(|one| one.refuses.is_none()))
+        .filter(|name| load(name).is_some_and(|one| one.refuses.is_none()))
         .collect();
     if let [cool] = takers.as_slice() {
         let alone = Flag::HotWhileCool {
@@ -64,9 +65,13 @@ fn hot_while(hot: &str, cools: &[&str], reading: &Reading) -> (&'static str, Str
     let hot = unmarked(hot);
     let count = takers.len();
     if count == 0 {
+        let but = if cools.iter().all(|name| load(name).is_some()) {
+            "each takes only work that tolerates what it refuses by"
+        } else {
+            "nothing here shows any of them takes new work"
+        };
         let said = format!(
-            "{hot} is over while {} machines have room, but each takes only work that \
-             tolerates what it refuses by",
+            "{hot} is over while {} machines have room, but {but}",
             cools.len()
         );
         return ("hot while cool", said);
@@ -153,7 +158,7 @@ pub(super) fn refusing(reading: &Reading) -> Vec<(&'static str, String)> {
         let machines: Vec<&str> = (of_key.iter()).map(|one| one.0.machine.as_str()).collect();
         let who = listed(&machines);
         let takes = if of_key.len() == 1 { "takes" } else { "take" };
-        let mut said = format!("{who} {takes} only work that tolerates `{key}`");
+        let mut said = format!("{who} {takes} only work that tolerates {key}");
         let why = of_key.first().map_or("", |one| one.2.as_str());
         if !why.is_empty() && of_key.iter().all(|one| one.2 == why) {
             let _ = write!(said, ", since {why}");
@@ -177,13 +182,22 @@ pub(super) fn listed(machines: &[&str]) -> String {
 }
 
 /// The key `one` refuses by, as a sentence says it: the cordon's in a
-/// row kept before the key was said.
+/// row kept before the key was said. Between backticks where it is a
+/// plain word, as a start names it (`--tolerate`). Any other is quoted
+/// as an odd name is ([`named`]): a key is the machine's own word, so
+/// none closes the backticks and writes on as the sentence's own.
 fn key_of(one: &Load) -> String {
-    why_kept(
+    let key = why_kept(
         one.refuses_by
             .as_deref()
             .unwrap_or(crate::placement::CORDONED),
-    )
+    );
+    let drawn = named(&key);
+    if drawn == key {
+        format!("`{key}`")
+    } else {
+        drawn
+    }
 }
 
 /// The flags held, each in a few words, but a machine that is over
@@ -226,6 +240,17 @@ pub(super) fn shorts(held: &[Flag], reading: &Reading) -> Vec<String> {
 fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
     let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
     match flag {
+        // A cool machine the reading holds no row of is shown to take
+        // none of the work.
+        Flag::HotWhileCool { hot, cool } if load(cool).is_none() => (
+            "hot while cool",
+            format!(
+                "{hot} is over while {cool} has room, but nothing here shows {cool} takes \
+                 new work",
+                hot = unmarked(hot),
+                cool = unmarked(cool),
+            ),
+        ),
         // A cool machine that refuses takes none of the work.
         Flag::HotWhileCool { hot, cool } if load(cool).is_some_and(|one| one.refuses.is_some()) => {
             (
@@ -313,7 +338,7 @@ const ONLY_WHERE: &str = "new work goes there only where no other machine fits a
 /// What a machine that refuses does, after its name: the key it
 /// refuses by is said as a start names it (`--tolerate`).
 fn tolerating(one: &Load) -> String {
-    format!("takes only work that tolerates `{}`", key_of(one))
+    format!("takes only work that tolerates {}", key_of(one))
 }
 
 /// Why new work still goes to a cordoned machine with room: no
@@ -321,13 +346,17 @@ fn tolerating(one: &Load) -> String {
 const NONE_WITHIN: &str = "since no machine that isn't cordoned is within its limits";
 
 /// Whether `one` goes before a cordoned machine with room, as far as
-/// its row shows: ready, not over, and neither cordoned nor refusing,
-/// whatever room it has, since placement orders a cordoned machine
-/// after any that isn't and is neither over, saturated nor unheard.
-/// A row doesn't say a machine is saturated, so one that is reads as
-/// going before here.
+/// its row shows: ready, not over, neither cordoned nor refusing, and
+/// heard, whatever room it has, since placement orders a cordoned
+/// machine after any that isn't and is neither over, saturated nor
+/// unheard. A row shows a machine heard by a load said of facts no
+/// older than may be placed by ([`STALE_SECONDS`]); one that says no
+/// load or no age isn't shown so. A row doesn't say a machine is
+/// saturated, or kept lively within its ceiling, so such a one reads
+/// as going before here though placement puts it after.
 fn takes_as_any(one: &Load) -> bool {
-    one.ready && !one.over && one.cordoned.is_none() && one.refuses.is_none()
+    let heard = one.load.is_some() && one.age.is_some_and(|age| age <= STALE_SECONDS);
+    one.ready && !one.over && one.cordoned.is_none() && one.refuses.is_none() && heard
 }
 
 /// What an imbalanced realm means: which machine carries most, which
