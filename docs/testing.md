@@ -269,7 +269,8 @@ change to nix-offload, which moves none, sends one VM test's subtests
 through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
-at each commit. A head behind origin's main merges as it stands where
+at each commit. Asked of a head origin's main already holds, it says so and
+ends 1, nothing being left to merge. A head behind origin's main merges as it stands where
 main has moved none of its files since. Where main has moved one, or one
 in a crate the change's crates read or are read by, `ready` builds again,
 at what the head lands as, each check the earlier pass's run named, VM

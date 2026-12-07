@@ -31,7 +31,8 @@
 //!
 //! `merge-net ready COMMIT`, asked before a branch's head merges, exits 0
 //! only when the head sits on origin's main as it is now and changed-checks
-//! built what it named there (`ready/`), and otherwise says what to run.
+//! built what it named there (`ready/`), and otherwise says what to run,
+//! or that main already holds the head.
 //! It is a command its writer runs alone: nothing queues a head, nothing
 //! holds it for another's gate, and nothing merges it but its writer.
 //! Until 7 December it held a head while a gate that started before its

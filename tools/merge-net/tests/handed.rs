@@ -59,6 +59,10 @@ fn ready(folder: &Path, tree: &Path, watched: &Path, handed: bool) -> Output {
         .env("PATH", format!("{}:{path}", folder.join("bin").display()))
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
+        // Nothing of the account's own is read: no record of a run, no
+        // config.
+        .env("HOME", folder)
+        .env("XDG_STATE_HOME", folder.join("xdg"))
         .env("MERGE_NET_STATE", folder.join("state"))
         .env("MERGE_NET_REPOSITORY", watched)
         .env_remove("MERGE_NET_HANDED")
@@ -180,6 +184,7 @@ fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
     let _ = fs::remove_dir_all(&folder);
     let (origin, tree) = (folder.join("origin"), folder.join("tree"));
     fs::create_dir_all(&origin).expect("the origin's folder");
+    fs::create_dir_all(folder.join("bin")).expect("the folder first on the path");
     // No merge-net in it, so the one asked is older than none.
     fs::write(origin.join("w"), "main's\n").expect("main's file");
     git(&origin, &["init", "-q", "-b", "main"]);
@@ -199,6 +204,22 @@ fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
         "a head main already holds isn't told that, and only that: {lines:?}"
     );
 
+    // As on 7 December: main has moved past the head it took in.
+    fs::write(origin.join("m"), "main's next\n").expect("main's next file");
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "next"]);
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        ran.status.code(),
+        Some(1),
+        "a head main has moved past was told it may merge: {lines:?}"
+    );
+    assert!(
+        lines.len() == 1 && lines[0].contains("already holds"),
+        "a head main has moved past isn't told main holds it, and only that: {lines:?}"
+    );
+
     fs::write(tree.join("w"), "the head's\n").expect("the head's file");
     git(&tree, &["commit", "-qam", "head"]);
     let ran = ready(&folder, &tree, &origin, false);
@@ -209,8 +230,11 @@ fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
         "a head no run passed at was told it may merge: {lines:?}"
     );
     assert!(
-        !lines.iter().any(|line| line.contains("already holds")),
-        "a head main lacks was told main holds it: {lines:?}"
+        lines
+            .iter()
+            .any(|line| line.contains("no changed-checks run that built what it named passed"))
+            && !lines.iter().any(|line| line.contains("already holds")),
+        "a head main lacks isn't judged as before, by the run it lacks: {lines:?}"
     );
     let _ = fs::remove_dir_all(&folder);
 }
