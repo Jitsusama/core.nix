@@ -56,8 +56,11 @@ pub(super) struct Held {
 /// lines. A record written whose folder couldn't be synced is one
 /// written, and nothing is told of it here, since nothing noted here
 /// outlasts a power loss: what was frozen runs after one, and a timer
-/// running then is noted and stopped as one started since. Nothing here
-/// fails the look, so agents' starts are still looked at after it.
+/// running then is noted and stopped as one started since, by any look
+/// the loss leaves a record for. Where it leaves none, as under a
+/// failure that began before the stop, no look holds a thing: an ask of
+/// agents' starts tells that, and without one it goes untold. Nothing
+/// here fails the look, so agents' starts are still looked at after it.
 pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn Runs) -> Held {
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
@@ -245,10 +248,11 @@ pub(super) fn hold_starts(
             what: SYNC.to_owned(),
             why: format!(
                 "couldn't sync the folder a stop's record is kept in: {error}; the record is \
-                 in place, but a power loss may leave an earlier one, or none, and the \
+                 in place, but a power loss may leave an earlier one, or none: with none \
+                 no look would hold agents' timers or work after it, and either way the \
                  starts of any realm the stop refused that what is left doesn't name would \
-                 then stay refused past a resume; it is synced again each time the record \
-                 is written"
+                 stay refused past a resume; it is synced again each time the record is \
+                 written"
             ),
         });
     }
@@ -429,11 +433,12 @@ const SYNC: &str = "record's sync";
 /// record is in place, so the ask goes on as with one written; only a
 /// power loss could bring back an earlier one, the last whose folder
 /// was synced, or none where none was, as under a failure that began
-/// before the stop; a resume would then leave refused the starts of
-/// any realm that what is left doesn't name. It is told whichever
-/// write was left unsynced, though where only the ask's last was,
-/// which only takes realms out, none is left unnamed. A write that
-/// fails leaves `unsynced` as it was, as it leaves the record.
+/// before the stop. With none, no look tends the stop after it; either
+/// way a resume would leave refused the starts of any realm that what
+/// is left doesn't name. It is told whichever write was left unsynced,
+/// though where only the ask's third was, which only takes realms out
+/// of what its second wrote, none is left unnamed. A write that fails
+/// leaves `unsynced` as it was, as it leaves the record.
 fn note(
     state: &Path,
     id: &str,
