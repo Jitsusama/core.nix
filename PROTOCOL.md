@@ -16380,10 +16380,10 @@ its turn the same way before it starts, where the command it starts
 with resumes a session, and stays `parked` in its record until then:
 a word sent to every session wakes every parked one, and they would
 otherwise all start at once. A key or a focus in a joined window
-starts it at once, with no turn, as does a program that restarts by
-its own word, which never stopped, or tries its pi host again by
-itself. A command named in `<id>.next` as it waits its turn is left
-for its next start.
+starts it at once, with no turn, as does a program that restarts
+(below), whoever wrote the wake it restarts by, or one that tries
+its pi host again by itself. A command named in `<id>.next` as it
+waits its turn is left for its next start.
 
 A program that exits with 75 (sysexits' `EX_TEMPFAIL`) is parked, not
 ended, so a session waiting idle can give its memory back. Its holder
@@ -16421,14 +16421,22 @@ wake tries again, with any command named since. A parked program is no
 work: it keeps no machine awake and holds up no handover.
 
 A program that wrote `<id>.wake` itself before it exited with 75
-restarts: its holder starts it again at once and it never stands
-parked. Its run's end reads in the journal as `quit to start again at
-once (exit 75)`, where a park's reads `parked (exit 75)`, since the
-code alone doesn't tell the two apart.
+restarts: its holder starts it again at once, and it stands parked
+only where that start fails. Its run's end reads in the journal as
+`quit with its wake written, to start again at once (exit 75)`, where
+a park's reads `parked (exit 75)`, since the code alone doesn't tell
+the two apart. The holder goes by a wake it could take away as the
+program exits and doesn't read who wrote it, so a park that a steer's
+or a link's wake landed beside is started again at once too, with no
+turn, and reads the same, whenever in the run that wake landed. The
+words are the holder's, and a holder runs the build that started it
+for as long as its hold stands: one an older build started says
+`parked (exit 75)` or `quit to start again at once (exit 75)` of a
+restart until its hold ends and the session is held again.
 
 A program that exits with 79 quit though nobody asked it to, as a pi
 whose own code gave up does, and is started again at once on the same
-terminal, as one that restarts is, never shown as parked: its window
+terminal, as one that restarts is, with no parked line shown: its window
 stays rather than closing on the person. Its run's end warns in the
 journal, as `quit unasked (exit 79)`. One killed by `SIGUSR2` quit
 unasked too, as a pi does when a name lookup it can't cut short holds

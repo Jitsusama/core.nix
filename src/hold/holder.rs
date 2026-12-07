@@ -615,8 +615,9 @@ fn on_end(
 /// at all having written its parked file, is
 /// started again on the same terminal when woken, with the command named
 /// for it from outside if any was (see [`super::name_next`]), else with
-/// the one it named itself; one that wrote its wake file before it went is restarting,
-/// and starts again at once, never shown as parked, as does one exiting
+/// the one it named itself; one whose wake file stood as it went is
+/// restarting, and starts again at once, shown as parked only where
+/// that start fails, as does one exiting
 /// with [`UNASKED`] or [`UNASKED_BELOW`] or killed by
 /// [`UNASKED_SIGNAL`], until it has quit so too often. One exiting with
 /// [`GONE`] having written its gone file, its pi host away, is kept as a
@@ -820,19 +821,21 @@ pub async fn hold(
             // it and a key tries again.
             let too_often = quit_unasked && quits_too_often(&mut unasked, Instant::now());
             gone_runs = gone_runs_after(gone_runs, gone, began.elapsed());
-            // Its wake file is taken either way, so none is left to read a
-            // later park as a restart; but one left beside a quit too often
-            // doesn't start it, or a program writing its own would spin.
-            let wakes_itself = !gone && restarting(&files.waking);
+            // Its wake file is taken, quit too often or not, so none is
+            // left to read a later park as a restart; but one left beside
+            // a quit too often doesn't start it, or a program writing its
+            // own would spin. Beside a file gone it is neither looked for
+            // nor taken.
+            let wake_stood = !gone && restarting(&files.waking);
             // Said only now, since a park and a start made again at once
             // end with the one code, told apart by that wake alone.
-            let end = if wakes_itself && status.code() == Some(PARKED) {
+            let ending = if wake_stood && status.code() == Some(PARKED) {
                 How::Again
             } else {
                 How::of(status)
             };
-            ended(holding, pid, &command, end);
-            let mut restarting = !gone && !too_often && (wakes_itself || quit_unasked);
+            ended(holding, pid, &command, ending);
+            let mut restarting = !gone && !too_often && (wake_stood || quit_unasked);
             // Parked before any window is told so, so a key typed the
             // moment it is told wakes it rather than going to no program.
             let mut parked = (!restarting).then(|| terminal.parks());
@@ -1015,7 +1018,7 @@ async fn its_turn(node: &Path, session: &str, terminal: &Terminal, shown: &Shown
     // Its turn may have come while it watched for a key.
     terminal.parked.send_replace(false);
     // A wake written as it waited is spent with its turn: left there, it
-    // would read as the program's own at its next park, and restart it.
+    // would stand at its next park, and restart it.
     let _ = fs::remove_file(&files.waking);
     shown.says(REOPENING_LINE);
 }
@@ -1198,11 +1201,14 @@ fn ended(holding: &Holding<'_>, pid: u32, command: &[String], how: How) {
     });
 }
 
-/// Whether a program that exited as parked is restarting: one that wrote
-/// its own wake before it went, as a pi handing its window to a pi host
-/// does. It starts again at once, with no parked line drawn over its last
-/// frame, and a key typed meanwhile reaches what starts rather than being
-/// spent as a wake. Any other is parked, and its windows say so.
+/// Whether a program that exited as parked is restarting: one whose
+/// wake stood as it went and could be taken away, as a pi handing its
+/// window to a pi host leaves it. Who wrote that wake isn't read, nor
+/// when, so one a steer or a link wrote at any time in the run counts
+/// the same.
+/// It starts again at once, with no parked line drawn over its last
+/// frame, and a key typed meanwhile reaches what starts rather than
+/// being spent as a wake. Any other is parked, and its windows say so.
 fn restarting(waking: &Path) -> bool {
     fs::remove_file(waking).is_ok()
 }

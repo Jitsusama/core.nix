@@ -30,10 +30,13 @@ pub enum How {
     Exited(i32),
     /// It parked, to start again once woken.
     Parked,
-    /// It exited as one that parks does having written its own wake,
-    /// as a pi following a newly laid harness does, so its holder
-    /// started it again at once and it never stood parked. Its holder
-    /// says so, since its exit alone reads as a park's.
+    /// It exited as one that parks does with its wake already
+    /// written, as a pi following a newly laid harness leaves it, so
+    /// its holder starts it again at once and it stands parked only
+    /// if that start fails. Its holder says so, since its exit alone
+    /// reads as a park's. The holder sees that a wake stood, not who
+    /// wrote it: one a steer or a link wrote reads the same, whenever
+    /// in the run it landed.
     Again,
     /// It quit though nobody asked it to, by its own code or, as a pi
     /// whose exit a name lookup held does, by [`UNASKED_SIGNAL`], and is
@@ -98,7 +101,9 @@ impl Ended {
         let how = match self.how {
             How::Exited(code) => format!("exited {code}"),
             How::Parked => format!("parked (exit {PARKED})"),
-            How::Again => format!("quit to start again at once (exit {PARKED})"),
+            How::Again => {
+                format!("quit with its wake written, to start again at once (exit {PARKED})")
+            }
             How::Unasked { by_signal: false } => format!("quit unasked (exit {UNASKED})"),
             How::Unasked { by_signal: true } => format!(
                 "quit unasked (signal {UNASKED_SIGNAL}, {})",
