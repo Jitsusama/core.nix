@@ -31,7 +31,8 @@
   and the second handing the machine nothing or saying the file unread, where no one lend is
   the machine's, the first refusing it and the second handing nothing too where the one lend
   names the machine whole and the function is told its name was only said, the look that is
-  told neither taking the name as proved,
+  told neither taking the name as proved, and a lend by prefix, the one kind core writes,
+  being its machine's whether its name was proved or only said,
   by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
@@ -67,7 +68,8 @@
   above its own tests, which run to its last line and are not counted, in the one line that
   reads the lends and the lines that read each one's prefix or name, in a function read
   whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
-  look do otherwise with the one lend chosen, where their callers have the name they ask by and how they know it proved, which
+  look do otherwise with the one lend chosen, where their callers have the name they ask by and
+  how they know it proved, which
   file its callers make the lender of, who calls the two functions that have a handed lender
   made, a lender made or its source set in words that say neither that field nor that maker,
   how

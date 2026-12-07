@@ -3405,7 +3405,7 @@ onLinux {
   # names and its rule's are pinned to those written here.
   mycelium-declares-what-work-needs =
     holds "mycelium-declares-what-work-needs"
-      "What a machine declares work begun in some folders or naming some words needs isn't written in mycelium's words, a cloud or trees need isn't written alone or a kind=value one as its kind keyed to its value, one is written where nothing is said, the kinds the locked mycelium's Need has, read from a scan failing on any line it can't read, aren't those taken, alone or followed by cores and other, which only a run asks and are refused here, the locked declaration refuses fields it doesn't know or reads needs_in or its rule by other names, or a need mycelium can't match, a machine no realm could name, a rule naming no folder or word, a folder from ~ or $, with an empty, . or .. part or space at an end, or an empty word is taken."
+      "What a machine declares work begun in some folders or naming some words needs isn't written in mycelium's words, a cloud or trees need isn't written alone or a kind=value one as its kind keyed to its value, one is written where nothing is said, the kinds the locked mycelium's Need has, read from a scan failing on any line it can't read, aren't those taken, alone or followed by cores, memory and other, which only a run asks and are refused here, the locked declaration refuses fields it doesn't know or reads needs_in or its rule by other names, or a need mycelium can't match, a machine no realm could name, a rule naming no folder or word, a folder from ~ or $, with an empty, . or .. part or space at an end, or an empty word is taken."
       (
         let
           rule = {
@@ -3487,9 +3487,9 @@ onLinux {
         ]
         # Every kind the type takes, no more and no fewer, each holding what
         # the declaration writes of it, cloud nothing, and each taken. A
-        # lock may also have cores and other after them, which only a run
-        # asks and a declaration's rule is refused naming, so they're
-        # refused here too.
+        # lock may also have cores, memory and other after them, which
+        # only a run asks and a declaration's rule is refused naming, so
+        # they're refused here too.
         && need.serde or null == [ "#[serde(rename_all = \"snake_case\")]" ]
         && lib.elem (lib.drop 8 (need.variants or [ ])) [
           [ ]
@@ -3499,12 +3499,17 @@ onLinux {
               holds = "std::num::NonZeroU32";
             }
             {
+              name = "memory";
+              holds = "std::num::NonZeroU32";
+            }
+            {
               name = "other";
               holds = "String";
             }
           ]
         ]
         && !taken { needs = [ "cores=2" ]; }
+        && !taken { needs = [ "memory=2" ]; }
         && !taken { needs = [ "other=box-1" ]; }
         &&
           lib.take 8 (need.variants or [ ]) == [
@@ -5758,7 +5763,9 @@ onLinux {
           # nothing, or the file said unread, there too. A lend that
           # names the machine whole is its own only where the function
           # is told its name was proved: told it was only said, the
-          # request is refused and the look hands nothing. Each run is
+          # request is refused and the look hands nothing. A lend by
+          # prefix, the one kind core writes, is its machine's whether
+          # its name was proved or only said. Each run is
           # read from its function's first line, so the name asked of
           # is the one the function is given, as given. Where its
           # caller has that name from, and how it knows the name was
@@ -5857,6 +5864,7 @@ onLinux {
             && runsIn "named.rs" saying chooses
             && runsIn "mod.rs" lines lends
             && runsIn "mod.rs" lines cuts
+            && runsIn "looked.rs" looking [ "use super::named::{Named, Vm, Whom};" ]
             && runsIn "looked.rs" looking looksPlain
             && runsIn "looked.rs" looking hands
             && runsIn "looked.rs" looking budgeted
@@ -5883,7 +5891,7 @@ onLinux {
             # A lend's prefix or name is read by each in one line, in a
             # run read here, which asks only whether the lend names the
             # machine whole; each names the type there and in the line
-            # that takes it.
+            # that takes it, a run read here too.
             && reading (countScan "mod.rs" lines "whom" 1)
             && reading (countScan "mod.rs" lines "Whom" 2)
             && reading (countScan "looked.rs" looking "whom" 1)
@@ -7616,8 +7624,11 @@ onLinux {
         # Read at mycelium e8658844, where it came in, and named with the
         # lock at 9069eb1c; read again at 3397dfbf, the lock after it,
         # which these words are from, and at 0f0da14a, the lock after
-        # that, which moves neither the code that answers the ask nor
-        # how a dial is placed.
+        # that, which moves none of the code that answers the ask, that
+        # places a dial, or that says a key proved a name or a dial
+        # pinned one. What a lender is told of a name there, proved or
+        # booked by a make, is worked out beside those and read by no
+        # ask.
         "frame Stood"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
