@@ -166,6 +166,15 @@ pub struct Hello {
     /// older than this keeps the fewer, so no more are told it.
     #[serde(default)]
     pub many: bool,
+    /// Whether it admits the arrival of a seat that carries itself
+    /// from a room beside its machine, by its maker's word that the
+    /// room was given the quest, and opens its refusal of an arrival
+    /// with [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) to an
+    /// end that says this too; an end older than this admits only an
+    /// arrival its maker told of and refuses in words of its own, so
+    /// no seat is parked toward it.
+    #[serde(default)]
+    pub seats: bool,
 }
 
 /// Which machines a node links with.
@@ -395,6 +404,7 @@ impl Membership for Realm {
             senses: true,
             ways: true,
             many: true,
+            seats: false,
         }
     }
 

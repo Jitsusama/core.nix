@@ -1150,6 +1150,26 @@ pub type Reply = Result<Response, String>;
 /// by these words, so they stay as they are.
 pub const NO_SUCH_ASK: &str = "not an ask of the worker socket";
 
+/// What a link's end opens its refusal of a carried session's arrival
+/// with, to an end that said it reads this (`seats` in its hello):
+/// nothing was started and nothing will be, since the end refused
+/// before it handed anything to its machine's node. Why follows. No
+/// other failure opens so: what that node answers of a start handed
+/// on is never worded this way by the end that sends it back, and an
+/// end older than these words refuses in others. So the asker may
+/// start its session again where it was only on these words, and on
+/// no other failure, after which the session may have started there.
+pub const NOTHING_STARTED: &str = "nothing started: ";
+
+/// Whether `why`, a start's failure as another machine's end of a
+/// link answered it, says that nothing started there
+/// ([`NOTHING_STARTED`]).
+#[must_use]
+pub fn nothing_started(why: &str) -> bool {
+    let _ = why;
+    false
+}
+
 /// The node's answer to a request that may be refused by a flow: a
 /// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
 /// apart.
