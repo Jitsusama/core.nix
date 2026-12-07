@@ -1245,7 +1245,7 @@ ShellRoot {
 
     // Desktop out of For You and the launcher shut, so nothing asks For
     // You's rows: a critical notice that wasn't there lets the row go by
-    // what the notices say alone (Now.qml's latelyLetGo), so that one read
+    // what the notices say alone (Now.qml's heldLetGo), so that one read
     // at its card doesn't take the row and its count out again, which the
     // tray alone would show. Read a turn later and never through For
     // You's rows, which let go themselves as they're asked.
@@ -4017,8 +4017,8 @@ ShellRoot {
     // count, home's and the margin's in-tray. The same notice waiting
     // keeps it out; a critical one that wasn't there brings it back, and
     // that one read doesn't take it out again; the one it went out for
-    // said again in place with new words brings it back too; u puts it
-    // back, though its notice was read since.
+    // said again in place with new words stays out, and raised again is
+    // back; u puts it back, though its notice was read since.
     function latelyRowGoesOut(toDo) {
         const cameAt = Date.now();
         const critical = (id, summary) => ({ id: id, at: cameAt - id * 1000, app: "power",
@@ -4102,8 +4102,8 @@ ShellRoot {
             JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
         // Taken out, then its notice read while the launcher is open: u
         // puts it back in For You, where it stood when he pressed d, though
-        // nothing critical is left to place it. Standing inside Desktop
-        // under Now's own rows, u leaves it where he is.
+        // nothing critical is left to place it. Standing under Now's own
+        // rows, where it went, or inside it, u leaves it where he is.
         const stood = within => {
             now.givenLeaves({});
             Notices.history = [critical(1, "Battery at 5%")];
@@ -4120,11 +4120,14 @@ ShellRoot {
             theLauncher.held = wasHeld;
             return JSON.stringify(stands);
         };
-        const undone = [stood(wasHeld), stood([{ row: { from: now, key: "on" } },
-            { row: { key: key, forYou: { source: "desktop" } } }])];
+        const underNow = { row: { from: now, key: "on" } };
+        const inside = { row: { key: key, forYou: { source: "desktop" } } };
+        const forYou = { row: { from: now, key: "on:waitingOnYou" } };
+        const undone = [stood(wasHeld), stood([underNow]), stood([forYou, inside])];
         expect("u puts Desktop back in For You though its notice was read since d, but not "
-            + "from under him while he stands inside it in Now's rows",
-            JSON.stringify(undone) === '["[true,false,true]","[true,false,false]"]',
+            + "from under him while he stands under Now's rows, nor while inside it",
+            JSON.stringify(undone)
+                === '["[true,false,true]","[true,false,false]","[true,false,false]"]',
             JSON.stringify(undone));
         // Its card up, a notice isn't among what the count holds, so the
         // row cleared then is kept by none: the card put away unread
@@ -4135,10 +4138,12 @@ ShellRoot {
         now.openedAt = Date.now() - 1000;
         Notices.live = { "1": {} };
         above().operands()[0].run();
+        const carded = [above() !== null, below() !== null];
         Notices.live = {};
-        const carded = [above() !== null, now.toDoCount, ForYouHolds.count];
-        expect("Desktop cleared while its notice's card was up is back once the card rests",
-            JSON.stringify(carded) === "[true,1,1]", JSON.stringify(carded));
+        carded.push(above() !== null, now.toDoCount, ForYouHolds.count);
+        expect("Desktop cleared while its notice's card was up goes, and is back once the "
+            + "card rests",
+            JSON.stringify(carded) === "[false,true,true,1,1]", JSON.stringify(carded));
         now.givenLeaves({});
         Notices.live = wasLive;
         Notices.history = wasHistory;
