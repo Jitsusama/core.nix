@@ -5,6 +5,7 @@ use super::*;
 use crate::pause::{Took, Unheld};
 
 mod held;
+mod stepped;
 mod timers;
 mod whole;
 
