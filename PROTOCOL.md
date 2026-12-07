@@ -3374,14 +3374,28 @@ Three seams shape a link:
   quest on this machine again (`mycelium share <quest> --to
   <machine>`), to read, to write or as a seat. That command
   keeps that it did, as `given-since` beside the time, once its
-  gift is made, and the next taking back takes it away; the gift
+  gift is made, and says on stderr that the taking back holds
+  against that room's seats no longer. The file holds the time
+  it answers, and lifts that taking back alone: it is kept only
+  where the time is still the one the command read before it
+  made its gift, the next taking back takes it away before the
+  gift, and one left behind all the same answers an older time
+  and lifts nothing. Nor does a gift by hand that a build before
+  this one made after a taking back, which kept no such time:
+  share the quest with that room again. Where the time can't be
+  read the gift stands and nothing is lifted, and stderr names
+  what writes the time anew (`mycelium unshare <quest> --from
+  <machine>`); the gift
   is one in its own right, so that room is served the quest from
   then as any machine given it is. The maker's word stands
   through a taking back here and lifts nothing, being the older
   of the two. Nor does a seat a carry gave that room, nor the
   quest as a carry out of this machine gives it to that room to
   write, by the mark a person's `--write` makes: neither is a
-  person's gift, whoever ordered the carry. Where all else would
+  person's gift, whoever ordered the carry, and a carry out to a
+  room the quest was taken back from says on stderr that it
+  gives that room the quest to write again and lifts nothing for
+  its seats. Where all else would
   have let the arrival, its room is told that the quest was taken
   back from it, when, and the command that gives it again, as a
   carry told before then is told the first two. The gift is

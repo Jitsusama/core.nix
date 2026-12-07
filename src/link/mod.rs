@@ -4512,11 +4512,13 @@ impl Handing {
 
     /// Answers `ask` that its arrival is refused for a mark this end
     /// didn't make, and why, in words that open as `opens`, and says
-    /// so on the log.
-    fn refuse_unmarked(&self, ask: u64, opens: &str, error: &str) {
+    /// so on the log. `what` says which the mark was for, a carry or
+    /// its seat's own, since what mends the refusal differs: a carry
+    /// is carried again, a seat's own waits on a person.
+    fn refuse_unmarked(&self, ask: u64, opens: &str, what: &str, error: &str) {
         let (here, room) = &self.named;
         let why = format!(
-            "its quest's handover can't be marked here as taken from {room} for a carry: \
+            "its quest's handover can't be marked here as taken from {room} for {what}: \
              {error}"
         );
         said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
@@ -8622,13 +8624,18 @@ impl<S: Store> End<S> {
             ""
         };
         let handing = self.handing();
+        let what = if marking.is_a_seats_own() {
+            "its seat's own"
+        } else {
+            "a carry"
+        };
         let Ok(turn) = Arc::clone(&self.marks).try_acquire_owned() else {
             let waiting = format!(
                 "{MARKS_AT_ONCE} arrivals {} asked already wait for their marks here, as many \
                  as this end makes at once: carry it again once one has ended",
                 self.other
             );
-            return handing.refuse_unmarked(ask, opens, &waiting);
+            return handing.refuse_unmarked(ask, opens, what, &waiting);
         };
         tokio::spawn(async move {
             let marked = tokio::task::spawn_blocking(move || marking.make()).await;
@@ -8645,7 +8652,7 @@ impl<S: Store> End<S> {
                     said!("carry: let {room}, a sibling room, ask {arrival}");
                     handing.hand(ask, start).await;
                 }
-                Err(error) => handing.refuse_unmarked(ask, opens, &error),
+                Err(error) => handing.refuse_unmarked(ask, opens, what, &error),
             }
         });
     }
@@ -42257,6 +42264,24 @@ mod tests {
         /// It took the quest back from tern, and a carry then gave
         /// tern a seat on it.
         Seated,
+        /// As [`Self::GivenBack`], and a carry out of skiff then gave
+        /// tern the quest to write.
+        GivenBackCarried,
+        /// As [`Self::Given`], the gift one to write.
+        GivenToWrite,
+        /// As [`Self::Given`], the gift a seat.
+        GivenASeat,
+        /// As [`Self::Given`], and a carry out of skiff then gave tern
+        /// the quest to write, over the person's gift.
+        GivenCarried,
+        /// As [`Self::Given`], and a build before this one then took
+        /// the quest back: the gift gone and a newer time kept, what
+        /// said it was given by hand left as that build never knew
+        /// it. A carry out of skiff then gave tern the quest to write.
+        Outlived,
+        /// As [`Self::Given`], kept as the build before this one kept
+        /// it: an empty file, which answers no time.
+        GivenUntimed,
     }
 
     /// Has skiff take [`CARRIED`] back from tern as `took` says, and
@@ -42268,12 +42293,18 @@ mod tests {
             std::fs::write(pair.join("taken-back"), words).expect("a time kept");
         };
         let back = || shares.take_back("tern", CARRIED).expect("taken back");
-        // What a person's `share --to` keeps once its gift is made.
+        // What a person's `share --to` keeps once its gift is made:
+        // the time it answers, beside that time.
+        let kept = || {
+            let at = std::fs::read_to_string(pair.join("taken-back")).expect("a time kept");
+            std::fs::write(pair.join("given-since"), at).expect("kept as given by hand");
+        };
         let given = || {
             back();
             shares.give("tern", CARRIED).expect("given again");
-            std::fs::write(pair.join("given-since"), "").expect("kept as given by hand");
+            kept();
         };
+        let carried = || (shares.give_to_write("tern", CARRIED)).expect("given to write");
         match took {
             Took::Never => {}
             Took::Back => {
@@ -42304,6 +42335,38 @@ mod tests {
             Took::Seated => {
                 back();
                 (shares.seat_for_a_carry("tern", CARRIED)).expect("seated for a carry");
+            }
+            Took::GivenBackCarried => {
+                given();
+                back();
+                carried();
+            }
+            Took::GivenToWrite => {
+                back();
+                carried();
+                kept();
+            }
+            Took::GivenASeat => {
+                back();
+                shares.give_a_seat("tern", CARRIED).expect("given a seat");
+                kept();
+            }
+            Took::GivenCarried => {
+                given();
+                carried();
+            }
+            Took::Outlived => {
+                given();
+                let mark = shares.state.join("given/tern").join(CARRIED);
+                std::fs::remove_file(&mark).expect("the gift taken away");
+                let later = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(1);
+                keeps(later.to_string());
+                carried();
+            }
+            Took::GivenUntimed => {
+                back();
+                shares.give("tern", CARRIED).expect("given again");
+                std::fs::write(pair.join("given-since"), "").expect("kept with no time");
             }
         }
     }
@@ -43600,6 +43663,69 @@ mod tests {
         assert!(marked, "and its handover is marked as taken from tern");
     }
 
+    // Council 000088 on that change, 7 December 2026: what kept a
+    // person's gift by hand said nothing of which taking back it
+    // answered, so one that outlived its gift lifted the next under
+    // a carry's, and an empty one kept before read as any.
+    #[tokio::test]
+    async fn what_was_kept_of_an_older_taking_back_starts_no_seats_own_arrival() {
+        let since = "no person has given tern that quest on skiff since";
+        for how in [Took::Outlived, Took::GivenUntimed] {
+            let took = Seats {
+                took: how,
+                ..Seats::GIVEN
+            };
+            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+            let (answers, handed, marked) = arrivals_asked_seated(
+                MadeBy::Kept("kestrel"),
+                true,
+                &[],
+                (Proof::Key, false),
+                (asked, took),
+            )
+            .await;
+            assert!(
+                matches!(answers.as_slice(), [Err(why)] if why.contains(since)),
+                "it answers no taking back that stands: {how:?} {answers:?}"
+            );
+            assert!(
+                handed.is_empty() && !marked,
+                "nothing is started, and no mark is put back: {how:?} {handed:?}"
+            );
+        }
+    }
+
+    // The same council: the lift was shown for a gift to read alone,
+    // and no case gave by hand, took back and then carried, the one
+    // where both halves of what lifts must hold.
+    #[tokio::test]
+    async fn a_persons_gift_of_any_kind_lifts_a_taking_back_and_a_carrys_after_one_lifts_none() {
+        let arrives = async |how: Took| {
+            let took = Seats {
+                took: how,
+                ..Seats::GIVEN
+            };
+            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+            let made = MadeBy::Kept("kestrel");
+            arrivals_asked_seated(made, true, &[], (Proof::Key, false), (asked, took)).await
+        };
+        for how in [Took::GivenToWrite, Took::GivenASeat, Took::GivenCarried] {
+            let (answers, handed, marked) = arrives(how).await;
+            assert!(
+                matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
+                "given by hand since, its seat's own arrival starts: {how:?} {answers:?}"
+            );
+            assert!(marked, "and its handover is marked: {how:?}");
+        }
+        let (answers, handed, marked) = arrives(Took::GivenBackCarried).await;
+        let since = "no person has given tern that quest on skiff since";
+        assert!(
+            matches!(answers.as_slice(), [Err(why)] if why.contains(since)),
+            "taken back again, a carry's gift lifts none: {answers:?}"
+        );
+        assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+    }
+
     // The taking back is told a room only where all else would have
     // let its seat arrive: one its maker gave nothing, or whose quest
     // skiff only reaches, hears that no carry was told and no more,
@@ -43659,7 +43785,7 @@ mod tests {
         )
         .await;
         let unmarked = "nothing started: skiff starts no arrival for tern: its quest's handover \
-                        can't be marked here as taken from tern for a carry: ";
+                        can't be marked here as taken from tern for its seat's own: ";
         assert!(
             matches!(answers.as_slice(), [Err(why)] if why.starts_with(unmarked)),
             "refused before its node is asked, saying the mark can't be made: {answers:?}"

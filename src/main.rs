@@ -6759,12 +6759,12 @@ fn shared_within(
     let read = matches!(gift, Gift::Read | Gift::Attached);
     std::thread::spawn(move || {
         let (quest, to, done) = run;
+        // Read before the gift is made, so a taking back that comes
+        // between the gift and what keeps it is the newer word.
+        let before = shares.taken_back(&to, &quest);
         let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
         done.0.store(given.is_ok(), Ordering::Relaxed);
-        // A person's word, as a carry's gift of the quest is not: it
-        // lets a room's seats arrive of themselves again where the
-        // quest was taken back from that room here.
-        let given = given.and_then(|()| shares.keep_given_by_hand(&to, &quest));
+        let given = given.and_then(|()| kept_as_given(&shares, (&to, &quest), before));
         let left = within.saturating_sub(began.elapsed());
         let reached = given.and_then(|()| {
             let mut node = reached::Node::new(socket);
@@ -6802,6 +6802,47 @@ fn shared_within(
         });
     let took = done.1.get().copied();
     (reached, writing_left(&marks, (&to, &quest), (read, took)))
+}
+
+/// Keeps that a person gave the machine `to` the quest `quest` by
+/// hand, as a carry's gift of it is not, which lets a room's seats
+/// arrive of themselves again where the quest was taken back from
+/// that room here ([`Places::keep_given_by_hand`]), `before` being
+/// when it was last taken back as this share read it before its gift.
+/// Where this gift lifts a taking back, stderr says so with what
+/// takes it back again, since a share that narrows a gift lifts it
+/// as any does. A time that can't be read lifts nothing and fails no
+/// share, the gift standing as it was asked: stderr says what writes
+/// the time anew.
+///
+/// # Errors
+///
+/// When that can't be kept for a reason saying it again may mend.
+fn kept_as_given(
+    shares: &Places,
+    (to, quest): (&str, &str),
+    before: io::Result<Option<jiff::Timestamp>>,
+) -> io::Result<()> {
+    let unread = |error: io::Error| io::Error::new(io::ErrorKind::InvalidData, error.to_string());
+    let kept = before
+        .map_err(unread)
+        .and_then(|before| shares.keep_given_by_hand(to, quest, before));
+    match kept {
+        Ok(Some(at)) => tell!(
+            "mycelium: {quest} was taken back from {to} here at {at}; given by hand now, \
+             that taking back holds against {to}'s own seats no longer. `mycelium unshare \
+             {quest} --from {to}` takes it back again"
+        ),
+        Ok(None) => {}
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => tell!(
+            "mycelium: {quest} is given to {to}, but when it was taken back from {to} here \
+             can't be read, so a seat arriving from {to} of itself still starts none of \
+             it: `mycelium unshare {quest} --from {to}` writes that time anew and takes \
+             this gift back, so share it again after ({error})"
+        ),
+        Err(error) => return Err(error),
+    }
+    Ok(())
 }
 
 /// What stands of the machine `to`'s writing of `quest` as a share

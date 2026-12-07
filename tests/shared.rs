@@ -165,8 +165,16 @@ fn a_share_after_an_unshare_keeps_that_the_quest_was_given_by_hand_since() {
     recorded(home);
     let pair = home.join("s/mycelium/siblings/skiff").join(QUEST);
     let since = pair.join("given-since");
-    let to_skiff = || share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+    // Shared, with no node to say the machine holds it.
+    let to_skiff = || {
+        let (_, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+        assert_eq!(line["reason"], "no-node", "{line}");
+    };
 
+    // The pair's folder stands on a machine another made, which
+    // keeps its maker's word there: nothing is kept in it all the
+    // same where the quest was never taken back.
+    fs::create_dir_all(&pair).expect("the pair's folder");
     to_skiff();
     assert!(!since.exists(), "never taken back, nothing is kept");
     let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
@@ -177,6 +185,80 @@ fn a_share_after_an_unshare_keeps_that_the_quest_was_given_by_hand_since() {
     let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
     assert!(out.status.success(), "{line}");
     assert!(!since.exists(), "and taken back again, that goes too");
+}
+
+// Council 000088 on that change, 7 December 2026: a share that
+// couldn't keep that it gave the quest by hand could have gone
+// silent with every test passing, and the person told it went
+// through while the room's seats stayed refused.
+#[test]
+fn a_share_that_cant_keep_that_it_gave_the_quest_by_hand_is_refused_saying_so() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let since = home.join("s/mycelium/siblings/skiff").join(QUEST);
+    let since = since.join("given-since");
+    let to_skiff = || share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+
+    to_skiff();
+    let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
+    assert!(out.status.success(), "{line}");
+    fs::create_dir_all(&since).expect("a folder where it is kept");
+    let (out, line) = to_skiff();
+    let why = line["why"].as_str().unwrap_or_default();
+    assert!(
+        line["reason"] == "refused" && why.contains("can't be kept"),
+        "it says what it couldn't keep: {line}"
+    );
+    assert!(why.contains("say it again to keep it"), "and what mends it");
+    assert!(!out.status.success(), "and fails: {line}");
+}
+
+// The same council: a share that lifted a taking back said nothing
+// of it, one that narrows a gift as much as any; and a time that
+// couldn't be read refused every share for that machine, told to say
+// it again, which reads the same time again.
+#[test]
+fn a_share_says_where_it_lifts_a_taking_back_and_stands_where_its_time_cant_be_read() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let pair = home.join("s/mycelium/siblings/skiff").join(QUEST);
+    let to_skiff = || {
+        let (ran, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+        assert_eq!(line["reason"], "no-node", "shared, with no node: {line}");
+        String::from_utf8_lossy(&ran.stderr).into_owned()
+    };
+    let lifts = "that taking back holds against skiff's own seats no longer";
+    let unshare = format!("`mycelium unshare {QUEST} --from skiff`");
+
+    let said = to_skiff();
+    assert!(!said.contains(lifts), "never taken back: {said}");
+    let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
+    assert!(out.status.success(), "{line}");
+    let at = fs::read_to_string(pair.join("taken-back")).expect("when is kept");
+    let said = to_skiff();
+    assert!(
+        said.contains(lifts) && said.contains(&at) && said.contains(&unshare),
+        "it says the taking back it lifts, and what takes it back again: {said}"
+    );
+    assert_eq!(
+        fs::read_to_string(pair.join("given-since")).ok(),
+        Some(at),
+        "and keeps the time it answers"
+    );
+    let said = to_skiff();
+    assert!(
+        !said.contains(lifts),
+        "said where it lifts, not after: {said}"
+    );
+
+    fs::write(pair.join("taken-back"), "soon").expect("words that are no time");
+    let said = to_skiff();
+    assert!(
+        said.contains("can't be read") && said.contains(&format!("{unshare} writes that time")),
+        "the gift stands, and it says what writes the time anew: {said}"
+    );
 }
 
 // KP0L6A fa0993b6, 5 December: a share that says nothing of writing
