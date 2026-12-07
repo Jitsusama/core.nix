@@ -272,6 +272,14 @@ in
           cat complaints
           exit 1
         fi
+        # A Neovim whose encoder doesn't know sort_keys takes the option and
+        # sorts nothing, which would bring an order that changes from build
+        # to build back without a word.
+        grep -o '"[^"]*":{"[a-z]*":' $out | sed -e 's/^"//' -e 's/":{"[a-z]*":$//' > names || true
+        LC_ALL=C sort -c names || {
+          echo "waiting.lua's names aren't in order: this Neovim's encoder doesn't sort its keys"
+          exit 1
+        }
       '';
 
   # The status line, and what it tells a file's place and git's state by:

@@ -501,6 +501,7 @@ impl Guard {
     /// keep let go since, and unoffered now for its folder, stayed held
     /// by that keep.
     pub(super) fn say_unoffered(&mut self) {
+        self.forget_wont_run();
         let unoffered = std::mem::take(&mut self.unoffered);
         let memory = &mut self.memory;
         memory
