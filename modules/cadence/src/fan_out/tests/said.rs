@@ -417,6 +417,58 @@ fn a_seats_time_too_far_off_to_count_from_is_no_time() {
     );
 }
 
+// Each record beyond the node is counted apart: two unread three reads
+// running are each asked of the keeper, in the words of its own read.
+// One that reads, or is no longer there, is counted no more.
+#[test]
+fn each_record_unread_is_counted_apart_and_one_gone_is_counted_no_more() {
+    let scene = Scene::new();
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("seats-status.json");
+    fs::write(&path, "{\"asks\": []}").expect("a record that names no time");
+    let unit = Asked {
+        seats: Some(path.clone()),
+        ..Asked::default()
+    };
+    let mut state = State::default();
+    // What a read that finds both unread has due.
+    let blind_read = |state: &mut State| {
+        let slow = Err("the node was slow");
+        further(&unit, &scene.look(NOW), state, slow).0
+    };
+    let before = [blind_read(&mut state), blind_read(&mut state)];
+    assert!(
+        before.iter().all(Vec::is_empty),
+        "the keeper was asked before the third read running: {before:?}"
+    );
+    let third = blind_read(&mut state);
+    let to_keeper: Vec<&str> = third
+        .iter()
+        .filter(|line| line.to == KEEPER && line.asks)
+        .map(|line| line.text.as_str())
+        .collect();
+    let [of_seats, of_waits] = to_keeper.as_slice() else {
+        panic!("the keeper wasn't asked of each record apart: {third:?}");
+    };
+    assert!(
+        of_seats.contains("its read of the seats' record has failed 3 reads running")
+            && of_seats.ends_with("That read's last words: it names no time it was written"),
+        "the keeper wasn't asked of the seats' record in its own read's words: {of_seats}"
+    );
+    assert!(
+        of_waits.contains("its read of the unanswered has failed 3 reads running")
+            && of_waits.ends_with("That read's last words: the node was slow"),
+        "the keeper wasn't asked of the unanswered in its own read's words: {of_waits}"
+    );
+    fs::remove_file(&path).expect("the record goes");
+    let (_, read_as) = further(&unit, &scene.look(NOW), &mut state, Ok(""));
+    assert!(
+        state.blind.is_empty() && read_as.iter().any(|read| read == "no seats' record"),
+        "a record gone, or one that read, was still counted unread: {:?}, {read_as:?}",
+        state.blind
+    );
+}
+
 // A spell's kept `since` is whatever the state's file holds. One yet
 // to come, as a clock set back leaves one, or too far off to count
 // from says no minutes: none it could say would be true.
