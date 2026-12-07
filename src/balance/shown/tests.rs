@@ -964,6 +964,14 @@ fn the_pack_says_only_the_reasons_and_figures_it_holds() {
         shown.trim_end().ends_with(&full),
         "the memory a verdict stands on is said:\n{shown}"
     );
+    steady.memory = Some(0);
+    let shown = packing(steady.clone());
+    assert!(
+        shown
+            .trim_end()
+            .ends_with("stay as they are; 41 of their 288 cores are taken, with 96 kept free"),
+        "a share of no memory isn't said:\n{shown}"
+    );
     steady.memory = None;
     steady.emptiest = None;
     steady.kept = steady.weighed.clone();
@@ -1006,6 +1014,16 @@ fn one_machine_alone_and_two_are_said_as_they_are() {
             "pack: this minute the 1 machine that costs money and takes work stays as it is; \
              6 of its 192 cores are taken, with 96 kept free"
         ),
+        "{shown}"
+    );
+    // One alone its own word keeps is no "each of them".
+    let mut kept = alone.clone();
+    kept.kept = kept.weighed.clone();
+    let shown = packing(kept);
+    assert!(
+        shown
+            .trim_end()
+            .ends_with("stays as it is; 6 of its 192 cores are taken, with 96 kept free"),
         "{shown}"
     );
     // As many free as are kept free aren't fewer, and more taken than
