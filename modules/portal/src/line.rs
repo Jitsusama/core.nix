@@ -419,9 +419,10 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         }
         // Too long even so, as one that holds what he typed or a
         // cell's name may be at any width, it's cut at a whole word:
-        // its first words still say what became of his key, and the
-        // name of the cell Tab wrote on a command line by its address
-        // still says which cell that is.
+        // its first words still say what became of his key, which is
+        // why every note leads with that, and the name of the cell
+        // Tab wrote on a command line by its address still says which
+        // cell that is.
         if free >= LEAST
             && !says.whole
             && let Some([said, ..]) = says.note

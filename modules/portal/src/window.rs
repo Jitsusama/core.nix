@@ -1897,13 +1897,42 @@ mod tests {
         let line = &opened.rows()[13];
         assert!(
             line.starts_with(" NOR ")
-                && line.ends_with("The Mirror Builds Each\u{2026} can't be opened"),
+                && line.ends_with("can't open The Mirror Builds Each\u{2026}"),
             "{line:?}"
         );
         assert_eq!(
             opened.window.modes.note.as_deref().map(<[String]>::len),
             Some(3),
             "the failure's own words were dropped from a wider line"
+        );
+    }
+
+    #[test]
+    fn a_failed_open_cut_by_a_narrow_line_says_it_failed_before_it_names_the_cell() {
+        let mut opened = opened_in("echo ready; sleep 30", (50, 14));
+        opened.until("ready");
+        let long = json!({"changed": [{"key": "cell:MIRROR",
+            "title": "\u{3c0} - The Mirror Builds Each Night And Polishes Itself - world"}]});
+        opened
+            .window
+            .hear(Told::Node(Heard::Answer(long)))
+            .expect("it hears");
+        opened.finds();
+        opened.type_in("mirror");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        let cell = cells::at(&opened.window.held, "MIRROR").expect("it's held");
+        let failure = Failure::new(Exit::Unavailable, "").because("it said nothing");
+        let refused = Answered::Words(Box::new(cell), Err(failure));
+        opened.window.hear(Told::Reach(refused)).expect("it hears");
+        let narrowed = Told::Terminal(Event::Resize(30, 14), Instant::now());
+        opened.window.hear(narrowed).expect("it hears");
+        // The line cuts a note from its end, so a name that led would
+        // be all that's left of it, and would read as the cell he had
+        // come to.
+        let line = &opened.rows()[13];
+        assert!(
+            line.starts_with(" NOR ") && line.ends_with(" can't open The Mirror\u{2026}"),
+            "{line:?}"
         );
     }
 
@@ -2513,7 +2542,7 @@ mod tests {
             [""; 0],
             "a cell refused was asked for again"
         );
-        said_in_normal(&opened, "no other cell can be opened");
+        said_in_normal(&opened, "can't open any other cell");
         // Once he does anything else, a scroll here, it's counted from
         // the cell shown again.
         let later = Instant::now() + Duration::from_secs(2);
@@ -2586,7 +2615,7 @@ mod tests {
             [""; 0],
             "a cell refused was asked for again"
         );
-        said_in_normal(&opened, "no other cell can be opened");
+        said_in_normal(&opened, "can't open any other cell");
     }
 
     /// A window with the keys its own, the node holding three cells
@@ -2845,7 +2874,7 @@ mod tests {
         let heard = Told::Node(Heard::Answer(gone));
         opened.window.hear(heard).expect("it hears");
         opened.type_in(" b");
-        said_in_normal(&opened, "Gate on a Room is gone");
+        said_in_normal(&opened, "gone: Gate on a Room");
         assert_eq!(
             opened.asked(),
             [""; 0],
@@ -3166,7 +3195,7 @@ mod tests {
         let rows = opened.rows();
         assert_eq!(rows[0], "ready", "the window left its cell for nothing");
         assert!(
-            rows[13].starts_with(" NOR ") && rows[13].contains("couldn't be joined"),
+            rows[13].starts_with(" NOR ") && rows[13].contains("couldn't join"),
             "{:?}",
             rows[13]
         );
@@ -3907,7 +3936,7 @@ mod tests {
             [""; 0],
             "next asked again for the one cell that had just refused"
         );
-        said_in_normal(&opened, "no other cell that needs you can be opened");
+        said_in_normal(&opened, "can't open any other cell that needs you");
         // With the keys the cell's again the mirror is counted still,
         // and no key is named that would only take them and fail.
         opened.pressed_at(KeyCode::Char('i'), pressed + Duration::from_secs(120));
@@ -3963,7 +3992,7 @@ mod tests {
             [""; 0],
             "the leader's n asked again for the cell that had just refused"
         );
-        said_in_normal(&opened, "no other cell that needs you can be opened");
+        said_in_normal(&opened, "can't open any other cell that needs you");
     }
 
     #[test]
@@ -4258,8 +4287,9 @@ mod tests {
         let mut opened = opened("printf 'one two\\ntwo one\\none end'; sleep 30");
         opened.until("end");
         opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
-        // Each note is wider than the window's 60 columns: left unsaid,
-        // Return would seem a key the portal hadn't taken.
+        // Each note is wider than the room a 60-column line has for
+        // it: left unsaid, Return would seem a key the portal hadn't
+        // taken.
         let cases = [
             (
                 "/the gate that builds on a room was never here",
