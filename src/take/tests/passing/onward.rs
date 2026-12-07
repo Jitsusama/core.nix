@@ -169,6 +169,7 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
     // the word of the build it ran before, and one that names nothing.
     for named in [true, false] {
         let (tern, before, path) = restarted_on("jjj-mycelium");
+        let said_before = said_of_passing().len();
         if named {
             word_of(&tern, &before);
         } else {
@@ -188,9 +189,9 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
         // passing, which the word left by a node that wrote it as an
         // empty file makes untrue. It says what it read instead.
         assert_eq!(
-            said_of_passing().last(),
-            Some(&stray(&tern, &path)),
-            "and its log says what stands there (named: {named})"
+            said_of_passing()[said_before..],
+            [stray(&tern, &path)],
+            "and its log says once what stands there (named: {named})"
         );
         assert!(
             !beside(&tern, "mycelium.onward"),
@@ -206,6 +207,53 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
     };
     started::settle(&tern.given, &was, async { Ok(()) }).await;
     assert_eq!(said_of_passing().last(), Some(&unasked(&path)));
+}
+
+// Our council 000136, F13, 7 December 2026: nothing held the room's
+// own hold to be the reason said beside a stray word, where the first
+// mark must win whatever else stands.
+#[tokio::test]
+async fn a_rooms_hold_is_the_reason_said_beside_a_stray_word() {
+    let (tern, before, path) = restarted_on("jjj-mycelium");
+    word_of(&tern, &before);
+    let mark = tern.given.links.join("mycelium.alone");
+    std::fs::write(&mark, "").expect("the mark is laid");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    started::settle(&tern.given, &was, async { Ok(()) }).await;
+    assert_eq!(told(&tern.given).await, None, "its node is told nothing");
+    assert_eq!(
+        said_of_passing(),
+        [format!(
+            "take passed on no further: mycelium at {}, which this node proved: {} stands, \
+             and holds the build to this room",
+            path.display(),
+            mark.display()
+        )],
+        "and its log gives the mark as why, once"
+    );
+}
+
+// The same council, F10: PROTOCOL.md says a take onward of the build
+// a node runs already is answered `took` and passes nothing, and a
+// log line sends its reader to rely on that, with no test of it. The
+// tempting mend, a re-ask that tells the node, would pass a build on
+// the say of a take that proved nothing.
+#[tokio::test]
+async fn a_take_onward_of_the_build_a_node_runs_passes_nothing() {
+    let mut tern = stood();
+    let path = tern.build("jjj-mycelium", true);
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");
+    tern.given.runs = path.join("bin/mycelium");
+
+    let said = here(&tern.given, &onward(&path))
+        .await
+        .expect("it is answered");
+    assert_eq!(said["ended"], "took");
+    assert_eq!(told(&tern.given).await, None, "its node is told nothing");
+    assert!(!beside(&tern, "mycelium.onward"), "and no word is laid");
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
 }
 
 // Our council 000131, F19: the word was seen let go only where the
