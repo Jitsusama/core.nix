@@ -19811,6 +19811,8 @@ mod tests {
     mod runs_beside;
     // And a start that names a zone where the cut of a tree fails.
     mod treeless;
+    // And a machine no way in names any more.
+    mod unnamed;
 
     /// How long the test waits on the node before failing. Each wait ends
     /// the moment what it waits for happens, so this only bounds a hang:

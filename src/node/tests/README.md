@@ -68,3 +68,9 @@ module of its `tests` that shares its helpers:
   is a link's end, never a session, each cut to one line, on thirty
   lines a minute for each machine, the log saying why where it leaves
   them out, and the answer is the same with them and without.
+- `unnamed.rs`: a machine no way in names any more. One a way once
+  named, that no way the node keeps names, no link reached this run,
+  the book holds no make of and names no room, and no session is kept
+  on, is listed no more once the node has run a minute, its record
+  kept; each of the others stays listed, and so does every one while
+  a line has reached nobody yet or a ways file can't be read.
