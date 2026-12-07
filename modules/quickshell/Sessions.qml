@@ -1089,6 +1089,7 @@ Singleton {
     function windowHeard(window) {
         heardWindow(window);
         viewerCame(window);
+        portalCame(window);
         focusOpened(window);
         if (reopening && window.session === true)
             reopenedWindow(window.id);
@@ -3584,7 +3585,7 @@ Singleton {
     // kept so one press is one stamp: stamped again here, a wake's refusal
     // opening the launcher read as another press's and opened it twice
     // (#6519's tenth round).
-    function goTo(session, pressed) {
+    function goTo(session, pressed, byPortal) {
         root.goneTo = pressed ?? { address: String(session.address ?? ""), at: Date.now() };
         readKittyPid();
         if (session.presence?.hosted)
@@ -3620,7 +3621,7 @@ Singleton {
             return true;
         }
         if (!session.here && !session.window && !session.kitty)
-            return joinElsewhere(session);
+            return byPortal === true ? portalOn(session) : joinElsewhere(session);
         if (session.window) {
             Niri.act({ FocusWindow: { id: session.window.id } });
         } else if (session.kitty) {
@@ -3680,6 +3681,110 @@ Singleton {
         root.inSessions("pi-session", command, root.goesTo(session));
         Report.say(`joined session ${session.address} on ${session.machine}`);
         return true;
+    }
+
+    // The words the Portal's entry runs (modules/portal: `portal --hold`), or
+    // none where no Portal is installed; read at the press, since entries
+    // load after the shell starts. A case gives its own.
+    property var portalWords: null
+    function portalRuns() {
+        return (portalWords ?? DesktopEntries.byId("portal")?.command ?? []).map(String);
+    }
+    // The app id a portal opened on `address` goes by, which the portal
+    // never sets itself, so its window is found again by the cell it was
+    // opened on (U30BT9 [5655b230]); not by its title, which the portal
+    // writes and changes as he moves to another cell inside it. It's a
+    // session's class, as a join's window is, so every list, mark, key and
+    // daemon reads it as kitty's holding a session (NiriRecords.js's
+    // isSessionApp, the windows daemon's app_of), where a class of its
+    // own would be a program none of them knows. As a join's window, it
+    // holds no pi of this machine, which what looks for one under a
+    // session's window (jobs-sorter, pi-keys) already meets with a join.
+    // Its number is the address, each unit by its code in five digits,
+    // as many as the widest takes, so no two addresses write one number,
+    // behind a 0 that no number inSessions counts opens with, those
+    // being times.
+    function portalNamed(address) {
+        const coded = String(address).toLowerCase().split("")
+            .map(each => String(each.charCodeAt(0)).padStart(5, "0")).join("");
+        return `pi-session.0${coded}`;
+    }
+    // Whether `named` is a portal's window's, as portalNamed writes them
+    // and no other: untaken is asked by a handler any program may call.
+    function aPortalsName(named) {
+        return /^pi-session\.0(\d{5})+$/.test(String(named ?? ""));
+    }
+    // The void's line's Ctrl+] on a session that runs on another machine,
+    // with no window here: the portal on it, in a new window of the
+    // sessions' kitty where Go To would open its join, rather than a bare
+    // attach, since the portal is the one window on a cell he then moves
+    // on from (WCJQSG [d769b455], on Joel's "one window, one TUI"). A
+    // press on one whose portal window niri still lists raises that window,
+    // never a second ([13220317]); one asked for is still coming for as
+    // long as a viewer's window is waited for (viewPatience), the portal
+    // being slower to draw than a join, which reaches its machine first.
+    // The window is the one opened on that cell: where he has since moved
+    // it to another cell inside, a press on the first still raises it, and
+    // one on the other opens a second, which is said to the journal by the
+    // cell asked. With no Portal installed it joins as Go To does, and
+    // with no words to join by it's refused the same way, by joinElsewhere.
+    // The address follows a `--`, so one opening with a hyphen is no
+    // option to the portal.
+    function portalOn(session) {
+        const runs = portalRuns();
+        const words = session.attach;
+        if (runs.length === 0 || !words || (Array.isArray(words) && words.length === 0))
+            return joinElsewhere(session);
+        const named = portalNamed(session.address);
+        const listed = listedNamed(named);
+        if (listed) {
+            Niri.act({ FocusWindow: { id: listed.id } });
+            Report.say(`raised the portal opened on ${session.address}, window ${listed.id}`);
+            return true;
+        }
+        if (Date.now() - (attaching[named] ?? 0) < viewPatience)
+            return true;
+        attaching = Object.assign({}, attaching, { [named]: Date.now() });
+        root.inSessions("pi-session", runs.concat(["--", String(session.address)]),
+            root.goesTo(session), named);
+        Report.say(`opened the portal on ${session.address}, on ${session.machine}`);
+        return true;
+    }
+
+    // A portal's window, listed, is coming no longer, so one he closes
+    // opens again at his next press rather than reading as still coming
+    // for what is left of viewPatience.
+    function portalCame(window) {
+        const named = String(window?.opened ?? "");
+        if (aPortalsName(named) && drawnHere(window))
+            portalSettled(named);
+    }
+    // Nor is one the script says no kitty took (untaken), asked for no
+    // later than the script began: his next press asks afresh, as a
+    // viewer's does, rather than going nowhere for the rest of the wait.
+    // One whose kitty only didn't answer (`why`, "unanswered") may yet
+    // open its window, as a viewer's may, so it stays coming for the wait:
+    // let go, a press would open a second beside the one on its way. The
+    // press is told nothing either way, as a join no kitty took tells
+    // none; the journal says which it was.
+    function portalUntaken(named, asked, why) {
+        if (attaching[named] === undefined || attaching[named] > Number(asked))
+            return;
+        if (why === "unanswered") {
+            console.info(`sessions: the sessions kitty didn't answer for the portal asked for as `
+                + `${named}; its window may yet come, so it's still coming`);
+            return;
+        }
+        console.info(`sessions: no sessions kitty took the portal asked for as ${named}, `
+            + "so a press asks for it afresh");
+        portalSettled(named);
+    }
+    function portalSettled(named) {
+        if (attaching[named] === undefined)
+            return;
+        const still = Object.assign({}, attaching);
+        delete still[named];
+        attaching = still;
     }
 
     // Views a hosted session in a new window of the sessions' kitty, by its
@@ -4089,11 +4194,15 @@ Singleton {
     // A give-up heard with its cause and then again without, as the
     // script's fallback sends when qs loses the shell's answer to the
     // first (ipc-replies-whole.patch), is taken once: the second would end
-    // a refusal the first kept. One naming no viewer as viewerNamed names
-    // them is no ask of the shell's, so it's let be, its words unsaid.
+    // a refusal the first kept. A portal's is heard the same way and is
+    // coming no longer, unless its kitty only didn't answer
+    // (portalUntaken). One naming neither, as viewerNamed and portalNamed
+    // name them, is no ask of the shell's, so it's let be, its words
+    // unsaid.
     function untaken(named, asked, cause) {
         const given = cause === undefined ? "" : String(cause);
-        if (!Viewers.aViewersName(named) || !/^\d+$/.test(String(asked)))
+        const portal = aPortalsName(named);
+        if ((!portal && !Viewers.aViewersName(named)) || !/^\d+$/.test(String(asked)))
             return;
         const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";
         if (why !== given)
@@ -4104,6 +4213,10 @@ Singleton {
         }
         if (given !== "")
             causedAsks = causedKept(named, String(asked));
+        if (portal) {
+            portalUntaken(named, asked, why);
+            return;
+        }
         if (attaching[named] === undefined) {
             refusedUntaken(named, Number(asked), why);
             return;
@@ -5109,6 +5222,12 @@ Singleton {
     // Whether live, resting and ending have been made once, since each is
     // made again only when what it holds moves.
     property bool relived: false
+    // Whether the node's sessions were heard once: set as the source first sorts them and
+    // nowhere else. `relived` is set by a window's coming too (the windows daemon's first
+    // answer), which says nothing of the node's sessions, so what reads a session not here
+    // as one gone, as Super+S's line does of a cell, waits on this (council 000006 over
+    // #8517).
+    property bool heard: false
     // Each parked session's record, { file, presence, kitty, held }, as
     // `live` keeps the running ones'.
     property var resting: []
@@ -5331,6 +5450,7 @@ Singleton {
         target: PiSource
         function onSorted() {
             root.relive();
+            root.heard = true;
         }
     }
 
@@ -5478,7 +5598,7 @@ Singleton {
     // own window here, which goTo can't yet see. One woken on another
     // machine opens its window there, which takes Joel nowhere, so only
     // goTo's answer counts for it, and a can't-go is said rather than hidden.
-    function wakeToGo(resting, session) {
+    function wakeToGo(resting, session, byPortal) {
         const woke = Boolean(resting) && !wokenByViewing(resting);
         // This press is stamped before the wake, which a node out of reach
         // refuses at once (PiSource's steer), so that refusal is told as
@@ -5502,7 +5622,7 @@ Singleton {
         // A session woken here reopens by its wake, so what goTo can't open meanwhile is
         // nothing refused, and isn't said as a press that did nothing (waking).
         root.waking = woke && resting.here !== false ? String(session.address ?? "") : "";
-        const went = goTo(session, pressed);
+        const went = goTo(session, pressed, byPortal);
         // Gone, Joel types where it took him, so the wake's late refusal is
         // held for his next opening (SessionRow.refusalTold; #6519's F166).
         if (woke && went)

@@ -35,6 +35,7 @@ let
     ./checks/people.nix
     ./checks/power.nix
     ./checks/programs.nix
+    ./checks/qt.nix
     ./checks/quests.nix
     ./checks/ready-rows.nix
     ./checks/selection.nix

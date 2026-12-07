@@ -134,6 +134,31 @@ function run(failures) {
     }
     machine("Return alone stays", Standing.keysFitted([["\u21b5", "open"]], keysWide, 0)
         .length, 1);
+    // A tell too wide for its room is cut at whole words behind an
+    // ellipsis: its name first, down to its first word, then its words,
+    // no dot or space left before the ellipsis; one that fits, and what
+    // follows it, stay as told, as does its colour.
+    const tell = [["Listening Quest Two", "not opened \u00b7 it runs far away", "alert"]];
+    for (const [room, said] of [
+        [60, "Listening Quest Two|not opened \u00b7 it runs far away"],
+        [49, "Listening Quest Two|not opened \u00b7 it runs far away"],
+        [48, "Listening Quest\u2026|not opened \u00b7 it runs far away"],
+        [42, "Listening\u2026|not opened \u00b7 it runs far away"],
+        [38, "Listening\u2026|not opened \u00b7 it runs far\u2026"],
+        [32, "Listening\u2026|not opened \u00b7 it runs\u2026"],
+        [24, "Listening\u2026|not opened\u2026"],
+        [3, "Listening\u2026|not\u2026"]
+    ]) {
+        machine(`a tell in ${room}`, Standing.toldCut(tell, keysWide, room)
+            .map(key => `${key[0]}|${key[1]}`).join(" "), said);
+    }
+    machine("a tell cut keeps its colour and what follows it",
+        Standing.toldCut(tell.concat([["d", "close"]]), keysWide, 56),
+        [["Listening Quest\u2026", "not opened \u00b7 it runs far away", "alert"], ["d", "close"]]);
+    machine("a key beside a tell is never cut, with no room at all for either",
+        Standing.toldCut(tell.concat([["d", "close"]]), keysWide, 3),
+        [["Listening\u2026", "not\u2026", "alert"], ["d", "close"]]);
+    machine("nothing told is nothing cut", Standing.toldCut([], keysWide, 0), []);
     // On the find they give way by need instead, the words named first
     // going first, in their order, wherever they're drawn: the
     // completion, whose ghost the line shows, then next time, and

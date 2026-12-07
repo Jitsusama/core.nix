@@ -15,6 +15,10 @@
 const GLANCE = "glance";
 const LEAST = "least";
 const GLYPH = "glyph";
+// What toldCut takes off a text before it cuts it again, the ellipsis an
+// earlier cut left, and what it never leaves a cut ending in.
+const CUT_BEFORE = /\u2026$/u;
+const CUT_LEAVES = /[\s\u00b7,;:]+$/u;
 
 // Each fact as it reads its own way: a glyph that the fact before wears
 // too is drawn once, and a fact left saying nothing is left out.
@@ -98,6 +102,35 @@ function keysFitted(keys, wide, room, yielding = []) {
         kept = kept.filter((_, at) => at !== going);
     }
     return kept;
+}
+
+// A tell still wider than `room` once what it can drop has given way
+// (keysFitted keeps two): its name is cut at a whole word behind an
+// ellipsis, then its words likewise, each no shorter than its first word,
+// so what's said never runs over the facts or past the card. A refusal by
+// a long session's name did, "not opened · it runs in a terminal the
+// launcher can't reach" being most of the foot by itself (WCJQSG's ruling
+// [d769b455]; docs/design.md: a long name ends in an ellipsis, and a cut
+// falls at a whole word). Only a tell is cut, never a key's mark or word.
+function toldCut(said, wide, room) {
+    if (said.length === 0 || wide(said) <= room) {
+        return said;
+    }
+    const shorter = text => {
+        const words = text.replace(CUT_BEFORE, "").split(" ");
+        const cut = words.slice(0, -1).join(" ").replace(CUT_LEAVES, "");
+        return cut === "" ? text : `${cut}\u2026`;
+    };
+    const first = said[0].slice();
+    const made = () => [first].concat(said.slice(1));
+    for (const at of [0, 1]) {
+        let next = shorter(String(first[at]));
+        while (wide(made()) > room && next !== first[at]) {
+            first[at] = next;
+            next = shorter(next);
+        }
+    }
+    return made();
 }
 
 // Whether the selected row's d and y need telling the foot anew: all it

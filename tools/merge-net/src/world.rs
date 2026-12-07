@@ -1374,6 +1374,15 @@ impl World for Real {
             .is_ok_and(|head| crate::macs::skipped_at(&self.state, &head))
     }
 
+    fn mac_reads(&self, base: &str, head: &str) -> Result<Vec<String>, String> {
+        let moved = self.git(&["diff", "--name-only", "--no-renames", base, head])?;
+        Ok(moved
+            .lines()
+            .filter(|path| crate::macs::reads(path))
+            .map(str::to_owned)
+            .collect())
+    }
+
     fn changed(&self, base: &str, head: &str) -> Result<Changed, String> {
         // What two commits' checks differ in never changes, so it's kept.
         let kept = self
