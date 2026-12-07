@@ -1182,7 +1182,8 @@ pub(super) async fn stays(node: PathBuf, here: String, from: String, lift: bool)
 /// answered; a node that was asked and then went is answered as
 /// restarting, since the machine's `taken` fact says how it ended either
 /// way. The node is told too whether `from`'s node `passed` the build
-/// on, as the end handing it heard that of a room beside this one.
+/// on, as the end handing it heard that of any end but the machine
+/// that made this one.
 pub(super) async fn take(
     node: PathBuf,
     (here, from): (String, String),

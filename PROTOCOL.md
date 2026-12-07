@@ -2314,20 +2314,29 @@ The lines are:
     `take: OTHER asked it and named HERE, though OTHER has not said it
     is a room beside HERE: HERE takes a build that names it as one
     passed on, which its mark holds, from every machine but the one
-    that made it`. Its `harness` is
+    that made it`. So is a take that says `passed`, as one passed to
+    every room does and names none: `take: OTHER asked it and said its
+    node passes it on, though OTHER has not said it is a room beside
+    HERE: HERE takes a build said to be passed on as one, which its
+    mark holds, from every machine but the one that made it`. Its
+    `harness` is
     refused, as no room passes one on, and a sibling nothing proved is
     refused every take and told which proof it lacked. Each take an end
     refuses a sibling is said with why in the log of the node that
     dialled their link: the refusing room's own where it dialled, and
     the asking room's where that room did, since the end a machine
     dialled says its lines to that machine's dial, which says them on in
-    its own log. `passed` is
-    heard of a sibling alone, and of any other end changes nothing; an
+    its own log. `passed` lets
+    in no end that was not let in without it: of a sibling it is what
+    has its take handed on, of the machine that made this one it
+    changes nothing, and of any other end it only has the node told
+    the take is passed on, as above; an
     end older than the word passes over it, and takes a keyed sibling's
     take whether or not it is said. That a sibling is a room is its own
     word, so this narrows what a room's node asks and nothing a holder
     of its key may: an end a key proved that declares itself no worker
-    is taken either kind, as any lasting machine a key proves is, and a
+    is handed on for either kind, as any lasting machine a key proves
+    is, and a
     lasting machine takes nothing over a line it dialled. Any other
     worker is refused as before. No end hands a take on, and `from` is
     there so that one written to later, keeping the first asker's name,
@@ -11759,10 +11768,12 @@ held: a take of the machine that made it, one a session asks at the
 room's own socket, and one its follower asks by its timer (below) are
 taken as ever, onward or not, and a build so taken and proved goes out
 as its take asked, since only the first mark holds that. A link's end
-keeps that word only for a worker beside this one that a key proved, so
-a take from any other end a key proved, one that says it is no worker or
-says nothing of what it is, is by name too and trusted as any keyed end
-is, and so is one heard by an end that runs a build from before the
+keeps that word for every end a key proved but the machine that made
+this one, and says it too of a take that names this machine, so a take
+is held wherever it says either, whatever its asker is; one that says
+neither, from an end that says it is no worker or says nothing of what
+it is, is by name too and trusted as any keyed end is, and so is one
+heard by an end that runs a build from before the
 word. The hold is the running build's own as well: a node from before
 the mark reads none, so a room marked ahead of its take of a build that
 knows the mark, or pointed back to one that doesn't, still takes what is

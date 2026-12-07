@@ -39,9 +39,10 @@
 //! The end asked holds it too, since the asker's hold is by what
 //! each end last said and a take is heard ahead of the facts said
 //! before it: it tells its node of every take that names its
-//! machine as one a room beside it asks, whatever it holds the
-//! asker as, the machine that made it alone left out
-//! ([`named_by_no_room`]; council 000173).
+//! machine, or says it is passed on, as one a room beside it asks,
+//! whatever it holds the asker as, the machine that made it alone
+//! left out ([`named_by_no_room`], council 000173;
+//! [`passed_by_no_room`], council 000177).
 
 use super::{Asked, End, Here, Homed, There};
 use crate::store::Store;
@@ -86,6 +87,20 @@ pub(super) fn named_by_no_room(here: &str, other: &str) -> String {
         "take: {other} asked it and named {here}, though {other} has not said it is a room \
          beside {here}: {here} takes a build that names it as one passed on, which its mark \
          holds, from every machine but the one that made it"
+    )
+}
+
+/// What `here`'s log says as it hands its node a take `other` says
+/// its node passes on, where it doesn't hold `other` as a room beside
+/// it: a room alone passes a build on, and the end asked hears a take
+/// ahead of the facts said before it, so it may still hold the passer
+/// as what it said a minute ago. The take is held as a room's is all
+/// the same (council 000177, F3).
+pub(super) fn passed_by_no_room(here: &str, other: &str) -> String {
+    format!(
+        "take: {other} asked it and said its node passes it on, though {other} has not said \
+         it is a room beside {here}: {here} takes a build said to be passed on as one, which \
+         its mark holds, from every machine but the one that made it"
     )
 }
 
