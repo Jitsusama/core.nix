@@ -95,10 +95,6 @@ pub enum Heard {
     /// line told, a want answered or a row's act, which moves nothing here
     /// until the node says what came of it.
     Asked,
-    /// The launcher opened on Agents, by Joel's chord or walked from
-    /// outside by any program: its watch, paced while shut, is kept on
-    /// with no pace. It moves nothing here.
-    Looked,
 }
 
 /// Where the files the rows are made from are kept.
@@ -165,8 +161,7 @@ impl Heard {
     /// behind them that this daemon can see. An ask of the daemon's own is
     /// his. The rest may be either's: the windows and his to-dos, a file,
     /// an inbox, and how the starts stand, which the node is asked each
-    /// few seconds and once more as he lets them start. The launcher
-    /// opening is him looking, or a program walking it. Each kind is
+    /// few seconds and once more as he lets them start. Each kind is
     /// named, so one added is weighed here before it builds.
     pub const fn whose(&self) -> Whose {
         match self {
@@ -195,7 +190,6 @@ impl Heard {
             | Self::PutOffWant(..)
             | Self::StartsMoved
             | Self::Asked => Whose::His,
-            Self::Looked => Whose::Looks,
         }
     }
 }
@@ -303,10 +297,9 @@ impl Inputs {
     /// saying whether the rows are made now, and if so whether ahead of
     /// the floor (floor.rs): what the fleet says of itself is made at
     /// most once a second, what Joel asks and all that's heard just after
-    /// at once, and a window, a file or an inbox that moved at once too,
-    /// as is what's owed when the launcher opens. The loop's own
-    /// weighing, the floor told of the making it lets run, here so that
-    /// it's run as the loop runs it.
+    /// at once, and a window, a file or an inbox that moved at once too.
+    /// The loop's own weighing, the floor told of the making it lets
+    /// run, here so that it's run as the loop runs it.
     pub fn weighed(
         &mut self,
         said: Vec<Heard>,
@@ -434,7 +427,7 @@ impl Inputs {
                 }
             }
             Heard::StartsMoved => {}
-            Heard::Asked | Heard::Looked => return false,
+            Heard::Asked => return false,
         }
         true
     }
@@ -953,15 +946,23 @@ mod tests {
             &paths,
             at(900),
         );
-        let opened = inputs.weighed(
-            vec![Heard::Looked],
+        // His three seconds over and the floor long up, a step is made
+        // and not ahead of it, and the one after it held.
+        let later = inputs.weighed(
+            vec![step("waiting")],
             (&mut still, &mut floor),
             &paths,
-            at(1000),
+            at(4000),
+        );
+        let again = inputs.weighed(
+            vec![step("running")],
+            (&mut still, &mut floor),
+            &paths,
+            at(4100),
         );
         assert_eq!(
             (
-                first, held, as_it_was, moved, after, before, asked, his, opened
+                first, held, as_it_was, moved, after, before, asked, his, later, again
             ),
             (
                 Some(false),
@@ -972,13 +973,14 @@ mod tests {
                 Some(true),
                 Some(true),
                 Some(true),
+                Some(false),
                 None
             ),
             "the first step made, not ahead; the next held; one beside an inbox listed as it \
              was held too; one beside a window that moved made ahead; the step after it \
              held; a step after a window that moved made ahead; his ask before a window \
-             made ahead; the step after his ask ahead; the launcher opening with nothing \
-             owed making none"
+             made ahead; the step after his ask ahead; one past his three seconds made and \
+             not ahead; and the next held"
         );
     }
 
@@ -1025,13 +1027,11 @@ mod tests {
             (
                 all(&fleets, Whose::Fleets),
                 all(&eithers, Whose::Eithers),
-                all(&his, Whose::His),
-                Heard::Looked.whose()
+                all(&his, Whose::His)
             ),
-            (true, true, true, Whose::Looks),
+            (true, true, true),
             "each of the node's watches the fleet's, the desktop's, a file, an inbox and how \
-             the starts stand either's, each ask of the daemon's own his, and the launcher \
-             opening a look"
+             the starts stand either's, and each ask of the daemon's own his"
         );
         let paths = paths_in(&std::env::temp_dir().join("agents-asked"));
         let mut inputs = Inputs::default();
@@ -1044,13 +1044,12 @@ mod tests {
         assert_eq!(
             (
                 inputs.hear(Heard::Asked, &paths),
-                inputs.hear(Heard::Looked, &paths),
                 inputs.hear(stopped(), &paths),
                 inputs.hear(stopped(), &paths)
             ),
-            (false, false, true, false),
-            "that he asked or looked moves nothing by itself, the starts stopped do, and \
-             said again as they stand they don't"
+            (false, true, false),
+            "that he asked moves nothing by itself, the starts stopped do, and said again \
+             as they stand they don't"
         );
     }
 

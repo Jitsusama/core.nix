@@ -10,15 +10,16 @@
 //! those same watches. A window, a to-do, a file or an inbox that moved
 //! makes at once too, but lifts nothing after it: those are the fleet's
 //! as often as his, a session's window retitled or a steer landing in an
-//! inbox, and a lift for each would leave the floor seldom down. The
-//! launcher opening makes what's owed and lifts nothing after it either:
-//! the shell opens it for any program that walks it from outside, an
-//! agent's among them, as it does for his chord.
+//! inbox, and a lift for each would leave the floor seldom down.
 //!
 //! The floor runs from when one making began to when the next may, and
 //! is told so by the weighing that lets a making run: told apart, as a
 //! making ended, a loop that forgot to say so had no floor at all, and
-//! no case could see it.
+//! no case could see it. So a making that takes a second leaves none
+//! between it and the next, where from its end there was always one;
+//! at the 60 to 150 ms they take that is a tenth of the floor, and the
+//! hourly line's share of the thread says if they ever near it
+//! (makings.rs).
 
 use std::time::{Duration, Instant};
 
@@ -36,9 +37,6 @@ pub enum Whose {
     Fleets,
     /// His or the fleet's: the desktop, a file, an inbox.
     Eithers,
-    /// His or a program's, looking: the launcher opened, by his chord or
-    /// walked from outside.
-    Looks,
     /// His: an ask of the daemon's own.
     His,
 }
@@ -62,7 +60,7 @@ impl Whose {
     pub const fn lifts(self, moved: bool) -> Lift {
         match (self, moved) {
             (Self::His, _) => Lift::His,
-            (Self::Eithers, true) | (Self::Looks, _) => Lift::Once,
+            (Self::Eithers, true) => Lift::Once,
             (Self::Eithers, false) | (Self::Fleets, _) => Lift::None,
         }
     }
@@ -224,36 +222,6 @@ mod tests {
             "a window that moved made at once, the fleet's step after it held, an inbox \
              listed as it was making nothing of what's owed, the floor never lifted, the \
              fleet's own move lifting none and his ask lifting it though it moved nothing"
-        );
-    }
-
-    // The shell opens the launcher for any program that walks it from
-    // outside as for Joel's chord, and tells the daemon the same of
-    // both: lifting the floor for three seconds at each let an agent's
-    // walk hold it up.
-    #[test]
-    fn the_launcher_opening_makes_what_is_owed_and_lifts_nothing_after() {
-        let start = Instant::now();
-        let mut floor = Floor::default();
-        floor.makes(true, Lift::None, start);
-        let owed = floor.makes(true, Lift::None, start + ms(100));
-        let opened = floor.makes(false, Whose::Looks.lifts(false), start + ms(200));
-        let after = floor.makes(true, Lift::None, start + ms(300));
-        let again = floor.makes(false, Whose::Looks.lifts(false), start + ms(400));
-        let nothing = floor.makes(false, Whose::Looks.lifts(false), start + ms(500));
-        assert_eq!(
-            (
-                owed,
-                opened,
-                after,
-                again,
-                nothing,
-                floor.lifted(start + ms(500))
-            ),
-            (None, Some(true), None, Some(true), None, false),
-            "the fleet's move held, made as the launcher opens, the fleet's next held \
-             again, made as it opens once more, an opening with nothing owed making none, \
-             and the floor never lifted"
         );
     }
 }

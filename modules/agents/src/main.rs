@@ -282,13 +282,13 @@ fn own(
             return Some(json!({"heard": address}));
         }
         // What a line told, a want answered or a row's act changes comes
-        // back through the node's watches, so the loop is told he asked
-        // once the node has taken it, and makes the rows at once then and
-        // for a moment after (floor.rs). Told as the ask came, one the
-        // node never saw lifted the floor, for any program on the socket,
-        // and his moment could run out while the node, given five
-        // seconds, was still answering.
+        // back through the node's watches, so the loop is told he asked,
+        // and makes the rows at once for a moment after (floor.rs): as
+        // the ask comes, and again once the node has taken it, since the
+        // node is given five seconds to answer and his moment, counted
+        // from the ask alone, could be over before it had.
         if said["ask"] == "tell" {
+            let _ = told.send(Heard::Asked);
             let answer = tell::answer(said, &routes, node.as_deref(), now);
             if answer.get("sent").is_some_and(node_took) {
                 let _ = told.send(Heard::Asked);
@@ -317,6 +317,9 @@ fn own(
                 Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),
             });
         }
+        if said["ask"] == "answer" {
+            let _ = told.send(Heard::Asked);
+        }
         if let Some(answered) = wants.answer(said, node.as_deref(), now) {
             if node_took(&answered) {
                 let _ = told.send(Heard::Asked);
@@ -324,6 +327,7 @@ fn own(
             return Some(answered);
         }
         acts::steer_of(said, now).map(|steer| {
+            let _ = told.send(Heard::Asked);
             let answer = match &node {
                 Some(node) => acts::done(steer, node),
                 None => json!({"error": {"code": "unsteered",
@@ -449,17 +453,19 @@ fn sprouts_for_the_shell(
 
 /// The launcher opening on Agents asks the daemon nothing: its watch,
 /// paced while it's shut, is kept on with no pace. That's Joel looking,
-/// or a program walking the launcher from outside, which the shell
-/// opens it for as it does for his chord. So the loop hears a look and
-/// makes what the floor still owed (floor.rs), the rows he reads and
-/// acts on then a making old, not up to a second, and lifts nothing
-/// after it: heard as his ask, each walk of an agent's held the floor
-/// up for three seconds. What the watch held back is told before this
-/// making, and what the launcher takes of the two as an opening's rows
-/// being made is its own to say (Steady.js's making).
+/// so the loop hears it as his and makes what the floor still owed
+/// (floor.rs): the rows he reads and acts on are then a making old, not
+/// up to a second, and what he does next that the shell sends the node
+/// itself, a wake or Deal With It, shows at once inside his three
+/// seconds. The shell drops the pace for a program walking the launcher
+/// from outside too, so a walk lifts the floor as he does, until the
+/// shell tells the daemon of his acts and an opening need lift nothing.
+/// What the watch held back is told before this making, and what the
+/// launcher takes of the two as an opening's rows being made is its own
+/// to say (Steady.js's making).
 fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
     shared.on_unpaced(Box::new(move || {
-        let _ = told.send(Heard::Looked);
+        let _ = told.send(Heard::Asked);
     }));
 }
 

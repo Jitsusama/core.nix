@@ -30,11 +30,11 @@ fn the_loop_wakes_for_a_making_the_floor_holds() {
     );
 }
 
-/// The launcher opening on Agents is heard by the loop as a look, so the
+/// The launcher opening on Agents is heard by the loop as Joel's, so the
 /// floor holds nothing back from it: its watch, paced while shut, is kept
 /// on with no pace, and only that is heard, not the watch beginning.
 #[test]
-fn a_watch_dropping_its_pace_is_heard_as_a_look_and_its_beginning_isnt() {
+fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
     let folder = std::env::temp_dir().join(format!("agents-opening-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the socket");
@@ -68,28 +68,29 @@ fn a_watch_dropping_its_pace_is_heard_as_a_look_and_its_beginning_isnt() {
     let opened = heard.try_recv().map(|said| said.whose());
     assert_eq!(
         (begun, opened.ok(), heard.try_recv().is_err()),
-        (true, Some(Whose::Looks), true),
-        "nothing heard as the shut launcher's watch began, then the opening, a look, once"
+        (true, Some(Whose::His), true),
+        "nothing heard as the shut launcher's watch began, then the opening, his, once"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// What a row's act changes comes back through the node's watches, the
-/// fleet's own road, so the loop is told Joel asked once the node took
-/// it: held to the floor, what he did would show a second late. An ask
-/// the node never saw changes nothing there, and told of each, the loop
-/// lifted the floor for any program that said a word on the socket.
+/// What a line told, a want answered or a row's act changes comes back
+/// through the node's watches, the fleet's own road, so the loop is told
+/// Joel asked: held to the floor, what he did would show a second late.
+/// It's told as the ask comes and once more when the node has taken it,
+/// which is given five seconds to: counted from the ask alone, his three
+/// could be over before the node had answered.
 #[test]
-fn an_ask_the_node_took_is_heard_as_joels_and_one_it_never_saw_isnt() {
+fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
     let folder = std::env::temp_dir().join(format!("agents-asked-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the node's socket");
     let at_node = folder.join("node.sock");
     let node = UnixListener::bind(&at_node).expect("a node's socket");
-    // The node answers the first steer it's sent, and hangs up on the
-    // second once it has read it.
+    // The node answers each steer it's sent but the second, which it
+    // hangs up on once it has read it.
     let stood_in = thread::spawn(move || {
-        for answers in [true, false] {
+        for answers in [true, false, true, true] {
             let (stream, _) = node.accept().expect("the act asks the node");
             let mut answering = stream.try_clone().expect("a stream to answer on");
             let mut asks = BufReader::new(stream).lines();
@@ -105,55 +106,70 @@ fn an_ask_the_node_took_is_heard_as_joels_and_one_it_never_saw_isnt() {
             }
         }
     });
+    // The void hears a line naming no quest, and one session wants an
+    // answer.
+    let void = json!({"standing": "running", "presence": {"addresses": ["VOID"],
+        "standsAtTop": {"name": "The Void"}}});
+    let want = json!({"kind": wants::KIND, "address": "ABCDEF",
+        "answers": {"want": "which"}});
+    let (routes, wanted) = (Routes::default(), Wants::default());
+    routes.hold([Session(&void)].into_iter(), [].iter(), [].iter());
+    wanted.hold([&want].into_iter());
     let (told, heard) = mpsc::channel();
     let asked_of = |node: Option<PathBuf>| {
         own(
             told.clone(),
             node,
-            Routes::default(),
-            (Landings::default(), Wants::default()),
+            routes.clone(),
+            (Landings::default(), wanted.clone()),
             folder.join("feedback"),
         )
     };
     let (with_node, without) = (asked_of(Some(at_node)), asked_of(None));
     let talk = json!({"ask": "talk", "address": "ABCDEF", "text": "go on"});
+    let answer = json!({"ask": "answer", "address": "ABCDEF", "value": "this"});
     let asks = [
         (&with_node, talk.clone()),
         (&with_node, json!({"ask": "wake", "address": "ABCDEF"})),
-        (
-            &with_node,
-            json!({"ask": "talk", "address": "ABCDEF", "text": " "}),
-        ),
+        (&with_node, json!({"ask": "tell", "words": "go on"})),
+        (&with_node, answer),
         (&with_node, json!({"ask": "tell"})),
-        (&with_node, json!({"ask": "answer", "address": "ABCDEF"})),
-        (&with_node, json!({"ask": "health"})),
+        (&with_node, json!({"ask": "answer", "address": "NOBODY"})),
         (&without, talk),
+        (&with_node, json!({"ask": "health"})),
     ];
-    let heard_as: Vec<Option<Whose>> = asks
+    // How many times each was heard, where all it was heard as is his ask.
+    let heard_as: Vec<Option<usize>> = asks
         .iter()
         .map(|(own, ask)| {
             let _ = own(ask);
             let said: Vec<Heard> = heard.try_iter().collect();
-            matches!(said[..], [Heard::Asked]).then(|| said[0].whose())
+            said.iter()
+                .all(|one| matches!(one, Heard::Asked) && one.whose() == Whose::His)
+                .then_some(said.len())
         })
         .collect();
-    stood_in.join().expect("the node stood in for two steers");
-    let _ = std::fs::remove_dir_all(&folder);
+    // Before the node is waited on, which never ends where it was asked
+    // less than this expects.
     assert_eq!(
         heard_as,
         [
-            Some(Whose::His),
-            Some(Whose::His),
-            None,
-            None,
-            None,
-            None,
-            None
+            Some(2),
+            Some(2),
+            Some(2),
+            Some(2),
+            Some(1),
+            Some(1),
+            Some(1),
+            Some(0)
         ],
-        "a talk the node took heard once as his ask, and a wake it was sent and never \
-         answered; a talk with no words, a tell nobody hears, an answer to a session that \
-         asks nothing, an ask that is none of those and a talk with no node, each unheard"
+        "heard as his ask twice, as it came and once the node took it: a talk, a wake the \
+         node was sent and never answered, a line told with words and a want answered; \
+         once, the node never asked: a tell with no words, an answer to a session that \
+         asks nothing and a talk with no node; and an ask that is none of those unheard"
     );
+    stood_in.join().expect("the node stood in for four steers");
+    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// The daemon's own socket, served as `serve` serves it, refuses a
