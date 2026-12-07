@@ -11,18 +11,21 @@ in one build and not in the next, and the libraries built differed from build to
 
 For each step this follows the file's imports through each module's qmldir as qmlcachegen's
 importer does (its `import`, `depends` and `default import` lines, never a plain `optional
-import`) and asks, of each thing a module built in this tree makes, whether the step waits for
-it. A wait is any path through the graph, an order-only one included, which is the kind a target's
-dependency gives each of its commands and all a build from nothing needs. A thing that itself
-waits for the step is passed by: the step never sees it, the same in every build, which is Qt's
-own circle between a style and its implementation. Any other the step doesn't wait for is
-refused, with the line that would name the wait in
+import`), and through the imports written in each such module's own QML files, which the
+importer reads with a file once a type of it is used. Every file is followed, used or not, so
+this asks for a wait the step may not need and never misses one it does. It asks, of each thing
+a module built in this tree makes, whether the step waits for it. A wait is any path through
+the graph, an order-only one included, which is the kind a target's dependency gives each of
+its commands and all a build from nothing needs. A thing that itself waits for the step is
+passed by: the step never sees it, the same in every build, which is Qt's own circle between a
+style and its implementation. Any other the step doesn't wait for is refused, with the line
+that would name the wait in
 modules/quickshell/qtdeclarative-qml-compiled-after-what-it-imports.patch.
 
 A graph this can't read is refused as well, since the patch skips a target Qt no longer has
 without a word and only this would say so: one with no step, a step compiling other than one
-file, no module's type file or copied files found, or a module imported whose type file nothing
-found makes.
+file, no module's type file or copied files found, a module with no qmldir written, or a module
+imported whose type file nothing found makes.
 """
 
 from __future__ import annotations
@@ -100,7 +103,7 @@ def made(before: Graph) -> dict[tuple[str, str], tuple[str, str]]:
         files = [one for one in inputs if one.startswith(MODULES) and one.endswith(".qmltypes")]
         if len(files) != 1:
             continue
-        module = str(Path(files[0]).parent)[len(MODULES) :].replace("/", ".")
+        module = module_of(files[0])
         things[module, "type file"] = (files[0], Path(target).name)
         copies = target.removesuffix(TYPES) + COPIES
         if copies in before:
@@ -117,13 +120,36 @@ def owners(before: Graph) -> dict[str, str]:
     return {folder: names[0] for folder, names in found.items() if len(names) == 1}
 
 
-def imported(build: Path, source: Path, own: list[str]) -> set[str]:
-    """Give every module a QML file imports, and each module those bring with them.
+def module_of(file: str) -> str:
+    """Give the module whose folder of the build a file is in, as an import names it."""
+    return str(Path(file).parent)[len(MODULES) :].replace("/", ".")
 
-    Its own module is one of them, imported by every file in it without being named.
+
+def named(source: Path) -> list[str]:
+    """Give the modules a QML file imports by name."""
+    return re.findall(r"^\s*import\s+([A-Za-z][\w.]*)", source.read_text("utf-8"), re.MULTILINE)
+
+
+def written(before: Graph, things: dict[tuple[str, str], tuple[str, str]]) -> dict[str, list[str]]:
+    """Give each module the modules its own QML files import by name.
+
+    Its files are the ones the step that copies them names as what it copies.
     """
-    names = re.findall(r"^\s*import\s+([A-Za-z][\w.]*)", source.read_text("utf-8"), re.MULTILINE)
-    names += [str(Path(one).parent)[len(MODULES) :].replace("/", ".") for one in own]
+    names = {}
+    for (module, thing), (copies, _) in things.items():
+        if thing == "QML files":
+            near = {copies, *before.get(copies, ())}
+            files = {one for node in near for one in before.get(node, ()) if one.endswith(".qml")}
+            names[module] = sorted({name for one in files for name in named(Path(one))})
+    return names
+
+
+def imported(build: Path, first: list[str], files: dict[str, list[str]]) -> set[str]:
+    """Give each of the modules named first that this tree holds, and each module those bring.
+
+    A module brings what its qmldir imports and what its own QML files import.
+    """
+    names = list(first)
     seen: set[str] = set()
     while names:
         name = names.pop()
@@ -131,6 +157,7 @@ def imported(build: Path, source: Path, own: list[str]) -> set[str]:
         if name in seen or not qmldir.exists():
             continue
         seen.add(name)
+        names += files.get(name, [])
         for line in qmldir.read_text("utf-8").splitlines():
             said = line.split()
             if len(said) > 1 and said[0] in FOLLOWED and (said[0] != "default" or "import" in said):
@@ -168,11 +195,19 @@ def unwaited(build: Path) -> tuple[list[str], int, dict[tuple[str, str], list[st
     modules = owners(before)
     found = {thing for _, thing in things}
     unread = [f"no module's {thing} found" for thing in KINDS if thing not in found]
+    # A module is followed by its qmldir, so one not written by now would be passed by unseen.
+    unread += [
+        f"{module} has no qmldir yet"
+        for module, _ in things
+        if not (build / MODULES / module.replace(".", "/") / "qmldir").exists()
+    ]
+    files = written(before, things)
     odd, steps = compiles(before)
     lacking = defaultdict(list)
     for output, source, own in steps:
         folder = output.split(COMPILED)[0]
-        for module in sorted(imported(build, build / source, own)):
+        first = [*named(build / source), *(module_of(one) for one in own)]
+        for module in sorted(imported(build, first, files)):
             if (module, "type file") not in things:
                 unread.append(f"nothing found makes the type file of {module}")
             for thing in KINDS:

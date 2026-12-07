@@ -103,28 +103,54 @@
   # The shell's own Qt compiles each of its QML files ahead of time only once
   # what the file imports is made
   # (qtdeclarative-qml-compiled-after-what-it-imports.patch), as
-  # modules/quickshell/tests/qt-compiles-qml-after-what-it-imports.py reads
+  # modules/quickshell/tests/qt_qml_waits.py reads
   # from the graph Qt's build is run by. A file compiled before a module it
   # imports had its types written kept fewer of its functions compiled, with
   # no word said, so Qt's libraries differed between two builds whenever the
   # builder was busy. The graph is read rather than Qt built twice, since two
   # builds agree by luck more often than not while the graph lacks its waits
-  # every time: Qt is unpacked, patched and configured as the shell's is, and
+  # every time: Qt is unpacked, patched and configured as the shell's is,
+  # with its outputs and all else its configure is told left alone, and
   # nothing of it is built.
   qt-compiles-qml-after-what-it-imports = graphical.pkgs.quickshell.qt6.qtdeclarative.overrideAttrs {
     name = "qt-compiles-qml-after-what-it-imports";
-    outputs = [ "out" ];
-    # Nothing is built for its symbols to be split from.
-    separateDebugInfo = false;
     # Read as soon as it's written, the build's own phase left as Qt's is
-    # so the graph is the one ninja would be given.
+    # so the graph is the one ninja would be given. Ninja is asked for its
+    # order first, running nothing, since it refuses a circle of waits,
+    # which the reader would read as each waiting for the other.
     postConfigure = ''
-      ${lib.getExe pkgs.python3} ${../tests/qt-compiles-qml-after-what-it-imports.py} .
+      ninja -n > /dev/null
+      ${lib.getExe pkgs.python3} ${../tests/qt_qml_waits.py} .
     '';
     dontBuild = true;
-    installPhase = "touch $out";
+    # Each output Qt names is given empty, since its configure was told
+    # where each goes and nothing was built to put there.
+    installPhase = ''
+      for output in $(getAllOutputNames); do
+        touch "''${!output}"
+      done
+    '';
     dontFixup = true;
   };
+
+  # What qt-compiles-qml-after-what-it-imports reads Qt's graph by, held to
+  # graphs written by hand that each lack one thing, since that check runs
+  # it over one graph alone, which it passes: a reader that had stopped
+  # following an import, or took a graph it found nothing in for one in
+  # order, would pass there unseen
+  # (modules/quickshell/tests/qt-qml-waits-test.py). Only the two files are
+  # copied, so a change to another case rebuilds none of this.
+  a-qt-graph-lacking-a-wait-is-refused =
+    let
+      python = pkgs.python3.withPackages (python: [ python.pytest ]);
+    in
+    pkgs.runCommandLocal "a-qt-graph-lacking-a-wait-is-refused" { } ''
+      cp ${../tests/qt_qml_waits.py} qt_qml_waits.py
+      cp ${../tests/qt-qml-waits-test.py} qt-qml-waits-test.py
+      PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
+        -p no:cacheprovider --import-mode=importlib --quiet qt-qml-waits-test.py
+      touch $out
+    '';
 
   # The wallpaper's picture is read at its screen's own pixels, by niri's scale
   # for the output, as modules/quickshell/tests/wallpaper.qml holds Wallpaper.js
