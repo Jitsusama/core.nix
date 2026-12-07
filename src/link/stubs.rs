@@ -1825,6 +1825,151 @@ mod tests {
         );
     }
 
+    /// The machines named, as a choosing found them or holds them.
+    fn machines(names: &[&str]) -> BTreeSet<String> {
+        names.iter().map(|&name| name.to_owned()).collect()
+    }
+
+    // The hold's own edges, which the tests of a home's end reach
+    // only through a link and looks a second apart (the rounds on the
+    // hold, 000084 F7 and 000085 F22, F29, F37 and F43): a machine
+    // found no such one is held until the hold is past and not a
+    // moment longer, is due from then, and the choosing that tells it
+    // lets it go.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_spared_is_held_as_long_as_the_hold_and_no_longer() {
+        let mut spared = Spared::default();
+        spared.keep(machines(&["wren"]), Instant::now());
+        spared.keep(BTreeSet::new(), Instant::now());
+
+        tokio::time::advance(SPARED_FOR.saturating_sub(Duration::from_millis(1))).await;
+        assert_eq!(
+            (spared.held(Instant::now()), spared.due(Instant::now())),
+            (machines(&["wren"]), false),
+            "a moment short of the hold it is held, and nothing is due"
+        );
+
+        tokio::time::advance(Duration::from_millis(1)).await;
+        assert_eq!(
+            (spared.held(Instant::now()), spared.due(Instant::now())),
+            (BTreeSet::new(), true),
+            "at the hold it is held no longer, and a choosing is due"
+        );
+        spared.keep(BTreeSet::new(), Instant::now());
+        assert!(
+            !spared.due(Instant::now()),
+            "the choosing that told it let it go, so none is due for it again"
+        );
+    }
+
+    // Each return starts the hold over: a time kept from the first
+    // leaving would be spent at the second, a part of the hold on.
+    #[tokio::test(start_paused = true)]
+    async fn a_machine_found_linked_again_is_held_afresh_the_next_time_it_isnt() {
+        let (most, rest) = (SPARED_FOR * 3 / 4, SPARED_FOR / 4);
+        let mut spared = Spared::default();
+        spared.keep(machines(&["wren"]), Instant::now());
+        spared.keep(BTreeSet::new(), Instant::now());
+        tokio::time::advance(most).await;
+        spared.keep(machines(&["wren"]), Instant::now());
+        spared.keep(BTreeSet::new(), Instant::now());
+        tokio::time::advance(most).await;
+
+        assert_eq!(
+            (spared.held(Instant::now()), spared.due(Instant::now())),
+            (machines(&["wren"]), false),
+            "out three quarters of the hold this time, whatever it was the last"
+        );
+        tokio::time::advance(rest).await;
+        assert_eq!(
+            (spared.held(Instant::now()), spared.due(Instant::now())),
+            (BTreeSet::new(), true),
+            "and let go when this time's hold is past"
+        );
+    }
+
+    // No test held two machines at once (000085 F28): each is held
+    // from its own leaving, and the choosing that lets the first go
+    // keeps the other.
+    #[tokio::test(start_paused = true)]
+    async fn two_machines_spared_are_each_held_from_their_own_leaving() {
+        let half = SPARED_FOR / 2;
+        let mut spared = Spared::default();
+        spared.keep(machines(&["gull", "wren"]), Instant::now());
+        spared.keep(machines(&["wren"]), Instant::now());
+        tokio::time::advance(half).await;
+        spared.keep(BTreeSet::new(), Instant::now());
+        tokio::time::advance(half).await;
+
+        assert_eq!(
+            (spared.held(Instant::now()), spared.due(Instant::now())),
+            (machines(&["wren"]), true),
+            "gull's hold is past and wren's half spent"
+        );
+        spared.keep(BTreeSet::new(), Instant::now());
+        assert_eq!(
+            (spared.held(Instant::now()), spared.due(Instant::now())),
+            (machines(&["wren"]), false),
+            "gull told, wren is held on and nothing is due"
+        );
+        tokio::time::advance(half).await;
+        assert_eq!(
+            (spared.held(Instant::now()), spared.due(Instant::now())),
+            (BTreeSet::new(), true),
+            "and wren's hold ends at its own time"
+        );
+    }
+
+    // What the hold does to a choosing, by itself (000085 F22): a
+    // machine held is told of no more than one the other end links,
+    // though that end says nothing of it now, and isn't named as
+    // found linked, which would start its hold over without end.
+    #[test]
+    fn a_machine_held_is_told_no_stub_of_and_is_not_found_linked_by_it() {
+        let now = crate::link::now();
+        let presences = [
+            lane("w1", "wren", &["W1W1W1"]),
+            lane("t1", "tern", &["T1T1T1"]),
+        ];
+        let made = KEPT
+            .with_borrow_mut(|kept| make(&presences, &mut kept.stubs, now, |_| None, |_, _| false));
+        let to_kestrel = |links: &BTreeSet<String>, held: &BTreeSet<String>| {
+            let kestrel = There {
+                name: "kestrel",
+                worker: true,
+                bare: true,
+                links,
+                held,
+            };
+            let told = chosen(
+                (&presences, &made),
+                kestrel,
+                workers,
+                |_| false,
+                |_| None,
+                now,
+            );
+            (told.stubs.into_keys().collect::<Vec<_>>(), told.linked)
+        };
+        let (none, wren) = (BTreeSet::new(), machines(&["wren"]));
+
+        assert_eq!(
+            to_kestrel(&none, &wren),
+            (vec!["t1".to_owned()], BTreeSet::new()),
+            "wren is held, so none of its sessions is told, and it isn't found linked"
+        );
+        assert_eq!(
+            to_kestrel(&wren, &wren),
+            (vec!["t1".to_owned()], machines(&["wren"])),
+            "held and said linked again, it is found linked, which starts its hold over"
+        );
+        assert_eq!(
+            to_kestrel(&none, &none),
+            (vec!["t1".to_owned(), "w1".to_owned()], BTreeSet::new()),
+            "and held no longer, its session is told"
+        );
+    }
+
     /// `count` machines' names that begin with `letter`, in order.
     fn named(letter: char, count: usize) -> Vec<String> {
         (0..count).map(|n| format!("{letter}{n:03}")).collect()
