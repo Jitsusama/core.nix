@@ -2438,14 +2438,16 @@ Provider {
     // Sessions to Reopen as For You lists it. Its own ending, Not Now,
     // puts off the last boot's alone, and one another machine carried
     // here, or pi's host gave back, is never put off with them, so with
-    // any of those the row took no d and stood at For You's top until
+    // any of those the row stood at For You's top whatever d did, until
     // each was reopened or forgotten (Joel, 2026-12-06: rows "that are
-    // not removable"). Holding one, d reads Clear It in Not Now's place:
-    // the row leaves For You and its counts until a session comes that
-    // wasn't there, and u puts it back whole. Nothing is put off or
-    // forgotten by it, the last boot's neither: the daemon's put-off has
-    // no way back, so with it u would have said the row was back while
-    // those sessions were offered nowhere. Agents lists them all.
+    // not removable"). Holding one, d takes the row out of For You and
+    // its counts until a session comes that wasn't there. With the last
+    // boot's in it too, d is still Not Now and still puts those off, as
+    // it did before the row could leave, and has no way back, as Not Now
+    // never had: the daemon's put-off has none, so a u here would say
+    // the row was back while those sessions were offered nowhere. With
+    // none of the last boot's it's Clear It, which puts nothing off or
+    // forgotten, and u puts the row back. Agents lists what is left.
     function reopenRow(row) {
         return keptAlike(itemsKept, ForYouGone.reopenKey(), [row], () => Object.assign({}, row,
             { operands: () => provider.reopenOperands(row) }));
@@ -2456,7 +2458,14 @@ Provider {
             return own;
         const key = ForYouGone.reopenKey();
         const taking = gone => ForYouGone.heldTaken(gone, key, provider.reopenNames());
-        return own.filter(one => one?.act !== "ending").concat([clearIt(key, taking)]);
+        if (!own.some(one => one?.act === "ending"))
+            return own.concat([clearIt(key, taking)]);
+        return own.map(one => one?.act !== "ending" ? one : Object.assign({}, one, {
+            run: () => {
+                provider.givenLeaves(taking(provider.givenGone));
+                one.run();
+            }
+        }));
     }
     readonly property string first: toReopen !== null ? toReopen.name
         : sessions.length > 0

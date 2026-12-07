@@ -4154,11 +4154,12 @@ ShellRoot {
 
     // Sessions to Reopen says an ending of its own for the last boot's
     // alone, so holding a session another machine carried here it took no
-    // d and stood at For You's top, against Joel's rule of 2026-12-06 (a
-    // review round's finding). Holding one, d reads Clear It: the row
-    // leaves For You and every count, and it's back once a session comes
-    // that wasn't there, or on u. It puts nothing off, the last boot's
-    // neither, since the daemon's put-off has no way back for u to take.
+    // d that moved it and stood at For You's top, against Joel's rule of
+    // 2026-12-06 (a review round's finding). Holding one, d takes the row
+    // out of For You and every count, back once a session comes that
+    // wasn't there. With the last boot's in it too d is Not Now still,
+    // putting those off as it always did and with no way back; with none
+    // of them it's Clear It, which puts nothing off and goes back on u.
     // A session keeps pi's id for it, so the same one left by a later boot
     // or carried here again is one that wasn't there; and the tray counts
     // the sessions themselves, so it leaves the row out while Agents has
@@ -4194,20 +4195,29 @@ ShellRoot {
         const steps = [says()];
         expect("holding the last boot's alone, d reads its own Not Now",
             dReads() === '["Not Now undefined"]', dReads());
+        // With one carried here too, Not Now puts the last boot's off as
+        // before, and now the row goes with them.
         holds(["s-boot"], [ferried("s-carried", "1")]);
-        expect("holding one carried here, d reads Clear It alone, with a way back for u",
-            dReads() === '["Clear It function"]', dReads());
-        const cleared = above().operands().find(act => act.act === "ending");
-        cleared.run();
+        expect("holding one carried here with them, d reads Not Now still, with no way back",
+            dReads() === '["Not Now undefined"]', dReads());
+        clearIt();
         steps.push(says());
         // One that wasn't there is carried here: back, holding both.
         holds([], [ferried("s-carried", "1"), ferried("s-new", "2")]);
         steps.push(says());
         // That one reopened, the first still waits: it stays, let go when
-        // it came back.
+        // it came back. None of the last boot's in it, d is Clear It, and
+        // u straight after puts the row back as it was.
         holds([], [ferried("s-carried", "1")]);
         steps.push(says());
-        clearIt();
+        expect("holding those carried here alone, d reads Clear It, with a way back for u",
+            dReads() === '["Clear It function"]', dReads());
+        const cleared = above().operands().find(act => act.act === "ending");
+        cleared.run();
+        steps.push(says());
+        cleared.undo();
+        steps.push(says());
+        cleared.run();
         steps.push(says());
         // The same session reopened and carried here again is one that
         // wasn't there, though pi's id for it is the one recorded.
@@ -4228,16 +4238,17 @@ ShellRoot {
         steps.push(says());
         holds([], [ferried("s-carried", "3")]);
         steps.push(says());
-        cleared.undo();
-        steps.push(says());
         const there = [true, 2, 2, "2", "2 to do",
             "Sessions to Reopen \u00b7 1 more"];
         const out = [false, 1, 1, "1", "1 to do", "Sign In"];
-        const wanted = [there, out, there, there, out, there, there, out, out, there]
-            .map(step => step.concat([0]));
+        // The last of each is how often the last boot's were put off: once
+        // by each Not Now, never by Clear It or by u.
+        const wanted = [[there, 0], [out, 1], [there, 1], [there, 1], [out, 1], [there, 1],
+            [out, 1], [there, 1], [there, 2], [out, 3], [out, 3]]
+            .map(step => step[0].concat([step[1]]));
         expect("Sessions to Reopen taken out of For You with d is off every count, Agents' row "
-            + "made or not, nothing put off by it, back on a session that wasn't there, the "
-            + "same one offered anew, or on u",
+            + "made or not, the last boot's put off by Not Now alone, back on a session that "
+            + "wasn't there, the same one offered anew, or on u after Clear It",
             JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
         now.givenLeaves({});
         holds([], []);
