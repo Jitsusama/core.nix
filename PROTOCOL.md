@@ -5937,9 +5937,21 @@ each was last held at. An ask for one is answered under that hash
 with no body, as before. One there again is taken up from that
 state, so the same file is no change and one written anew is newer
 than the copies other machines kept. Each comes back from a machine
-that holds it as it was held here, or newer, as that machine next
-says so, as it does when a link to it is next made; a copy that has
-not seen what was held here is not taken. A file
+that may write it here, which a worker never is of a scratch file,
+and that holds it as it was held here, or newer, as that machine
+next says so, as it does when a link to it is next made. A copy of
+the very content last held here is taken whatever its version, and
+whatever is entered of the file has seen what was last held. A
+copy older than that, or a deletion made apart from it, is not
+taken, and the log says so once a quest a link. A copy written
+apart from it is asked for and put beside where the file would be,
+by the end that holds the file no longer, whichever end settles
+copies written apart: no entry is made of the file, and the copy
+isn't asked again while one beside holds it. The two don't settle
+while the file is held here no longer: each later write of that
+copy is asked for and put beside in its turn, as copies beside
+are, and the quest's sessions are told of each. A worker beside
+this one's copy written apart is taken as the file. A file
 deleted while the folder was there stays deleted,
 and a folder that can't be told to be there or not keeps its files
 as held. Record text crosses with the home folder

@@ -52,12 +52,15 @@ impl Ledger {
     }
 
     /// Enters `entry` for file `key`, which carries anything forgotten of
-    /// the file from then on, and what was kept of it as its folder was
-    /// taken away ([`Self::away`]): no copy is taken that has not seen
-    /// that ([`Self::kept_unseen`]).
-    pub fn enter(&mut self, key: String, entry: Entry) {
+    /// the file from then on, and has seen what was kept of it as its
+    /// folder was taken away ([`Self::away`]): its version is joined
+    /// with the one kept, so whatever copy is entered, the count this
+    /// machine reached for the file never falls.
+    pub fn enter(&mut self, key: String, mut entry: Entry) {
         self.forgotten.remove(&key);
-        self.away.remove(&key);
+        if let Some(kept) = self.away.remove(&key) {
+            entry.version = entry.version.joined(&kept.version);
+        }
         self.files.insert(key, entry);
     }
 

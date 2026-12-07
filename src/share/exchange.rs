@@ -29,8 +29,8 @@ use super::clones::{Clone, Cloning};
 use super::disk::{BESIDE_AT_MOST, Put};
 use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
 use super::ledger::{
-    Entry, Held, Ledger, Ledgers, Scan, Sight, clock, is_quest, key_of, lasting, lies_under,
-    shared_of,
+    Entry, Held, Ledger, Ledgers, Scan, Sight, Unseen, clock, is_quest, key_of, lasting,
+    lies_under, shared_of,
 };
 use super::pieces::{PIECE, Pieces, Staged, is_hash};
 use super::settle::{Merge, Settled, State, settle};
@@ -3006,6 +3006,10 @@ pub struct Exchange {
     /// still beside isn't asked again though its text, read back, names
     /// places otherwise.
     beside_as: BTreeMap<(String, String), (Option<String>, String)>,
+    /// Each quest of which the log was told, on this link, that a copy
+    /// the other end holds is behind what this machine last held of a
+    /// file it holds no longer, so it is told once a quest.
+    unseen_said: BTreeSet<String>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, or of a node's that only began it, and of this end's copy
     /// that stands over it, by quest and
@@ -4014,6 +4018,7 @@ impl Exchange {
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
+            unseen_said: BTreeSet::new(),
             stands_over: BTreeMap::new(),
             full: BTreeMap::new(),
             long: BTreeMap::new(),
@@ -5867,7 +5872,10 @@ impl Exchange {
     /// Not what `quest`, of id `id`, doesn't carry over this link, nor a
     /// copy older than a deletion forgotten here, which is refused, nor
     /// one this end holds as far or newer, nor one written apart while
-    /// this end doesn't settle. A scratch folder the other end named is
+    /// this end doesn't settle. Of a file held here no longer, one
+    /// behind what was last held isn't taken, and one written apart
+    /// from it is, to go beside, until a copy beside holds it
+    /// ([`Self::passes_unseen`]). A scratch folder the other end named is
     /// carried, though this end's ledger doesn't name it yet: a refused
     /// quest's folder whose own copy couldn't move aside is named only by
     /// its retry, which then takes it.
@@ -5893,8 +5901,15 @@ impl Exchange {
         else {
             return false;
         };
-        if ledger.forgotten_over(key, theirs).is_some() || ledger.kept_unseen(key, theirs) {
+        if ledger.forgotten_over(key, theirs).is_some() {
             return false;
+        }
+        match ledger.kept_unseen(key, theirs) {
+            Some(Unseen::Behind) => return false,
+            Some(Unseen::Apart) => {
+                return !self.beside_holds((id, key), (quest, &shared), theirs);
+            }
+            None => {}
         }
         match settle(&shared, &ledger.state_of(key), theirs) {
             Settled::Keep => false,
@@ -5920,6 +5935,24 @@ impl Exchange {
                 "{key} of {id} was written on {other} and {here} apart. {here} kept its own, \
                  and {other}'s is beside it on {here} as {beside}: read both and keep what \
                  each says.",
+                other = self.other,
+                here = self.machine,
+            ),
+        );
+    }
+
+    /// Tells the sessions on quest `id` that its file `key` was written
+    /// on the other machine apart from what this one last held of it,
+    /// where this machine holds no copy of the file, as of one it holds
+    /// no longer, and where the other's now is.
+    fn came_beside(&mut self, id: &str, key: &str, beside: &str) {
+        self.tell(
+            id,
+            &format!(
+                "{key} of {id} was written on {other} apart from what {here} last held of it, \
+                 and {here} holds no copy of it now. {other}'s is on {here} as {beside}, \
+                 beside where the file would be: read it, and write the file again on {here} \
+                 if it should stand there.",
                 other = self.other,
                 here = self.machine,
             ),
@@ -6208,6 +6241,72 @@ impl Exchange {
         }
         self.sweep_again.remove(id);
         true
+    }
+
+    /// Whether this end leaves a copy of file `key` written apart to
+    /// the other end to settle: where it doesn't settle them itself
+    /// ([`Self::settles`]), but for a file `held` holds no longer, of
+    /// which the other end is told nothing, so the end that holds it
+    /// no longer puts the other's copy beside for itself.
+    fn yields(&self, held: &Held, key: &str) -> bool {
+        !self.settles() && !held.ledger.away.contains_key(key)
+    }
+
+    /// Whether a copy of the other end's put beside file `key` of quest
+    /// `id`, `shared` of `quest`, holds what that end says it holds of
+    /// the file, `theirs`: a copy of that content, or the copy it was
+    /// last put under on this link, or found held by, as one that only
+    /// begins a copy beside is. A copy since taken away holds nothing.
+    fn beside_holds(
+        &self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        theirs: &State,
+    ) -> bool {
+        let put = self.beside_as.get(&(id.to_owned(), key.to_owned()));
+        let there = quest.copies_beside(shared, &self.other);
+        there.iter().any(|(name, held)| {
+            Some(&held.hash) == theirs.hash.as_ref()
+                || put.is_some_and(|(hash, at)| *hash == theirs.hash && at == name)
+        })
+    }
+
+    /// Whether file `key` of quest `id`, held here no longer, is passed
+    /// over as the other end says it holds it at `theirs`, a copy that
+    /// hasn't seen what `ledger` kept of the file
+    /// ([`Ledger::kept_unseen`]). One behind that is, an older copy or
+    /// a deletion made apart, and the log is told so once a quest on
+    /// this link. One written apart from it is
+    /// passed over only where a copy beside holds it already: any
+    /// other is asked for as a file this end lacks is, by the same
+    /// rules, and put beside where the file would be as it comes
+    /// ([`Self::take_whole`]).
+    fn passes_unseen(
+        &mut self,
+        (id, key): (&str, &str),
+        theirs: &State,
+        ledger: &Ledger,
+        (quest, shared): (&Quest, &Shared),
+    ) -> bool {
+        match ledger.kept_unseen(key, theirs) {
+            None => false,
+            Some(Unseen::Apart) => self.beside_holds((id, key), (quest, shared), theirs),
+            Some(Unseen::Behind) => {
+                if self.unseen_said.insert(id.to_owned()) {
+                    said!(
+                        "{} says {} of {id} at a state that has not seen the one this machine \
+                         last held before its scratch folder was taken away whole, an older \
+                         copy or a deletion made apart, so it isn't taken here, nor is any \
+                         other such of {id} on this link, of which no more is said: such a \
+                         file comes back once a machine that may write it here holds it as \
+                         it was held here, or newer, or once it is written here again",
+                        self.other,
+                        crate::declared::controls_escaped(key),
+                    );
+                }
+                true
+            }
+        }
     }
 
     /// Whether this end settles files written apart: always against a
@@ -7828,6 +7927,7 @@ impl Exchange {
         self.no_body.unasked.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
+        self.unseen_said.remove(id);
         self.stands_over.retain(|(quest, _), _| quest != id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
@@ -9499,9 +9599,11 @@ impl Exchange {
                 }
                 continue;
             }
-            // Nor is one that hasn't seen what this machine held of a
-            // file before its folder was taken away, live or deleted.
-            if held.ledger.kept_unseen(&key, &theirs) {
+            // Nor is one behind what this machine held of a file before
+            // its folder was taken away, nor one written apart from that
+            // which a copy beside holds: any other such is asked below
+            // as a file this end lacks, and goes beside as it comes.
+            if self.passes_unseen((id, key.as_str()), &theirs, &held.ledger, of) {
                 continue;
             }
             let ours = held.ledger.state_of(&key);
@@ -10715,7 +10817,7 @@ impl Exchange {
         );
         let entry = match whole {
             Whole::As(Settled::Keep) => None,
-            Whole::As(Settled::Merge(_) | Settled::Beside) if !self.settles() => None,
+            Whole::As(Settled::Merge(_) | Settled::Beside) if self.yields(&held, key) => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
                 let written = self.write_whole((id, key), (&quest, &shared), body, mode)?;
@@ -10755,7 +10857,7 @@ impl Exchange {
             // than both, as the two were apart.
             Whole::Stands => {
                 self.stood_over((id, key), theirs, &ours);
-                Some(standing_at(&held.ledger, key, joined))
+                stands_at(&held.ledger, key, joined)
             }
             // Settling puts a copy beside only where both ends hold the
             // file, so a deletion never comes here; were one to, this
@@ -10766,7 +10868,7 @@ impl Exchange {
                     let at = self.put_beside((id, key), &quest, &shared, theirs, (body, mode))?;
                     self.counts(&mut held.ledger, &quest, &at);
                     let newer = joined.changed_on(&self.machine);
-                    Some(standing_at(&held.ledger, key, newer))
+                    stands_at(&held.ledger, key, newer)
                 }
             },
         };
@@ -10775,8 +10877,8 @@ impl Exchange {
             self.settle_over(id, key, &theirs.version);
         }
         if let Some(entry) = entry {
-            let state = entry.state();
             held.ledger.enter(key.to_owned(), entry);
+            let state = held.ledger.state_of(key);
             // Said even when this end now holds just what was sent, so the
             // other end knows it was taken: a wait for the quest to reach
             // this machine counts on it.
@@ -10846,7 +10948,13 @@ impl Exchange {
             ),
         }
         if !matches!(beside.put, Put::Held) {
-            self.kept_beside(id, key, &beside.at.path);
+            // A machine that holds no copy of the file kept none of
+            // its own.
+            if matches!(quest.seen_of(shared), Ok(None)) {
+                self.came_beside(id, key, &beside.at.path);
+            } else {
+                self.kept_beside(id, key, &beside.at.path);
+            }
         }
         let at = beside.at.path;
         if self.worker && !matches!(beside.put, Put::Held) {
@@ -11042,10 +11150,18 @@ impl Exchange {
         (ledger, key): (&Ledger, &str),
     ) -> Settled {
         // A copy as old as a deletion forgotten here is never taken,
-        // nor one that hasn't seen what was held of a file before its
-        // folder was taken away.
-        if ledger.forgotten_over(key, theirs).is_some() || ledger.kept_unseen(key, theirs) {
+        // nor one behind what was held of a file before its folder was
+        // taken away. One written apart from that goes beside where
+        // the file would be, whichever end settles, as the other end
+        // is told nothing of a file held no longer; a worker beside
+        // this one's is taken below, as its copy written apart is.
+        if ledger.forgotten_over(key, theirs).is_some() {
             return Settled::Keep;
+        }
+        match ledger.kept_unseen(key, theirs) {
+            Some(Unseen::Behind) => return Settled::Keep,
+            Some(Unseen::Apart) if !self.sibling() => return Settled::Beside,
+            Some(Unseen::Apart) | None => {}
         }
         // A worker beside this one is the one writer of its folder of
         // a handover, so its copy written apart from this end's is
@@ -11907,7 +12023,8 @@ fn says_held_no_longer(id: &str, away: &[String]) {
     said!(
         "{} {files} of {id} under {} {are} held here no longer: each shared scratch folder \
          was taken away whole from this machine, so none is said deleted, and each comes \
-         back as a machine that holds it as it was held here, or newer, next says so",
+         back as a machine that may write it here, which a worker may not, next says it \
+         holds it as it was held here, or newer",
         away.len(),
         folders_of(away),
     );
@@ -12306,6 +12423,15 @@ fn standing_at(ledger: &Ledger, key: &str, version: Version) -> Entry {
         version,
         ..ledger.files.get(key).cloned().unwrap_or_default()
     }
+}
+
+/// This end's entry of file `key` standing at `version`
+/// ([`standing_at`]), but none of a file `ledger` holds no longer: a
+/// copy put beside where it would be makes no file of it, and nothing
+/// is said of it.
+fn stands_at(ledger: &Ledger, key: &str, version: Version) -> Option<Entry> {
+    let let_go = !ledger.files.contains_key(key) && ledger.away.contains_key(key);
+    (!let_go).then(|| standing_at(ledger, key, version))
 }
 
 fn is_journey(shared: &Shared) -> bool {

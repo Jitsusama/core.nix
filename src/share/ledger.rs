@@ -108,9 +108,9 @@ pub struct Ledger {
     /// so the same file is no change and one written anew is newer
     /// than the copies other machines kept; one entered again, as
     /// one come back from another machine is, is kept here no longer
-    /// ([`Self::enter`]); and a copy that has not seen this state is
-    /// never taken ([`Self::kept_unseen`]), so none older comes back
-    /// over it.
+    /// ([`Self::enter`]); and a copy that has not seen this state
+    /// nor holds its content is never taken as the file
+    /// ([`Self::kept_unseen`]), so none older comes back over it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub away: BTreeMap<String, State>,
     /// The machines named in `theirs` whose link carries the quest's
@@ -250,6 +250,16 @@ pub fn seen(path: &Path) -> io::Result<Option<Seen>> {
     }
 }
 
+/// How a copy that has not seen what this machine last held of a file
+/// it holds no longer stands against that ([`Ledger::kept_unseen`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unseen {
+    /// Older than what was held, or a deletion made apart from it.
+    Behind,
+    /// A live copy written apart from what was held.
+    Apart,
+}
+
 /// What a look at a shared file found, against what this machine last saw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sight {
@@ -339,8 +349,9 @@ impl Ledger {
     /// Kept as held, each was found gone, so said deleted to every
     /// machine, once the folder was there again. The state it was held
     /// at is kept ([`Self::away`]), and it comes back from a machine
-    /// that holds it as that machine next says so, as one taken away
-    /// while its quest was unshared does ([`Self::resume`]). Whether a
+    /// that may write it here and holds it, as that machine next says
+    /// so, as one taken away while its quest was unshared does
+    /// ([`Self::resume`]). Whether a
     /// folder is taken away is asked of the disk once a scan, so its
     /// files are judged alike.
     pub fn scan_past(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
@@ -541,19 +552,32 @@ impl Ledger {
         away
     }
 
-    /// Whether `theirs`, what another end holds of file `key`, has not
-    /// seen the state this machine last held the file at before its
-    /// folder was taken away ([`Self::away`]), being older than it or
-    /// written apart from it: such a copy is never taken, as none
-    /// older than a file held is. Taken, it would be entered below
-    /// the count this machine had reached for the file, and what is
-    /// written here next would stand no newer than the copies other
-    /// machines kept. The file comes back from a machine that holds
-    /// it as it was held here, or newer.
+    /// How `theirs`, what another end holds of file `key`, stands
+    /// against the state this machine last held the file at before
+    /// its folder was taken away ([`Self::away`]), where it has
+    /// neither seen that state nor holds its content: behind it,
+    /// being older or a deletion made apart from it, or a live copy
+    /// written apart from it. Neither is taken as the file: it would
+    /// stand for the last write made here, which it never held, and
+    /// a machine that still holds that write would take it for
+    /// newer. None where the file is held or was never let go, and
+    /// where the copy has seen what was kept or holds the very
+    /// content kept: that one comes back, entered as having seen
+    /// what was kept ([`Self::enter`]).
     #[must_use]
-    pub fn kept_unseen(&self, key: &str, theirs: &State) -> bool {
-        let unseen = |kept: &State| !theirs.version.holds(&kept.version);
-        !self.files.contains_key(key) && self.away.get(key).is_some_and(unseen)
+    pub fn kept_unseen(&self, key: &str, theirs: &State) -> Option<Unseen> {
+        let held = self.files.contains_key(key);
+        let kept = self.away.get(key).filter(|_| !held)?;
+        let same = theirs.hash.is_some() && theirs.hash == kept.hash;
+        if same || theirs.version.holds(&kept.version) {
+            return None;
+        }
+        let behind = theirs.hash.is_none() || kept.version.holds(&theirs.version);
+        Some(if behind {
+            Unseen::Behind
+        } else {
+            Unseen::Apart
+        })
     }
 
     /// Takes up what `kept`, this quest's ledger as a person's stop of
