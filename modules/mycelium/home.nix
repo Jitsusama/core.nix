@@ -897,9 +897,11 @@ in
           message = "jitsusama.mycelium.lend.vms hands a budget to a machine naming no usd_a_day, whose calls skip the lender's caps: give it a usd_a_day.";
         }
         {
-          # mycelium refuses a machine whose name starts as two prefixes do,
-          # so two that overlap would refuse every machine they both match.
-          # Compared by place, so a prefix named twice is caught too.
+          # mycelium lends a machine by the longest prefix that starts its
+          # name, and by none where two lends say that prefix. Core keeps
+          # prefixes apart all the same, so which lend a machine has never
+          # rests on a longer prefix said elsewhere in the list. Compared
+          # by place, so a prefix named twice is caught too.
           assertion =
             cfg.lend != null
             -> (
@@ -911,7 +913,7 @@ in
               in
               lib.all (one: lib.all (apart one) places) places
             );
-          message = "jitsusama.mycelium.lend.vms has two prefixes where one starts the other, so every machine both match is refused.";
+          message = "jitsusama.mycelium.lend.vms has two prefixes where one starts the other, so a machine both match is lent by the longer alone, or by none where they are the same: name prefixes that stand apart.";
         }
         {
           assertion = !tells.untold;

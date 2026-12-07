@@ -58,8 +58,8 @@ lib.types.submodule {
               type = lib.types.strMatching "[a-z0-9-]+";
               description = ''
                 The start of the names of the machines this lend is for. A
-                machine whose name starts as none does, or as two, is
-                refused.
+                machine whose name starts as none does is refused. No
+                prefix here may start another.
               '';
             };
             budget = lib.mkOption {
