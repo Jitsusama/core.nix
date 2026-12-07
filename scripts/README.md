@@ -48,7 +48,12 @@ Programs run beside the repository rather than built into the command:
   sees. However it is asked, an end the gate didn't choose is no
   answer: a command that failed under it, or a copy of it cut short,
   ends 4 where it would have ended 0, 1 or 3, and says it judged
-  nothing.
+  nothing. So does a git that can't say whether one commit holds
+  another, and one that can write out neither the head's tree nor
+  main's: a tree is the head's to mend only where git wrote main's
+  beside it. An empty copy still ends well, so the yes is the line
+  the gate says of the commit, and `merge-train.sh land` moves main
+  only on that line.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
