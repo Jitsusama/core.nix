@@ -42573,6 +42573,20 @@ mod tests {
         (costs, answers_gates): (bool, bool),
         also: Vec<Frame>,
     ) -> (BTreeMap<u64, Reply>, Vec<crate::wire::Request>) {
+        let opening = tern_opening(Some(declares(costs)));
+        a_machine_heard_opening(room, membership, shaped, (opening, answers_gates), also).await
+    }
+
+    /// What skiff answers as [`a_machine_heard`] tells, where tern
+    /// opens with `opening`, its hello and what its machine declares,
+    /// in place of the words of an end that made nobody.
+    async fn a_machine_heard_opening(
+        room: bool,
+        membership: impl Membership + 'static,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+        (mut frames, answers_gates): (Vec<Frame>, bool),
+        also: Vec<Frame>,
+    ) -> (BTreeMap<u64, Reply>, Vec<crate::wire::Request>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().to_owned();
         std::fs::write(
@@ -42610,7 +42624,6 @@ mod tests {
         let start: Start =
             serde_json::from_value(json!({"work": {}, "command": ["pi"], "carries": true}))
                 .expect("a start");
-        let mut frames = tern_opening(Some(declares(costs)));
         let start = Box::new(start);
         frames.push(Frame::Start { ask: 1, start });
         let asked = 1 + also.len();
@@ -53772,6 +53785,86 @@ mod tests {
                 before + 1,
                 "{word}: and skiff's log says what holds it"
             );
+        }
+    }
+
+    /// What skiff's node is told of `word`'s take as tern asks it,
+    /// whether as one passed on, or why skiff's end refused it:
+    /// skiff a room or a machine that lasts as `room` says, tern
+    /// declaring itself a worker as `costs` says, and tern's hello
+    /// saying its way in releases skiff as `made` says, as the
+    /// machine that made it says over a key a hand pinned.
+    async fn told_of_a_take(
+        (room, costs, made): (bool, bool, bool),
+        word: &Value,
+    ) -> Result<bool, String> {
+        let keyed = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let mut opening = tern_opening(Some(declares(costs)));
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = made;
+        }
+        let take = a_take_tern_was_asked(word);
+        let (mut answers, heard) =
+            a_machine_heard_opening(room, keyed, |end| end, (opening, false), vec![take]).await;
+        let reply = answers.remove(&2).expect("its take is answered");
+        let taken = heard.into_iter().find_map(|request| match request {
+            crate::wire::Request::Take { passed, .. } => Some(passed),
+            _ => None,
+        });
+        taken.ok_or_else(|| reply.expect_err("a take its node isn't asked is refused"))
+    }
+
+    // HBZALA 6686baa4 and 413ef2a9, 7 December 2026: what a machine's
+    // node is told of a take, as one passed on, which its stay mark
+    // holds, or as a plain one, was tried a row at a time and never
+    // whole, and the half that leaves the machine that made it alone
+    // by no test. Every row of what this machine is, what its asker
+    // says it is, whether the asker made it and what the take says.
+    #[tokio::test]
+    async fn a_take_is_told_as_passed_on_by_who_asks_it_and_what_it_says() {
+        let neither = "skiff takes a build of mycelium from tern, a room beside it, only where \
+                       tern's node says it proved the build and passes it on, or where the \
+                       take names skiff among the rooms it goes onward to, and this take does \
+                       neither: one asked at tern's socket of every room, or of rooms skiff \
+                       isn't among, is none, and a node older than both words says neither";
+        let plain = || json!({});
+        let passed = || json!({"passed": true});
+        let named = || json!({"to": ["skiff", "wren"]});
+        // Skiff a room, tern a worker, tern made skiff; the take's
+        // word; and what skiff's node is told, or why it is refused.
+        let rows = [
+            ((true, true, false), plain(), Err(neither)),
+            ((true, true, false), passed(), Ok(true)),
+            ((true, true, false), named(), Ok(true)),
+            ((true, true, true), plain(), Ok(false)),
+            ((true, true, true), passed(), Ok(false)),
+            ((true, true, true), named(), Ok(false)),
+            ((true, false, false), plain(), Ok(false)),
+            ((true, false, false), passed(), Ok(true)),
+            ((true, false, false), named(), Ok(true)),
+            ((true, false, true), plain(), Ok(false)),
+            ((true, false, true), passed(), Ok(false)),
+            ((true, false, true), named(), Ok(false)),
+            ((false, true, false), plain(), Ok(false)),
+            ((false, true, false), passed(), Ok(true)),
+            ((false, true, false), named(), Ok(true)),
+            ((false, true, true), plain(), Ok(false)),
+            ((false, true, true), passed(), Ok(false)),
+            ((false, true, true), named(), Ok(false)),
+            ((false, false, false), plain(), Ok(false)),
+            ((false, false, false), passed(), Ok(true)),
+            ((false, false, false), named(), Ok(true)),
+            ((false, false, true), plain(), Ok(false)),
+            ((false, false, true), passed(), Ok(false)),
+            ((false, false, true), named(), Ok(false)),
+        ];
+        for ((room, costs, made), word, told) in rows {
+            let row = format!("room {room}, tern a worker {costs}, tern made it {made}, {word}");
+            let heard = told_of_a_take((room, costs, made), &word).await;
+            assert_eq!(heard, told.map_err(str::to_owned), "{row}");
         }
     }
 
