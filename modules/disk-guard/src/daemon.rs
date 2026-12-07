@@ -13,9 +13,10 @@ mod runaways;
 mod status;
 mod steps;
 mod surveying;
+mod wont_run;
 
 use crate::band::{Band, Space};
-use crate::config::{Config, Source};
+use crate::config::{Config, GARBAGE, Source};
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::Walked;
 use crate::finished::{Answers, Predicate};
@@ -92,9 +93,6 @@ struct Rest {
 
 /// How far back writes are weighed when choosing what to freeze.
 const WRITING_WINDOW: f64 = 60.0;
-
-/// What the garbage's commands and candidates are named for.
-const GARBAGE: &str = "garbage";
 
 type DedupeOut = (f64, Arc<AtomicBool>, Receiver<Result<Option<u64>, String>>);
 
@@ -290,6 +288,9 @@ pub struct Guard {
     /// What held the store at the last look: the processes with temporary
     /// roots, and the results Nix's roots link to that are still there.
     holding: Option<Holding>,
+    /// What the status last told of the commands that won't run, kept
+    /// so the keeps are read again only once they change.
+    told_wont_run: std::cell::RefCell<Option<wont_run::Judged>>,
     /// When owners were last looked at, in monotonic seconds.
     owners_at: Option<f64>,
     /// The producers whose watched files said something new at that look,
@@ -384,6 +385,11 @@ pub struct Guard {
     /// What the daemon has said of them and not seen mended, each said once
     /// when first noted, so its log isn't told it every survey.
     ledgers_said: BTreeMap<PathBuf, crate::survey::LedgerNote>,
+    /// Why each command the last survey offered nothing has none, by
+    /// the name its offer goes by: what the survey found of its folder,
+    /// or the keep that held it off. For the daemon's own surveys to
+    /// say: a plan's survey finds them too, and says nothing.
+    unoffered: BTreeMap<String, String>,
     /// What the last survey offered, less what passes took since, so a
     /// holder can say how much of it the guard may clear, and how much a
     /// clear would take now; none before the first survey, which a disk

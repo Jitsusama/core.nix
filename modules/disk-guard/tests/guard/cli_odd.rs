@@ -1,0 +1,318 @@
+//! The command line on a folder whose name isn't UTF-8, as one unpacked
+//! from an old archive is named: `cli`'s keeps and clears reach it by the
+//! name it has, and mark it in the status by its bytes. And on a journal
+//! holding a byte that isn't, which costs `journal` that line alone.
+
+use crate::cli::{Machine, write_file};
+use std::ffi::{OsStr, OsString};
+use std::fs;
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
+use terminal_kit::Room;
+
+/// Runs the words a shell would hand the guard, put as `main` puts them
+/// for the kit, which takes only text.
+fn run(machine: &Machine, words: &[&OsStr]) -> (i32, String, String) {
+    machine.run_words(given(words), Room::Unbounded)
+}
+
+/// The words a shell would hand the guard as `main` hands them on.
+fn given(words: &[&OsStr]) -> Vec<String> {
+    let given = words.iter().map(|word| OsString::from(*word));
+    disk_guard::cli::arguments(given)
+        .into_iter()
+        .map(|word| word.into_string().expect("a word the kit would refuse"))
+        .collect()
+}
+
+/// A status file whose holders are `folders`, each told as the account's
+/// guard tells it: by its text, and by its bytes where they aren't UTF-8.
+fn holding(machine: &Machine, folders: &[&Path]) {
+    let holders: Vec<serde_json::Value> = folders
+        .iter()
+        .map(|folder| {
+            let mut holder = serde_json::json!({
+                "path": folder.to_string_lossy(), "bytes": 4096,
+                "owner": { "kind": "other", "name": "photos" }, "name": "~/photos",
+                "clearable": true, "clears": 4096, "why": null, "kept": null,
+                "says": "~/photos holds 4.0 KiB, of which 4.0 KiB can be cleared now."
+            });
+            if folder.to_str().is_none() {
+                holder["path_raw"] = serde_json::json!(folder.as_os_str().as_bytes());
+            }
+            holder
+        })
+        .collect();
+    let status = serde_json::json!({
+        "version": 2, "heartbeat": 1.0, "says": "", "filesystems": [], "cleared": [],
+        "last": null, "frozen": [], "writer": null, "notice": null, "holders_at": 1.0,
+        "holders": holders
+    });
+    write_file(&machine.env.status, &status.to_string());
+}
+
+fn holders(machine: &Machine) -> Vec<serde_json::Value> {
+    let status: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&machine.env.status).unwrap()).unwrap();
+    status["holders"].as_array().unwrap().clone()
+}
+
+// The kit refused a word that isn't UTF-8 before the guard read it, so
+// such a folder could be neither kept nor cleared by its name, and the
+// keeps' file holding one to the byte was reached by nothing. And the
+// status, read back by its text alone, marked the folder beside it whose
+// name is that text, a replacement character where the byte was, and
+// left the folder kept showing unkept, its clear still offered.
+#[test]
+fn a_folder_whose_name_isnt_utf8_is_kept_cleared_and_let_go_by_its_name() {
+    let machine = Machine::new();
+    let odd = machine.root.join(crate::odd(b"caf\xe9"));
+    let beside = machine.root.join("caf\u{fffd}");
+    fs::create_dir_all(&odd).unwrap();
+    fs::create_dir_all(&beside).unwrap();
+    holding(&machine, &[&odd, &beside]);
+    let shown = odd.to_string_lossy().into_owned();
+    let folder = odd.as_os_str();
+    let word = OsStr::new;
+
+    let kept = run(
+        &machine,
+        &[
+            word("keeps"),
+            folder,
+            word("add"),
+            word("the"),
+            word("only"),
+        ],
+    );
+    assert_eq!(
+        kept,
+        (0, format!("Kept {shown}: the only.\n"), String::new())
+    );
+    let keeps = disk_guard::keeps::load(&machine.env.state).unwrap();
+    assert_eq!(
+        keeps.keys().collect::<Vec<_>>(),
+        [&odd],
+        "the keep wasn't on the folder named"
+    );
+    let told = holders(&machine);
+    assert_eq!(
+        (&told[0]["kept"]["reason"], &told[1]["kept"]),
+        (&"the only".into(), &serde_json::Value::Null),
+        "the status didn't mark the folder kept, and it alone: {told:?}"
+    );
+    assert_eq!(
+        (&told[0]["path"], &told[0]["path_raw"]),
+        (&shown.as_str().into(), &odd.as_os_str().as_bytes().into()),
+        "a holder read back and marked lost its text or its bytes: {told:?}"
+    );
+    assert!(
+        told[1].get("path_raw").is_none(),
+        "a holder whose path is its text was given bytes: {told:?}"
+    );
+
+    let (code, _, err) = run(&machine, &[word("clear"), folder]);
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("you keep it: the only"), "{err}");
+    // What it says to try lets go of the folder kept, by its bytes, as
+    // bash and zsh read them: said by its text, it named the folder
+    // beside it, kept by nobody. And the kit draws it, as it does only
+    // a line it can draw just as written.
+    let (refused, ..) = machine.ended(given(&[word("clear"), folder]), Room::Unbounded);
+    let then = refused.unwrap_err().then.unwrap_or_default();
+    assert!(
+        then.starts_with("disk-guard keeps $'/")
+            && then.ends_with("/caf\\xe9' remove")
+            && terminal_kit::layout::typed(&then) == Some(then.as_str()),
+        "a refused clear didn't say how to let go of the folder kept: {then}"
+    );
+
+    let let_go = run(
+        &machine,
+        &[word("keeps"), word("--"), folder, word("remove")],
+    );
+    assert_eq!(
+        let_go,
+        (0, format!("No longer kept: {shown}.\n"), String::new())
+    );
+    assert_eq!(
+        holders(&machine)[0]["kept"],
+        serde_json::Value::Null,
+        "a folder no longer kept is still told as kept"
+    );
+
+    let cleared = run(&machine, &[word("clear"), word("--json"), folder]);
+    assert_eq!(
+        (cleared.0, serde_json::from_str(&cleared.1).ok()),
+        (
+            0,
+            Some(serde_json::json!({"schema": "disk-guard.clear/1", "path": shown}))
+        ),
+        "{}",
+        cleared.2
+    );
+    assert_eq!(disk_guard::clears::clearing(&machine.env.state), [odd]);
+    let told = holders(&machine);
+    assert_eq!(
+        (&told[0]["clearing"], &told[1]["clearing"]),
+        (&true.into(), &false.into()),
+        "the status didn't mark the folder clearing, and it alone: {told:?}"
+    );
+}
+
+// What a refused clear says to try reads back in bash to the folder
+// kept, byte for byte, whatever its name holds, and holds no quote or
+// backslash of the name's: a quote written `\'` closes the word in a
+// shell with no `$'…'`, which then ran the rest of the name as
+// commands. And the kit draws it, which it wouldn't with two blanks
+// together, so a refused clear on such a folder said nothing to try.
+#[test]
+fn what_a_refused_clear_says_to_try_reads_back_to_the_folder_kept() {
+    let machine = Machine::new();
+    let names: [&[u8]; 6] = [
+        b"x';id;'\xe9",
+        b"a\\b\\\xe9",
+        b"wow!\xe9",
+        b"two  blanks\xe9",
+        b"a\tb\n\x7f\xe9",
+        b"caf\xe9abc09",
+    ];
+    let (mut said, mut drawn, mut read) = (Vec::new(), Vec::new(), Vec::new());
+    for name in names {
+        let folder = machine.root.join(crate::odd(name));
+        fs::create_dir_all(&folder).unwrap();
+        disk_guard::keeps::keep(&machine.env.state, &folder, "the only", 1.0).unwrap();
+        let words = given(&[OsStr::new("clear"), folder.as_os_str()]);
+        let (refused, ..) = machine.ended(words, Room::Unbounded);
+        let then = refused.unwrap_err().then.unwrap_or_default();
+        drawn.push(terminal_kit::layout::typed(&then) == Some(then.as_str()));
+        let word = then
+            .strip_prefix("disk-guard keeps ")
+            .and_then(|rest| rest.strip_suffix(" remove"))
+            .unwrap_or_default();
+        let back = std::process::Command::new(crate::garbage::bash())
+            .arg("-c")
+            .arg(format!("printf '%s' {word}"))
+            .output()
+            .unwrap();
+        read.push(back.stdout == folder.as_os_str().as_bytes());
+        let inner = word
+            .strip_prefix("$'")
+            .and_then(|word| word.strip_suffix('\''))
+            .unwrap_or_default();
+        said.push(inner.rsplit('/').next().unwrap_or_default().to_owned());
+    }
+    assert_eq!(
+        (said, drawn, read),
+        (
+            [
+                r"x\x27;id;\x27\xe9",
+                r"a\x5cb\x5c\xe9",
+                r"wow\x21\xe9",
+                r"two \x20blanks\xe9",
+                r"a\x09b\x0a\x7f\xe9",
+                r"caf\xe9abc09",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            vec![true; 6],
+            vec![true; 6]
+        ),
+        "what a refused clear said to try wasn't written so, drawn, or read back by bash"
+    );
+}
+
+// A journal's line torn inside a character, as a power cut or a full
+// disk leaves one, costs that line alone, and so does a whole line
+// holding a byte that isn't UTF-8, which no guard writes: read as text
+// or not at all, one such byte had `journal` refuse the account's
+// whole journal, and say of the machine's only that it couldn't be
+// read; read with a replacement character, the whole line would tell
+// of a folder that never was.
+#[test]
+fn a_journal_line_torn_inside_a_character_costs_that_line_alone() {
+    let machine = Machine::new();
+    let now = crate::daemon::wall();
+    let line = |at: f64, path: &str| {
+        format!(
+            r#"{{"event":"action","at":{at},"band":"filling","path":"{path}","kind":"trash","size":4096,"outcome":"reclaimed"}}"#
+        )
+    };
+    let torn = |whole: String| {
+        let mut bytes = br#"{"event":"action","at":1.0,"path":"/caf"#.to_vec();
+        bytes.extend_from_slice(b"\xc3\n");
+        let odd = line(now - 90.0, "/cafX").into_bytes();
+        bytes.extend(
+            odd.iter()
+                .map(|byte| if *byte == b'X' { 0xe9 } else { *byte }),
+        );
+        bytes.push(b'\n');
+        bytes.extend_from_slice(whole.as_bytes());
+        bytes.push(b'\n');
+        bytes
+    };
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        torn(line(now - 120.0, "/home/u/after")),
+    )
+    .unwrap();
+    fs::create_dir_all(&machine.env.system_state).unwrap();
+    fs::write(
+        machine.env.system_state.join("journal.jsonl"),
+        torn(line(now - 60.0, "/tmp/after")),
+    )
+    .unwrap();
+    let words = [OsStr::new("journal"), OsStr::new("--json")];
+    let (code, out, err) = run(&machine, &words);
+    let answer: serde_json::Value = serde_json::from_str(out.trim()).unwrap_or_default();
+    let paths: Vec<&str> = answer["entries"]
+        .as_array()
+        .map(|entries| entries.iter().filter_map(|entry| entry["path"].as_str()))
+        .into_iter()
+        .flatten()
+        .collect();
+    assert_eq!(
+        (code, paths, err.as_str()),
+        (0, vec!["/home/u/after", "/tmp/after"], ""),
+        "a line that isn't text cost more of the journals than itself, or said something: {out}"
+    );
+}
+
+// Only a path is read by its bytes: a word that is no path and isn't
+// UTF-8 is still asked wrongly, as the kit says of any, rather than
+// kept as a reason nobody can read.
+#[test]
+fn a_word_that_isnt_utf8_and_names_no_path_is_still_refused() {
+    let machine = Machine::new();
+    let photos = machine.root.join("photos");
+    fs::create_dir_all(&photos).unwrap();
+    let (odd, word) = (crate::odd(b"caf\xe9"), OsStr::new);
+    for words in [
+        &[
+            word("keeps"),
+            photos.as_os_str(),
+            word("add"),
+            odd.as_os_str(),
+        ][..],
+        &[
+            word("keep"),
+            photos.as_os_str(),
+            word("for"),
+            odd.as_os_str(),
+        ],
+        &[word("journal"), word("--since"), odd.as_os_str()],
+        &[odd.as_os_str()],
+    ] {
+        let (code, out, err) = run(&machine, words);
+        assert_eq!((code, out.as_str()), (64, ""), "{words:?}: {err}");
+        assert!(
+            err.contains("isn't UTF-8 text") && err.contains("caf\u{fffd}"),
+            "{words:?} wasn't refused as the kit refuses it: {err}"
+        );
+    }
+    assert_eq!(
+        disk_guard::keeps::load(&machine.env.state).unwrap().len(),
+        0,
+        "a keep was made for a reason nobody can read"
+    );
+}

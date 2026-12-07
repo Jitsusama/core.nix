@@ -1134,14 +1134,15 @@ Provider {
     function offerRow(offered) {
         const words = "sound:offer";
         const device = `sound:${offered.node}`;
-        const noThanks = thing({
+        // The offer's ending, so d on its row in For You declines it.
+        const noThanks = thing(Object.assign({
             key: `${words}:no-thanks`,
             name: Words.name(`${words}:no-thanks`),
             verb: Words.verb(`${words}:no-thanks`),
             glyph: Words.glyph(`${words}:no-thanks`),
             hue: "action",
             run: () => NoiseCancelling.act(ByEar.taking(), null)
-        });
+        }, Words.ending(`${words}:no-thanks`)));
         return thing({
             key: words,
             what: "on",

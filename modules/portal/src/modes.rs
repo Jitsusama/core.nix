@@ -8,12 +8,14 @@
 //! one press, so the next cell that needs him is a key away from
 //! inside a cell.
 //!
-//! Normal has no cursor yet, so it has only the keys Vim scrolls a window
-//! by, and the rest say they aren't here rather than doing half of what
-//! Vim's do. Space is his leader there: it waits for the verb's letter
-//! for as long as he likes, with each verb named once it has waited as
-//! long as his editor's list of keys does, and `f` opens the finder,
-//! whose keys are the ones his own finder takes.
+//! Normal has a cursor of its own over the cell's screen and what has
+//! scrolled off it, moved by the letters Vim moves one by, each after a
+//! count where he types one, and the keys Vim scrolls a window by take
+//! it with them. A key Vim has that isn't here yet says so rather than
+//! doing half of what Vim's does. Space is his leader there: it waits
+//! for the verb's letter for as long as he likes, with each verb named
+//! once it has waited as long as his editor's list of keys does, and
+//! `f` opens the finder, whose keys are the ones his own finder takes.
 //!
 //! Long because each mode's keys are tested here beside them, a press
 //! at a time.
@@ -49,6 +51,9 @@ pub enum Mode {
     Normal,
     /// The keys type a command of the portal's.
     Command(String),
+    /// The keys type a pattern sought on the cell's screen, on from
+    /// the cursor or, by `?`, back from it.
+    Search { typed: String, back: bool },
     /// The keys type into the finder, and move its choice.
     Find(String),
 }
@@ -82,12 +87,82 @@ pub enum Move {
     Bottom,
 }
 
+/// How Normal's cursor moves, each as Vim's key of the same work
+/// moves one: by a square or a line, to a word's start or end, by
+/// Vim's small word or its big one, or to an end of its line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motion {
+    Left,
+    Down,
+    Up,
+    Right,
+    WordOn,
+    WordBack,
+    WordEnd,
+    BigWordOn,
+    BigWordBack,
+    BigWordEnd,
+    LineStart,
+    LineEnd,
+}
+
+impl Motion {
+    /// The motion a letter is Vim's key for; only those letters are
+    /// ever asked of it.
+    fn of(letter: char) -> Self {
+        match letter {
+            'h' => Self::Left,
+            'j' => Self::Down,
+            'k' => Self::Up,
+            'l' => Self::Right,
+            'w' => Self::WordOn,
+            'b' => Self::WordBack,
+            'e' => Self::WordEnd,
+            'W' => Self::BigWordOn,
+            'B' => Self::BigWordBack,
+            'E' => Self::BigWordEnd,
+            '0' => Self::LineStart,
+            _ => Self::LineEnd,
+        }
+    }
+}
+
+/// What a search of the cell's screen is asked to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Seek {
+    /// What's typed so far is sought from where the search began, so
+    /// each match shows as it's typed.
+    Tries { said: String, back: bool },
+    /// What was typed is kept as the pattern and its first match gone
+    /// to; typed as nothing, the pattern kept before is sought again.
+    Keeps { said: String, back: bool },
+    /// The search being typed is given up.
+    Drops,
+    /// The pattern kept is gone on through, the way it was sought or
+    /// the other, as many matches as the count before the key said.
+    Again { turned: bool, times: u32 },
+    /// The matches lit are put out until the pattern is sought again.
+    Unlights,
+}
+
+/// The letters that move Normal's cursor, each Vim's own for it.
+const MOVES: &str = "hjklwbeWBE0$";
+
+/// The most a count comes to, so one typed without end stays a number
+/// a line can say.
+const MOST: u32 = 99_999;
+
 /// What a key did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Does {
     /// Bytes for the cell, as its terminal would send them.
     Send(Vec<u8>),
+    /// Normal's cursor moves, as many times as the count before the
+    /// key said, once where none was typed.
+    Go(Motion, u32),
     Scroll(Move),
+    /// The cell's screen is searched.
+    Seek(Seek),
     /// The window closes; the cell runs on.
     Leave,
     /// The finder's choice moves, over what's now typed.
@@ -112,7 +187,12 @@ enum Pressed {
 }
 
 /// The commands the command line knows, each with what it does.
-const COMMANDS: [(&str, &str); 2] = [("q", "closes"), ("quit", "closes")];
+const COMMANDS: [(&str, &str, Does); 4] = [
+    ("q", "closes", Does::Leave),
+    ("quit", "closes", Does::Leave),
+    ("noh", "unlights", Does::Seek(Seek::Unlights)),
+    ("nohlsearch", "unlights", Does::Seek(Seek::Unlights)),
+];
 
 /// How far the two keys that leave a cell, Ctrl+\ then Ctrl+N, have
 /// got while the window had the keys of a cell being opened.
@@ -169,6 +249,8 @@ pub struct Modes {
     /// Whether the leader has waited long enough that its verbs are
     /// named, until a key ends its wait.
     lists: bool,
+    /// The count typed so far, until the key it's for is pressed.
+    count: Option<u32>,
 }
 
 impl Default for Modes {
@@ -186,6 +268,7 @@ impl Default for Modes {
             ahead: None,
             leaving: Leaving::No,
             lists: false,
+            count: None,
         }
     }
 }
@@ -231,6 +314,7 @@ impl Modes {
             _ if key.kind == KeyEventKind::Release => Vec::new(),
             Mode::Normal => self.normal(key, now),
             Mode::Command(_) => self.command(key, now),
+            Mode::Search { .. } => self.search(key, now),
             Mode::Find(_) => self.find(key, now),
         }
     }
@@ -450,10 +534,12 @@ impl Modes {
         self.unled();
     }
 
-    /// Ends a leader's wait, and the naming of its verbs with it.
+    /// Ends a leader's wait, the naming of its verbs with it, and a
+    /// count typed for a key that never came.
     fn unled(&mut self) {
         self.pair = None;
         self.lists = false;
+        self.count = None;
     }
 
     /// When the window is to be woken with nothing else heard: once
@@ -578,6 +664,25 @@ impl Modes {
         send(event).into_iter().collect()
     }
 
+    /// Normal's four keys of a search: `/` and `?` begin one to be
+    /// typed, on from the cursor or back, and `n` and `N` go on with
+    /// the last, the way it was sought or the other, a count that
+    /// many matches.
+    fn seeks(&mut self, key: char, count: Option<u32>) -> Vec<Does> {
+        let seek = match key {
+            'n' | 'N' => Seek::Again {
+                turned: key == 'N',
+                times: count.unwrap_or(1),
+            },
+            way => {
+                let (typed, said, back) = (String::new(), String::new(), way == '?');
+                self.mode = Mode::Search { typed, back };
+                Seek::Tries { said, back }
+            }
+        };
+        vec![Does::Seek(seek)]
+    }
+
     fn normal(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         self.note = None;
         self.counts = false;
@@ -585,15 +690,12 @@ impl Modes {
         // but for the leader itself, held or pressed again.
         let led = self.pair.filter(|(first, _)| *first == ' ');
         let listed = std::mem::take(&mut self.lists);
-        let first = self
-            .pair
-            .take()
-            // The leader waits as long as he likes, as it does once his
-            // editor has shown its verbs.
-            .filter(|(first, pressed)| {
-                *first == ' ' || now.duration_since(*pressed) <= language::wait()
-            })
-            .map(|(first, _)| first);
+        // A count is for the next key alone, whatever that key is.
+        let count = self.count.take();
+        // A pair's first key waits for its second as long as he likes,
+        // as Vim's own pairs do: only a key he mapped gives up after
+        // his `timeoutlen`, and none of these is one.
+        let first = self.pair.take().map(|(first, _)| first);
         let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match (first, key.code) {
@@ -616,6 +718,22 @@ impl Modes {
                 self.note = Some([not_here].into_iter().chain(verbs::on_a_line()).collect());
                 vec![]
             }
+            // The chord that does the leader's n from a cell does it
+            // here too, so one key goes on from cell to cell.
+            (_, KeyCode::Char('n')) if keys::asks_next(key) => {
+                self.asked = Some((key.code, now, Pressed::Once));
+                vec![Does::Next]
+            }
+            // A key that makes no pair with the one waiting ends the
+            // pair and is spent with it, the count too, as Vim's is:
+            // `3g5j` there goes down one line, not thirty-five.
+            (Some(pair @ ('g' | 'Z')), code) if !plain || code != KeyCode::Char(pair) => {
+                if code != KeyCode::Esc {
+                    let not_here = format!("{pair} {} not here", named(code, control, plain));
+                    self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
+                }
+                vec![]
+            }
             // Space held, or pressed again, is the leader waiting still.
             (_, KeyCode::Char(' ')) if plain => {
                 // Its verbs are named once it has waited, counted from
@@ -624,16 +742,29 @@ impl Modes {
                 self.lists = listed;
                 vec![]
             }
-            // The chord that does the leader's n from a cell does it
-            // here too, so one key goes on from cell to cell.
-            (_, KeyCode::Char('n')) if keys::asks_next(key) => {
-                self.asked = Some((key.code, now, Pressed::Once));
-                vec![Does::Next]
-            }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
             (_, KeyCode::Char(pair @ ('g' | 'Z'))) if plain => {
+                // A count goes with the pair's first key: neither pair
+                // here takes one. The key waiting is said where a
+                // count is, as his editor's `showcmd` says one.
                 self.pair = Some((pair, now));
+                self.note = Some(vec![pair.to_string()]);
                 vec![]
+            }
+            // A figure begins a count or goes on with one, said at the
+            // line's right as Vim says one; 0 begins none, since alone
+            // it's the key to a line's start.
+            (_, KeyCode::Char(figure @ '0'..='9'))
+                if plain && (figure != '0' || count.is_some()) =>
+            {
+                let counted = count.unwrap_or(0).saturating_mul(10);
+                let counted = counted.saturating_add(figure.to_digit(10).unwrap_or(0));
+                self.count = Some(counted.min(MOST));
+                self.note = self.count.map(|count| vec![count.to_string()]);
+                vec![]
+            }
+            (_, KeyCode::Char(letter)) if plain && MOVES.contains(letter) => {
+                vec![Does::Go(Motion::of(letter), count.unwrap_or(1))]
             }
             (_, KeyCode::Char('i' | 'a') | KeyCode::Enter) if plain => {
                 self.mode = Mode::Cell;
@@ -647,6 +778,9 @@ impl Modes {
                 self.mode = Mode::Command(String::new());
                 self.note = Some(menu(""));
                 vec![]
+            }
+            (_, KeyCode::Char(sought @ ('/' | '?' | 'n' | 'N'))) if plain => {
+                self.seeks(sought, count)
             }
             (_, KeyCode::Char('G')) if plain => vec![Does::Scroll(Move::Bottom)],
             (_, KeyCode::Char('e')) if control => vec![Does::Scroll(Move::Lines(-1))],
@@ -702,8 +836,9 @@ impl Modes {
                 if asked.is_empty() {
                     return vec![];
                 }
-                if COMMANDS.iter().any(|(name, _)| *name == asked) {
-                    return vec![Does::Leave];
+                let known = COMMANDS.iter().find(|(name, ..)| *name == asked);
+                if let Some((.., does)) = known {
+                    return vec![does.clone()];
                 }
                 let unknown = format!("no command {asked}");
                 self.note = Some(parts(&[&unknown, ":q closes"]));
@@ -717,6 +852,46 @@ impl Modes {
             _ => None,
         };
         vec![]
+    }
+}
+
+impl Modes {
+    /// A key on the search line: it types into the pattern, which is
+    /// sought anew at each key as his editor's `incsearch` seeks it,
+    /// keeps it at Return, or gives the search up.
+    fn search(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
+        let Mode::Search { typed, back } = &mut self.mode else {
+            return vec![];
+        };
+        let back = *back;
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        let typing = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        let erases = key.code == KeyCode::Backspace || (control && key.code == KeyCode::Char('h'));
+        let cancels = key.code == KeyCode::Esc || (control && key.code == KeyCode::Char('c'));
+        match key.code {
+            KeyCode::Enter => {
+                let said = std::mem::take(typed);
+                self.mode = Mode::Normal;
+                // Held, it would give the cell the keys.
+                self.asked = Some((KeyCode::Enter, now, Pressed::Once));
+                return vec![Does::Seek(Seek::Keeps { said, back })];
+            }
+            // Backspace on an empty line gives the search up, as Vim's
+            // does.
+            _ if cancels || (erases && typed.is_empty()) => {
+                self.mode = Mode::Normal;
+                return vec![Does::Seek(Seek::Drops)];
+            }
+            _ if erases => {
+                typed.pop();
+            }
+            KeyCode::Char('u') if control => typed.clear(),
+            KeyCode::Char('w') if control => word_back(typed),
+            KeyCode::Char(letter) if typing => typed.push(letter),
+            _ => return vec![],
+        }
+        let said = typed.clone();
+        vec![Does::Seek(Seek::Tries { said, back })]
     }
 }
 
@@ -784,14 +959,19 @@ fn parts(words: &[&str]) -> Vec<String> {
 }
 
 /// The commands that could finish what's typed, each by what it does:
-/// the command line's menu, said at the line's right.
+/// the command line's menu, said at the line's right. A command with
+/// two names is listed by the shorter that still could, so the menu
+/// says each thing the line can do once.
 fn menu(typed: &str) -> Vec<String> {
     let typed = typed.trim();
-    let offered: Vec<String> = COMMANDS
-        .iter()
-        .filter(|(name, _)| name.starts_with(typed))
-        .map(|(name, does)| format!("{name} {does}"))
-        .collect();
+    let mut listed: Vec<&Does> = Vec::new();
+    let mut offered = Vec::new();
+    for (name, does, done) in &COMMANDS {
+        if name.starts_with(typed) && !listed.contains(&done) {
+            listed.push(done);
+            offered.push(format!("{name} {does}"));
+        }
+    }
     if offered.is_empty() {
         return parts(&["no command starts so"]);
     }
@@ -1477,7 +1657,7 @@ mod tests {
         modes.stand_on_the_counts(&counts);
         modes.take(&letter(':'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes), ["q closes", "quit closes"]);
+        assert_eq!(noted(&modes), ["q closes", "noh unlights"]);
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -1647,8 +1827,8 @@ mod tests {
         modes.stand(&["opening The Mirror Builds"]);
         assert_eq!(
             pressed(&mut modes, &[letter('w')]),
-            [],
-            "a w long after the leader closed the window"
+            [Does::Go(Motion::WordOn, 1)],
+            "a w long after the leader wasn't the w it is alone"
         );
         let mut modes = normal();
         pressed(&mut modes, &[letter(' ')]);
@@ -1656,8 +1836,8 @@ mod tests {
         pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
         assert_eq!(
             pressed(&mut modes, &[letter('w')]),
-            [],
-            "a w after the keys came back closed the window"
+            [Does::Go(Motion::WordOn, 1)],
+            "a w after the keys came back wasn't the w it is alone"
         );
     }
 
@@ -1940,6 +2120,113 @@ mod tests {
     }
 
     #[test]
+    fn the_keys_that_move_in_his_editor_move_over_the_cell_and_say_nothing() {
+        let mut modes = normal();
+        let goes = [
+            ('h', Motion::Left),
+            ('j', Motion::Down),
+            ('k', Motion::Up),
+            ('l', Motion::Right),
+            ('w', Motion::WordOn),
+            ('b', Motion::WordBack),
+            ('e', Motion::WordEnd),
+            ('W', Motion::BigWordOn),
+            ('B', Motion::BigWordBack),
+            ('E', Motion::BigWordEnd),
+            ('0', Motion::LineStart),
+            ('$', Motion::LineEnd),
+        ];
+        for (typed, motion) in goes {
+            assert_eq!(
+                pressed(&mut modes, &[letter(typed)]),
+                [Does::Go(motion, 1)],
+                "{typed} went elsewhere"
+            );
+            assert_eq!(modes.note, None, "{typed} said something");
+            assert_eq!(modes.mode, Mode::Normal, "{typed} left Normal");
+        }
+        // With Control held they're other keys: none moves by it.
+        let held = pressed(&mut modes, &[key(KeyCode::Char('j'), CONTROL)]);
+        assert_eq!(held, [], "Ctrl+J moved as j does");
+    }
+
+    #[test]
+    fn figures_before_a_key_that_moves_say_how_many_times_for_that_key_alone() {
+        let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &[letter('5')]), []);
+        assert_eq!(noted(&modes), ["5"], "a count that waits isn't said");
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Go(Motion::Down, 5)]
+        );
+        assert_eq!(modes.note, None, "the count is said once it's spent");
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Go(Motion::Down, 1)],
+            "the count outlived its key"
+        );
+        // A 0 goes on with a count and begins none: alone it's the key
+        // to the line's start.
+        assert_eq!(pressed(&mut modes, &[letter('1'), letter('0')]), []);
+        assert_eq!(noted(&modes), ["10"]);
+        assert_eq!(
+            pressed(&mut modes, &[letter('k'), letter('0')]),
+            [Does::Go(Motion::Up, 10), Does::Go(Motion::LineStart, 1)]
+        );
+        // Escape lets a count go, as any key that takes none does.
+        for lets_go in [key(KeyCode::Esc, NONE), letter('G')] {
+            pressed(&mut modes, &[letter('7'), lets_go]);
+            assert_eq!(
+                pressed(&mut modes, &[letter('l')]),
+                [Does::Go(Motion::Right, 1)],
+                "a count was kept past a key that takes none"
+            );
+        }
+        // A count longer than any screen is held to the most there is.
+        let figures: Vec<Event> = "123456789".chars().map(letter).collect();
+        assert_eq!(pressed(&mut modes, &figures), []);
+        assert_eq!(
+            pressed(&mut modes, &[letter('w')]),
+            [Does::Go(Motion::WordOn, MOST)]
+        );
+    }
+
+    #[test]
+    fn a_count_goes_when_the_keys_leave() {
+        let mut modes = normal();
+        // A count typed before he gives the cell the keys isn't waiting
+        // when he takes them back.
+        pressed(&mut modes, &[letter('4'), letter('i')]);
+        assert_eq!(modes.mode, Mode::Cell);
+        pressed(&mut modes, &[key(KeyCode::Esc, SHIFT)]);
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Go(Motion::Down, 1)],
+            "a count from before the cell had the keys was kept"
+        );
+        // Nor is one typed before the window itself moves the keys or
+        // stands on another cell, with no key of his between.
+        let ways: [fn(&mut Modes); 3] = [
+            |modes| modes.stand(&["no cell before this one"]),
+            |modes| modes.keep(),
+            |modes| {
+                modes.give_back(None);
+                pressed(modes, &[key(KeyCode::Esc, SHIFT)]);
+            },
+        ];
+        for way in ways {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter('6')]);
+            way(&mut modes);
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)],
+                "a count outlived the keys being moved"
+            );
+        }
+    }
+
+    #[test]
     fn vim_s_scrolling_keys_move_through_what_scrolled_off() {
         let mut modes = normal();
         let did = pressed(
@@ -1973,25 +2260,57 @@ mod tests {
     }
 
     #[test]
-    fn a_pair_s_first_key_waits_only_his_timeoutlen() {
-        let mut modes = normal();
+    fn a_pair_s_first_key_waits_for_its_second_as_long_as_he_likes() {
         let now = Instant::now();
-        assert_eq!(modes.take(&letter('g'), TermMode::empty(), now), []);
-        let late = now + language::wait() + Duration::from_millis(1);
-        assert_eq!(
-            modes.take(&letter('g'), TermMode::empty(), late),
-            [],
-            "a g long after another went to the top"
-        );
-        // And no less: a second g as the wait ends is still the pair,
-        // which a wait read from the list's shorter one wouldn't be.
+        for (first, does) in [('g', Does::Scroll(Move::Top)), ('Z', Does::Leave)] {
+            let mut modes = normal();
+            assert_eq!(modes.take(&letter(first), TermMode::empty(), now), []);
+            assert_eq!(
+                noted(&modes),
+                [first.to_string()],
+                "a key waiting isn't said"
+            );
+            let late = now + Duration::from_secs(60);
+            assert_eq!(
+                modes.take(&letter(first), TermMode::empty(), late),
+                [does],
+                "a second {first} a minute after the first wasn't the pair"
+            );
+        }
+    }
+
+    #[test]
+    fn a_key_that_makes_no_pair_with_the_one_waiting_is_spent_with_it() {
+        // Vim ends the pair at the figure and takes the figure with
+        // it: the line he then goes down is one, not thirty-five.
         let mut modes = normal();
-        assert_eq!(modes.take(&letter('g'), TermMode::empty(), now), []);
+        let keys = [letter('3'), letter('g'), letter('5')];
+        assert_eq!(pressed(&mut modes, &keys), []);
         assert_eq!(
-            modes.take(&letter('g'), TermMode::empty(), now + language::wait()),
-            [Does::Scroll(Move::Top)],
-            "a g within his timeoutlen of another didn't go to the top"
+            modes.note.as_deref().and_then(<[String]>::first),
+            Some(&"g 5 not here".to_owned())
         );
+        assert_eq!(
+            pressed(&mut modes, &[letter('j')]),
+            [Does::Go(Motion::Down, 1)],
+            "a count ran on through a pair it had no part in"
+        );
+        // A key with work of its own does none of it after a g.
+        for spent in ['w', 'j', 'i', ':', 'G', 'Z'] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &[letter('g'), letter(spent)]), []);
+            assert_eq!(modes.mode, Mode::Normal, "g {spent} left Normal");
+            assert_eq!(
+                pressed(&mut modes, &[letter('g')]),
+                [],
+                "g {spent} left a g waiting"
+            );
+        }
+        // Escape ends the pair and says nothing.
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('Z'), key(KeyCode::Esc, NONE)]);
+        assert_eq!(modes.note, None);
+        assert_eq!(pressed(&mut modes, &[letter('Z')]), []);
     }
 
     #[test]
@@ -2011,11 +2330,94 @@ mod tests {
         assert_eq!(pressed(&mut modes, &[key(KeyCode::Esc, NONE)]), []);
     }
 
+    /// What a search was asked as keys were pressed.
+    fn sought(modes: &mut Modes, keys: &[Event]) -> Vec<Seek> {
+        pressed(modes, keys)
+            .into_iter()
+            .map(|does| match does {
+                Does::Seek(seek) => seek,
+                other => panic!("a key on the search line did {other:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn slash_and_question_mark_seek_what_s_typed_at_each_key_and_return_keeps_it() {
+        for (opens, back) in [('/', false), ('?', true)] {
+            let tries = |said: &str| Seek::Tries {
+                said: said.to_owned(),
+                back,
+            };
+            let mut modes = normal();
+            assert_eq!(sought(&mut modes, &[letter(opens)]), [tries("")]);
+            assert_eq!(modes.note, None, "the search line said something");
+            let typed = [letter('g'), letter('8'), key(KeyCode::Backspace, NONE)];
+            assert_eq!(
+                sought(&mut modes, &typed),
+                [tries("g"), tries("g8"), tries("g")]
+            );
+            let typed = [letter('a'), letter(' '), letter('B')];
+            sought(&mut modes, &typed);
+            assert_eq!(
+                sought(&mut modes, &[key(KeyCode::Char('w'), CONTROL)]),
+                [tries("ga ")]
+            );
+            assert_eq!(
+                sought(&mut modes, &[key(KeyCode::Char('u'), CONTROL)]),
+                [tries("")]
+            );
+            sought(&mut modes, &[letter('x')]);
+            assert_eq!(
+                sought(&mut modes, &[key(KeyCode::Enter, NONE)]),
+                [Seek::Keeps {
+                    said: "x".to_owned(),
+                    back
+                }]
+            );
+            assert_eq!(modes.mode, Mode::Normal);
+        }
+    }
+
+    #[test]
+    fn a_search_is_given_up_by_escape_ctrl_c_and_by_erasing_past_its_start() {
+        let gives_up = [
+            vec![letter('a'), key(KeyCode::Esc, NONE)],
+            vec![letter('a'), key(KeyCode::Char('c'), CONTROL)],
+            vec![key(KeyCode::Backspace, NONE)],
+            vec![key(KeyCode::Char('h'), CONTROL)],
+        ];
+        for keys in gives_up {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter('/')]);
+            let did = sought(&mut modes, &keys);
+            assert_eq!(did.last(), Some(&Seek::Drops), "{keys:?}");
+            assert_eq!(modes.mode, Mode::Normal, "{keys:?}");
+        }
+    }
+
+    #[test]
+    fn n_and_capital_n_go_on_through_what_was_sought_as_many_times_as_counted() {
+        let mut modes = normal();
+        let again = |turned, times| [Seek::Again { turned, times }];
+        assert_eq!(sought(&mut modes, &[letter('n')]), again(false, 1));
+        assert_eq!(sought(&mut modes, &[letter('N')]), again(true, 1));
+        assert_eq!(
+            sought(&mut modes, &[letter('3'), letter('n')]),
+            again(false, 3)
+        );
+        let noh: Vec<Event> = ":noh".chars().map(letter).collect();
+        pressed(&mut modes, &noh);
+        assert_eq!(
+            sought(&mut modes, &[key(KeyCode::Enter, NONE)]),
+            [Seek::Unlights]
+        );
+    }
+
     #[test]
     fn the_command_line_lists_what_could_finish_what_s_typed() {
         let mut modes = normal();
         pressed(&mut modes, &[letter(':')]);
-        assert_eq!(noted(&modes), ["q closes", "quit closes"]);
+        assert_eq!(noted(&modes), ["q closes", "noh unlights"]);
         pressed(&mut modes, &[letter('q'), letter('u')]);
         assert_eq!(modes.mode, Mode::Command("qu".to_owned()));
         assert_eq!(noted(&modes), ["quit closes"]);
@@ -2060,8 +2462,8 @@ mod tests {
         let mut modes = normal();
         pressed(&mut modes, &[letter('q')]);
         assert_eq!(noted(&modes), ["q does nothing", ":q closes"]);
-        pressed(&mut modes, &[letter('j')]);
-        assert_eq!(noted(&modes), ["j not here", "i types", ":q closes"]);
+        pressed(&mut modes, &[letter('x')]);
+        assert_eq!(noted(&modes), ["x not here", "i types", ":q closes"]);
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.note, None);
     }

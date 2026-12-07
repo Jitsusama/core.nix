@@ -14,6 +14,38 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
+/// What the store's collection, its commands and its candidates are
+/// named for. No source's command may go by it.
+pub const GARBAGE: &str = "garbage";
+
+/// Refuses a source whose name a command of the guard's own goes by,
+/// since two commands of one name share when each last ran and what
+/// the guard says of each.
+fn named_apart(
+    name: &str,
+    source: &Source,
+    sources: &BTreeMap<String, Source>,
+) -> Result<(), String> {
+    // The collection's step is held off by when `garbage` last ran, and
+    // a producer's news is told by its name, so each would rest on the
+    // other's run.
+    if name == GARBAGE && matches!(source, Source::Producer { .. } | Source::Podman { .. }) {
+        return Err(
+            "the Nix store's collection goes by that name, so give this source another".to_owned(),
+        );
+    }
+    // Whatever its kind, the name would be read as this source and
+    // never as the prune, whose rest would be forgotten.
+    let podmans = |podman: &&str| matches!(sources.get(*podman), Some(Source::Podman { .. }));
+    if let Some(podman) = name.strip_suffix(":unused").filter(podmans) {
+        return Err(format!(
+            "the second prune of the podman source {podman} goes by that name, so give this \
+             source another"
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
@@ -230,7 +262,9 @@ pub enum Source {
     /// A producer's own collection, run from a band or on a schedule.
     Producer {
         command: Vec<String>,
-        /// Where it frees space, whose filesystem's passes run it.
+        /// Where it frees space, whose filesystem's passes run it, and
+        /// what a keep holds it by: one on, around or inside this folder
+        /// holds its command off, unless it sets `leaves_files`.
         path: PathBuf,
         #[serde(default)]
         every: Option<Span>,
@@ -245,6 +279,14 @@ pub enum Source {
         /// no news. Within an hour of its last run it isn't read at all.
         #[serde(default)]
         watch: Vec<PathBuf>,
+        /// Whether its command leaves the files of `path` alone, freeing
+        /// space another way, as thinning a disk's snapshots does. A keep
+        /// on, around or inside `path` holds a command off, since most
+        /// take what they like there; one that takes nothing there is
+        /// held by no keep. The Mac's thinning names the whole disk, which
+        /// holds every keep, so each keep made stopped it.
+        #[serde(default)]
+        leaves_files: bool,
         timeout: Span,
     },
     /// A command that says whether a checkout's work is finished, for
@@ -722,6 +764,51 @@ fn yes() -> bool {
 }
 
 impl Config {
+    /// Whether the source `name` is a producer whose command leaves its
+    /// folder's files alone, so no keep holds it off.
+    pub fn leaves_files(&self, name: &str) -> bool {
+        matches!(
+            self.sources.get(name),
+            Some(Source::Producer {
+                leaves_files: true,
+                ..
+            })
+        )
+    }
+
+    /// The folder the command that goes by `name` runs on, and whether
+    /// it is one of podman's prunes, which leave its volumes alone;
+    /// none for a name no command goes by.
+    pub fn runs_on(&self, name: &str) -> Option<(&Path, bool)> {
+        match self.sources.get(name) {
+            Some(Source::Producer { path, .. }) => Some((path, false)),
+            Some(Source::Podman { path, .. }) => Some((path, true)),
+            Some(_) => None,
+            None => match self.sources.get(name.strip_suffix(":unused")?) {
+                Some(Source::Podman { path, .. }) => Some((path, true)),
+                _ => None,
+            },
+        }
+    }
+
+    /// Whether a command of this configuration's goes by `name`: a
+    /// producer's, or one of podman's two prunes.
+    pub fn names_command(&self, name: &str) -> bool {
+        matches!(self.sources.get(name), Some(Source::Producer { .. })) || self.prunes_images(name)
+    }
+
+    /// Whether `name` is one of podman's two prunes, the second named
+    /// for its source with `:unused` after it. A source's own name is
+    /// read first, so a podman source whose name ends so has its first
+    /// prune told as one, and no other source is told as a second.
+    pub fn prunes_images(&self, name: &str) -> bool {
+        let podman = |name: &str| matches!(self.sources.get(name), Some(Source::Podman { .. }));
+        match self.sources.get(name) {
+            Some(_) => podman(name),
+            None => name.strip_suffix(":unused").is_some_and(podman),
+        }
+    }
+
     pub fn parse(text: &str) -> Result<Config, String> {
         let rendered: Rendered = serde_json::from_str(text).map_err(|error| error.to_string())?;
         if rendered.version != 1 {
@@ -744,6 +831,8 @@ impl Config {
             }
             source
                 .check()
+                .map_err(|error| format!("source {name}: {error}"))?;
+            named_apart(name, source, &rendered.sources)
                 .map_err(|error| format!("source {name}: {error}"))?;
         }
         let system = match rendered.scope {

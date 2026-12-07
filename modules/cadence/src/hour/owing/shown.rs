@@ -34,7 +34,7 @@ const SAID_AT_MOST: usize = 300;
 /// named. A merge's fruitless rounds are events that age out of their
 /// measure, with no fix to show. The open-work counts gone unread are
 /// back the hour their sweep writes again, which is the fix itself, and
-/// each stop is asked of by its own name.
+/// each stop after is asked of anew.
 const OWN_RULE: [&str; 8] = [
     QUEUE,
     causes::KEY,

@@ -350,56 +350,23 @@ fn round_beside(commit: &str, main: &str, files: &[String]) -> Result<(), String
     Ok(())
 }
 
-/// Say `ready` of `commit`, whose checks passed at `passes`, once `needs`
-/// was asked of it, and refuse it until then.
+/// Say `ready` of `commit`, whose checks passed at `passes`, once each
+/// step of its own is done (`ready/own.rs`) and no round holds it.
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
-    if let Some(heard) = needs_heard(commit, main, passes, files) {
-        if !ready::passes::each_passed(commit, main, &heard) {
-            return ExitCode::FAILURE;
-        }
-        mark_skipped_macs(commit, passes);
-        // A draft is its owner's word that it isn't to land yet, and
-        // GitHub merges none, so it isn't told it may merge.
-        let branch = git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-        if let Some(said) = (!branch.is_empty())
-            .then(|| pulls::drafted(&branch))
-            .flatten()
-        {
-            eprintln!("merge-net: {said}");
-            return ExitCode::FAILURE;
-        }
-        if let Err(said) = round_beside(commit, main, files) {
-            eprintln!("merge-net: {said}");
-            return ExitCode::FAILURE;
-        }
-        return ready::passes::merges(commit, files, said);
+    let own = ready::own::At {
+        commit,
+        main,
+        passes,
+        files,
+    };
+    if !ready::own::done(&own) {
+        return ExitCode::FAILURE;
     }
-    eprintln!(
-        "merge-net: merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
-         change, with an answer that speaks for main's list as it is now (must-run.txt, as \
-         the merge-net asked was built with it and as the head's base holds it; for a lock \
-         change, lock-after.txt at its base), so no one has heard which VM tests run before \
-         it merges; run merge-net needs there, run what it names, and merge again; if needs \
-         was already asked there, main's list has named more for its files since, and \
-         asking again answers the same, so take main in first, push, and gate it again",
-        short(commit)
-    );
-    ExitCode::FAILURE
-}
-
-/// Mark `commit` for the net to compare a Mac's checks at its merge, when
-/// a record speaking for it, its own or one of `passes`', kept one skipped
-/// (`macs.rs`). A mark for a head that never merges is never read.
-fn mark_skipped_macs(commit: &str, passes: &[&str]) {
-    let records: Vec<String> = passes
-        .iter()
-        .chain([&commit])
-        .map(|at| ready::record(at))
-        .collect();
-    let root = state::State::from_env().root;
-    if let Err(error) = macs::keep(&root, commit, &records) {
-        eprintln!("merge-net: the Mac's skipped comparison at {commit} wasn't marked: {error}");
+    if let Err(said) = round_beside(commit, main, files) {
+        eprintln!("merge-net: {said}");
+        return ExitCode::FAILURE;
     }
+    ready::passes::merges(commit, files, said)
 }
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of
@@ -430,21 +397,75 @@ fn needs_heard(
 
 /// What to do about `commit`, which must run again: wait for the run
 /// `ready` started for it in this tree, or run it, where it was left to
-/// its author (`rerun.rs`).
-fn run_again(commit: &str) -> String {
+/// its author (`rerun.rs`). With it, whether this ask sent the change
+/// to run again, as one left to its author is.
+fn run_again(commit: &str) -> (bool, String) {
     let gates = going::folder()
         .map(|folder| going::gates(&folder))
         .unwrap_or_default();
-    env::current_dir()
+    let offered = env::current_dir()
         .ok()
-        .and_then(|here| rerun::offer(&here, commit, &gates))
-        .unwrap_or_else(|| {
-            format!(
-                "run changed-checks at {}, committed so it's sent, which builds only what \
+        .map(|here| rerun::offer(&here, commit, &gates));
+    let sent = offered.as_ref().is_none_or(|offered| offered.sent);
+    let said = offered.and_then(|offered| offered.said).unwrap_or_else(|| {
+        format!(
+            "run changed-checks at {}, committed so it's sent, which builds only what \
                  the rebase moved, and merge again",
-                short(commit)
-            )
+            short(commit)
+        )
+    });
+    (sent, said)
+}
+
+/// A head whose pass at `checked` main's moves in `shared` left stale,
+/// as `ready/stale.rs` settles it.
+struct Stale<'a> {
+    commit: &'a str,
+    main: &'a str,
+    checked: &'a str,
+    shared: &'a [String],
+    files: &'a [String],
+}
+
+impl ready::stale::Asks for Stale<'_> {
+    fn round(&self) -> Result<(), String> {
+        round_beside(self.commit, self.main, self.files)
+    }
+
+    fn take_main_in(&self) -> String {
+        ready::passes::behind(self.commit, self.main, self.checked, self.shared)
+    }
+
+    fn own_steps(&self) -> ready::own::Stands {
+        ready::own::standing(&ready::own::At {
+            commit: self.commit,
+            main: self.main,
+            passes: &[self.commit, self.checked],
+            files: self.files,
         })
+    }
+
+    fn run_again(&self) -> (bool, String) {
+        let (sent, said) = run_again(self.commit);
+        let said = format!(
+            "the same change passed at {}, but main has since moved {}; {said}",
+            short(self.checked),
+            self.shared.join(", ")
+        );
+        (sent, said)
+    }
+
+    fn keep(&self) {
+        answers::keep(
+            self.commit,
+            answers::Verdict::Regate(answers::Rerun::Files),
+            self.shared,
+        );
+    }
+
+    fn tell(&self, said: &str) {
+        eprintln!("merge-net: {said}");
+    }
 }
 
 /// Where `commit` stands against origin's main at `main`, as `ready` says
@@ -485,27 +506,15 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             if let Some(said) = lists::say(commit, &shared, &quarantine, &passes) {
                 return Ok(said);
             }
-            if let Err(said) = round_beside(commit, main, &files) {
-                eprintln!("merge-net: {said}");
-                return Ok(ExitCode::FAILURE);
-            }
-            if behind {
-                eprintln!(
-                    "merge-net: {}",
-                    ready::passes::behind(commit, main, &checked, &shared)
-                );
-                return Ok(ExitCode::FAILURE);
-            }
-            answers::keep(
-                commit,
-                answers::Verdict::Regate(answers::Rerun::Files),
-                &shared,
-            );
-            eprintln!(
-                "merge-net: the same change passed at {}, but main has since moved {}; {}",
-                short(&checked),
-                shared.join(", "),
-                run_again(commit)
+            ready::stale::settle(
+                behind,
+                &Stale {
+                    commit,
+                    main,
+                    checked: &checked,
+                    shared: &shared,
+                    files: &files,
+                },
             );
         }
         ready::Before::Unchecked => eprintln!(
@@ -699,6 +708,11 @@ mod tests {
             .env("GIT_AUTHOR_EMAIL", "t@t")
             .env("GIT_COMMITTER_NAME", "t")
             .env("GIT_COMMITTER_EMAIL", "t@t")
+            // Run under a hook, git names its own repository in these,
+            // and the cases would make their commits there.
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
             .output()
             .unwrap();
         assert!(ran.status.success(), "git {arguments:?}: {ran:?}");

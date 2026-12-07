@@ -200,6 +200,14 @@ ShellRoot {
                 spot: "sound:by-ear:now"
             }), JSON.stringify(shutLauncher.went));
         expect("and it stays open there", found[0].stays === true, found[0].stays);
+        // For You's offer says No Thanks as its ending, so d on its row there
+        // declines it: every row asking for Joel there goes on one key.
+        const declines = shutSound.offerRow({ node: "usb-desk-microphone",
+            microphone: "Desk microphone", spot: "the desk" }).verbs()
+            .map(act => [act.name, act.act ?? "", typeof act.run]);
+        expect("the offer's No Thanks is the ending d does",
+            JSON.stringify(declines) === '[["No Thanks","ending","function"]]',
+            JSON.stringify(declines));
     }
 
     // With noise-cancelled not answering, Return on a row that offers to

@@ -16,19 +16,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-/// Why a producer's survey offered it nothing, read from its folder as it
-/// stands now: gone, unreadable, not a folder, or a folder the survey
-/// kept or whose disk it didn't know. Read through a link, as the survey
-/// reads it, so a link to a kept folder isn't said to be no folder.
-fn offered_nothing(path: &Path) -> String {
-    match fs::metadata(path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => "its folder gone".to_owned(),
-        Err(error) => format!("its folder unreadable: {error}"),
-        Ok(meta) if !meta.is_dir() => "its path not a folder".to_owned(),
-        Ok(_) => "its folder kept, or its disk unknown".to_owned(),
-    }
-}
-
 impl Guard {
     /// What a user daemon offers of the system daemon's garbage: on each
     /// filesystem it collects on, a collect asked of it, in garbage's turn
@@ -153,52 +140,65 @@ impl Guard {
         let (mut scan, offers, surveyed) = self
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
+        // Rested before any pass, on why its survey offered it nothing as
+        // the survey ends: a pass may run the others' commands for
+        // minutes, and a folder gone at the survey and back by then read
+        // as kept.
+        self.forget_offered(&offers);
+        let unoffered = self.unoffered(&names, &offers);
+        self.rest_unoffered(tick, unoffered);
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
-        // One a pass stopped, gave way or failed before is heard again a
-        // minute on, as before, since it may well run then.
-        if matches!(produced, Ok(true)) {
-            self.rest_unrun(tick, &names, &offers);
-        }
         // One that offered nothing ran no pass to end the telling.
         self.end_survey(tick, "producers", surveyed);
-        produced.map(|_whole| true)
+        produced.map(|()| true)
     }
 
-    /// Notes each of `names` the producers' pass didn't run, so the owners'
-    /// look hears it again only an hour on: news is spent only by a run,
-    /// and the look a minute on would otherwise survey for nothing each
-    /// minute. Its survey offered it nothing, its folder gone, no folder
-    /// or kept, or offered a run its pass can't take, as one with no
-    /// schedule, run from a filling band, is on a pass planned as healthy
-    /// upkeep. What it heard is kept rather than spent, so it's heard
-    /// again an hour on and runs then if its pass can take it, or else on
-    /// a whole survey's pass once its disk fills. Each survey that still
-    /// doesn't run it rests it an hour more, and only the first says so in
-    /// the log. A pass that may have left it untried rests none.
-    fn rest_unrun(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
-        for name in names {
-            // Each command a pass tried is stamped with its step, failed or
-            // not, spent its news and ended its rest.
-            if self.memory.ran.get(name).copied() == Some(tick.wall) {
+    /// Each of `names` its survey offered nothing among `offers`, with
+    /// why, as the survey found it: the keep that held it off, or what
+    /// its folder was. One the survey has no word for is rested all the
+    /// same, or the look would survey it each minute.
+    fn unoffered(&mut self, names: &[String], offers: &[Offer]) -> Vec<(String, String)> {
+        let offered = |name: &String| {
+            offers.iter().any(|offer| match &offer.action {
+                Action::Run { source, .. } => source == name,
+                _ => false,
+            })
+        };
+        let mut found = std::mem::take(&mut self.unoffered);
+        names
+            .iter()
+            .filter(|name| !offered(name))
+            .map(|name| {
+                let why = found.remove(name);
+                let why = why.unwrap_or_else(|| "its survey offering it nothing".to_owned());
+                (name.clone(), why)
+            })
+            .collect()
+    }
+
+    /// Rests each producer its survey offered nothing, by name with why,
+    /// so the owners' look hears it again only an hour on: news is spent
+    /// only by a run, and the look a minute on would otherwise survey for
+    /// nothing each minute. What it heard is kept rather than spent, so
+    /// it runs on it once its folder is back and free of keeps, an hour
+    /// on at most. Each survey that still offers it nothing rests it an
+    /// hour more, and the log says so when why isn't what it last said.
+    /// One a pass left untried is offered, so it isn't rested, and is
+    /// heard again a minute on.
+    fn rest_unoffered(&mut self, tick: &Tick, unoffered: Vec<(String, String)>) {
+        for (name, why) in unoffered {
+            self.memory.unrun.insert(name.clone(), tick.wall);
+            if self.memory.unrun_why.get(&name) == Some(&why) {
                 continue;
             }
-            // One no longer in the config has nothing to rest.
-            let Some(Source::Producer { path, .. }) = self.config.sources.get(name) else {
-                continue;
-            };
-            if self.memory.unrun.insert(name.clone(), tick.wall).is_some() {
-                continue;
+            if let Some(Source::Producer { path, .. }) = self.config.sources.get(&name) {
+                let path = path.display();
+                say!(
+                    "disk-guard: producer {name} on {path} didn't run, {why}; heard again an \
+                     hour on"
+                );
             }
-            let offered = offers
-                .iter()
-                .any(|offer| matches!(&offer.action, Action::Run { source, .. } if source == name));
-            let why = if offered {
-                "its pass not taking it".to_owned()
-            } else {
-                offered_nothing(path)
-            };
-            let path = path.display();
-            say!("disk-guard: producer {name} on {path} didn't run, {why}; heard again an hour on");
+            self.memory.unrun_why.insert(name, why);
         }
     }
 
@@ -238,24 +238,20 @@ impl Guard {
     }
 
     /// A pass over `offers` on each filesystem they span, planned as
-    /// upkeep would, for `why`, from the survey `surveyed`, saying whether
-    /// each ran out of what it could take. One that stopped, gave way to a
-    /// disk shorter of room or failed may have left an offer it could take
-    /// untried, as has a disk not yet watched, which runs no pass at all.
+    /// upkeep would, for `why`, from the survey `surveyed`.
     fn produce_on(
         &mut self,
         tick: &Tick,
         offers: &[Offer],
         (why, surveyed): (Why, Walked),
         scan: &mut Scan,
-    ) -> io::Result<bool> {
-        let mut whole = true;
+    ) -> io::Result<()> {
         let devices: BTreeSet<u64> = offers.iter().map(|offer| offer.device).collect();
         for device in devices {
             // A folder that came onto a disk of its own since the step's
-            // start is watched from the next, which runs it.
+            // start is watched from the next, which runs it: offered, it
+            // isn't rested.
             let Some(watched) = self.watched.get(&device) else {
-                whole = false;
                 continue;
             };
             let space = crate::sys::space(&watched.path)?;
@@ -271,9 +267,9 @@ impl Guard {
                 why,
                 surveyed: Some(surveyed),
             };
-            whole &= self.pass_on(tick, device, &here, aim, thresholds, scan) == End::Exhausted;
+            self.pass_on(tick, device, &here, aim, thresholds, scan);
         }
-        Ok(whole)
+        Ok(())
     }
 
     /// Takes what the trees whose owners ended since the last look left,
@@ -345,8 +341,7 @@ impl Guard {
         // A tree with no builds left is common, and runs no pass to end
         // the telling.
         self.end_survey(tick, "ended", surveyed);
-        // An ended tree's pass runs no producer, so has none to rest.
-        cleared.map(|_whole| ())
+        cleared
     }
 
     /// A clear's passes over `inside`, one on each filesystem it spans,

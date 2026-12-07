@@ -5,17 +5,16 @@
 use std::io::{self, Write};
 use std::time::Instant;
 
-use alacritty_terminal::grid::Scroll;
 use crossterm::event::{Event, KeyCode, KeyEventKind};
 use serde_json::Value;
 use terminal_kit::layout::{cut, width};
 
 use super::{By, Told, Window};
 use crate::cell::Joined;
-use crate::cells::{self, Cell, Standing};
+use crate::cells::{self, Cell, Standing, Turns};
 use crate::finder::{self, Choice, Shows};
 use crate::frame::{Caret, Frame};
-use crate::modes::{Mode, Step};
+use crate::modes::{Mode, Move, Step};
 use crate::reach::{Answered, Asked};
 
 /// What a window holds while its finder floats.
@@ -24,6 +23,15 @@ pub(super) struct Finding {
     /// The cells that answer what's typed, and how many the node holds.
     found: Vec<Cell>,
     all: usize,
+    /// When each cell had last taken a turn as the list was last laid
+    /// for him, which is the order it keeps until he types: sixty cells
+    /// take turns by the second, and a list laid again at each would
+    /// move under his eye while he reads it. How a cell stands is read
+    /// as the node says it now, so one that comes to need him moves up
+    /// among those that do, placed there by the turn it had then, and
+    /// one the node first names since, or that first says a turn, is
+    /// placed as having said none.
+    turns: Turns,
     choice: Choice,
     /// The address of the cell the node was last asked about.
     looked: Option<String>,
@@ -38,10 +46,11 @@ pub(super) struct Finding {
 /// part fits a narrow line.
 const NAMED: usize = 24;
 
-/// The most squares of the awaited cell's name the wait's note says,
-/// so the whole note, the key that ends the wait too, fits the eighty
-/// squares a terminal opens at.
-const AWAITED: usize = 21;
+/// The most squares the wait's note has for the awaited cell's name
+/// and the chord that ends the wait together, so the whole note fits
+/// the eighty squares a terminal opens at: the longer the chord the
+/// terminal can deliver, the less of the name is said.
+const AWAITED: usize = 30;
 
 /// The most squares of a failure's own first words that stand as a
 /// note's first part: what a line keeps when it sheds the rest.
@@ -56,13 +65,14 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Finds again over what's typed and what the node now holds.
+    /// Finds again over what's typed and what the node now holds, in
+    /// the order the list was last laid in.
     fn find(&mut self) {
         let Some(typed) = self.sought() else {
             return;
         };
         let all = cells::sessions(&self.held);
-        self.finding.found = finder::matching(&all, typed);
+        self.finding.found = finder::matching(&all, typed, &self.finding.turns);
         self.finding.all = all.len();
     }
 
@@ -71,6 +81,11 @@ impl<Out: Write> Window<Out> {
     pub(super) fn choose(&mut self, step: Step) {
         if !self.floats() {
             return;
+        }
+        // A list he moves along keeps its order under his hand; one
+        // just floated or typed into is laid by the turns taken since.
+        if !matches!(step, Step::By(_)) {
+            self.finding.turns = cells::turns(&self.held);
         }
         self.find();
         if std::mem::take(&mut self.finding.unanswered) {
@@ -196,7 +211,7 @@ impl<Out: Write> Window<Out> {
         self.finding = Finding::default();
         if cell.address == self.cell.address {
             // Back at its newest, as every way back to the cell is.
-            self.joined.scroll(Scroll::Bottom);
+            self.joined.scroll(Move::Bottom);
             self.modes.give_back(Some(KeyCode::Enter));
             return;
         }
@@ -228,17 +243,19 @@ impl<Out: Write> Window<Out> {
     /// only once typed at. The name is cut so both fit a window eighty
     /// squares wide, whatever the cell is called, and the first part,
     /// all a narrow line keeps, one of sixty.
-    pub(super) fn joining(&self) -> [String; 2] {
-        let awaited = cut(&self.cell.name, AWAITED);
-        [
-            format!("typing is dropped until {awaited} shows"),
-            "Shift+Esc takes the keys".to_owned(),
-        ]
+    pub(super) fn joining(&self) -> Vec<String> {
+        let chord = self.leaves.as_deref();
+        let named = AWAITED.saturating_sub(chord.map_or(0, width));
+        let awaited = cut(&self.cell.name, named);
+        [format!("typing is dropped until {awaited} shows")]
+            .into_iter()
+            .chain(chord.map(|chord| format!("{chord} takes the keys")))
+            .collect()
     }
 
     /// Opens the next cell that needs Joel: the first after this one's
-    /// place in the order the finder lists them, round to the first
-    /// again, so the key pressed over and over visits each, whether or
+    /// place by name, an order no turn taken changes, round to the
+    /// first again, so the key pressed over and over visits each, whether or
     /// not the cell left still needs him. Pressed again with nothing
     /// of his done between, it goes on from a cell that couldn't be
     /// opened, so that one hides none after it, and round to none it
@@ -263,8 +280,8 @@ impl<Out: Write> Window<Out> {
             .last()
             .and_then(|address| cells::at(&self.held, address))
             .unwrap_or_else(|| self.cell.clone());
-        let place = finder::place(&from);
-        let after = needing.iter().find(|cell| finder::place(cell) > place);
+        let place = finder::by_name(&from);
+        let after = needing.iter().find(|cell| finder::by_name(cell) > place);
         match after.or(needing.first()).copied().cloned() {
             Some(cell) => self.ask_to_open(cell, By::Next),
             // What a silent node last said is no word on who needs him
@@ -385,6 +402,9 @@ impl<Out: Write> Window<Out> {
         match joined {
             Ok(joined) => {
                 self.join = join;
+                // What was last sought is his, not the cell's: `n`
+                // goes on with it on whichever screen he stands on.
+                joined.seeks_as(&self.joined);
                 self.joined = joined;
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
                 self.went = None;

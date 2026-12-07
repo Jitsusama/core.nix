@@ -100,3 +100,45 @@ fn a_declared_keep_needs_a_plain_path_and_a_reason() {
         assert!(refused.contains(refusal), "{refused}");
     }
 }
+
+/// What clearing a folder would take from is every keep on it, around
+/// it or inside it, in the order of their names, and none beside it: a
+/// command held off names the first, and one that leaves some of its
+/// folder alone is held by the first outside that.
+#[test]
+fn a_folder_touches_the_keeps_on_it_around_it_and_inside_it() {
+    use disk_guard::keeps::{Keep, Keeps, touching};
+    use std::path::Path;
+    let keeps: Keeps = ["/a", "/a/b/c", "/a/b/d", "/a/e", "/a/bb"]
+        .into_iter()
+        .map(|kept| {
+            let keep = Keep {
+                reason: "the only copies".to_owned(),
+                at: 0.0,
+                declared: false,
+            };
+            (kept.into(), keep)
+        })
+        .collect();
+    let touched =
+        |path: &'static str| -> Vec<&Path> { touching(&keeps, Path::new(path)).collect() };
+    let paths = |kept: &[&'static str]| -> Vec<&'static Path> {
+        kept.iter().map(|kept| Path::new(*kept)).collect()
+    };
+    assert_eq!(
+        (
+            touched("/a/b"),
+            touched("/a/b/c"),
+            touched("/a/b/c/deep"),
+            touched("/f")
+        ),
+        (
+            paths(&["/a", "/a/b/c", "/a/b/d"]),
+            paths(&["/a", "/a/b/c"]),
+            paths(&["/a", "/a/b/c"]),
+            paths(&[])
+        ),
+        "a folder was said to take from a keep beside it, or not from one on, around or \
+         inside it"
+    );
+}

@@ -17,7 +17,9 @@
 //! for each changed-checks run sent that passed, with its arguments.
 
 pub mod built;
+pub mod own;
 pub mod passes;
+pub mod stale;
 
 use std::env;
 use std::fs;

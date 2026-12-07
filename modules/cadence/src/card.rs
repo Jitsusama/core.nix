@@ -187,13 +187,22 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
     }
     // Each test held is a line: the net reverts nothing, so each stands
     // until its own break is mended.
-    for hold in &s.net_holds {
+    for hold in s.net_holds.known().unwrap_or_default() {
         let _ = writeln!(
             out,
             "  it holds switches since {} on {}, broken by {}, which nothing has mended.",
             clock(hold.at),
             one_line(&hold.test),
             crate::watch::broken::blamed(hold)
+        );
+    }
+    // Unread is neither held nor not: said, so a card with no hold on it
+    // isn't read as main free to switch.
+    if let Some(why) = s.net_holds.unread() {
+        let _ = writeln!(
+            out,
+            "  whether it holds switches is unknown: its holds couldn't be read ({}).",
+            one_line(why)
         );
     }
     if s.watched {
@@ -234,7 +243,7 @@ fn line(out: &mut String, what: &str, xs: &[f64]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::records::{Look, Merge, Run};
+    use crate::records::{Look, Merge, NetHolds, Run};
     use crate::watch::Landing;
 
     #[test]
@@ -325,7 +334,7 @@ mod tests {
             };
         let s = Snapshot {
             now: 100_000,
-            net_holds: vec![
+            net_holds: NetHolds::Read(vec![
                 hold("vm-a", 99_000, Some(85061), Some("c2100f3a9")),
                 hold(
                     "vm-b\nThe net is caught up",
@@ -334,7 +343,7 @@ mod tests {
                     Some("012345678"),
                 ),
                 hold("vm-c", 99_600, None, None),
-            ],
+            ]),
             ..Snapshot::default()
         };
         let text = card(&s, |t| format!("t{t}"));
@@ -362,6 +371,20 @@ mod tests {
         assert!(
             !calm.contains("holds switches"),
             "a net holding nothing was said to hold switches:\n{calm}"
+        );
+        // Holds that couldn't be read are said so, with why, on one line.
+        let unread = Snapshot {
+            now: 100_000,
+            net_holds: NetHolds::Unread("Permission denied\n(os error 13)".into()),
+            ..Snapshot::default()
+        };
+        let text = card(&unread, |t| format!("t{t}"));
+        assert!(
+            text.contains(
+                "\n  whether it holds switches is unknown: its holds couldn't be read \
+                 (Permission denied (os error 13)).\n"
+            ),
+            "holds that couldn't be read left the card saying nothing of them:\n{text}"
         );
     }
 

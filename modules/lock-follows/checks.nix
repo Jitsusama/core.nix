@@ -40,10 +40,15 @@ onLinux {
   # stops before pushing, naming the step, when nix moves more than the
   # rev; and given --merge too, lands its own open ready one: it waits,
   # saying why, with no merge-net on its PATH, with its gate failed, run
-  # once for a head and naming the mark to remove, with subtests needs
-  # names for a hand, with a needs line naming no tests, and with ready
-  # refusing a head whose gate passed, gated no more; tries next run a
-  # gate that found nowhere to run or no builder answered; merges it at its head
+  # once for a head and naming the mark to remove and how it ended,
+  # with subtests needs names for a hand, with a needs line naming no
+  # tests, with a VM test failed, and with ready refusing a head whose
+  # gate passed, gated no more and naming its mark; tries next run a
+  # gate that found nowhere to run or no builder answered, and four
+  # times one whose command wasn't found or a signal ended, or a VM
+  # test nix-offload's own fault ended, then marks the head as failed;
+  # gates again a head an older tool marked with no words; merges it at
+  # its head
   # once its gate, the VM test needs names and ready pass, saying both
   # revs and a line for the person, the one it waited on while green
   # moved on too; says a refused merge and merges on the next run with
