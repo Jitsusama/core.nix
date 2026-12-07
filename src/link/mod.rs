@@ -29111,7 +29111,7 @@ mod tests {
     /// A lender over a lend file in `dir` lending tern through `models`
     /// and handing it `room`, whose key a script in `dir` prints as
     /// `Bearer room-key`.
-    fn handing_tern(dir: &std::path::Path) -> Lender {
+    pub(super) fn handing_tern(dir: &std::path::Path) -> Lender {
         let script = dir.join("key.sh");
         std::fs::write(&script, "printf 'Bearer room-key\\n'\n").expect("the key's script");
         let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
@@ -29545,7 +29545,7 @@ mod tests {
 
     /// Writes `text` to `file` whole, beside it and then in its place, so
     /// a look never reads it half written.
-    fn rewritten(file: &std::path::Path, text: &str) {
+    pub(super) fn rewritten(file: &std::path::Path, text: &str) {
         let beside = file.with_extension("writing");
         std::fs::write(&beside, text).expect("the lend written");
         std::fs::rename(&beside, file).expect("the lend put in place");
