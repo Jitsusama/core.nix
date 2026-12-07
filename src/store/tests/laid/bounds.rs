@@ -372,8 +372,10 @@ fn a_message_an_older_end_wrote_is_not_put_again() {
 /// A file no copy can be kept of is not taken: taken with none, it
 /// would be judged again at each read and could say something else
 /// each time. It is left for the next ask, and said once.
-#[test]
-fn a_file_no_copy_can_be_kept_of_is_left_unread_until_one_can() {
+/// Asked on a runtime: off Linux a store tells its changes from a
+/// task of the runtime it is asked in.
+#[tokio::test]
+async fn a_file_no_copy_can_be_kept_of_is_left_unread_until_one_can() {
     let (dir, store, messages, own) = room();
     if opens_anything(dir.path()) {
         return;
@@ -422,8 +424,10 @@ fn a_file_no_copy_can_be_kept_of_is_left_unread_until_one_can() {
 
 /// A file that can't be judged because the presences can't be read is
 /// left for the next ask, not refused: the fault says nothing of it.
-#[test]
-fn a_file_is_left_for_the_next_ask_while_the_presences_cant_be_read() {
+/// Asked on a runtime: off Linux a store tells its changes from a
+/// task of the runtime it is asked in.
+#[tokio::test]
+async fn a_file_is_left_for_the_next_ask_while_the_presences_cant_be_read() {
     let (dir, store, messages, _own) = room();
     if opens_anything(dir.path()) {
         return;
