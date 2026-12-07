@@ -20,6 +20,10 @@
 //! last was, up to [`ASKED_A_DAY`]: a read between two stops proves
 //! them two, and held by the day as other asks are, a sweep that
 //! stopped again that day was asked of by no one and left no line open.
+//! A stop past the day's asks is owed all the same, its line open and
+//! saying it was asked of no one, and is asked of the hour an ask of
+//! the day frees, if the sweep is still stopped: left unfiled, it was
+//! said nowhere (its round, F1).
 //! The timer's hour is always told where the counts are kept, or that
 //! they are kept nowhere ([`Source`]), so an hour sent by hand and told
 //! nothing isn't read as a machine that names no file, which closed the
@@ -153,7 +157,9 @@ pub fn why(m: &Measure) -> Option<&str> {
 /// The most stops of the sweep its keeper is asked of in a day. Each
 /// stop after a read is one of its own, so each is asked of though the
 /// last was answered that day; a file that flaps by the hour would
-/// otherwise ask twelve times a day what its first asks told.
+/// otherwise ask twelve times a day what its first asks told. A stop
+/// past these is owed and asked of no one until one of them is a day
+/// old (`owing::asked_out`).
 pub const ASKED_A_DAY: usize = 3;
 
 /// The word the timer's hour is handed where its machine's settings
@@ -187,8 +193,18 @@ impl Source {
 }
 
 /// Why the counts went unread in an hour that sends and was told
-/// nothing of their file.
-const UNTOLD: &str = "this hour was told nothing of their file, which the timer's always is";
+/// nothing of their file, naming the flag that tells it.
+const UNTOLD: &str =
+    "this hour was handed no --open-work naming their file, which the timer's always is";
+
+/// Whether `m` is the line of an hour that sends and was told nothing of
+/// the file: made by a hand's hour alone, so it is no line gone unread
+/// since the timer's hour a week back, which the red lines' fall would
+/// otherwise take it for on a machine that names no file.
+#[must_use]
+pub fn untold(m: &Measure) -> bool {
+    m.key == UNREAD && m.says.contains(UNTOLD)
+}
 
 /// The file the counts `m` says went unread were to be read from, where
 /// the hour read them from one.
@@ -532,8 +548,8 @@ mod tests {
             said(&untold),
             [(
                 UNREAD,
-                "open-work counts the hour couldn't read (unread: this hour was told \
-                 nothing of their file, which the timer's always is)",
+                "open-work counts the hour couldn't read (unread: this hour was handed no \
+                 --open-work naming their file, which the timer's always is)",
                 0.0
             )],
             "an hour that sends, told nothing of the file, made no line saying so"
@@ -543,10 +559,22 @@ mod tests {
                 && unread_alone(&untold[0])
                 && untold[0].owner == "ORCH"
                 && why(&untold[0]).is_none()
-                && file(&untold[0]).is_none(),
+                && file(&untold[0]).is_none()
+                && super::untold(&untold[0]),
             "the line of an hour told nothing was judged, or named a file: {untold:?}"
         );
-        // The word after the flag is a path from the root, or `none`.
+        // A line of counts gone unread from a file is no such line.
+        let missing = super::lines(Err("no file is there".to_owned()), NOW, "ORCH");
+        assert!(
+            missing.len() == 3 && !missing.iter().any(super::untold),
+            "counts unread from their file read as an hour told nothing: {missing:?}"
+        );
+    }
+
+    /// A path mistyped after the flag read as no file kept would close
+    /// the ask of a sweep still stopped, so only `none` says none.
+    #[test]
+    fn the_word_after_the_flag_is_a_path_from_the_root_or_none() {
         assert_eq!(
             ["/kept/counts.json", "none", "", "kept/counts.json", "None"].map(Source::told),
             [
