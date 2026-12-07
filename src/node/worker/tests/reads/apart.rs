@@ -255,6 +255,31 @@ async fn a_reader_that_hangs_up_waiting_for_a_turn_waits_no_more() {
     );
 }
 
+// Our council 000144: a reader keeps the one place it waits in, so a
+// turn may be given to that place as its reader is found gone, and
+// nothing asked that such a turn goes back.
+#[tokio::test]
+async fn a_turn_given_to_a_reader_found_gone_goes_back_to_the_turns() {
+    let turns = Semaphore::new(0);
+    let (mut lines, writing, reader) = connection();
+    let mut next = Next::Unheard;
+    {
+        let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+        assert!(waits_on(asked.as_mut()).await, "it waits while it is there");
+        turns.add_permits(1);
+        drop(reader);
+        in_time(writing.ready(Interest::READABLE))
+            .await
+            .expect("the node's end hears of it");
+        assert!(in_time(asked).await.is_none(), "gone, it takes none");
+    }
+    assert_eq!(
+        turns.available_permits(),
+        1,
+        "and the turn its place was given is free for the next"
+    );
+}
+
 // Our council 000141: nothing asked what a reader sends once its ask
 // already waits a turn, which is heard at an edge of its own and not
 // with the ask.
