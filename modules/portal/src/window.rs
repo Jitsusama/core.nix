@@ -53,6 +53,7 @@ use crate::theme::Theme;
 use crate::verbs;
 
 mod finding;
+mod seeking;
 
 use finding::Finding;
 use terminal_kit::layout::one_line;
@@ -348,6 +349,7 @@ impl<Out: Write> Window<Out> {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Go(motion, times) => self.joined.go(motion, times),
                         Does::Scroll(by) => self.joined.scroll(by),
+                        Does::Seek(seek) => self.seeks(&seek),
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -568,6 +570,7 @@ impl<Out: Write> Window<Out> {
     pub fn frame(&self) -> Frame {
         let mut frame = Frame::new(self.columns, self.rows);
         let cursor = self.joined.draw(&mut frame);
+        self.joined.light(&mut frame, &self.lit());
         if self.rows < 2 {
             // A window of one row is all the cell's.
             frame.caret = cursor;
@@ -580,6 +583,7 @@ impl<Out: Write> Window<Out> {
             Mode::Find(_) => line::Mode::Finder,
             Mode::Normal => line::Mode::Normal,
             Mode::Command(typed) => line::Mode::Command(typed),
+            Mode::Search { typed, back } => line::Mode::Search { typed, back: *back },
         };
         let row = self.rows - 1;
         // The leader's verbs are named in a float once it has waited,
@@ -598,6 +602,7 @@ impl<Out: Write> Window<Out> {
             standing: self.cell.standing,
             leaves: self.leaves.as_deref(),
             back: self.joined.back(),
+            found: self.joined.found(),
             wanting: self.counts(),
             place,
             onward: chords::onward().filter(|_| another),
@@ -613,7 +618,7 @@ impl<Out: Write> Window<Out> {
             // window's own, which the screen draws in its place, once
             // they're the window's.
             Mode::Cell | Mode::Normal => cursor,
-            Mode::Command(_) => typing.map(|column| Caret {
+            Mode::Command(_) | Mode::Search { .. } => typing.map(|column| Caret {
                 column,
                 row,
                 shape: Shape::Bar,
@@ -1661,7 +1666,7 @@ mod tests {
         opened.type_in(":");
         hears(&mut opened, "LISTS1", "needs-you");
         let line = &opened.rows()[13];
-        assert!(line.ends_with("q closes \u{b7} quit closes"), "{line:?}");
+        assert!(line.ends_with("q closes \u{b7} noh unlights"), "{line:?}");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in(" b");
         hears(&mut opened, "LISTS1", "quiet");
@@ -3195,6 +3200,87 @@ mod tests {
         // The keys the cell's again, the cursor is the cell's own.
         opened.type_in("i");
         assert_eq!(opened.window.frame().caret, rests);
+    }
+
+    /// The squares of the cell a search has lit, each by its column
+    /// and row. The window here has no theme to light them from, so
+    /// each is drawn with its own colours swapped.
+    fn lit(opened: &Opened) -> Vec<(u16, u16)> {
+        let frame = opened.window.frame();
+        let squares = (0..7).flat_map(|row| (0..frame.columns).map(move |column| (column, row)));
+        squares
+            .filter(|(column, row)| frame.get(*column, *row).style.looks.has(Looks::INVERSE))
+            .collect()
+    }
+
+    #[test]
+    fn normal_searches_the_cell_as_vim_does_and_says_of_it_what_vim_would() {
+        let mut opened = opened("printf 'one two\\ntwo one\\none end'; sleep 30");
+        opened.until("end");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a cursor is shown");
+            (caret.column, caret.row)
+        };
+        let from = stands(&opened);
+        // What's typed is on the line with the caret, and each match
+        // of it shows as it's typed.
+        opened.type_in("/tw");
+        assert_eq!(opened.rows()[7], " CMD /tw");
+        assert_eq!(stands(&opened), (8, 7), "the caret isn't on the line");
+        assert_eq!(lit(&opened), [(4, 0), (5, 0), (0, 1), (1, 1)]);
+        // Escape gives the search up: nothing lit, the cursor back.
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!((stands(&opened), lit(&opened)), (from, vec![]));
+        // Return keeps it, and going round an end is said as Vim says.
+        opened.type_in("/tw");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(stands(&opened), (4, 0));
+        // The line's left as far as the place it says, and its right.
+        let line = |opened: &Opened| {
+            let row = opened.rows().swap_remove(7);
+            (row[..12].to_owned(), at_right(&row).to_owned())
+        };
+        let round = "search hit BOTTOM, continuing at TOP";
+        assert_eq!(line(&opened), (" NOR 1 of 2 ".into(), round.into()));
+        opened.type_in("n");
+        assert_eq!(stands(&opened), (0, 1));
+        assert_eq!(line(&opened).0, " NOR 2 of 2 ");
+        assert_eq!(
+            opened.rows()[7].find("search hit"),
+            None,
+            "it went round no end"
+        );
+        opened.type_in("N");
+        assert_eq!(stands(&opened), (4, 0));
+        opened.type_in("N");
+        let round = "search hit TOP, continuing at BOTTOM";
+        assert_eq!(line(&opened), (" NOR 2 of 2 ".into(), round.into()));
+        // A count goes that many matches on, and says the end a step
+        // of it went round.
+        opened.type_in("2n");
+        assert_eq!(stands(&opened), (0, 1));
+        let round = "search hit BOTTOM, continuing at TOP";
+        assert_eq!(line(&opened), (" NOR 2 of 2 ".into(), round.into()));
+        // What matches nothing leaves the cursor and says so.
+        opened.type_in("?zz");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(stands(&opened), (0, 1));
+        assert_eq!(at_right(&opened.rows()[7]), "Pattern not found: zz");
+        // `:noh` puts the matches out until the pattern is sought again.
+        opened.type_in("?tw");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(lit(&opened).len(), 4);
+        opened.type_in(":noh");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(lit(&opened), vec![]);
+        assert_eq!(
+            opened.rows()[7].find(" of "),
+            None,
+            "put out, a place is said"
+        );
+        opened.type_in("n");
+        assert_eq!(lit(&opened).len(), 4);
     }
 
     #[test]
