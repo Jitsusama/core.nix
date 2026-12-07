@@ -24,7 +24,9 @@ cp "${theme}" source/themes/
 "${bat}" cache --build --source source --target "${out}"
 
 sed -i -E 's/^(  (secs|nanos)_since_epoch:) [0-9]+$/\1 0/' "${out}/metadata.yaml"
-if [[ $(grep -c -E '^  (secs|nanos)_since_epoch: 0$' "${out}/metadata.yaml") != 2 ]]; then
+# grep fails when it counts none, which is a count to read all the same.
+zeroed=$(grep -c -E '^  (secs|nanos)_since_epoch: 0$' "${out}/metadata.yaml" || true)
+if [[ ${zeroed} != 2 ]]; then
   echo "bat's metadata.yaml no longer says when it was built as two numbers:" >&2
   cat "${out}/metadata.yaml" >&2
   exit 1
