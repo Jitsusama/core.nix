@@ -20,8 +20,8 @@
 # @login where a person's account wrote it, which a mycelium from #1257 on
 # takes. A sound read names those owners too, so mycelium can clear what it
 # kept; a failed read names neither (src/receptor.rs). The declared login
-# and the owners come from here alone, never from a file repos reads, and a machine declaring no realm or
-# no login says nothing.
+# and the owners come from here alone, never from a file repos reads, and a
+# machine declaring no realm or no login says nothing.
 { mycelium }:
 {
   config,
@@ -120,6 +120,14 @@ in
       names to mycelium, as GitHub matches logins, case aside, and whose
       waiting changes `repos` leads with. None by default, and with none
       the receptor is never said and `repos` leads with nothing.
+
+      The receptor names who wrote each change after it, which a mycelium
+      node takes from mycelium #1257 on. No switch restarts a running
+      node, so one started on an older build keeps running it and can't
+      read what this says: start it again once after the switch that
+      brings this in (`systemctl --user restart` of the realm's node,
+      which drains first), or its feeding of GitHub's changes stands
+      still until its next start.
     '';
   };
 
