@@ -1241,7 +1241,7 @@ mod tests {
     }
 
     #[test]
-    fn a_machine_that_doesnt_say_its_figures_leaves_no_verdict() {
+    fn fewer_than_two_saying_their_figures_leave_no_verdict() {
         let mut silent = machine("skiff", 0, 0.0, 40, 1);
         silent.cpu.busy = None;
         let mut no_runs = machine("tern", 0, 0.0, 40, 1);
@@ -1274,7 +1274,8 @@ mod tests {
                 "emptiest": null, "verdict": null,
             }),
             "each that doesn't say how busy its cores are, its runs in hand, facts new \
-             enough to place by or its memory is named, and nothing is summed over the rest"
+             enough to place by or its memory is named, and nothing is summed over the \
+             one that says, which alone packs on none fewer"
         );
         // A machine given a share of its host says only its runs in hand.
         let mut shared = machine("skiff", 4, 0.9, 40, 1);
@@ -1288,6 +1289,105 @@ mod tests {
             ),
             (json!(104), json!(4.0)),
             "one that declares its cores is weighed by those and what its runs said"
+        );
+    }
+
+    /// `machine` saying no runs in hand, so unsaid.
+    fn silent(mut machine: Machine) -> Machine {
+        machine.room.as_mut().expect("a room").in_hand = None;
+        machine
+    }
+
+    // Wanting one more and staying as they are are of every machine
+    // weighed: a silent one may hold the cores the rest are short of,
+    // or none, so neither is said of a part.
+    #[test]
+    fn neither_one_more_nor_as_is_is_said_while_a_machine_is_silent() {
+        let wanting = wanting_more("osprey");
+        let staying = [
+            machine("osprey", 30, 0.3125, 40, 1),
+            machine("skiff", 30, 0.3125, 40, 1),
+        ];
+        assert_eq!(
+            (verdict(&wanting), verdict(&staying)),
+            (json!("one_more"), json!("as_is")),
+            "what each pair says alone"
+        );
+        for pair in [wanting.to_vec(), staying.to_vec()] {
+            let mut machines = pair;
+            machines.push(silent(machine("tern", 0, 0.0, 40, 0)));
+            let said = pack(&machines);
+            assert_eq!(
+                (&said["verdict"], &said["cores"], &said["emptiest"]),
+                (&Value::Null, &Value::Null, &Value::Null),
+                "no verdict of a part but one fewer, and no sums: {said}"
+            );
+            assert_eq!(said["unsaid"][0]["machine"], "tern", "{said}");
+        }
+    }
+
+    // A silent machine that shows no cores may be the largest, so
+    // the overhead the rest would keep free is unknown: two that say
+    // and would fit on one say no verdict beside it.
+    #[test]
+    fn nothing_is_said_of_those_that_say_while_a_silent_one_shows_no_cores() {
+        let mut coreless = silent(machine("tern", 0, 0.0, 40, 0));
+        coreless.cpu.cores = None;
+        let said = pack(&[
+            machine("osprey", 0, 0.0, 40, 3),
+            machine("skiff", 0, 0.0, 40, 1),
+            coreless,
+        ]);
+        assert_eq!(
+            (&said["overhead_cores"], &said["verdict"], &said["cores"]),
+            (&Value::Null, &Value::Null, &Value::Null),
+            "{said}"
+        );
+    }
+
+    // The rest keep free the cores of the largest machine, and a
+    // silent one may be it: two that say and would fit on one beside
+    // a silent one their own size don't beside one twice it.
+    #[test]
+    fn a_silent_machine_larger_than_the_rest_has_its_cores_kept_free_among_them() {
+        let said = pack(&[
+            machine("osprey", 0, 0.0, 40, 3),
+            machine("skiff", 0, 0.0, 40, 1),
+            sized(silent(machine("kestrel", 0, 0.0, 40, 0)), 192, 40),
+        ]);
+        assert_eq!(
+            (&said["overhead_cores"], &said["verdict"], &said["cores"]),
+            (&json!(192), &Value::Null, &Value::Null),
+            "{said}"
+        );
+    }
+
+    /// Three machines, osprey and skiff idle and skiff holding the
+    /// fewest sessions, tern with runs in hand: all three fit on two,
+    /// and so do the first two on one.
+    fn idle_pair_and_tern() -> [Machine; 3] {
+        [
+            machine("osprey", 0, 0.0, 40, 3),
+            machine("skiff", 0, 0.0, 40, 1),
+            machine("tern", 30, 0.3125, 120, 5),
+        ]
+    }
+
+    // A verdict is held of the machines it was said of. One said
+    // while a machine was silent was said of the rest, so readings
+    // from before that machine spoke count for none of the same.
+    #[test]
+    fn readings_from_before_a_silent_machine_spoke_count_for_none_of_the_same() {
+        let whole = idle_pair_and_tern();
+        let [osprey, skiff, tern] = idle_pair_and_tern();
+        let part = [osprey, skiff, silent(tern)];
+        assert_eq!(pack(&whole)["emptiest"]["machine"], "skiff");
+        let mut followed = Followed::seasoned();
+        followed.held_after(HELD_FROM / 2, &part);
+        assert_eq!(
+            followed.held_after(HELD_FROM / 2, &whole),
+            unheld(HELD_FROM / 2),
+            "eight readings name skiff, and only those of all three count as the same"
         );
     }
 
