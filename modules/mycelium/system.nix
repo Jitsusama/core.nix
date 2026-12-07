@@ -3,7 +3,8 @@
 # to `mycelium ssh --from NAME`, so a key runs only its machine's end of a
 # link or an attach, as that machine, and never a shell or a command of
 # its choosing. An attach joins a session held here. The key filed under
-# the name this machine's node keeps as the machine that made it, and no
+# the name this machine's node keeps as the machine that made it, in a
+# record laid as it was made and not on an end's own first word, and no
 # other, may also join, through this machine, a session held on another
 # that the node links to: the node's own words for joining it run, as the
 # account, and the key's words only pick which. It is the name a key is
