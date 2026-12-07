@@ -89,9 +89,10 @@ How this repository keeps Joel's repository standard:
   the branch `green` holds it, owes no tests, so the way back from a
   break doesn't wait on them: the gate proves it by git's trees and
   says so. Keep git's own message, which names the merge, and put
-  nothing else in the head. Where another change under `src/share`
-  landed since `green`, or the head takes back a taking back, it
-  owes the tests as any change does: start them at once.
+  nothing else in the head. Where that isn't what `green` holds, as
+  when another change under `src/share` landed since or the head
+  lays down again a change that was taken back, it owes the tests
+  as any change does: start them at once.
   Those four are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there. Its yes is for SHA, on main's own line,

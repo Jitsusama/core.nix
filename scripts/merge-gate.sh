@@ -707,11 +707,13 @@ tested_at() {
 plain=0
 notes=()
 # What the remote's branch green names, left in `green`, and nothing
-# where it names no such branch. A git that can't read the remote has
-# said neither, so the gate judges nothing.
+# where it names no such branch: git lists every branch whose name
+# ends in the words asked for, and only the one named so in full is
+# green. A git that can't read the remote has said neither, so the
+# gate judges nothing.
 green=""
 green_at() {
-  local listed ended=0
+  local listed ended=0 at name
   green=""
   listed=$(git ls-remote --exit-code origin refs/heads/green) || ended=$?
   ((ended != 2)) || return 0
@@ -720,10 +722,9 @@ green_at() {
       "says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
-  green=${listed%%[[:space:]]*}
-  if ! git cat-file -e "${green}^{commit}" 2> /dev/null; then
-    git fetch -q origin "${green}"
-  fi
+  while read -r at name; do
+    [[ ${name} != refs/heads/green ]] || green=${at}
+  done <<< "${listed}"
 }
 way_back() {
   local merge=$1 before=$2 head=$3 said taken line on_line beyond made=0 tree held
@@ -784,8 +785,9 @@ way_back() {
   fi
   echo "merge-gate: ${head:0:12} only takes back ${taken:0:12}, a merge on main's" \
     "own line, and leaves ${suites_for[*]} as main held it before that, at" \
-    "${parents[0]:0:12}, which is as green holds it, at ${green:0:12}, where" \
-    "the tests passed: so it owes no tests there." >&2
+    "${parents[0]:0:12}, which is as green holds it, at ${green:0:12}, the" \
+    "main that branch says the tests last passed at: so it owes no tests" \
+    "there." >&2
   plain=1
 }
 # Each commit the tests are owed at and not kept at, left in
