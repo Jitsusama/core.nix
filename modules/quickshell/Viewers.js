@@ -250,9 +250,9 @@ function controlCharacter(c) {
 // hold only characters of the first plane, and a half left alone, which
 // both read alike. A selector that picks an emoji's or a symbol's form
 // stays whole after the one it changes, but one following another, or
-// any character of ASCII (the opening quote among them), none of which
-// takes a form, is escaped, as a run of them, or one behind each letter,
-// could carry bytes too; lookalike letters stay whole, being letters.
+// any unit below U+2000 but the two signs (the opening quote among them),
+// is escaped, as a run of them, or one behind each letter, could carry
+// bytes too (takesForm below says which); lookalike letters stay whole.
 const UNSEEN = /[\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u3164\uffa0]/gu;
 // Those that combine with the one before, kept out of a class, where
 // they'd read as joined to the mark beside them.
@@ -278,8 +278,8 @@ function unseenCharacter(character) {
 const SELECTORS = /[\ufe00-\ufe0f]+/gu;
 // The units a form is kept behind: every unit from the general
 // punctuation on, and the copyright and registered signs. Below U+2000 no
-// letter takes these forms but a few Myanmar and Phags-pa bases, which
-// lose only the form, so one behind a letter, a digit or a lookalike there
+// letter takes these forms but a few Myanmar bases and the digit zero,
+// which lose only the form, so one behind a letter, a digit or a lookalike there
 // is escaped; a keycap's digit is said as its digit. From U+2000 on the
 // symbols and pictographs take them, emoji's halves among them, and so do
 // CJK's ideographs; the letters past it, fullwidth and astral lookalikes
