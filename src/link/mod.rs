@@ -42141,6 +42141,16 @@ mod tests {
         /// It took the quest back from tern, and a carry then gave
         /// tern a seat on it.
         Seated,
+        /// As [`Self::GivenBack`], and a carry out of skiff then gave
+        /// tern the quest to write.
+        GivenBackCarried,
+        /// As [`Self::Given`], the gift one to write.
+        GivenToWrite,
+        /// As [`Self::Given`], the gift a seat.
+        GivenASeat,
+        /// As [`Self::Given`], and a carry out of skiff then gave tern
+        /// the quest to write, over the person's gift.
+        GivenCarried,
         /// As [`Self::Given`], and a build before this one then took
         /// the quest back: the gift gone and a newer time kept, what
         /// said it was given by hand left as that build never knew
@@ -42202,6 +42212,25 @@ mod tests {
             Took::Seated => {
                 back();
                 (shares.seat_for_a_carry("tern", CARRIED)).expect("seated for a carry");
+            }
+            Took::GivenBackCarried => {
+                given();
+                back();
+                carried();
+            }
+            Took::GivenToWrite => {
+                back();
+                carried();
+                kept();
+            }
+            Took::GivenASeat => {
+                back();
+                shares.give_a_seat("tern", CARRIED).expect("given a seat");
+                kept();
+            }
+            Took::GivenCarried => {
+                given();
+                carried();
             }
             Took::Outlived => {
                 given();
@@ -43541,6 +43570,37 @@ mod tests {
                 "nothing is started, and no mark is put back: {how:?} {handed:?}"
             );
         }
+    }
+
+    // The same council: the lift was shown for a gift to read alone,
+    // and no case gave by hand, took back and then carried, the one
+    // where both halves of what lifts must hold.
+    #[tokio::test]
+    async fn a_persons_gift_of_any_kind_lifts_a_taking_back_and_a_carrys_after_one_lifts_none() {
+        let arrives = async |how: Took| {
+            let took = Seats {
+                took: how,
+                ..Seats::GIVEN
+            };
+            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+            let made = MadeBy::Kept("kestrel");
+            arrivals_asked_seated(made, true, &[], (Proof::Key, false), (asked, took)).await
+        };
+        for how in [Took::GivenToWrite, Took::GivenASeat, Took::GivenCarried] {
+            let (answers, handed, marked) = arrives(how).await;
+            assert!(
+                matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
+                "given by hand since, its seat's own arrival starts: {how:?} {answers:?}"
+            );
+            assert!(marked, "and its handover is marked: {how:?}");
+        }
+        let (answers, handed, marked) = arrives(Took::GivenBackCarried).await;
+        let since = "no person has given tern that quest on skiff since";
+        assert!(
+            matches!(answers.as_slice(), [Err(why)] if why.contains(since)),
+            "taken back again, a carry's gift lifts none: {answers:?}"
+        );
+        assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
     }
 
     // The taking back is told a room only where all else would have

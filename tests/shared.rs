@@ -165,8 +165,16 @@ fn a_share_after_an_unshare_keeps_that_the_quest_was_given_by_hand_since() {
     recorded(home);
     let pair = home.join("s/mycelium/siblings/skiff").join(QUEST);
     let since = pair.join("given-since");
-    let to_skiff = || share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+    // Shared, with no node to say the machine holds it.
+    let to_skiff = || {
+        let (_, line) = share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+        assert_eq!(line["reason"], "no-node", "{line}");
+    };
 
+    // The pair's folder stands on a machine another made, which
+    // keeps its maker's word there: nothing is kept in it all the
+    // same where the quest was never taken back.
+    fs::create_dir_all(&pair).expect("the pair's folder");
     to_skiff();
     assert!(!since.exists(), "never taken back, nothing is kept");
     let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
@@ -177,6 +185,33 @@ fn a_share_after_an_unshare_keeps_that_the_quest_was_given_by_hand_since() {
     let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
     assert!(out.status.success(), "{line}");
     assert!(!since.exists(), "and taken back again, that goes too");
+}
+
+// Council 000088 on that change, 7 December 2026: a share that
+// couldn't keep that it gave the quest by hand could have gone
+// silent with every test passing, and the person told it went
+// through while the room's seats stayed refused.
+#[test]
+fn a_share_that_cant_keep_that_it_gave_the_quest_by_hand_is_refused_saying_so() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let since = home.join("s/mycelium/siblings/skiff").join(QUEST);
+    let since = since.join("given-since");
+    let to_skiff = || share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+
+    to_skiff();
+    let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
+    assert!(out.status.success(), "{line}");
+    fs::create_dir_all(&since).expect("a folder where it is kept");
+    let (out, line) = to_skiff();
+    let why = line["why"].as_str().unwrap_or_default();
+    assert!(
+        line["reason"] == "refused" && why.contains("can't be kept"),
+        "it says what it couldn't keep: {line}"
+    );
+    assert!(why.contains("say it again to keep it"), "and what mends it");
+    assert!(!out.status.success(), "and fails: {line}");
 }
 
 // The same council: a share that lifted a taking back said nothing

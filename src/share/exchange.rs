@@ -24041,6 +24041,55 @@ mod tests {
         assert!(places.given("tern", QUEST), "and its gift stands, as said");
     }
 
+    // The same council: nothing reached the gift's second look, made
+    // as the mark is, so with it gone, or with a seat's own marked as
+    // a told carry is, every test passed.
+    #[test]
+    fn a_seats_own_mark_is_made_only_under_a_persons_gift_since_the_taking_back() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        let pair = places.state.join("siblings/tern").join(QUEST);
+        let marked = || places.takes_carry("tern", QUEST).expect("looked for");
+        let unmark = || fs::remove_file(pair.join(CARRY)).expect("the mark taken away");
+        let own = |judged| places.take_for_a_seats_own_as_judged("tern", QUEST, judged);
+        own(None).expect("never taken back, it needs no gift by hand");
+        assert!(marked(), "judged with none taken back, and none since");
+        places.take_back("tern", QUEST).expect("taken back");
+        let kept = places.taken_back("tern", QUEST).expect("it reads");
+        let refused = own(kept);
+        assert!(
+            refused.is_err() && !marked(),
+            "taken back and not given since, it makes no mark: {refused:?}"
+        );
+        places
+            .take_for_a_carry_as_judged("tern", QUEST, kept)
+            .expect("a told carry judged against the same");
+        assert!(marked(), "where a told carry's is made");
+        unmark();
+        // As a person's `share --to` leaves the two.
+        places.give("tern", QUEST).expect("given again");
+        let since = kept.expect("a time kept").to_string();
+        fs::write(pair.join("given-since"), since).expect("kept as given by hand");
+        own(kept).expect("given by hand since");
+        assert!(marked(), "under a person's gift it is made");
+        unmark();
+        // The gift gone and what kept it left behind, and then a
+        // carry's own seat where the gift stood.
+        fs::remove_file(places.state.join("given/tern").join(QUEST)).expect("the gift gone");
+        let refused = own(kept);
+        assert!(
+            refused.is_err() && !marked(),
+            "with no gift, none: {refused:?}"
+        );
+        (places.seat_for_a_carry("tern", QUEST)).expect("seated for a carry");
+        let refused = own(kept);
+        assert!(
+            refused.is_err() && !marked(),
+            "nor under a carry's seat: {refused:?}"
+        );
+    }
+
     // The same council: a time that couldn't be kept failed the taking
     // back with the system's bare word, though the quest was taken
     // back and an older carry could then bring it back unseen.
