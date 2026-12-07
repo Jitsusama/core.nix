@@ -862,11 +862,15 @@ fn opened_to(folder: &impl std::os::fd::AsFd, group: u32) -> Result<(), String> 
 }
 
 /// The same for `account`, which is `of` the group or isn't, the
-/// folder's mode `set` as the kernel sets it, then read back: one not kept whole as it was set is put back as it stood
-/// and refused, saying both. The kernel drops the bit that hands a
-/// group down from a mode set by an account it doesn't count of that
-/// group, with no word of it, which leaves a folder half opened: its
-/// group let in, and what is made in it next shut to them.
+/// folder's mode `set` as the kernel sets it, then read back: one not
+/// kept whole as it was set is put back and refused, saying how it
+/// was set, how it was kept and how it is left, the put-back read
+/// back as well, since it goes through the same kernel. The kernel
+/// drops the bit that hands a group down from a mode set by an
+/// account it doesn't count of that group, with no word of it, which
+/// leaves a folder half opened: its group let in, and what is made in
+/// it next shut to them. How it is left is the mode read, never how
+/// it should stand: one found half opened is put back so.
 fn kept_shared(
     folder: &impl std::os::fd::AsFd,
     account: u32,
@@ -884,12 +888,24 @@ fn kept_shared(
     if kept == SHARED {
         return Ok(());
     }
-    let back = match set(stood.kept) {
-        Ok(()) => "put back as it stood".to_owned(),
-        Err(error) => format!("left so, since it couldn't be put back: {error}"),
+    let back = set(stood.kept);
+    let left = match (Stood::of(folder), back) {
+        (Err(error), _) => format!("can't be read again: {error}"),
+        (Ok(left), Err(error)) => format!(
+            "is left {:04o}, since it couldn't be put back: {error}",
+            left.kept.bits()
+        ),
+        (Ok(left), Ok(())) if left.kept == stood.kept => {
+            format!("is back at {:04o}", left.kept.bits())
+        }
+        (Ok(left), Ok(())) => format!(
+            "is left {:04o}, since {:04o} wasn't kept either",
+            left.kept.bits(),
+            stood.kept.bits()
+        ),
     };
     Err(format!(
-        "set {:04o}, it was kept {:04o}, and is {back}",
+        "set {:04o}, it was kept {:04o}, and {left}",
         SHARED.bits(),
         kept.bits()
     ))

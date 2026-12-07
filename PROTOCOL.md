@@ -10917,13 +10917,17 @@ whenever it was made and however it was kept before, and by the
 folder it opened, never by its path. The mode is read back once set:
 one the kernel didn't keep whole, as it keeps one set by an account it
 doesn't count of the group, dropping the bit that hands the group down
-with no word, is put back as it stood and the run refused, saying how
-it was set and how it was kept. A node run as root that isn't of the
-group leaves a folder as it is, though the kernel would keep the bit
-for it. The node reads no access list: a folder made below one that
-keeps a default list takes its entries, shut by the mode the node made
-it with, and keeping it so lets in whoever that list names, as the
-folder above does. The `tmp` is kept so only where
+with no word, is put back, the put-back read back too, and refused,
+saying how it was set, how it was kept and how it is left, which is
+the mode read and never how it should stand. A room beside's run,
+which begins nowhere else, is refused with those words; an agent's
+own run keeps the node's `TMPDIR`, as for any scratch it can't be
+given, and the node logs why once. A node run as root that isn't of
+the group leaves a folder as it is, though the kernel would keep the
+bit for it. The node reads no access list: a folder made below one
+that keeps a default list, whichever account of the group laid it,
+takes its entries, shut by the mode the node made it with, and keeping
+it so lets in whoever that list names. The `tmp` is kept so only where
 it holds nothing, as one the node made does: an account of the group
 may rename what a shared quest's folder holds, so another of the
 node's own closed folders can stand at that name, and what one holds
