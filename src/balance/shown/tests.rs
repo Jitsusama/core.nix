@@ -1582,6 +1582,49 @@ fn a_stopped_row_with_no_words_stands_stopped_and_one_that_takes_work_never() {
     assert!(!row(&shown, "tern").contains("stopped"), "{shown}");
 }
 
+// Machines that cost money and refuse work aren't weighed, and the
+// pack's sentence ends by saying so: one by name, more counted with
+// three named, after a verdict and after none.
+#[test]
+fn machines_that_refuse_are_said_as_not_weighed() {
+    let refusing = |pack: Pack, names: &[&str]| {
+        let mut said = serde_json::to_value(pack).expect("a pack");
+        said["refusing"] = names.into();
+        let pack: Pack = serde_json::from_value(said).expect("a pack");
+        packing(pack)
+    };
+    let plain = packing(three_packing());
+    let one = refusing(three_packing(), &["wren"]);
+    assert_eq!(
+        one.trim_end(),
+        format!("{}; wren refuses work and isn't weighed", plain.trim_end())
+    );
+    let four = refusing(three_packing(), &["harbour", "osprey", "skiff", "wren"]);
+    assert_eq!(
+        four.trim_end(),
+        format!(
+            "{}; 4 refuse work and aren't weighed (harbour, osprey, skiff and 1 more)",
+            plain.trim_end()
+        )
+    );
+    // With no verdict it follows what the machines weighed lack.
+    let runs: &[Lacks] = &[Lacks::RunsInHand];
+    let unsaid = refusing(unsaid_of(3, &[("kestrel", runs)]), &["tern", "wren"]);
+    let after = format!(
+        "since kestrel doesn't say what its runs in hand take{RUNS_SAID}; 2 refuse work and \
+         aren't weighed (tern and wren)\n"
+    );
+    assert!(unsaid.ends_with(&after), "{unsaid}");
+    // A name that couldn't be a machine's is quoted.
+    let odd = refusing(three_packing(), &["wr\x1b[31men"]);
+    assert!(
+        odd.trim_end()
+            .ends_with("; \"wr\\u{1b}[31men\" refuses work and isn't weighed")
+            && !odd.contains('\x1b'),
+        "{odd}"
+    );
+}
+
 // WCJQSG's look at home (2026-12-07): three machines someone had
 // stopped stood "not ready" with facts days old, as one out of reach
 // does. A row kept of a stopped machine says so and it stands

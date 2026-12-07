@@ -1491,6 +1491,78 @@ mod tests {
     // Nothing could say a machine must stay, so the emptiest was the
     // one to go whatever it was: the machine a realm's builds are
     // signed on as soon as any other.
+    /// `machine` refusing work by a key of its own, as a taint that
+    /// says never does.
+    fn refusing(mut machine: Machine) -> Machine {
+        use crate::declared::{Effect, Taint};
+        machine.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+            key: "key-held".to_owned(),
+            effect: Effect::Never,
+            why: "it holds a key".to_owned(),
+        }];
+        machine
+    }
+
+    // A council on the balance's sentences (2026-12-07): a machine
+    // that refuses stood `refuses` in its row while the pack counted
+    // it as one with room and its free cores as free, so the emptiest
+    // could be named to go on room no work is placed in. Placement
+    // sends such a machine no work that doesn't tolerate its key, so
+    // it isn't among those that take work: it is not weighed, and is
+    // named apart.
+    #[test]
+    fn a_machine_that_refuses_is_not_weighed_and_is_named_apart() {
+        // With none refusing, skiff is the one to go and none is named.
+        let free = pack(&packing_without("skiff"));
+        assert_eq!(free["verdict"], "one_fewer");
+        assert_eq!(free["emptiest"]["machine"], "skiff");
+        assert!(free.get("refusing").is_none(), "{free}");
+        // Refusing, it is no machine to go and no room: the two left
+        // are weighed alone, and don't fit on one.
+        let [osprey, skiff, tern] = packing_without("skiff");
+        let held = pack(&[osprey.clone(), refusing(skiff.clone()), tern.clone()]);
+        assert_eq!(held["refusing"], json!(["skiff"]));
+        assert_eq!(
+            (&held["machines"], &held["weighed"], &held["roomy"]),
+            (&json!(2), &json!(["osprey", "tern"]), &json!(2)),
+        );
+        assert_eq!(
+            (&held["cores"], &held["cores_taken"]),
+            (&json!(192), &json!(60.0))
+        );
+        assert_eq!(held["emptiest"]["machine"], "osprey");
+        assert_eq!(held["verdict"], "as_is");
+        // The only one with room refusing, they want one more.
+        let full = pack(&[
+            pressed(osprey.clone()),
+            refusing(skiff.clone()),
+            pressed(tern.clone()),
+        ]);
+        assert_eq!(
+            (&full["roomy"], &full["verdict"]),
+            (&json!(0), &json!("one_more"))
+        );
+        // What one that refuses doesn't say leaves the verdict be.
+        let mut quiet = refusing(skiff.clone());
+        quiet.room = None;
+        let said = pack(&[osprey.clone(), quiet, tern.clone()]);
+        assert!(said.get("unsaid").is_none(), "{said}");
+        assert_eq!(said["verdict"], "as_is");
+        // One that would rather not is weighed as it was.
+        let mut rather = refusing(skiff.clone());
+        let declared = rather.declared.as_mut().expect("what it declares");
+        declared.taints[0].effect = crate::declared::Effect::PreferNot;
+        let weighed = pack(&[osprey.clone(), rather, tern.clone()]);
+        assert_eq!(
+            (&weighed["machines"], &weighed["verdict"]),
+            (&json!(3), &json!("one_fewer"))
+        );
+        assert!(weighed.get("refusing").is_none(), "{weighed}");
+        // With every one refusing none is weighed, so no pack is said.
+        let none = pack(&[refusing(osprey), refusing(skiff), refusing(tern)]);
+        assert!(none.is_null(), "{none}");
+    }
+
     #[test]
     fn a_machine_declared_kept_is_never_the_one_to_go() {
         let keeping = |kept: &[&str]| {
