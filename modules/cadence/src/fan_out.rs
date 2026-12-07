@@ -89,9 +89,10 @@ mod seats;
 mod tests;
 mod waits;
 
-use keeper::{Blind, asked_of, asks_at, failing, last_asked_at, last_words};
+use keeper::{Blind, asked_of, failing, last_asked_at, last_words};
 use led::Session;
 use owed::{Owed, sends};
+use rooms::away;
 
 /// How many of its sessions, seats, heads or changes one thing costs
 /// before the lead of them all hears of it, by that lead's own word.
@@ -191,17 +192,18 @@ impl Look<'_> {
 pub struct State {
     #[serde(default)]
     failed: u32,
-    /// Whether the keeper is still owed a question of the node's reads
-    /// failing: one due that the mesh's folder wouldn't take, which
-    /// the next read that fails asks with the count as it then stands.
+    /// At how many reads of the node failed running the keeper was
+    /// last asked of them, in a question that went: one the mesh's
+    /// folder wouldn't take leaves this behind, and the next read that
+    /// fails asks with the count as it then stands.
     #[serde(default)]
-    ask_owed: bool,
+    node_asked: u32,
     #[serde(default)]
     machines: BTreeMap<String, rooms::Spell>,
     /// Who sat on each room when it last read ready, and its spell of
     /// reading not ready since.
     #[serde(default)]
-    away: BTreeMap<String, rooms::away::Sat>,
+    away: BTreeMap<String, away::Sat>,
     #[serde(default)]
     asks: BTreeMap<String, Value>,
     #[serde(default)]
@@ -271,12 +273,12 @@ pub struct State {
 }
 
 impl State {
-    /// The node answered: its count of reads failed ends, and a
-    /// question owed of them is let go, as it would say an outage
-    /// that has ended.
+    /// The node answered: its count of reads failed ends, and with it
+    /// what the keeper was asked of them, so a later outage is asked
+    /// of anew and none that ended is.
     fn node_read(&mut self) {
         self.failed = 0;
-        self.ask_owed = false;
+        self.node_asked = 0;
     }
 }
 
@@ -564,12 +566,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         now,
     };
     let mut due = rooms::lines(&look, &machines, &mut state.machines, asked.show);
-    due.extend(rooms::away::lines(
-        &look,
-        &machines,
-        &mut state.away,
-        asked.show,
-    ));
+    due.extend(away::lines(&look, &machines, &mut state.away, asked.show));
     let unanswered = node(&["unanswered", "-o", "json"]);
     let unanswered = unanswered.as_deref().map_err(String::as_str);
     let (more, read_as) = further(&asked, &look, &mut state, unanswered);
@@ -646,8 +643,8 @@ impl Gathered {
     /// A record, `what` as the run's own line calls it, that went
     /// unread at this read for `why`: said on that line, and counted
     /// on from the reads running it had gone unread before. Once it
-    /// is past a count [`asks_at`] names that the keeper wasn't yet
-    /// asked of it at ([`last_asked_at`]), cadence's keeper is asked
+    /// is past a count the keeper is asked at and wasn't yet asked of
+    /// it at ([`last_asked_at`]), cadence's keeper is asked
     /// of it, in the read's one question ([`asked_of`]): the signal
     /// says nothing that record would have it say, and its silence
     /// would else read as all being well. A record that reads is
@@ -759,13 +756,14 @@ fn further(
 }
 
 /// A read of the node that failed: said on stderr, counted, and the
-/// keeper asked ([`failing`]) at the counts [`asks_at`] names. A
-/// question that doesn't go is owed, and the next read that fails
-/// asks it with the count as it then stands: unasked till the next
-/// doubling, the keeper would not hear of an outage whose third read
-/// found the mesh's folder shut until its sixth, and with that
-/// failure left uncounted every later question would say an outage
-/// shorter than it was.
+/// keeper asked ([`failing`]) once the count is past one it is asked
+/// at and wasn't yet ([`last_asked_at`]). A question that doesn't go
+/// leaves it unasked, and the next read that fails asks with the
+/// count as it then stands: unasked till the next doubling, the
+/// keeper would not hear of an outage whose third read found the
+/// mesh's folder shut until its sixth, and with that failure left
+/// uncounted every later question would say an outage shorter than
+/// it was.
 fn unread(
     asked: &Asked,
     state: &mut State,
@@ -778,12 +776,14 @@ fn unread(
         return Err(failed(why));
     }
     state.failed = state.failed.saturating_add(1);
-    if asks_at(state.failed) || state.ask_owed {
+    if last_asked_at(state.failed) > state.node_asked {
         let question = message(KEEPER, "question", failing(state.failed, why));
-        let sent = mesh.send(&question).inspect_err(|unsent| {
-            eprintln!("cadence fan-out: its keeper wasn't asked, and is at the next: {unsent}");
-        });
-        state.ask_owed = sent.is_err();
+        match mesh.send(&question) {
+            Ok(()) => state.node_asked = state.failed,
+            Err(unsent) => {
+                eprintln!("cadence fan-out: its keeper wasn't asked, and is at the next: {unsent}");
+            }
+        }
     }
     keep(kept_at, state)?;
     Err(failed(why))

@@ -254,11 +254,11 @@ fn the_third_failed_read_asks_the_keeper_and_one_unsent_is_asked_at_the_next() {
     // No folder of the mesh's yet, so the question doesn't go.
     let shut = unread(&asked, &mut state, &kept_at, &mesh, &why);
     assert!(
-        shut.is_err() && state.failed == FAILED_RUNNING && state.ask_owed,
-        "a failure whose question went unsent wasn't counted, or its question isn't owed: \
-         {} failed, owed {}",
+        shut.is_err() && state.failed == FAILED_RUNNING && state.node_asked == 0,
+        "a failure whose question went unsent wasn't counted, or its question was taken \
+         as asked: {} failed, asked at {}",
         state.failed,
-        state.ask_owed
+        state.node_asked
     );
     let folder = home.path().join("mesh-workflow/messages");
     fs::create_dir_all(&folder).expect("the mesh's folder");
@@ -266,12 +266,17 @@ fn the_third_failed_read_asks_the_keeper_and_one_unsent_is_asked_at_the_next() {
     let fifth = unread(&asked, &mut state, &kept_at, &mesh, &why);
     let questions = laid_in(&folder, "text");
     let cut = format!("That read's last words: \"{}…\"", "n".repeat(FAULT_AT_MOST));
+    let (fifth_read, fourth_read) = (FAILED_RUNNING + 2, FAILED_RUNNING + 1);
     assert!(
-        fourth.is_err() && fifth.is_err() && state.failed == FAILED_RUNNING + 2 && !state.ask_owed,
-        "the reads that failed weren't each counted, or the question stayed owed once it \
-         went: {} failed, owed {}",
+        fourth.is_err() && fifth.is_err(),
+        "a read of the node that failed didn't end as one"
+    );
+    assert!(
+        state.failed == fifth_read && state.node_asked == fourth_read,
+        "the reads that failed weren't each counted, or the question wasn't taken as \
+         asked at the read it went at: {} failed, asked at {}",
         state.failed,
-        state.ask_owed
+        state.node_asked
     );
     assert!(
         questions.len() == 1
@@ -282,7 +287,9 @@ fn the_third_failed_read_asks_the_keeper_and_one_unsent_is_asked_at_the_next() {
     );
     assert!(
         kept(&kept_at, false).is_ok_and(|state| {
-            state.failed == FAILED_RUNNING + 2 && !state.ask_owed && state.blind == bookings_unread
+            state.failed == fifth_read
+                && state.node_asked == fourth_read
+                && state.blind == bookings_unread
         }),
         "the count of reads failed wasn't kept, or a record's own count didn't stand \
          through reads of the node that failed"
@@ -298,7 +305,9 @@ fn the_third_failed_read_asks_the_keeper_and_one_unsent_is_asked_at_the_next() {
         questions.len() == 2 && questions.iter().any(|question| question.contains(sixth)),
         "the keeper wasn't asked again at the sixth read alone, with its count: {questions:?}"
     );
-    let asked_at: Vec<u32> = (1..=24).filter(|running| asks_at(*running)).collect();
+    let asked_at: Vec<u32> = (1..=24)
+        .filter(|running| last_asked_at(*running) == *running)
+        .collect();
     assert_eq!(
         asked_at,
         [3, 6, 12, 24],
@@ -515,23 +524,23 @@ fn a_question_unsent_beside_a_line_that_went_is_asked_at_the_next_read() {
     );
 }
 
-// A read the node answers ends its count of reads failed, and lets go
-// a question owed of them: asked at a later failure, it would say an
-// outage that had ended.
+// A read the node answers ends its count of reads failed, and with it
+// what the keeper was asked of them: kept, a later outage's third read
+// would ask nothing, being no further than the last one was asked at.
 #[test]
-fn a_read_the_node_answers_ends_its_count_and_lets_go_the_question_owed() {
+fn a_read_the_node_answers_ends_its_count_and_what_was_asked_of_it() {
     let mut state = State {
         failed: FAILED_RUNNING + 1,
-        ask_owed: true,
+        node_asked: FAILED_RUNNING,
         ..State::default()
     };
     state.node_read();
     assert!(
-        state.failed == 0 && !state.ask_owed,
-        "a read the node answered left its failures counted, or their question owed: {} \
-         failed, owed {}",
+        state.failed == 0 && state.node_asked == 0,
+        "a read the node answered left its failures counted, or what was asked of them: \
+         {} failed, asked at {}",
         state.failed,
-        state.ask_owed
+        state.node_asked
     );
 }
 

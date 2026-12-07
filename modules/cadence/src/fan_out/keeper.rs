@@ -14,20 +14,16 @@ use crate::card::quoted;
 /// hour of saying nothing.
 pub(super) const FAILED_RUNNING: u32 = 3;
 
-/// Whether the keeper is asked at this many reads failed running: at
-/// the [`FAILED_RUNNING`]th, and again each time that many have
-/// doubled, at an hour, two, four and on, so a question that went and
-/// was let lie isn't the last of it, and an outage is asked of with
-/// how long it has then run.
-pub(super) fn asks_at(running: u32) -> bool {
-    running.is_multiple_of(FAILED_RUNNING) && (running / FAILED_RUNNING).is_power_of_two()
-}
-
-/// The newest count at or under `running` that the keeper is asked at
-/// ([`asks_at`]), and nothing where it isn't yet asked. A record is
-/// asked of where this is past the count it was last asked of at, so
-/// a question that didn't go is asked at the next read, with the
-/// count as it then stands, and not at the next doubling.
+/// The newest count at or under `running` that the keeper is asked
+/// at, and nothing where it isn't yet asked. It is asked at the
+/// [`FAILED_RUNNING`]th read failed running, and again each time that
+/// many have doubled, at an hour, two, four and on, so a question
+/// that went and was let lie isn't the last of it, and an outage is
+/// asked of with how long it has then run. The node's read, or a
+/// record's, is asked of where this is past the count the keeper was
+/// last asked of it at, so a question that didn't go is asked at the
+/// next read, with the count as it then stands, and not at the next
+/// doubling.
 pub(super) fn last_asked_at(running: u32) -> u32 {
     match running / FAILED_RUNNING {
         0 => 0,

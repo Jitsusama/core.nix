@@ -112,6 +112,26 @@ impl Machine {
     }
 }
 
+/// The machines among `machines` that are rooms, by name: one the
+/// settings name as no room is left out.
+fn rooms_of<'a>(look: &Look, machines: &'a [Machine]) -> Vec<&'a Machine> {
+    let mut by_name: Vec<&Machine> = machines
+        .iter()
+        .filter(|machine| !look.who.no_room.contains(&machine.name))
+        .collect();
+    by_name.sort_by(|one, other| one.name.cmp(&other.name));
+    by_name
+}
+
+/// How many sessions each lead in `led_by` leads there, as a line
+/// says them: the lead, a space, the count.
+fn each_of(led_by: &BTreeMap<&str, Vec<&str>>) -> Vec<String> {
+    led_by
+        .iter()
+        .map(|(hub, names)| format!("{hub} {}", names.len()))
+        .collect()
+}
+
 /// What is due of the rooms this read, with each room's spell moved
 /// on. A `show` speaks on the first read over, since it keeps nothing
 /// to count a second by.
@@ -121,13 +141,8 @@ pub fn lines(
     spells: &mut BTreeMap<String, Spell>,
     show: bool,
 ) -> Vec<Line> {
-    let mut by_name: Vec<&Machine> = machines
-        .iter()
-        .filter(|machine| !look.who.no_room.contains(&machine.name))
-        .collect();
-    by_name.sort_by(|one, other| one.name.cmp(&other.name));
     let mut due = Vec::new();
-    for machine in by_name {
+    for machine in rooms_of(look, machines) {
         let Some(crowded) = machine.crowded() else {
             // Facts that place nothing break a run of reads: a spell
             // not yet said starts over, and one said stays said.
@@ -247,10 +262,7 @@ fn said(
             ),
         ));
     }
-    let each: Vec<String> = led_by
-        .iter()
-        .map(|(hub, names)| format!("{hub} {}", names.len()))
-        .collect();
+    let each = each_of(&led_by);
     // One line a spell for the room, whoever leads the sessions there.
     due.push(Line::new(
         &look.who.rooms_owner,

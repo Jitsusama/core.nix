@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Machine, READS_RUNNING, TOO_OLD, lasted};
+use super::{Machine, READS_RUNNING, TOO_OLD, each_of, lasted, rooms_of};
 use crate::card::quoted;
 use crate::fan_out::{COSTS_THE_LEAD_AT, Line, Look, tail};
 
@@ -54,13 +54,8 @@ pub fn lines(
     sat: &mut BTreeMap<String, Sat>,
     show: bool,
 ) -> Vec<Line> {
-    let mut by_name: Vec<&Machine> = machines
-        .iter()
-        .filter(|machine| !look.who.no_room.contains(&machine.name))
-        .collect();
-    by_name.sort_by(|one, other| one.name.cmp(&other.name));
     let mut due = Vec::new();
-    for machine in by_name {
+    for machine in rooms_of(look, machines) {
         if machine.ready {
             // Facts too old say nothing of who sits there now: what
             // was held of it stays as it was.
@@ -174,10 +169,7 @@ fn said(look: &Look, machine: &Machine, spell: &Sat, there: &[(&str, &str)]) -> 
             ),
         ));
     }
-    let each: Vec<String> = led_by
-        .iter()
-        .map(|(hub, names)| format!("{hub} {}", names.len()))
-        .collect();
+    let each = each_of(&led_by);
     // One line a spell for the room, whoever leads the sessions there.
     due.push(Line::new(
         &look.who.rooms_owner,
