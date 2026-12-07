@@ -32080,6 +32080,40 @@ mod tests {
         .await;
     }
 
+    // Links that drop and come back by turns, as a room's all do
+    // after it restarts or as a pair is taken over, each came back as
+    // one the last written lacked, and each was written.
+    #[tokio::test]
+    async fn a_link_gained_is_written_with_those_the_last_written_linked() {
+        let mut tern = tern_undeclared();
+        tern.links = vec!["wren".to_owned()];
+        // Wren's link drops, osprey's comes, then wren's comes back
+        // as osprey's drops.
+        let linking = |links: &[&str]| {
+            let mut said = tern.clone();
+            said.links = links.iter().map(|&one| one.to_owned()).collect();
+            said
+        };
+        let mut measured = tern.clone();
+        measured.measured_at = "2026-12-07T09:00:00Z".to_owned();
+        let said = [
+            linking(&[]),
+            linking(&["osprey"]),
+            linking(&["wren"]),
+            measured.clone(),
+        ];
+        let (written, kept) = written_of(&tern, &said).await;
+        assert_eq!(
+            written, 2,
+            "osprey's link is written, with wren's still, and the word measured anew"
+        );
+        assert_eq!(
+            kept.map(|tern| tern.links),
+            Some(measured.links),
+            "which says the links as they then are"
+        );
+    }
+
     /// A leaving the node let go of as it made a machine of that name
     /// again is the old machine's, so the new one's word of itself stands.
     #[tokio::test]
