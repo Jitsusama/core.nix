@@ -3589,6 +3589,26 @@ fn asked_after(at: u64, next: u64, stride: u64, ahead: u64) -> impl Iterator<Ite
     (0..count).map(move |piece| from.saturating_add(piece.saturating_mul(stride)))
 }
 
+/// The offsets asked as [`asked_after`] says, and before them, of a
+/// file past its first piece that kept `kept` of its pieces asked at
+/// once and now keeps `ahead`, more, those between: what follows the
+/// pieces asked already, up to the furthest, so they still come back
+/// in order.
+fn asked_deeper(
+    at: u64,
+    next: u64,
+    stride: u64,
+    (kept, ahead): (u64, u64),
+) -> impl Iterator<Item = u64> {
+    let more = if at == 0 {
+        0..0
+    } else {
+        kept.saturating_sub(1)..ahead.saturating_sub(1)
+    };
+    more.map(move |piece| next.saturating_add(piece.saturating_mul(stride)))
+        .chain(asked_after(at, next, stride, ahead))
+}
+
 /// What a worker beside this one did of a quest that this end refuses
 /// ([`Exchange::refuse_stray`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -3952,11 +3972,7 @@ impl Exchange {
     /// and a worker beside this one sends nothing else
     /// ([`Self::for_sibling`]).
     fn keeps(&self, id: &str, key: &str) -> bool {
-        let handover = key
-            .strip_prefix("scratch/")
-            .and_then(|key| key.strip_prefix(HANDOVER))
-            .is_some_and(|key| key.starts_with('/'));
-        !self.made_by_the_other() && !handover && !self.living_there.contains(id)
+        !self.made_by_the_other() && !in_handover(key) && !self.living_there.contains(id)
     }
 
     /// Withholds from the other end every quest shared only for those under
@@ -9140,7 +9156,7 @@ impl Exchange {
         let now = Instant::now();
         let mut wants = Vec::new();
         while asked + wants.len() < ASKED_AT_ONCE {
-            let Some(key) = queued.pop_first() else {
+            let Some(key) = next_asked(queued) else {
                 break;
             };
             // What an earlier link left staged of it, still said under
@@ -9449,8 +9465,8 @@ impl Exchange {
     }
 
     /// How many of `file`'s pieces this end keeps asked at once, as its
-    /// piece at `at` comes. Its first piece, of a file asked in a turn,
-    /// takes the quest's free turns too, so a lone large file keeps
+    /// piece at `at` comes. A piece of a file asked in a turn takes the
+    /// quest's free turns too, so a lone large file keeps
     /// [`ASKED_AT_ONCE`] pieces in flight rather than one: one piece to a
     /// round trip moved 64 KiB a round trip, and on 29 November a 35.6 MB
     /// tarball never crossed within the two minutes `elsewhere` waits. One
@@ -9458,6 +9474,14 @@ impl Exchange {
     /// longer pieces keeps one. Pieces asked ahead take turns as files do,
     /// so a quest keeps at most a turn of files and a turn of pieces, less
     /// one, in flight.
+    ///
+    /// Each piece takes what turns are free as it comes, not the first
+    /// alone, and a file of the quest's handover ([`in_handover`]) takes
+    /// the turn of pieces, less one, whatever files hold the quest's
+    /// turns. On 7 December 2026 a carried session's log of 31 MB, begun
+    /// while a bundle beside it held the free turns, kept one piece
+    /// asked to its end, and had not landed in the ten minutes the
+    /// session's arrival waited.
     fn ahead_of(&mut self, file: &(String, String), (at, stride): (u64, u64), lapsed: bool) -> u64 {
         // A piece longer than this end's is from an end built before
         // pieces shrank, whose eight would be 8 MiB in flight.
@@ -9472,16 +9496,23 @@ impl Exchange {
             self.ahead.remove(file);
             let wanted = &self.wanted;
             self.ahead.retain(|asked, _| wanted.contains_key(asked));
-            // Each piece asked ahead takes a turn of its quest's, so a
-            // quest of several large files keeps no more in flight than
-            // one of a single file.
-            let taken = self.asked_of(&file.0) + self.asked_ahead_of(&file.0);
-            let free = ASKED_AT_ONCE.saturating_sub(taken);
-            let ahead = u64::try_from(1 + free).unwrap_or(1);
-            self.ahead.insert(file.clone(), ahead);
-            return ahead;
+        } else if !self.ahead.contains_key(file) {
+            return 1;
         }
-        self.ahead.get(file).copied().unwrap_or(1)
+        // Each piece asked ahead takes a turn of its quest's, so a
+        // quest of several large files keeps no more in flight than
+        // one of a single file. What this file keeps asked already is
+        // counted among them, and it keeps that and what is free.
+        let kept = self.ahead.get(file).copied().unwrap_or(1).max(1);
+        let pieces = self.asked_ahead_of(&file.0);
+        let free = if in_handover(&file.1) {
+            (ASKED_AT_ONCE - 1).saturating_sub(pieces)
+        } else {
+            ASKED_AT_ONCE.saturating_sub(self.asked_of(&file.0) + pieces)
+        };
+        let ahead = kept.saturating_add(u64::try_from(free).unwrap_or(0));
+        self.ahead.insert(file.clone(), ahead);
+        ahead
     }
 
     /// How many pieces of quest `id`'s files are kept asked beyond the
@@ -9637,11 +9668,12 @@ impl Exchange {
                 } else {
                     at
                 };
+                let kept = self.ahead.get(&file).copied().unwrap_or(1);
                 let ahead = self.ahead_of(&file, (begun, stride), lapsed);
                 if lapsed || self.wanted.contains_key(&file) {
                     self.wanted.insert(file, now);
                 }
-                Ok(asked_after(begun, next, stride, ahead)
+                Ok(asked_deeper(begun, next, stride, (kept, ahead))
                     .take_while(|from| *from < len)
                     .map(|from| Say::Want {
                         quest: id.to_owned(),
@@ -10511,6 +10543,36 @@ impl Exchange {
         }
         ledger.read_by(&self.other, files)
     }
+}
+
+/// Whether file `key` is one of a quest's handover: what a carry or
+/// a spawn leaves for the machine it goes to ([`HANDOVER`]), which a
+/// session arriving there waits on.
+fn in_handover(key: &str) -> bool {
+    key.strip_prefix("scratch/")
+        .and_then(|path| path.strip_prefix(HANDOVER))
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// Takes the next of `queued` to ask of the other end: the quest's
+/// README, then a file of its handover ([`in_handover`]), then the
+/// first by name. Asked by name alone, a quest's record and each
+/// scratch folder named before its handover went ahead of what a
+/// session carried here waits on: on 7 December 2026 the first file
+/// of such a session's landed three minutes after its start. The
+/// README stays first, since a session that starts loads its quest
+/// by it.
+fn next_asked(queued: &mut BTreeSet<String>) -> Option<String> {
+    if queued.remove(README) {
+        return Some(README.to_owned());
+    }
+    let from = format!("scratch/{HANDOVER}/");
+    let carried = queued.range(from..).next().filter(|key| in_handover(key));
+    if let Some(key) = carried.cloned() {
+        queued.remove(&key);
+        return Some(key);
+    }
+    queued.pop_first()
 }
 
 /// How many bytes a piece sent as `body`, in base64, holds: to the
