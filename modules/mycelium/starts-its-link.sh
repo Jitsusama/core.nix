@@ -128,13 +128,15 @@ judge_build() {
 # Says a line for the journal. What a link names is whatever was laid
 # there, and the journal reads a line's opening for its level, so a
 # byte that ends a line or steers a terminal is said as a question
-# mark and no target writes a line of its own. Read as bytes, so the
-# same ones go whatever locale the unit runs under and whether or not
-# the target is text in it.
+# mark and no target writes a line of its own. Every byte past plain
+# text goes the same way: a terminal that reads UTF-8 takes two of
+# them as a control, and the paths and words this says are plain.
+# Read as bytes, so the same ones go whatever locale the unit runs
+# under and whether or not the target is text in it.
 say() {
 	local LC_ALL=C
 	local words=$*
-	echo "starts-its-link: ${words//[[:cntrl:]]/?}" >&2
+	echo "starts-its-link: ${words//[^[:print:]]/?}" >&2
 }
 
 # Says what couldn't be done, for the journal, and goes on.
@@ -147,18 +149,23 @@ counted=1
 # would have gone back to all the same.
 run_back=
 if [ -L "$links/mycelium.was" ]; then
-	# A link that names nothing is no count, since no node lays one. It
+	# A link where the count goes is no count, whatever it names, since
+	# a node counts with a file of its own and lays no link there. It
 	# goes before the start is counted, which never writes through a
 	# link: read as a count, it would have a build pointed back that
-	# never ran.
-	if [ -L "$links/mycelium.started" ] && [ ! -e "$links/mycelium.started" ]; then
+	# never ran. What it named is said, the only word of who laid it.
+	if [ -L "$links/mycelium.started" ]; then
+		laid=$(names "$links/mycelium.started")
 		if rm -f -- "$links/mycelium.started"; then
-			say "a count that is a link naming nothing is taken away"
+			say "a count that is a link, naming $laid, is taken away"
 		else
-			couldnt "take away a count that is a link naming nothing"
+			couldnt "take away a count that is a link, naming $laid"
 		fi
 	fi
-	if [ -e "$links/mycelium.started" ]; then
+	# Whatever else stands there is a count, as the node reads it,
+	# which asks only whether something stands. A link that wouldn't
+	# go is none.
+	if [ -e "$links/mycelium.started" ] && [ ! -L "$links/mycelium.started" ]; then
 		from=$(names "$link")
 		was=$(names "$links/mycelium.was")
 		# Said before the link moves, so a point-back cut short after it
@@ -224,15 +231,17 @@ if [ -L "$links/mycelium.was" ]; then
 				say "a build on trial started twice with no link, so its trial ends"
 			fi
 		fi
-	else
-		# Made only where nothing stands, a link least of all.
-		(
+	elif
+		# Made only where nothing stands, and never through a link that
+		# wouldn't go, which is not so much as opened: it may name what
+		# holds whoever opens it.
+		[ -L "$links/mycelium.started" ] || ! (
 			set -o noclobber
 			: >"$links/mycelium.started"
-		) 2>/dev/null || {
-			counted=0
-			couldnt "count a start on trial, so the node counts it itself"
-		}
+		) 2>/dev/null
+	then
+		counted=0
+		couldnt "count a start on trial, so the node counts it itself"
 	fi
 else
 	# No build is on trial, so what one left is nobody's. A count, left
