@@ -20,7 +20,11 @@ use daemon_client::{Client, Daemon};
 use serde_json::{Value, json};
 
 mod common;
-use common::{Running, command, state, to_dos, until, written};
+mod started;
+mod watching;
+use common::{Running, state, to_dos, until};
+use started::{command, written};
+use watching::{take, told};
 
 /// Starts the daemon over `dir`, whose `root/proc/stat` says the boot,
 /// asking no user manager for a session's environment.
@@ -55,39 +59,11 @@ fn served(dir: PathBuf) -> Daemon {
     Daemon::start(&mut command, socket, dir)
 }
 
-/// What a watch holds once `wanted` holds of it, taking in each line the
-/// daemon says: its records, those that changed and the keys gone.
-fn told(
-    client: &mut Client,
-    held: &mut BTreeMap<String, Value>,
-    wanted: impl Fn(&BTreeMap<String, Value>) -> bool,
-) {
-    while !wanted(held) {
-        take(held, &client.heard());
-    }
-}
-
 /// The answer to `asked`, asked on a watching client, taking in each line
 /// the watch is told before it: the daemon can hear its own write and tell
 /// the watch before it answers, so a `told` after never misses the change.
 fn answered(client: &mut Client, held: &mut BTreeMap<String, Value>, asked: &Value) -> Value {
     client.ask_hearing(asked, |said| take(held, said))
-}
-
-/// Takes in one line a watch is told: its records, those that changed and
-/// the keys gone.
-fn take(held: &mut BTreeMap<String, Value>, said: &Value) {
-    for record in said["records"]
-        .as_array()
-        .or_else(|| said["changed"].as_array())
-        .into_iter()
-        .flatten()
-    {
-        held.insert(record["key"].as_str().unwrap().to_owned(), record.clone());
-    }
-    for key in said["gone"].as_array().into_iter().flatten() {
-        held.remove(key.as_str().unwrap());
-    }
 }
 
 /// How the verdicts written in `folder` say `key` stands now.
