@@ -59,9 +59,6 @@ TRY_AGAIN = 75
 # How often an ask of a launcher still opening is tried: a busy builder can answer it only
 # after the opening filled by itself, which proves nothing of an opening.
 OPENINGS_TRIED = 4
-# How many milliseconds an opening waits for niri to present its frame before it fills by
-# itself (Launcher.qml's fillUnpresented).
-FILLS_ITSELF = 500
 # Longer than a daemon takes to answer a search, so an answer that would search an open list
 # again has come, and longer than the moment after a find in which its searches are let go
 # (Launcher.qml's foundResting), so a find that armed it over an open list has let them go.
@@ -357,50 +354,92 @@ def test_a_launcher_still_opening_is_asked_nothing(
     the opening fills as its wait for niri gives up, half a second on (Launcher.qml's
     fillUnpresented), so an ask whose answer came after that proves nothing of an opening
     and is tried again, up to OPENINGS_TRIED times, as the share's case of a kept opening is
-    (council 000010 over #8548). A try is late only by the clock: one found open sooner than
-    that wait, timed from before its chord, was filled by the ask or the product and fails
-    as that; every try's answer is held to the rule, an open launcher's being the same; and
-    a late try says so past pytest's capture, so the build's log holds a race a later try
-    won (council 000011).
+    (council 000010 over #8548). A try is late only where the shell's own record of the
+    opening says its wait for niri filled it: one filled by anything else was filled by the
+    ask or the product and fails as that, however long the try took (`stood`); every try's
+    answer is held to the rule, an open launcher's being the same; and a late try says so
+    past pytest's capture, so the build's log holds a race a later try won (councils 000011
+    and 000015).
     """
     kept(shell, CHANGES)
     served(shell, "reviews", both)
     shell.unshared()
     late: list[str] = []
     while True:
-        told, still, took = asked_while_opening(shell)
-        assert told["open"] is True, f"a launcher begun opening didn't say it's open: {told}"
-        assert told["rows"] == [], f"a launcher begun opening was searched: {told}"
-        if still["opening"] and not still["open"]:
+        told, still, opening, took = asked_while_opening(shell)
+        assert told.get("open") is True, f"a launcher begun opening didn't say it's open: {told}"
+        assert told.get("rows") == [], f"a launcher begun opening was searched: {told}"
+        how = stood(still, opening)
+        if how == "opening":
             break
-        assert still["open"], (
-            f"the launcher was neither opening nor open {took} ms after its chord: {told}"
-        )
-        assert took >= FILLS_ITSELF, (
-            f"the opening had filled {took} ms after its chord, sooner than its wait for niri "
-            f"gives up, with niri held, so the ask or the launcher filled it: {told}"
+        assert how == "late", (
+            f"{took} ms after its chord, with niri held, the opening was {how}: the launcher "
+            f"showed {still}, its record of the opening is {opening}, and find told {told}"
         )
         late.append(f"answered and read {took} ms after its chord")
         with capsys.disabled():
             tried = f"try {len(late)} of {OPENINGS_TRIED}"
             print(f"find's ask of an opening was {late[-1]}, the opening filled, on {tried}")
         assert len(late) < OPENINGS_TRIED, (
-            f"the opening had filled by the time the ask was answered, on every try, as a "
-            f"builder too busy for the case gives: {late}"
+            f"the opening's wait for niri had filled it by the time the ask was answered, on "
+            f"every try, as a builder too busy for the case gives: {late}"
         )
 
 
-def asked_while_opening(shell: Shell) -> tuple[Json, Json, int]:
+def stood(still: Json, opening: Json) -> str:
+    """Say how a try's opening stood once its ask was answered, by what the shell says of it.
+
+    "opening" while it still waited to be filled, which is the try the case is after;
+    "late" where its wait for niri had given up and filled it (Launcher.qml's
+    fillUnpresented), which no ask does and a busy builder gives; else what's wrong with it.
+    """
+    if still.get("opening") and not still.get("open"):
+        return "opening"
+    if not still.get("open"):
+        return "neither opening nor open"
+    if opening.get("filledBy") == "unpresented":
+        return "late"
+    return f"filled by {opening.get('filledBy')!r}, not by its wait for niri giving up"
+
+
+def test_only_an_opening_its_own_wait_filled_is_tried_again() -> None:
+    """A try still opening is the one wanted, and only a fill by the wait for niri is late.
+
+    The opening case's shell rarely gives it a late try, or a wrong one, to judge, so what
+    it makes of each is held here, as the share's case holds its own (opening-on-niri).
+    """
+    opening, filled = {"opening": True, "open": False}, {"opening": False, "open": True}
+    shut, wrong = "neither opening nor open", "not by its wait for niri giving up"
+    wanted: list[tuple[Json, Json, str]] = [
+        (opening, {}, "opening"),
+        # Still opening is judged first: its record isn't filled yet, whatever an old one says.
+        (opening, {"filledBy": "key"}, "opening"),
+        (filled, {"filledBy": "unpresented"}, "late"),
+        ({"opening": True, "open": True}, {"filledBy": "unpresented"}, "late"),
+        ({"opening": False, "open": False}, {"filledBy": "unpresented"}, shut),
+        ({}, {}, shut),
+        *(
+            (filled, {"filledBy": filler}, f"filled by {filler!r}, {wrong}")
+            for filler in ("frame", "presented", "key", "share", "click", "", None)
+        ),
+        (filled, {}, f"filled by None, {wrong}"),
+    ]
+    judged = [(still, record, stood(still, record)) for still, record, _ in wanted]
+    assert judged == wanted, f"the tries were judged: {judged}"
+
+
+def asked_while_opening(shell: Shell) -> tuple[Json, Json, Json, int]:
     """Ask what words find of a launcher begun opening under a held niri.
 
     Gives what it told, what the launcher showed just after, by which the caller knows
-    whether the opening still stood once the ask was answered, and how many milliseconds
-    after its chord that was read, timed from before the chord, so never less than the
-    opening's age; and leaves the launcher shut.
+    whether the opening still stood once the ask was answered, the shell's record of that
+    opening once it's filled, which says what filled it, and how many milliseconds after its
+    chord the launcher was read, timed from before the chord; and leaves the launcher shut.
     """
     # Only a launcher that has kept home begins an opening; one still warming opens whole in
     # the turn it's asked, which would read here as the product's fault and be this case's.
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    before = numbered(timed(shell))
     with launcher_on_niri.niri_held():
         chord = time.monotonic()
         shell.as_account(shell.ipc("toggle"))
@@ -414,8 +453,25 @@ def asked_while_opening(shell: Shell) -> tuple[Json, Json, int]:
         still = shell.showing()
         took = round((time.monotonic() - chord) * 1000)
     shell.launcher_ready()
+    each: list[Json] = []
+
+    def filled(_: Json) -> bool:
+        each[:] = timed(shell)
+        return numbered(each) > before and "filled" in each[-1]
+
+    shell.launcher_until(filled)
     shell.close_launcher()
-    return told, still, took
+    return told, still, each[-1], took
+
+
+def timed(shell: Shell) -> list[Json]:
+    """Give the shell's records of its last openings, each saying what filled it once filled."""
+    return cast("list[Json]", json.loads(shell.as_account(shell.ipc("openings"))))
+
+
+def numbered(each: list[Json]) -> int:
+    """Give the number of the last opening recorded, as only the last few are kept."""
+    return cast("int", each[-1].get("nth", len(each))) if each else 0
 
 
 def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
@@ -449,9 +505,6 @@ def test_the_real_launcher_prints_what_its_words_find(shell: Shell) -> None:
     hyphened = cast("Json", json.loads(printed))
     assert hyphened["found"] == "-plover", f"the shell searched for another word: {printed}"
     assert names(hyphened) == [PLOVER], f"it printed: {printed}"
-    # Gone again before the next case, which counts the reviews it keeps.
-    kept(shell, CHANGES)
-    served(shell, "plover", lambda rows: PLOVER not in rows)
 
 
 def test_a_review_no_longer_kept_is_no_longer_found(shell: Shell) -> None:

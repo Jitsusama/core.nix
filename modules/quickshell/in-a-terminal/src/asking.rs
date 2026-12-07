@@ -569,7 +569,9 @@ pub mod stand_in {
                     "the stand-ins' folder couldn't be emptied: {why}"
                 );
             }
-            fs::create_dir_all(&folder).expect("a folder for the stand-ins");
+            // Made, never taken as found: one that appeared since the emptying
+            // isn't this run's (council 000015 over #8612).
+            fs::create_dir(&folder).expect("a folder for the stand-ins, new");
             let shell = shell();
             for (name, answer) in ANSWERS {
                 let script = folder.join(name);

@@ -1037,9 +1037,11 @@ ShellRoot {
             expect("the answer found is held until it's let go",
                 held.foundWords === "retune banner", JSON.stringify(held));
             // Its answer come, none is coming: how every find that found ends,
-            // well before anything tells the collection to rest.
+            // well before anything tells the collection to rest. Asked with
+            // the find's own words, so its awaits is judged as well as the
+            // search's asking (council 000015 over #8612).
             expect("a find is told none is coming once its answer came",
-                theQuests.findingStill("") === false, JSON.stringify(held));
+                theQuests.findingStill("retune banner") === false, JSON.stringify(held));
             root.pending = null;
             theQuests.search("banner");
             expect("words asked afresh are still asked",
