@@ -9,5 +9,6 @@
   never whether it's muted nor its level; and channels at one level are balanced, a stereo
   pair's otherwise named without front; a device's row served anew remakes only its own row;
   and the sound daemon down, its one row's Return starts it again; and For You's offer of
-  Choose by Ear says No Thanks as the ending d does
+  Choose by Ear says No Thanks as the ending d does, and as no ending inside its step, where
+  one Return declines
 ''

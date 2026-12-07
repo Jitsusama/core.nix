@@ -3303,6 +3303,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         holders: Vec::new(),
         holders_at: None,
         disks: Vec::new(),
+        wont_run: std::collections::BTreeMap::new(),
     };
     let told = serde_json::to_value(&status)
         .unwrap_or_else(|error| panic!("the status was refused: {error}"));
@@ -3383,6 +3384,7 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
         holders: Vec::new(),
         holders_at: None,
         disks: Vec::new(),
+        wont_run: std::collections::BTreeMap::new(),
     };
     let said = "The disk has room.";
     let written = status(
@@ -3454,6 +3456,7 @@ fn a_disks_counts_alone_are_no_news_and_its_health_or_a_disk_coming_is() {
         holders: Vec::new(),
         holders_at: None,
         disks,
+        wont_run: std::collections::BTreeMap::new(),
     };
     let written = status(vec![disk("nvme0n1", 1000, Some(2))], now - 5.0);
     let counted = status(vec![disk("nvme0n1", 9000, Some(2))], now);
