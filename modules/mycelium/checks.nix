@@ -3851,9 +3851,11 @@ onLinux {
   # none, since the node refuses the whole table over a desk saying them
   # empty. A machine naming no desk is given the table as it was, which
   # the check above holds. A desk naming no author, an author that is no
-  # person's login, a quest or a repository out of shape, or GitHub left
-  # unsaid, is refused as the machine is built, since the node would fall
-  # silent over it with nothing failing.
+  # person's login and no address as another host gives one, a quest or
+  # a repository out of shape, or the source that says its authors left
+  # unsaid (GitHub for a login, reviews for an address), is refused as
+  # the machine is built, since the node would fall silent over it with
+  # nothing failing.
   mycelium-node-reads-its-desks-from-the-store =
     holds "mycelium-node-reads-its-desks-from-the-store"
       "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked and with no empty list of repositories, or a desk the node would refuse is built."
@@ -3874,6 +3876,19 @@ onLinux {
               "kestrel-co/tool.kit"
             ];
           };
+          # A desk naming an author of another host beside GitHub's.
+          addressed = desk // {
+            by = [
+              "Heron.Dev+tern@Harbour.example"
+              "osprey-dev"
+            ];
+          };
+          elsewhere = desk // {
+            by = [ "heron@harbour.example" ];
+          };
+          longest = "${lib.concatStrings (lib.genList (_: "a") 64)}@${
+            lib.concatStrings (lib.genList (_: "b") 181)
+          }.example";
           desked =
             desks:
             both
@@ -3923,6 +3938,16 @@ onLinux {
                 stimuli = [ "slack" ];
               }
             )).assertions;
+          # Whether a machine saying `stimuli` and naming `desks` is
+          # refused by an assert of the desks' own.
+          unsaid =
+            stimuli: desks:
+            lib.any (one: !one.assertion && lib.hasPrefix "jitsusama.mycelium.desks " one.message)
+              (linux (desked desks // { inherit stimuli; })).assertions;
+          eachHost = [
+            "github"
+            "reviews"
+          ];
         in
         tableOf services.mycelium == holding
         && tableOf services.mycelium-other == holding
@@ -3938,6 +3963,24 @@ onLinux {
         && !built [ (desk // { "in" = [ "tern" ]; }) ]
         && !built [ (desk // { "in" = [ "jsama/.." ]; }) ]
         && lib.any (one: !one.assertion) ungithubbed
+        && built [ addressed ]
+        && built [ (desk // { by = [ "a@b" ]; }) ]
+        && built [ (desk // { by = [ longest ]; }) ]
+        && !built [ (desk // { by = [ "a${longest}" ]; }) ]
+        && !built [ (desk // { by = [ "heron@" ]; }) ]
+        && !built [ (desk // { by = [ "@harbour.example" ]; }) ]
+        && !built [ (desk // { by = [ "heron@harbour@example" ]; }) ]
+        && !built [ (desk // { by = [ "-heron@harbour.example" ]; }) ]
+        && !built [ (desk // { by = [ "heron.@harbour.example" ]; }) ]
+        && !built [ (desk // { by = [ "heron@harbour.example." ]; }) ]
+        && !built [ (desk // { by = [ "heron dev@harbour.example" ]; }) ]
+        && !built [ (desk // { by = [ "heron/dev@harbour.example" ]; }) ]
+        && !unsaid eachHost [ addressed ]
+        && !unsaid [ "github" ] [ desk ]
+        && !unsaid [ "reviews" ] [ elsewhere ]
+        && unsaid [ "github" ] [ addressed ]
+        && unsaid [ "reviews" ] [ addressed ]
+        && unsaid [ "github" ] [ elsewhere ]
       );
 
   # The person's table of which units of outside sources this machine's

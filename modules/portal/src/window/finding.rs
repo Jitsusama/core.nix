@@ -221,22 +221,25 @@ impl<Out: Write> Window<Out> {
     /// again, so the key pressed over and over visits each, whether or
     /// not the cell left still needs him. Pressed again with nothing
     /// of his done between, it goes on from a cell that couldn't be
-    /// opened, so that one hides none after it. Where no other cell
-    /// needs him it says so, or that the node isn't answering where
-    /// it can't know. The keys stay the window's, so
-    /// nothing typed reaches a cell before it's read.
+    /// opened, so that one hides none after it, and round to none it
+    /// has already asked for so: once each has been, it says that no
+    /// other can be opened and asks the node nothing. Where no other
+    /// cell needs him it says so, or that the node isn't answering
+    /// where it can't know. The keys stay the window's, so nothing
+    /// typed reaches a cell before it's read.
     pub(super) fn next(&mut self) {
-        let all = cells::sessions(&self.held);
-        let listed = finder::matching(&all, "");
+        let listed = finder::needing(&self.held);
         let needing: Vec<&Cell> = listed
             .iter()
-            .filter(|cell| cell.standing == Standing::NeedsYou)
             .filter(|cell| cell.address != self.cell.address)
+            .filter(|cell| !self.passed.contains(&cell.address))
             .collect();
-        // From the cell it couldn't open, as the node names it now,
-        // while he has done nothing else since; else the cell shown.
-        let passed = self.passed.as_deref();
-        let from = passed
+        // From the cell it last couldn't open, as the node names it
+        // now, while he has done nothing else since; else the cell
+        // shown.
+        let from = self
+            .passed
+            .last()
             .and_then(|address| cells::at(&self.held, address))
             .unwrap_or_else(|| self.cell.clone());
         let place = finder::place(&from);
@@ -249,15 +252,23 @@ impl<Out: Write> Window<Out> {
                 let silent = ["no word on who needs you", "the node isn't answering"];
                 self.modes.stand_on_the_counts(&silent);
             }
+            None if !self.passed.is_empty() => {
+                let shut = ["no other cell that needs you can be opened"];
+                self.modes.stand_on_the_counts(&shut);
+            }
             None => self.modes.stand_on_the_counts(&["no other cell needs you"]),
         }
     }
 
-    /// Notes a cell next asked for that couldn't be opened, so next
+    /// Notes a cell that couldn't be opened: the line names the key to
+    /// the next for it no more, and where next asked for it, next
     /// pressed again goes on from it.
     fn pass(&mut self, address: &str) {
+        if !self.shut.iter().any(|shut| shut == address) {
+            self.shut.push(address.to_owned());
+        }
         if self.by == By::Next {
-            self.passed = Some(address.to_owned());
+            self.passed.push(address.to_owned());
         }
     }
 
@@ -354,7 +365,8 @@ impl<Out: Write> Window<Out> {
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
                 self.went = None;
                 self.last = None;
-                self.passed = None;
+                self.passed.clear();
+                self.shut.retain(|shut| *shut != self.cell.address);
                 // The keys that take the keys from a cell, both read
                 // before this one had them, keep them from it.
                 let took = self.modes.took_ahead();

@@ -3,6 +3,7 @@
 //! is a case of its own, replayed from the session it misled.
 
 use super::told::HEARD_FOR;
+use super::words::{UNLED_ASKS, UNLED_HEARS, read_by};
 use super::*;
 
 mod gone;
@@ -150,10 +151,13 @@ fn a_session_naming_no_step_on_its_quest_is_woken_to_it() {
         tells[0].text
     );
     assert!(
-        tells[0]
-            .text
-            .contains("focus a plan whose next item says it"),
-        "it is told how to be woken to a step: {}",
+        tells[0].text.contains(
+            "naming no next step: its last turn ended at t98860. Take up its next piece now, \
+             and focus a plan whose next item says it, so it can be woken to it. If it waits \
+             on someone, ask them with a question"
+        ),
+        "one an orchestrator leads isn't told to take its work up, or how to be woken to a \
+         step: {}",
         tells[0].text
     );
     assert!(
@@ -334,8 +338,20 @@ fn one_no_orchestrator_leads_is_asked_itself_a_day_on_and_no_one_is_told() {
         later.is_empty(),
         "it was asked of its step twice, or someone was told of it: {later:?}"
     );
-    // Naming no step, it is woken to its quest, and again only a day
-    // after the turn that answered.
+    // Asked once for good, one whose work sat on was never asked again:
+    // it is left a week from the wake, to the second, then asked anew.
+    let mut week = |at| due(&[stepped(NOW - UNLED_AFTER)], &mut told, at, clock);
+    assert!(
+        week(NOW + UNLED_AGAIN - 1).is_empty(),
+        "it was asked of its step again inside a week"
+    );
+    let anew = week(NOW + UNLED_AGAIN);
+    assert!(
+        anew.len() == 1 && anew[0].wakes,
+        "a week on, still idle on its step, it wasn't asked again: {anew:?}"
+    );
+    // Naming no step, it is woken to its quest, and again only a week
+    // on, whatever its answer said: nothing reads an answer's words.
     let stepless = |at| Quiet {
         stepless: true,
         ..unled(at)
@@ -353,10 +369,38 @@ fn one_no_orchestrator_leads_is_asked_itself_a_day_on_and_no_one_is_told() {
         early.is_empty(),
         "its answer's spell was asked of, or told to someone, inside a day: {early:?}"
     );
-    let again = due(&[stepless(answered)], &mut told, before + 1, clock);
+    // A day after each answer it was asked the same again, a turn a day
+    // for one waiting on the person who drives it.
+    let daily = due(&[stepless(answered)], &mut told, before + 1, clock);
+    assert!(
+        daily.is_empty(),
+        "a day after its answer it was asked the same again: {daily:?}"
+    );
+    let inside = due(
+        &[stepless(answered)],
+        &mut told,
+        NOW + UNLED_AGAIN - 1,
+        clock,
+    );
+    assert!(inside.is_empty(), "asked again inside a week: {inside:?}");
+    let again = due(&[stepless(answered)], &mut told, NOW + UNLED_AGAIN, clock);
     assert!(
         again.len() == 1 && again[0].wakes,
-        "a day after its answer, still naming no step, it wasn't asked again: {again:?}"
+        "a week after it was asked, still naming no step, it wasn't asked again: {again:?}"
+    );
+    // A step named since is another matter: asked of none, it is asked
+    // of the step once a day idle on it.
+    let mut told = Told::default();
+    let _ = due(&[stepless(NOW - UNLED_AFTER)], &mut told, NOW, clock);
+    let stepped_since = due(
+        &[stepped(answered)],
+        &mut told,
+        answered + UNLED_AFTER,
+        clock,
+    );
+    assert!(
+        stepped_since.len() == 1 && stepped_since[0].text.contains("\"Merge #12\""),
+        "a step named since it was asked of none went unasked: {stepped_since:?}"
     );
 }
 
@@ -405,7 +449,8 @@ fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
          \"Merge #12\": its last turn ended at t13600. No orchestrator is named for this \
          session, so cadence asks it itself, a day idle: what does its work wait on? If on \
          nothing, take it up; if on the person who drives this session, say so and leave \
-         it to them. If it waits on someone, ask them with a question, or run `quest park` \
+         it to them: cadence asks again a week on. If it waits on someone else, ask them \
+         with a question, or run `quest park` \
          with a note saying on whom, which rests the quest for every session on it; if it \
          waits on work it runs in the background, say when it ends and leave the quest \
          moving; if it is another's, hand it to them by name. Cadence rests a session by \
@@ -429,7 +474,7 @@ fn one_no_orchestrator_leads_is_asked_what_it_waits_on_and_promised_no_line() {
         text.contains(&format!(
             "naming no next step: its last turn ended at t13600. {UNLED_ASKS} Where it has \
              a next piece, focus a plan whose next item says it, so it can be woken to it. \
-             If it waits on someone"
+             If it waits on someone else, ask them"
         )) && text.ends_with(UNLED_HEARS),
         "naming no step, it wasn't asked what its work waits on: {text}"
     );
@@ -1804,8 +1849,89 @@ fn an_orchestrator_idle_a_day_is_left_and_the_same_session_hearing_no_group_is_a
         quests.is_empty(),
         "one hearing its quest's orchestration was asked: {quests:?}"
     );
+    // The same presence may be a helper on CGFUHT's quest: where a
+    // session of that name still runs it is that one's, woken at twenty
+    // minutes and told of at two hours, and silent only where none does.
+    assert_eq!(p.helps().as_deref(), Some("CGFUHT"), "whose it may help");
+    let q = Quiet::from(&p, None, Some("b"), AT_REST, |_| true).expect("one");
+    let helper = q.clone().helping(p.helps());
+    assert!(
+        !helper.orchestrates && helper.orchestrated_by.as_deref() == Some("CGFUHT"),
+        "a helper on its lead's quest, the lead running, still read as an orchestrator"
+    );
+    let woken = due(&[helper], &mut Told::default(), NOW, clock);
+    assert!(
+        woken.len() == 1
+            && woken[0].wakes
+            && woken[0].to == "8C7D8C31"
+            && woken[0]
+                .text
+                .ends_with("CGFUHT hears of it at two hours idle."),
+        "a helper idle with a step wasn't woken as its lead's, its lead to hear: {woken:?}"
+    );
+    assert_eq!(
+        q.clone().helping(None),
+        q,
+        "with no session of its quest's name running, a successor stopped being one"
+    );
+    // It helps no one where it goes by the quest's name itself, hears a
+    // group of its own address, or is another orchestrator's already.
+    let mut keeps = p.clone();
+    keeps.addresses.push("cgfuht".into());
+    let mut own = p.clone();
+    own.groups.push("#orchestration/8C7D8C31".into());
+    let mut led = p.clone();
+    led.groups.push("#orchestration/ikq63g".into());
+    for (which, p) in [
+        ("keeps the name", keeps),
+        ("hears its own", own),
+        ("led", led),
+    ] {
+        assert_eq!(p.helps(), None, "one that {which} was read as a helper");
+    }
+    let named = Quiet {
+        orchestrated_by: Some("VP50PC".into()),
+        ..q.clone()
+    };
+    assert_eq!(
+        named.clone().helping(Some("CGFUHT".into())),
+        named,
+        "one naming its orchestrator was handed to its quest's cell"
+    );
+    // A quest naming nothing gives it an empty name of its own, which a
+    // group naming no one would match were the empty name not refused.
+    p.quest = Some(String::new());
     p.groups = vec!["#orchestration/".into()];
     assert_eq!(asked(&p).len(), 1, "a group naming no one made it one");
+    assert_eq!(p.helps(), None, "a quest naming nothing named a lead");
+}
+
+/// An orchestrator another leads is still that one's: `orchestrates` is
+/// read only for one that names no orchestrator.
+#[test]
+fn an_orchestrator_another_leads_is_woken_and_its_lead_told() {
+    let sub = |at| Quiet {
+        orchestrates: true,
+        next: Some("Merge #12".into()),
+        turned: Some(at),
+        since: Some(at),
+        ..quiet(0)
+    };
+    assert_eq!(
+        sub(0).orchestrated_by.as_deref(),
+        Some("VP50PC"),
+        "its lead"
+    );
+    let woken = due(&[sub(NOW - WAKE_AFTER)], &mut Told::default(), NOW, clock);
+    assert!(
+        woken.len() == 1
+            && woken[0].wakes
+            && woken[0]
+                .text
+                .ends_with("VP50PC hears of it at two hours idle."),
+        "an orchestrator another leads wasn't woken at twenty minutes, its lead to hear: \
+         {woken:?}"
+    );
 }
 
 #[test]

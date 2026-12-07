@@ -236,15 +236,19 @@ fn open(
         let _ = watch.send(Told::Node(heard));
     })?;
     let reach = Reach { node, socket };
-    let (cell, words, came) = if let Some(named) = &asked.cell {
+    let (cell, words, came, shut) = if let Some(named) = &asked.cell {
         let cell = cells::found(&held, named)?;
         let words = reach.words(&cell)?;
-        (cell, words, Came::Named)
+        (cell, words, Came::Named, Vec::new())
     } else {
         let all = cells::sessions(&held);
-        let (cell, words, chooses) = finder::opening(&all, |cell| reach.joins(cell))?;
-        let came = if chooses { Came::Listed } else { Came::Needing };
-        (cell, words, came)
+        let opening = finder::opening(&all, |cell| reach.joins(cell))?;
+        let came = if opening.chooses {
+            Came::Listed
+        } else {
+            Came::Needing
+        };
+        (opening.cell, opening.joins, came, opening.shut)
     };
     let opens = Opens {
         cell,
@@ -253,6 +257,7 @@ fn open(
         theme: Theme::read(ink::theme(&context.environment).as_ref(), &context.out),
         reach,
         came,
+        shut,
     };
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);

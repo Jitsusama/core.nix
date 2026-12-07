@@ -164,6 +164,25 @@ impl Joined {
         self.screen.lock().grid().display_offset()
     }
 
+    /// Whether the cell's screen holds anything to read: a square with
+    /// a letter in it, or one painted a colour of the cell's own. What
+    /// a join writes before its session draws, a mode set or a
+    /// question put to the terminal, leaves every square as it was.
+    pub fn shows(&self) -> bool {
+        let screen = self.screen.lock();
+        let grid = screen.grid();
+        let plain = Said::Named(NamedColor::Background);
+        (0..grid.screen_lines())
+            .filter_map(|row| i32::try_from(row).ok())
+            .any(|row| {
+                let squares = &grid[Line(row)];
+                (0..grid.columns()).any(|column| {
+                    let square = &squares[Column(column)];
+                    !square.c.is_whitespace() || square.bg != plain
+                })
+            })
+    }
+
     /// A colour the cell set for itself by its place in the palette.
     pub fn colour(&self, index: usize) -> Option<Rgb> {
         self.screen.lock().colors()[index]

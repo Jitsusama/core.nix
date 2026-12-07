@@ -11,5 +11,6 @@
   then, or as a close runs a batch waiting on its frame, and sees one made since, remaking only
   the quests a change names and none a list written again leaves the same, and breaking each
   title into the pieces A to Z reads once, again only when it changes; and a quest that moved is
-  its own row with its counts, asked again with nothing told the row it was, none made
+  its own row with its counts, asked again with nothing told the row it was, none made, and made anew once its side would
+  say another day
 ''

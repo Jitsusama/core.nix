@@ -114,10 +114,23 @@ pub fn sessions(held: &Held) -> Vec<Cell> {
         .collect()
 }
 
-/// How many cells need Joel, and how many are stuck, anywhere.
+/// The sessions' cells that need Joel, in no order, a cell made of
+/// none that doesn't: the line asks at every frame it draws.
+pub fn needing(held: &Held) -> Vec<Cell> {
+    held.records()
+        .filter(|(_, record)| text(record, "standing") == "needs-you")
+        .filter_map(|(_, record)| cell(record))
+        .collect()
+}
+
+/// How many sessions' cells need Joel, and how many are stuck,
+/// anywhere. A machine's or a receptor's record is no cell he can be
+/// taken to, whatever standing a node gives it, so it's counted in
+/// neither: the count is of what the finder lists and next opens.
 pub fn wanting(held: &Held) -> (usize, usize) {
     let standing = |wanted: &str| {
         held.records()
+            .filter(|(_, record)| text(record, "type") == "session")
             .filter(|(_, record)| text(record, "standing") == wanted)
             .count()
     };
@@ -413,7 +426,9 @@ mod tests {
             session("MIRROR", "π - The Mirror Builds - world", "needs-you"),
             session("ROOMS1", "π - Rooms Link to Rooms - mycelium", "stuck"),
             session("ROOMS2", "π - Keys for Rooms - mycelium", "needs-you"),
-            {"key": "cell:lighthouse", "kind": "cell", "type": "machine", "name": "lighthouse"},
+            // A machine a node gave a standing is still no cell.
+            {"key": "cell:lighthouse", "kind": "cell", "type": "machine", "name": "lighthouse",
+                "standing": "needs-you"},
         ]))
     }
 
@@ -460,6 +475,16 @@ mod tests {
     #[test]
     fn the_cells_that_need_joel_and_the_stuck_are_counted_apart() {
         assert_eq!(wanting(&some()), (2, 1));
+    }
+
+    #[test]
+    fn the_cells_that_need_joel_are_the_sessions_counted_and_no_machine() {
+        let mut needing: Vec<String> = needing(&some())
+            .into_iter()
+            .map(|cell| cell.address)
+            .collect();
+        needing.sort();
+        assert_eq!(needing, ["MIRROR", "ROOMS2"]);
     }
 
     #[test]

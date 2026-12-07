@@ -30,7 +30,10 @@
 # for the bar's For You mark. What the receptors caught and still keep it
 # serves as well (--caught), which For You shows (Caught.qml) wherever
 # the shell is: it reads the mycelium's receptors folder and never
-# writes there.
+# writes there. A receptor's item names a change and never a host, so
+# where the reviews receptor's changes open is said here
+# (jitsusama.to-do.reviewsAt, --reviews-at); with none said, none of
+# them is shown, since a row would have no page to open.
 #
 # It reads Linux's inotify, /proc and sysfs, so it runs only there.
 {
@@ -46,9 +49,23 @@ let
   # The launcher's words, where the shell's module is imported, so each
   # to-do reaches For You worded; without it they're served unworded.
   words = config.jitsusama.quickshell.launcher.words or null;
+  reviewsAt = config.jitsusama.to-do.reviewsAt;
 in
 {
   imports = [ ../quickshell/providers.nix ];
+
+  options.jitsusama.to-do.reviewsAt = lib.mkOption {
+    type = lib.types.nullOr (lib.types.strMatching "https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?");
+    default = null;
+    example = "https://changes.example";
+    description = ''
+      Where a change the reviews receptor keeps opens: `https://` and a
+      host's name, and nothing after it. The receptor's item says an
+      owner, a name and a number and never a host, so For You opens
+      such a change at this, then `/owner/name/pull/number`. None by
+      default, and with none For You shows no change of that receptor's.
+    '';
+  };
 
   config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     # What the receptors caught, as For You's rows (Caught.qml), beside the
@@ -101,6 +118,10 @@ in
             "${mission}/settled.json"
             "--caught"
             "${config.xdg.stateHome}/mycelium/receptors"
+          ]
+          ++ lib.optionals (reviewsAt != null) [
+            "--reviews-at"
+            reviewsAt
           ]
           ++ lib.optionals (words != null) [
             "--words"
