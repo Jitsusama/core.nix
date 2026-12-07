@@ -204,6 +204,18 @@ async fn a_view_is_taken_of_the_lender_alone_and_only_where_it_is_one() {
         json!({"Err": format!("{asked_of}: osprey answered no view of the quest")}),
         "a document's words are handed to nobody as a view"
     );
+
+    // Nor is a record beside why a document is kept, which no view
+    // comes to within its bounds (our council 000102).
+    let mut read = asking(&room, view_of(SKIFF));
+    let asked = handed(&mut osprey.0, &mut read).await;
+    let long = json!({"Ok": {"Hypha": {"record": record_of(SKIFF), "document": {"Kept": "Long"}}}});
+    said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": long})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        json!({"Err": format!("{asked_of}: osprey answered no view of the quest")}),
+        "nor is a record beside why a document is kept"
+    );
 }
 
 // The log names which hold read whose view, and nothing of it.
