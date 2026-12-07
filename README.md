@@ -149,3 +149,15 @@ the room it has, where before the line said nothing of them. Five
 screens from the head, the same five from main in `before`, and the
 ten lines stacked in `lines.png`; its own README has the key-by-key
 table.
+
+## in-kitty-1
+
+Core's branch `jitsusama/portal-in-kitty` at 20270a2e6d21 (pull
+request 8739): the five
+screens its new check `portal-takes-keys-in-kitty-on-niri` gives as
+its output each time it passes, where every folder above came from a
+splice run by hand. The portal opened with no name on the one cell
+that needs him, then Shift+Escape, a search, `V` and `y`; the check
+holds the window's title, the portal's line after each key as kitty
+says its screen reads, the desktop's clipboard and the window
+closing on `:q`. Its own README has the key-by-key table.
