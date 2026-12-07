@@ -26088,6 +26088,115 @@ mod tests {
         assert_eq!(kept, whole, "and each stands whole as osprey's word");
     }
 
+    // Our council on this change (000063): a word said back was read
+    // only where it equalled the kept copy, so a room's own word,
+    // which an older room beside it says back under the label it
+    // keeps it by, read as other words and was a line each, as did
+    // one bearing a null `omni` or a mark of where an end heard it.
+    // Those are counted; a copy aimed elsewhere, or labelled as
+    // another machine's, is other words still.
+    #[tokio::test]
+    async fn a_word_said_back_under_a_siblings_label_or_a_mark_is_counted_and_other_words_never() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let ids: Vec<String> = (1..=9).map(|n| recent(0, "HBZALA", n)).collect();
+        let last = recent(0, "SAK9FZ", 10);
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str, body: Value| Frame::Message {
+            id: id.to_owned(),
+            body,
+            path: Vec::new(),
+        };
+        // What a session on skiff itself said, and one on osprey as
+        // skiff keeps it.
+        let own = |id: &String| body(id, "HBZALA");
+        let ospreys = |id: &String| said_on_worker(own(id), "osprey");
+        for id in [&ids[0], &ids[1], &ids[6]] {
+            skiff.send_here(id, own(id));
+        }
+        for id in [&ids[2], &ids[3], &ids[5], &ids[8]] {
+            skiff.send_here(id, ospreys(id));
+        }
+        skiff.send_here(&ids[4], heard_from(ospreys(&ids[4]), "kestrel"));
+        // Round 000065 (F22, F24, F32, F36): a word skiff heard from
+        // kestrel, a machine that is no worker to it, bears no label
+        // either, and is no word said on skiff.
+        skiff.send_here(&ids[7], heard_from(own(&ids[7]), "kestrel"));
+        says(&mut far_writing, &opening("tern")).await;
+        // Tern says back: skiff's own word as a room beside keeps it,
+        // twice, once with a mark of its choosing; osprey's with a
+        // null `omni`, with such a mark, and to an end that keeps it
+        // marked. Then other words: osprey's aimed elsewhere, skiff's
+        // own labelled as another machine's, and kestrel's and
+        // osprey's each labelled as said on skiff.
+        let mut nulled = ospreys(&ids[2]);
+        nulled["omni"] = Value::Null;
+        let mut aimed = ospreys(&ids[5]);
+        aimed["to"] = json!(["@16V6F4"]);
+        let again = [
+            message(&ids[0], said_on_worker(own(&ids[0]), "skiff")),
+            message(
+                &ids[1],
+                heard_from(said_on_worker(own(&ids[1]), "skiff"), "gull"),
+            ),
+            message(&ids[2], nulled),
+            message(&ids[3], heard_from(ospreys(&ids[3]), "gull")),
+            message(&ids[4], ospreys(&ids[4])),
+            message(&ids[5], aimed),
+            message(&ids[6], ospreys(&ids[6])),
+            message(&ids[7], said_on_worker(own(&ids[7]), "skiff")),
+            message(&ids[8], said_on_worker(ospreys(&ids[8]), "skiff")),
+            present("sak9fz"),
+            message(&last, body(&last, "SAK9FZ")),
+        ];
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+        let refused = "which a worker can't write over, so it isn't taken";
+        let said = crate::lines::said();
+        let cant: Vec<&String> = said.iter().filter(|line| line.contains(refused)).collect();
+        let wanted = [
+            format!(
+                "tern said {} back as it was told it, kept here as no worker's word, {refused}",
+                ids[0]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as said on osprey, {refused}",
+                ids[5]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as no worker's word, {refused}",
+                ids[6]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as no worker's word, {refused}",
+                ids[7]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as said on osprey, {refused}",
+                ids[8]
+            ),
+        ];
+        assert!(
+            cant.len() == 5 && (cant.iter().zip(&wanted)).all(|(said, line)| said.ends_with(line)),
+            "the first said back is said whole, and each of other words: {cant:?}"
+        );
+        let ended = "tern's link ended with 4 more of what it said back as it was told, unsaid \
+                     past a line each 10 minutes";
+        assert!(
+            said.iter().any(|line| line.ends_with(ended)),
+            "and the four more said back are counted: {said:?}"
+        );
+    }
+
     /// Whether `store` holds, living or gone, a presence of `session`
     /// as `machine`'s.
     fn ever_of(store: &Memory, session: &str, machine: &str) -> bool {
