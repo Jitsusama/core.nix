@@ -10959,7 +10959,9 @@ impl Exchange {
         let taken = matches!(whole, Whole::As(Settled::Take) | Whole::Merged(..));
         if taken && self.untaken.mark.mended.insert(id.to_owned()) {
             said!(
-                "{}, a worker, sent a README of {} that is taken over this machine's, which                  said nothing certain of the mark that keeps its documents home, cut short                  or empty as it was: the one taken {}",
+                "{}, a worker, sent a README of {} that is taken over this machine's, which \
+                 said nothing certain of the mark that keeps its documents home, cut short \
+                 or empty as it was: the one taken {}",
                 self.other,
                 crate::declared::controls_escaped(id),
                 if says { "says it" } else { "says none" },
