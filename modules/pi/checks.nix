@@ -463,7 +463,9 @@ import ./host-checks.nix args
   # pi-ask starts pi for the Ask row with nothing loaded but the machine's
   # extensions, on the machine's plan and model: pi's own by default, with
   # its quick model, or pi-claude's; started as a user service starts it, it
-  # puts the machine's folders first on pi's PATH; and an account gets it.
+  # puts the machine's folders first on pi's PATH, and starts the pi the
+  # machine names or the one it was started beside, never one in those
+  # folders; and an account gets it.
   pi-ask-answers-on-the-machines-plan =
     let
       home = account workstation;
@@ -483,20 +485,27 @@ import ./host-checks.nix args
               ;
           }
         );
+      # A pi in a folder the machine puts ahead for what its extensions
+      # run, and one the machine names by its path, each saying it started.
+      inFolder = pkgs.writeShellScriptBin "pi" ''
+        echo "started the folder's pi" >> "$SAID"
+      '';
+      named = pkgs.writeShellScriptBin "pi" ''
+        { echo "started the named pi"; printf 'arg %s\n' "$@"; } > "$SAID"
+      '';
       # The workstation's defaults, with a machine's extensions.
-      onPi = asking (
-        home.jitsusama.pi.ask
-        // {
-          extensions = [
-            "/extensions/a-proxy"
-            "/extensions/another"
-          ];
-          path = [
-            "/folders/the-token-maker"
-            "/folders/another"
-          ];
-        }
-      );
+      machines = home.jitsusama.pi.ask // {
+        extensions = [
+          "/extensions/a-proxy"
+          "/extensions/another"
+        ];
+        path = [
+          "${inFolder}/bin"
+          "/folders/another"
+        ];
+      };
+      onPi = asking machines;
+      onNamed = asking (machines // { pi = lib.getExe named; });
       onClaude = asking {
         plan = "claude";
         model = "claude-code/claude-haiku-4-5-20251001";
@@ -513,7 +522,7 @@ import ./host-checks.nix args
     ) "pi-ask's plan isn't pi's own by default.";
     pkgs.runCommandLocal "pi-ask-answers-on-the-machines-plan" { } ''
       ${lib.getExe pkgs.bash} ${./tests/pi-ask-answers-on-the-machines-plan.sh} \
-        ${onPi} ${onClaude} ${lib.getExe piClaude}
+        ${onPi} ${onClaude} ${lib.getExe piClaude} ${inFolder}/bin ${onNamed}
       touch $out
     '';
 

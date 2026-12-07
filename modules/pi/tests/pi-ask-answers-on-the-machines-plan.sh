@@ -8,17 +8,23 @@
 # are managed centrally, where pi refuses --no-extensions, pi-ask leaves the
 # flag out and loads the machine's extensions all the same. Started with no
 # more than a user service has, as the launcher starts it, pi-ask puts the
-# machine's folders ahead on pi's PATH, in the order named. Stopped as the
+# machine's folders ahead on pi's PATH, in the order named, and the pi it
+# starts is the one it was started beside, or the one the machine names by
+# its path, never one in those folders and never by its bare name; with
+# neither it says so and starts nothing. Stopped as the
 # shell's service stops, every process at once, pi is gone at once, however
 # long it would take to wind down, and it reads what the launcher asks.
 # Started with --no-launcher, as Explain It starts it, it has no tools at
 # all, the launcher's either, on either plan, and its prompt names none.
 # usage: pi-ask-answers-on-the-machines-plan.sh <pi-ask on pi's plan>
 #          <pi-ask on the Claude plan> <the stand-in pi-claude>
+#          <the machine's first folder, holding a pi> <pi-ask with a pi named>
 set -euo pipefail
 
 on_pi=$1
 on_claude=$2
+folder=$4
+on_named=$5
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
@@ -129,10 +135,37 @@ untooled
 extensions=$(loaded)
 [ "$extensions" = 1 ] || fail "with no launcher, it loaded more than the digest"
 
+# The folders go ahead for what pi's extensions run. The first holds a pi
+# of its own, and the one pi-ask was started beside is still the one that
+# starts, the folder's never.
 : > "$said"
 env -i PATH="$work/bin" SAID="$said" "$on_pi"
 has "started pi"
-has "path /folders/the-token-maker:/folders/another:$work/bin"
+has "path $folder:/folders/another:$work/bin"
+lacks "started the folder's pi"
+
+# A pi the machine names by its path starts, whatever the PATH holds.
+: > "$said"
+"$on_named"
+has "started the named pi"
+lacks "started pi"
+lacks "started the folder's pi"
+follows --mode rpc
+
+# With no pi named and none beside it, it says so and starts nothing.
+: > "$said"
+mkdir "$work/none"
+if env -i PATH="$work/none" SAID="$said" "$on_pi" 2> "$work/refused"; then
+  fail "it started with no pi to start"
+fi
+grep -q 'no pi is named' "$work/refused" || fail "it didn't say it had no pi"
+lacks "started the folder's pi"
+
+# Nothing in it starts pi by its bare name, which the PATH it makes answers.
+if grep -vE '^[[:space:]]*#' "$on_pi" |
+  grep -nE '^[[:space:]]*((if|asks|exec|!)[[:space:]]+)*pi[[:space:]]'; then
+  fail "pi-ask starts pi by its bare name"
+fi
 
 # Stopped as systemd stops the shell's service, each of its processes told
 # at once, pi is gone within a second rather than waited on.

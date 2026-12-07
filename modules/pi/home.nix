@@ -319,7 +319,19 @@ in
         Folders put ahead of the PATH the Ask row's pi starts with, in this
         order, for what its extensions run, such as the program a work
         machine's proxy gets its token from. The launcher starts it from a
-        user service, whose PATH isn't a login shell's.
+        user service, whose PATH isn't a login shell's. A pi in one of them
+        is never the one started.
+      '';
+    };
+    pi = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/run/current-system/sw/bin/pi";
+      description = ''
+        The pi the Ask row starts, by its path: the one the machine's
+        sessions run, where its PATH leads with another. Null is the one
+        on the PATH the launcher starts pi-ask with, before the folders
+        `path` names go ahead of it.
       '';
     };
   };
