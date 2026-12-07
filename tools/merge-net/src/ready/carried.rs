@@ -13,13 +13,21 @@
 //! Where they differ the test is named, and runs again at a head that
 //! holds main, as before.
 //!
-//! The derivations are asked of nix in one evaluation a commit, bounded
-//! as the builds at the merge are (`merged.rs`). Whatever nix doesn't
-//! say plainly carries nothing.
+//! The derivations are asked of nix in one evaluation a commit, each
+//! stopped at five minutes as the builds at the merge are at fifteen
+//! (`merged.rs`). Whatever nix doesn't say plainly carries nothing, and
+//! a nix that was stopped, killed or never ran says to ask again, since
+//! it says nothing of the tests.
+//!
+//! Only the tests `needs` named are asked of: those the change moved
+//! from its own base. One that main has since made read the change is
+//! not among them, and the net is the first to run it, after the merge,
+//! as it is for a head whose `needs` named none.
 
 use std::path::Path;
+use std::process::Output;
 
-use super::merged::{Nix, bounded, lands_as};
+use super::merged::{Nix, STOPPED, UNRUN, lands_as, stopped_within};
 use crate::SYSTEM;
 use crate::gated::Named;
 use crate::state::short;
@@ -29,8 +37,15 @@ use crate::state::short;
 /// or nix didn't say.
 pub fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<(), String> {
     let top = crate::git(&["rev-parse", "--show-toplevel"])?;
-    at_the_merge_by(&bounded, (Path::new("."), &top), (commit, main), named)
+    let nix = || stopped_within(WITHIN);
+    at_the_merge_by(&nix, (Path::new("."), &top), (commit, main), named)
 }
+
+/// How long nix may take to say a commit's derivations, in seconds. On
+/// 7 December it took 8 for two VM tests, and the net's own evaluations
+/// take about 16, so one past five minutes waits on something that
+/// isn't coming.
+const WITHIN: &str = "300";
 
 /// As [`at_the_merge`], of the repository `at.0`, whose checkout `nix`
 /// reads at `at.1`, for the commit `of.0` and the main `of.1`.
@@ -100,9 +115,7 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, S
         .output()
         .map_err(|error| unsaid(&format!("it didn't run: {error}")))?;
     if !ran.status.success() {
-        let words = String::from_utf8_lossy(&ran.stderr);
-        let last = words.lines().rev().find(|line| !line.trim().is_empty());
-        return Err(unsaid(last.unwrap_or("it failed with no word").trim()));
+        return Err(unsaid(&ended(&ran)));
     }
     let said: Vec<String> = serde_json::from_slice(&ran.stdout)
         .map_err(|error| unsaid(&format!("its answer doesn't read: {error}")))?;
@@ -114,6 +127,33 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, S
         return Err(unsaid("its answer isn't a derivation for each"));
     }
     Ok(said)
+}
+
+/// How a nix that `ran` and failed ended, for whoever asked. One
+/// stopped at its limit, ended by a signal or never run says nothing of
+/// the tests, so each says to ask again rather than take main in. One
+/// that ended by itself gives its last line, each mark a terminal obeys
+/// a space, since the tree's own text can write what nix says.
+fn ended(ran: &Output) -> String {
+    let again = "which says nothing of them: ask merge-net ready again";
+    match ran.status.code() {
+        Some(code) if STOPPED.contains(&code) => {
+            format!("it was stopped, not done within {WITHIN} seconds, {again}")
+        }
+        Some(code) if UNRUN.contains(&code) => {
+            format!("it didn't run here, {again} once nix runs")
+        }
+        None => format!("it was ended by a signal, {again}"),
+        Some(_) => {
+            let words = String::from_utf8_lossy(&ran.stderr);
+            let last = words.lines().rev().find(|line| !line.trim().is_empty());
+            let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
+            last.map_or_else(
+                || "it failed with no word".to_owned(),
+                |line| line.trim().chars().map(plain).collect(),
+            )
+        }
+    }
 }
 
 /// Refuses where one of `tests` is another derivation at the merge than
@@ -248,6 +288,31 @@ mod tests {
                 "error: no vm-b",
             ),
             ("fails-silent", "exit 1", two, "it failed with no word"),
+            (
+                "marks",
+                "printf 'error: \\033[31mred\\n' >&2; exit 1",
+                two,
+                "error:  [31mred",
+            ),
+            (
+                "stopped",
+                "exit 124",
+                two,
+                "stopped, not done within 300 seconds, which says nothing of them: ask",
+            ),
+            ("killed-late", "exit 137", two, "stopped, not done within"),
+            (
+                "unrun",
+                "exit 127",
+                two,
+                "didn't run here, which says nothing",
+            ),
+            (
+                "killed",
+                "kill -9 $$",
+                two,
+                "ended by a signal, which says nothing",
+            ),
             (
                 "one-short",
                 r#"echo '["/nix/store/a-vm-a.drv"]'"#,

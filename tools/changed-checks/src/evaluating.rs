@@ -9,7 +9,7 @@ use std::time::Instant;
 use crate::beside::Slots;
 use crate::checks::{self, Derivations};
 use crate::runs::{Evaluation, Run};
-use crate::{HERE, pressure, run};
+use crate::{HERE, gating, run};
 
 /// Each evaluation goes past nix's evaluation cache. Evaluated through
 /// `--apply`, a result can't be kept there, so the cache saved nothing (one
@@ -142,7 +142,7 @@ fn evaluated_sharing(
         &chunks,
         &checks::begin_order(&chunks),
         at_once,
-        || !pressure::memory_stalled(),
+        gating::may_evaluate,
         |chunk| {
             // Said before the place is left, so none that waits takes it:
             // no chunk of this side's, and where this is the base's no
@@ -157,7 +157,7 @@ fn evaluated_sharing(
             // Beside another side, a chunk waits for a place the two share,
             // and has none once the base wasn't had. A stall is asked of
             // there too, as this side's first worker asks nothing of it.
-            let calm = || !pressure::memory_stalled();
+            let calm = gating::may_evaluate;
             let gone = || failed.get().cloned();
             let _place = side
                 .as_ref()
