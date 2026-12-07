@@ -4685,12 +4685,15 @@ impl Exchange {
     /// its naming was: a worker names every quest it shares whenever
     /// what it shares of any one changes, and a room given some 180 to
     /// read had this say 1,200 lines a minute on 7 December. A quest
-    /// this machine gave the worker is always said, its own marks being
-    /// what bounds those. Of the rest, whose ids are the worker's to
-    /// make, it says [`MOST_NAMED`] at most and then that no more are
-    /// said, again each time a place freed is filled; an id shaped as
-    /// no quest's is kept nowhere and said once a link for each way,
-    /// cut short; and a quest is said again once it was taken between.
+    /// this machine gave the worker, or knows without having given it
+    /// ([`Places::knows`]), is always said: this machine's own marks,
+    /// ledgers and records bound those, and a push at a quest of this
+    /// machine's that the worker was never given is the one most worth
+    /// reading. Of the rest, whose ids are the worker's to make, it
+    /// says [`MOST_NAMED`] at most and then that no more are said,
+    /// again each time a place freed is filled; an id shaped as no
+    /// quest's is kept nowhere and said once a link for each way, cut
+    /// short; and a quest is said again once it was taken between.
     fn takes(&mut self, id: &str, spoke: Spoke) -> bool {
         // A worker beside this one says so only of a carry's handover,
         // which is taken on the mark alone.
@@ -4708,9 +4711,12 @@ impl Exchange {
             return false;
         }
         let served = self.serves(id);
-        // Judged before the reason is looked up, so an id past the most
-        // costs this machine no more than the one mark read above.
-        if !self.untaken.has_room(id, served) {
+        // Whose the quest is comes first, since one of this machine's
+        // is said whatever the worker spent the most on. So an id past
+        // the most costs this machine the looks that tell whose it is,
+        // a handful of marks, and no line.
+        let ours = served || !self.began_there(id);
+        if !self.untaken.keeps(id, ours) {
             if !std::mem::replace(&mut self.untaken.full, true) {
                 said!("{}", untaken_full(&self.other));
             }
@@ -4718,13 +4724,13 @@ impl Exchange {
         }
         let given = if served {
             "a quest it was given to read"
-        } else if self.began_there(id) {
-            "a quest it began that isn't taken up here"
-        } else {
+        } else if ours {
             "a quest of this machine's it wasn't given"
+        } else {
+            "a quest it began that isn't taken up here"
         };
-        let kept = if served {
-            &mut self.untaken.given
+        let kept = if ours {
+            &mut self.untaken.ours
         } else {
             &mut self.untaken.said
         };
@@ -10971,18 +10977,20 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
 /// worker, spoke of that aren't taken from it ([`Exchange::takes`]).
 #[derive(Default)]
 struct Untaken {
-    /// Each quest it said that this machine didn't give the worker,
-    /// with each way the worker spoke of it and why it isn't taken:
-    /// [`MOST_NAMED`] at most, since such an id is the worker's to make.
+    /// Each quest it said that the worker began and this machine
+    /// doesn't know, with each way the worker spoke of it and why it
+    /// isn't taken: [`MOST_NAMED`] at most, since such an id is the
+    /// worker's to make.
     said: BTreeMap<String, BTreeSet<(Spoke, &'static str)>>,
-    /// Each quest it said that this machine gave the worker to read,
-    /// likewise. These stand past the most: each has a mark of this
-    /// machine's own under what it gave the worker, so their number is
-    /// this machine's and never the worker's word, and no id of the
-    /// worker's making keeps a push at one of them from being said.
-    given: BTreeMap<String, BTreeSet<(Spoke, &'static str)>>,
+    /// Each quest it said that is this machine's, likewise: one it
+    /// gave the worker to read, or one it knows and never gave it.
+    /// These stand past the most: each has a mark, a ledger or a
+    /// record of this machine's own, so their number is this machine's
+    /// and never the worker's word, and no id of the worker's making
+    /// keeps a push at one of them from being said.
+    ours: BTreeMap<String, BTreeSet<(Spoke, &'static str)>>,
     /// Whether it said that more than [`MOST_NAMED`] quests the worker
-    /// wasn't given aren't taken on this link, so that no more are
+    /// began aren't taken on this link, so that no more of those are
     /// said. It is put back once a place is freed, so the most reached
     /// again is said again.
     full: bool,
@@ -10994,25 +11002,27 @@ struct Untaken {
 impl Untaken {
     /// Forgets quest `id`, which is taken: said again if it stops being.
     fn forget(&mut self, id: &str) {
-        self.given.remove(id);
+        self.ours.remove(id);
         if self.said.remove(id).is_some() {
             self.full = false;
         }
     }
 
-    /// Whether quest `id`, which the worker was given to read where
-    /// `served`, may be kept and said: always one it was given, and
-    /// any other while fewer than [`MOST_NAMED`] are kept or it is one
-    /// of them. One whose gift changed since it was kept is moved, so
-    /// each quest is kept once.
-    fn has_room(&mut self, id: &str, served: bool) -> bool {
-        if served {
+    /// Puts quest `id` where it is kept, among this machine's where
+    /// `ours` and else among those the worker began, and says whether
+    /// it may be said: always one of this machine's, and any other
+    /// while fewer than [`MOST_NAMED`] are kept or it is one of them.
+    /// One that changed sides since it was kept leaves the side it was
+    /// on, so each quest is kept once, a place it held among the most
+    /// is freed, and it is said afresh if it comes back.
+    fn keeps(&mut self, id: &str, ours: bool) -> bool {
+        if ours {
             if self.said.remove(id).is_some() {
                 self.full = false;
             }
             return true;
         }
-        self.given.remove(id);
+        self.ours.remove(id);
         self.said.contains_key(id) || self.said.len() < MOST_NAMED
     }
 }
@@ -11066,13 +11076,16 @@ fn unshaped_id(other: &str, spoke: Spoke, id: &str) -> String {
     )
 }
 
-/// The line saying `other`, a worker, spoke of more quests it wasn't
-/// given, none of them taken, than the log says on one link.
+/// The line saying `other`, a worker, spoke of more quests it began
+/// that aren't taken up here than the log says on one link. One of
+/// those kept is still said each new way it is spoken of, and a place
+/// frees as one of them is taken, given to the worker or comes to be
+/// known here.
 fn untaken_full(other: &str) -> String {
     format!(
-        "{other}, a worker, spoke of more than {MOST_NAMED} quests this machine didn't \
-         give it, none of them taken, so no more are said of a quest it wasn't given \
-         until one of those is taken or it links again"
+        "{other}, a worker, spoke of more than {MOST_NAMED} quests it began that aren't \
+         taken up here, so no more are said of one not said yet until a place frees, as \
+         one of those is taken or comes to be this machine's, or it links again"
     )
 }
 
