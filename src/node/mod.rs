@@ -852,13 +852,41 @@ fn opens(stood: Stood, account: u32, group: u32, of: bool) -> bool {
 /// and it is open to no account the folder above isn't), where
 /// [`opens`] says so. The mode is set on the folder opened, so on
 /// nothing a link laid in its place names.
-fn opened_to(folder: &impl std::os::fd::AsFd, group: u32) -> rustix::io::Result<()> {
-    let stood = Stood::of(folder)?;
+fn opened_to(folder: &impl std::os::fd::AsFd, group: u32) -> Result<(), String> {
+    kept_shared(folder, group, |mode| rustix::fs::fchmod(folder, mode))
+}
+
+/// The same, the folder's mode `set` as the kernel sets it, then read
+/// back: one not kept whole as it was set is put back as it stood
+/// and refused, saying both. The kernel drops the bit that hands a
+/// group down from a mode set by an account it doesn't count of that
+/// group, with no word of it, which leaves a folder half opened: its
+/// group let in, and what is made in it next shut to them.
+fn kept_shared(
+    folder: &impl std::os::fd::AsFd,
+    group: u32,
+    set: impl Fn(rustix::fs::Mode) -> rustix::io::Result<()>,
+) -> Result<(), String> {
+    let said = |error: rustix::io::Errno| error.to_string();
+    let stood = Stood::of(folder).map_err(said)?;
     let account = rustix::process::geteuid().as_raw();
     if !opens(stood, account, group, of_group(group)) {
         return Ok(());
     }
-    rustix::fs::fchmod(folder, SHARED)
+    set(SHARED).map_err(said)?;
+    let kept = Stood::of(folder).map_err(said)?.kept;
+    if kept == SHARED {
+        return Ok(());
+    }
+    let back = match set(stood.kept) {
+        Ok(()) => "put back as it stood".to_owned(),
+        Err(error) => format!("left so, since it couldn't be put back: {error}"),
+    };
+    Err(format!(
+        "set {:04o}, it was kept {:04o}, and is {back}",
+        SHARED.bits(),
+        kept.bits()
+    ))
 }
 
 /// Whether `folder` holds nothing, read through the folder opened;
