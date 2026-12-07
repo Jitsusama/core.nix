@@ -530,6 +530,21 @@ both=$(lands "${cracked}" "${atop}")
 apart=$(taken_back "${both}" "${cracked}")
 tests_kept "${apart}"
 alone=$(lands "${both}" "${apart}")
+# Taking that taking back away is no way back, though: main went
+# back from the folder the break and the other change made, to one
+# it never held, and the break comes again only with its tests.
+recrack=$(taken_back "${alone}" "${alone}")
+recrack_tip=$(laid "${alone}" "${recrack}")
+pass "${recrack_tip}"
+if ! git diff --quiet "${both}" "${recrack_tip}" -- src/share; then
+  echo "FAIL the tip of the case below holds src/share as the break and the other did" >&2
+  failed=1
+fi
+expect refuses "${recrack_tip}" "${owed}, ${recrack:0:12}" \
+  "a taking back of a break's taking back, another change left standing, owes the tests"
+expect refuses "${recrack_tip}" \
+  "${recrack:0:12} says it takes back ${alone:0:12}, ${other} ${both:0:12}" \
+  "and is told that main has gone back from what it leaves"
 fresh=$(head_on "${alone}" src/share/exchange.rs)
 freshened=$(lands "${alone}" "${fresh}")
 stale=$(taken_back "${freshened}" "${freshened}")
