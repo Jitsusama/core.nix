@@ -47,6 +47,9 @@ TUNNEL_TABLE = 51820
 # CAKE's diffserv4 tins, in the order its counts list them.
 TINS = ["bulk", "best effort", "video", "voice"]
 VOICE = TINS.index("voice")
+# The class on an IFB agents' downloads are held to their cap in, beside Joel's CAKE, as
+# src/qdisc.rs's AGENTS_DOWN_CLASS has it.
+AGENTS_DOWN_CLASS = "1:30"
 # The machines' own programs, for units systemd-run makes: a system unit's
 # PATH has no coreutils, where an account's does.
 BIN = "/run/current-system/sw/bin"
@@ -133,14 +136,20 @@ class Connection:
     def counts(self, dev: str, what: str = "sent_bytes") -> list[int]:
         """Give what CAKE on a device sent from each tin.
 
-        On a link that's Joel's CAKE, handle 2:, with agents' own CAKE's one tin as its bulk.
+        On a link that's Joel's CAKE, handle 2:, with agents' own CAKE's one tin as its bulk;
+        on an IFB, what agents' class held to its cap sent, through its fq_codel, is bulk too.
         """
-        cakes = [q for q in self.qdiscs(dev) if q["kind"] == "cake"]
+        queues = self.qdiscs(dev)
+        cakes = [q for q in queues if q["kind"] == "cake"]
         main = next((q for q in cakes if q["handle"] == "2:"), cakes[0])
         counts = [int(tin[what]) for tin in main["tins"]]
         for other in cakes:
             if other is not main:
                 counts[0] += int(other["tins"][0][what])
+        held = what.removeprefix("sent_")
+        for agents in queues:
+            if agents["kind"] == "fq_codel" and agents.get("parent") == AGENTS_DOWN_CLASS:
+                counts[0] += int(agents[held])
         return counts
 
     def tunnel_lane(self, dev: str) -> int:

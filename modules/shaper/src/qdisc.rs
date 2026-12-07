@@ -12,11 +12,17 @@
 //! What arrives is turned round through an IFB, a device of the shaper's
 //! own, so a second HTB and CAKE can queue it as if it were leaving. Before
 //! it goes, ctinfo copies the connection's class from its conntrack mark to
-//! the packet's mark, where the IFB's CAKE reads the tin and its filter
-//! finds local traffic. A packet's own mark is set only on the way in,
-//! where nothing has marked it: on the way out, WARP and Tailscale route by
-//! theirs. While nothing limits the download, what arrives goes straight
-//! in instead, as `unturn` says why.
+//! the packet's mark, where the IFB's CAKE reads the tin and its filters
+//! find local traffic and agents'. A packet's own mark is set only on the
+//! way in, where nothing has marked it: on the way out, WARP and Tailscale
+//! route by theirs.
+//!
+//! On the IFB, under the line's class, 1:2, Joel's class (`JOEL_DOWN`)
+//! holds the CAKE, and agents' (`AGENTS_DOWN_CLASS`) is held to
+//! `AGENTS_DOWN`, lent only what his leaves. While nothing limits the
+//! download, what isn't agents' passes the CAKE by (`PASSING`), as `unturn`
+//! says why. With the cap switched off, what arrives goes straight in
+//! instead while nothing limits it, as it did before the cap (`Way`).
 
 use serde_json::Value;
 
@@ -24,15 +30,64 @@ use crate::rate::{float, whole};
 
 /// The conntrack mark's bits the shaper owns: the class, 1 to 4 in CAKE's
 /// tin order (bulk, best effort, video, voice), and a bit for local
-/// traffic. They sit clear of WARP's 0x100cf and Tailscale's 0xff0000,
-/// and of `0x1000_0000`, which shaper.nft sets on a node's tunnel and only
-/// the upload's own rule reads, so ctinfo never copies it.
+/// traffic. They sit clear of WARP's 0x100cf and Tailscale's 0xff0000.
 pub const CLASS_MASK: u32 = 0x0700_0000;
 pub const LOCAL_BIT: u32 = 0x0800_0000;
 pub const OWN_MASK: u32 = CLASS_MASK | LOCAL_BIT;
 
+/// The bit shaper.nft sets beside bulk on a node's tunnel. The upload's
+/// own rule sends it to the nodes' class; on the download it keeps a
+/// node's tunnel out of agents' class, so it's copied with the rest.
+pub const NODE_BIT: u32 = 0x1000_0000;
+
+/// What a turn copies from a connection's mark to each packet's.
+const TURNED_MASK: u32 = OWN_MASK | NODE_BIT;
+
 /// A rate no link reaches, so HTB never holds either class back.
 const UNLIMITED: &str = "100gbit";
+
+/// What agents may bring in, in kbit/s, together on every connection and
+/// inside every VPN: 100 MB a minute. Joel's own words are "we need to
+/// protect my home uplink" (20:47 EST, 2 December 2026). The figure is the
+/// bar his steward set from them, and holding it on what agents receive,
+/// not only on what they send, is the steward's ruling. Agents' is what
+/// the shaper sends as bulk (shaper.nft): jobs, background work, Nix's
+/// builds and downloads, sessions' turns nobody typed, and machines. A
+/// node's tunnel keeps its own class, since held low on 29 November it
+/// timed out every cloud run, and nothing of Joel's is held by it.
+pub const AGENTS_DOWN: u64 = 13_333;
+
+/// The policer every IFB's agents' class shares, by its index, so what
+/// agents bring in on every link and inside every VPN is held to
+/// `AGENTS_DOWN` together; each class's own ceiling queues it smoothly
+/// when only one is busy, and the policer drops what two busy at once
+/// bring in past it. Its burst is a third of a second at the cap, and a
+/// packet merged by GRO, up to 256 KB, still fits.
+const AGENTS_POLICER: u32 = 1300;
+const AGENTS_BURST: &str = "512k";
+const AGENTS_MTU: &str = "256k";
+
+/// The IFB's classes under its root: the line, Joel's beneath it with the
+/// CAKE, agents' beside his, and the class what nothing limits passes
+/// through, beside the line, so the line's rate never holds it.
+const LINE: &str = "1:2";
+const JOEL_DOWN: &str = "1:20";
+pub const AGENTS_DOWN_CLASS: &str = "1:30";
+const PASSING: &str = "1:40";
+
+/// The IFB's filters, in the order they're asked: local traffic, then
+/// agents', then what passes, so neither of the first two passes.
+const CAP_PRIO: u32 = 2;
+const PASS_PRIO: u32 = 3;
+
+/// What agents' class is assured under a limit, as a share of what it may
+/// take: a sixteenth, what CAKE's bulk tin kept of a limited download
+/// before the cap, so a limit holds agents no lower than it did.
+const AGENTS_ASSURED_SHARE: u64 = 16;
+
+/// The least any download class is given, in kbit/s, so HTB never holds
+/// one at nothing.
+const LEAST_DOWN: u64 = 64;
 
 /// The IFB that queues what one uplink receives, named by the uplink's
 /// index in hex, since a name is at most 15 bytes and a link's can be
@@ -81,17 +136,54 @@ pub fn install(
     all.extend(crate::lanes::tree(link, up, lanes));
     all.push(cmd(&format!("ip link add {ifb} type ifb")));
     all.push(cmd(&format!("ip link set {ifb} up")));
-    all.extend(htb(ifb, 2));
-    all.push(cmd(&format!(
-        "tc class replace dev {ifb} parent 1: classid 1:2 htb rate {UNLIMITED} quantum 60000"
-    )));
+    // HTB reads its default in hex, as it does every class's minor.
+    all.extend(htb(ifb, 20));
     all.push(cmd(&format!(
         "tc filter replace dev {ifb} parent 1: protocol all prio 1 \
          handle {LOCAL_BIT:#x}/{LOCAL_BIT:#x} fw classid 1:1"
     )));
+    all.extend(down_tree(ifb, &ingress_cake(down), down));
+    all
+}
+
+/// The line's class on an IFB at `kbit`, and Joel's and agents' under it,
+/// as tc commands that `verb` each: replace or change. Joel's comes first
+/// in borrowing and is assured all but agents' part, a sixteenth of what
+/// they may take, which is `AGENTS_DOWN` or the line, whichever is less.
+fn down_classes(verb: &str, ifb: &str, kbit: u64) -> Vec<Vec<String>> {
+    let line = kbit.max(LEAST_DOWN);
+    let most = AGENTS_DOWN.min(line);
+    let assured = (most / AGENTS_ASSURED_SHARE).max(LEAST_DOWN);
+    let joel = line.saturating_sub(assured).max(LEAST_DOWN);
+    let class = |parent: &str, id: &str, (rate, ceil): (u64, u64), prio: u8| {
+        cmd(&format!(
+            "tc class {verb} dev {ifb} parent {parent} classid {id} htb \
+             rate {rate}kbit ceil {ceil}kbit prio {prio} quantum 60000"
+        ))
+    };
+    vec![
+        class("1:", LINE, (line, line), 0),
+        class(LINE, JOEL_DOWN, (joel, line), 0),
+        class(LINE, AGENTS_DOWN_CLASS, (assured, most), 1),
+    ]
+}
+
+/// An IFB's classes and queues under its root HTB, at `kbit`, with `cake`
+/// in Joel's class, but none of its filters.
+fn down_tree(ifb: &str, cake: &str, kbit: u64) -> Vec<Vec<String>> {
+    let mut all = down_classes("replace", ifb, kbit);
     all.push(cmd(&format!(
-        "tc qdisc replace dev {ifb} parent 1:2 handle 2: {}",
-        ingress_cake(down)
+        "tc qdisc replace dev {ifb} parent {JOEL_DOWN} handle 2: {cake}"
+    )));
+    all.push(cmd(&format!(
+        "tc qdisc replace dev {ifb} parent {AGENTS_DOWN_CLASS} handle 30: fq_codel"
+    )));
+    all.push(cmd(&format!(
+        "tc class replace dev {ifb} parent 1: classid {PASSING} htb rate {UNLIMITED} \
+         quantum 60000"
+    )));
+    all.push(cmd(&format!(
+        "tc qdisc replace dev {ifb} parent {PASSING} handle 40: fq_codel"
     )));
     all
 }
@@ -103,9 +195,107 @@ pub fn turn(dev: &str, ifb: &str) -> Vec<Vec<String>> {
         cmd(&format!("tc qdisc replace dev {dev} handle ffff: ingress")),
         cmd(&format!(
             "tc filter replace dev {dev} parent ffff: protocol all prio 1 matchall \
-             action ctinfo cpmark {OWN_MASK:#x} pipe action mirred egress redirect dev {ifb}"
+             action ctinfo cpmark {TURNED_MASK:#x} pipe action mirred egress redirect dev {ifb}"
         )),
     ]
+}
+
+/// How what a link or a VPN receives goes: through its IFB or straight in,
+/// and on the IFB whether what isn't agents' passes the CAKE by and
+/// whether agents' are held to `AGENTS_DOWN`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Way {
+    pub turned: bool,
+    pub passing: bool,
+    pub capped: bool,
+}
+
+impl Way {
+    /// The way of a download that goes `straight` while nothing limits it,
+    /// with agents' cap holding unless switched off, `capped`. While it
+    /// holds, what arrives is always turned, since agents' can only be held
+    /// on the IFB, and what isn't agents' passes the CAKE by while nothing
+    /// limits it. Switched off, it goes as it did before the cap: straight
+    /// in while nothing limits it.
+    pub fn of(straight: bool, capped: bool) -> Self {
+        Self {
+            turned: capped || !straight,
+            passing: capped && straight,
+            capped,
+        }
+    }
+
+    /// As `install` or `vpn_ingress` leave it, turned or not, with neither
+    /// filter.
+    pub fn installed(turned: bool) -> Self {
+        Self {
+            turned,
+            passing: false,
+            capped: false,
+        }
+    }
+}
+
+/// What takes what `dev` receives through `ifb` from the way it `was` to
+/// the way it goes `now`, as tc commands, in an order that never sends
+/// what nothing limits through the CAKE: what passes is let pass before
+/// the turn, and stops passing only once the turn has gone. Each filter
+/// replaces, so one that took before a later move failed takes again;
+/// the passing one is `basic` rather than matchall, which refuses to
+/// replace its one filter. The turn comes last of all that's put on.
+pub fn moves(dev: &str, ifb: &str, was: Way, now: Way) -> Vec<Vec<String>> {
+    let mut all = Vec::new();
+    if now.passing && !was.passing {
+        all.push(cmd(&format!(
+            "tc filter replace dev {ifb} parent 1: protocol all prio {PASS_PRIO} handle 1 \
+             basic classid {PASSING}"
+        )));
+    }
+    if now.capped && !was.capped {
+        all.extend(cap(ifb));
+    }
+    if now.turned && !was.turned {
+        all.extend(turn(dev, ifb));
+    }
+    if !now.turned && was.turned {
+        all.push(unturn(dev));
+    }
+    if !now.capped && was.capped {
+        all.push(unfilter(ifb, CAP_PRIO));
+    }
+    if !now.passing && was.passing {
+        all.push(unfilter(ifb, PASS_PRIO));
+    }
+    all
+}
+
+/// Sends agents' traffic on `ifb`, bulk but not a node's tunnel nor local,
+/// to their class, through the policer every IFB's agents share.
+fn cap(ifb: &str) -> Vec<Vec<String>> {
+    let bulk = 0x0100_0000_u32;
+    let mask = TURNED_MASK;
+    vec![
+        cmd(&format!(
+            "tc actions replace action police rate {AGENTS_DOWN}kbit burst {AGENTS_BURST} \
+             mtu {AGENTS_MTU} conform-exceed drop/ok index {AGENTS_POLICER}"
+        )),
+        cmd(&format!(
+            "tc filter replace dev {ifb} parent 1: protocol all prio {CAP_PRIO} \
+             handle {bulk:#x}/{mask:#x} fw classid {AGENTS_DOWN_CLASS} \
+             action police index {AGENTS_POLICER}"
+        )),
+    ]
+}
+
+/// Takes the filters of one priority off an IFB's root.
+fn unfilter(ifb: &str, prio: u32) -> Vec<String> {
+    cmd(&format!("tc filter del dev {ifb} parent 1: prio {prio}"))
+}
+
+/// Takes agents' and the passing filters off an IFB whose way isn't
+/// known, as a restart leaves one: either may be there or not.
+pub fn unfiltered(ifb: &str) -> Vec<Vec<String>> {
+    vec![unfilter(ifb, CAP_PRIO), unfilter(ifb, PASS_PRIO)]
 }
 
 /// Lets what a link or a VPN receives go straight in, past its IFB, while
@@ -113,7 +303,10 @@ pub fn turn(dev: &str, ifb: &str) -> Vec<Vec<String>> {
 /// connection never reaches, yet it drops: under a full connection, a call
 /// sorted best effort lost 4,213 of its 5,200 packets coming down through
 /// a CAKE at 2 Gbit/s, on a connection carrying 90 Mbit/s, and none with
-/// the shaper stopped. The IFB stays, so a limit puts the turn back alone.
+/// the shaper stopped. So while agents' cap holds, what isn't agents'
+/// passes that CAKE by instead (`PASSING`), and with it switched off, what
+/// arrives goes straight in. The IFB stays, so a limit puts the turn back
+/// alone.
 pub fn unturn(dev: &str) -> Vec<String> {
     cmd(&format!("tc qdisc del dev {dev} ingress"))
 }
@@ -157,34 +350,38 @@ fn vpn_ingress_cake(kbit: u64) -> String {
 }
 
 /// What a VPN brings in, turned round through an IFB of its own to a CAKE
-/// sorted by the same classes. The connection's IFB sees a VPN as one flow
-/// of the VPN's daemon, so there a model's reply inside it waits behind a
-/// git fetch inside it; held a little under the connection's rate here,
-/// the VPN's queue forms where its connections can be told apart. Every
-/// command replaces rather than adds, but for the IFB's, which says it
-/// exists when run again.
-pub fn vpn_ingress(dev: &str, ifb: &str, kbit: u64) -> Vec<Vec<String>> {
+/// sorted by the same classes, beside agents' class, as a connection's
+/// is. The connection's IFB sees a VPN as one flow of the VPN's daemon, so
+/// there a model's reply inside it waits behind a git fetch inside it;
+/// held a little under the connection's rate here, the VPN's queue forms
+/// where its connections can be told apart. A VPN reaches nothing local,
+/// so it needs no local class. Every command replaces rather than adds,
+/// but for the IFB's, which says it exists when run again; a root from
+/// before this layout is taken away first, by whoever calls this. The
+/// turn to it is the way's (`moves`).
+pub fn vpn_ingress(ifb: &str, kbit: u64) -> Vec<Vec<String>> {
     let mut all = vec![
         cmd(&format!("ip link add {ifb} type ifb")),
         cmd(&format!("ip link set {ifb} up")),
         cmd(&format!(
-            "tc qdisc replace dev {ifb} root handle 2: {}",
-            vpn_ingress_cake(kbit)
+            "tc qdisc replace dev {ifb} root handle 1: htb default 20"
         )),
     ];
-    all.extend(turn(dev, ifb));
+    all.extend(down_tree(ifb, &vpn_ingress_cake(kbit), kbit));
     all
 }
 
 /// A new rate for what a VPN brings in.
-pub fn vpn_ingress_change(ifb: &str, kbit: u64) -> Vec<String> {
-    cmd(&format!(
-        "tc qdisc change dev {ifb} root handle 2: {}",
+pub fn vpn_ingress_change(ifb: &str, kbit: u64) -> Vec<Vec<String>> {
+    let mut all = down_classes("change", ifb, kbit);
+    all.push(cmd(&format!(
+        "tc qdisc change dev {ifb} parent {JOEL_DOWN} handle 2: {}",
         vpn_ingress_cake(kbit)
-    ))
+    )));
+    all
 }
 
-/// Whether a VPN's root, or its IFB's, is the shaper's CAKE.
+/// Whether a VPN's root is the shaper's CAKE.
 pub fn vpn_ours(json: &str) -> bool {
     let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
         return false;
@@ -193,13 +390,15 @@ pub fn vpn_ours(json: &str) -> bool {
         .any(|q| q["kind"] == "cake" && q["root"] == true && q["handle"] == "2:")
 }
 
-/// A new rate for the download's CAKE, on the IFB; lanes.rs changes the
-/// upload's.
-pub fn change_down(ifb: &str, kbit: u64) -> Vec<String> {
-    cmd(&format!(
-        "tc qdisc change dev {ifb} parent 1:2 handle 2: {}",
+/// A new rate for the download's classes and its CAKE, on the IFB;
+/// lanes.rs changes the upload's.
+pub fn change_down(ifb: &str, kbit: u64) -> Vec<Vec<String>> {
+    let mut all = down_classes("change", ifb, kbit);
+    all.push(cmd(&format!(
+        "tc qdisc change dev {ifb} parent {JOEL_DOWN} handle 2: {}",
         ingress_cake(kbit)
-    ))
+    )));
+    all
 }
 
 /// Takes an uplink's queues away, leaving the kernel's default.
@@ -211,19 +410,35 @@ pub fn remove(link: &str, ifb: &str) -> Vec<Vec<String>> {
     ]
 }
 
-/// Whether an IFB's queues, from `tc -j qdisc show dev`, are the
-/// shaper's: its HTB at the root with CAKE under 1:2. A link's are its
-/// lanes (`lanes::laned`).
+/// Whether a link's IFB's queues, from `tc -j qdisc show dev`, are this
+/// version's: its HTB at the root with the local class, and the download's
+/// classes' queues (`down_tree`). An IFB from before agents' class, its
+/// CAKE under 1:2, is made afresh. A link's are its lanes
+/// (`lanes::laned`).
 pub fn ours(json: &str) -> bool {
+    down_tree_in(json, true)
+}
+
+/// Whether a VPN's IFB's queues are this version's, as `ours`, but for
+/// the local class, which a VPN's hasn't.
+pub fn vpn_back_ours(json: &str) -> bool {
+    down_tree_in(json, false)
+}
+
+fn down_tree_in(json: &str, local: bool) -> bool {
     let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
         return false;
     };
-    let has = |kind: &str, key: &str, value: &str| {
-        all.iter().any(|q| q["kind"] == kind && q[key] == value)
+    let has = |kind: &str, parent: &str| {
+        all.iter()
+            .any(|q| q["kind"] == kind && q["parent"] == parent)
     };
-    has("htb", "handle", "1:")
-        && all.iter().any(|q| q["kind"] == "htb" && q["root"] == true)
-        && has("cake", "parent", "1:2")
+    all.iter()
+        .any(|q| q["kind"] == "htb" && q["root"] == true && q["handle"] == "1:")
+        && has("cake", JOEL_DOWN)
+        && has("fq_codel", AGENTS_DOWN_CLASS)
+        && has("fq_codel", PASSING)
+        && (!local || has("fq_codel", "1:1"))
 }
 
 /// Whether a link's ingress turns its traffic to the IFB.
@@ -284,11 +499,27 @@ fn tins_of(cake: &Value) -> Vec<Tin> {
         .unwrap_or_default()
 }
 
+/// What an `fq_codel` has counted, as one tin: it times nothing it holds.
+fn tin_of_fq_codel(queue: &Value) -> Tin {
+    let n = |key: &str| queue[key].as_u64().unwrap_or(0);
+    Tin {
+        packets: n("packets"),
+        bytes: n("bytes"),
+        backlog: n("backlog"),
+        drops: n("drops"),
+        marks: n("ecn_mark"),
+        average_us: 0,
+        peak_us: 0,
+        flows: u32::try_from(n("new_flows_len") + n("old_flows_len")).unwrap_or(u32::MAX),
+    }
+}
+
 /// The tins of the CAKE in `tc -s -j qdisc show dev`, in its order: on a
-/// link, Joel's, handle 2:, with agents' one tin taken into its bulk. The
-/// nodes' CAKE is left out: what their tunnels hold is no wait of
-/// agents', whose share the split sizes from that bulk, since the nodes
-/// have a floor of their own (`node_queue`).
+/// link, Joel's, handle 2:, with agents' one tin taken into its bulk, and
+/// on an IFB, agents' class's `fq_codel` taken in too. The nodes' CAKE is
+/// left out: what their tunnels hold is no wait of agents', whose share
+/// the split sizes from that bulk, since the nodes have a floor of their
+/// own (`node_queue`).
 pub fn tins(json: &str) -> Vec<Tin> {
     let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
         return Vec::new();
@@ -309,6 +540,14 @@ pub fn tins(json: &str) -> Vec<Tin> {
     for (_, other) in others {
         if let (Some(bulk), Some(theirs)) = (tins.first_mut(), tins_of(other).first()) {
             bulk.add(theirs);
+        }
+    }
+    let agents = all
+        .iter()
+        .filter(|q| q["kind"] == "fq_codel" && q["parent"] == AGENTS_DOWN_CLASS);
+    for queue in agents {
+        if let Some(bulk) = tins.first_mut() {
+            bulk.add(&tin_of_fq_codel(queue));
         }
     }
     tins
@@ -442,349 +681,4 @@ pub fn video_packets(json: &str) -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_tin_s_rate_is_what_it_sent_over_a_second() {
-        let mut rates = TinRates::default();
-        rates.take(vec![0, 1_000, 2_000, 3_000], 10.0);
-        assert_eq!(rates.kbit(), None, "one read has no rate");
-        rates.take(vec![500_000, 251_000, 2_000, 15_500], 10.6);
-        assert_eq!(rates.kbit(), None, "under a second has no rate yet");
-        rates.take(vec![500_000, 251_000, 2_000, 15_500], 12.0);
-        assert_eq!(
-            rates.kbit(),
-            Some(Tins {
-                bulk: 2_000,
-                best: 1_000,
-                video: 0,
-                voice: 50,
-            })
-        );
-    }
-
-    #[test]
-    fn a_cake_made_again_counts_nothing_rather_than_a_wrapped_rate() {
-        let mut rates = TinRates::default();
-        rates.take(vec![9_000_000; 4], 0.0);
-        rates.take(vec![125_000, 0, 0, 0], 1.0);
-        assert_eq!(rates.kbit(), Some(Tins::default()));
-        rates.take(vec![250_000, 0, 0, 0], 2.0);
-        assert_eq!(rates.kbit().map(|t| t.bulk), Some(1_000));
-    }
-
-    #[test]
-    fn no_cake_with_four_tins_says_no_rate() {
-        let mut rates = TinRates::default();
-        rates.take(vec![0; 4], 0.0);
-        rates.take(vec![125_000; 4], 1.0);
-        rates.take(Vec::new(), 2.0);
-        assert_eq!(rates.kbit(), None);
-    }
-
-    #[test]
-    fn a_vpn_leaves_the_connection_s_bulk_its_sixteenth() {
-        // CAKE on the VPN counts its headers, so its rate is what its
-        // packets cost the connection: under what the connection's best
-        // effort gets while bulk outside the VPN takes its sixteenth, the
-        // VPN's queue stays its own.
-        let link = 8_800;
-        let vpn = vpn_rate(link);
-        assert!(
-            vpn * 16 <= link * 15,
-            "a VPN at {vpn} of {link} fills the connection"
-        );
-        assert!(
-            vpn * 100 >= link * 85,
-            "a VPN at {vpn} of {link} leaves too much unused"
-        );
-    }
-
-    #[test]
-    fn the_video_tin_s_packets_are_read() {
-        let json = r#"[{"kind":"htb"},{"kind":"cake","tins":[
-            {"sent_packets":1},{"sent_packets":2},{"sent_packets":3},{"sent_packets":4}]}]"#;
-        assert_eq!(video_packets(json), 3);
-        assert_eq!(video_packets("[]"), 0);
-    }
-
-    #[test]
-    fn what_the_connection_carried_is_its_cake_s_bytes_not_the_local_class_s() {
-        let json = r#"[{"kind":"htb","handle":"1:","bytes":9000},
-                      {"kind":"cake","handle":"2:","parent":"1:2","bytes":6000},
-                      {"kind":"fq_codel","handle":"10:","parent":"1:1","bytes":3000}]"#;
-        assert_eq!(shaped_bytes(json), Some(6000));
-        assert_eq!(shaped_bytes(r#"[{"kind":"fq_codel","bytes":3000}]"#), None);
-        assert_eq!(shaped_bytes(""), None);
-    }
-
-    #[test]
-    fn what_a_vpns_cake_counted_is_its_bytes_and_a_header_a_packet() {
-        let json = r#"[{"kind":"cake","handle":"2:","bytes":13000,"packets":10}]"#;
-        assert_eq!(counted_bytes(json), Some(13_800));
-        assert_eq!(counted_bytes(r#"[{"kind":"fq_codel","bytes":3000}]"#), None);
-        assert_eq!(counted_bytes(""), None);
-    }
-
-    #[test]
-    fn an_ifbs_name_fits_the_kernels_limit() {
-        let name = ifb(4_000_000_000);
-        assert!(
-            name.len() <= 15,
-            "{name} is longer than the kernel's 15 bytes"
-        );
-    }
-
-    #[test]
-    fn installing_puts_the_lanes_up_and_cake_under_the_default_class_down() {
-        let split = crate::lanes::Split::default();
-        let all: Vec<String> = install("enp1", "shaper3", (9_000, &split), 80_000)
-            .iter()
-            .map(|c| c.join(" "))
-            .collect();
-        let out = "tc class replace dev enp1 parent 1: classid 1:2 htb \
-                   rate 9000kbit ceil 9000kbit prio 0 quantum 1514";
-        assert!(
-            all.contains(&"tc qdisc replace dev enp1 root handle 1: htb default 3".to_string()),
-            "what nothing claims doesn't go to Joel's lane in {all:?}"
-        );
-        let back = "tc qdisc replace dev shaper3 parent 1:2 handle 2: \
-                    cake bandwidth 80000kbit diffserv4 nat ingress fwmark 0x7000000";
-        assert!(all.contains(&out.to_string()), "no upload CAKE in {all:?}");
-        assert!(
-            all.contains(&back.to_string()),
-            "no download CAKE in {all:?}"
-        );
-        assert!(
-            all.iter()
-                .any(|c| c.contains("handle 0x8000000/0x8000000 fw classid 1:1")),
-            "local traffic isn't sent past the IFB's CAKE in {all:?}"
-        );
-        assert!(
-            !all.iter().any(|c| c.contains("ffff:")),
-            "installing turned downloads to the IFB before a limit asked: {all:?}"
-        );
-    }
-
-    #[test]
-    fn a_turn_copies_the_class_and_sends_what_arrives_to_the_ifb() {
-        let all: Vec<String> = turn("enp1", "shaper3")
-            .iter()
-            .map(|c| c.join(" "))
-            .collect();
-        assert_eq!(
-            all,
-            [
-                "tc qdisc replace dev enp1 handle ffff: ingress",
-                "tc filter replace dev enp1 parent ffff: protocol all prio 1 matchall \
-                 action ctinfo cpmark 0xf000000 pipe action mirred egress redirect dev shaper3",
-            ],
-            "the turn's commands"
-        );
-    }
-
-    #[test]
-    fn going_straight_leaves_the_ifb_in_place() {
-        assert_eq!(
-            unturn("enp1").join(" "),
-            "tc qdisc del dev enp1 ingress",
-            "going straight took more than the link's ingress"
-        );
-    }
-
-    #[test]
-    fn a_change_down_keeps_the_ifb_s_options() {
-        assert_eq!(
-            change_down("shaper3", 8_000).join(" "),
-            "tc qdisc change dev shaper3 parent 1:2 handle 2: \
-             cake bandwidth 8000kbit diffserv4 nat ingress fwmark 0x7000000"
-        );
-    }
-
-    const LANES: &str = r#"[{"kind":"htb","handle":"1:","root":true,"bytes":99,"backlog":99},
-        {"kind":"cake","handle":"2:","parent":"1:3","bytes":6000,"backlog":100,"drops":1,
-         "tins":[{"sent_packets":0,"sent_bytes":0},{"sent_packets":4,"sent_bytes":6000,
-         "ecn_mark":1},{},{}]},
-        {"kind":"fq_codel","handle":"4:","parent":"1:4","bytes":8000,"backlog":3000,
-         "drops":2,"ecn_mark":3},
-        {"kind":"fq_codel","handle":"10:","parent":"1:1","bytes":5000,"backlog":7000,"drops":9},
-        {"kind":"cake","handle":"5:","parent":"1:5","bytes":2000,"backlog":4000,"drops":4,
-         "tins":[{"sent_packets":2,"sent_bytes":2000,"backlog_bytes":4000,"drops":4,
-         "sparse_flows":1,"bulk_flows":6,"avg_delay_us":9000}]}]"#;
-
-    #[test]
-    fn the_lanes_together_are_what_the_connection_carried_and_held() {
-        use crate::held::{drops, holding};
-        assert_eq!(
-            shaped_bytes(LANES),
-            Some(16_000),
-            "all three lanes, not the local class"
-        );
-        let held = holding(LANES).expect("the lanes' CAKEs");
-        assert_eq!(
-            (held.held, held.lost),
-            (7_100, 11),
-            "every lane's backlog, drops and marks"
-        );
-        assert_eq!(
-            held.before_the_vpn, 3_100,
-            "Joel's lane and the VPN's, not agents' behind them or the local class"
-        );
-        assert_eq!(held.agents_sent, 2_000, "what agents' CAKE alone sent");
-        assert_eq!(holding("[]"), None, "no CAKE");
-        assert_eq!(drops(LANES), Some(7), "every lane's drops");
-    }
-
-    #[test]
-    fn joel_s_tins_take_in_agents_bulk() {
-        let t = tins(LANES);
-        assert_eq!(t.len(), 4, "Joel's CAKE's four tins");
-        assert_eq!(
-            (t[0].bytes, t[0].backlog, t[0].flows, t[0].average_us),
-            (2_000, 4_000, 7, 9_000),
-            "agents' bulk"
-        );
-        assert_eq!(t[1].bytes, 6_000, "Joel's best effort");
-        let nodes = LANES.replace(
-            "]}]",
-            r#"]},
-            {"kind":"cake","handle":"6:","parent":"1:6","bytes":9000,"backlog":8000,"drops":45,
-             "tins":[{"sent_bytes":9000,"backlog_bytes":8000,"drops":3,"ecn_mark":2,
-             "ack_drops":40,"bulk_flows":30}]}]"#,
-        );
-        assert_eq!(
-            tins(&nodes),
-            t,
-            "the nodes' tunnels were taken for agents' bulk, whose wait sizes agents' share"
-        );
-        assert_eq!(
-            shaped_bytes(&nodes),
-            Some(25_000),
-            "what the nodes sent isn't counted as the connection carrying it"
-        );
-        assert_eq!(
-            node_queue(&nodes),
-            Some(crate::lanes::NodeQueue {
-                bytes: 9_000,
-                dropped: 5
-            }),
-            "the nodes' CAKE wasn't read for their floor, or its thinned ACKs were counted"
-        );
-        assert_eq!(
-            node_queue(LANES),
-            None,
-            "a link with no nodes' CAKE read as one"
-        );
-        assert_eq!(node_queue(""), None, "a failed read gave the nodes' counts");
-    }
-
-    #[test]
-    fn what_a_vpn_brings_in_is_sorted_by_class_in_an_ifb_of_its_own() {
-        let all: Vec<String> = vpn_ingress("wg0", "shaper9", 45_000)
-            .iter()
-            .map(|c| c.join(" "))
-            .collect();
-        assert!(
-            all.contains(
-                &"tc qdisc replace dev shaper9 root handle 2: \
-              cake bandwidth 45000kbit diffserv4 nat ingress fwmark 0x7000000 overhead 80"
-                    .to_string()
-            ),
-            "shaper9 gets a 45000kbit CAKE sorting by the VPN's class marks: {all:#?}"
-        );
-        assert!(
-            all.iter()
-                .any(|c| c.starts_with("tc filter replace dev wg0 parent ffff:")
-                    && c.ends_with(
-                        "ctinfo cpmark 0xf000000 pipe action mirred egress redirect dev shaper9"
-                    )),
-            "wg0's ingress restores each mark and redirects to shaper9: {all:#?}"
-        );
-        assert_eq!(
-            vpn_ingress_change("shaper9", 40_000).join(" "),
-            "tc qdisc change dev shaper9 root handle 2: \
-             cake bandwidth 40000kbit diffserv4 nat ingress fwmark 0x7000000 overhead 80"
-        );
-    }
-
-    #[test]
-    fn a_vpns_cake_sits_at_its_root_under_the_connections_handle() {
-        assert_eq!(
-            vpn("wg0", 9_000).join(" "),
-            "tc qdisc replace dev wg0 root handle 2: \
-             cake bandwidth 9000kbit diffserv4 ack-filter overhead 80"
-        );
-        assert!(
-            vpn_ours(r#"[{"kind":"cake","handle":"2:","root":true}]"#),
-            "a CAKE at the root with handle 2: wasn't taken as ours though it's the shaper's"
-        );
-        assert!(
-            !vpn_ours(
-                r#"[{"kind":"mq","handle":"0:","root":true},{"kind":"fq_codel","parent":":1"}]"#
-            ),
-            "the kernel's own mq at the root was taken as ours though it has no CAKE"
-        );
-        assert!(
-            !vpn_ours(r#"[{"kind":"cake","handle":"2:","parent":"1:2"}]"#),
-            "a CAKE under 1:2 was taken as a VPN's though a VPN's sits at the root"
-        );
-        assert!(
-            !vpn_ours(r#"[{"kind":"cake","handle":"8001:","root":true}]"#),
-            "a root CAKE of handle 8001: was taken as ours though the shaper's has handle 2:"
-        );
-    }
-
-    #[test]
-    fn the_kernels_own_queue_isnt_ours() {
-        assert!(
-            !ours(r#"[{"kind":"fq_codel","handle":"0:","root":true}]"#),
-            "the kernel's fq_codel at the root was taken as ours though it has no HTB"
-        );
-        assert!(
-            !ours(r#"[{"kind":"noqueue","handle":"0:","root":true}]"#),
-            "the kernel's noqueue at the root was taken as ours though it has no HTB"
-        );
-    }
-
-    #[test]
-    fn our_htb_with_cake_beneath_is_ours() {
-        let json = r#"[{"kind":"htb","handle":"1:","root":true},
-                      {"kind":"fq_codel","handle":"10:","parent":"1:1"},
-                      {"kind":"cake","handle":"2:","parent":"1:2"},
-                      {"kind":"ingress","handle":"ffff:","parent":"ffff:fff1"}]"#;
-        assert!(
-            ours(json),
-            "an HTB at the root with CAKE under 1:2 wasn't taken as ours though it's the shaper's"
-        );
-        assert!(
-            turned(json),
-            "a link with an ingress queue wasn't taken as turned to the IFB"
-        );
-    }
-
-    #[test]
-    fn an_htb_without_cake_beneath_isnt_ours() {
-        let json = r#"[{"kind":"htb","handle":"1:","root":true},
-                      {"kind":"fq_codel","handle":"10:","parent":"1:1"},
-                      {"kind":"fq_codel","handle":"20:","parent":"1:2"}]"#;
-        assert!(
-            !ours(json),
-            "an HTB at the root was taken as ours though no CAKE sits under 1:2"
-        );
-    }
-
-    #[test]
-    fn cakes_tins_are_read_in_order() {
-        let json = r#"[{"kind":"htb"},{"kind":"cake","tins":[
-            {"sent_packets":5,"sent_bytes":900,"backlog_bytes":40,"drops":1,"ecn_mark":0,
-             "avg_delay_us":300,"peak_delay_us":900},
-            {"sent_packets":7,"drops":0,"ecn_mark":2,"avg_delay_us":100,"peak_delay_us":400}]}]"#;
-        let t = tins(json);
-        assert_eq!(t.len(), 2);
-        assert_eq!(t[0].packets, 5);
-        assert_eq!((t[0].bytes, t[0].backlog), (900, 40));
-        assert_eq!(bulk(json), Some(t[0].clone()));
-        assert_eq!(t[1].marks, 2);
-    }
-}
+mod tests;

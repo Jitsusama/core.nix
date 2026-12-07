@@ -120,6 +120,14 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
             )
         });
     }
+    match link.capped {
+        Some(true) => say(format!(
+            "agents' downloads are held to {} together, on every link and VPN",
+            mbit(qdisc::AGENTS_DOWN)
+        )),
+        Some(false) => say("agents' downloads go uncapped: the cap is switched off".to_owned()),
+        None => {}
+    }
     if let Some(leader) = &link.follows {
         say(format!("at {leader}'s rate: both reach the same router"));
     }

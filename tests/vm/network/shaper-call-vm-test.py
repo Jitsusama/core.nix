@@ -40,6 +40,9 @@ SOURCE_PORT = 5202
 CALLS = {"media": 5301, "page": 443}
 # CAKE's diffserv4 tins, in the order its counts list them.
 TINS = ["bulk", "best effort", "video", "voice"]
+# The class on an IFB agents' downloads are held to their cap in, beside Joel's CAKE, as
+# src/qdisc.rs's AGENTS_DOWN_CLASS has it.
+AGENTS_DOWN_CLASS = "1:30"
 # What fills the connection: the jobs' downloads and uploads, as agents' clones and pushes do,
 # and an app's downloads, as a page's do.
 JOBS_DOWNLOADS = 8
@@ -154,8 +157,17 @@ class Rig:
         return next(q for q in queues if q["kind"] == "cake" and q["handle"] == "2:")
 
     def counts(self, dev: str, what: str) -> list[int]:
-        """Give one of CAKE's counts on a device, a value per tin."""
-        return [int(tin[what]) for tin in self.cake(dev)["tins"]]
+        """Give one of CAKE's counts on a device, a value per tin.
+
+        On an IFB, what agents' class held to its cap counted, through its fq_codel, is bulk.
+        """
+        counts = [int(tin[what]) for tin in self.cake(dev)["tins"]]
+        queues: list[Json] = json.loads(self.client.succeed(f"tc -s -j qdisc show dev {dev}"))
+        held = what.removeprefix("sent_")
+        for agents in queues:
+            if agents["kind"] == "fq_codel" and agents.get("parent") == AGENTS_DOWN_CLASS:
+                counts[0] += int(agents[held])
+        return counts
 
     def upload_rates(self) -> tuple[int, int | None]:
         """Give the rate the upload's classes are held to, and Joel's CAKE's, in kbit/s.
@@ -1009,7 +1021,7 @@ def test_a_call_loses_little(rig: Rig) -> None:
         f"the IFB dropped {ifb_dropped} of the download, the router's queue {router}: {dropped}"
         f"\n{rig.trace()}"
     )
-    # Once the call ends, the room goes at once. The download goes straight in again once
+    # Once the call ends, the room goes at once. The download passes CAKE by again once
     # nothing limits it, which with the loads stopped takes the controller's own cut, if it
     # made one, the spell's few seconds to let go too.
     rig.client.wait_until_succeeds(
@@ -1027,7 +1039,7 @@ def test_a_call_loses_little(rig: Rig) -> None:
     )
     rig.client.wait_until_succeeds(
         "journalctl -u shaper -o cat | sed -n '/no longer held for a call/,$p'"
-        " | grep -q 'goes straight in'",
+        " | grep -q 'passes CAKE by'",
         timeout=FILLING,
     )
 
