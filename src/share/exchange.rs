@@ -5519,9 +5519,11 @@ impl Exchange {
         if !looked.ledger.would_read_by(&self.other, &files) {
             return Ok(());
         }
+        // A worker says so once a file as it takes a quest, so what
+        // it holds is written soon and not at each word.
         let mut held = looked.to_change();
         if held.ledger.read_by(&self.other, files) {
-            held.keep()?;
+            held.keep_soon()?;
         }
         Ok(())
     }
@@ -9380,8 +9382,12 @@ impl Exchange {
             && worker_writes(&shared)
             && body.whole_over().is_none()
             && held.ledger.sends(&self.other, key);
-        if sight.is_new() || asked || sent {
+        // The copy sent a worker is marked once a file a worker, so
+        // that mark alone is written soon and not now.
+        if sight.is_new() || asked {
             held.keep()?;
+        } else if sent {
+            held.keep_soon()?;
         }
         if sight == Sight::Changed {
             self.unsay(id, key);
@@ -21508,6 +21514,75 @@ mod tests {
         assert!(
             far.places.ledgers().shares(QUEST),
             "one saying it live with a README is taken up"
+        );
+    }
+
+    // K205V7's 1b6ef55d, 7 December 2026: home's node wrote a quest's
+    // ledger whole once for each file a room asked for, and once more
+    // as the room said it held it: 4.9 MB, 16 times a second.
+    #[test]
+    fn what_a_worker_is_sent_and_says_it_holds_writes_the_ledger_once_and_not_once_a_file() {
+        let (skiff, tern) = given_to_tern();
+        let note = "the same note\n";
+        let keys: Vec<String> = (0..20)
+            .map(|n| {
+                let path = format!("attachments/note-{n}.md");
+                skiff.write(&path, note);
+                format!("record/{path}")
+            })
+            .collect();
+        let mut near = skiff.exchange(&tern).for_worker();
+        near.watch.hear_anything();
+        near.look().expect("skiff looks, and enters each note");
+        super::super::ledger::unwritten_for_here(Duration::from_secs(3600));
+        let kept_since = {
+            let before = super::super::ledger::kept_here();
+            move || super::super::ledger::kept_here() - before
+        };
+        let holds = State {
+            hash: Some(content(note.as_bytes()).hash),
+            ..State::default()
+        };
+        for key in &keys {
+            let sent = near
+                .hear(Say::Want {
+                    quest: QUEST.to_owned(),
+                    file: key.clone(),
+                    at: None,
+                })
+                .expect("asked");
+            assert!(!sent.is_empty(), "{key} is sent tern");
+            // Tern says it holds each as it takes it, as a room does.
+            near.hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files: BTreeMap::from([(key.clone(), holds.clone())]),
+            })
+            .expect("heard");
+        }
+        assert_eq!(
+            kept_since(),
+            0,
+            "a file sent and a file held, twenty times over, write nothing yet"
+        );
+        skiff.places.ledgers().write_unwritten();
+        assert_eq!(kept_since(), 1, "and one write holds them all");
+        let file = (skiff.places.state.join("shared")).join(format!("{QUEST}.json"));
+        let kept: Ledger =
+            serde_json::from_slice(&fs::read(file).expect("its file")).expect("a ledger");
+        let marked = |key: &String| {
+            let read = kept
+                .read
+                .get("tern")
+                .is_some_and(|read| read.contains_key(key));
+            let sent = kept
+                .sent
+                .get("tern")
+                .is_some_and(|sent| sent.contains_key(key));
+            read && sent
+        };
+        assert!(
+            keys.iter().all(marked),
+            "each copy sent tern and each it said it holds is in the ledger's file"
         );
     }
 

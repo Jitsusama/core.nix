@@ -2739,6 +2739,11 @@ where
         task.abort();
     }
     links.shutdown().await;
+    // What its links held back of the ledgers they changed is written
+    // now that none of them holds one.
+    if let Some(shares) = &shared.shares {
+        shares.ledgers().write_unwritten();
+    }
     let ended = stopping.elapsed();
     let letting_go = std::time::Instant::now();
     // What this run saw of each machine out of reach is put away, so the

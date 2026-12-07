@@ -3979,6 +3979,15 @@ quest only to read is sent none of its scratch unasked. A quest is
 shared while its ledger,
 `~/.local/state/mycelium/shared/<QUEST>.json`, says so; the ledger keeps
 each file's version, counted per machine, and its content's hash.
+It is written whole at each change but two, which come once a file
+for each worker a quest is given to: which copy a worker was sent,
+and what a worker says it holds. Those the node keeps in its own
+memory, reads from there, and writes within two seconds at the next
+look of any link, with any other change, and as it stops. A node
+that dies between loses only what a worker says again at its next
+look and the record of a copy sent it; another process reads them
+once written, and where one wrote the ledger meanwhile they are
+dropped, which the log says.
 `mycelium unshare QEST-...` stops a share at once, with no node restart:
 it takes the ledger away, and each file a machine asks is judged as it
 asks, so nothing more of the quest is sent and a crossing begun stops at
