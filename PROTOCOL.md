@@ -6147,7 +6147,25 @@ with no sessions, which is no word that they run there, so `mycelium
 sessions` there is where to look. It waits 15 minutes in all for the
 sessions to carry and then to end, or an hour for a carry the node
 carries on itself, and then 5 minutes of its own for them to run
-there, whatever the steps before spent.
+there, whatever the steps before spent. Those 5 minutes begin again
+whenever the quest is seen to move toward the other machine: fewer of
+its files owed there than at any look before, or a file crossing in
+pieces asked for further, which the node keeps in memory as its links
+send each piece, so a command's own carry sees files land whole only.
+A `doing` line of `answer` says what has yet to cross, at most, at
+first sight and no more than every half minute it moves; the step
+fails after 5 minutes of nothing moving, or four hours from when it
+began however the quest moves, saying what still had to cross.
+
+A carry the node carries on has no command left to say how it ended,
+so the node tells whoever ordered it, as a finding from
+`mycelium@<machine>`: the step that failed with that step's own `said`,
+or that it went through, with how many sessions started and which were
+passed over. A step's `said` may quote a session's own words, as a
+refusal's reason is, so it is told with its control characters escaped
+and its backslashes doubled, cut from the middle to 1000 characters.
+One that went through is told only where the orderer was not among the
+sessions carried, which know they arrived. A finding starts no turn.
 
 A line that finishes a step says how long it took as `ms`, from the
 first line that said it was begun, and the last line says how long the
@@ -10061,9 +10079,14 @@ held, waiting up to 120 seconds, and removes the copy whether the fork
 works or fails. One not present by then is ended. Until then, while
 the node that made the copy runs, a restart of its holder forks the
 copy again. Once present, before its copy
-goes, it is named to start again as `pi --session <id>`, so its holder
-resumes it after a restart rather than forking a copy that is gone;
-one that can't be named is ended, failing at `present`. Pi is let fence
+goes, it is named to resume as `pi --session <id>`, in `<id>.resume`
+beside its hold's record, so its holder resumes it after a restart
+rather than forking a copy that is gone; one that can't be named is
+ended, failing at `present`. That stands in for the fork's own command
+and no more: a command the session names as it parks, as a carry's
+join is, wins over it. Named as one chosen for the hold, in
+`<id>.next`, it won over that word, and a carried fork started at home
+again (7 December 2026). Pi is let fence
 itself on a fork only of a copy this node made and still holds, as the
 very file it made. A fork on another machine, `--on`, is to come. A node
 from before `"Fork"` answers `not a request: unknown variant` naming
@@ -17318,7 +17341,10 @@ taken away once read. A command named from outside, in `<id>.next`,
 wins over it, since a program names itself: a pi held on an old
 conversation would otherwise write that one over a newer one named for
 it while it ran. `mycelium holds <id> again -- <command>` writes that file
-whole and wakes the program if it is parked. A program may also write
+whole and wakes the program if it is parked. A command its node named
+in `<id>.resume`, as a fork's is, is started only where neither of
+those was named, and is taken away once read all the same. A program
+may also write
 `<id>.steers` as it parks, whole, told its path in `MYCELIUM_STEERS`:
 `{"inboxes": [<folder>, ...], "wakes": {"acts": [<act>, ...], "talk":
 <bool>, "resumeWithWords": <bool>}}`, the steer inboxes it reads and

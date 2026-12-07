@@ -2760,6 +2760,16 @@ impl Body {
         (len > WHOLE_LARGEST).then_some(len)
     }
 
+    /// Keeps how far this reaches into file `key` of quest `id`, where
+    /// it is a piece, as sent to `other` ([`super::crossing`]): for
+    /// whoever waits on the quest reaching there, who hears nothing of
+    /// a file between its first piece and its last.
+    fn kept_as_asked(&self, other: &str, id: &str, key: &str) {
+        if let Self::Piece { piece, at, len } = self {
+            super::crossing::asked((other, id, key), *at, piece.len(), *len);
+        }
+    }
+
     /// What is said of file `key` of quest `id` at `state` to send this
     /// of it, with who may read, write and run it as `mode` says.
     fn said(self, id: &str, key: &str, state: State, mode: Option<u32>) -> Say {
@@ -9413,6 +9423,9 @@ impl Exchange {
             return Ok(Vec::new());
         }
         let mode = quest.mode_of(&shared)?;
+        // Once nothing more can fail it, so no piece is kept that
+        // wasn't sent.
+        body.kept_as_asked(&self.other, id, key);
         Ok(vec![body.said(id, key, entry.state(), mode)])
     }
 
@@ -18041,6 +18054,42 @@ mod tests {
         assert!(
             fs::read(large_at(&kestrel, "large.bin")).expect("it crossed") == patterned(6, 0),
             "and it lands whole"
+        );
+    }
+
+    // A hub's carry of 7 December 2026: its last step waited five
+    // minutes while a session's log still crossed in pieces, and failed,
+    // as nothing said the file moved between its first piece and its
+    // last.
+    #[test]
+    fn each_piece_sent_is_kept_for_whoever_waits_on_the_quest_reaching_there() {
+        let (skiff, kestrel) = large_between(&["kept.bin"], 6);
+        let asked = || {
+            crate::share::crossing::crossing("kestrel", QUEST)
+                .get("record/attachments/kept.bin")
+                .map(|one| (one.asked, one.len))
+        };
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        assert_eq!(
+            asked(),
+            None,
+            "nothing of it is kept before a piece is sent"
+        );
+        let crossed = pieces_crossed((&mut near, &mut far), asks, 2);
+        assert_eq!(crossed, [0, PIECE], "two pieces cross as the link falls");
+        assert_eq!(
+            asked(),
+            Some((2 * PIECE, 6 * PIECE)),
+            "where the furthest piece sent ended, and how long the file is"
+        );
+        drop((near, far));
+
+        let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
+        pieces_crossed((&mut near, &mut far), asks, usize::MAX);
+        assert_eq!(
+            asked(),
+            Some((6 * PIECE, 6 * PIECE)),
+            "and on to its end, whichever link sent each"
         );
     }
 

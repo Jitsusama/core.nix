@@ -50,6 +50,7 @@ pub use self::ground::Lent;
 use crate::link::dial::quoted;
 use crate::placement::{Need, Work};
 use crate::record::{Session, State};
+pub use crate::share::crossing::Uncrossed;
 use crate::timings::{Clock, Took, millis};
 use crate::wire::{Start, Started, Taking};
 
@@ -409,6 +410,11 @@ pub trait Hands {
     /// Gives what is waited for next a patience of its own, whatever the
     /// waits before it spent.
     fn wait_afresh(&mut self);
+    /// What of `quest` has yet to reach `to`, as this machine last kept
+    /// it, where it can tell: its files `to` hasn't said it holds, and
+    /// how far those crossing in pieces were asked for. None where it
+    /// can't tell, as before `to` has said anything of the quest.
+    fn owed(&mut self, quest: &str, to: &str) -> Option<Uncrossed>;
     /// Where the carry reads the time, to say how long each step took.
     fn clock(&self) -> Clock;
     /// Whether whoever carries has stopped, as this machine's node does
@@ -549,15 +555,77 @@ fn handed_on<F: FnMut(&Value)>(
 
 /// What a carry says where it hands the rest of a carry to this machine's
 /// node, those `told` being the sessions it carries on to `to`: that this
-/// command is done but the carry isn't, and how to see it land.
+/// command is done but the carry isn't, how to see it land, and who
+/// hears where it fails. It sent its reader to the node's log alone,
+/// which a session can't read (7 December 2026).
 fn handed_said(told: &[&str], to: &str) -> String {
     format!(
         "{} told; the carry goes on in this machine's node, not here: once each has \
          carried and ended, the node carries the rest and starts it on {to}. It has \
-         landed when `mycelium sessions` shows it on {to}; until then the node's log \
-         says each step, on lines starting with the session's address and `carried by`",
+         landed when `mycelium sessions` shows it on {to}; where it fails, the node \
+         tells whoever ordered it the step and why, as a finding, and its log says \
+         each step, on lines starting with the session's address and `carried by`",
         told.join(", ")
     )
+}
+
+/// The step a carry's `line` says failed, and what it said of it; none
+/// where the line says anything else.
+#[must_use]
+pub fn failed_at(line: &Value) -> Option<(String, String)> {
+    let word = |name: &str| line.get(name).and_then(Value::as_str);
+    (word("state") == Some("failed")).then(|| {
+        (
+            word("step").unwrap_or_default().to_owned(),
+            word("said").unwrap_or_default().to_owned(),
+        )
+    })
+}
+
+/// The most of a failed step's words whoever ordered its carry is told,
+/// in characters, cut from the middle, since a step most often says
+/// what it was doing first and the cause last.
+const FAILED_SAID: usize = 1000;
+
+/// What whoever ordered the carry of `names`, the sessions of `quest`
+/// going to `to`, is told once this machine's node has carried it on
+/// and it `ended`: where it went through, how many started there and
+/// which were passed over; where it failed, the step and that step's
+/// own words, as [`failed_at`] read them, since they are the only place
+/// the cause is said. Those words may quote another's, as a refusal's
+/// are the session's own from a file any session here may write, and
+/// the node says them in its own voice, so they are escaped and cut
+/// ([`through::escaped_and_cut_between`]): one line of so much, in
+/// which nothing a session wrote reads as the node's.
+#[must_use]
+pub fn ended_said(
+    (quest, names, to): (&str, &str, &str),
+    ended: Result<&Carried, Option<&(String, String)>>,
+) -> String {
+    let carry = format!("The carry of {names} ({quest}) to {to} that you ordered");
+    match ended {
+        Ok(carried) => {
+            let started = plural(carried.sessions.len(), "session");
+            let passed = if carried.skipped.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "; passed over, each as it was: {}",
+                    carried.skipped.join(", ")
+                )
+            };
+            format!("{carry} went through: {started} started on {to}{passed}.")
+        }
+        Err(Some((step, said))) => format!(
+            "{carry} failed at its {step} step, and this machine's node carries it no \
+             further: {}",
+            through::escaped_and_cut_between(said, FAILED_SAID)
+        ),
+        Err(None) => format!(
+            "{carry} failed, and this machine's node carries it no further; no step \
+             said why."
+        ),
+    }
 }
 
 /// Carries on a carry a session asked of itself, once it was told, as
@@ -591,6 +659,20 @@ pub fn carry_told(
     Ok(said.carried("carried", to, arrived, Vec::new()))
 }
 
+/// What a push that is done says it carried into the handover. The
+/// quest's own work is no session: counted as one, a hub alone read
+/// "2 sessions carried" (7 December 2026).
+fn pushed_said(quest: &str, done: &[Done]) -> String {
+    let its_own = done.iter().filter(|one| one.session == quest).count();
+    let count = plural(done.len() - its_own, "session");
+    let rest = if its_own == 0 {
+        ""
+    } else {
+        ", and the quest's own work,"
+    };
+    format!("{count}{rest} carried into the handover")
+}
+
 /// A carry's steps once its `sessions` were told: waits until each has
 /// carried, carries the rest where `whole`, shares, starts each on `to`,
 /// waits until they have ended here, and then until each started runs
@@ -620,12 +702,7 @@ fn rest<F: FnMut(&Value)>(
             )?;
         }
     }
-    let count = plural(done.len(), "session");
-    said.line(
-        Step::Push,
-        Stood::Done,
-        format!("{count} carried into the handover"),
-    );
+    said.line(Step::Push, Stood::Done, pushed_said(quest, &done));
 
     said.line(
         Step::Share,
@@ -683,7 +760,10 @@ fn rest<F: FnMut(&Value)>(
     // A close that waited out a long turn leaves the starts there no
     // less to do, so they get a wait of their own.
     hands.wait_afresh();
-    let parks = said.or_failed(Step::Answer, answered(hands, to, &arrived))?;
+    let answering = answered(hands, (quest, to), &arrived, &mut |waiting| {
+        said.line(Step::Answer, Stood::Doing, waiting);
+    });
+    let parks = said.or_failed(Step::Answer, answering)?;
     if arrived.is_empty() {
         said.line(
             Step::Answer,
@@ -733,13 +813,26 @@ fn rest<F: FnMut(&Value)>(
 /// as nothing follows from it of the starts. With nothing started there,
 /// there is nothing to look for. Once each has run, it answers how many
 /// of them were parked there, never seen running.
-fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usize, String> {
+///
+/// A start there runs once its work has reached it, so the wait is for
+/// nothing only while nothing of `quest` moves toward `to`: it begins
+/// again whenever a look finds it moved ([`Crossed`]), saying to
+/// `waiting` what has yet to cross, and one that fails says what still
+/// had. A hub's carry failed here after five minutes with its session's
+/// work still crossing (7 December 2026).
+fn answered(
+    hands: &mut impl Hands,
+    (quest, to): (&str, &str),
+    arrived: &[Arrived],
+    waiting: &mut impl FnMut(String),
+) -> Result<usize, String> {
     if arrived.is_empty() {
         return Ok(0);
     }
     let mut running: BTreeSet<&str> = BTreeSet::new();
     let mut parks: BTreeSet<&str> = BTreeSet::new();
     let mut there: Vec<Session> = Vec::new();
+    let mut crossed = Crossed::default();
     loop {
         let unread = match hands.sessions() {
             Ok(looked) => {
@@ -748,13 +841,8 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usi
             }
             Err(error) => Some(error),
         };
-        let record = |one: &Arrived| {
-            there.iter().find(|session| {
-                session.machine == to && session_id(session) == Some(one.session.as_str())
-            })
-        };
         for one in arrived {
-            let Some(there) = record(one) else {
+            let Some(there) = record_there(&there, to, one) else {
                 continue;
             };
             if runs(there) {
@@ -772,6 +860,16 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usi
         if silent.is_empty() {
             return Ok(parks.difference(&running).count());
         }
+        let (moved, say) = crossed.look(hands.owed(quest, to));
+        if moved {
+            hands.wait_afresh();
+        }
+        if let Some(owed) = crossed.last.filter(|_| say) {
+            waiting(format!(
+                "{} still to reach {to}, which a session started there may wait for",
+                owed_said(quest, owed)
+            ));
+        }
         if !hands.wait() {
             if hands.stopped() {
                 let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
@@ -783,53 +881,160 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usi
             }
             let each: Vec<String> = silent
                 .iter()
-                .map(|one| {
-                    let attach: Vec<String> = one
-                        .attach
-                        .iter()
-                        .map(|word| crate::declared::controls_escaped(&quoted(word)))
-                        .collect();
-                    // A park here is under another hold than this start's,
-                    // or it would have run, so it says nothing of this start;
-                    // nor does an end under another hold, a pi of an earlier
-                    // stay there.
-                    let there = record(one).filter(|there| !parked(there, None));
-                    let own =
-                        there.is_some_and(|there| there.held.as_deref() == Some(one.held.as_str()));
-                    match there.map(|there| there.state) {
-                        Some(State::Ended) if own => format!(
-                            "{} started on {to} but its pi there has ended, its start with \
-                             it, so {to}'s node log says why",
-                            one.address
-                        ),
-                        Some(State::Unreachable) => format!(
-                            "{} started on {to}, but {to} is out of reach, so whether it runs \
-                             there can't be told; once {to} is back, join its start with `{}` \
-                             to see, or, once it has gone, read {to}'s node log",
-                            one.address,
-                            attach.join(" ")
-                        ),
-                        _ => format!(
-                            "{} started on {to} but isn't running there yet, and may still be \
-                             arriving, as its trees can take longer than this wait, so look \
-                             again with `mycelium sessions`; join its start with `{}` to see \
-                             how it goes, or, once it has gone, read {to}'s node log",
-                            one.address,
-                            attach.join(" ")
-                        ),
-                    }
-                })
+                .map(|one| never_ran(one, record_there(&there, to, one), to))
                 .collect();
             let unread = unread
                 .map(|error| format!("; the last look at what runs failed: {error}"))
                 .unwrap_or_default();
+            let owed = crossed.ended_said(quest, to);
             return Err(format!(
-                "{}{unread}; a carry asked again carries only the quest's trees and won't say \
-                 whether they run, so look with `mycelium sessions`",
+                "{}{unread}{owed}; a carry asked again carries only the quest's trees and \
+                 won't say whether they run, so look with `mycelium sessions`",
                 each.join("; ")
             ));
         }
     }
+}
+
+/// The record on `to`, among `there`, of the session `one` started as.
+fn record_there<'a>(there: &'a [Session], to: &str, one: &Arrived) -> Option<&'a Session> {
+    there
+        .iter()
+        .find(|session| session.machine == to && session_id(session) == Some(one.session.as_str()))
+}
+
+/// What is said of `one`, started on `to` and never seen to run there
+/// within its wait, its record there being `there`: where to see why.
+fn never_ran(one: &Arrived, there: Option<&Session>, to: &str) -> String {
+    let attach: Vec<String> = one
+        .attach
+        .iter()
+        .map(|word| crate::declared::controls_escaped(&quoted(word)))
+        .collect();
+    // A park here is under another hold than this start's, or it would
+    // have run, so it says nothing of this start; nor does an end under
+    // another hold, a pi of an earlier stay there.
+    let there = there.filter(|there| !parked(there, None));
+    let own = there.is_some_and(|there| there.held.as_deref() == Some(one.held.as_str()));
+    match there.map(|there| there.state) {
+        Some(State::Ended) if own => format!(
+            "{} started on {to} but its pi there has ended, its start with it, so {to}'s \
+             node log says why",
+            one.address
+        ),
+        Some(State::Unreachable) => format!(
+            "{} started on {to}, but {to} is out of reach, so whether it runs there can't \
+             be told; once {to} is back, join its start with `{}` to see, or, once it has \
+             gone, read {to}'s node log",
+            one.address,
+            attach.join(" ")
+        ),
+        _ => format!(
+            "{} started on {to} but isn't running there yet, and may still be arriving, as \
+             its trees can take longer than this wait, so look again with `mycelium \
+             sessions`; join its start with `{}` to see how it goes, or, once it has gone, \
+             read {to}'s node log",
+            one.address,
+            attach.join(" ")
+        ),
+    }
+}
+
+/// How many looks pass, at the least, between two lines saying what of
+/// a quest has yet to cross: half a minute of them, as the node looks.
+const OWED_SAID_EVERY: usize = 15;
+
+/// What a wait for starts to run has seen of their quest still crossing
+/// to them, look by look.
+#[derive(Default)]
+struct Crossed {
+    /// What the last look found owed, where it found any.
+    last: Option<Uncrossed>,
+    /// The fewest files any look found owed.
+    fewest: Option<usize>,
+    /// How many looks since what is owed was last said.
+    looks: usize,
+    /// Whether it moved since what is owed was last said.
+    unsaid: bool,
+    /// Whether any look found it moved.
+    moved: bool,
+}
+
+impl Crossed {
+    /// Takes what a look found `owed`, answering whether the quest moved
+    /// since the look before, and whether to say now what is owed. It
+    /// moved where fewer files are owed than at any look before, or
+    /// where as many are as at the last and those in pieces were asked
+    /// for further; a count that only rose or fell back says nothing,
+    /// so files changing here and never crossing hold no wait open.
+    /// Each is real movement, of which a quest at rest has only so
+    /// much; one whose files keep changing and crossing is bounded by
+    /// the hands' own longest wait.
+    /// What is owed is said at its first sight, and then once it has
+    /// moved, no more often than every [`OWED_SAID_EVERY`] looks.
+    fn look(&mut self, owed: Option<Uncrossed>) -> (bool, bool) {
+        let Some(owed) = owed.filter(|owed| owed.files > 0) else {
+            self.last = None;
+            return (false, false);
+        };
+        let first = self.fewest.is_none();
+        let fewer = self.fewest.is_none_or(|fewest| owed.files < fewest);
+        let further = self
+            .last
+            .is_some_and(|last| last.files == owed.files && owed.asked > last.asked);
+        if fewer {
+            self.fewest = Some(owed.files);
+        }
+        self.last = Some(owed);
+        let moved = !first && (fewer || further);
+        self.unsaid |= moved;
+        self.moved |= moved;
+        self.looks += 1;
+        let say = first || (self.unsaid && self.looks >= OWED_SAID_EVERY);
+        if say {
+            self.looks = 0;
+            self.unsaid = false;
+        }
+        (moved, say)
+    }
+
+    /// What a wait that ended with starts yet to run says of `quest`
+    /// still owed `to` at its last look, to follow why it failed:
+    /// nothing where nothing was. A wait that saw it move ended either
+    /// for nothing moving since, or at the longest a carry waits.
+    fn ended_said(&self, quest: &str, to: &str) -> String {
+        let Some(owed) = self.last else {
+            return String::new();
+        };
+        let moved = if self.moved {
+            "which was seen to move during the wait but not to arrive"
+        } else {
+            "none of it seen to move for the whole of it"
+        };
+        format!(
+            "; {} still to reach {to} as the wait ended, {moved}, which `mycelium share \
+             {quest} --to {to} --wait` waits for",
+            owed_said(quest, owed)
+        )
+    }
+}
+
+/// What of `quest` is `owed` another machine, as a line says it: at
+/// most, since a file never sent a worker for its size is counted.
+fn owed_said(quest: &str, owed: Uncrossed) -> String {
+    let size = if owed.bytes < 1_000_000 {
+        format!("{} kB", owed.bytes.div_ceil(1000))
+    } else {
+        format!(
+            "{}.{} MB",
+            owed.bytes / 1_000_000,
+            owed.bytes % 1_000_000 / 100_000
+        )
+    };
+    format!(
+        "at most {} of {quest}, {size} in all,",
+        plural(owed.files, "file")
+    )
 }
 
 /// What a carry's sessions were, once found: those it carries, and the
@@ -2031,8 +2236,9 @@ mod tests {
 
     use super::cell::Brought;
     use super::{
-        Asked, Carried, Done, Failed, Hands, Lent, Ordered, PI_CARRY, Refused, Saying, Step, Stood,
-        Told, Untaken, carry, carry_told, ground, runs_on, session_id, unordered_arrival,
+        Asked, Carried, Crossed, Done, Failed, Hands, Lent, OWED_SAID_EVERY, Ordered, PI_CARRY,
+        Refused, Saying, Step, Stood, Told, Uncrossed, Untaken, carry, carry_told, ended_said,
+        failed_at, ground, owed_said, runs_on, session_id, unordered_arrival,
     };
     use crate::mesh::HELD_AS;
     use crate::placement::Need;
@@ -2074,6 +2280,10 @@ mod tests {
         patience: usize,
         /// How many looks it waits for once told to wait afresh.
         afresh: usize,
+        /// What each look finds of the quest yet to reach the machine it
+        /// goes to, in turn, the last for every look after; nothing can
+        /// be told where there is none.
+        owed: Vec<Uncrossed>,
         /// How many looks at the sessions pass after a start before the
         /// sessions here end, where they do.
         ends_after: usize,
@@ -2584,6 +2794,13 @@ mod tests {
         fn wait_afresh(&mut self) {
             self.patience = self.afresh;
             self.waiting = Waiting::ForAnswer;
+        }
+        fn owed(&mut self, _quest: &str, _to: &str) -> Option<Uncrossed> {
+            if self.owed.len() > 1 {
+                Some(self.owed.remove(0))
+            } else {
+                self.owed.first().copied()
+            }
         }
         fn stopped(&self) -> bool {
             self.node == Node::Stops && self.waiting == Waiting::ForAnswer
@@ -4558,6 +4775,222 @@ mod tests {
                 "the rest goes only with it whole"
             );
         }
+    }
+
+    fn owing(files: usize, asked: u64) -> Uncrossed {
+        Uncrossed {
+            files,
+            bytes: 2_500_000,
+            asked,
+        }
+    }
+
+    #[test]
+    fn a_quest_moves_where_fewer_files_are_owed_than_ever_or_its_pieces_go_further() {
+        let mut crossed = Crossed::default();
+        let mut look = |files, asked| crossed.look(Some(owing(files, asked)));
+        assert_eq!(look(0, 0), (false, false), "nothing is owed");
+        assert_eq!(
+            look(5, 0),
+            (false, true),
+            "its first sight moved nothing, and is said"
+        );
+        assert_eq!(look(5, 0), (false, false), "nothing moved");
+        assert_eq!(look(4, 0), (true, false), "a file landed");
+        assert_eq!(look(4, 9), (true, false), "a piece went further");
+        assert_eq!(look(4, 9), (false, false), "asked again, no further");
+        // A file changed here is owed anew, and lands again: no fewer
+        // than ever, so files that keep changing hold no wait open.
+        assert_eq!(look(5, 9), (false, false));
+        assert_eq!(look(4, 3), (false, false));
+        assert_eq!(
+            look(4, 4),
+            (true, false),
+            "though a piece further, of as many files, still moves it"
+        );
+        assert_eq!(
+            Crossed::default().look(None),
+            (false, false),
+            "and nothing is said where nothing can be told"
+        );
+    }
+
+    #[test]
+    fn what_is_owed_is_said_at_first_and_then_only_now_and_again_once_it_moved() {
+        let mut crossed = Crossed::default();
+        assert_eq!(crossed.look(Some(owing(9, 0))), (false, true));
+        let looks = u64::try_from(2 * OWED_SAID_EVERY).expect("a few");
+        let mut said = 0;
+        for asked in 1..=looks {
+            let (moved, say) = crossed.look(Some(owing(9, asked)));
+            assert!(moved, "each look finds it further");
+            said += usize::from(say);
+        }
+        assert_eq!(said, 2, "once every so many looks, however often it moves");
+        for _ in 0..looks {
+            assert_eq!(
+                crossed.look(Some(owing(9, looks))),
+                (false, false),
+                "and never while nothing moves"
+            );
+        }
+        assert_eq!(
+            owed_said(QUEST, owing(1, 0)),
+            format!("at most 1 file of {QUEST}, 2.5 MB in all,")
+        );
+        let small = Uncrossed {
+            files: 3,
+            bytes: 1,
+            asked: 0,
+        };
+        assert_eq!(
+            owed_said(QUEST, small),
+            format!("at most 3 files of {QUEST}, 1 kB in all,")
+        );
+    }
+
+    // A hub's carry of 7 December 2026: its last step failed after five
+    // minutes while its session's work still crossed to the room.
+    #[test]
+    fn a_start_is_waited_for_afresh_while_its_quest_is_seen_to_move() {
+        let slow = || {
+            let mut realm = realm();
+            let _ = itself(&mut realm, "s-busy01");
+            // It runs there only after more looks than a wait afresh has.
+            realm.slow = 12;
+            realm.afresh = 2;
+            realm
+        };
+        let mut moving = slow();
+        moving.owed = (0..20).map(|look| owing(40 - look, 0)).collect();
+        let (done, lines) = told(&mut moving, "s-busy01", false, "BUSY01");
+        done.unwrap_or_else(|_| panic!("it runs there in the end: {lines:?}"));
+        let waiting = format!(
+            "at most 40 files of {QUEST}, 2.5 MB in all, still to reach tern, which a \
+             session started there may wait for"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line["step"] == "answer" && line["said"] == waiting.as_str()),
+            "and what has yet to cross is said: {lines:?}"
+        );
+
+        let mut still = slow();
+        still.owed = vec![owing(40, 0)];
+        let (done, lines) = told(&mut still, "s-busy01", false, "BUSY01");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "nothing moved for a whole wait: {lines:?}"
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!(
+                "at most 40 files of {QUEST}, 2.5 MB in all, still to reach tern as the wait \
+                 ended, none of it seen to move for the whole of it, which `mycelium share \
+                 {QUEST} --to tern --wait` waits for"
+            )),
+            "and its failure says what still had to cross: {said}"
+        );
+
+        // One file lands, and then nothing for a whole wait.
+        let mut stalled = slow();
+        stalled.owed = vec![owing(40, 0), owing(39, 0)];
+        let (done, lines) = told(&mut stalled, "s-busy01", false, "BUSY01");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!(
+                "at most 39 files of {QUEST}, 2.5 MB in all, still to reach tern as the wait \
+                 ended, which was seen to move during the wait but not to arrive, which"
+            )),
+            "and one that moved and stopped says so: {said}"
+        );
+    }
+
+    // A hub's carry of 7 December 2026 said "2 sessions carried into the
+    // handover" of a hub alone: the quest's own work was the other.
+    #[test]
+    fn the_quests_own_work_is_counted_as_no_session() {
+        for (whole, said) in [
+            (false, "1 session carried into the handover"),
+            (
+                true,
+                "1 session, and the quest's own work, carried into the handover",
+            ),
+        ] {
+            let mut realm = realm();
+            let _ = itself(&mut realm, "s-busy01");
+            let (done, lines) = told(&mut realm, "s-busy01", whole, "BUSY01");
+            done.expect("carried");
+            assert!(
+                lines.iter().any(|line| line["said"] == said),
+                "its push says {said:?}: {lines:?}"
+            );
+        }
+    }
+
+    // The same carry: its session refused, and only the node's log said
+    // so, which the cell that ordered it can't read.
+    #[test]
+    fn whoever_ordered_a_carry_is_told_the_step_that_failed_in_its_own_words() {
+        let doing = json!({"step": "push", "state": "doing", "said": "waiting for BUSY01"});
+        let failed = json!({"step": "push", "state": "failed", "ms": 9,
+                            "said": "BUSY01 refused its carry: it holds a lease"});
+        assert_eq!(failed_at(&doing), None, "only a line that failed");
+        let at = failed_at(&failed);
+        assert_eq!(
+            ended_said((QUEST, "BUSY01", "tern"), Err(at.as_ref())),
+            format!(
+                "The carry of BUSY01 ({QUEST}) to tern that you ordered failed at its push \
+                 step, and this machine's node carries it no further: BUSY01 refused its \
+                 carry: it holds a lease"
+            ),
+        );
+        assert!(
+            ended_said((QUEST, "BUSY01", "tern"), Err(None)).contains("no step said why"),
+            "and one that failed with no line says that much"
+        );
+
+        // A refusal's reason is the session's own words, and the node
+        // says them as itself.
+        let why = format!("busy\nmycelium@skiff: carry on{}the end", "x".repeat(3000));
+        let long = (
+            "push".to_owned(),
+            format!("BUSY01 refused its carry: {why}"),
+        );
+        let said = ended_said((QUEST, "BUSY01", "tern"), Err(Some(&long)));
+        let quoted = said.split_once("no further: ").expect("its words").1;
+        assert!(!said.contains('\n'), "one line whatever it wrote: {said}");
+        assert!(
+            quoted.starts_with(r"BUSY01 refused its carry: busy\nmycelium@skiff"),
+            "its line break shown as written, never made: {quoted}"
+        );
+        let most = super::FAILED_SAID + 3;
+        assert_eq!(quoted.chars().count(), most, "and so much of it");
+        assert!(quoted.ends_with("the end"), "cut from the middle: {quoted}");
+    }
+
+    #[test]
+    fn whoever_ordered_a_carry_is_told_what_started_and_what_was_passed_over() {
+        let mut realm = realm();
+        let _ = itself(&mut realm, "s-busy01");
+        let (done, lines) = told(&mut realm, "s-busy01", false, "WCJQSG");
+        let mut carried = done.unwrap_or_else(|_| panic!("carried: {lines:?}"));
+        assert_eq!(
+            ended_said((QUEST, "BUSY01", "tern"), Ok(&carried)),
+            format!(
+                "The carry of BUSY01 ({QUEST}) to tern that you ordered went through: 1 \
+                 session started on tern."
+            ),
+        );
+        carried.skipped = vec!["NAPS02".to_owned()];
+        assert!(
+            ended_said((QUEST, "BUSY01", "tern"), Ok(&carried))
+                .ends_with("1 session started on tern; passed over, each as it was: NAPS02."),
+            "with each passed over"
+        );
     }
 
     #[test]

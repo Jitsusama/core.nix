@@ -23,7 +23,8 @@ use rustix::process::{Pid, Signal};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Held, RECORD_MOST, again, ending, fenced, gone, held, next, reached, socket, steers, wake,
+    Held, RECORD_MOST, again, ending, fenced, gone, held, next, reached, resume, socket, steers,
+    wake,
 };
 
 /// How long a held program and its holder have, once told to end, to
@@ -302,6 +303,8 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         again(dir, id),
         next(dir, id),
         dir.join(format!(".{id}.next")),
+        resume(dir, id),
+        dir.join(format!(".{id}.resume")),
         steers(dir, id),
         gone(dir, id),
         reached(dir, id),
@@ -632,6 +635,8 @@ mod tests {
             again(dir.path(), "killed1"),
             next(dir.path(), "killed1"),
             dir.path().join(".killed1.next"),
+            resume(dir.path(), "killed1"),
+            dir.path().join(".killed1.resume"),
             steers(dir.path(), "killed1"),
             gone(dir.path(), "killed1"),
             reached(dir.path(), "killed1"),

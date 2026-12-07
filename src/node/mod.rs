@@ -7490,21 +7490,43 @@ impl<S: Store> Shared<S> {
     /// its carry from here came to, `told`, as a finding from this node, or
     /// says in the log why it can't be told.
     fn tell_settled(&self, address: &str, told: String) {
-        let draft = peer(address).map(|session| Draft {
-            from: self.speaker(),
-            groups: vec![session],
-            intent: Some(Intent::Finding),
-            text: told,
-            re: None,
-            realm: None,
-            proposes: false,
-        });
-        if let Err(error) = draft.and_then(|draft| self.say(&draft)) {
+        if let Err(error) = self.tell_found(address, told) {
             said!(
                 "{}'s session can't be told where its trees stay: {error}",
                 address.escape_debug()
             );
         }
+    }
+
+    /// Tells the session at `address`, wherever it runs now, how the
+    /// carry it ordered, which this node carried on, ended: `told`, as a
+    /// finding from this node, or says in the log why it can't be told.
+    /// Only this node's log said it before, which no session reads: a
+    /// hub learned thirteen minutes on that its carry had been refused
+    /// (7 December 2026). A finding starts no turn, so one idle reads it
+    /// with its next.
+    fn tell_carried(&self, address: &str, told: String) {
+        if let Err(error) = self.tell_found(address, told) {
+            said!(
+                "{}'s session can't be told how the carry it ordered ended: {error}",
+                address.escape_debug()
+            );
+        }
+    }
+
+    /// Sends `told` to the session at `address` as a finding from this
+    /// node.
+    fn tell_found(&self, address: &str, told: String) -> Result<(), String> {
+        let draft = Draft {
+            from: self.speaker(),
+            groups: vec![peer(address)?],
+            intent: Some(Intent::Finding),
+            text: told,
+            re: None,
+            realm: None,
+            proposes: false,
+        };
+        self.say(&draft).map(drop)
     }
 
     /// Tells each cell running here of the lanes it started or owns that
@@ -13073,6 +13095,7 @@ impl<S: Store> Shared<S> {
         );
         let by = ordered.by.clone();
         let timings = self.timings.clone();
+        let telling = self.clone();
         let runtime = tokio::runtime::Handle::current();
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
@@ -13096,6 +13119,7 @@ impl<S: Store> Shared<S> {
                 .collect::<Vec<_>>()
                 .join(", ");
             let mut heard = crate::timings::Heard::default();
+            let mut failed = None;
             let carried = crate::carry::carry_told(
                 &mut hands,
                 (&quest, &here, &to),
@@ -13103,11 +13127,27 @@ impl<S: Store> Shared<S> {
                 &ordered,
                 &mut |line| {
                     heard.hear(line);
+                    failed = crate::carry::failed_at(line).or(failed.take());
                     said!("{names} carried by {by}: {line}");
                 },
             );
             if carried.is_err() {
                 said!("{names} carried by {by} to {to} failed");
+            }
+            // Its orderer hears how it ended from this node, since the
+            // command that told it is long done and no session reads
+            // this log; one carried itself knows it arrived.
+            let among = sessions
+                .iter()
+                .any(|one| one.address.eq_ignore_ascii_case(&by));
+            let ended = match &carried {
+                Ok(carried) if !among => Some(Ok(carried)),
+                Ok(_) => None,
+                Err(_) => Some(Err(failed.as_ref())),
+            };
+            if let Some(ended) = ended {
+                let told = crate::carry::ended_said((&quest, &names, &to), ended);
+                telling.tell_carried(&by, told);
             }
             // Timed from when it was told, as the command that told it
             // keeps none of a carry it handed here; on this blocking
@@ -13723,15 +13763,17 @@ impl<S: Store> Shared<S> {
         };
         // Named while its copy is still there, then the copy goes, so its
         // holder's next start reads a command that works at every moment.
+        // As its resume, never as one chosen for it, which would win
+        // over what its session names as it parks.
         let (held_in, held) = (self.held.clone(), started.held.clone());
         let named = tokio::task::spawn_blocking(move || {
-            let named = hold::name_next(&held_in, &held, &resumes);
+            let named = hold::name_resume(&held_in, &held, &resumes);
             drop(copied);
             named
         })
         .await;
         let unnamed = match named {
-            Ok(Ok(_)) => None,
+            Ok(Ok(())) => None,
             Ok(Err(error)) => Some(error.to_string()),
             Err(error) => Some(format!("naming it stopped: {error}")),
         };
@@ -53851,7 +53893,7 @@ exec sleep 30 >/dev/null 2>&1
         let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
         let_go.0.extend([holder, program]);
         assert!(
-            !hold::next(&dir.path().join("held"), &held).exists(),
+            !hold::resume(&dir.path().join("held"), &held).exists(),
             "nothing is named before it is present, so a pi that quits as it \
              starts forks its copy again"
         );
@@ -53887,7 +53929,7 @@ exec sleep 30 >/dev/null 2>&1
         let steps: Vec<&str> = record.steps.iter().map(|took| took.step.as_str()).collect();
         assert_eq!(steps, crate::fork::STEPS);
         let next: Vec<String> = serde_json::from_slice(
-            &fs::read(hold::next(&dir.path().join("held"), &held)).expect("its next is named"),
+            &fs::read(hold::resume(&dir.path().join("held"), &held)).expect("its resume is named"),
         )
         .expect("a command");
         assert_eq!(
@@ -54146,12 +54188,12 @@ exec sleep 30 >/dev/null 2>&1
         let mut let_go = LetGo::default();
         let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
         let_go.0.extend([holder, program]);
-        // Where its next command is first written leads into no folder, so
+        // Where its resume is first written leads into no folder, so
         // naming it fails while it is held, and ending it still takes the
         // link away.
         std::os::unix::fs::symlink(
-            dir.path().join("nowhere").join("next"),
-            dir.path().join("held").join(format!(".{held}.next")),
+            dir.path().join("nowhere").join("resume"),
+            dir.path().join("held").join(format!(".{held}.resume")),
         )
         .expect("in the way");
         present(&skiff, &id, "FORK01");
