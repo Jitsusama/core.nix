@@ -393,6 +393,39 @@ mod tests {
         );
     }
 
+    // Our round on #1518 (2026-12-07, F2, F14, F19): how often a file
+    // had begun again came back only with a change of its length, for
+    // as long as the node ran, so one of a fixed length that crossed
+    // whole a third time read as still from its first piece to its
+    // last, and a carry waiting on it past five minutes failed.
+    #[test]
+    fn a_file_that_crossed_whole_begins_again_as_often_as_one_new() {
+        let mut kept = Kept::default();
+        let file = ("tern", QUEST, "scratch/handover/skiff/s.jsonl");
+        let len = 196_608;
+        let of = |kept: &Kept| {
+            let one = kept.crossing("tern", QUEST)[file.2];
+            (one.asked, one.at)
+        };
+        let mut now = Instant::now();
+        let mut whole = |kept: &mut Kept| {
+            for at in [0, 65_536, 131_072] {
+                now += Duration::from_secs(1);
+                kept.asked(file, (at, at + 65_536, len), now);
+            }
+            now
+        };
+        whole(&mut kept);
+        for again in 1..=4 {
+            let last = whole(&mut kept);
+            assert_eq!(
+                of(&kept),
+                (len, last),
+                "it crossed whole before, so it crosses again, time {again}"
+            );
+        }
+    }
+
     fn put(at: &Path, text: &str) {
         fs::create_dir_all(at.parent().expect("a file has a folder")).expect("made");
         fs::write(at, text).expect("written");
