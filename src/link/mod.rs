@@ -41489,6 +41489,43 @@ mod tests {
         assert!(handed.is_empty() && !marked, "{handed:?}");
     }
 
+    // The council on the first mend (000043) and HBZALA's 2873ae4c,
+    // 7 December 2026: two things that mend left as they should be
+    // and no test held: a time kept that can't be read refuses, and a
+    // told carry of no time lets nothing, taken back or not.
+    #[tokio::test]
+    async fn a_taking_back_leaves_these_as_they_were() {
+        let keyed = (Proof::Key, false);
+        let made = || MadeBy::Kept("kestrel");
+        let took = |took: Took, seats: Seats<'static>| Seats { took, ..seats };
+        let recent = || told_to_skiff(jiff::SignedDuration::from_secs(30));
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+
+        let unread = took(Took::Unread, Seats::UNSAID);
+        let told = [("kestrel", recent())];
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked(), unread)).await;
+        let cant = "when skiff last took QEST-20261124-SKIFF1 back from tern can't be read";
+        assert!(
+            matches!(answers.as_slice(), [Err(why)] if why.contains(cant)),
+            "a time kept that can't be read is no word that it never was: {answers:?}"
+        );
+        assert!(handed.is_empty() && !marked, "{handed:?}");
+
+        let mut undated = recent();
+        undated.as_object_mut().expect("a line").remove("at");
+        let told = [("kestrel", undated)];
+        let back = took(Took::Back, Seats::UNSAID);
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked(), back)).await;
+        let untold = "nothing read here says the end that made skiff told of a carry";
+        assert!(
+            matches!(answers.as_slice(), [Err(why)] if why.contains(untold)),
+            "a told carry of no time is no word, so it lets nothing: {answers:?}"
+        );
+        assert!(handed.is_empty() && !marked, "{handed:?}");
+    }
+
     // KP0L6A's e736e820, 5 December 2026: a key proves only the room
     // that dialled, so of two rooms one could ask the other an arrival
     // and the other could ask it none. The room that dialled now takes
