@@ -18796,6 +18796,42 @@ mod tests {
         (skiff, near)
     }
 
+    // K205V7 3de4ce32: a room given some 180 quests to read named them
+    // all again as each gift reached it, and the node that made it said
+    // of each, at every naming, that it isn't taken: 15,162 lines in
+    // 33 minutes on 7 December.
+    #[test]
+    fn a_reader_naming_its_quest_again_is_said_untaken_once_a_link() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        let untaken = || -> Vec<String> {
+            let read = |line: &&String| line.contains("a quest it was given to read");
+            let said = crate::lines::said();
+            said[before..].iter().filter(read).cloned().collect()
+        };
+        let shares = || Say::Shares {
+            quests: vec![QUEST.to_owned()],
+            scratch: BTreeMap::new(),
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+            given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
+        };
+        near.hear(shares()).expect("it hears the quest named");
+        let said = untaken();
+        assert_eq!(said.len(), 1, "named first, it is said untaken: {said:?}");
+        assert!(
+            said[0].contains("tern") && said[0].contains(QUEST),
+            "naming who spoke of which: {said:?}"
+        );
+        for _ in 0..3 {
+            near.hear(shares()).expect("it hears the quest named again");
+        }
+        let said = untaken();
+        assert_eq!(said.len(), 1, "named again, it is said no more: {said:?}");
+    }
+
     /// The key of the file `name` of [`QUEST`]'s handover that skiff
     /// left there.
     fn handed(name: &str) -> String {
