@@ -11423,6 +11423,8 @@ Scope {
                 verb: root.verbOf(row),
                 chord: (row.chord ?? []).map(key => key.text).join(" "),
                 side: row.side ?? "",
+                // The word that found it, drawn in quotes after its name.
+                also: row.byWord ? root.saidAs(row) : "",
                 // What's drawn after its name, what a row holds.
                 count: row.count ?? "",
                 // Its glyph's role, and whether what it says at its right

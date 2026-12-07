@@ -360,15 +360,23 @@ function words(query) {
 // Suspend the machine), shown after its name so he can see why it's there:
 // the run of its other words that each word typed starts, or the first
 // one, and "" when its name says every word typed. A name says a word that
-// starts one of its own, a hyphened one closed up too, or that is one of
-// its own in the plural: "reviews" over "Review tern#12" told him nothing
-// the name hadn't, on every row (WCJQSG, 2026-12-07).
+// starts one of its own, a hyphened one closed up or one without the marks
+// around it too, or that is one of its own in the plural: "reviews" over
+// "Review tern#12" told him nothing the name hadn't, on every row (WCJQSG,
+// 2026-12-07). Only a name's word of three letters or more has a plural
+// here, or "a" would say "as" and "in" "ins"; and the letter before an
+// "-es" is the name's unless it is a word of the row's own ("note" beside
+// Not now), so "boxe" on the way to "boxes" shows nothing for one key. A
+// plural that is another word ("news" over New window) is still taken as
+// the name's.
 function saidAs(typed, name, keywords) {
-    const named = Array.from(new Set(words(name)
-        .reduce((all, word) => all.concat([word, word.replace(/-/g, "")]), [])));
+    const bare = word => word.replace(/^[!-/:-@[-`{-~]+|[!-/:-@[-`{-~]+$/g, "");
+    const named = Array.from(new Set(words(name).reduce((all, word) =>
+        all.concat([word, word.replace(/-/g, ""), bare(word)]), []))).filter(one => one !== "");
     const own = words(keywords).filter(word => !named.includes(word));
-    const inName = word => named.some(one => one.startsWith(word)
-        || word === `${one}s` || word === `${one}es`);
+    const inName = word => named.some(one => one.startsWith(word) || (one.length >= 3
+        && (word === `${one}s` || word === `${one}es`
+            || (word === `${one}e` && !own.includes(word)))));
     const typedOwn = words(typed).filter(word => !inName(word));
     if (typedOwn.length === 0 || own.length === 0)
         return "";

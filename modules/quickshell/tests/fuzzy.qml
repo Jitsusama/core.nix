@@ -262,18 +262,36 @@ QtObject {
         // A row found by a word its name doesn't say shows that word after
         // its name, and none its name says already: a word typed that
         // starts one of the name's, a hyphened one closed up, or one of
-        // them in the plural, which was printed on every review's row.
+        // them in the plural, which was printed on every review's row. A
+        // word that only ends in s, or runs on from a name's word some
+        // other way, or is the plural of a word too short to have one, is
+        // still shown, and so is a word of the row's own one letter short
+        // of an -es plural.
         const suspend = ["Suspend the machine", "suspend the machine sleep hibernate"];
         const review = ["Review jsama/tern#12",
             "review jsama/tern#12 reviews asked to review pull requests changes"];
         const wifi = ["Join a Wi-Fi network", "join a wi-fi network wifi wireless"];
-        for (const [typed, [name, keywords], want] of [["sleep", suspend, "sleep"],
+        const box = ["Box", "box boxes boxed crate"];
+        const marked = ["(Review) tern: now", "(review) tern: now reviews terns changes"];
+        const short = ["Do it as a guest", "do it as a guest its does login"];
+        const echoes = [["sleep", suspend, "sleep"],
             ["sl", suspend, "sleep"], ["sus", suspend, ""], ["sus hib", suspend, "hibernate"],
             ["reviews", review, ""], ["review", review, ""], ["REVIEWS jsama", review, ""],
             ["pull req", review, "pull requests"], ["reviews ch", review, "changes"],
             ["asked", review, "asked"], ["wifi", wifi, ""], ["wire", wifi, "wireless"],
-            ["boxes", ["Box", "box boxes crate"], ""], ["cr", ["Box", "box boxes crate"], "crate"],
-            ["", suspend, ""], ["sleep", ["Suspend", ""], ""]]) {
+            ["boxes", box, ""], ["cr", box, "crate"], ["", suspend, ""],
+            ["sleep", ["Suspend", ""], ""],
+            // Not narrowed to less than the plural, nor widened past it.
+            ["changes", review, "changes"], ["requests", review, "requests"],
+            ["wireless", wifi, "wireless"], ["boxed", box, "boxed"], ["boxe", box, ""],
+            ["note", ["Not now", "not now note later"], "note"],
+            ["its", short, "its"], ["does", short, "does"], ["guests", short, ""],
+            ["reviews", marked, ""], ["terns", marked, ""], ["review", marked, ""],
+            // No run of its own words says both, so the first one's is shown,
+            // and nothing for a word none of them starts.
+            ["sleep zzz", suspend, "sleep"], ["hib sl", suspend, "hibernate"],
+            ["zzz", suspend, ""]];
+        for (const [typed, [name, keywords], want] of echoes) {
             const said = Fuzzy.saidAs(typed, name, keywords);
             if (said !== want)
                 failures.push(`"${typed}" over "${name}" said ${quoted(said)} after its name, `
@@ -449,7 +467,7 @@ QtObject {
         for (const failure of failures.concat(slow))
             console.warn(failure);
         const asked = Object.keys(firsts).length + nothing.length + Object.keys(atMost).length + 9
-            + Object.keys(cases.found).length;
+            + Object.keys(cases.found).length + echoes.length;
         console.warn(failures.length > 0 ? `${failures.length} of ${asked} went wrong`
             : slow.length > 0 ? `${slow.length} of ${asked} too slow in this process`
             : `all ${asked} held`);

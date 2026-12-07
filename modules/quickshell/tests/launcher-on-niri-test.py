@@ -989,6 +989,18 @@ def test_keep_awake_is_one_row_beside_power_found_by_awake_and_sleep(shell: Shel
             lambda shown: shown["typed"] == typed and "Keep Awake" in shown["rows"]  # noqa: B023
         )
         shell.close_launcher()
+    # Found by words its name doesn't say, it shows them after its name, so he sees why
+    # it's there; found by its name, it shows none.
+    for typed, also in (("let it", "let it"), ("keep aw", "")):
+        shell.answer(typed)
+        shell.launcher_until(
+            lambda shown: (
+                shown["typed"] == typed  # noqa: B023
+                and (shown["selected"] or {}).get("name") == "Keep Awake"
+                and shown["selected"]["also"] == also  # noqa: B023
+            )
+        )
+        shell.close_launcher()
 
 
 def test_power_profiles_drawer_still_unread_has_a_terminal_ask_again(shell: Shell) -> None:
