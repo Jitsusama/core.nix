@@ -41,8 +41,11 @@ esac
 printf '%s\n' "${record:?}" >"$d/$file.new"
 mv "$d/$file.new" "$d/$file.json"
 
-# The login's name only where id ends well: one that can't name the
-# login says its number in the name's place and fails.
+# The login's name only where id ends well: GNU's and busybox's, where
+# it can't name the login, says its number in the name's place and
+# fails. An id that says the number and ends well, as BSD's is recalled
+# to, has it taken as a name, whose profile isn't there and is passed
+# over.
 who=$(id -un 2>/dev/null) || who=
 m=
 for c in "$(command -v mycelium || true)" \
