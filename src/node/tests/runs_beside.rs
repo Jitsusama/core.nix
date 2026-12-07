@@ -527,11 +527,24 @@ fn open_to(folder: &Path) -> u32 {
     kept.permissions().mode() & 0o7777
 }
 
-/// Keeps `folder` open as `mode` says, and proves the kernel kept it
-/// whole: an account outside a folder's group has the bit that hands
-/// the group down dropped with no word of it.
+/// Gives `folder` this account's own group, which a folder made on
+/// Linux has from the start. A Mac gives a new folder its parent's
+/// group, and an account outside a folder's group has the bit that
+/// hands the group down dropped with no word of it: so four cases
+/// here failed in a Mac's build, their scratch kept `0770` where
+/// `2770` was asked (Z3U3FS, 7 December 2026, main's 453rd).
+fn given_this_accounts_group(folder: &Path) -> io::Result<()> {
+    let group = rustix::process::getegid().as_raw();
+    std::os::unix::fs::chown(folder, None, Some(group))
+}
+
+/// Keeps `folder`, given this account's own group, open as `mode`
+/// says, and proves the kernel kept it whole: an account outside a
+/// folder's group has the bit that hands the group down dropped with
+/// no word of it.
 fn keep(folder: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
+    given_this_accounts_group(folder).expect("given this account's group");
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("kept so");
     assert_eq!(open_to(folder), mode, "{} is kept so", folder.display());
 }
@@ -539,18 +552,22 @@ fn keep(folder: &Path, mode: u32) {
 /// Whether a folder may be asked here to hand its group down at all.
 /// A sandbox a build runs its tests in refuses the asking outright,
 /// whoever asks, so no shared scratch can be stood there to ask
-/// anything of; it is said, and the case asks nothing. The kernel
-/// dropping the bit with no word is no such refusal, and `keep` still
-/// fails on it.
+/// anything of; it is said, and the case asks nothing. So it is where
+/// a folder of this account's own group has the bit dropped with no
+/// word, which no account's standing explains. The kernel dropping
+/// it for a folder of another group is no such refusal, and `keep`
+/// still fails on it.
 fn a_group_is_handed_down_here() -> bool {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let asked = fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o2770));
+    let asked = given_this_accounts_group(dir.path())
+        .and_then(|()| fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o2770)));
+    let dropped = asked.is_ok() && open_to(dir.path()) != 0o2770;
     let refused = asked.is_err_and(|why| why.kind() == io::ErrorKind::PermissionDenied);
-    if refused {
+    if refused || dropped {
         eprintln!("no folder may hand its group down here, so no shared scratch is asked of");
     }
-    !refused
+    !(refused || dropped)
 }
 
 /// A quests' scratch under `dir` kept open as `mode` says.
