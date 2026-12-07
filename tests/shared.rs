@@ -152,6 +152,33 @@ fn an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share() {
     assert!(record.join("README.md").exists(), "and its record stays");
 }
 
+// Council 000086, 7 December 2026: a quest taken back from a room is
+// held against that room's own seats until a person gives it there by
+// hand again, and a carry's gift is the mark a person's `--write`
+// makes. So the person's command keeps beside the time that it gave
+// the quest since, which no carry does, and keeps nothing where none
+// was ever taken back.
+#[test]
+fn a_share_after_an_unshare_keeps_that_the_quest_was_given_by_hand_since() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let pair = home.join("s/mycelium/siblings/skiff").join(QUEST);
+    let since = pair.join("given-since");
+    let to_skiff = || share(home, &["--to", "skiff", "--wait", "--within", "1"]);
+
+    to_skiff();
+    assert!(!since.exists(), "never taken back, nothing is kept");
+    let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
+    assert!(out.status.success(), "{line}");
+    assert!(pair.join("taken-back").exists(), "when is kept: {line}");
+    to_skiff();
+    assert!(since.exists(), "given by hand since it was taken back");
+    let (out, line) = on_kestrel(home, "unshare", &["--from", "skiff"]);
+    assert!(out.status.success(), "{line}");
+    assert!(!since.exists(), "and taken back again, that goes too");
+}
+
 // KP0L6A fa0993b6, 5 December: a share that says nothing of writing
 // leaves a quest given to write as it stands, so taking the writing back
 // is asked by name, and said in the answer and on stderr when it took

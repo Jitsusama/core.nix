@@ -8561,8 +8561,10 @@ impl<S: Store> End<S> {
     /// lets it is let on that maker's other word
     /// ([`Self::let_as_a_seats_own`]), the log saying what the told
     /// carries missed beside it, and the mark is made on that word
-    /// as on a told carry's: bounded by no hour, put back at the
-    /// room's next such ask while the word stands, and outliving it.
+    /// as on a told carry's: bounded by no hour and outliving it,
+    /// until a person takes the quest back from that room here,
+    /// which holds against every such ask after
+    /// ([`Places::given_by_hand_since`]).
     /// Each refusal here opens with
     /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED): this end
     /// refuses before its node is handed anything, so this ask
@@ -8603,14 +8605,17 @@ impl<S: Store> End<S> {
                     Some(over) => format!("{over}; past it, {untold}"),
                     None => untold,
                 };
-                let word = match told_of.map_err(passed) {
-                    Ok(maker) => format!(
-                        "on the word of {maker}, which told of its carry as the end that \
-                         made this machine"
-                    ),
+                let (word, own) = match told_of.map_err(passed) {
+                    Ok(maker) => {
+                        let word = format!(
+                            "on the word of {maker}, which told of its carry as the end \
+                             that made this machine"
+                        );
+                        (word, false)
+                    }
                     Err(untold) if self.said.seats => {
-                        match self.let_as_a_seats_own(places, &start, &asked) {
-                            Ok(word) => format!("{word}; {untold}"),
+                        match self.let_as_a_seats_own(places, &start, &asked, taken_back) {
+                            Ok(word) => (format!("{word}; {untold}"), true),
                             Err(Unseated::Said(why)) => {
                                 return Err(format!("{untold}, and {why}").into());
                             }
@@ -8623,7 +8628,13 @@ impl<S: Store> End<S> {
                     Err(untold) => return Err(untold.into()),
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
-                let marked = places.take_for_a_carry_as_judged(room, quest, taken_back);
+                // A seat's own is held to a person's gift since a
+                // taking back, looked for again as the mark is made.
+                let marked = if own {
+                    places.take_for_a_seats_own_as_judged(room, quest, taken_back)
+                } else {
+                    places.take_for_a_carry_as_judged(room, quest, taken_back)
+                };
                 marked.map_err(|error| {
                     format!(
                         "its quest's handover can't be marked here as taken from {room} \
@@ -8718,9 +8729,21 @@ impl<S: Store> End<S> {
     /// this machine only reaches too, holding none of it, and one a
     /// person stopped here, one kept only as the quest above another
     /// or one whose ledger can't be read starts no seat either.
+    /// And where a person took the quest back from that room on this
+    /// machine (`taken_back`, as [`Self::spent_by_a_take_back`] read
+    /// when), a person has given that room the quest here by hand
+    /// since ([`Places::given_by_hand_since`]): the maker's word
+    /// stands through a taking back here, which is the newer word of
+    /// the two, so without this the room's next ask started a seat
+    /// and put back the mark the person took away. A carry's own
+    /// seat is no person's gift, nor is what a carry out of this
+    /// machine gives that room to write, and a gift that can't be
+    /// read is none.
     ///
     /// What the arrival says too little of is told its asker
-    /// ([`Unseated::Said`]). What this machine keeps, or couldn't
+    /// ([`Unseated::Said`]), and so is a taking back, read only once
+    /// all else would have let it: a carry told before then is told
+    /// the same. What this machine keeps, or couldn't
     /// read, goes to its log alone ([`Unseated::Kept`]): told, it
     /// would say to a room beside which quests this machine holds
     /// and which its maker gave that room.
@@ -8729,6 +8752,7 @@ impl<S: Store> End<S> {
         places: &Places,
         start: &Start,
         asked: &crate::carry::SiblingArrival<'_>,
+        taken_back: Option<jiff::Timestamp>,
     ) -> Result<String, Unseated> {
         let (room, here) = (&self.other, &self.here);
         let cell = crate::carry::seats_own_arrival(start, asked).map_err(Unseated::Said)?;
@@ -8748,6 +8772,15 @@ impl<S: Store> End<S> {
         if !shared {
             return Err(Unseated::Kept(format!(
                 "{here} shares none of {quest} itself, so it starts no seat of it"
+            )));
+        }
+        if let Some(at) = taken_back
+            && !places.given_by_hand_since(room, quest)
+        {
+            return Err(Unseated::Said(format!(
+                "{here} took {quest} back from {room} at {at} (mycelium unshare --from), and \
+                 no person has given {room} that quest on {here} since (mycelium share \
+                 {quest} --to {room})"
             )));
         }
         Ok(format!(
@@ -41565,6 +41598,72 @@ mod tests {
         Ago(i64),
         /// It keeps words that are no time as when it took it back.
         Unread,
+        /// It took the quest back from tern, and a person then gave
+        /// tern the quest here again, as `share --to` does: the gift,
+        /// and beside the time that it was given by hand since.
+        Given,
+        /// As [`Self::Given`], and then took it back again.
+        GivenBack,
+        /// As [`Self::Given`], and a folder then stands where the
+        /// gift's mark did, so it can't be read.
+        Spoilt,
+        /// It took the quest back from tern, and a carry out of skiff
+        /// then gave tern the quest to write, as each carry does
+        /// whoever ordered it: the mark a person's `--write` makes,
+        /// and nothing beside the time.
+        Carried,
+        /// It took the quest back from tern, and a carry then gave
+        /// tern a seat on it.
+        Seated,
+    }
+
+    /// Has skiff take [`CARRIED`] back from tern as `took` says, and
+    /// give it again where it says so.
+    fn takes_back(shares: &Places, took: Took) {
+        let pair = shares.state.join("siblings/tern").join(CARRIED);
+        let keeps = |words: String| {
+            std::fs::create_dir_all(&pair).expect("the pair's folder");
+            std::fs::write(pair.join("taken-back"), words).expect("a time kept");
+        };
+        let back = || shares.take_back("tern", CARRIED).expect("taken back");
+        // What a person's `share --to` keeps once its gift is made.
+        let given = || {
+            back();
+            shares.give("tern", CARRIED).expect("given again");
+            std::fs::write(pair.join("given-since"), "").expect("kept as given by hand");
+        };
+        match took {
+            Took::Never => {}
+            Took::Back => {
+                (shares.take_for_a_carry("tern", CARRIED)).expect("taken for a carry");
+                back();
+            }
+            Took::Unmarked => back(),
+            Took::Ago(seconds) => {
+                let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(seconds);
+                keeps(at.to_string());
+            }
+            Took::Unread => keeps("soon".to_owned()),
+            Took::Given => given(),
+            Took::GivenBack => {
+                given();
+                back();
+            }
+            Took::Spoilt => {
+                given();
+                let mark = shares.state.join("given/tern").join(CARRIED);
+                std::fs::remove_file(&mark).expect("the mark taken away");
+                std::fs::create_dir(&mark).expect("a folder in its place");
+            }
+            Took::Carried => {
+                back();
+                (shares.give_to_write("tern", CARRIED)).expect("given to write for a carry");
+            }
+            Took::Seated => {
+                back();
+                (shares.seat_for_a_carry("tern", CARRIED)).expect("seated for a carry");
+            }
+        }
     }
 
     /// What stands between tern and skiff of a seat's own arrival.
@@ -41659,25 +41758,7 @@ mod tests {
             }
             Own::Reaches | Own::Shares | Own::Above => {}
         }
-        let keeps = |words: String| {
-            let pair = shares.state.join("siblings/tern").join(CARRIED);
-            std::fs::create_dir_all(&pair).expect("the pair's folder");
-            std::fs::write(pair.join("taken-back"), words).expect("a time kept");
-        };
-        match seats.took {
-            Took::Never => {}
-            Took::Back => {
-                let marked = shares.take_for_a_carry("tern", CARRIED);
-                let taken = marked.and_then(|()| shares.take_back("tern", CARRIED));
-                taken.expect("taken for a carry, then taken back");
-            }
-            Took::Unmarked => shares.take_back("tern", CARRIED).expect("taken back"),
-            Took::Ago(seconds) => {
-                let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(seconds);
-                keeps(at.to_string());
-            }
-            Took::Unread => keeps("soon".to_owned()),
-        }
+        takes_back(shares, seats.took);
     }
 
     /// A node at `socket` that answers each start relayed to it that
@@ -42706,6 +42787,129 @@ mod tests {
             "started on its maker's told word where skiff shares none yet: {answers:?}"
         );
         assert!(marked, "its quest's handover is marked as taken from tern");
+    }
+
+    // HBZALA's e9b44c38, 7 December 2026, on a finding of this cell's:
+    // a person's `unshare --from` passed over the carries told before
+    // it, yet a seat's own arrival went by the maker's word alone,
+    // which a taking back on this machine never touches. So the room's
+    // next ask started a seat of the quest and put the mark back.
+    #[tokio::test]
+    async fn a_quest_taken_back_by_hand_starts_no_seats_own_arrival_until_given_again() {
+        let made = || MadeBy::Kept("kestrel");
+        let keyed = (Proof::Key, false);
+        let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
+        let took = |took: Took| Seats {
+            took,
+            ..Seats::GIVEN
+        };
+        let opens = format!(
+            "{}skiff starts no arrival for tern: {UNTOLD}, and skiff took \
+             QEST-20261124-SKIFF1 back from tern at ",
+            crate::wire::NOTHING_STARTED
+        );
+        let closes = " (mycelium unshare --from), and no person has given tern that quest on \
+                      skiff since (mycelium share QEST-20261124-SKIFF1 --to tern)";
+        // With the handover marked before or not, just now or a
+        // while ago: the maker's word that tern was given the quest
+        // stands through each, and lifts none. Nor does what a carry
+        // gave tern since, to write or as a seat (council 000086: a
+        // carry out of skiff, whoever ordered it, makes the mark a
+        // person's `--write` does), nor a person's gift taken back
+        // again, nor one whose mark can't be read.
+        let lifts_none = [
+            Took::Back,
+            Took::Unmarked,
+            Took::Ago(3600),
+            Took::Carried,
+            Took::Seated,
+            Took::GivenBack,
+            Took::Spoilt,
+        ];
+        for how in lifts_none {
+            let before = jiff::Timestamp::now();
+            let (answers, handed, marked) =
+                arrivals_asked_seated(made(), true, &[], keyed, (asked(), took(how))).await;
+            let after = jiff::Timestamp::now();
+            let [Err(why)] = answers.as_slice() else {
+                panic!("a quest taken back by hand starts no seat's own: {how:?} {answers:?}");
+            };
+            // The time it tells is the one skiff kept.
+            let ago = jiff::SignedDuration::from_secs(match how {
+                Took::Ago(seconds) => seconds,
+                _ => 0,
+            });
+            let at = why.strip_prefix(&opens);
+            let at = at.and_then(|rest| rest.strip_suffix(closes));
+            let at = at.and_then(|at| at.parse::<jiff::Timestamp>().ok());
+            assert!(
+                at.is_some_and(|at| before - ago <= at && at <= after - ago),
+                "its room is told the taking back, and when: {how:?} {why}"
+            );
+            let told = why.strip_prefix(crate::wire::NOTHING_STARTED);
+            let told = told.and_then(|why| why.strip_prefix("skiff starts no arrival for tern: "));
+            let logged = format!(
+                "carry: refused an arrival tern, a sibling room, asked: {}",
+                told.expect("words that open as a refusal's")
+            );
+            assert!(
+                crate::lines::said().contains(&logged),
+                "and skiff's log keeps the same: {how:?} {logged}"
+            );
+            assert!(
+                handed.is_empty() && !marked,
+                "nothing is started, and no mark is put back: {how:?} {handed:?}"
+            );
+        }
+        // A person's gift of the quest to that room on this machine is
+        // the newer word, and lets its seats arrive again.
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &[], keyed, (asked(), took(Took::Given))).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
+            "given again by hand, its seat's own arrival starts: {answers:?}"
+        );
+        assert!(marked, "and its handover is marked as taken from tern");
+    }
+
+    // The taking back is told a room only where all else would have
+    // let its seat arrive: one its maker gave nothing, or whose quest
+    // skiff only reaches, hears that no carry was told and no more,
+    // since the rest is what this machine keeps. And a time that
+    // can't be read refuses a seat's own as it does a told carry.
+    #[tokio::test]
+    async fn a_taking_back_is_told_a_room_only_where_all_else_let_its_seat_arrive() {
+        let made = || MadeBy::Kept("kestrel");
+        let keyed = (Proof::Key, false);
+        let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
+        let back = Seats {
+            took: Took::Back,
+            ..Seats::GIVEN
+        };
+        let ungiven = Seats { given: &[], ..back };
+        let reaches = Seats {
+            own: Own::Reaches,
+            ..back
+        };
+        for kept in [ungiven, reaches] {
+            let (answers, handed, marked) =
+                arrivals_asked_seated(made(), true, &[], keyed, (asked(), kept)).await;
+            assert_eq!(answers, vec![nothing_started(UNTOLD)], "{kept:?}");
+            assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+        }
+        let unread = Seats {
+            took: Took::Unread,
+            ..Seats::GIVEN
+        };
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &[], keyed, (asked(), unread)).await;
+        let why = "nothing started: skiff starts no arrival for tern: when skiff last took \
+                   QEST-20261124-SKIFF1 back from tern can't be read: ";
+        assert!(
+            matches!(answers.as_slice(), [Err(said)] if said.starts_with(why)),
+            "a time that can't be read starts no seat's own: {answers:?}"
+        );
+        assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
     }
 
     // A council on this change, 6 December 2026: the mark's own
