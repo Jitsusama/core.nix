@@ -56,6 +56,32 @@ fn each_subcommand_answers_its_own_help_before_it_reads_a_word() {
     }
 }
 
+// Until 7 December `ready --wait` waited out a hold for an earlier
+// gate's turn. Nothing holds a head so now, and the flag is refused as
+// any the command doesn't take is, wherever it stands and before git is
+// read. A refusal written for it in merge-net's own words was never
+// reached, since the kit refuses a flag no command declares first.
+#[test]
+fn ready_takes_no_flag_to_wait_out_a_turn() {
+    for asked in [
+        &["ready", "--wait", "abc123"][..],
+        &["ready", "abc123", "--wait"],
+    ] {
+        let output = ran(asked);
+        let why = said(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(64),
+            "{asked:?} ended {:?}, saying {why}",
+            output.status
+        );
+        assert!(
+            why.contains("merge-net ready takes no --wait"),
+            "{asked:?} wasn't refused for its flag: {why}"
+        );
+    }
+}
+
 #[test]
 fn a_mistyped_word_or_flag_is_refused_naming_the_nearest() {
     // A word is put right as the line to type, and a flag sent to the

@@ -18,6 +18,7 @@
 
 pub mod built;
 pub mod passes;
+pub mod stale;
 
 use std::env;
 use std::fs;
