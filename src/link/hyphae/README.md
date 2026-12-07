@@ -19,6 +19,11 @@ read off the disk: whether a machine was given a quest, a quest's
 share was stopped or a worker began it. An end's own ask reads each
 as it weighs it.
 
+`judged.rs` holds one look's judging of which machines reach which
+quests, for the share to say to the machines this one made, and the
+reader it asks the marks through: each asked of the disk once for
+all the look judges, and kept no longer than that.
+
 `reads.rs` holds what that walk reads of this machine's quests, a
 quest's ledger, the quests named above it and whether it keeps its
 documents home: the same whichever machine is asked of, so one look

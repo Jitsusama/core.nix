@@ -70,6 +70,7 @@ use crate::share::exchange::Places;
 use crate::share::ledger::{Ledgers, is_quest};
 use crate::wire::{AskedBy, Reply, Request, Response, View};
 use crosses::crossing;
+pub(super) use judged::reaches_by_marks;
 use marks::{Live, Marks};
 use reads::{Reads, Stood};
 
@@ -762,25 +763,10 @@ fn reaches_reading(
     Err(unread.take().map_or(Unreached::ByMarks, Unreached::Unread))
 }
 
-/// Whether each of `asked`, a machine and a quest, reaches by this
-/// machine's marks ([`reaches`]), in the order asked, for the share
-/// to say to the machines this one made
-/// ([`crate::share::exchange::Exchange::judged_by`]). What can't be
-/// read reaches nothing, and nothing is logged of it here: the ask
-/// that meets the same fault says so. One look's are asked as one,
-/// and read this machine's quests through one [`Reads`], let go as
-/// the last is answered.
-pub(super) fn reaches_by_marks(places: &Places, asked: &[&(String, String)]) -> Vec<bool> {
-    let reads = Reads::default();
-    let reaches = |(machine, quest): &&(String, String)| {
-        reaches_reading(places, machine, quest, &reads, &Live).is_ok()
-    };
-    asked.iter().map(reaches).collect()
-}
-
 #[cfg(test)]
 mod counted;
 mod crosses;
+mod judged;
 mod marks;
 mod reads;
 #[cfg(test)]

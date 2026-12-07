@@ -4,7 +4,10 @@
 //! a worker began it. How they are asked is the asker's. An end's
 //! own ask reads each as it weighs it ([`Live`]), so no answer to an
 //! ask is made from a mark kept, and a gift taken back, a share
-//! stopped or a quest begun is weighed by the very next ask.
+//! stopped or a quest begun is weighed by the very next ask. One
+//! look's judging, whose verdicts stand for the looks that follow,
+//! asks each once for all it judges, through a reader of its own
+//! (`judged.rs`).
 
 use std::io;
 
