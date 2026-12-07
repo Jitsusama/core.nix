@@ -20,15 +20,16 @@
 //! marks and numbers stay), then the stuck count. The count that needs
 //! him goes last of the counts, then which match or how much is
 //! selected, which outlasts them as it's what he asked for last, and
-//! the mode never: with no room for where he is the right side says
-//! nothing. Words in the counts' place, a note or a node gone silent,
-//! give way as the counts do, to their fewest words and then whole,
-//! and are never drawn over what's at their left. A note is the
-//! answer to a key pressed later still, so its fewest words outlast
-//! where he is, said without it; a note with no room even so leaves
-//! the line as it reads with none, and a note at rest has the line to
-//! itself: the one said there names the chord to Normal in its own
-//! words.
+//! the mode never: where he is goes whole, and no count is said in
+//! its place. Words in the counts' place, a note or a node gone
+//! silent, give way as the counts do, to their fewest words and then
+//! whole, and are never drawn over what's at their left. A note is
+//! what the line has to say for the moment and is gone at his next
+//! key, whichever key wrote it, so with no room for it beside where
+//! he is its fewest words are said without that. A note with no room
+//! even so leaves the line as it reads with none, where he is and
+//! all, and a note at rest has the line to itself: the one said there
+//! names the chord to Normal in its own words.
 //!
 //! Long because what gives way to what is tested here beside it, a
 //! width of window at a time.
@@ -411,9 +412,11 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         return (left, vec![(cut(said, free), muted)]);
     }
     if whole.is_empty() && says.note.is_some() {
-        // A note answers a key pressed after the one where he is
-        // answers: short of room for both, its fewest words are said
-        // without it, or the key would seem to have done nothing.
+        // A note is gone at his next key and where he is can be read
+        // again then: short of room for both, the note's fewest words
+        // are said without it, or a key the portal refused would seem
+        // to have done nothing. A search gone round an end says so
+        // the same way, though the one key wrote both.
         let alone = held_to(told(says, theme, given), free);
         if !alone.is_empty() {
             return (left, alone);
@@ -761,6 +764,13 @@ mod tests {
                 },
                 " VIS ",
             ),
+            (
+                Says {
+                    picked,
+                    ..swept(selecting, Some(&stray), both)
+                },
+                " VIS ",
+            ),
         ];
         for (says, opens) in cases {
             // A note with no room is left out, and the counts are said.
@@ -782,6 +792,14 @@ mod tests {
                 assert!(
                     !line.trim_end().ends_with('\u{b7}'),
                     "{columns} columns end on a separator: {line:?}"
+                );
+                // Its total's "+" is a word's last letter, which the
+                // words above would let go unseen.
+                assert!(
+                    says.found.is_none()
+                        || !line.contains(" of ")
+                        || line.contains("1000 of 1000+"),
+                    "{columns} columns cut the match's place: {line:?}"
                 );
             }
         }
@@ -1056,7 +1074,7 @@ mod tests {
     }
 
     #[test]
-    fn a_note_s_fewest_words_outlast_where_he_is() {
+    fn a_note_with_no_room_beside_where_he_is_is_said_without_it() {
         let stray = ["x not here".to_owned(), "i types".to_owned()];
         let says = Says {
             back: 40,
@@ -1070,12 +1088,49 @@ mod tests {
             [
                 ("NOR", "2 of 17 \u{b7} x not here \u{b7} i types"),
                 ("NOR", "2 of 17 \u{b7} x not here"),
-                // The note answers the key pressed last: it's said
-                // without where he is rather than not at all.
+                // The note is gone at his next key: it's said without
+                // where he is rather than not at all.
                 ("NOR", "x not here"),
                 ("NOR", "x not here"),
-                // With no room even so the line reads as with none.
+                // With no room even so the line reads as with none,
+                // and where he is has the room the note hadn't.
                 ("NOR", "2 of 17"),
+            ]
+        );
+        // A key refused while he selects is answered the same way.
+        let refused = ["i not here", "y yanks", "Esc ends"].map(str::to_owned);
+        let selecting = Says {
+            mode: Mode::Selecting(Selects::Lines),
+            picked: Some(Picked::Lines(3)),
+            found: None,
+            note: Some(&refused),
+            ..says
+        };
+        assert_eq!(
+            [27, 26, 17, 16].map(|columns| parted(&at(columns, &selecting)).1.to_owned()),
+            [
+                "3 lines \u{b7} i not here",
+                "i not here",
+                "i not here",
+                "3 lines"
+            ]
+        );
+        // A search gone round an end says so in one part, written by
+        // the key that moved him: it too is said without where he is,
+        // and with no room for it the line is the match's and the
+        // counts' again.
+        let round = ["search hit BOTTOM, continuing at TOP".to_owned()];
+        let wrapped = Says {
+            note: Some(&round),
+            ..says
+        };
+        assert_eq!(
+            [53, 52, 43, 42].map(|columns| parted(&at(columns, &wrapped)).1.to_owned()),
+            [
+                "2 of 17 \u{b7} search hit BOTTOM, continuing at TOP",
+                "search hit BOTTOM, continuing at TOP",
+                "search hit BOTTOM, continuing at TOP",
+                "2 of 17 \u{b7} W 7 need you \u{b7} ! 2 stuck",
             ]
         );
     }
