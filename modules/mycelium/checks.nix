@@ -7311,9 +7311,8 @@ onLinux {
   # whoever merged the lock the round laid a red to: since 7 December
   # 2026 the net reverts nothing. It is worth landing only where it fails
   # nothing new, this check among the rest (tools/merge-net/lock-after.txt
-  # says the like of omni's routes, in the words of the days the net
-  # reverted by itself). So an act read and named ahead of the
-  # lock that first brings it is coming, let be at each of those locks
+  # says the like of omni's routes). So an act read and named ahead of
+  # the lock that first brings it is coming, let be at each of those locks
   # that doesn't reach it: its letBeAt. There alone its absence isn't
   # straying, so its name lands on main before the lock-follows lock that
   # brings it, and no hand touches the lock. At any other lock it's held
