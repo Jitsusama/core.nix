@@ -2809,9 +2809,16 @@ struct Owner {
 /// below one is a group of processes to the machine, and none's id.
 fn process_exists(pid: i32) -> bool {
     pid > 0
-        && rustix::process::Pid::from_raw(pid).is_some_and(|pid| {
-            rustix::process::test_kill_process(pid) != Err(rustix::io::Errno::SRCH)
-        })
+        && rustix::process::Pid::from_raw(pid)
+            .is_some_and(|pid| holds(rustix::process::test_kill_process(pid)))
+}
+
+/// Whether `signal`, a null signal's answer, says some process has the
+/// number: any answer but that none has it, a refusal among them,
+/// which a process of another account gives while it holds the number
+/// all the same.
+fn holds(signal: rustix::io::Result<()>) -> bool {
+    signal != Err(rustix::io::Errno::SRCH)
 }
 
 impl Owner {
@@ -2845,7 +2852,9 @@ impl Owner {
             return false;
         };
         let signal = rustix::process::test_kill_process(pid);
-        runs(signal, self.start_ticks, stat(self.pid).as_ref())
+        // Nothing is asked of a number the machine just said none has.
+        let now = if holds(signal) { stat(self.pid) } else { None };
+        runs(signal, self.start_ticks, now.as_ref())
     }
 
     /// Whether the process that wrote the presence is known to run no
@@ -3402,7 +3411,7 @@ pub fn woken(body: &Value, boot: Option<&str>, began: Option<i64>) -> bool {
 /// zombie until its parent reaps it, which a signal still reaches; it
 /// has ended all the same.
 fn runs(signal: rustix::io::Result<()>, written: Option<u64>, now: Option<&Stat>) -> bool {
-    if signal == Err(rustix::io::Errno::SRCH) || now.is_some_and(|now| now.exited) {
+    if !holds(signal) || now.is_some_and(|now| now.exited) {
         return false;
     }
     match (written, now) {
