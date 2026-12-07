@@ -292,7 +292,8 @@ fn podmans_prunes_say_which_keep_holds_them_off() {
 /// A keep on podman's storage, around it, or on what its prunes take
 /// beside one on a volume holds both prunes, and names the keep that
 /// holds them: the volume's is passed over, and what lies after it is
-/// still found.
+/// still found, `volumes-old` coming after `volumes/data` among the
+/// keeps and lying in no volume.
 #[test]
 fn a_keep_on_around_or_beside_a_volume_in_podmans_storage_holds_both_prunes() {
     for (kept, also) in [
@@ -302,12 +303,17 @@ fn a_keep_on_around_or_beside_a_volume_in_podmans_storage_holds_both_prunes() {
             "outer/storage/overlay/layer",
             Some("outer/storage/volumes/data"),
         ),
+        (
+            "outer/storage/volumes-old",
+            Some("outer/storage/volumes/data"),
+        ),
     ] {
         let home = Home::new();
         let root = home.root.canonicalize().unwrap();
         let storage = root.join("outer/storage");
         fs::create_dir_all(storage.join("overlay/layer")).unwrap();
         fs::create_dir_all(storage.join("volumes/data")).unwrap();
+        fs::create_dir_all(storage.join("volumes-old")).unwrap();
         let (marker, config) = podman_noting(&home, &storage);
         let start = wall().floor();
         for kept in std::iter::once(kept).chain(also) {
@@ -334,40 +340,54 @@ fn a_keep_on_around_or_beside_a_volume_in_podmans_storage_holds_both_prunes() {
 /// what it likes there and is held by a keep in it, and a producer that
 /// leaves its folder's files alone, named as podman's second prune is,
 /// frees that prune from no keep. Named so, it ran `image prune --all`
-/// over a kept layer.
+/// over a kept layer. With a keep on podman's own volume and nowhere
+/// else, both its prunes run whatever the producer is named.
 #[test]
 fn a_volumes_keep_frees_podmans_prunes_alone_and_no_name_frees_them() {
-    let home = Home::new();
-    let root = home.root.canonicalize().unwrap();
-    let (storage, cache) = (root.join("storage"), root.join("cache"));
-    fs::create_dir_all(storage.join("overlay/layer")).unwrap();
-    fs::create_dir_all(cache.join("volumes/data")).unwrap();
-    let (marker, mut config) = podman_noting(&home, &storage);
-    let (cleared, thinned) = (root.join("cleared"), root.join("thinned"));
-    let gc = band_run(&cleared, &cache, false);
-    config.sources.insert("gc".to_owned(), gc);
-    let thin = band_run(&thinned, &root, true);
-    config.sources.insert("podman:unused".to_owned(), thin);
-    let state = home.root.join("state");
-    let start = wall().floor();
-    for kept in [storage.join("overlay/layer"), cache.join("volumes/data")] {
-        keep(&state, &kept, "kept", start).unwrap();
+    for layer_kept in [true, false] {
+        let home = Home::new();
+        let root = home.root.canonicalize().unwrap();
+        let (storage, cache) = (root.join("storage"), root.join("cache"));
+        fs::create_dir_all(storage.join("overlay/layer")).unwrap();
+        fs::create_dir_all(storage.join("volumes/data")).unwrap();
+        fs::create_dir_all(cache.join("volumes/data")).unwrap();
+        let (marker, mut config) = podman_noting(&home, &storage);
+        let (cleared, thinned) = (root.join("cleared"), root.join("thinned"));
+        let gc = band_run(&cleared, &cache, false);
+        config.sources.insert("gc".to_owned(), gc);
+        let thin = band_run(&thinned, &root, true);
+        config.sources.insert("podman:unused".to_owned(), thin);
+        let state = home.root.join("state");
+        let start = wall().floor();
+        let (layer, volume) = (storage.join("overlay/layer"), cache.join("volumes/data"));
+        let kept = if layer_kept {
+            vec![layer.clone(), volume.clone()]
+        } else {
+            vec![storage.join("volumes/data")]
+        };
+        for kept in &kept {
+            keep(&state, kept, "kept", start).unwrap();
+        }
+        let mut guard = home.guard(config);
+        guard.step(&after(start, 0.0), &CALM).unwrap();
+        let memory = home.memory();
+        let why = |name: &str| memory["unrun_why"][name].as_str().map(str::to_owned);
+        let (ran, said) = if layer_kept {
+            ((0, 0, 1), (Some(held_by(&volume)), Some(held_by(&layer))))
+        } else {
+            ((2, 1, 1), (None, None))
+        };
+        assert_eq!(
+            (
+                (runs(&marker), runs(&cleared), runs(&thinned)),
+                (why("gc"), why("podman"))
+            ),
+            (ran, said),
+            "with keeps on {kept:?}, podman pruned over a kept layer for a producer's name, \
+             a producer ran over a keep in its folder's volumes, or a keep on podman's \
+             volume held a prune: {memory}"
+        );
     }
-    let mut guard = home.guard(config);
-    guard.step(&after(start, 0.0), &CALM).unwrap();
-    let memory = home.memory();
-    assert_eq!(
-        (
-            (runs(&marker), runs(&cleared), runs(&thinned)),
-            memory["unrun_why"]["gc"].as_str()
-        ),
-        (
-            (0, 0, 1),
-            Some(held_by(&cache.join("volumes/data")).as_str())
-        ),
-        "podman pruned over a kept layer for a producer's name, or a producer ran over a \
-         keep in its folder's volumes: {memory}"
-    );
 }
 
 /// A keep on a producer's folder, or on a folder inside it, holds its

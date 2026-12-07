@@ -785,13 +785,17 @@ impl Config {
             source
                 .check()
                 .map_err(|error| format!("source {name}: {error}"))?;
-            // The two would share when each last ran, and what the
-            // guard says of each.
-            let podmans =
-                |podman| matches!(rendered.sources.get(podman), Some(Source::Podman { .. }));
-            if name.strip_suffix(":unused").is_some_and(podmans) {
+            // Whatever its kind, the name would be read as this source
+            // and never as the prune, whose rest would be forgotten;
+            // two commands would share when each last ran and what the
+            // guard says of each as well.
+            let podmans = |podman: &&str| {
+                matches!(rendered.sources.get(*podman), Some(Source::Podman { .. }))
+            };
+            if let Some(podman) = name.strip_suffix(":unused").filter(podmans) {
                 return Err(format!(
-                    "source {name}: podman's second prune goes by that name"
+                    "source {name}: the second prune of the podman source {podman} goes by \
+                     that name, so give this source another"
                 ));
             }
         }
