@@ -102,22 +102,26 @@ pub(super) const COLLECT_LONGEST_REST: f64 = 1800.0;
 /// spent to free kilobytes. A filling disk rests the same short of
 /// nearly full: on 8 November one at 75% listed back to back, five to six
 /// minutes of a core each with the machine's processors 45 to 55% stalled,
-/// and each pass found nothing more to clear. Nearly full and past, none.
+/// and each pass found nothing more to clear. Nearly full and past, none,
+/// nor after a listing that ran while generations expired.
 /// A listing that failed rests the same before it's tried again, nearly
 /// full too: on 9 November one failing on Nix's own temporary paths, five
 /// minutes of a core each time, was tried again six times in two hours.
 pub(super) const LISTING_REST: f64 = 9.0;
 
 /// Whether garbage is to be listed again, generations having expired or
-/// a batch having found its listing stale, and how soon.
+/// a batch having found its listing stale, and how soon: the soonest
+/// last, so `max` keeps the sooner of two asks.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Relist {
     No,
     /// Once the last listing has rested.
-    Rested,
-    /// Once the listing under way is kept, unrested: generations expired
-    /// while it ran, so it may have begun before what they kept was garbage.
-    Unrested,
+    AfterRest,
+    /// Once the listing under way is kept, with no rest: generations
+    /// expired while it ran, so it may have called what they kept alive.
+    /// On 7 December the next rested while a pass reached with the
+    /// first, freed nothing and rested the store six hours.
+    AtOnce,
 }
 
 /// The longest a filling store's listing that's due waits for the machine
@@ -284,8 +288,8 @@ impl Guard {
     /// being garbage no listing holds, one under way perhaps included.
     pub(super) fn relist_for_expired(&mut self) {
         let how = match self.listing_out {
-            Some(_) => Relist::Unrested,
-            None => Relist::Rested,
+            Some(_) => Relist::AtOnce,
+            None => Relist::AfterRest,
         };
         self.relist = self.relist.max(how);
     }
@@ -294,7 +298,7 @@ impl Guard {
     /// listing under way being new enough.
     pub(super) fn relist_for_stale(&mut self) {
         if self.listing_out.is_none() {
-            self.relist = self.relist.max(Relist::Rested);
+            self.relist = self.relist.max(Relist::AfterRest);
         }
     }
 
@@ -336,12 +340,9 @@ impl Guard {
         // A listing that failed rests at any band: on 24 November a nearly
         // full laptop's ran past its half hour three times running, each
         // holding Nix's lock for all of it while every build waited. One
-        // that ran while generations expired rests nothing once it's kept:
-        // on 7 December such a listing called what they kept alive, and
-        // the next rested nine times its length while a pass reached with
-        // the first, freed nothing and rested the store six hours.
-        let unrested = band >= Band::NearlyFull || self.relist == Relist::Unrested;
-        let rested = unrested && !self.listing_failed
+        // kept that ran while generations expired owes no rest.
+        let owes_none = band >= Band::NearlyFull || self.relist == Relist::AtOnce;
+        let rested = owes_none && !self.listing_failed
             || self
                 .listing_ended
                 .is_none_or(|(ended, took)| now - ended >= LISTING_REST * took);
