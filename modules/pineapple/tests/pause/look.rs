@@ -310,8 +310,8 @@ fn unlisted(lines: Vec<String>) -> Vec<String> {
 fn unlisted_line(realm: &str, nth: usize, why: &str) -> String {
     format!(
         "<4>couldn't list every machine to give a stop, told again hourly while it fails the \
-         same way, line {nth} of at most 4 this hour for its realm: couldn't list the \
-         sessions{realm}: {why}, so the machines running only those may run on"
+         same way, line {nth} of at most 4 in the last hour for its realm: couldn't list \
+         the sessions{realm}: {why}, so the machines running only those may run on"
     )
 }
 
