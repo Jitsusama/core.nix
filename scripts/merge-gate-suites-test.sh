@@ -249,8 +249,8 @@ fi
 expect refuses "${share_tip}" "once they pass there, land ${share_tip} again" \
   "and the refusal says what to land once they pass"
 expect refuses "${share_tip}" \
-  "again; where main has moved by then, make the train again and build the checks" \
-  "and what to do where main has moved by then"
+  "again. Where main has moved by then, landing it lays its heads onto main again" \
+  "and what landing it does where main has moved by then"
 # The tests are said first, before the checks every merge waits for
 # are kept at the tip, so they are built beside those and not after.
 unkept "${share_tip}"
@@ -265,6 +265,9 @@ printf '{"check":"checks.x86_64-linux.%s","dir":"beside"}\n' "${suite}" \
   >> "${MERGE_GATE_PASSED}/${share}"
 expect refuses "${share_tip}" "${owed}, ${share:0:12}" \
   "tests kept as built from a flake in a folder of the head are none"
+expect refuses "${share_tip}" \
+  "${share:0:12} (kept there only as built from a flake in a folder beside its root's" \
+  "and the refusal says they are kept there only as built from such a flake"
 unkept "${share}"
 # Nor is any other check, at a tip or at main once landed, nor a
 # Mac's build: a commit may bring a flake in a folder beside that
@@ -406,21 +409,23 @@ expect refuses "${strange}" \
 # A tip made again whose head lacks the tests carries no pass, and
 # ends 1: on 3 the train sends its writer to build the checks at the
 # tip, which answer nothing here. The gate names the head, and says
-# to make the train again once they pass: the tests outlast the
-# fifteen minutes a pass of the checks carries for, so the tip that
-# passed is too old to land again by then.
+# to land the tip that passed again once they pass, which lands where
+# its pass still carries by then: tests started at the head before
+# the tip was made end inside the fifteen minutes a pass carries for.
 git push -q origin "${onward}:main"
 unkept "${share}" "${share_tip}" "${main}"
 pass "${share_tip}"
 remade "ends 1" "${share_tip}" "${again}" "${owed}, ${share:0:12}" \
   "a tip made again whose head lacks the tests carries no pass"
-cure="once they pass there, make the train again, build the checks at its tip and"
-cure+=" land that"
+cure="once they pass there, land ${share_tip} again: it lands where it was made,"
+cure+=" and its pass of the checks last written, no more than fifteen minutes"
+cure+=" before. Where either is older by then, make the train again, build the"
+cure+=" checks at its tip and land that."
 remade "ends 1" "${share_tip}" "${again}" "${cure}" \
-  "and is told to make the train again once they do"
+  "and is told to land the tip that passed again, and what to do where it is too old"
 said=$(bash "${gate}" --remade "${share_tip}" "${again}" 2>&1) || true
-if [[ ${said} == *"land ${share_tip} again"* ]]; then
-  echo "FAIL and isn't told to land the tip that passed, too old by then: ${said}" >&2
+if [[ ${said} == *"carries one by then"* ]]; then
+  echo "FAIL and isn't told that no pass carries by then: ${said}" >&2
   failed=1
 fi
 # Where its pass doesn't carry either it ends the same, told of the
@@ -429,8 +434,22 @@ unkept "${share_tip}"
 remade "ends 1" "${share_tip}" "${again}" "${cure}" \
   "a tip made again that lacks its pass and the tests is told of the tests"
 said=$(bash "${gate}" --remade "${share_tip}" "${again}" 2>&1) || true
-if [[ ${said} == *"build the checks at ${again:0:12}"* ]]; then
+if [[ ${said} == *"Build the checks a merge waits for at the tip made again"* ]]; then
   echo "FAIL and isn't told to build the checks at the tip made again: ${said}" >&2
+  failed=1
+fi
+# A tip made again that is no line of merges names no head to build
+# them at, and isn't the tip that passed made again: it is told so,
+# and to make the train again, not to build the tests at itself.
+tree=$(git rev-parse "${again}^{tree}")
+odd=$(git commit-tree "${tree}" -p "${onward}" -p "${apart}" -m "a head from elsewhere")
+pass "${share_tip}"
+remade "ends 1" "${share_tip}" "${odd}" \
+  "So ${odd:0:12} isn't ${share_tip:0:12} made again, and names no head to build them at" \
+  "a tip made again that is no line of merges is told it isn't the passed tip made again"
+said=$(bash "${gate}" --remade "${share_tip}" "${odd}" 2>&1) || true
+if [[ ${said} == *"mycelium/${odd} checks"* || ${said} == *"once they pass there"* ]]; then
+  echo "FAIL and isn't told to build the tests at itself: ${said}" >&2
   failed=1
 fi
 git push -q -f origin "${main}:main"
@@ -481,11 +500,20 @@ for asked in "rev-list --first-parent --reverse ${main}..${share_tip}" \
   "merge-base ${main} ${share}"; do
   FAIL_AT=${asked} PATH="${work}/failing-git:${PATH}" expect "ends 4" "${share_tip}" \
     "git couldn't read the line of merges ${share_tip:0:12} is" \
-    "a git that fails asked ${asked%% "${main:0:1}"*} of a tip's line is no refusal"
+    "a git that fails asked ${asked%% [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*} of a tip's line is no refusal"
 done
 git push -q origin "${onward}:main"
 pass "${other_tip}"
 other_again=$(laid "${onward}" "${other}")
+# A check kept at the tip that passed only as built from a flake in a
+# folder carries to no tip made again, the one landing where nothing
+# is built at the commit that lands.
+pass "${other_tip}" counts-only-fall
+beside_record "${other_tip}" x86_64-linux.counts-only-fall
+remade "ends 3" "${other_tip}" "${other_again}" \
+  "says these passed at ${other_tip:0:12}: checks.x86_64-linux.counts-only-fall" \
+  "a check kept from a flake in a folder carries to no tip made again"
+pass "${other_tip}"
 # Whichever line it fails on: the tip that passed, laid onto the main
 # it was made on, or the tip made again on main as it is.
 for onto in "${main}" "${onward}"; do
@@ -498,6 +526,32 @@ for onto in "${main}" "${onward}"; do
     failed=1
   fi
 done
+
+# A checkout cut short of its history can't say what two commits
+# share, so the gate judges nothing in one, and says that asked
+# again as it is the answer is the same: the train, which answers a
+# gate that judged nothing by naming the tip to land again, then
+# says nothing against it. Main is a commit past the one the head
+# was cut from, so the cut leaves out what the two share, and a gate
+# that judged here would read the tip as no line of merges.
+git push -q origin "${again}:refs/heads/tip"
+git clone -q --depth 1 "file://${work}/origin.git" "${work}/short"
+cd "${work}/short"
+pass "${again}"
+expect "ends 4" "${again}" "this checkout holds only part of the history" \
+  "a checkout cut short of its history judges nothing"
+expect "ends 4" "${again}" "Asked again as it is, the gate says the same" \
+  "and says that asked again as it is the answer is the same"
+# Nor does it say whether a main that landed has its checks, which
+# asks which commit holds which.
+code=0
+said=$(bash "${gate}" --after "${onward}" 2>&1) || code=$?
+if ((code != 4)) || [[ ${said} != *"can't say here what two commits share"* ]]; then
+  echo "FAIL a checkout cut short of its history says nothing of a main that" \
+    "landed either: it ends ${code}, saying: ${said}" >&2
+  failed=1
+fi
+cd "${work}/tree"
 git push -q -f origin "${main}:main"
 
 finish

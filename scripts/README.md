@@ -50,7 +50,9 @@ Programs run beside the repository rather than built into the command:
   brings ends 3, as only checks built at it say what that reader
   sees. A tip made again whose head owes the tests a change under
   `src/share` waits for ends 1 too, told to build them at the head and
-  make the train again. A head that only takes back one merge of
+  land the passed tip again, which lands where its pass still
+  carries by then. The gate judges nothing in a checkout that holds
+  only part of the history. A head that only takes back one merge of
   main's own line owes none where it leaves `src/share` as main held
   it before and as `green` holds it, or as main came to hold it on
   its own line since the remote's branch `green`, the tests kept as
