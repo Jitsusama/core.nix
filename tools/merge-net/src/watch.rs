@@ -7064,9 +7064,10 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_failure_a_look_left_unwritten_is_written_by_the_next_that_may_write() {
-        let state = state("quick-busy-owed");
+    /// A hold on check-c made at q, a look last at q, and a world at r
+    /// where check-c fails twice.
+    fn check_c_held_fails_at_r(name: &str) -> (Scratch, Stand) {
+        let state = state(name);
         state.set_heads("h", "h").unwrap();
         state.set_quick("q").unwrap();
         state
@@ -7079,6 +7080,33 @@ mod tests {
             ..Stand::default()
         }
         .exits("r", "check-c", &[1, 1]);
+        (state, world)
+    }
+
+    #[test]
+    fn a_look_that_owes_a_held_checks_failure_says_so_once_and_moves_on() {
+        // The look owed a held check's failure as it heard it, and said
+        // so. Its own end then owed it again with a second line, and
+        // asked again from the same base for a failure already kept.
+        let (state, world) = check_c_held_fails_at_r("quick-owes-once");
+        let settler = Settler::new(&world, &state);
+        let looked = while_a_settle_writes(&settler, || quick_beside(&world, &state, &settler));
+        let log = said(&state);
+        assert_eq!(
+            (
+                looked,
+                log.matches("that check-c failed again at r is kept")
+                    .count(),
+                log.matches("what check-c did at r").count()
+            ),
+            (Ok(Some("r".into())), 1, 0),
+            "a look said twice that a held check's failure is kept, or asks again for it: {log}"
+        );
+    }
+
+    #[test]
+    fn a_failure_a_look_left_unwritten_is_written_by_the_next_that_may_write() {
+        let (state, world) = check_c_held_fails_at_r("quick-busy-owed");
         let settler = Settler::new(&world, &state);
         let looked = while_a_settle_writes(&settler, || quick_beside(&world, &state, &settler));
         assert_eq!(looked, Ok(None), "a look that couldn't write kept its head");
@@ -7475,6 +7503,59 @@ mod tests {
             kept_heard_twice("round-written-once", true),
             (0, Vec::new()),
             "a failure the hold says already was said as kept, or owed again"
+        );
+    }
+
+    #[test]
+    fn a_failure_at_the_head_its_hold_was_made_at_is_owed_nothing() {
+        // A hold made at k says its test failed there, though it names
+        // no later failure: met again at k while a settle writes, that
+        // was owed and said as kept.
+        let (state, world) = held_since_m("round-held-at-this-head");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "k" });
+        state.set_hold(&hold).unwrap();
+        let settler = Settler::new(&world, &state);
+        while_a_settle_writes(&settler, || {
+            failed_while_held(&state, &settler, "vm-a", "k").unwrap();
+        });
+        assert_eq!(
+            (said(&state).matches("is kept").count(), owed(&state)),
+            (0, Vec::new()),
+            "a failure at the head its hold was made at was said as kept, or owed"
+        );
+    }
+
+    #[test]
+    fn a_hold_made_after_its_test_was_heard_is_written_as_the_round_ends() {
+        // A settle of an earlier round's search can make a hold after
+        // this round heard its test fail and before the round ends: the
+        // round asked only of the holds it began with, so the failure
+        // at its head was written nowhere.
+        let state = state("round-hold-made-after").at_once(1);
+        let file = state.root.join("hold.json");
+        let made = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        let builds = std::sync::atomic::AtomicUsize::new(0);
+        // vm-a's two runs come first, so the third build is vm-b's.
+        let makes = move || {
+            if builds.fetch_add(1, Ordering::SeqCst) == 2 {
+                fs::write(&file, made.to_string()).unwrap();
+            }
+        };
+        let world = Stand {
+            head: "k".into(),
+            merges: names("m k"),
+            changed: changed("vm-a vm-b"),
+            as_it_builds: Some(Box::new(makes)),
+            ..Stand::default()
+        }
+        .exits("k", "vm-a", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        assert_eq!(
+            (round, state.hold().map(|hold| hold["fails_at"].clone())),
+            (Ok(Round::Failed("k".into())), Some(json!("k"))),
+            "a failure at k wasn't written to a hold made after it was heard: {}",
+            said(&state)
         );
     }
 
