@@ -95,8 +95,12 @@ impl Scan {
         }
     }
 
-    /// Whether the system daemon said the garbage asked of it is listed
-    /// again, since this was last asked: a pass's own answer, then.
+    /// Whether the system daemon said its garbage is listed again, untaken.
+    pub fn relisting(&self) -> bool {
+        self.relisting
+    }
+
+    /// Takes that word, so each pass has its own answer.
     pub fn take_relisting(&mut self) -> bool {
         std::mem::take(&mut self.relisting)
     }
