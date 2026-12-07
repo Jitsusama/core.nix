@@ -22,6 +22,7 @@ import Quickshell.Io
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
 import "../Hearing.js" as Hearing
+import "../Kept.js" as Kept
 import "../Marks.js" as Marks
 import "../When.js" as When
 import "Ago.js" as Ago
@@ -2315,16 +2316,56 @@ Provider {
         if (JSON.stringify(gone) === JSON.stringify(givenGone))
             return;
         givenGone = gone;
-        givenGoneFile.setText(JSON.stringify(gone));
+        givenKeep();
     }
     onGivenWholeChanged: givenLeaves(ForYouGone.standing(givenGone,
         givenWhole.waiting.map(one => one.row)))
+    // Written one at a time, so no key waits on the disk, the last asked
+    // for landing last, and a write that fails said once a shell (Kept.js
+    // says why).
+    property var givenKeeping: Kept.idle()
+    property bool givenFailSaid: false
+    function givenKeep() {
+        const text = JSON.stringify(givenGone);
+        const asked = Kept.asked(givenKeeping, text, givenGoneFile.text());
+        givenKeeping = asked.state;
+        if (asked.write)
+            givenGoneFile.setText(text);
+    }
+    // A write ended, `failed` saying why where it wasn't saved.
+    function givenKept(failed) {
+        if (failed !== "" && !givenFailSaid) {
+            givenFailSaid = true;
+            console.warn(`Now: ${Kept.failedSaid("the rows taken out of For You", failed)}`);
+        }
+        const ended = Kept.ended(givenKeeping);
+        givenKeeping = ended.state;
+        if (ended.again)
+            givenKeep();
+    }
     FileView {
         id: givenGoneFile
         path: Quickshell.statePath("for-you-taken-out.json")
+        // Read once, below, and never behind the shell's back.
+        preload: false
         blockLoading: true
+        blockWrites: false
         printErrors: false
-        onLoaded: provider.givenGone = ForYouGone.read(givenGoneFile.text())
+        onSaved: provider.givenKept("")
+        onSaveFailed: error => provider.givenKept(FileViewError.toString(error))
+        // Read before anything asks what was taken out, waiting on the
+        // file this once: read behind the shell's back, every row taken
+        // out stood in For You again until it landed, and one taken out
+        // before then was written over what the file held.
+        Component.onCompleted: provider.givenGone = ForYouGone.read(givenGoneFile.text())
+        // As the shell stops, a write still going or owed is written
+        // before it goes.
+        Component.onDestruction: {
+            if (!Kept.owedAtStop(provider.givenKeeping))
+                return;
+            givenGoneFile.blockWrites = true;
+            givenGoneFile.setText(JSON.stringify(provider.givenGone));
+        }
     }
     // A row another source gives, as For You lists it: one that says no
     // ending of its own gets Clear It among what d reads of it

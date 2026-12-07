@@ -87,6 +87,7 @@
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
   "Sessions.qml" = [
     "GivingBack.js"
+    "Kept.js"
     "PiSource.js"
     "Places.js"
     "Reopening.js"
@@ -281,6 +282,7 @@
   "launcher/Now.qml" = [
     "Fuzzy.js"
     "Hearing.js"
+    "Kept.js"
     "Marks.js"
     "When.js"
     "launcher/ActsSaid.js"

@@ -35,6 +35,7 @@ import Quickshell.Io
 import QtQuick
 import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
+import "Kept.js" as Kept
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
@@ -894,15 +895,55 @@ Singleton {
         if (JSON.stringify(left) === JSON.stringify(wantsLeft))
             return;
         wantsLeft = left;
-        wantsLeftFile.setText(JSON.stringify(left));
+        wantsKeep();
     }
     onWantRecordsChanged: wantsLeave(Waiting.wantsStanding(wantsLeft, wantRecords))
+    // Written one at a time, so no key waits on the disk, the last asked
+    // for landing last, and a write that fails said once a shell (Kept.js
+    // says why).
+    property var wantsKeeping: Kept.idle()
+    property bool wantsFailSaid: false
+    function wantsKeep() {
+        const text = JSON.stringify(wantsLeft);
+        const asked = Kept.asked(wantsKeeping, text, wantsLeftFile.text());
+        wantsKeeping = asked.state;
+        if (asked.write)
+            wantsLeftFile.setText(text);
+    }
+    // A write ended, `failed` saying why where it wasn't saved.
+    function wantsKept(failed) {
+        if (failed !== "" && !wantsFailSaid) {
+            wantsFailSaid = true;
+            console.warn(`sessions: ${Kept.failedSaid("the asks put off", failed)}`);
+        }
+        const ended = Kept.ended(wantsKeeping);
+        wantsKeeping = ended.state;
+        if (ended.again)
+            wantsKeep();
+    }
     FileView {
         id: wantsLeftFile
         path: Quickshell.statePath("wants-put-off.json")
+        // Read once, below, and never behind the shell's back.
+        preload: false
         blockLoading: true
+        blockWrites: false
         printErrors: false
-        onLoaded: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
+        onSaved: root.wantsKept("")
+        onSaveFailed: error => root.wantsKept(FileViewError.toString(error))
+        // Read before anything asks what was put off, waiting on the file
+        // this once: read behind the shell's back, every ask put off needed
+        // him again until it landed, and one put off before then was
+        // written over what the file held.
+        Component.onCompleted: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
+        // As the shell stops, a write still going or owed is written
+        // before it goes.
+        Component.onDestruction: {
+            if (!Kept.owedAtStop(root.wantsKeeping))
+                return;
+            wantsLeftFile.blockWrites = true;
+            wantsLeftFile.setText(JSON.stringify(root.wantsLeft));
+        }
     }
     // Who the daemon says the want of the session at `address` is, or "".
     function wantKnown(address) {

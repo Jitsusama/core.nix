@@ -5,5 +5,7 @@
   put off, then those another machine carried here, newest first, never put off; and Reopen
   Them All's lists given before niri says its screens count what they find gone as one walk;
   and an ask Joel put off stays among those put off, rung for no more, while its session stands
-  on that ask, though the daemon no longer says so, and a new ask there never is
+  on that ask, though the daemon no longer says so, and a new ask there never is; and two
+  asks put off a moment apart are written one at a time, the second following the first
+  with no wait on the disk, and the next shell starts with both, read before anything asks
 ''
