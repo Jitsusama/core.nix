@@ -226,12 +226,19 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
         (
             "start-show-refused",
             |here| {
-                // A show that answered would say this one is gone, and
-                // the rest would be asked started without it.
+                // Only the show is refused: the start fails on the
+                // timer that is gone, which a show that answered
+                // would say, and the rest would be started without.
                 here.gone.push("cadence-day.timer");
-                here.refusing = Some("--user s");
+                here.refusing = Some("--user show");
             },
-            (UNSTARTED, &[EVERY], (1, 1)),
+            (
+                "resuming every session on here and mac; here couldn't start agents' \
+                 timers: Failed to enqueue jobs: Unit cadence-day.timer not found. (exit \
+                 status: 5), tried again each minute",
+                &[EVERY],
+                (1, 1),
+            ),
         ),
         (
             "start-unanswered",
