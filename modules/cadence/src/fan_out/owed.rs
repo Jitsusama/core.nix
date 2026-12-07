@@ -148,6 +148,10 @@ pub(super) const UNSENT_AT_MOST: usize = 50;
 /// read would find it due. Either way the lines `owed` from earlier
 /// reads that went unsent again stay owed, and count for neither: a
 /// read with nothing new due is kept as it moved, whatever they did.
+/// A question that went unsent is never kept as owed, since it says
+/// counts the next read moves on: what the keeper was asked of each
+/// record is put back as it stood `before`, so the next read finds
+/// the question due and asks it with the counts of then.
 /// The newest [`UNSENT_AT_MOST`] are kept, each older said on stderr.
 pub(super) fn to_keep(
     before: State,
@@ -160,7 +164,12 @@ pub(super) fn to_keep(
     let (mut state, unsent) = if none_went {
         (before, Vec::new())
     } else {
-        (moved, unsent)
+        let mut moved = moved;
+        if unsent.iter().any(|line| line.asks) {
+            moved.asked = before.asked;
+        }
+        let told: Vec<Line> = unsent.into_iter().filter(|line| !line.asks).collect();
+        (moved, told)
     };
     let new = unsent.into_iter().map(|line| Owed { since: now, line });
     let all: Vec<Owed> = owed.into_iter().chain(new).collect();

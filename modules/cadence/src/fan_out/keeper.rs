@@ -7,7 +7,7 @@
 
 use super::Line;
 use crate::KEEPER;
-use crate::hour::measures::ruled::clean;
+use crate::card::quoted;
 
 /// How many reads running may fail before the keeper is asked, of the
 /// node or of one record beyond it: one run is ten minutes, so half an
@@ -23,19 +23,27 @@ pub(super) fn asks_at(running: u32) -> bool {
     running.is_multiple_of(FAILED_RUNNING) && (running / FAILED_RUNNING).is_power_of_two()
 }
 
+/// The newest count at or under `running` that the keeper is asked at
+/// ([`asks_at`]), and nothing where it isn't yet asked. A record is
+/// asked of where this is past the count it was last asked of at, so
+/// a question that didn't go is asked at the next read, with the
+/// count as it then stands, and not at the next doubling.
+pub(super) fn last_asked_at(running: u32) -> u32 {
+    match running / FAILED_RUNNING {
+        0 => 0,
+        times => FAILED_RUNNING << times.ilog2(),
+    }
+}
+
 /// The most of a failed read's last words the keeper is told.
 pub(super) const FAULT_AT_MOST: usize = 300;
 
 /// A failed read's last words as the keeper is told them. They are
-/// another's: cleaned as every line's are, and cut to
-/// [`FAULT_AT_MOST`], with a mark where more of them followed.
+/// another's, and told between quotes: cleaned, kept from closing
+/// those quotes, and cut to [`FAULT_AT_MOST`] with a mark where more
+/// of them followed ([`quoted`]).
 pub(super) fn last_words(why: &str) -> String {
-    let cleaned = clean(why);
-    let mut last: String = cleaned.chars().take(FAULT_AT_MOST).collect();
-    if last.len() < cleaned.len() {
-        last.push('…');
-    }
-    last
+    quoted(why, FAULT_AT_MOST)
 }
 
 /// What the keeper is asked once the node's read has failed `running`

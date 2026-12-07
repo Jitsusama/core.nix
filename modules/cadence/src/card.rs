@@ -243,6 +243,23 @@ pub fn one_line(words: &str) -> String {
         .collect()
 }
 
+/// Another's `words` as cadence says them between double quotes:
+/// cleaned as the hour's card is (`hour::measures::ruled::clean`),
+/// their ends trimmed, a double quote in them said as a single
+/// one, so they can't close the quote they are told in and write the
+/// rest of the sentence as cadence's, and no more than `at_most`
+/// characters of them, with a mark where more followed.
+#[must_use]
+pub fn quoted(words: &str, at_most: usize) -> String {
+    let cleaned = crate::hour::measures::ruled::clean(words).replace('"', "'");
+    let whole = cleaned.trim();
+    let mut cut: String = whole.chars().take(at_most).collect();
+    if cut.len() < whole.len() {
+        cut.push('…');
+    }
+    cut
+}
+
 fn line(out: &mut String, what: &str, xs: &[f64]) {
     let _ = match spread(xs) {
         Some(s) => writeln!(out, "{what}: {s}."),

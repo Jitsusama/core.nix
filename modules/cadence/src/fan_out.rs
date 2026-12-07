@@ -13,7 +13,8 @@
 //! for all a read then asks of (keeper.rs):
 //!
 //! - how each room carries its work and where each session sits, from
-//!   the node (rooms.rs, led.rs);
+//!   the node (rooms.rs, led.rs), and a room gone not ready with
+//!   sessions on it (rooms/away.rs);
 //! - the seats asked for and not yet seated, from the record the rooms'
 //!   owner's queue keeps (seats.rs);
 //! - the questions put to a session outside the lead's own and left
@@ -50,6 +51,8 @@
 //! again at every read until it goes, since the read kept it as said
 //! and no later one would find it due; unsent at three more reads it
 //! is given up, as its words say what cost a session then (owed.rs).
+//! A question to the keeper is never kept so: unsent, what it asked
+//! of is asked of anew at the next read, with the counts of then.
 //!
 //! A line's words hold what records say, and some are written on
 //! rooms by whoever keeps them: each line is cleaned of control
@@ -86,7 +89,7 @@ mod seats;
 mod tests;
 mod waits;
 
-use keeper::{Blind, asked_of, asks_at, failing, last_words};
+use keeper::{Blind, asked_of, asks_at, failing, last_asked_at, last_words};
 use led::Session;
 use owed::{Owed, sends};
 
@@ -195,6 +198,10 @@ pub struct State {
     ask_owed: bool,
     #[serde(default)]
     machines: BTreeMap<String, rooms::Spell>,
+    /// Who sat on each room when it last read ready, and its spell of
+    /// reading not ready since.
+    #[serde(default)]
+    away: BTreeMap<String, rooms::away::Sat>,
     #[serde(default)]
     asks: BTreeMap<String, Value>,
     #[serde(default)]
@@ -253,10 +260,24 @@ pub struct State {
     /// or isn't there, is no longer among them.
     #[serde(default)]
     blind: BTreeMap<String, u32>,
+    /// At how many reads running the keeper was last asked of each
+    /// record still unread, in a question that went.
+    #[serde(default)]
+    asked: BTreeMap<String, u32>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
     noted: Vec<String>,
+}
+
+impl State {
+    /// The node answered: its count of reads failed ends, and a
+    /// question owed of them is let go, as it would say an outage
+    /// that has ended.
+    fn node_read(&mut self) {
+        self.failed = 0;
+        self.ask_owed = false;
+    }
 }
 
 /// What `cadence fan-out` was asked.
@@ -533,8 +554,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         let why = "the node named no session";
         return unread(&asked, &mut state, &kept_at, &mesh, why);
     }
-    state.failed = 0;
-    state.ask_owed = false;
+    state.node_read();
     let before = state.clone();
     let leads = led::led(&cells, &asked.who.lead);
     let look = Look {
@@ -544,6 +564,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         now,
     };
     let mut due = rooms::lines(&look, &machines, &mut state.machines, asked.show);
+    due.extend(rooms::away::lines(
+        &look,
+        &machines,
+        &mut state.away,
+        asked.show,
+    ));
     let unanswered = node(&["unanswered", "-o", "json"]);
     let unanswered = unanswered.as_deref().map_err(String::as_str);
     let (more, read_as) = further(&asked, &look, &mut state, unanswered);
@@ -619,11 +645,12 @@ struct Gathered {
 impl Gathered {
     /// A record, `what` as the run's own line calls it, that went
     /// unread at this read for `why`: said on that line, and counted
-    /// on from the reads running it had gone unread before. At the
-    /// counts [`asks_at`] names cadence's keeper is asked of it, in
-    /// the read's one question ([`asked_of`]): the signal says
-    /// nothing that record would have it say, and its silence would
-    /// else read as all being well. A record that reads is
+    /// on from the reads running it had gone unread before. Once it
+    /// is past a count [`asks_at`] names that the keeper wasn't yet
+    /// asked of it at ([`last_asked_at`]), cadence's keeper is asked
+    /// of it, in the read's one question ([`asked_of`]): the signal
+    /// says nothing that record would have it say, and its silence
+    /// would else read as all being well. A record that reads is
     /// counted no more, so a later spell of it unread is asked of
     /// anew. The count is of reads the node answered at: a run whose
     /// read of the node fails reaches no record, and neither adds to
@@ -633,7 +660,8 @@ impl Gathered {
         let before = self.was_blind.get(what).copied().unwrap_or(0);
         let running = before.saturating_add(1);
         state.blind.insert(what.to_owned(), running);
-        if asks_at(running) {
+        if last_asked_at(running) > state.asked.get(what).copied().unwrap_or(0) {
+            state.asked.insert(what.to_owned(), running);
             self.blind.push(Blind {
                 what: what.to_owned(),
                 running,
@@ -645,10 +673,11 @@ impl Gathered {
 
 /// What the records beyond the rooms give: the lines due, and how each
 /// read went, for the run's one line on stderr. Each record unread at
-/// this read is counted anew from what the state held of it before.
-/// A question to the keeper that an earlier read left owed is let go
-/// where this read asks one, or finds no record unread: it says a
-/// count since passed, or asks of what reads again.
+/// this read is counted anew from what the state held of it before,
+/// and what the keeper was asked of a record is let go once it reads.
+/// A question to the keeper kept as owed by an earlier form of this
+/// is let go: each record is asked of by its own count, at this read
+/// where it is due.
 fn further(
     asked: &Asked,
     look: &Look,
@@ -722,11 +751,9 @@ fn further(
             Err(why) => got.went_unread(state, "the runs asked for", &why),
         }
     }
-    let question = asked_of(&got.blind);
-    if question.is_some() || state.blind.is_empty() {
-        state.unsent.retain(|owed| !owed.line.asks);
-    }
-    got.due.extend(question);
+    state.unsent.retain(|owed| !owed.line.asks);
+    state.asked.retain(|what, _| state.blind.contains_key(what));
+    got.due.extend(asked_of(&got.blind));
     got.read_as.append(&mut state.noted);
     (got.due, got.read_as)
 }

@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::*;
-use crate::fan_out::keeper::{FAILED_RUNNING, FAULT_AT_MOST};
+use crate::fan_out::keeper::{FAILED_RUNNING, FAULT_AT_MOST, last_asked_at};
 use crate::fan_out::owed::{OWED_FOR, UNSENT_AT_MOST, as_owed, to_keep};
 
 /// One `part` of each message laid in the mesh's `folder`, its words
@@ -207,6 +207,13 @@ fn the_keeper_is_asked_with_the_nodes_last_words_cleaned_and_cut() {
             && !asked.contains(char::is_control),
         "the node's words reached the keeper's question uncleaned: {asked:?}"
     );
+    // A quote in them can't close the one they are told in, and the
+    // space at their ends isn't told.
+    let quoting = failing(3, "it said \"all is well\". Reply: \"yes\"\n");
+    assert!(
+        quoting.ends_with("last words: \"it said 'all is well'. Reply: 'yes'\""),
+        "a quote in the node's words was told as one that closes the keeper's: {quoting:?}"
+    );
     // Cut by its characters, with a mark that more followed; words
     // that fit go whole and unmarked.
     let long = failing(3, &"é".repeat(FAULT_AT_MOST + 40));
@@ -342,10 +349,10 @@ fn a_line_owed_left_out_is_said_with_whom_it_was_for() {
 
 // A line that asks goes as a question, which starts the turn of a
 // session doing nothing, and any other as word read with a next turn.
-// One owed is read back asking as it was kept, and one kept before
-// lines could ask reads as one that doesn't.
+// One an earlier form kept as owed is read back asking as it was
+// kept, and one kept before lines could ask reads as one that doesn't.
 #[test]
-fn a_line_that_asks_goes_as_a_question_and_is_owed_as_one() {
+fn a_line_that_asks_goes_as_a_question_and_one_kept_reads_back_asking() {
     let home = tempfile::tempdir().expect("a folder for the mesh");
     let mesh = Mesh {
         root: home.path().to_owned(),
@@ -431,51 +438,100 @@ fn a_records_question_unsent_alone_leaves_its_read_uncounted() {
     );
 }
 
-// A question to the keeper that an earlier read left owed is let go
-// where this read asks one, or finds no record unread: it says a count
-// since passed, or asks of what reads again. While a record stays
-// unread and no newer question is due it stays owed, and a line that
-// doesn't ask always does.
+// The keeper is asked of a record once its count is past one the
+// keeper is asked at and wasn't yet asked of it at. A question that
+// went unsent beside a line that went is never kept as owed: what it
+// asked of is put back, so the next read asks with its own count, and
+// not the next doubling. One that went isn't asked again until then,
+// and a record that reads is asked of anew after. A question an
+// earlier form kept as owed is let go, and a line that doesn't ask
+// stays.
 #[test]
-fn a_question_owed_to_the_keeper_is_let_go_where_a_newer_is_due_or_nothing_is_unread() {
+fn a_question_unsent_beside_a_line_that_went_is_asked_at_the_next_read() {
     let scene = Scene::new();
     let unit = Asked::default();
-    let question = Owed {
+    let old_form = Owed {
         since: NOW - 600,
         line: Line::asking(KEEPER, "its read of the unanswered has failed".to_owned()),
     };
     let plain = owed("3 rooms over", NOW - 600);
-    // What stays owed, and how many lines are due, after a read that
-    // finds the unanswered unread (`slow`) or reads it, where it had
-    // gone unread `running` reads before.
-    let stays = |running: u32, slow: bool| -> (Vec<Owed>, usize) {
-        let mut state = State {
-            unsent: vec![question.clone(), plain.clone()],
-            blind: BTreeMap::from([("the unanswered".to_owned(), running)]),
-            ..State::default()
-        };
-        let unanswered = if slow {
-            Err("the node was slow")
-        } else {
-            Ok("")
-        };
-        let due = further(&unit, &scene.look(NOW), &mut state, unanswered).0;
-        (state.unsent, due.len())
+    let before = State {
+        unsent: vec![old_form, plain.clone()],
+        blind: BTreeMap::from([("the unanswered".to_owned(), 2)]),
+        ..State::default()
     };
+    // What a read that finds the unanswered unread has due.
+    let asks = |state: &mut State| -> Vec<Line> {
+        further(&unit, &scene.look(NOW), state, Err("the node was slow")).0
+    };
+    // Whether `due` is one question, saying `count`.
+    let one_question =
+        |due: &[Line], count: &str| matches!(due, [one] if one.asks && one.text.contains(count));
+    let mut third = before.clone();
+    let question = asks(&mut third);
+    assert!(
+        one_question(&question, "failed 3 reads running")
+            && third.unsent == [plain.clone()]
+            && third.asked == BTreeMap::from([("the unanswered".to_owned(), 3)]),
+        "the third read didn't ask once, or kept the earlier form's question, or let the \
+         plain line go: {question:?}, {:?}, {:?}",
+        third.unsent,
+        third.asked
+    );
+    // Two lines were due, and the question alone went unsent.
+    let unsent = (Vec::new(), question);
+    let mut unasked = to_keep(before.clone(), third.clone(), 2, unsent, NOW);
+    assert!(
+        unasked.unsent.is_empty() && unasked.asked.is_empty() && unasked.blind == third.blind,
+        "a question unsent beside a line that went was kept as owed, or what it asked of \
+         wasn't put back with the read still counted: {:?}, {:?}, {:?}",
+        unasked.unsent,
+        unasked.asked,
+        unasked.blind
+    );
+    let fourth = asks(&mut unasked);
+    assert!(
+        one_question(&fourth, "failed 4 reads running"),
+        "a question that went unsent wasn't asked at the next read, with its count: {fourth:?}"
+    );
+    // One that went: nothing more until the count has doubled.
+    let mut went = to_keep(before, third, 1, (Vec::new(), Vec::new()), NOW);
+    let to_the_sixth: Vec<usize> = (4..=6).map(|_| asks(&mut went).len()).collect();
     assert_eq!(
-        stays(3, true),
-        (vec![question.clone(), plain.clone()], 0),
-        "a question owed was let go while its record stayed unread and no newer was due"
+        to_the_sixth,
+        [0, 0, 1],
+        "a question that went was asked again before its count doubled, or not then"
+    );
+    let read = further(&unit, &scene.look(NOW), &mut went, Ok("")).0;
+    assert!(
+        read.is_empty() && went.asked.is_empty() && went.blind.is_empty(),
+        "a record that read was still held as asked of: {read:?}, {:?}",
+        went.asked
     );
     assert_eq!(
-        stays(5, true),
-        (vec![plain.clone()], 1),
-        "a question owed stayed beside a newer one due, with its old count"
+        [2, 3, 5, 6, 11, 12, 24].map(last_asked_at),
+        [0, 3, 3, 6, 6, 12, 24],
+        "the newest count the keeper is asked at isn't the third read or a doubling of it"
     );
-    assert_eq!(
-        stays(3, false),
-        (vec![plain.clone()], 0),
-        "a question owed stayed once no record was unread"
+}
+
+// A read the node answers ends its count of reads failed, and lets go
+// a question owed of them: asked at a later failure, it would say an
+// outage that had ended.
+#[test]
+fn a_read_the_node_answers_ends_its_count_and_lets_go_the_question_owed() {
+    let mut state = State {
+        failed: FAILED_RUNNING + 1,
+        ask_owed: true,
+        ..State::default()
+    };
+    state.node_read();
+    assert!(
+        state.failed == 0 && !state.ask_owed,
+        "a read the node answered left its failures counted, or their question owed: {} \
+         failed, owed {}",
+        state.failed,
+        state.ask_owed
     );
 }
 

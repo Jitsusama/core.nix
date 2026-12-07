@@ -7,7 +7,8 @@
 //! build starts. Two running is a spell, said once to each session
 //! that leads a working session there, once to the rooms' owner in
 //! fields its own program reads, and to the lead of them all only
-//! where three or more of its working sessions sit there.
+//! where three or more of its working sessions sit there. A room that
+//! reads not ready is another matter, and away.rs's.
 
 use std::collections::BTreeMap;
 
@@ -16,6 +17,8 @@ use serde_json::Value;
 
 use super::led::Session;
 use super::{COSTS_THE_LEAD_AT, Line, Look, seconds, tail};
+
+pub mod away;
 
 /// How many reads running a room reads over before it is said.
 const READS_RUNNING: u32 = 2;
@@ -28,6 +31,9 @@ const TOO_OLD: f64 = 600.0;
 pub struct Machine {
     pub name: String,
     ready: bool,
+    /// What its way in said where that says it is stopped, which may
+    /// be nothing more than that.
+    stopped: Option<String>,
     /// How old its facts are, in seconds.
     age: f64,
     over: bool,
@@ -76,6 +82,7 @@ fn machine(said: &Value) -> Option<Machine> {
     Some(Machine {
         name: said["machine"].as_str()?.to_owned(),
         ready: said["ready"].as_bool().unwrap_or(false),
+        stopped: said["stopped"].as_str().map(str::to_owned),
         age: said["age"].as_f64().unwrap_or(0.0),
         over: said["over"].as_bool().unwrap_or(false),
         room: said["room"].as_bool().unwrap_or(true),

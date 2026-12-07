@@ -9,8 +9,9 @@ use crate::watch::Breach;
 /// The net's round this many hours behind main's head.
 pub const NET_BEHIND_H: f64 = 3.0;
 
-/// The most of what the net's last round said of itself that is said on:
-/// git and nix write it, and the net keeps up to 400 letters of it.
+/// The most of what the net's last round said of itself that is said on,
+/// with a mark where more followed: git and nix write it, and the net
+/// keeps up to 400 letters of it.
 const UNWATCHED_WHY_CHARS: usize = 200;
 
 /// The net's round: the head it tests, when that head merged, and how many
@@ -136,6 +137,8 @@ pub fn unwatched(findings: &Path, since: i64) -> Option<Unwatched> {
 /// What the net said of main going unwatched, as the watcher is told it
 /// and the card says it: the minutes its rounds had gone on not ending when
 /// it said so, never the minutes since, as a round may have ended after.
+/// The round's own words are another's, and quoted as such
+/// ([`crate::card::quoted`]).
 #[must_use]
 pub fn unended(unwatched: &Unwatched) -> String {
     let minutes = unwatched.at.saturating_sub(unwatched.since) / 60;
@@ -143,10 +146,7 @@ pub fn unended(unwatched: &Unwatched) -> String {
         .past
         .as_ref()
         .map_or_else(String::new, |head| format!(" past {head}"));
-    let why: String = crate::card::one_line(unwatched.why.trim())
-        .chars()
-        .take(UNWATCHED_WHY_CHARS)
-        .collect();
+    let why = crate::card::quoted(&unwatched.why, UNWATCHED_WHY_CHARS);
     let why = if why.is_empty() {
         "it gave no reason".to_owned()
     } else {
@@ -351,6 +351,17 @@ mod tests {
             "2 rounds of the net in a row hadn't ended over 15 min, so no round watched main; \
              it gave no reason",
             "a word naming no head at all named one"
+        );
+        let opens = "it said \"no\" ";
+        let wordy = Unwatched {
+            why: format!("{opens}{}\n", "x".repeat(UNWATCHED_WHY_CHARS)),
+            ..headless
+        };
+        let cut = "x".repeat(UNWATCHED_WHY_CHARS - opens.len());
+        assert!(
+            unended(&wordy).ends_with(&format!("; the last said \"it said 'no' {cut}…\"")),
+            "a reason wasn't cut to its bound and marked, or a quote in it closed cadence's: {}",
+            unended(&wordy)
         );
     }
 
