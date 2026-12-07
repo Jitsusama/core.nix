@@ -128,12 +128,15 @@ pub fn builds_here() -> bool {
 
 /// The checks a refusal or a build's line speaks of: those that judge
 /// the whole tree, and with them those an earlier pass named where
-/// `also` holds any.
+/// `also` holds any, which may hold checks main has added since
+/// (`added.rs`): a writer told only of the pass looks for a failed one
+/// in its record, and finds none.
 fn which(also: &[String]) -> &'static str {
     if also.is_empty() {
         "the checks that judge the whole tree"
     } else {
-        "the checks that judge the whole tree, and those this change's earlier pass named,"
+        "the checks that judge the whole tree, and those this change's earlier pass named \
+         or main has added since,"
     }
 }
 
