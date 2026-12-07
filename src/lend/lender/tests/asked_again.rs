@@ -31,7 +31,7 @@ fn carrying(lending: &Lending) -> (mpsc::Receiver<Lent>, tokio::task::JoinHandle
         let mut used = Used::default();
         lent(
             &lender,
-            "agents-1",
+            ("agents-1", true),
             lend("/v1/messages"),
             &sending,
             &mut used,

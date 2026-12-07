@@ -12063,9 +12063,21 @@ lend, and the rest say nothing of it; an empty `prefix` starts every
 name, so it is the lend of each machine no other entry names. So an
 entry for one machine stands beside the entry its provider's
 machines share. Which entry is a machine's own turns on the name its
-link is known by, so an entry trusts no more narrowly than that name
-was pinned: a machine a make dials is held to the name booked for
-it, and one first reached another way is known by what it said. A
+link is known by, and a `prefix` trusts no more narrowly than that
+name was pinned: a machine a make dials is held to the name booked
+for it, and one first reached another way is known by what it said.
+An entry that says a `name` is the lend of no machine whose link
+only said that name: where no key the link came in by proved it and
+no make of the lender's booked it, a lend is refused 403, as `this
+machine lends nothing to NAME by the lend that names it whole, as
+its link only said that name`, and nothing is handed, so a hand an
+older link gave is taken back at the next look. The first name said
+over a way in is held to that way after and is only said all the
+same, as any machine the way let in first could have said it. No
+`prefix` that starts the name stands in for that entry, which may
+hold less than the prefix's does; the machine is lent again once a
+key proves its name or a make books it, or the entry is written as
+a `prefix`. A
 file whose entries overlap, or that says a `name`, is written only
 once every lender that reads it runs a build that knows this rule:
 an older one refuses the machines two entries start, or the whole
@@ -12086,7 +12098,8 @@ the hand back, at the next look, from each machine with a longer
 name that held it; each such machine was handed the budget's key,
 so that key is changed where one of them isn't trusted with it.
 A lend is refused 403 for a
-machine cut off, one no entry names, or one that more than one
+machine cut off, one no entry names, one an entry names whole
+whose link only said its name, or one that more than one
 entry names whole or whose longest `prefix` more than one says,
 the refusal saying which and how many, a
 budget asked that isn't the machine's, a method but `POST` or `GET`,

@@ -3949,6 +3949,7 @@ fn dialled(made: &Made) -> Program {
         // The provider said what it made, so the machine's own word
         // for its name isn't taken.
         named: Arc::new(std::sync::OnceLock::from(made.machine.clone())),
+        booked: true,
         // A machine made for the person is theirs, a peer as any
         // machine of the realm is; one an agent's make asked for is a
         // worker, so no agent makes a peer for itself.
@@ -21433,6 +21434,7 @@ mod tests {
             releases: false,
             worker: false,
             named: None,
+            booked: false,
             way: None,
             reached: None,
             hello_within: Some(link::dial::HELLO_WITHIN),
@@ -50973,6 +50975,16 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[test]
+    fn a_made_machine_is_dialled_under_the_name_its_make_booked() {
+        let way = dialled(&made_by("/nowhere/lend", "tern", a_day_out()));
+        assert_eq!(
+            (way.named.get().map(String::as_str), way.booked),
+            (Some("tern"), true),
+            "the dial holds the name before the machine links, and says a make booked it"
+        );
+    }
+
+    #[test]
     fn a_node_started_again_links_what_it_still_asks_for_and_books_what_ended() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
@@ -59255,6 +59267,7 @@ esac
             program: provider.display().to_string(),
             place: "wren-place".to_owned(),
             named: Arc::default(),
+            booked: false,
             worker: true,
         };
 
@@ -59330,6 +59343,7 @@ esac
                     program: provider.display().to_string(),
                     place: room(number),
                     named: Arc::default(),
+                    booked: false,
                     worker: true,
                 };
                 tokio::spawn(keep_linked(

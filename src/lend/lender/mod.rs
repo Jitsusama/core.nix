@@ -1652,6 +1652,20 @@ const CUTS_UNREAD: &str = "this machine's lend cuts can't be read, so it lends n
 /// its name.
 const LENDS_NOTHING_TO: &str = "this machine lends nothing to ";
 
+/// Why `machine` is lent and handed nothing by the lend that names it
+/// whole, where nothing proved its name: its link's word alone doesn't
+/// say which machine asks. The lend's refusal and the hand's say it
+/// alike, and it begins as the refusal of a machine no lend names
+/// does, so a borrower on any build knows it for a refusal of its
+/// machine ([`refuses_its_machine`]).
+fn name_only_said(machine: &str) -> String {
+    format!(
+        "{LENDS_NOTHING_TO}{machine} by the lend that names it whole, as its link only said \
+         that name: no key the link came in by proved it, and no make of this machine's \
+         booked it"
+    )
+}
+
 /// How the words a machine more than one lend names whole, or whose
 /// longest prefix more than one says ([`Written::names`]), is refused
 /// with end.
@@ -1793,10 +1807,28 @@ fn write_whole(folder: &Path, file: &Path, value: &impl serde::Serialize) -> io:
 
 /// Answers `lend`, asked by `machine`, in a task of its own: each piece
 /// of its answer comes on the receiver as the relay sends it. Dropping
-/// the receiver lets the lend go.
+/// the receiver lets the lend go. The machine is taken to be the one
+/// its name says: one whose link only said it is answered by
+/// [`answer_named`].
 #[must_use]
 pub fn answer(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver<Lent> {
-    answering(lender, machine, lend, (false, None))
+    answering(lender, machine, lend, (false, None, true))
+}
+
+/// Answers `lend` as [`answer`] does, for a machine whose name
+/// something `proved`, a key its link came in by or a make of this
+/// machine's that booked it, or whose link only said it, be it the
+/// first name said over a way that holds its far end to it after. A
+/// name only said is lent by no lend that names it whole, and by no
+/// prefix in its place: a lend for one machine is that machine's, and
+/// its link's word alone doesn't say which machine asks.
+#[must_use]
+pub fn answer_named(
+    lender: &Arc<Lender>,
+    (machine, proved): (&str, bool),
+    lend: Lend,
+) -> mpsc::Receiver<Lent> {
+    answering(lender, machine, lend, (false, None, proved))
 }
 
 /// Answers `lend`, asked by `sibling`, a room beside `machine`, of what
@@ -1816,7 +1848,12 @@ pub fn answer_beside(
     sibling: &str,
     lend: Lend,
 ) -> mpsc::Receiver<Lent> {
-    answering(lender, machine, lend, (false, Some(sibling.to_owned())))
+    answering(
+        lender,
+        machine,
+        lend,
+        (false, Some(sibling.to_owned()), true),
+    )
 }
 
 /// Answers `lend` as [`answer`] does, for this machine's own sessions
@@ -1827,17 +1864,18 @@ pub fn answer_beside(
 /// among them, is said and stands.
 #[must_use]
 pub fn answer_handed(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver<Lent> {
-    answering(lender, machine, lend, (true, None))
+    answering(lender, machine, lend, (true, None, true))
 }
 
 /// Answers `lend` as [`answer`] says, leaving a refusal another lender may
-/// lend past unsaid where `unsaid_elsewhere` says to, and as one a room
-/// `beside` its machine borrows where one is named.
+/// lend past unsaid where `unsaid_elsewhere` says to, as one a room
+/// `beside` its machine borrows where one is named, and of a machine
+/// whose name is `proved` or only said.
 fn answering(
     lender: &Arc<Lender>,
     machine: &str,
     lend: Lend,
-    (unsaid_elsewhere, beside): (bool, Option<String>),
+    (unsaid_elsewhere, beside, proved): (bool, Option<String>, bool),
 ) -> mpsc::Receiver<Lent> {
     let (sending, answers) = mpsc::channel(BACKLOG);
     // Taken as it is asked, before its task first runs, so a stop begun
@@ -1852,7 +1890,7 @@ fn answering(
             lend,
             &sending,
             in_flight,
-            (unsaid_elsewhere, beside),
+            (unsaid_elsewhere, beside, proved),
         )
         .await;
     });
@@ -1864,14 +1902,15 @@ fn answering(
 /// writes its line, answering the line's outcome and what it used. A
 /// refusal another lender may lend past is left unsaid where
 /// `unsaid_elsewhere` says to, so the lend is borrowed from there. It
-/// is carried as one a room `beside` borrows where one is named.
+/// is carried as one a room `beside` borrows where one is named, for
+/// a machine whose name is `proved` or only said.
 async fn carry(
     lender: &Lender,
     machine: &str,
     lend: Lend,
     sending: &mpsc::Sender<Lent>,
     in_flight: Option<InFlight>,
-    (unsaid_elsewhere, beside): (bool, Option<String>),
+    (unsaid_elsewhere, beside, proved): (bool, Option<String>, bool),
 ) -> (String, Used) {
     let began = Instant::now();
     let mut used = Used {
@@ -1879,7 +1918,7 @@ async fn carry(
         ..Used::default()
     };
     let ended = match &in_flight {
-        Some(_) => lent(lender, machine, lend, sending, &mut used).await,
+        Some(_) => lent(lender, (machine, proved), lend, sending, &mut used).await,
         None => Ended::Refused(refused(503, STOPPING)),
     };
     let (outcome, told) = match ended {
@@ -1991,10 +2030,11 @@ fn say(machine: &str, used: &Used, took: Duration, outcome: &str) {
 
 /// Carries `lend` for `machine`, as far as it goes, sending its answer
 /// on `sending`; for the room beside `machine` that `used` names, where
-/// it names one, of what `machine` was handed alone.
+/// it names one, of what `machine` was handed alone. Its name is
+/// `proved` or only said ([`allowed`]).
 async fn lent(
     lender: &Lender,
-    machine: &str,
+    (machine, proved): (&str, bool),
     lend: Lend,
     sending: &mpsc::Sender<Lent>,
     used: &mut Used,
@@ -2005,7 +2045,7 @@ async fn lent(
     {
         return Ended::Refused(refusal);
     }
-    let (asking, budget, limits) = match allowed(lender, machine, &lend, used) {
+    let (asking, budget, limits) = match allowed(lender, (machine, proved), &lend, used) {
         Ok(allowed) => allowed,
         Err(refusal) => return Ended::Refused(refusal),
     };
@@ -2305,10 +2345,13 @@ struct Asking {
 
 /// Whether `machine` may ask `lend`: what is carried on, through which
 /// budget, and how many requests a day it may make and what a model's
-/// may spend.
+/// may spend. A machine whose name nothing `proved` is known by its
+/// link's word alone, which any machine that link lets in may say, so
+/// the lend that names it whole is not its own, and no prefix stands
+/// in for that lend: it may hold less than the prefix's does.
 fn allowed(
     lender: &Lender,
-    machine: &str,
+    (machine, proved): (&str, bool),
     lend: &Lend,
     used: &mut Used,
 ) -> Result<(Asking, Budget, Limits), Refusal> {
@@ -2321,6 +2364,9 @@ fn allowed(
         Named::ByNone => return Err(refused(403, format!("{LENDS_NOTHING_TO}{machine}"))),
         Named::BySeveral(doubled) => return Err(refused(403, doubled.why(machine))),
     };
+    if !proved && matches!(vm.whom, Whom::Name(_)) {
+        return Err(refused(403, name_only_said(machine)));
+    }
     let named = match lend.budget.as_deref() {
         None => vm.budget.clone(),
         Some(asked) if asked == vm.budget || vm.also.iter().any(|also| also == asked) => {

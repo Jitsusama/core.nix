@@ -618,6 +618,56 @@ async fn a_lend_naming_a_machine_whole_is_that_machines_alone() {
     );
 }
 
+// A link's word of its far end's name is all a lender has where no key
+// the link came in by proved it and no make of its own booked it, and any
+// machine that link lets in may say any name. So the lend that names
+// one machine whole is no such machine's, and no prefix stands in for
+// it: the prefix's lend may hold more than the lend written for one.
+#[tokio::test]
+async fn a_name_only_said_is_lent_and_handed_nothing_by_the_lend_that_names_it_whole() {
+    let mut lending = lending_to(&json!([
+        {"name": "agents-b1", "budget": "models", "requests_a_day": 3, "hands": "models"},
+        {"prefix": "agents-", "budget": "models", "requests_a_day": 3, "hands": "models"},
+    ]));
+    let why = "this machine lends nothing to agents-b1 by the lend that names it whole, as its \
+               link only said that name: no key the link came in by proved it, and no make of \
+               this machine's booked it";
+    let mut answers = answer_named(&lending.lender, ("agents-b1", false), lend("/v1/messages"));
+    assert_eq!(
+        refusal_and_why(&mut answers).await,
+        (403, why.to_owned()),
+        "a machine known by its link's word alone isn't lent by the lend naming it whole, nor \
+         by the prefix that starts its name"
+    );
+    assert!(
+        refuses_its_machine(403, why),
+        "and its borrower knows the refusal for one of its machine, so asks no other to lend \
+         past it"
+    );
+    let looked = lending.lender.looks_at_named("agents-b1", false);
+    assert_eq!(
+        looked.hand(),
+        Ok(Hand::Nothing(Some(why.to_owned()))),
+        "nor is it handed the budget's key, by either lend, so what it was handed is taken \
+         back"
+    );
+    assert!(!lending.relay.was_asked(), "so nothing reaches the relay");
+    let _answers = answer_named(&lending.lender, ("agents-b2", false), lend("/v1/messages"));
+    lending.relay.asked().await;
+    assert_eq!(
+        lending.lender.looks_at_named("agents-b2", false).hand(),
+        Ok(Hand::Budget),
+        "a name only said that no lend names whole is lent and handed by its prefix, as ever"
+    );
+    let _answers = answer_named(&lending.lender, ("agents-b1", true), lend("/v1/messages"));
+    lending.relay.asked().await;
+    assert_eq!(
+        lending.lender.looks_at_named("agents-b1", true).hand(),
+        Ok(Hand::Budget),
+        "and the machine named whole, its name proved, is lent and handed by its own lend"
+    );
+}
+
 #[tokio::test]
 async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_taken() {
     let mut lending = lending_to(&json!([
@@ -988,7 +1038,7 @@ async fn a_lends_line_names_its_upstream_only_once_it_was_asked() {
             let mut used = Used::default();
             lent(
                 &lender,
-                "agents-1",
+                ("agents-1", true),
                 lend("/v1/messages"),
                 &sending,
                 &mut used,
@@ -1021,7 +1071,7 @@ async fn a_lends_line_names_its_upstream_only_once_it_was_asked() {
     let mut used = Used::default();
     let ended = lent(
         &lending.lender,
-        "agents-1",
+        ("agents-1", true),
         lend("/v1/messages"),
         &sending,
         &mut used,

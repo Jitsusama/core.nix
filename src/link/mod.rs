@@ -1478,6 +1478,7 @@ async fn run_paced(
         releases,
         worker,
         named,
+        booked,
         way,
         reached,
         hello_within,
@@ -1506,6 +1507,13 @@ async fn run_paced(
     // key its link came in by proved it, or this node's dial pins the
     // first name said over it and holds it to that after.
     let name_pinned = membership.proves() || named.is_some();
+    // Whether a lend that names the other end whole follows its name:
+    // a key its link came in by proved it, or a make of this node's
+    // booked it, so the dial held the name before the machine linked
+    // and no other was let say hello above. The first name said over
+    // a way is held to that way after, and was only said all the
+    // same.
+    let name_booked = membership.proves() || (booked && named.is_some());
     let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases);
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
@@ -1649,7 +1657,7 @@ async fn run_paced(
         ),
         whole: Whole::default(),
         paths: Paths::default(),
-        lender: lends_to(starting.as_ref(), worker || releases),
+        lender: lends_to(starting.as_ref(), worker || releases, name_booked),
         hand: hand_of(starting.as_ref()),
         hyphae: hyphae::Answering::new().reading_views(other.views),
         sensing: Sensing::new(
@@ -1738,10 +1746,10 @@ async fn run_paced(
         end.watch_left(Vec::new(), waited);
         return result;
     }
-    let _handing = handing_through(&end.lender, &end.said).map(|lender| {
+    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {
         hands::Handing::start(
             Arc::clone(lender),
-            end.other.clone(),
+            (end.other.clone(), name_booked),
             end.runs.saying.clone(),
             end.worker,
         )
@@ -2868,9 +2876,9 @@ fn health_of(starting: Option<&Starting>) -> OwnHealth {
 /// The lender this end hands the other its lend through, if any: only
 /// one it lends through, and only to an end whose `said` hello takes
 /// what is handed, since an older end would refuse each frame of it.
-fn handing_through<'a>(lending: &'a Lending, said: &Hello) -> Option<&'a Arc<Lender>> {
+fn handing_through<'a>(lending: &'a Lending, said: &Hello) -> Option<(&'a Arc<Lender>, bool)> {
     match lending {
-        Lending::By(lender) if said.hands => Some(lender),
+        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),
         _ => None,
     }
 }
@@ -2887,13 +2895,13 @@ fn hand_of(starting: Option<&Starting>) -> Option<Arc<Lender>> {
 /// What this machine lends the other end, as `starting` says; none where
 /// the link carries no starts, so every lend it asks is refused. What it
 /// was handed to lend itself is no such lend ([`hand_of`]).
-fn lends_to(starting: Option<&Starting>, borrows: bool) -> Lending {
+fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {
     let lender = starting
         .and_then(|starting| starting.lender.clone())
         .filter(|lender| !lender.lends_a_hand());
     match lender {
         _ if !borrows => Lending::NotToIt,
-        Some(lender) => Lending::By(lender),
+        Some(lender) => Lending::By(lender, name_booked),
         None => Lending::Nothing,
     }
 }
@@ -3199,7 +3207,12 @@ async fn sensed_by_node(
 /// where this machine lends nothing; or nothing to it, where it is
 /// neither.
 enum Lending {
-    By(Arc<Lender>),
+    /// Through its lender, and whether a lend that names the other
+    /// end whole follows its name: a key its link came in by proved
+    /// it or a make of this machine's booked it, where a name only
+    /// said is lent and handed nothing by such a lend
+    /// ([`lender::answer_named`]).
+    By(Arc<Lender>, bool),
     Nothing,
     NotToIt,
 }
@@ -6758,12 +6771,13 @@ impl<S: Store> End<S> {
     /// when the other end is a worker of this machine or a machine its
     /// node made, such as one made for the person, and this machine lends.
     /// The lender knows the machine by this link's other end, and holds it
-    /// to the same budgets as a worker. A room beside this one that
+    /// to the same budgets as a worker; an end whose name nothing proved
+    /// is lent by no lend that names it whole. A room beside this one that
     /// something proved is lent what this machine was handed instead
     /// ([`Self::lend_beside`]).
     fn lend_here(&mut self, ask: u64, lend: Lend) {
         let lender = match &self.lender {
-            Lending::By(lender) => Ok(lender.clone()),
+            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),
             _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),
             Lending::Nothing => Err(format!("{} lends nothing", self.here)),
             Lending::NotToIt => Err(format!(
@@ -6771,7 +6785,7 @@ impl<S: Store> End<S> {
                 self.here, self.other
             )),
         };
-        let lender = match lender {
+        let (lender, name_booked) = match lender {
             Ok(lender) => lender,
             Err(why) => {
                 said!("{} asked {} to lend, refused: {why}", self.other, self.here);
@@ -6781,7 +6795,7 @@ impl<S: Store> End<S> {
                 return;
             }
         };
-        let answers = lender::answer(&lender, &self.other, lend);
+        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);
         self.hand_answers(ask, answers);
     }
 
@@ -13120,6 +13134,7 @@ mod tests {
             worker: false,
             hello_within: Some(dial::HELLO_WITHIN),
             named: None,
+            booked: false,
             way: None,
             reached: None,
         }
@@ -30649,9 +30664,38 @@ mod tests {
     async fn said_to_tern(
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
     ) -> Vec<Frame> {
+        said_to_tern_lent_by(handing_tern, shaped).await
+    }
+
+    /// As [`handing_tern`], its lend naming tern whole rather than by a
+    /// prefix that starts its name.
+    fn handing_tern_alone(dir: &std::path::Path) -> Lender {
+        let lender = handing_tern(dir);
+        let file = dir.join("lends.json");
+        let written = std::fs::read_to_string(&file).expect("the lend reads");
+        rewritten(&file, &written.replace("\"prefix\"", "\"name\""));
+        lender
+    }
+
+    /// What skiff says to tern as [`said_to_tern`] says, lending through
+    /// the lender `lending` makes over a folder.
+    async fn said_to_tern_lent_by(
+        lending: impl FnOnce(&std::path::Path) -> Lender,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+    ) -> Vec<Frame> {
+        said_to_tern_let_in_by(realm("skiff"), lending, shaped).await
+    }
+
+    /// What skiff says to tern as [`said_to_tern_lent_by`] says, the
+    /// link let in by `membership`.
+    async fn said_to_tern_let_in_by(
+        membership: impl Membership,
+        lending: impl FnOnce(&std::path::Path) -> Lender,
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+    ) -> Vec<Frame> {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let starting = Starting {
-            lender: Some(Arc::new(handing_tern(dir.path()))),
+            lender: Some(Arc::new(lending(dir.path()))),
             ..steering(dir.path())
         };
         let (near, far) = tokio::io::duplex(1 << 16);
@@ -30660,7 +30704,7 @@ mod tests {
             let connection = shaped(connection(reading, writing));
             run(
                 Memory::default(),
-                &realm("skiff"),
+                &membership,
                 connection,
                 None,
                 Some(starting),
@@ -30730,13 +30774,119 @@ mod tests {
         }
     }
 
+    /// What skiff says to tern as [`said_to_tern_lent_by`] says, its lend
+    /// naming tern whole, over a way in that pins `named` and whose
+    /// make `booked` that name or didn't.
+    async fn said_to_tern_alone(named: Option<OnceLock<String>>, booked: bool) -> Vec<Frame> {
+        said_to_tern_lent_by(handing_tern_alone, move |connection| Connection {
+            releases: true,
+            named: named.map(Arc::new),
+            booked,
+            ..connection
+        })
+        .await
+    }
+
+    /// How the first lend among `said` was answered.
+    fn lent_among(said: &[Frame]) -> Option<Lent> {
+        said.iter().find_map(|frame| match frame {
+            Frame::Lent { lent, .. } => Some(lent.clone()),
+            _ => None,
+        })
+    }
+
+    /// The first lend handed among `said`.
+    fn handed_among(said: &[Frame]) -> Option<Hands> {
+        said.iter().find_map(|frame| match frame {
+            Frame::Hands(hands) => Some(hands.clone()),
+            _ => None,
+        })
+    }
+
+    // A lend written for one machine by its whole name is that machine's
+    // alone, and its link is all that says which machine it reaches.
+    // Where the hello alone said the name, be it the first over a way
+    // that holds its far end to that name after, any machine the way
+    // lets in could have said it, so it is lent and handed nothing.
+    #[tokio::test]
+    async fn a_lend_naming_a_machine_whole_is_no_machines_whose_link_only_said_its_name() {
+        let tern = || OnceLock::from("tern".to_owned());
+        // A name no way pins, the first said over a way that pins it
+        // from then, one a way held before that no make booked, and a
+        // make said to book a name over a way that pins none.
+        for (named, booked, how) in [
+            (None, false, "a name only said"),
+            (
+                Some(OnceLock::new()),
+                false,
+                "the first name said over a way",
+            ),
+            (Some(tern()), false, "a name a way held that no make booked"),
+            (
+                None,
+                true,
+                "a name said to be booked over a way that pins none",
+            ),
+        ] {
+            let said = said_to_tern_alone(named, booked).await;
+            assert_eq!(
+                lent_among(&said),
+                Some(Lent::Refused {
+                    status: 403,
+                    why: "this machine lends nothing to tern by the lend that names it whole, \
+                          as its link only said that name: no key the link came in by proved \
+                          it, and no make of this machine's booked it"
+                        .to_owned(),
+                }),
+                "{how} is lent nothing by the lend that names it whole"
+            );
+            assert!(
+                handed_among(&said).is_some_and(|hands| hands.is_taken_back()),
+                "{how} is handed no key, what an older link handed taken back: {said:?}"
+            );
+        }
+    }
+
+    // Where a make of this node's booked the name before the machine
+    // linked, or the key the link came in by proved it, the lend that
+    // names the machine whole is its own.
+    #[tokio::test]
+    async fn a_lend_naming_a_machine_whole_follows_a_name_a_key_proved_or_a_make_booked() {
+        let proven = Proven {
+            by: realm("skiff"),
+            far: "tern".to_owned(),
+        };
+        let working = |connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let keyed = said_to_tern_let_in_by(proven, handing_tern_alone, working).await;
+        let booked = said_to_tern_alone(Some(OnceLock::from("tern".to_owned())), true).await;
+        for (said, how) in [
+            (keyed, "the key its link came in by proved"),
+            (booked, "its make booked"),
+        ] {
+            assert_eq!(
+                lent_among(&said),
+                Some(Lent::Refused {
+                    status: 403,
+                    why: "tern may not ask for /elsewhere".to_owned(),
+                }),
+                "a name {how} is lent by its own lend, which refuses only the path"
+            );
+            let hands = handed_among(&said).expect("skiff hands tern its lend");
+            assert_eq!(hands.key, crate::lend::Key("Bearer room-key".to_owned()));
+            assert_eq!(hands.lend["vms"][0]["budget"], "room", "a name {how}");
+        }
+    }
+
     // Round 2's F3 and F9: an older end's link was read only as far as
     // its Lent, before any lend would have been handed, so it proved
     // nothing; whether one is handed at all is weighed here instead.
     #[test]
     fn a_lend_is_handed_only_through_a_lender_to_an_end_that_takes_one() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let lending = Lending::By(Arc::new(handing_tern(dir.path())));
+        let lending = Lending::By(Arc::new(handing_tern(dir.path())), true);
         let older = Hello {
             hands: false,
             ..realm("tern").hello()
@@ -30919,8 +31069,13 @@ mod tests {
         // Looked at every few milliseconds and handed again only hourly,
         // so each frame after the first is a look's.
         let paces = (Duration::from_millis(5), Duration::from_secs(3600));
-        let _handing =
-            hands::Handing::start_paced(lender.clone(), "tern".to_owned(), saying, false, paces);
+        let _handing = hands::Handing::start_paced(
+            lender.clone(),
+            ("tern".to_owned(), true),
+            saying,
+            false,
+            paces,
+        );
         assert!(
             handed_next(&mut said).await.is_taken_back(),
             "a link coming up to a machine cut off takes back what an older one handed"
@@ -30970,7 +31125,8 @@ mod tests {
         // why is the lender's to say once, not each look's nor each
         // link-up's.
         let (saying, mut said_again) = mpsc::unbounded_channel();
-        let _again = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
+        let _again =
+            hands::Handing::start_paced(lender, ("tern".to_owned(), true), saying, false, paces);
         assert!(
             handed_next(&mut said_again).await.is_taken_back(),
             "a link that comes up again takes back as the first did"
@@ -31006,10 +31162,16 @@ mod tests {
         let lender = Arc::new(handing_tern(dir.path()));
         let paces = (Duration::from_millis(5), Duration::from_secs(3600));
         let (saying, mut said) = mpsc::unbounded_channel();
-        let _handing =
-            hands::Handing::start_paced(lender.clone(), "tern".to_owned(), saying, false, paces);
+        let _handing = hands::Handing::start_paced(
+            lender.clone(),
+            ("tern".to_owned(), true),
+            saying,
+            false,
+            paces,
+        );
         let (saying, mut said_again) = mpsc::unbounded_channel();
-        let _again = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
+        let _again =
+            hands::Handing::start_paced(lender, ("tern".to_owned(), true), saying, false, paces);
         let file = dir.path().join("lends.json");
         let written = std::fs::read_to_string(&file).expect("the lend reads");
         let mut dropped: Value = serde_json::from_str(&written).expect("a lend");
@@ -31071,7 +31233,8 @@ mod tests {
         // it is made and read here only later, by however long a loaded
         // machine takes to get to it.
         let started = tokio::time::Instant::now();
-        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
+        let _handing =
+            hands::Handing::start_paced(lender, ("tern".to_owned(), true), saying, false, paces);
         let first = handed_next(&mut said).await;
         assert!(!first.is_taken_back(), "it is handed as it starts");
         // The key's command fails once, putting back the one that works
@@ -31148,7 +31311,7 @@ mod tests {
             let paces = (Duration::from_millis(5), Duration::from_secs(3600));
             let _handing = hands::Handing::start_paced(
                 Arc::new(lender),
-                "tern".to_owned(),
+                ("tern".to_owned(), true),
                 saying,
                 feeding,
                 paces,
