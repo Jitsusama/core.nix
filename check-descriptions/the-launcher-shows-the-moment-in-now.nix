@@ -48,5 +48,10 @@
   which puts it back though its notice was read since, but not from under him inside it;
   cleared while its notice's card is up it is back once the card rests; Slack's row goes
   the same way among its own acts; and with the launcher shut a new critical notice lets
-  the row go, so that one read leaves the first counted
+  the row go, so that one read leaves the first counted; and
+  Sessions to Reopen holding a session another machine carried here goes on d, out of For
+  You, home's row and every count, Agents' row made or not, by Not Now while it holds the
+  last boot's too, which puts those off as ever, and by Clear It without them, which puts
+  nothing off and goes back on u, and it's back on a session that wasn't there, the same
+  one left by a later boot or carried here again
 ''

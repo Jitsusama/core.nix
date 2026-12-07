@@ -169,7 +169,7 @@ ShellRoot {
         id: agents
 
         readonly property var settings: ({ name: "agents" })
-        readonly property var toReopen: null
+        property var toReopen: null
         readonly property var rows: ({})
         property var wants: ({})
         property var answered: []
@@ -3083,6 +3083,7 @@ ShellRoot {
         everyAskHasAWayOut(forYou, toDo);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
         latelyRowGoesOut(toDo);
+        reopenRowGoesOut(toDo);
         doneKept(toDo);
         historyAddsUp(toDo);
         shut(piece, toDo);
@@ -4149,6 +4150,114 @@ ShellRoot {
         Notices.history = wasHistory;
         WaitingOnYou.now = [];
         now.openedAt = wasOpenedAt;
+    }
+
+    // Sessions to Reopen says an ending of its own for the last boot's
+    // alone, so holding a session another machine carried here it took no
+    // d that moved it and stood at For You's top, against Joel's rule of
+    // 2026-12-06 (a review round's finding). Holding one, d takes the row
+    // out of For You and every count, back once a session comes that
+    // wasn't there. With the last boot's in it too d is Not Now still,
+    // putting those off as it always did and with no way back; with none
+    // of them it's Clear It, which puts nothing off and goes back on u.
+    // A session keeps pi's id for it, so the same one left by a later boot
+    // or carried here again is one that wasn't there; and the tray counts
+    // the sessions themselves, so it leaves the row out while Agents has
+    // made none, as in a shell not yet opened.
+    function reopenRowGoesOut(toDo) {
+        const lost = id => ({ id: id, title: `Lost ${id}` });
+        const ferried = (id, at) => Object.assign(lost(id), { carried: { from: "far", at: at } });
+        const all = { key: "verb:agents:to-reopen:all", name: "Reopen Them All", run: () => {} };
+        const notNow = { key: "verb:agents:to-reopen:notNow", name: "Not Now", act: "ending",
+            run: () => Sessions.putOffLastBoot() };
+        // Agents' row as it says itself: Not Now only while the last boot left any.
+        const holds = (boot, carried) => {
+            Sessions.lastBoot = boot.map(lost);
+            Sessions.apart = carried;
+            Sessions.toReopen = Sessions.lastBoot.concat(Sessions.apart);
+            agents.toReopen = Sessions.toReopen.length === 0 ? null : {
+                key: "agents:to-reopen", name: "Sessions to Reopen",
+                forYou: { kind: "do", source: "sessions" },
+                verbs: () => [all].concat(Sessions.lastBoot.length === 0 ? [] : [notNow])
+            };
+        };
+        const above = () => now.waiting.verbs().find(row => row.key === "agents:to-reopen") ?? null;
+        const dReads = () => JSON.stringify((above()?.operands() ?? [])
+            .filter(act => act.act === "ending").map(act => `${act.name} ${typeof act.undo}`));
+        const clearIt = () => above().operands().find(act => act.act === "ending").run();
+        // Whether it stands in For You, For You's count, the tray's and the
+        // in-tray's own, its row's side, what home's row says, and how often
+        // the last boot's were put off.
+        const says = () => [above() !== null, now.toDoCount, ForYouHolds.count, inTray.value,
+            now.waiting.side, now.homeSays(), Sessions.lastBootPutOff];
+        WaitingOnYou.now = [toDo("Sign In")];
+        holds(["s-boot"], []);
+        const steps = [says()];
+        expect("holding the last boot's alone, d reads its own Not Now",
+            dReads() === '["Not Now undefined"]', dReads());
+        // With one carried here too, Not Now puts the last boot's off as
+        // before, and now the row goes with them: at once, while the
+        // daemon still offers them, and still once it has answered.
+        holds(["s-boot"], [ferried("s-carried", "1")]);
+        expect("holding one carried here with them, d reads Not Now still, with no way back",
+            dReads() === '["Not Now undefined"]', dReads());
+        clearIt();
+        steps.push(says());
+        holds([], [ferried("s-carried", "1")]);
+        steps.push(says());
+        // One that wasn't there is carried here: back, holding both.
+        holds([], [ferried("s-carried", "1"), ferried("s-new", "2")]);
+        steps.push(says());
+        // That one reopened, the first still waits: it stays, let go when
+        // it came back. None of the last boot's in it, d is Clear It, and
+        // u straight after puts the row back as it was.
+        holds([], [ferried("s-carried", "1")]);
+        steps.push(says());
+        expect("holding those carried here alone, d reads Clear It, with a way back for u",
+            dReads() === '["Clear It function"]', dReads());
+        const cleared = above().operands().find(act => act.act === "ending");
+        cleared.run();
+        steps.push(says());
+        cleared.undo();
+        steps.push(says());
+        cleared.run();
+        steps.push(says());
+        // The same session reopened and carried here again is one that
+        // wasn't there, though pi's id for it is the one recorded.
+        holds([], [ferried("s-carried", "3")]);
+        steps.push(says());
+        // Out with one of the last boot's, the next boot leaves that same
+        // session: back.
+        holds(["s-boot"], [ferried("s-carried", "3")]);
+        clearIt();
+        Sessions.restoring = { boot: "the-next" };
+        holds(["s-boot"], []);
+        steps.push(says());
+        // Out, and Agents' row unmade as in a shell not yet opened: the
+        // tray, which counts the sessions themselves, leaves it out too.
+        holds(["s-boot"], [ferried("s-carried", "3")]);
+        clearIt();
+        agents.toReopen = null;
+        steps.push(says());
+        holds([], [ferried("s-carried", "3")]);
+        steps.push(says());
+        const there = [true, 2, 2, "2", "2 to do",
+            "Sessions to Reopen \u00b7 1 more"];
+        const out = [false, 1, 1, "1", "1 to do", "Sign In"];
+        // The last of each is how often the last boot's were put off: once
+        // by each Not Now, never by Clear It or by u.
+        const wanted = [[there, 0], [out, 1], [out, 1], [there, 1], [there, 1], [out, 1],
+            [there, 1], [out, 1], [there, 1], [there, 2], [out, 3], [out, 3]]
+            .map(step => step[0].concat([step[1]]));
+        expect("Sessions to Reopen taken out of For You with d is off every count, Agents' row "
+            + "made or not, the last boot's put off by Not Now alone, back on a session that "
+            + "wasn't there, the same one offered anew, or on u after Clear It",
+            JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
+        now.givenLeaves({});
+        holds([], []);
+        Sessions.restoring = { boot: "the-last" };
+        Sessions.lastBootPutOff = 0;
+        WaitingOnYou.now = [];
     }
 
     // Every row Now makes for For You as Joel's to do offers inside a way to
