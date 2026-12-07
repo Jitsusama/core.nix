@@ -1,10 +1,12 @@
 //! Links a tool keeps under a folder to hold its builds from collection,
 //! as the survey finds them through Nix's indirect roots and offers them.
 
+use crate::daemon::{CALM, Home, nearly_full, tick, wall};
 use crate::discover::{dir, file};
 use crate::survey::{DAY, find, offers, real, written_ago};
 use disk_guard::activity::Process;
-use disk_guard::config::Config;
+use disk_guard::config::{Config, Source};
+use disk_guard::keeps::keep;
 use disk_guard::plan::Class;
 use disk_guard::survey::Action;
 use std::os::unix::fs::symlink;
@@ -40,6 +42,11 @@ fn rooted(gcroots: &Path, name: &str, path: &Path, to: &str, ago: f64) -> PathBu
 /// development shell's `up` mark is written each time it's entered, with
 /// its environment's link written as long ago as the tree's oldest.
 fn tree(gcroots: &Path, trees: &Path, name: &str, ago: f64) -> PathBuf {
+    tree_linking(gcroots, trees, name, ago, "/nix/store/abc-env")
+}
+
+/// As [`tree`], its environment's link pointing at `to`.
+fn tree_linking(gcroots: &Path, trees: &Path, name: &str, ago: f64, to: &str) -> PathBuf {
     let place = dir(&trees.join(name).join(".dev"));
     file(&place.join("up"), "");
     written_ago(&place.join("up"), ago);
@@ -47,7 +54,7 @@ fn tree(gcroots: &Path, trees: &Path, name: &str, ago: f64) -> PathBuf {
         gcroots,
         name,
         &place.join("shell-envs/x86_64-linux"),
-        "/nix/store/abc-env",
+        to,
         3.0 * DAY,
     );
     written_ago(&place.join("shell-envs"), 3.0 * DAY);
@@ -129,4 +136,43 @@ fn only_a_link_into_the_store_the_source_names_is_offered() {
     let found = offers(&config(&gcroots, &trees, ENVS), &[], &|_| false);
     let paths: Vec<_> = found.iter().map(|offer| &offer.candidate.path).collect();
     assert_eq!(paths, [&named], "only the named link into the store");
+}
+
+// A keep promises that nothing on, around or inside its folder is
+// cleared. A tool's link was judged only where it points, in the store,
+// where no keep on its tree reaches, so a kept tree lost the link and
+// its shell's environment went at the next collection.
+#[test]
+fn a_keep_on_a_tree_holds_the_link_its_tool_keeps_there() {
+    let home = Home::new();
+    let gcroots = dir(&home.root.join("gcroots"));
+    dir(&gcroots.join("auto"));
+    let trees = dir(&home.root.join("trees"));
+    // The environment is there in the store, as a live link's is.
+    let store = dir(&home.root.join("store"));
+    let env = dir(&store.join("abc-env"));
+    let linked = |name| tree_linking(&gcroots, &trees, name, 3.0 * DAY, env.to_str().unwrap());
+    let (kept, left) = (linked("kept"), linked("left"));
+    let state = home.root.join("state");
+    keep(&state, &trees.join("kept"), "back next week", wall()).unwrap();
+    let mut config = nearly_full(&home);
+    config.nix.roots = gcroots;
+    config.nix.store = store;
+    config.sources.insert(
+        "envs".to_owned(),
+        Source::StoreRoots {
+            roots: vec![trees],
+            pattern: r"^(?P<place>.*/\.dev)/shell-envs/[^/]+$".to_owned(),
+            unused: disk_guard::units::Span::parse("1d").unwrap(),
+        },
+    );
+    home.guard(config).step(&tick(), &CALM).unwrap();
+    let there = |link: &Path| link.symlink_metadata().is_ok();
+    assert!(
+        there(&kept) && !there(&left),
+        "a kept tree's link went ({}), or an unkept tree's link stayed ({}), so nothing \
+         shows the pass took links at all",
+        !there(&kept),
+        there(&left)
+    );
 }

@@ -485,7 +485,11 @@ or launchd, and [`home.nix`][2] the account's.
   any keep beneath it until it sets `leaves_files` or names the folder
   it clears. A `path` named through a link is offered where it lives,
   as a keep names its own folder: a pass refuses to open a link, so
-  such a command was offered and then failed at every pass. podman's
+  such a command was offered and then failed at every pass. What's
+  offered that is itself a link, as a store root a tool keeps in a
+  tree is, is judged where it lies as well as where it points:
+  judged resolved alone it lay in the store, where no keep on its
+  tree reaches, so a kept tree lost the roots of its shells. podman's
   prunes take images and build cache and never a volume, so a keep
   inside its storage's `volumes` holds neither, and
   one anywhere else in the storage, on it or around it holds both.
