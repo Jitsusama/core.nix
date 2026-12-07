@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::again::{C1, C2, asleep_an_hour, resumes_owed};
 use super::carry::{heard, keep, runs_on_mac};
-use super::{Machine, json, machine, plan, scratch};
+use super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 
 /// What a look from this machine at `at` journals.
 fn look(looking: &mut Looking, state: &Path, at: u64, here: &mut Machine) -> Vec<String> {
@@ -306,12 +306,12 @@ fn unlisted(lines: Vec<String>) -> Vec<String> {
 }
 
 /// The journal line telling that the sessions couldn't be listed, `realm`
-/// saying where, for `why`.
-fn unlisted_line(realm: &str, why: &str) -> String {
+/// saying where, for `why`, the `nth` its realm told within the hour.
+fn unlisted_line(realm: &str, nth: usize, why: &str) -> String {
     format!(
-        "<4>couldn't list every machine to give a stop, told up to 4 times an hour for each \
-         realm: couldn't list the sessions{realm}: {why}, so the machines running only those \
-         may run on"
+        "<4>couldn't list every machine to give a stop, told again hourly while it fails the \
+         same way, line {nth} of at most 4 this hour for its realm: couldn't list the \
+         sessions{realm}: {why}, so the machines running only those may run on"
     )
 }
 
@@ -330,7 +330,10 @@ fn a_listing_that_fails_is_told_once_ahead_of_the_gives_and_an_hour_from_a_step(
     let first = look(&mut looking, &state, ahead, &mut here);
     assert_eq!(
         first,
-        [unlisted_line("", "down"), format!("gave mac the stop {C2}")],
+        [
+            unlisted_line("", 1, "down"),
+            format!("gave mac the stop {C2}")
+        ],
         "why the machines couldn't be listed is told once, ahead of the gives"
     );
     let same = look(&mut looking, &state, ahead + 5_000, &mut here);
@@ -350,9 +353,9 @@ fn a_listing_that_fails_is_told_once_ahead_of_the_gives_and_an_hour_from_a_step(
     let again = look(&mut looking, &state, 5_000 + AGAIN_MOST_MS, &mut here);
     assert_eq!(
         again,
-        [unlisted_line("", "down")],
+        [unlisted_line("", 1, "down")],
         "a failure that lasts is told again an hour from that look, not an hour from the \
-         stamp ahead of the clock"
+         stamp ahead of the clock, the first of its new hour"
     );
 }
 
@@ -373,9 +376,11 @@ fn a_listing_that_fails_again_after_a_look_that_listed_is_told_again() {
     here.refusing = Some("sessions");
     let again = unlisted(look(&mut looking, &state, 3_000, &mut here));
     assert!(
-        first == [unlisted_line("", "down")] && listed.is_empty() && again == first,
+        first == [unlisted_line("", 1, "down")]
+            && listed.is_empty()
+            && again == [unlisted_line("", 2, "down")],
         "a listing that fails in the same words after one that worked is told again, as on \
-         main: {first:?} {listed:?} {again:?}"
+         main, as the second of its hour: {first:?} {listed:?} {again:?}"
     );
 }
 
@@ -391,14 +396,20 @@ fn a_listing_that_fails_for_a_new_stop_after_none_stood_is_told_again() {
     };
 
     let first = unlisted(look(&mut looking, &state, 1_000, &mut here));
-    pineapple::resume::resume(&state.join("stops"), "all", 1_500, "joel").expect("resumed");
+    resumed(&state, 1_500);
+    here.asked.clear();
     let none_stood = unlisted(look(&mut looking, &state, 2_000, &mut here));
+    let listings = asked_with(&here, "mycelium sessions");
     keep(&state, C1, &heard("slack:C1:1.000000"));
     let new_stop = unlisted(look(&mut looking, &state, 3_000, &mut here));
     assert!(
-        first == [unlisted_line("", "down")] && none_stood.is_empty() && new_stop == first,
+        first == [unlisted_line("", 1, "down")]
+            && none_stood.is_empty()
+            && listings.is_empty()
+            && new_stop == [unlisted_line("", 2, "down")],
         "a new stop meeting the failure told for the last, with a look between where none \
-         stood, is told it, as on main: {first:?} {none_stood:?} {new_stop:?}"
+         stood and none was listed, is told it, as on main: {first:?} {none_stood:?} \
+         {listings:?} {new_stop:?}"
     );
 }
 
@@ -430,14 +441,14 @@ fn a_realms_listing_is_held_apart_from_another_realms() {
         here.refusal = Some(why);
         told.extend(unlisted_at(at, &mut here));
     }
-    let in_a = |why: &str| unlisted_line(" in a", why);
+    let in_a = |nth: usize, why: &str| unlisted_line(" in a", nth, why);
     assert_eq!(
         told,
         [
-            in_a("down 1"),
-            in_a("down 2"),
-            in_a("down 3"),
-            in_a("down 4")
+            in_a(1, "down 1"),
+            in_a(2, "down 2"),
+            in_a(3, "down 3"),
+            in_a(4, "down 4")
         ],
         "a realm's listing failing in new words at each look is told four times within the \
          hour, not once a look"
@@ -447,7 +458,7 @@ fn a_realms_listing_is_held_apart_from_another_realms() {
     let other = unlisted_at(6_000, &mut here);
     assert_eq!(
         other,
-        [unlisted_line(" in b", "down")],
+        [unlisted_line(" in b", 1, "down")],
         "and another realm's failure is told at once, though the first's four are spent"
     );
 }
