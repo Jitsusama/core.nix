@@ -44397,6 +44397,9 @@ mod tests {
         /// A record that names this machine, laid as skiff was made:
         /// it bears no mark.
         Laid(&'static str),
+        /// A record that names this machine, kept on the first word
+        /// of an end that said it made skiff: it bears the mark.
+        Marked(&'static str),
         /// A record that can't be read: a folder where its file is.
         Unreadable,
         /// No record, and no folder shared to keep one in: skiff's
@@ -44413,6 +44416,12 @@ mod tests {
                 Self::Laid(maker) => {
                     std::fs::create_dir_all(&shares.state).expect("its state");
                     std::fs::write(record, format!("{maker}\n")).expect("its maker laid");
+                }
+                Self::Marked(maker) => {
+                    std::fs::create_dir_all(&shares.state).expect("its state");
+                    std::fs::write(record, format!("{maker}\n")).expect("its maker kept");
+                    std::fs::write(shares.state.join("said-made-by"), format!("{maker}\n"))
+                        .expect("the mark of a first word");
                 }
                 Self::Unreadable => {
                     std::fs::create_dir_all(record).expect("a folder in its place");
@@ -56937,6 +56946,28 @@ mod tests {
     #[tokio::test]
     async fn no_line_of_an_opening_or_a_take_tells_a_refused_maker_which_machine_is_recorded() {
         let told = told_of_two_takes(Kept::Laid("avocet"), |_| {}).await;
+        assert_eq!(told, [true, true], "each held as any other end's");
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().find(|line| line.contains("avocet")),
+            None,
+            "no line names the machine the record holds"
+        );
+        let keeps = "tern says it made this machine, which keeps another machine's word alone";
+        assert!(
+            said.iter().any(|line| line.starts_with(keeps)),
+            "and as the link opens it says another machine's word is kept: {said:?}"
+        );
+    }
+
+    // The record a line's silence keeps from such an end is one kept
+    // on an end's first word, which the node says to none: one laid as
+    // the machine was made is said as `made_by` to every end that
+    // takes facts. This holds the same two lines over a record that
+    // bears the mark (the council on ac9aac95, F11, 7 December 2026).
+    #[tokio::test]
+    async fn no_line_of_an_opening_or_a_take_names_a_record_kept_on_a_first_word() {
+        let told = told_of_two_takes(Kept::Marked("avocet"), |_| {}).await;
         assert_eq!(told, [true, true], "each held as any other end's");
         let said = crate::lines::said();
         assert_eq!(

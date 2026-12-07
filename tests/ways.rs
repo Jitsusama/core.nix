@@ -829,3 +829,35 @@ fn a_record_of_the_maker_that_names_no_machine_keeps_no_way_passed_on() {
         "a way is kept passed on while the record names no machine"
     );
 }
+
+// Which machine the record names is no secret where the record was
+// laid as the machine was made: the node says it as `made_by` of its
+// machine to every end that takes facts, one weighed against the
+// record too, so two rooms one machine made can tell each other. No
+// line's silence about the name is to be read as keeping it there:
+// what is kept from such an end is a record kept on an end's first
+// word, which the node says to none (the council on ac9aac95, F7, 7
+// December 2026).
+#[test]
+fn an_end_weighed_against_a_laid_record_hears_which_machine_made_this_one() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, _ways) = kestrel(home);
+    fs::write(home.join("s").join("mycelium").join("made-by"), "skiff\n")
+        .expect("the record laid as it was made");
+    // osprey says it made kestrel, against what the record names.
+    let far = linked(home, "osprey", true);
+    let by = Instant::now() + PATIENCE;
+    let said = loop {
+        let frame = far.next(by);
+        if frame["Machine"]["declared"].is_object() {
+            break frame;
+        }
+    };
+    assert_eq!(
+        said["Machine"]["made_by"],
+        json!("skiff"),
+        "its machine as its node measured it says which machine made it: {said}"
+    );
+}
