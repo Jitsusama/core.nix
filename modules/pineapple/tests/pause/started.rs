@@ -71,27 +71,30 @@ fn a_timer_a_switch_took_away_doesnt_keep_the_rest_from_starting() {
 #[test]
 fn a_timer_masked_since_is_left_and_doesnt_keep_the_rest_from_starting() {
     const DAY: &str = "systemctl --user start -- cadence-day.timer";
+    const LAST: &str = "systemctl --user start -- pain-hear.timer";
     let (state, mut here) = stopped("start-masked");
-    here.masked.push("cadence-day.timer");
+    here.gone.push("cadence.timer");
+    here.unloaded.push(("cadence-day.timer", "masked"));
     assert_eq!(
         undone(&state, &mut here),
         (
             "resuming every session on here and mac; here couldn't start agents' timers: \
-             Failed to enqueue jobs: Unit cadence-day.timer is masked. (exit status: 1), \
-             tried again each minute"
+             cadence-day.timer is masked, tried again each minute"
                 .to_owned(),
-            vec![ALL.to_owned(), REST.to_owned()]
+            vec![ALL.to_owned(), LAST.to_owned()]
         ),
-        "the timer systemd won't start fails the start of them all, so the two it will \
-         are asked started once more without it, and Joel is told what was said of it"
+        "the timer systemd won't start fails the start of them all, as the gone one \
+         does, so the one it will is asked started once more without either, and Joel \
+         is told what systemd says of the masked one, not what the start said of the \
+         gone one"
     );
     assert_eq!(
         (here.timers.as_slice(), pause::left(&state)),
         (
-            ["cadence.timer".to_owned(), "pain-hear.timer".to_owned()].as_slice(),
+            ["pain-hear.timer".to_owned()].as_slice(),
             vec!["cadence-day.timer stopped".to_owned()]
         ),
-        "both run again and only the masked one is left, where all three stayed \
+        "that one runs again and only the masked one is left, where all three stayed \
          stopped for as long as it was masked"
     );
     here.asked.clear();
@@ -105,7 +108,7 @@ fn a_timer_masked_since_is_left_and_doesnt_keep_the_rest_from_starting() {
         "a minute on it alone is asked started, once, and is still left"
     );
     here.asked.clear();
-    here.masked.clear();
+    here.unloaded.clear();
     tend(&state, 2 + 120_000, &mut here);
     assert_eq!(
         (here.asked.as_slice(), pause::left(&state).len()),
@@ -185,8 +188,8 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
             (UNSTARTED, &["pain-hear.timer stopped"], (2, 1)),
         ),
         (
-            "start-masked-rest-refused",
-            |here| here.masked.push("cadence-day.timer"),
+            "start-unloaded-rest-refused",
+            |here| here.unloaded.push(("cadence-day.timer", "bad-setting")),
             (UNSTARTED, &[EVERY], (2, 1)),
         ),
         (
@@ -220,8 +223,8 @@ fn a_refused_start_leaves_what_systemd_doesnt_say_is_started_or_gone() {
             ),
             "{name}: a timer that runs already or is gone has nothing left to start; \
              one systemd says nothing of is still left; where the start of the rest is \
-             refused a masked one is left with them; and where it won't say of any, or \
-             gave the start no answer and so isn't asked, every one is"
+             refused one systemd hasn't loaded is left with them; and where it won't \
+             say of any, or gave the start no answer and so isn't asked, every one is"
         );
         let _ = fs::remove_dir_all(&state);
     }

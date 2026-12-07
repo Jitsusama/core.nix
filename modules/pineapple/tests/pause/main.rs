@@ -67,8 +67,8 @@ struct Machine {
     units: Vec<Unit>,
     /// Timers systemd no longer knows, as ones a switch took away.
     gone: Vec<&'static str>,
-    /// Timers systemd knows and won't start, as ones masked since.
-    masked: Vec<&'static str>,
+    /// Timers systemd knows and hasn't loaded, each with how it says so.
+    unloaded: Vec<(&'static str, &'static str)>,
     /// Units systemd says nothing of when asked to show them.
     unshown: Vec<&'static str>,
     /// Units systemd can't freeze or thaw, though they run.

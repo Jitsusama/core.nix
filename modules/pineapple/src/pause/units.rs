@@ -186,12 +186,13 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
 /// which one it can't start fails for them all. One whose unit a switch
 /// took away has nothing left to start, so it isn't a failure, and nor
 /// is one that runs already; one systemd knows but hasn't loaded, as one
-/// masked since, is left, and why is what the start of them all said.
-/// The rest are asked started once more without any of those, and where
-/// that fails they are all left and why is what it came to. A timer
-/// systemd says nothing of is asked with the rest and left where they
-/// are, and where it won't say of any, or gave the start no answer and
-/// so isn't asked, every one is.
+/// masked since, is left, and why is what systemd says its unit is,
+/// since what the start said may be of another. The rest are asked
+/// started once more without any of those, and where that fails they
+/// are all left and why is what it came to. A timer systemd says
+/// nothing of is asked with the rest and left where they are, and where
+/// it won't say of any, or gave the start no answer and so isn't asked,
+/// every one is.
 pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     if timers.is_empty() {
         return None;
@@ -200,9 +201,7 @@ pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec
     if unanswered(&why) {
         return Some((timers.to_vec(), why));
     }
-    let Ok(now) = show(plan, runs, timers) else {
-        return Some((timers.to_vec(), why));
-    };
+    let now = show(plan, runs, timers).unwrap_or_default();
     let said = |timer: &String| now.iter().find(|unit| unit.id == *timer);
     let done = |timer: &String| {
         said(timer).is_some_and(|unit| unit.load == "not-found" || unit.active == "active")
@@ -212,11 +211,24 @@ pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec
         .iter()
         .cloned()
         .partition(|one| said(one).is_some_and(|unit| unit.load != "loaded"));
-    if able.is_empty() || able.len() == timers.len() {
-        return (!left.is_empty()).then_some((left, why));
+    if able.len() == timers.len() {
+        return Some((left, why));
     }
-    match runs.run(&plan.systemctl, &user(&["start"], &able)) {
-        Ok(_) => (!unable.is_empty()).then_some((unable, why)),
+    let started = if able.is_empty() {
+        Ok(String::new())
+    } else {
+        runs.run(&plan.systemctl, &user(&["start"], &able))
+    };
+    match started {
+        Ok(_) if unable.is_empty() => None,
+        Ok(_) => {
+            let states: Vec<String> = unable
+                .iter()
+                .filter_map(said)
+                .map(|unit| format!("{} is {}", unit.id, unit.load))
+                .collect();
+            Some((unable, states.join(", ")))
+        }
         Err(why) => Some((left, why)),
     }
 }
