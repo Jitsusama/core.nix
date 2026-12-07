@@ -9100,8 +9100,14 @@ impl Exchange {
         }
         held.ledger.above = above;
         // A worker beside this one sends nothing of the record, so this
-        // machine's own never waits to move aside for its copy.
-        held.ledger.aside = !self.sibling() && self.places.record(id).exists();
+        // machine's own never waits to move aside for its copy. Nor
+        // does it for a worker's this machine made: what a worker
+        // writes is weighed against this machine's, file by file, its
+        // README for the mark that keeps a quest's documents home
+        // ([`Self::keeping_mark`]), which a record moved aside first
+        // would never be.
+        let lasting = !self.sibling() && !self.worker;
+        held.ledger.aside = lasting && self.places.record(id).exists();
         held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
         held.keep()?;
         Ok(true)

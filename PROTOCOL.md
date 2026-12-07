@@ -5669,7 +5669,9 @@ A change found while hearing the other end is said at the next look:
   A quest's own record moves only once the first of the sharing end's
   files comes to be written in its place; until then it stays where it
   was, neither read nor said, so a link that drops first leaves it
-  there.
+  there. It moves for no worker's copy, this machine's or one beside
+  it: what a worker writes is weighed against this machine's, file by
+  file, and a record moved aside first would not be.
   A scratch folder named moves aside as it is named. It is said
   before the files, so a folder's files are carried once heard of.
   An ended quest's record still crosses, so the README saying it ended
