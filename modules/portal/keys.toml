@@ -590,16 +590,12 @@ group = "commands"
 
 # The menu his editor's command line has: what could finish the line,
 # a command's name or after `:b` a cell, each written on the line in
-# its turn. Where nothing could finish the line the keys do nothing.
+# its turn. Where nothing could finish the line the keys do nothing,
+# and on an empty line all but Tab and Shift+Tab do nothing: there his
+# editor's Ctrl+N and Ctrl+P recall what he typed before, which this
+# line doesn't keep. Up and Down recall there too, and aren't listed.
 [[key]]
 chord = "Tab"
-does = "Write the next thing that could finish the line"
-when = "in the command line's menu"
-act = "next-row"
-group = "commands/menu"
-
-[[key]]
-chord = "Down"
 does = "Write the next thing that could finish the line"
 when = "in the command line's menu"
 act = "next-row"
@@ -614,13 +610,6 @@ group = "commands/menu"
 
 [[key]]
 chord = "Shift+Tab"
-does = "Write the thing before that could finish the line"
-when = "in the command line's menu"
-act = "previous-row"
-group = "commands/menu"
-
-[[key]]
-chord = "Up"
 does = "Write the thing before that could finish the line"
 when = "in the command line's menu"
 act = "previous-row"

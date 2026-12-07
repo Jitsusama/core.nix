@@ -647,9 +647,10 @@ impl Modes {
         self.over.take().map_or(Mode::Normal, Mode::Listed)
     }
 
-    /// Whether the leader was pressed and its verb is yet to be.
-    pub fn leads(&self) -> bool {
-        matches!(self.pair, Some((' ', _)))
+    /// Whether the first key of a pair that goes to another cell is
+    /// waiting for its second: the leader, or a bracket.
+    pub fn goes(&self) -> bool {
+        matches!(self.pair, Some((' ' | ']' | '[', _)))
     }
 
     /// Whether the leader's verbs are named now.

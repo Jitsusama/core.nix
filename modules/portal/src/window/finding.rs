@@ -396,27 +396,51 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Offers the command line the cells that could finish its `:b`:
-    /// those whose address starts with what was said or whose name
-    /// holds it, by name, each by its address and as much of its name
-    /// as the line's right has room for. With nothing said they are
-    /// every cell, as Tab after `:b` goes through every buffer.
+    /// those whose address starts with what was said, then those
+    /// whose name starts with it, then those whose name holds it, as
+    /// his editor's Tab takes a name's start before its inside, each
+    /// lot by name. So Tab's first is the cell Return alone would
+    /// open wherever that's one cell, and no name that holds an
+    /// address comes before the cell at it. With nothing said they
+    /// are every cell, as Tab after `:b` goes through every buffer.
     pub(super) fn completes(&mut self, said: &str, back: bool) {
-        let mut all = cells::sessions(&self.held);
-        all.sort_by(|one, other| finder::by_name(one).cmp(&finder::by_name(other)));
+        let all = cells::sessions(&self.held);
         let sought = said.to_lowercase();
-        let fitting: Vec<(String, String)> = all
+        let rank = |cell: &Cell| {
+            let name = cell.name.to_lowercase();
+            if cell.address.to_lowercase().starts_with(&sought) {
+                Some(0)
+            } else if name.starts_with(&sought) {
+                Some(1)
+            } else if name.contains(&sought) {
+                Some(2)
+            } else {
+                None
+            }
+        };
+        let mut fitting: Vec<(u8, &Cell)> = all
             .iter()
-            .filter(|cell| {
-                cell.address.to_lowercase().starts_with(&sought)
-                    || cell.name.to_lowercase().contains(&sought)
-            })
-            .map(|cell| (cell.address.clone(), cut(&cell.name, OFFERED)))
+            .filter_map(|cell| Some((rank(cell)?, cell)))
             .collect();
+        fitting.sort_by(|(rank, one), (after, other)| {
+            let named = || finder::by_name(one).cmp(&finder::by_name(other));
+            rank.cmp(after).then_with(named)
+        });
         if fitting.is_empty() {
-            let none = format!("no cell matches {}", cut(said, NAMED));
-            self.modes.note = Some(vec![none]);
+            // What a silent node last said is no word on what cells
+            // there are now.
+            self.modes.note = Some(if self.answering {
+                vec![format!("no cell matches {}", cut(said, NAMED))]
+            } else {
+                let silent = ["no word of the cells", "the node isn't answering"];
+                silent.map(str::to_owned).to_vec()
+            });
         }
-        self.modes.offered(fitting, back);
+        let offered = fitting
+            .iter()
+            .map(|(_, cell)| (cell.address.clone(), cut(&cell.name, OFFERED)))
+            .collect();
+        self.modes.offered(offered, back);
     }
 
     /// Opens the cell a command named: the one at the address said,

@@ -115,23 +115,6 @@ fn could(name: &str) -> Vec<&'static Known> {
     listed
 }
 
-/// Which way a key goes through the menu, where it's one of the
-/// menu's: Tab, Down and Ctrl+N to the next, Shift+Tab, Up and Ctrl+P
-/// to the one before, as his editor's menu takes them.
-fn steps(key: &KeyEvent) -> Option<bool> {
-    let control = key.modifiers == KeyModifiers::CONTROL;
-    match key.code {
-        // A terminal says Shift+Tab as a key of its own, or as Tab
-        // with Shift held where it says what's held.
-        KeyCode::BackTab | KeyCode::Up => Some(true),
-        KeyCode::Tab => Some(key.modifiers.contains(KeyModifiers::SHIFT)),
-        KeyCode::Down => Some(false),
-        KeyCode::Char('p') if control => Some(true),
-        KeyCode::Char('n') if control => Some(false),
-        _ => None,
-    }
-}
-
 /// A line in its two parts: the command's name, which is its letters,
 /// and whatever follows them.
 fn split(line: &str) -> (&str, &str) {
@@ -149,6 +132,33 @@ impl Modes {
         self.over = over;
         self.completing = None;
         self.mode = Mode::Command(String::new());
+    }
+
+    /// Which way a key goes through the menu, where it's one of the
+    /// menu's. Tab goes to the next and Shift+Tab to the one before,
+    /// wherever the line stands. Ctrl+N and Ctrl+P go so only once
+    /// something is typed or written: in his editor they step
+    /// through its menu while it shows one and through what he typed
+    /// before otherwise, which this line doesn't keep, so `:` and
+    /// Ctrl+P, his way to the command he ran last, writes none he
+    /// didn't run. Ctrl+Y, which takes the menu's chosen line, takes
+    /// its first there where none is chosen yet. Up and Down are his
+    /// editor's history alone, and no keys of the menu's.
+    fn steps(&self, key: &KeyEvent) -> Option<bool> {
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        let written = self.completing.is_some();
+        let typed = matches!(&self.mode, Mode::Command(typed) if !typed.is_empty());
+        let showing = written || typed;
+        match key.code {
+            // A terminal says Shift+Tab as a key of its own, or as
+            // Tab with Shift held where it says what's held.
+            KeyCode::BackTab => Some(true),
+            KeyCode::Tab => Some(key.modifiers.contains(KeyModifiers::SHIFT)),
+            KeyCode::Char('p') if control && showing => Some(true),
+            KeyCode::Char('n') if control && showing => Some(false),
+            KeyCode::Char('y') if control && showing && !written => Some(false),
+            _ => None,
+        }
     }
 
     /// Writes the next of what could finish the line, or the one
@@ -246,10 +256,7 @@ impl Modes {
 
     pub(super) fn command(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
         let control = key.modifiers == KeyModifiers::CONTROL;
-        // Ctrl+Y takes the menu's chosen line, which is written
-        // already, and where none is chosen yet its first.
-        let takes = control && key.code == KeyCode::Char('y') && self.completing.is_none();
-        if let Some(back) = steps(key).or(takes.then_some(false)) {
+        if let Some(back) = self.steps(key) {
             return self.completes(back);
         }
         // Any other key ends the going through: what's written is the
@@ -624,17 +631,10 @@ mod tests {
 
     #[test]
     fn the_menu_s_keys_are_his_editor_s_each_way() {
-        let ways = [
-            (key(KeyCode::Tab, NONE), key(KeyCode::BackTab, SHIFT)),
-            // A terminal that says what's held says Shift+Tab so.
-            (key(KeyCode::Tab, NONE), key(KeyCode::Tab, SHIFT)),
-            (key(KeyCode::Down, NONE), key(KeyCode::Up, NONE)),
-            (
-                key(KeyCode::Char('n'), CONTROL),
-                key(KeyCode::Char('p'), CONTROL),
-            ),
-        ];
-        for (next, before) in ways {
+        let next = key(KeyCode::Tab, NONE);
+        // A terminal says Shift+Tab as a key of its own, or as Tab
+        // with Shift held where it says what's held.
+        for before in [key(KeyCode::BackTab, SHIFT), key(KeyCode::Tab, SHIFT)] {
             let mut modes = typed_on("");
             // Back from the line as typed is the menu's last.
             pressed(&mut modes, from_ref(&before));
@@ -642,10 +642,54 @@ mod tests {
             pressed(&mut modes, from_ref(&before));
             assert_eq!(line(&modes), "bnext", "{before:?} again");
             pressed(&mut modes, from_ref(&next));
-            assert_eq!(line(&modes), "bprevious", "{next:?} after");
+            assert_eq!(line(&modes), "bprevious", "Tab after");
             pressed(&mut modes, from_ref(&next));
-            assert_eq!(line(&modes), "quit", "{next:?} past the last");
+            assert_eq!(line(&modes), "quit", "Tab past the last");
         }
+        // Ctrl+N and Ctrl+P are the same two once something is typed.
+        let (next, before) = (
+            key(KeyCode::Char('n'), CONTROL),
+            key(KeyCode::Char('p'), CONTROL),
+        );
+        let mut modes = typed_on("b");
+        pressed(&mut modes, &[before.clone(), before]);
+        assert_eq!(line(&modes), "bprevious");
+        pressed(&mut modes, &[next.clone(), next]);
+        assert_eq!(line(&modes), "buffer");
+    }
+
+    #[test]
+    fn the_keys_that_recall_a_command_in_his_editor_write_none_here() {
+        // `:` and Up or Ctrl+P, then Return, runs his last command
+        // again there. This line keeps none, and writes none for him:
+        // Return then runs nothing.
+        let recalls = [
+            key(KeyCode::Up, NONE),
+            key(KeyCode::Down, NONE),
+            key(KeyCode::Char('p'), CONTROL),
+            key(KeyCode::Char('n'), CONTROL),
+            key(KeyCode::Char('y'), CONTROL),
+        ];
+        for recall in &recalls {
+            let mut modes = typed_on("");
+            let said = modes.note.clone();
+            assert_eq!(pressed(&mut modes, from_ref(recall)), []);
+            assert_eq!(line(&modes), "", "the line after {recall:?}");
+            assert_eq!(modes.note, said, "the menu after {recall:?}");
+            let ran = pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
+            assert_eq!(ran, [], "what Return ran after {recall:?}");
+            assert_eq!(modes.mode, Mode::Normal);
+        }
+        // The arrows are no keys of the menu's wherever the line
+        // stands, and Ctrl+N is one once Tab has written.
+        for arrow in &recalls[..2] {
+            let mut modes = typed_on("b");
+            pressed(&mut modes, from_ref(arrow));
+            assert_eq!(line(&modes), "b", "the line after {arrow:?}");
+        }
+        let mut modes = typed_on("");
+        pressed(&mut modes, &[key(KeyCode::Tab, NONE), recalls[3].clone()]);
+        assert_eq!(line(&modes), "nohlsearch");
     }
 
     #[test]
