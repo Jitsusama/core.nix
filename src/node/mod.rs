@@ -19738,6 +19738,8 @@ mod tests {
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;
+    // And a carry to a lent machine that says it starts one.
+    mod lent;
     // And who a link's end says asked for a quest.
     mod named;
     // And a line that reached nobody.
