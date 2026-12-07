@@ -4,7 +4,8 @@
 //! whichever machine is asked of, and the READMEs and ledgers read
 //! over for each machine were most of what a node with many rooms
 //! read. What differs by machine, and the judgement, is asked each
-//! time.
+//! time, each pair is answered as it is asked alone, and nothing
+//! read, a read that failed among it, outlives the look.
 
 use super::*;
 
@@ -46,5 +47,158 @@ fn a_look_over_many_machines_reads_each_quest_once() {
         once.len(),
         "nothing of a quest is read twice a look, however many machines are judged by it: \
          {made:?}"
+    );
+}
+
+/// The reads noted since last asked, in order, so two lists of them
+/// can be held against each other.
+fn noted() -> Vec<String> {
+    let mut made = counted::reads();
+    made.sort();
+    made
+}
+
+// Every read a look makes is one it notes: a walk that read past
+// what the look keeps would read a quest over for each machine again
+// and note none of it, so the notes are held to the reads these two
+// asks need and no fewer. Tern's ask walks from the quest to the one
+// it was given; osprey's, given none of them, walks on to the top.
+#[test]
+fn a_look_notes_every_read_it_makes_of_a_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    counted::reads();
+    assert_eq!(
+        look(&places, &[("tern", DEEPER), ("osprey", DEEPER)]),
+        [true, false]
+    );
+    let of = |what: &str, quests: &[&str]| -> Vec<String> {
+        (quests.iter().map(|id| format!("{what} {id}"))).collect()
+    };
+    let mut needed = of("ledger", &[DEEPER, UNDER, GIVEN, ABOVE, TOP]);
+    needed.extend(of("readme", &[DEEPER, UNDER, GIVEN, ABOVE, TOP]));
+    needed.extend(of("home", &[DEEPER, UNDER]));
+    needed.sort();
+    assert_eq!(
+        noted(),
+        needed,
+        "each ledger weighed, each README up the chain and each quest between asked whether \
+         it is kept home: once each, and each of them"
+    );
+}
+
+// What is read is let go with the look: the next reads the quests as
+// they then stand, a README rewritten among them, and a mark that
+// differs by machine is never kept at all.
+#[test]
+fn a_look_reads_the_quests_as_they_stand_then() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let asked = [("tern", DEEPER), ("osprey", DEEPER)];
+    counted::reads();
+    assert_eq!(look(&places, &asked), [true, false]);
+    let first = noted();
+    assert_eq!(look(&places, &asked), [true, false]);
+    assert_eq!(
+        noted(),
+        first,
+        "the next look reads each quest anew, nothing kept from the last"
+    );
+    quest(&places, UNDER, None);
+    assert_eq!(
+        look(&places, &asked),
+        [false, false],
+        "a README that names no quest above any more is read so at the next look"
+    );
+    quest(&places, UNDER, Some(GIVEN));
+    places.give("osprey", GIVEN).expect("given to osprey");
+    assert_eq!(
+        look(&places, &asked),
+        [true, true],
+        "and a machine given the quest since reaches what hangs under it"
+    );
+}
+
+// What a look keeps differs by quest, so one kept under the wrong
+// quest, or answered for the wrong pair, shows: a quest kept home
+// between, one shared only as a quest above, one given to another
+// machine. Each pair is answered as it is asked alone, in the order
+// asked.
+#[test]
+fn a_look_answers_each_pair_as_it_is_answered_alone() {
+    const HOME: &str = "QEST-20261116-HOME01";
+    const BELOW: &str = "QEST-20261116-BELOW1";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    std::fs::create_dir_all(places.record(HOME)).expect("the quest made");
+    std::fs::write(
+        places.record(HOME).join("README.md"),
+        format!("---\nparent: {GIVEN}\ndocuments: home\n---\n"),
+    )
+    .expect("its README written");
+    quest(&places, BELOW, Some(HOME));
+    let asked = [
+        ("osprey", BELOW),
+        ("tern", BELOW),
+        ("tern", HOME),
+        ("tern", DEEPER),
+        ("osprey", DEEPER),
+        ("osprey", OSPREYS),
+        ("tern", OSPREYS),
+        ("tern", GIVEN),
+        ("tern", UNDER),
+        ("tern", ABOVE),
+        ("tern", SIBLING),
+        ("wren", GIVEN),
+        ("tern", STRANGER),
+    ];
+    let alone: Vec<bool> = (asked.iter())
+        .map(|(machine, quest)| reaches(&places, machine, quest))
+        .collect();
+    assert_eq!(
+        look(&places, &asked),
+        alone,
+        "one look answers each pair as that pair is answered asked alone"
+    );
+    assert_eq!(
+        alone,
+        [
+            false, false, false, true, false, true, false, true, true, false, false, false, false
+        ],
+        "tern reaches the quest it was given and those under it that no quest kept home \
+         stands between, osprey its own, and nobody a quest above or beside"
+    );
+}
+
+// A README that can't be read is read once a look too, and what the
+// look keeps of it answers each pair that meets it as the read did:
+// none reaches past it. It is kept no longer than the look, so the
+// quest is reached again at the look after its README is mended.
+#[test]
+fn a_read_that_fails_answers_each_pair_that_meets_it_alike() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let readme = places.record(UNDER).join("README.md");
+    std::fs::remove_file(&readme).expect("its README taken away");
+    std::fs::create_dir(&readme).expect("a folder where its README was");
+    let asked = [("tern", DEEPER), ("osprey", DEEPER), ("tern", DEEPER)];
+    counted::reads();
+    assert_eq!(
+        look(&places, &asked),
+        [false, false, false],
+        "nothing is reached past a README that can't be read, whichever pair meets it"
+    );
+    let unread = format!("readme {UNDER}");
+    assert_eq!(
+        (noted().iter().filter(|read| **read == unread)).count(),
+        1,
+        "and it is read once for them all"
+    );
+    std::fs::remove_dir(&readme).expect("the folder taken away");
+    quest(&places, UNDER, Some(GIVEN));
+    assert_eq!(
+        look(&places, &asked),
+        [true, false, true],
+        "the look after its README is mended reads it anew"
     );
 }
