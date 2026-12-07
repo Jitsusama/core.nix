@@ -555,8 +555,8 @@ fn the_script_reads_how_starts_stand_however_mycelium_prints_it() {
              printed as {answer:?}: {:?}",
             stop.said
         );
-        let list = answering(answer, &starts_stand(true), 0);
-        let listed = script_against(&home, &said, "stop", None, &list);
+        let fake = answering(answer, &starts_stand(true), 0);
+        let listed = script_against(&home, &said, "stop", None, &fake);
         assert_eq!(
             (listed.asked.as_str(), listed.ended),
             ("starts list\n", Some(0)),
@@ -567,9 +567,9 @@ fn the_script_reads_how_starts_stand_however_mycelium_prints_it() {
     }
     let home = scratch("script-reads-nested");
     let nested = r#"{"Ok":{"Starts":{"stopped":false,"newest":[{"at":1,"stopped":true}]}}}"#;
-    let list = answering(nested, &starts_stand(true), 0);
+    let fake = answering(nested, &starts_stand(true), 0);
     assert_eq!(
-        script_against(&home, &said, "stop", None, &list).asked,
+        script_against(&home, &said, "stop", None, &fake).asked,
         "starts list\nstarts stop\n",
         "a start listed with a stop of its own isn't read as starts already refused, \
          which would leave agents starting through a stop that says it took"

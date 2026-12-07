@@ -24,7 +24,6 @@ pub(super) fn answers(machine: &mut Machine, words: &[&str]) -> String {
         ["sessions", "--realm", "refuses"] => {
             r#"{"Err":"who asks couldn't be told: gone"}"#.to_owned()
         }
-        ["sessions", "--realm", "bare"] => r#"{"Ok":"Done"}"#.to_owned(),
         ["starts", "stop" | "resume", "--realm", "refuses"]
         | ["starts", "resume", "--realm", "stuck"] => {
             r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#.to_owned()
@@ -35,10 +34,12 @@ pub(super) fn answers(machine: &mut Machine, words: &[&str]) -> String {
             WORDY.to_owned()
         }
         // A node that takes the act and says the starts stand otherwise
-        // than asked, or says nothing of them.
+        // than asked, or answers without what was asked for.
         ["starts", "stop", "--realm", "open"] => starts_stand(false),
         ["starts", "resume", "--realm", "held"] => starts_stand(true),
-        ["starts", "stop" | "resume", "--realm", "done"] => r#"{"Ok":"Done"}"#.to_owned(),
+        ["sessions", "--realm", "bare"] | ["starts", "stop" | "resume", "--realm", "done"] => {
+            r#"{"Ok":"Done"}"#.to_owned()
+        }
         // A node whose hold lands before it fails to answer with it.
         ["starts", "stop", "--realm", "lands"] => {
             machine.landed = true;
