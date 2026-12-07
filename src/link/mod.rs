@@ -49189,9 +49189,56 @@ mod tests {
                 [Value::Null; 0],
                 "{carrier:?}: its node is asked nothing"
             );
-            let said = crate::lines::said().into_iter().skip(before);
-            let handed = said.filter(|line| line.ends_with(" its mark")).count();
-            assert_eq!(handed, 0, "{carrier:?}: and its log says none handed on");
+            let said: Vec<_> = crate::lines::said().into_iter().skip(before).collect();
+            let handed = said.iter().filter(|line| line.ends_with(" its mark"));
+            assert_eq!(handed.count(), 0, "{carrier:?}: and its log says none handed on");
+            // Council 000156: a room beside this one, refused as a
+            // worker is, was answered and left no line anywhere.
+            for word in ["lay", "lift"] {
+                let refused = format!(" asked skiff to {word} its mark, refused: {why}");
+                let lines = said.iter().filter(|line| line.ends_with(&refused));
+                assert_eq!(
+                    lines.count(),
+                    1,
+                    "{carrier:?}: its log says who was refused to {word} it, and why: {said:?}"
+                );
+            }
+        }
+    }
+
+    // Council 000156, 7 December 2026: a room's node that was asked
+    // and went before it answered was said to have left the mark as
+    // it was, which its end can't know: a node restarting on a build
+    // it took reads the ask, lays or lifts the mark and stops. Only a
+    // node that couldn't be reached is said to have done nothing.
+    #[tokio::test]
+    async fn a_brake_whose_node_went_once_asked_is_said_as_unknown_and_never_as_it_was() {
+        let unknown = "its node was asked and went before it answered, so its mark may be \
+                       laid or lifted or as it was: ask again to read how it stands: ";
+        let untouched = "its node couldn't be asked, so its mark is as it was: ";
+        for (goes_once_asked, opens) in [(true, unknown), (false, untouched)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let kept = dir.path().join("room");
+            std::fs::create_dir_all(&kept).expect("its folder");
+            let starting = steering(&kept);
+            if goes_once_asked {
+                let node = tokio::net::UnixListener::bind(&starting.node).expect("it listens");
+                tokio::spawn(async move {
+                    while let Ok((stream, _)) = node.accept().await {
+                        // It reads the ask whole, and goes.
+                        let _ = BufReader::new(stream).lines().next_line().await;
+                    }
+                });
+            }
+            let (mut lines, mut far) = skiff_opened_by(Carrier::Maker, &kept, starting).await;
+            let asked = "{\"Stays\":{\"ask\":1,\"lift\":true}}\n";
+            far.write_all(asked.as_bytes()).await.expect("it asks");
+            let answer = started_for(&mut lines, &[1]).await.remove(&1);
+            let why = answer.expect("answered").expect_err("no mark was read back");
+            assert!(
+                why.starts_with(opens),
+                "a node that read the ask ({goes_once_asked}) and went: {why}"
+            );
         }
     }
 }

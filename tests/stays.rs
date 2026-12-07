@@ -78,3 +78,47 @@ fn stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it() {
         );
     }
 }
+
+// Council 000156, 7 December 2026: a refused brake was printed as an
+// answer and the command ended 0, so whatever goes on only once a
+// room is held went on past a room that wasn't.
+#[test]
+fn stays_fails_and_prints_nothing_where_the_room_is_not_said_to_be_held() {
+    let home = tempfile::tempdir().expect("a home");
+    let runtime = home.path().join("r").join("mycelium");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&runtime)
+        .expect("its runtime folder is made");
+    let socket = runtime.join("work.sock");
+    let listens = socket.clone();
+    std::thread::spawn(move || {
+        let node = UnixListener::bind(listens).expect("a node's socket");
+        for stream in node.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut line = String::new();
+            if BufReader::new(&stream).read_line(&mut line).is_err() {
+                return;
+            }
+            let _ = stream.write_all(b"{\"Err\":\"tern is held by nobody here\"}\n");
+        }
+    });
+    made(&home.path().join("r"), &socket, PATIENCE);
+    for words in [&["stays", "tern"][..], &["stays", "tern", "--lift"][..]] {
+        let ended = mycelium(home.path(), words)
+            .output()
+            .expect("the command runs");
+        let printed = String::from_utf8_lossy(&ended.stdout);
+        let failed = String::from_utf8_lossy(&ended.stderr);
+        assert!(
+            !ended.status.success(),
+            "{words:?}: a refusal is no success, printing: {printed}"
+        );
+        assert_eq!(printed, "", "{words:?}: nothing is printed as an answer");
+        assert!(
+            failed.contains("tern is held by nobody here"),
+            "{words:?}: it says why: {failed}"
+        );
+    }
+}

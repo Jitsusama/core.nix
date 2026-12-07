@@ -303,3 +303,17 @@ async fn a_brake_asked_of_another_machine_is_handed_only_to_a_link_that_says_it_
         "{said:?}"
     );
 }
+
+// Council 000156: a lift asked at the room's own socket was told to
+// run the command that lays the mark.
+#[tokio::test]
+async fn a_lift_asked_at_the_rooms_own_socket_is_told_the_command_that_lifts() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _) = skiff_a_room(dir.path());
+    let unsaid = asked_to_stay(&room, json!({"machine": "skiff", "lift": true})).await;
+    let why = unsaid.expect_err("a client here lifts none");
+    assert!(
+        why.ends_with("ask at that machine, `mycelium stays skiff --lift`"),
+        "it says the command that lifts: {why}"
+    );
+}
