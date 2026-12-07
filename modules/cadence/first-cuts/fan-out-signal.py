@@ -268,11 +268,21 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
         and not a.get("seated_at")
         and now - a["asked_at"] >= WAITED
     ]
-    for key in [k for k in said if k not in {f"{a['id']}:{a.get('state')}" for a in waiting}]:
-        del said[key]
-    fresh = [a for a in waiting if f"{a['id']}:{a.get('state')}" not in said]
+
+    # An ask is said once while it waits, whichever of the waiting
+    # states it passes through, and once more if it fails: only a
+    # failed one asks anything of its asker.
+    def key(a: dict) -> str:
+        return f"{a['id']}:failed" if a.get("state") == "failed" else a["id"]
+
+    # The cuts before this one kept each by its state as well.
+    for old in [k for k in said if ":" in k and not k.endswith(":failed")]:
+        said[old.split(":")[0]] = said.pop(old)
+    for old in [k for k in said if k not in {key(a) for a in waiting}]:
+        del said[old]
+    fresh = [a for a in waiting if key(a) not in said]
     for a in fresh:
-        said[f"{a['id']}:{a.get('state')}"] = now
+        said[key(a)] = now
 
     def one(a: dict) -> str:
         where = f" for {a['room'][-6:]}" if a.get("room") else ""
