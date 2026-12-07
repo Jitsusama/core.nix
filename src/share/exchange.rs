@@ -2920,9 +2920,11 @@ struct MarkKept {
     /// ([`Exchange::put_beside`]), which takes it: the quest's
     /// sessions are told why that copy is beside.
     beside: Option<String>,
-    /// The quests the log said wait to move aside for a lasting
-    /// machine's copy, a worker's files of them kept until it comes
-    /// ([`Exchange::keep_waiting`]), which it says once a quest.
+    /// The quests whose record waits for a lasting machine's copy, a
+    /// worker's files of them kept until that copy's README is here
+    /// ([`Exchange::keep_waiting`]), which the log says once a wait:
+    /// each from the worker's first word of it while it waits to the
+    /// first heard once it waits no longer.
     waited: BTreeSet<String>,
 }
 
@@ -3229,7 +3231,10 @@ pub struct Exchange {
     /// machine shares but hadn't given it, heard once the quest is given
     /// ([`Self::hear_ungiven_holds`]): a worker already holding a quest
     /// says nothing new of it once given, so its count of what it holds
-    /// would never be entered otherwise.
+    /// would never be entered otherwise. And what it said it holds of
+    /// each quest given it to write whose record here waits for a
+    /// lasting machine's copy, heard once that copy's README is here
+    /// ([`Self::keep_waiting`]).
     ungiven_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// The quests whose whole record was last said, rather than their
     /// README alone ([`Self::whole`]).
@@ -4914,19 +4919,22 @@ impl Exchange {
     /// for, and nor is a copy this end already put beside its own, nor
     /// the copy of this end's the worker last held ([`only_behind`]):
     /// those are outranked instead ([`Self::outrank`]). None is asked
-    /// of a quest whose record here waits to move aside: what the
-    /// worker holds of it is kept until then ([`Self::keep_waiting`]).
+    /// of a quest whose record here waits for a lasting machine's copy:
+    /// what the worker holds of it is kept until that copy's README is
+    /// here ([`Self::keep_waiting`]).
     fn written_by_worker(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let Ok(ledger) = self.places.ledgers().read(id) else {
             return Vec::new();
         };
         // A record that waits to move aside for a lasting machine's
-        // copy takes no file of a worker's ([`Self::moves_none_aside`]):
-        // what the worker holds is kept, and asked once that has come.
-        if ledger.aside {
+        // copy takes no file of a worker's ([`Self::moves_none_aside`]),
+        // nor does one moved aside for it whose README is yet to come:
+        // what the worker holds is kept, and asked once that is here.
+        if ledger.aside || self.waits_readme(id) {
             self.keep_waiting(id, files, ledger.waits_for.as_deref());
             return Vec::new();
         }
+        self.untaken.mark.waited.remove(id);
         let quest = self.quest(id, &ledger);
         let mut wants = Vec::new();
         let mut beside = BTreeMap::new();
@@ -5960,10 +5968,13 @@ impl Exchange {
         files.extend(long.map(|(quest, file)| (quest.as_str(), file.as_str())));
         // A ledger that can't be read counts every file kept of its quest,
         // so a fault here holds a machine rather than letting it go.
-        // What a worker holds of a record that waits to move aside
-        // counts too ([`Self::keep_waiting`]).
-        let waits = |(quest, _): &(&String, _)| self.places.waits_aside(quest);
-        let waiting = self.ungiven_holds.iter().filter(waits);
+        // What a worker holds of a quest it may write, kept to hear at
+        // a later look, counts too, from its keeping to that look:
+        // of a record that waits for a lasting machine's copy
+        // ([`Self::keep_waiting`]), and of a quest given since. Never
+        // of one not given it to write, which nothing asks of it.
+        let written = |(quest, _): &(&String, _)| self.writes(quest);
+        let waiting = self.ungiven_holds.iter().filter(written);
         for (quest, kept) in (self.refused_holds.iter().chain(&self.held_back)).chain(waiting) {
             let ledger = self.places.ledgers().look(quest).ok();
             let carried = ledger
@@ -6977,17 +6988,18 @@ impl Exchange {
     }
 
     /// Keeps what a worker says it holds of quest `id`, given it to
-    /// write, while this machine's record of the quest waits to move
-    /// aside for the copy of `from`, a lasting machine. None of it is
-    /// asked or taken until that copy has come, since a record moved
-    /// aside for a worker's file would leave the worker's README
-    /// nothing to be weighed against ([`Self::moves_none_aside`]). It
-    /// is kept with what a worker holds of a quest not yet given it,
-    /// heard again at the look that finds the wait over
+    /// write, while this machine's record of the quest waits for the
+    /// copy of `from`, a lasting machine: to move aside for it, and
+    /// then for that copy's README ([`Self::waits_readme`]). None of
+    /// it is asked or taken until that README is here, since a record
+    /// moved aside for a worker's file, or one moved whose README is
+    /// yet to come, would leave the worker's README nothing to be
+    /// weighed against ([`Self::moves_none_aside`]). It is kept with
+    /// what a worker holds of a quest not yet given it, heard again
+    /// at the look that finds the wait over
     /// ([`Self::hear_ungiven_holds`]) and waited on until then
     /// ([`Self::waiting`]), so a worker that leaves meanwhile isn't
-    /// let go holding the only copy. The log says so once a link a
-    /// quest.
+    /// let go holding the only copy. The log says so once a wait.
     fn keep_waiting(&mut self, id: &str, files: &BTreeMap<String, State>, from: Option<&str>) {
         if self.untaken.mark.waited.insert(id.to_owned()) {
             said!(
@@ -6998,6 +7010,16 @@ impl Exchange {
             );
         }
         self.keep_to_hear(id.to_owned(), files.clone());
+    }
+
+    /// Whether quest `id`, whose record this link kept a worker's
+    /// word of while it waited to move aside for a lasting machine's
+    /// copy ([`Self::keep_waiting`]), holds no README here: the record
+    /// moves at that copy's first file, a journey before a README, so
+    /// until the README comes the worker's would be taken with none
+    /// to weigh it against.
+    fn waits_readme(&self, id: &str) -> bool {
+        self.untaken.mark.waited.contains(id) && !self.places.has_readme(id)
     }
 
     /// A worker's Holds of a quest given it, over what it said of the quest
@@ -7015,7 +7037,8 @@ impl Exchange {
     }
 
     /// Hears what a worker said it holds of each quest given it since,
-    /// and of each whose record here waits to move aside no longer
+    /// and of each whose record here waits for a lasting machine's
+    /// copy no longer, that copy's README here
     /// ([`Exchange::ungiven_holds`]), as a live Holds is, answering what
     /// this end asks for of them. One whose hearing fails is kept for the
     /// next look, since that Holds isn't said again until it changes.
@@ -7024,6 +7047,7 @@ impl Exchange {
             .ungiven_holds
             .keys()
             .filter(|id| self.serves(id) && !self.places.waits_aside(id))
+            .filter(|id| !self.waits_readme(id))
             .cloned()
             .collect();
         let mut wants = Vec::new();
@@ -8086,6 +8110,7 @@ impl Exchange {
         self.refused.remove(id);
         self.refused_holds.remove(id);
         self.ungiven_holds.remove(id);
+        self.untaken.mark.waited.remove(id);
         self.owed.retain(|say| say.quest() != Some(id));
         self.to_want.remove(id);
         self.wanted.retain(|(quest, _), _| quest != id);

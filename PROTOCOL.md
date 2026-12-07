@@ -5681,12 +5681,15 @@ A change found while hearing the other end is said at the next look:
   there. It moves for no worker's copy, this machine's or one beside
   it. No worker's word takes a quest up here. Of a record that waits
   for a lasting machine's copy no file of a worker's is asked, and one
-  that comes unasked is let be: what the worker says it holds is
-  kept, said once in the node's log, counted as waited on so a
-  worker leaving isn't let go with it, and heard again at the look
-  that finds the record moved. What a worker writes is weighed
-  against this machine's, file by file, and a record moved aside
-  first would leave it nothing to be weighed against.
+  that comes unasked is let be: what a worker given the quest to
+  write says it holds is kept, said in the node's log once a wait,
+  counted as waited on so a worker leaving isn't let go with it, and
+  heard again at the first look that finds the record moved and that
+  copy's README here. The record moves at the copy's first file, a
+  journey before a README, so the wait runs on until the README has
+  come. What a worker writes is weighed against this machine's, file
+  by file, and a record moved aside first, or one moved whose README
+  is yet to come, would leave it nothing to be weighed against.
   A scratch folder named moves aside as it is named. It is said
   before the files, so a folder's files are carried once heard of.
   An ended quest's record still crosses, so the README saying it ended
