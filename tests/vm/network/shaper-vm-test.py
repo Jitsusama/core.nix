@@ -47,6 +47,9 @@ TUNNEL_TABLE = 51820
 # CAKE's diffserv4 tins, in the order its counts list them.
 TINS = ["bulk", "best effort", "video", "voice"]
 VOICE = TINS.index("voice")
+# The class on an IFB agents' downloads are held to their cap in, beside Joel's CAKE, as
+# src/qdisc/'s AGENTS_DOWN_CLASS has it.
+AGENTS_DOWN_CLASS = "1:30"
 # The machines' own programs, for units systemd-run makes: a system unit's
 # PATH has no coreutils, where an account's does.
 BIN = "/run/current-system/sw/bin"
@@ -134,13 +137,20 @@ class Connection:
         """Give what CAKE on a device sent from each tin.
 
         On a link that's Joel's CAKE, handle 2:, with agents' own CAKE's one tin as its bulk.
+        On an IFB holding agents' class, bulk is what its fq_codel sent, and the CAKE's own bulk
+        tin comes fifth: what it took missed the cap, so a send landing in bulk leaves it a stray.
         """
-        cakes = [q for q in self.qdiscs(dev) if q["kind"] == "cake"]
+        queues = self.qdiscs(dev)
+        cakes = [q for q in queues if q["kind"] == "cake"]
         main = next((q for q in cakes if q["handle"] == "2:"), cakes[0])
         counts = [int(tin[what]) for tin in main["tins"]]
         for other in cakes:
             if other is not main:
                 counts[0] += int(other["tins"][0][what])
+        capped = [q for q in queues if q.get("parent") == AGENTS_DOWN_CLASS]
+        if capped:
+            counts.append(counts[0])
+            counts[0] = sum(int(agents[what.removeprefix("sent_")]) for agents in capped)
         return counts
 
     def tunnel_lane(self, dev: str) -> int:
@@ -190,7 +200,7 @@ class Connection:
         last: list[list[int]] = []
 
         def unchanged(_last_try: bool) -> bool:
-            now = self.counts(dev)[:VOICE]
+            now = [n for i, n in enumerate(self.counts(dev)) if i != VOICE]
             was = last[-1] if last else None
             last.append(now)
             return now == was
@@ -204,7 +214,8 @@ class Connection:
         send()
         self.still(dev)
         after = self.counts(dev)
-        moved = dict(zip(TINS, (a - b for a, b in zip(after, before, strict=True)), strict=True))
+        names = [*TINS, "bulk past the cap"][: len(after)]
+        moved = dict(zip(names, (a - b for a, b in zip(after, before, strict=True)), strict=True))
         print(f"{where} on {dev}: {moved}")
         return moved
 
@@ -212,7 +223,7 @@ class Connection:
         """Check that what a sender sends reaches one tin, and no other."""
         moved = self.moved_by(where, send, dev)
         assert moved[tin] >= least, f"{where} on {dev}: {moved}"
-        for other in TINS:
+        for other in moved:
             # The shaper's own pings go on into voice meanwhile.
             if other not in {tin, "voice"}:
                 assert moved[other] < moved[tin] // STRAY_SHARE, f"{where} on {dev}: {moved}"
@@ -622,17 +633,25 @@ def test_pi_sessions(connection: Connection) -> None:
 def test_real_time(connection: Connection) -> None:
     """A call's packets show in the shaper's status and its journal as a call's.
 
-    Datagrams an app sends past 443 are a call's, in the video tin, and a few hundred in a
-    second are as many as a call's audio sends; the shaper looks once a second. A typed pi's
-    video, just before, still counts, as a typed turn's, and a call seen meanwhile still
-    reads as a call.
+    Datagrams an app sends past 443 are a call's, in the video tin, and 150 in a second are
+    more than a call's audio sends; the shaper looks once a second. A typed pi's video, just
+    before, still counts, as a typed turn's, and a call seen meanwhile still reads as a call.
+    A second a typed turn ended in reads as the turn's, so a burst goes on each try until the
+    status says a call, as a call's go on: one burst after the last test's turn read as it.
     """
     client = connection.client
     flows = "real-time traffic flows: a call or a screen share"
     since = client.succeed("date +%s").strip()
-    connection.run("app.slice", connection.datagrams(9000, n=600))
-    # grep reads it all: one that stops at the match leaves the status writing to nothing.
-    client.wait_until_succeeds(f"shaper status | grep '{flows}'", timeout=SHAPING)
+
+    def said(last_try: bool) -> bool:
+        """Send a second's burst, and say whether the status names a call."""
+        connection.run("app.slice", connection.datagrams(9000, n=150))
+        status, printed = client.execute("shaper status")
+        if last_try:
+            print(f"shaper status ({status}):\n{printed}")
+        return flows in printed
+
+    retry(said, timeout=SHAPING)
     client.succeed(f"journalctl -u shaper --since @{since} | grep -q '{flows}'")
 
 

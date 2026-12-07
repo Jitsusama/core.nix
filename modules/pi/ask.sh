@@ -21,6 +21,17 @@
 # machine names ($ASK_PATH, one per line)
 # go ahead of the PATH it was started with, in the order named.
 #
+# Which pi answers is the machine's to name by its path ($ASK_PI, its
+# jitsusama.pi.program): the one its sessions run. A work machine's PATH
+# led with another, a toolchain's own and a version ahead of its
+# sessions', which lays the links of its managed extensions afresh each
+# time it starts; started here by its bare name at every start of the
+# shell, it moved them under every session running (2026-12-07). Where the
+# machine names none, pi is the one on the PATH this was started with,
+# found before the folders go ahead of it, which are for what an extension
+# runs and never for which pi answers. On the Claude plan pi-claude finds
+# pi, by the PATH it is given.
+#
 # A device whose pi extensions are managed centrally has a pi that refuses
 # --no-extensions, since it delivers the managed ones itself. pi is asked once
 # whether it takes the flag, which works wherever the managed list is kept,
@@ -55,7 +66,7 @@ EXAMPLES
   pi-ask  waits for the launcher's questions on stdin
 
 EXIT
-  pi's own
+  78 no pi to start, naming the setting · else pi's own
 EOF
   exit 0
   ;;
@@ -69,6 +80,7 @@ elif [ -n "$LAUNCHER_TOOL" ]; then
   launcher=$LAUNCHER_TOOL
 fi
 
+ours=${ASK_PI:-$(command -v pi || true)}
 ahead=
 while IFS= read -r folder; do
   if [ -n "$folder" ]; then
@@ -124,9 +136,13 @@ asks() {
 case $PLAN in
   claude) asks "$PI_CLAUDE" --no-extensions "${arguments[@]}" "$@" ;;
   *)
-    if pi --no-extensions --version > /dev/null 2>&1; then
+    if [ -z "$ours" ]; then
+      echo "pi-ask: no pi is named (jitsusama.pi.program) and none is on its PATH" >&2
+      exit 78
+    fi
+    if "$ours" --no-extensions --version > /dev/null 2>&1; then
       arguments=(--no-extensions "${arguments[@]}")
     fi
-    asks pi "${arguments[@]}" "$@"
+    asks "$ours" "${arguments[@]}" "$@"
     ;;
 esac

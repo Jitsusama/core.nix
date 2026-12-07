@@ -524,6 +524,41 @@ fn a_question_unsent_beside_a_line_that_went_is_asked_at_the_next_read() {
     );
 }
 
+// What a question unsent puts back is only what it moved. A record
+// that read at this read was let go by it and stays so, or its next
+// spell would be asked of a doubling late; one first asked of at this
+// read is asked of anew; one asked of before stands as it stood.
+#[test]
+fn a_question_unsent_puts_back_nothing_of_a_record_that_read() {
+    let counts = |held: &[(&str, u32)]| -> BTreeMap<String, u32> {
+        held.iter()
+            .map(|(record, at)| ((*record).to_owned(), *at))
+            .collect()
+    };
+    let before = State {
+        asked: counts(&[("the bookings", 6), ("the unanswered", 3)]),
+        ..State::default()
+    };
+    let moved = State {
+        asked: counts(&[("the unanswered", 6), ("the seats", 3)]),
+        ..State::default()
+    };
+    let question = Line::asking(KEEPER, "its reads have failed".to_owned());
+    // Two lines were due, and the question alone went unsent.
+    let kept = to_keep(before, moved, 2, (Vec::new(), vec![question]), NOW);
+    assert_eq!(
+        kept.asked,
+        counts(&[("the unanswered", 3)]),
+        "a record that read was put back as asked of, or one first asked of at this read \
+         was kept as asked, or one asked of before wasn't put back as it stood"
+    );
+    assert_eq!(
+        kept.unsent,
+        Vec::new(),
+        "a question unsent was kept as owed"
+    );
+}
+
 // A read the node answers ends its count of reads failed, and with it
 // what the keeper was asked of them: kept, a later outage's third read
 // would ask nothing, being no further than the last one was asked at.
