@@ -54,6 +54,7 @@ use crate::verbs;
 
 mod finding;
 mod seeking;
+mod selecting;
 
 use finding::Finding;
 use terminal_kit::layout::one_line;
@@ -308,6 +309,7 @@ impl<Out: Write> Window<Out> {
     pub fn hear(&mut self, told: Told) -> io::Result<Option<Ended>> {
         let ended = self.heard(told);
         self.stand();
+        self.selection_kept();
         ended
     }
 
@@ -350,6 +352,8 @@ impl<Out: Write> Window<Out> {
                         Does::Go(motion, times) => self.joined.go(motion, times),
                         Does::Scroll(by) => self.joined.scroll(by),
                         Does::Seek(seek) => self.seeks(&seek),
+                        Does::Select(span) => self.joined.select(span),
+                        Does::Yank => self.yanks()?,
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
@@ -582,7 +586,10 @@ impl<Out: Write> Window<Out> {
             Mode::Cell => line::Mode::Cell,
             Mode::Find(_) => line::Mode::Finder,
             Mode::Listed(_) => line::Mode::List,
-            Mode::Normal => line::Mode::Normal,
+            Mode::Normal => self
+                .modes
+                .selects()
+                .map_or(line::Mode::Normal, line::Mode::Selecting),
             Mode::Command(typed) => line::Mode::Command(typed),
             Mode::Search { typed, back } => line::Mode::Search { typed, back: *back },
         };
@@ -604,6 +611,7 @@ impl<Out: Write> Window<Out> {
             leaves: self.leaves.as_deref(),
             back: self.joined.back(),
             found: self.joined.found(),
+            picked: self.joined.picked(),
             wanting: self.counts(),
             place,
             onward: chords::onward().filter(|_| another),
@@ -3525,6 +3533,123 @@ mod tests {
             "line 30",
             "G is the newest"
         );
+    }
+
+    /// The line's left as far as the first two squares of nothing.
+    fn at_left(line: &str) -> &str {
+        line.split_once("  ").map_or(line, |(left, _)| left)
+    }
+
+    #[test]
+    fn v_and_capital_v_select_on_the_cell_as_vim_s_visual_mode_and_the_line_says_how_much() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("2k0v");
+        assert_eq!(at_left(&opened.rows()[7]), " VIS 1 character");
+        assert_eq!(lit(&opened), [(0, 0)]);
+        opened.type_in("e");
+        assert_eq!(at_left(&opened.rows()[7]), " VIS 3 characters");
+        assert_eq!(lit(&opened), [(0, 0), (1, 0), (2, 0)]);
+        // Onto the next line it's counted in lines, and the first is
+        // lit to its end and the square after, as his editor's.
+        opened.type_in("j");
+        assert_eq!(at_left(&opened.rows()[7]), " VIS 2 lines");
+        assert_eq!(lit(&opened).len(), 8 + 3);
+        // The other key makes it the other kind where it stands, a
+        // search takes its end on, and its own key ends it.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        assert_eq!(at_left(&opened.rows()[7]), " V-L 2 lines");
+        assert_eq!(lit(&opened).len(), 8 + 11);
+        opened.type_in("/five");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(at_left(&opened.rows()[7]), " V-L 3 lines");
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        assert_eq!(at_left(&opened.rows()[7]), " NOR 1 of 1");
+        opened.type_in(":noh");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(lit(&opened), vec![], "ended, it's lit still");
+        // Escape ends one too, and leaves the keys the window's.
+        opened.type_in("vk");
+        assert_eq!(at_left(&opened.rows()[7]), " VIS 2 lines");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        assert_eq!((at_left(&opened.rows()[7]), lit(&opened)), (" NOR", vec![]));
+        // The keys that type are refused while one stands, so `viw`
+        // hands the cell no w; and the command line takes it away.
+        opened.type_in("viw");
+        assert_eq!(opened.window.modes.mode, Mode::Normal, "i gave the keys up");
+        assert!(opened.window.modes.selects().is_some(), "i ended it");
+        opened.type_in(":");
+        assert_eq!(lit(&opened), vec![], "it stands under the command line");
+    }
+
+    #[test]
+    fn y_copies_what_s_selected_to_his_clipboard_and_leaves_it_lit_a_moment() {
+        let mut opened = opened("printf 'one two\\nthree four\\nfive'; sleep 30");
+        opened.until("five");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("k0lv");
+        let before = opened.window.out.len();
+        let copied = Instant::now();
+        opened.pressed_at(KeyCode::Char('y'), copied);
+        // His clipboard is asked of the window's terminal, in OSC 52.
+        let wrote = String::from_utf8_lossy(&opened.window.out[before..]).into_owned();
+        assert!(wrote.contains("\u{1b}]52;c;aA==\u{1b}\\"), "{wrote:?}");
+        let line = opened.rows().swap_remove(7);
+        assert_eq!(
+            (at_left(&line), at_right(&line)),
+            (" NOR", "1 character yanked")
+        );
+        // What was copied stays lit for the language's moment.
+        assert_eq!(lit(&opened), [(1, 1)]);
+        let until = copied + language::yank_flash();
+        assert_eq!(opened.window.modes.wakes(), Some(until));
+        opened.window.hear(Told::Woke(until)).expect("it hears");
+        assert_eq!(lit(&opened), vec![], "it's lit past its moment");
+        // By lines each goes with its end, and Ctrl+C copies too.
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        opened.type_in("j");
+        let before = opened.window.out.len();
+        opened.press(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        let wrote = String::from_utf8_lossy(&opened.window.out[before..]).into_owned();
+        // "three four\nfive\n", as the clipboard is handed it.
+        let lines = "\u{1b}]52;c;dGhyZWUgZm91cgpmaXZlCg==\u{1b}\\";
+        assert!(wrote.contains(lines), "{wrote:?}");
+        assert_eq!(at_right(&opened.rows()[7]), "2 lines yanked");
+        assert_eq!(lit(&opened).len(), 11 + 5);
+        // A key puts it out sooner, and does what it does.
+        opened.type_in("k");
+        assert_eq!(lit(&opened), vec![], "a key left it lit");
+    }
+
+    #[test]
+    fn a_selection_the_cell_draws_over_ends_and_the_line_says_why() {
+        let script = "printf 'one two\\nthree'; read -r go; printf '\\033[2J\\033[Hnew'; sleep 30";
+        let mut opened = opened(script);
+        opened.until("three");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.press(KeyCode::Char('V'), KeyModifiers::SHIFT);
+        assert_eq!(at_left(&opened.rows()[7]), " V-L 1 line");
+        opened.window.joined.write(b"\n".to_vec());
+        // The screen shows what the cell drew a moment before the
+        // window hears that it did, so the line's word is waited for.
+        opened.until("drew over");
+        assert_eq!(opened.rows()[0], "new");
+        let line = opened.rows().swap_remove(7);
+        assert_eq!(at_left(&line), " NOR", "it's named selecting still");
+        assert_eq!(at_right(&line), "the cell drew over what was selected");
+        assert_eq!(lit(&opened), vec![]);
+        // Giving the keys back to the cell takes one with them.
+        opened.type_in("k0v");
+        assert_eq!(lit(&opened), [(0, 0)]);
+        opened.type_in(":");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("vi");
+        assert!(opened.window.modes.selects().is_some(), "i ended it");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("i");
+        assert_eq!(opened.window.modes.mode, Mode::Cell);
+        assert_eq!(opened.window.joined.picked(), None);
     }
 
     #[test]

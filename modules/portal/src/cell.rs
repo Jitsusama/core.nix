@@ -24,7 +24,7 @@ use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::index::{Boundary, Column, Line, Point};
 use alacritty_terminal::sync::FairMutex;
-use alacritty_terminal::term::cell::{Cell, Flags};
+use alacritty_terminal::term::cell::{Cell, Flags, LineLength};
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::term::{Config, Term, TermMode};
 use alacritty_terminal::tty::{self, Options, Shell};
@@ -33,9 +33,10 @@ use alacritty_terminal::vte::ansi::{Color as Said, CursorShape, NamedColor, Rgb}
 use crossterm::style::Color;
 
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
-use crate::modes::{Motion, Move, Seek};
+use crate::modes::{Motion, Move, Seek, Span};
 use crate::pty::Patient;
 use crate::seek::{Found, Place, Seeking};
+use crate::select::{self, Picked};
 use crate::words::{self, Word};
 
 /// The lines a cell's screen keeps once they've scrolled off its top.
@@ -86,6 +87,9 @@ pub struct Listener(Arc<dyn Fn(Event) + Send + Sync>);
 pub struct Lit {
     pub found: Style,
     pub current: Style,
+    /// The ground under what's selected, each square keeping its own
+    /// ink; where the theme names none, the square is turned about.
+    pub selected: Color,
 }
 
 impl EventListener for Listener {
@@ -199,6 +203,8 @@ impl Joined {
         if screen.mode().contains(TermMode::VI) != on {
             screen.toggle_vi_mode();
             self.moved.store(false, Ordering::Relaxed);
+            // A selection is made with this cursor and goes with it.
+            screen.selection = None;
         }
         if on && !self.moved.load(Ordering::Relaxed) {
             screen.vi_mode_cursor.point = screen.grid().cursor.point;
@@ -231,6 +237,36 @@ impl Joined {
         // view doesn't show.
         let stands = screen.vi_mode_cursor.point;
         screen.scroll_to_point(stands);
+        select::follow(&mut screen);
+    }
+
+    /// Begins a selection of a kind on the square the window's own
+    /// cursor stands on, or makes the one standing that kind. The
+    /// cursor is his from then, as after a key that moved it: one that
+    /// went on following the cell's would leave the selection's end
+    /// behind it.
+    pub fn select(&self, span: Span) {
+        let mut screen = self.screen.lock();
+        seat(&mut screen);
+        self.moved.store(true, Ordering::Relaxed);
+        select::begin(&mut screen, span);
+    }
+
+    /// Puts out the selection, where the screen holds one.
+    pub fn unselect(&self) {
+        self.screen.lock().selection = None;
+    }
+
+    /// How much the screen's selection holds, while it holds one: the
+    /// cell takes it away by drawing over what was selected.
+    pub fn picked(&self) -> Option<Picked> {
+        select::picked(&self.screen.lock())
+    }
+
+    /// What's selected, as his clipboard takes it: a line the screen
+    /// wrapped as one, and whole lines each with their end.
+    pub fn selected(&self) -> Option<String> {
+        self.screen.lock().selection_to_string()
     }
 
     /// Moves what's shown through the lines scrolled off the top. By
@@ -269,6 +305,7 @@ impl Joined {
                 rest(&mut screen);
             }
         }
+        select::follow(&mut screen);
     }
 
     /// The screen's search as it stands, whatever became of the last
@@ -288,16 +325,25 @@ impl Joined {
         if *seek != Seek::Unlights {
             self.moved.store(true, Ordering::Relaxed);
         }
-        match seek {
-            Seek::Tries { said, back } => seeking.tries(&mut screen, said, *back),
-            Seek::Drops => seeking.drops(&mut screen),
-            Seek::Unlights => seeking.unlights(),
-            Seek::Keeps { said, back } => return Some(seeking.keeps(&mut screen, said, *back)),
-            Seek::Again { turned, times } => {
-                return Some(seeking.again(&mut screen, *turned, *times));
+        let found = match seek {
+            Seek::Tries { said, back } => {
+                seeking.tries(&mut screen, said, *back);
+                None
             }
-        }
-        None
+            Seek::Drops => {
+                seeking.drops(&mut screen);
+                None
+            }
+            Seek::Unlights => {
+                seeking.unlights();
+                None
+            }
+            Seek::Keeps { said, back } => Some(seeking.keeps(&mut screen, said, *back)),
+            Seek::Again { turned, times } => Some(seeking.again(&mut screen, *turned, *times)),
+        };
+        // A search over a selection takes its end to what's found.
+        select::follow(&mut screen);
+        found
     }
 
     /// Takes up the pattern another cell's screen was last searched
@@ -324,6 +370,7 @@ impl Joined {
         let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
         let stands = screen.mode().contains(TermMode::VI);
         let cursor = screen.vi_mode_cursor.point;
+        self.light_selected(&screen, frame, lit.selected, back);
         for matched in found {
             let on_it = stands && matched.contains(&cursor);
             let style = if on_it { lit.current } else { lit.found };
@@ -342,6 +389,44 @@ impl Joined {
                     break;
                 }
                 point = point.add(&*screen, Boundary::None, 1);
+            }
+        }
+    }
+
+    /// Gives each square selected on the rows shown the selection's
+    /// ground, under the ink and the looks the cell drew it in, as his
+    /// editor's selection keeps a buffer's colours. A match lit there
+    /// is drawn over it after, so a search made over a selection
+    /// still shows what it found. A row is lit as far as its letters
+    /// go and one square on, for the line's end, as his editor lights
+    /// one: the screen would hold every blank square to the window's
+    /// edge selected.
+    fn light_selected(&self, screen: &Term<Listener>, frame: &mut Frame, ground: Color, back: i32) {
+        let Some(range) = screen
+            .selection
+            .as_ref()
+            .and_then(|held| held.to_range(screen))
+        else {
+            return;
+        };
+        for row in 0..self.size.rows {
+            let line = Line(i32::from(row).saturating_sub(back));
+            let ends = screen.grid()[line].line_length().0;
+            for column in 0..self
+                .size
+                .columns
+                .min(u16::try_from(ends + 1).unwrap_or(u16::MAX))
+            {
+                if !range.contains(Point::new(line, Column(usize::from(column)))) {
+                    continue;
+                }
+                let mut square = frame.get(column, row).clone();
+                if ground == Color::Reset {
+                    square.style = square.style.looking(Looks::INVERSE);
+                } else {
+                    square.style.ground = ground;
+                }
+                frame.set(column, row, square);
             }
         }
     }
@@ -1212,6 +1297,7 @@ mod tests {
         Lit {
             found: Style::inked(Color::Black).on(Color::DarkYellow),
             current: Style::inked(Color::Black).on(Color::DarkRed),
+            selected: Color::DarkBlue,
         }
     }
 
@@ -1305,6 +1391,93 @@ mod tests {
         };
         assert_eq!(other.seek(&on), Some(Found::At(None)));
         assert_eq!(stood(&other).0, (0, 0));
+    }
+
+    /// The squares given the selection's ground.
+    fn selected(joined: &Joined) -> Squares {
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        joined.draw(&mut frame);
+        joined.light(&mut frame, &lights());
+        let squares = (0..SIZE.rows).flat_map(|row| (0..SIZE.columns).map(move |col| (col, row)));
+        squares
+            .filter(|(column, row)| frame.get(*column, *row).style.ground == Color::DarkBlue)
+            .collect()
+    }
+
+    #[test]
+    fn a_selection_follows_the_cursor_and_lights_each_row_to_its_line_s_end() {
+        let script = "printf 'one two\\n\\nthree \\033[4mfour\\033[0m\\nfive'; sleep 30";
+        let (joined, _, _) = shown(script, "five");
+        joined.stand(true);
+        assert_eq!((joined.picked(), joined.selected()), (None, None));
+        joined.go(Motion::Up, 3);
+        joined.go(Motion::LineStart, 1);
+        joined.select(Span::Letters);
+        assert_eq!(joined.picked(), Some(Picked::Characters(1)));
+        assert_eq!(selected(&joined), [(0, 0)]);
+        joined.go(Motion::WordEnd, 1);
+        assert_eq!(joined.picked(), Some(Picked::Characters(3)));
+        assert_eq!(joined.selected().as_deref(), Some("one"));
+        assert_eq!(selected(&joined), [(0, 0), (1, 0), (2, 0)]);
+        // Onto the third row: the first is lit a square past its last
+        // letter, an empty one in its one square, and no further.
+        joined.go(Motion::Down, 2);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)));
+        assert_eq!(joined.selected().as_deref(), Some("one two\n\nthr"));
+        let lit = selected(&joined);
+        let on = |row: u16| lit.iter().filter(|square| square.1 == row).count();
+        assert_eq!((on(0), on(1), on(2), lit.len()), (8, 1, 3, 12), "{lit:?}");
+        // By lines each row is its whole line, and a square selected
+        // keeps the line the cell drew under it.
+        joined.select(Span::Lines);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)));
+        assert_eq!(
+            joined.selected().as_deref(),
+            Some("one two\n\nthree four\n")
+        );
+        assert_eq!(selected(&joined).len(), 8 + 1 + 11);
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        joined.draw(&mut frame);
+        joined.light(&mut frame, &lights());
+        assert_eq!(frame.get(7, 2).style.under, Under::Single);
+        // A search takes its end to what's found, lit over it.
+        let kept = Seek::Keeps {
+            said: "five".to_owned(),
+            back: false,
+        };
+        assert_eq!(joined.seek(&kept), Some(Found::At(None)));
+        assert_eq!(joined.picked(), Some(Picked::Lines(4)));
+        assert_eq!(selected(&joined).len(), 8 + 1 + 11 + 1);
+        // A key that scrolls takes the cursor, and so the end, with it.
+        joined.scroll(Move::Top);
+        assert_eq!(joined.picked(), Some(Picked::Lines(1)), "g g left its end");
+        // Put out, nothing is held; and the keys given back to the
+        // cell take one with them.
+        joined.unselect();
+        assert_eq!((joined.picked(), selected(&joined)), (None, vec![]));
+        joined.select(Span::Letters);
+        joined.stand(false);
+        assert_eq!(joined.picked(), None, "it outlived the cursor it's made by");
+    }
+
+    #[test]
+    fn a_selection_goes_when_the_cell_draws_over_what_was_selected() {
+        let script = "printf 'one two\\nthree'; read -r go; printf '\\033[2J\\033[Hnew'; sleep 30";
+        let (joined, _, _) = shown(script, "three");
+        joined.stand(true);
+        joined.select(Span::Lines);
+        assert_eq!(joined.picked(), Some(Picked::Lines(1)));
+        joined.write(b"\n".to_vec());
+        let started = Timed::start();
+        while joined.picked().is_some() {
+            assert!(
+                started.within(PATIENCE),
+                "the screen cleared and the selection stayed: it {}",
+                started.said(PATIENCE)
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!((joined.selected(), selected(&joined)), (None, vec![]));
     }
 
     #[test]
