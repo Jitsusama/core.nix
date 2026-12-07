@@ -2,7 +2,9 @@
 
 The check of the shell's own Qt runs the reader over one graph, which it passes, so a reader
 that had stopped following an import, or took a graph it found nothing in for one in order,
-would pass there unseen; here it reads graphs written by hand, each lacking one thing.
+would pass there unseen; here it reads graphs written by hand, each lacking one thing. The
+graph Qt itself comes with, which lacks its waits, is read by
+qt-as-it-comes-is-refused-for-its-waits.
 """
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from qt_qml_waits import main, unwaited
+from qt_qml_waits import UnreadError, main, unwaited
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -30,6 +32,9 @@ BUILTIN_THINGS = {(SHOWN, "QML_copy_qml"), (SHOWN, "QML_qmltyperegistration")}
 # The waits for all of a module, as a step names them after its inputs.
 ON_DRAWN = "src/drawn/Drawn_qmltyperegistration src/drawn/Drawn_copy_qml"
 ON_DEEP = "src/far.deep/Far.Deep_qmltyperegistration src/far.deep/Far.Deep_copy_qml"
+ON_BUILTIN = "src/qml/QML_qmltyperegistration src/qml/QML_copy_qml"
+# Where a tool keeps the qmldir of its own files: beside the tool, among no modules.
+TOOL = "tools/Shown"
 # A file importing nothing by name.
 PLAIN = "Thing {}\n"
 # How CMake names an output a second time, by the folder ninja runs in.
@@ -37,6 +42,10 @@ AGAIN = "${cmake_ninja_workdir}"
 # The file compiled, and what its step writes.
 MAIN = "Main.qml"
 COMPILED = "src/shown/.rcc/qmlcache/Shown_Main_qml.cpp"
+# What `ninja -n` prints for the step compiling it, and for a step of another kind.
+WRITTEN = ".rcc/qmlcache/Shown_Main_qml.cpp"
+RUNS = f"[2/3] Generating {WRITTEN}, {WRITTEN}.aotstats\n"
+OTHER = "[1/3] Generating .rcc/qmlcache/Shown_qmlcache_loader.cpp\n"
 
 
 def module(
@@ -82,14 +91,19 @@ def module(
 
 
 def step(
-    root: Path, waits: str = "", more: str = "", qmldir: str = f"{MODULES}/{SHOWN}/qmldir"
+    root: Path,
+    waits: str = "",
+    more: str = "",
+    qmldir: str = f"{MODULES}/{SHOWN}/qmldir",
+    language: str = ON_BUILTIN,
 ) -> str:
     """Give the line compiling Shown's file, which waits for its own module as Qt's does.
 
     It waits for the order alone of whatever waits names, compiles more beside its file, and
-    names the qmldir given as its own.
+    names the qmldir given as its own. It waits for the module of the language, as each of
+    Qt's does by linking it, unless language says other.
     """
-    own = "src/shown/Shown_qmltyperegistration src/shown/Shown_copy_qml"
+    own = f"src/shown/Shown_qmltyperegistration src/shown/Shown_copy_qml {language}"
     source = root / "src" / "shown" / MAIN
     named = f"{root}/build/{qmldir}" if qmldir else ""
     inputs = f"{source} {more} {named} | libexec/qmlcachegen"
@@ -102,12 +116,40 @@ def shown(
     *,
     qmldir: str = "",
     beside: dict[str, str] | None = None,
+    language: bool = True,
 ) -> str:
     """Write the module whose file is compiled, and give its lines of the graph.
 
-    Its file imports Drawn unless main says other, and beside names its other files.
+    Its file imports Drawn unless main says other, and beside names its other files. The
+    module of the language is written with it, as every graph of Qt's holds one, unless
+    language says not.
     """
-    return module(root, SHOWN, qmldir=qmldir, files={MAIN: main, **(beside or {})})
+    lines = module(root, SHOWN, qmldir=qmldir, files={MAIN: main, **(beside or {})})
+    return lines + (module(root, BUILTIN) if language else "")
+
+
+def tool(root: Path, lines: str) -> str:
+    """Move Shown from among Qt's modules to beside a tool, and give its lines as moved.
+
+    A tool's own QML files are a module nothing imports: its qmldir and type file are written
+    beside the tool, and its files are copied by a target of the tool's folder.
+    """
+    (root / "build" / "tools").mkdir()
+    (root / "build" / MODULES / SHOWN).rename(root / "build" / TOOL)
+    return lines.replace(f"{MODULES}/{SHOWN}/", f"{TOOL}/")
+
+
+def ran(root: Path, monkeypatch: pytest.MonkeyPatch, order: str | None = None) -> int:
+    """Run the reader over the graph written under root as the check does, and say how it ended.
+
+    Given what `ninja -n` printed, it is written beside the graph and named to the reader.
+    """
+    told = ["qt_qml_waits.py", str(root / "build")]
+    if order is not None:
+        (root / "order").write_text(order, "utf-8")
+        told.append(str(root / "order"))
+    monkeypatch.setattr("sys.argv", told)
+    return main()
 
 
 def read(root: Path, *lines: str) -> tuple[list[str], set[tuple[str, str]]]:
@@ -172,16 +214,92 @@ def test_a_file_is_brought_what_a_file_beside_it_imports(tmp_path: Path) -> None
     assert read(tmp_path, *lines) == ([], DRAWN_THINGS), "a file of its own module importing"
 
 
-def test_a_file_of_no_module_of_the_tree_is_held_to_what_it_names(tmp_path: Path) -> None:
-    # A tool's files have a qmldir outside where Qt's modules are put, so only the file's own
-    # words say what it imports.
-    lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, qmldir="tools/Shown/qmldir")]
-    assert read(tmp_path, *lines) == ([], DRAWN_THINGS), "a file whose qmldir is no module's"
+@pytest.mark.parametrize(
+    "main",
+    [
+        f"import Drawn as Draws\n{PLAIN}",
+        f"import Drawn 2.15\n{PLAIN}",
+        f"\ufeffimport Drawn\n{PLAIN}",
+        f"import Elsewhere; import Drawn\n{PLAIN}",
+    ],
+    ids=["named again", "by version", "after a byte-order mark", "second on its line"],
+)
+def test_an_import_is_followed_however_it_is_written(tmp_path: Path, main: str) -> None:
+    lines = [shown(tmp_path, main), module(tmp_path, DRAWN), step(tmp_path)]
+    assert read(tmp_path, *lines) == ([], DRAWN_THINGS), f"a file saying {main!r}"
+
+
+def test_a_script_imported_by_its_path_brings_nothing(tmp_path: Path) -> None:
+    main = f'import "script.js" as Script\n{PLAIN}'
+    lines = [shown(tmp_path, main), step(tmp_path)]
+    assert read(tmp_path, *lines) == ([], set()), "a file importing a script"
+
+
+def test_a_folder_imported_by_its_path_is_refused(tmp_path: Path) -> None:
+    unread, _ = read(tmp_path, shown(tmp_path, f'import "parts"\n{PLAIN}'), step(tmp_path))
+    wanted = ['Main.qml imports the folder "parts", which nothing here follows']
+    assert unread == wanted, "a file importing a folder no module of the graph names"
+
+
+def test_a_files_own_folder_is_followed_by_the_files_its_module_copies(tmp_path: Path) -> None:
+    beside = {"Other.qml": f"import Drawn\n{PLAIN}"}
+    lines = [shown(tmp_path, f'import "."\n{PLAIN}', beside=beside), module(tmp_path, DRAWN)]
+    assert read(tmp_path, *lines, step(tmp_path)) == ([], DRAWN_THINGS), "a file importing '.'"
+
+
+def test_a_files_own_folder_holding_a_file_no_module_copies_is_refused(tmp_path: Path) -> None:
+    lines = [shown(tmp_path, f'import "."\n{PLAIN}'), step(tmp_path)]
+    (tmp_path / "src" / "shown" / "Loose.qml").write_text(f"import Drawn\n{PLAIN}", "utf-8")
+    wanted = ["Main.qml imports its own folder, where Loose.qml is no module's file"]
+    assert read(tmp_path, *lines) == (wanted, set()), "a folder holding a file the graph doesn't"
+
+
+def test_a_tools_file_is_held_to_what_it_names(tmp_path: Path) -> None:
+    lines = [tool(tmp_path, shown(tmp_path)), module(tmp_path, DRAWN)]
+    unread, lacking = read(tmp_path, *lines, step(tmp_path, qmldir=f"{TOOL}/qmldir"))
+    assert (unread, lacking) == ([], DRAWN_THINGS), "a file whose qmldir is beside a tool"
+
+
+def test_a_tools_file_is_brought_what_the_tools_qmldir_imports(tmp_path: Path) -> None:
+    moved = tool(tmp_path, shown(tmp_path, PLAIN, qmldir="import Drawn auto"))
+    lines = [moved, module(tmp_path, DRAWN), step(tmp_path, qmldir=f"{TOOL}/qmldir")]
+    assert read(tmp_path, *lines) == ([], DRAWN_THINGS), "a tool's qmldir importing a module"
+
+
+def test_a_tools_file_is_brought_what_a_file_beside_it_imports(tmp_path: Path) -> None:
+    beside = {"Other.qml": f"import Drawn\n{PLAIN}"}
+    moved = tool(tmp_path, shown(tmp_path, PLAIN, beside=beside))
+    lines = [moved, module(tmp_path, DRAWN), step(tmp_path, qmldir=f"{TOOL}/qmldir")]
+    assert read(tmp_path, *lines) == ([], DRAWN_THINGS), "a file of the tool's importing"
+
+
+def test_a_tool_whose_qmldir_is_not_written_is_refused(tmp_path: Path) -> None:
+    lines = [tool(tmp_path, shown(tmp_path, PLAIN)), step(tmp_path, qmldir=f"{TOOL}/qmldir")]
+    (tmp_path / "build" / TOOL / "qmldir").unlink()
+    wanted = [f"{TOOL}/qmldir isn't written yet"]
+    assert read(tmp_path, *lines) == (wanted, set()), "a tool's qmldir not written"
+
+
+def test_a_tools_file_its_copy_step_does_not_name_is_refused(tmp_path: Path) -> None:
+    listed = "src/shown/files.rsp"
+    further = f"_qml.txt: CUSTOM_COMMAND {listed}\nbuild {listed}: CUSTOM_COMMAND"
+    moved = tool(tmp_path, shown(tmp_path, PLAIN)).replace(
+        "Shown_qml.txt: CUSTOM_COMMAND", f"Shown{further}"
+    )
+    unread, _ = read(tmp_path, moved, step(tmp_path, qmldir=f"{TOOL}/qmldir"))
+    wanted = [f"Main.qml isn't among the QML files copied for {TOOL}/qmldir"]
+    assert unread == wanted, "a tool whose files are named a step further from its copy step"
 
 
 def test_every_file_is_held_to_the_module_of_the_language(tmp_path: Path) -> None:
-    lines = [shown(tmp_path, PLAIN), module(tmp_path, BUILTIN), step(tmp_path)]
+    lines = [shown(tmp_path, PLAIN), step(tmp_path, language="")]
     assert read(tmp_path, *lines) == ([], BUILTIN_THINGS), "a file importing nothing by name"
+
+
+def test_a_graph_without_the_module_of_the_language_is_refused(tmp_path: Path) -> None:
+    lines = [shown(tmp_path, PLAIN, language=False), step(tmp_path)]
+    wanted = [f"nothing found makes the {thing} of QML" for thing in ("QML files", "type file")]
+    assert read(tmp_path, *lines) == (wanted, set()), "a graph the language's module isn't in"
 
 
 def test_a_thing_only_asked_for_along_with_the_step_is_no_wait(tmp_path: Path) -> None:
@@ -207,6 +325,58 @@ def test_a_thing_that_waits_for_the_step_is_passed_by_and_the_other_still_asked(
     lines = [shown(tmp_path), module(tmp_path, DRAWN, after=COMPILED), step(tmp_path)]
     wanted = {(SHOWN, "Drawn_copy_qml")}
     assert read(tmp_path, *lines) == ([], wanted), "a type file made after the step"
+
+
+def test_copied_files_gathered_by_a_target_after_the_step_are_still_asked(
+    tmp_path: Path,
+) -> None:
+    # Drawn's copy target names the step beside the command that copies, so the target is
+    # made after the step while the files may be copied before it or not.
+    drawn = module(tmp_path, DRAWN, files={"Thing.qml": PLAIN})
+    gathers = "src/drawn/Drawn_copy_qml: phony"
+    lines = [shown(tmp_path), drawn.replace(gathers, f"{gathers} {COMPILED}"), step(tmp_path)]
+    assert read(tmp_path, *lines) == ([], DRAWN_THINGS), "a copy target gathering the step"
+
+
+def test_files_copied_only_after_the_step_are_passed_by(tmp_path: Path) -> None:
+    drawn = module(tmp_path, DRAWN, files={"Thing.qml": PLAIN})
+    copies = f"{AGAIN}src/drawn/.qt/Drawn_qml.txt: CUSTOM_COMMAND"
+    lines = [shown(tmp_path), drawn.replace(copies, f"{copies} {COMPILED}"), step(tmp_path)]
+    wanted = {(SHOWN, "Drawn_qmltyperegistration")}
+    assert read(tmp_path, *lines) == ([], wanted), "a copy command waiting for the step"
+
+
+def test_a_target_copying_nothing_that_waits_for_the_step_is_passed_by(tmp_path: Path) -> None:
+    gathers = "src/drawn/Drawn_copy_qml: phony"
+    drawn = module(tmp_path, DRAWN).replace(gathers, f"{gathers} {COMPILED}")
+    wanted = {(SHOWN, "Drawn_qmltyperegistration")}
+    assert read(tmp_path, shown(tmp_path), drawn, step(tmp_path)) == ([], wanted), "no files"
+
+
+def test_a_wait_lacked_where_two_modules_share_a_folder_is_refused(tmp_path: Path) -> None:
+    # The patch names a wait by the one module whose files a folder compiles, so a folder of
+    # two would have this print a line the patch can't take.
+    second = "build src/shown/Other_copy_qml: phony\n"
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), second, step(tmp_path)]
+    unread, lacking = read(tmp_path, *lines)
+    wanted = [
+        f"src/shown holds 2 modules, so which must wait for Drawn_{thing} can't be named"
+        for thing in ("copy_qml", "qmltyperegistration")
+    ]
+    assert (unread, lacking) == (wanted, set()), "a folder holding two modules' copy targets"
+
+
+def test_a_graph_written_with_ninjas_line_breaks_reads_the_same(tmp_path: Path) -> None:
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN)]
+    broken = [line.replace(" || ", " $\n    || ") for line in lines]
+    assert read(tmp_path, *broken) == ([], set()), "a step whose waits are on its next line"
+
+
+def test_a_graph_naming_a_path_with_a_space_reads_the_same(tmp_path: Path) -> None:
+    root = tmp_path / "a place"
+    lines = [shown(root), module(root, DRAWN), step(root, ON_DRAWN)]
+    escaped = [line.replace(str(root), str(root).replace(" ", "$ ")) for line in lines]
+    assert read(root, *escaped) == ([], set()), "files under a folder named in two words"
 
 
 def test_a_graph_naming_no_modules_type_file_is_refused(tmp_path: Path) -> None:
@@ -237,8 +407,15 @@ def test_a_step_naming_no_qmldir_is_refused(tmp_path: Path) -> None:
 def test_an_imported_module_whose_type_file_nothing_makes_is_refused(tmp_path: Path) -> None:
     module(tmp_path, DRAWN)
     unread, _ = read(tmp_path, shown(tmp_path), step(tmp_path))
-    wanted = ["nothing found makes the type file of Drawn"]
-    assert unread == wanted, "a module with a qmldir and nothing making its type file"
+    wanted = [f"nothing found makes the {thing} of Drawn" for thing in ("QML files", "type file")]
+    assert unread == wanted, "a module with a qmldir and nothing making either thing of it"
+
+
+def test_an_imported_module_whose_files_nothing_copies_is_refused(tmp_path: Path) -> None:
+    drawn = module(tmp_path, DRAWN).replace("_copy_qml", "_qml_copied")
+    unread, _ = read(tmp_path, shown(tmp_path), drawn, step(tmp_path, ON_DRAWN))
+    wanted = ["nothing found makes the QML files of Drawn"]
+    assert unread == wanted, "a module whose copy target has another name"
 
 
 def test_a_step_compiling_two_files_is_refused(tmp_path: Path) -> None:
@@ -267,8 +444,7 @@ def test_a_wait_lacked_fails_in_the_words_the_patch_takes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path))
-    monkeypatch.setattr("sys.argv", ["qt_qml_waits.py", str(tmp_path / "build")])
-    failed = main()
+    failed = ran(tmp_path, monkeypatch)
     said = capsys.readouterr().out
     wanted = (
         "qt_internal_qml_compiles_after(Shown\n    Drawn_copy_qml\n    Drawn_qmltyperegistration\n)"
@@ -279,11 +455,56 @@ def test_a_wait_lacked_fails_in_the_words_the_patch_takes(
 
 def test_a_graph_in_order_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN))
-    monkeypatch.setattr("sys.argv", ["qt_qml_waits.py", str(tmp_path / "build")])
-    assert not main(), "a graph in order failed"
+    assert not ran(tmp_path, monkeypatch), "a graph in order failed"
 
 
 def test_a_graph_it_cannot_read_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN))
-    monkeypatch.setattr("sys.argv", ["qt_qml_waits.py", str(tmp_path / "build")])
-    assert main(), "a graph with no step passed"
+    assert ran(tmp_path, monkeypatch), "a graph with no step passed"
+
+
+def test_a_named_file_that_is_not_there_is_refused_in_a_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN))
+    (tmp_path / "src" / "shown" / MAIN).unlink()
+    failed = ran(tmp_path, monkeypatch)
+    said = capsys.readouterr().err
+    assert failed, "a graph naming a file that isn't there passed"
+    assert f"{MAIN} can't be read" in said, f"it said {said}"
+
+
+def test_a_named_file_that_is_not_text_is_refused(tmp_path: Path) -> None:
+    lines = [shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN)]
+    (tmp_path / "src" / "shown" / MAIN).write_bytes(b"import Drawn\n\xff\n")
+    with pytest.raises(UnreadError, match=f"{MAIN} can't be read"):
+        read(tmp_path, *lines)
+
+
+def test_an_order_running_each_compile_read_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN))
+    assert not ran(tmp_path, monkeypatch, OTHER + RUNS), "an order of the one compile failed"
+
+
+def test_an_order_running_a_compile_not_read_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN))
+    failed = ran(tmp_path, monkeypatch, RUNS + RUNS.replace("Main", "Other"))
+    said = capsys.readouterr().err
+    wanted = "ninja would run 2 compiles of a QML file, and its graph read here has 1"
+    assert failed, "an order of two compiles passed over a graph of one"
+    assert wanted in said, f"it said {said}"
+    assert "ninja's order began" not in said, f"it showed an order that held compiles: {said}"
+
+
+def test_an_order_running_no_compile_shows_what_ninja_said(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN))
+    failed = ran(tmp_path, monkeypatch, "[1/1] Re-running CMake...\n" + OTHER)
+    said = capsys.readouterr().err
+    assert failed, "an order with no compile passed"
+    assert "ninja's order began:\n[1/1] Re-running CMake..." in said, f"it said {said}"
