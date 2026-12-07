@@ -1612,12 +1612,14 @@ The lines are:
    [A Quest's Open View](#a-quests-open-view) reads it, so a mark
    that can't be read keeps it, and so does a quest this machine
    holds nothing of, whose mark isn't here to read, and words a
-   session says for its quest that can be no quest's id, by which
-   no file is looked for. A need asked
+   session says for its quest that are no quest's id as a share
+   reads one, by which no file is looked for. A need asked
    on a worker finds no such session by what it works on, which is
    the mark's own meaning. Such a session goes whole only to a
    worker the person gave that quest, one of whose sessions wants
-   it as above; a seat a carry made opens nothing. What a worker
+   it as above; a seat a carry made opens nothing, and neither
+   does a quest the worker began by naming it, which it is given
+   to write by its own word and no person's. What a worker
    wants it says itself, and a stub tells it the id to say, so its
    want alone moves nothing kept home. An end that is no worker
    by its way in may be a room all the same, as a room that links
@@ -1635,13 +1637,18 @@ The lines are:
    as a room is, whichever end dialled. So is one whose hello
    takes no facts, which can say nothing, and one that has yet to
    say what it is, or is told by a machine that has yet to say
-   what it is itself: the log says once a link which end's word
-   is wanting, and what was kept goes at once when the word comes,
-   on no pace. As with the quests themselves, two words are taken
-   as said: an end that says falsely that it is no worker is told
-   as the person's own machine is, and a room whose record names
-   no machine that made it takes the word of an end whose hello
-   says it did. The mark is read from this machine's own copy, at
+   what it is itself: the log says once a link what each end is
+   taken to be, and what was kept goes at once when a word that
+   was waited on comes, on no pace. Nothing proves what an end
+   says of itself over such a link. As with the quests
+   themselves, three words are taken as said: an end that says
+   falsely that it is no worker is told as the person's own
+   machine is; a room whose record names no machine that made it
+   takes the word of an end whose hello says it did; and a
+   lasting machine takes the word of an end whose node answers
+   that it declares nothing, though it withholds from that end
+   each quest shared only for those under it. The mark is read
+   from this machine's own copy, at
    most each half minute a quest, as presences are told, which
    every link does each minute at the least while it isn't held
    in sharing a quest: the words of a quest newly marked here are
