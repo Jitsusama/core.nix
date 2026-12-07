@@ -110,7 +110,7 @@ Return on Portal's row has an open portal to go to.
 ## portal-row-2
 
 Core's main at 59ed2b34419d against its branch
-`jitsusama/portal-row-tab` at 74adee8745ed (pull request 8711). No
+`jitsusama/portal-row-tab` at 3634d7f45cb0 (pull request 8711). No
 pictures and no keys: the room has no desktop. The launcher's own key
 map, asked what Portal's row asks it with no portal open, gives
 nothing before and the portal's 67 keys in seven groups after, so Tab
