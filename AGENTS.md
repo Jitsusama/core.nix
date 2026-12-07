@@ -102,7 +102,7 @@ How this repository keeps Joel's repository standard:
   that only tightens the rule, or touches the scripts' flow and words,
   merges as any other. What is guarded is the take, not the merge. To
   merge, run main's own copy
-  after `git fetch -q origin main`, as `git show
+  after `git fetch -q origin refs/heads/main`, as `git show
   refs/remotes/origin/main:scripts/merge-train.sh | bash -s -- make
   SHA`, with the head's full sha: it lays the head onto main as a
   tip, and the checks a merge waits for are built at that tip, not at
@@ -113,8 +113,9 @@ How this repository keeps Joel's repository standard:
   still merge cleanly, and the tip be made, and its pass kept, no more
   than fifteen minutes before. A head that clashes with what main
   gained, or an older tip or pass, leaves the tip made again to build
-  the checks at. Where main moves once more as it lands, `land` lays
-  the heads again, three times more at most. Nothing built a main
+  the checks at. Where main moves once more as it lands, or under a
+  tip that held it when asked, `land` lays the heads again, three
+  times more at most. Nothing built a main
   landed so, so every check is built there, and `--after` refuses it
   until each passed. Heads ready in the same minute may ride one tip,
   each named by its full sha.

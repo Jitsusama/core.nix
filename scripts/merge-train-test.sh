@@ -595,6 +595,25 @@ west=$(moves "${west}")
 rode refuses "not each of its heads rides on main now" \
   "a train one of whose heads clashes with the main that moved doesn't land" land "${mixed}"
 points refs/heads/main "${west}" "main stays where it was again"
+# Main holding one of a tip's two heads holds not each: the tip isn't
+# said to be landed, and the head main lacks is another train's.
+south_east=$(adds "${west}" south-east)
+lone_east=$(adds "${west}" lone-east)
+rode goes "riding ${south_east:0:12} ${lone_east:0:12}" "a train of two heads" \
+  make "${south_east}" "${lone_east}"
+pair=$(made)
+pass "${pair}"
+west=$(moves "${west}")
+rode goes "riding ${south_east:0:12};" "a train of the first of them alone" make "${south_east}"
+west=$(made)
+pass "${west}"
+rode goes "main is now ${west:0:12}" "which lands first" land "${west}"
+rode refuses "not each of its heads rides on main now" \
+  "a train one of whose heads main took another way isn't said to be landed" land "${pair}"
+if [[ ${said} == *"main already holds each head"* ]]; then
+  echo "FAIL main holding one head of two isn't said to hold each: ${said}" >&2
+  failed=1
+fi
 # A tip that is no train on main's line, as a writer's own head is, has
 # no heads to lay again.
 pass "${teller}"
@@ -604,14 +623,36 @@ rode refuses "isn't a train made on a main of main's own line" \
 # Main is the remote's branch, whatever else in the checkout shares its
 # name: a tag named origin/main outranks the branch when asked for so,
 # and until 7 December 2026 the train made its tip on what the tag named.
+# The remote's own tag named main outranks its branch the same way when
+# main is fetched by the short name, leaving the branch as last read;
+# until 7 December 2026 the train, and the gate, fetched it so.
 git tag origin/main "${base}"
+git push -q origin "${base}:refs/tags/main"
 tagged=$(adds "${west}" tagged)
 rode goes "on main ${west:0:12}, riding ${tagged:0:12}" \
   "a train is made on the remote's main, whatever tag shares its name" make "${tagged}"
-west=$(made)
-pass "${west}"
-rode goes "main is now ${west:0:12}" "and lands there" land "${west}"
+under_tag=$(made)
+pass "${under_tag}"
+# Main moves from a clone of another's, so only a fetch says so here.
+cd "${work}/peer"
+git fetch -q origin refs/heads/main
+git checkout -q -B peer-mover FETCH_HEAD
+west=$(commit "moved by a peer")
+git push -q origin HEAD:refs/heads/main
+cd "${work}/tree"
+rode goes "is ${under_tag:0:12} made again there" \
+  "and lands made again on the branch as the remote has it, not as a tag names it" \
+  land "${under_tag}"
+git fetch -q origin refs/heads/main
+landed=$(git rev-parse refs/remotes/origin/main)
+under=$(git rev-parse "${landed}^1")
+if [[ ${under} != "${west}" ]]; then
+  echo "FAIL it lands on the main the peer moved, ${west:0:12}: ${said}" >&2
+  failed=1
+fi
+west=${landed}
 git tag -d origin/main > /dev/null
+git push -q origin --delete refs/tags/main
 
 # Main moves once more while a tip made again is judged: its heads are
 # laid onto that main too, since the pass still carries, rather than
@@ -665,6 +706,27 @@ if [[ $(git rev-parse -q --verify "${landed}^2" || true) != "${once}" ]]; then
   echo "FAIL and lays the same head there: ${said}" >&2
   failed=1
 fi
+if [[ ${said} != *"merge-gate: ${landed:0:12} holds main and is ${twice:0:12} made again there"* ]]; then
+  echo "FAIL and what lands is the tip the gate said yes of: ${said}" >&2
+  failed=1
+fi
+# Laid once more, the tip is judged as the first was: a pass grown old
+# meanwhile still doesn't carry, and the writer is told to build.
+rm "${MOVES_ONCE}"
+aging=$(adds "${landed}" aging)
+rode goes "riding ${aging:0:12}" "a train whose pass will be old" make "${aging}"
+aged=$(made)
+pass "${aged}"
+touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${aged}"
+moves "${landed}" > /dev/null
+rode refuses "more than the fifteen minutes a pass carries for" \
+  "a tip laid once more is refused as the gate refuses it" land "${aged}"
+if [[ ${said} != *"main moved again under"*"build the checks there, then land that"* ]]; then
+  echo "FAIL laid once more and refused for its pass, it is told to build: ${said}" >&2
+  failed=1
+fi
+git fetch -q origin main
+landed=$(git rev-parse refs/remotes/origin/main)
 # Main moving between the gate's yes and the push is met the same way:
 # the push refuses rather than force, and the heads are laid once more.
 after=$(adds "${landed}" after)
@@ -682,6 +744,59 @@ under=$(git log -1 --format='%P %s' "${landed}^1")
 if [[ ${under} != "${west} main moves on" || ${said} != *"main is now ${landed:0:12}"* ]]; then
   echo "FAIL it lands on the main that moved after the gate's yes, made on" \
     "${west:0:12}: ${under}: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} != *"merge-gate: ${landed:0:12} holds main and is ${judged:0:12} made again there"* ]]; then
+  echo "FAIL and what lands is the tip the gate said yes of: ${said}" >&2
+  failed=1
+fi
+# A push refused while main stood still is no moved main: nothing is
+# laid again, and the landing fails saying so. Origin refuses any push
+# to main while REFUSES names a file that is there.
+printf '#!%s\n' "${BASH}" > "${work}/origin.git/hooks/pre-receive"
+cat >> "${work}/origin.git/hooks/pre-receive" << HOOK
+while read -r _ _ ref; do
+  if [[ \${ref} == refs/heads/main && -e ${work}/refuses ]]; then
+    echo "origin refuses main" >&2
+    exit 1
+  fi
+done
+HOOK
+chmod +x "${work}/origin.git/hooks/pre-receive"
+stood=$(adds "${landed}" stood)
+rode goes "riding ${stood:0:12}" "a train is made on a main about to refuse" make "${stood}"
+still=$(made)
+pass "${still}"
+west=$(moves "${landed}")
+: > "${work}/refuses"
+rode refuses "couldn't be pushed as main, though main didn't move" \
+  "a tip made again whose push is refused while main stands still doesn't land" land "${still}"
+if [[ ${said} == *"main moved again under"* ]]; then
+  echo "FAIL and isn't laid again, as no main moved: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and main stays where it was"
+# A push that lands and still says it failed has landed: main is the
+# tip, and the landing says so rather than that nothing landed.
+rm "${work}/refuses"
+mkdir "${work}/lying"
+real_git=$(command -v git)
+printf '#!%s\n' "${BASH}" > "${work}/lying/git"
+cat >> "${work}/lying/git" << LIAR
+if [[ \$1 == push && \${!#} == *:refs/heads/main ]]; then
+  "${real_git}" "\$@"
+  exit 1
+fi
+exec "${real_git}" "\$@"
+LIAR
+chmod +x "${work}/lying/git"
+PATH="${work}/lying:${PATH}" rode goes "made again, on the pass kept there" \
+  "a push that landed and said it failed is a landing" land "${still}"
+git fetch -q origin main
+landed=$(git rev-parse refs/remotes/origin/main)
+under=$(git rev-parse "${landed}^1")
+if [[ ${under} != "${west}" || ${said} != *"main is now ${landed:0:12}"* ]]; then
+  echo "FAIL and main is the tip made again on ${west:0:12}: ${said}" >&2
   failed=1
 fi
 # A main that moves every time ends the laying after three more, told
@@ -708,14 +823,17 @@ fi
 git fetch -q origin main
 west=$(git rev-parse refs/remotes/origin/main)
 
-# Main moves while the gate judges: the push that would land refuses
-# rather than force, and main keeps what came first. Main's gate here
+# Main moves while the gate judges a tip that held it: the push that
+# would land refuses rather than force, main keeps what came first, and
+# the tip's heads are laid again onto it, since its pass carries as any
+# passed tip's does. Until 7 December 2026 the writer was told to make
+# the train again, and so to build its checks again. Main's gate here
 # lets the tip through, then lands another change before the train can.
 git checkout -q -b racing "${west}"
 cat > scripts/merge-gate.sh << 'GATE'
 #!/usr/bin/env bash
 set -euo pipefail
-bash "${RACE_GATE}" "$1"
+bash "${RACE_GATE}" "$@"
 git push -q origin "${RACE_FIRST}:refs/heads/main"
 GATE
 git add scripts/merge-gate.sh
@@ -732,9 +850,25 @@ race=$(git rev-parse HEAD)
 rode goes "riding ${race:0:12}" "a train is made on the racing main" make "${race}"
 raced=$(made)
 pass "${raced}"
-rode refuses "main moved while the gate judged ${raced:0:12}" \
-  "a train main moved under while its gate judged doesn't land" land "${raced}"
-points refs/heads/main "${interloper}" "main keeps the change that landed first"
+rode goes "main moved under ${raced:0:12}, so its heads are laid again" \
+  "a train main moved under while its gate judged is laid again and lands" land "${raced}"
+git fetch -q origin main
+interloper_tip=$(git rev-parse refs/remotes/origin/main)
+under=$(git rev-parse "${interloper_tip}^1")
+rides=$(git rev-parse "${interloper_tip}^2")
+if [[ ${under} != "${interloper}" || ${rides} != "${race}" \
+  || ${said} != *"holds main and is ${raced:0:12} made again there"* ]]; then
+  echo "FAIL main keeps the change that landed first, with the train's head" \
+    "laid onto it: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} == *"make the train again"* ]]; then
+  echo "FAIL a passed train that lost its push isn't told to be made" \
+    "again: ${said}" >&2
+  failed=1
+fi
+interloper=${interloper_tip}
+export RACE_FIRST=${interloper}
 
 # A main whose tip is signed, as mycelium's is, read where the checkout
 # has git show each signature: git's words about that one are no part
