@@ -2135,6 +2135,18 @@ printf '%s\n' '[diff]' '  renames = copies' > "${work}/copies"
 GIT_CONFIG_GLOBAL="${work}/copies" expect 1 green copied \
   "prove nothing of HEAD's change: weak" \
   "and under a git set to pair a file with its copy"
+# And a file is paired with the one it was renamed from, whatever
+# git is set to: the tests it carried over are not read as added.
+git checkout -q -b renamed green
+git mv src/tests.rs src/twin.rs
+echo '// and more' >> src/twin.rs
+commit 'refactor(src): the tests, under another name'
+expect 0 green renamed "HEAD adds no test over BASE" \
+  "a file renamed carries its tests over, and adds none"
+printf '%s\n' '[diff]' '  renames = false' > "${work}/unpaired"
+GIT_CONFIG_GLOBAL="${work}/unpaired" expect 0 green renamed \
+  "HEAD adds no test over BASE" \
+  "and under a git set to pair no file with the one it was"
 # Nor one set to colour all it says, which named no file as it is.
 printf '%s\n' '[color]' '  ui = always' > "${work}/coloured"
 GIT_CONFIG_GLOBAL="${work}/coloured" expect 0 main red "red: holds" \
@@ -2217,5 +2229,46 @@ EOF
 chmod +x "${work}/bin-adds/git"
 PATH="${work}/bin-adds:${PATH}" expect 2 main listed "git couldn't list what changed" \
   "nor one that fails showing what a commit adds"
+# Nor has one that fails saying which commits laid or dropped a
+# path said that only `test` commits did: its empty answer read as
+# a commit that is none, and a pin was set aside for it.
+mkdir "${work}/bin-laid"
+cat > "${work}/bin-laid/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" log "*" --diff-filter=AD "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-laid/git"
+PATH="${work}/bin-laid:${PATH}" expect 2 main cases-renamed "git couldn't list what changed" \
+  "nor one that fails saying which commits laid a path"
+
+# Nor does what a shell holds of where git's repository lies, as git
+# gives a hook, move the work out of the check's own clone: the
+# writer's checkout is left on its branch, as it was.
+git checkout -q red
+GIT_DIR="${work}/tree/.git" expect 0 main red "red: holds" \
+  "a shell that names the repository changes no verdict"
+on=$(git symbolic-ref -q HEAD) || on=""
+if [[ ${on} != refs/heads/red ]] || ! git diff --quiet HEAD; then
+  echo "FAIL a shell that names the repository leaves the writer's checkout as it was" >&2
+  failed=1
+fi
+git checkout -q -f red
+GIT_INDEX_FILE="${work}/an-index" expect 0 main red "red: holds" \
+  "nor does one that names an index"
+if [[ -e ${work}/an-index ]]; then
+  echo "FAIL a shell that names an index has none written there" >&2
+  failed=1
+fi
+GIT_WORK_TREE="${work}/tree" expect 0 main red "red: holds" \
+  "nor one that names the folder a repository is checked out in"
+mkdir "${work}/no-objects" "${work}/no-common"
+GIT_OBJECT_DIRECTORY="${work}/no-objects" expect 0 main red "red: holds" \
+  "nor one that names a folder of objects"
+GIT_COMMON_DIR="${work}/no-common" expect 0 main red "red: holds" \
+  "nor one that names a folder repositories share"
 
 exit "${failed}"

@@ -68,7 +68,10 @@
 # git that can't list or show what the change or a commit touched
 # has said nothing, so nothing is judged (exit 2). What the shell
 # holds for git that bends a path asked for, or the lines a patch
-# keeps, is set aside. Not covered: a merge driver or a `merge`
+# keeps, is set aside, and so is what it holds of where a
+# repository, its index, its folder or its objects lie: the check
+# reads the repository it is asked in and works in a clone of its
+# own. Not covered: a merge driver or a `merge`
 # attribute, which decides what a revert here leaves, and a link
 # under `src` to a file under `tests`. A commit that
 # says it pins and adds no test this can name, as one pinning a
@@ -99,6 +102,13 @@ set -euo pipefail
 # outranks what git is told as it is asked.
 unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS
 unset GIT_ICASE_PATHSPECS GIT_DIFF_OPTS
+# And what it may hold of where a repository lies, as git gives a
+# hook: the reverts that make main's code are made in a clone, and
+# with a repository named by the shell the clone's checkout moved
+# the writer's own HEAD and index instead, or wrote its index where
+# the shell said, or was refused; with other objects or a common
+# folder named, nothing the writer asked of could be read.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
 
 usage="red-first.sh BASE HEAD"
 base=$(git rev-parse --verify "${1:?Name the base: ${usage}}^{commit}")
@@ -454,7 +464,8 @@ not_tests_alone() {
       if git cat-file -e "${to}:${file}" 2> /dev/null &&
         ! git cat-file -e "${main_code}:${file}" 2> /dev/null; then
         moved=$(git -c log.follow=false log --no-show-signature --no-renames \
-          --diff-filter=AD --format=%s "${base}..${head}" -- ":(literal)${file}")
+          --diff-filter=AD --format=%s "${base}..${head}" -- ":(literal)${file}") ||
+          unlisted "${base}" "${head}"
         if ! grep -qvE '^test[(:]' <<< "${moved}"; then
           continue
         fi
