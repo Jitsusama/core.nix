@@ -31951,6 +31951,60 @@ mod tests {
         );
     }
 
+    // Machine security on the head before this (HBZALA 1882765c): a
+    // README here cut short before any mark says none a worker could
+    // take off, though an answer kept its quest's documents home
+    // while it stood so. A worker's whole README is taken over it as
+    // ever, and the log says so once a link a quest, with what the
+    // one taken says of the mark, so the mend is seen. One taken over
+    // a README that plainly says no mark is said of nothing.
+    #[test]
+    fn a_workers_readme_taken_over_one_that_said_nothing_certain_is_said_once() {
+        const SAID: &str = "nothing certain";
+        let cut = format!("---\nid: {QUEST}\n");
+        for (front, says) in [("", "says none"), ("documents: home\n", "says it")] {
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&cut);
+            let before = crate::lines::said().len();
+            let whole = readme_marked(front, "more\n");
+            kestrel.write("README.md", &whole);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md"),
+                Some(whole),
+                "the worker's whole README is taken"
+            );
+            let said = said_since(before, SAID);
+            assert_eq!(said.len(), 1, "said once: {said:?}");
+            let line = &said[0];
+            assert!(
+                line.contains("kestrel, a worker,") && line.contains(QUEST) && line.ends_with(says),
+                "naming the worker and the quest, and that the one taken {says}: {line}"
+            );
+            if !front.is_empty() {
+                continue;
+            }
+            // Whole now, and without a mark: one written on it is
+            // taken with nothing said.
+            kestrel.write("README.md", &readme_marked("", "more still\n"));
+            talked_out(&mut near, &mut far);
+            // Cut short again, by the worker this time, and mended
+            // again: the line is said once a link a quest.
+            kestrel.write("README.md", &cut);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md").as_deref(),
+                Some(cut.as_str()),
+                "the worker's README cut short is taken, no mark being here"
+            );
+            let mended = readme_marked("", "mended\n");
+            kestrel.write("README.md", &mended);
+            talked_out(&mut near, &mut far);
+            assert_eq!(skiff.read("README.md"), Some(mended), "and mended again");
+            let said = said_since(before, SAID);
+            assert_eq!(said.len(), 1, "said once a link a quest: {said:?}");
+        }
+    }
+
     // A README here cut short after its mark says the mark in the
     // part that can be read, and an answer keeps its quest home. A
     // worker's whole README without the mark isn't taken over it,
