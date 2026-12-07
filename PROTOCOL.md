@@ -10689,14 +10689,14 @@ each room that takes it from there passes it no further.
 How a take went is each room's own to say, so that whether a build is
 good for every room is read from the rooms themselves. Any machine a
 link proves may ask it: `{"Stood": {"machine"}}` at a node's socket,
-which `mycelium stood MACHINE` asks, answers for the
-node's own machine from what it kept, and for another as that
-machine's node answers over the link reaching it (`Stood`, A Link),
-judging nothing of it but its name: an answer that says another
-machine's is refused, `MACHINE answered how its take went under
-another machine's name, so nothing of what it said is passed on`. The answer is `{"Stood": stood}`, and `stood`
-holds every word below each time, null where the room can't vouch
-for it; none is left out, and none says nought for what isn't
+which `mycelium stood MACHINE` asks, answers for the node's own machine
+from what it kept, and for another as that machine's node answers over
+the link reaching it (`Stood`, A Link), judging nothing of it but its
+name: an answer that says another machine's is refused, `MACHINE
+answered how its take went under another machine's name, so nothing of
+what it said is passed on`. The answer is `{"Stood": stood}`, and
+`stood` holds every word below each time, null where the room can't
+vouch for it; none is left out, and none says nought for what isn't
 known:
 
 - `machine`: the room.
@@ -10740,21 +10740,21 @@ and where a node from before this record took it. So `took` null
 with `went_back` null says the room kept no record, and never that
 its build is on trial.
 
-The room keeps the record in `links/mycelium.stood`, JSON, written
-whole beside it and moved into place as a take points the link, as
-the node starts, as the build's health passes and as the link is
-pointed back. It holds the ids of the sessions held before, which
-never leave the room, so it is written for the node's own account
-alone, mode 0600. A record that can't be written fails no take: the
-log says `mycelium: how the take of PATH goes isn't kept in FILE, so
-this room says less of it when asked: WHY`, and the room then
-answers null for what it didn't keep. It is read only where a plain file of at most 1 MiB stands,
-opened following no link, and believed only of the build it names.
-What it holds leaves the room, so it is believed only whole: a path
-of at most 4096 bytes with no control character in it, a commit of
-forty lowercase hex digits or none, each time shaped as
-`2026-12-07T05:00:00Z`, and a `why` within its bound. With one word
-of it out of shape the room answers as one that kept no record.
+The room keeps the record in `links/mycelium.stood`, JSON, written whole
+beside it and moved into place as a take points the link, as the node
+starts, as the build's health passes and as the link is pointed back. It
+holds the ids of the sessions held before, which never leave the room,
+so it is written for the node's own account alone, mode 0600. A record
+that can't be written fails no take: the log says `mycelium: how the
+take of PATH goes isn't kept in FILE, so this room says less of it when
+asked: WHY`, and the room then answers null for what it didn't keep. It
+is read only where a plain file of at most 1 MiB stands, opened
+following no link, and believed only of the build it names. What it
+holds leaves the room, so it is believed only whole: a path of at most
+4096 bytes with no control character in it, a commit of forty lowercase
+hex digits or none, each time shaped as `2026-12-07T05:00:00Z`, and a
+`why` within its bound. With one word of it out of shape the room
+answers as one that kept no record.
 
 The command prints `stood` alone on one line and ends well. Where
 the room or a link refuses, the room isn't reached (`no link reaches
