@@ -1570,9 +1570,54 @@ mod tests {
             (&json!(3), &json!("one_fewer"))
         );
         assert!(weighed.get("refusing").is_none(), "{weighed}");
-        // With every one refusing none is weighed, so no pack is said.
+    }
+
+    // Council 000126: with every machine that costs money refusing no
+    // pack was said, so a line read the same as a realm's that pays
+    // for none, and named no machine as refusing. It is said, of no
+    // machine weighed, with each that refuses named and nothing else.
+    #[test]
+    fn where_every_paid_machine_refuses_the_pack_names_them_and_weighs_none() {
+        let [osprey, skiff, tern] = packing_without("skiff");
         let none = pack(&[refusing(osprey), refusing(skiff), refusing(tern)]);
-        assert!(none.is_null(), "{none}");
+        assert_eq!(none["refusing"], json!(["osprey", "skiff", "tern"]));
+        assert_eq!(
+            (&none["machines"], &none["weighed"], &none["roomy"]),
+            (&json!(0), &json!([]), &json!(0))
+        );
+        assert!(none["verdict"].is_null() && none["emptiest"].is_null());
+        assert!(none["overhead_cores"].is_null() && none["cores"].is_null());
+        assert!(none.get("unsaid").is_none(), "{none}");
+        // A realm that pays for no machine still says no pack.
+        let mut unpaid = packing_without("skiff");
+        for machine in &mut unpaid {
+            machine.declared.as_mut().expect("declared").costs_money = false;
+        }
+        assert!(pack(&unpaid).is_null());
+    }
+
+    // Council 000126: a machine kept by its own word that refuses was
+    // named in `refusing` alone, though `kept` is where README says to
+    // check that its word arrived.
+    #[test]
+    fn a_kept_machine_that_refuses_is_still_named_as_kept() {
+        let [osprey, mut skiff, tern] = packing_without("skiff");
+        skiff.declared.as_mut().expect("declared").kept = Kept::Yes;
+        let said = pack(&[osprey, refusing(skiff.clone()), tern]);
+        assert_eq!(
+            (&said["kept"], &said["refusing"], &said["weighed"]),
+            (
+                &json!(["skiff"]),
+                &json!(["skiff"]),
+                &json!(["osprey", "tern"])
+            )
+        );
+        // And where it is the only one that costs money.
+        let alone = pack(&[refusing(skiff)]);
+        assert_eq!(
+            (&alone["kept"], &alone["refusing"], &alone["machines"]),
+            (&json!(["skiff"]), &json!(["skiff"]), &json!(0))
+        );
     }
 
     // Council 000126: who is named as refusing was held for one ready
