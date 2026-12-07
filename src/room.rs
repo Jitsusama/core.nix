@@ -2118,8 +2118,8 @@ mod tests {
     }
 
     /// The names `named`, as a room says what it lacks.
-    fn names(named: &[&str]) -> Option<Vec<String>> {
-        Some(named.iter().map(|&name| name.to_owned()).collect())
+    fn names(named: &[&str]) -> Vec<String> {
+        named.iter().map(|&name| name.to_owned()).collect()
     }
 
     #[test]
@@ -2127,7 +2127,7 @@ mod tests {
         let room = said(&lacking("tool-gateway delta"), KEPT_AT + 30).expect("a room");
         assert_eq!(
             room.lacks,
-            names(&["tool-gateway", "delta"]),
+            Some(names(&["tool-gateway", "delta"])),
             "each by its name, in the order written"
         );
         assert_eq!(
@@ -2144,7 +2144,7 @@ mod tests {
         let fed = said(&lacking(""), KEPT_AT + 30).expect("a room");
         assert_eq!(
             fed.lacks,
-            names(&[]),
+            Some(names(&[])),
             "a room that says it lacks nothing lacks nothing"
         );
         assert_eq!(
@@ -2213,12 +2213,12 @@ mod tests {
         };
         assert_eq!(
             heard(serde_json::json!(["tool-gateway", "delta"])),
-            names(&["tool-gateway", "delta"]),
+            Some(names(&["tool-gateway", "delta"])),
             "plain names are heard as said"
         );
         assert_eq!(
             heard(serde_json::json!([])),
-            names(&[]),
+            Some(names(&[])),
             "and none of them as none"
         );
         assert_eq!(
@@ -2263,7 +2263,7 @@ mod tests {
         fs::write(&file, lacking("github")).expect("kept");
         assert_eq!(
             told(&file, KEPT_AT + 30).map(|told| told.and_then(|told| told.lacks)),
-            Ok(names(&["github"])),
+            Ok(Some(names(&["github"]))),
             "what a session there would lack, beside the rest"
         );
     }

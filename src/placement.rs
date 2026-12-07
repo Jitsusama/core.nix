@@ -1981,20 +1981,28 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
             ),
         });
     }
-    let lacks = machine
+    taints.extend(lacked(machine));
+    taints
+}
+
+/// A taint that refuses for each thing `machine`'s room says a session
+/// started there would lack, in the order the room said them; none where
+/// it lacks nothing or says none of it.
+fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
+    machine
         .room
         .as_ref()
         .and_then(|room| room.lacks.as_deref())
-        .unwrap_or_default();
-    taints.extend(lacks.iter().map(|name| Taint {
-        key: format!("{LACKS}{name}"),
-        effect: Effect::Never,
-        why: format!(
-            "its room says a session started there would lack {name} (work that \
-             needs none may tolerate {LACKS}{name})"
-        ),
-    }));
-    taints
+        .unwrap_or_default()
+        .iter()
+        .map(|name| Taint {
+            key: format!("{LACKS}{name}"),
+            effect: Effect::Never,
+            why: format!(
+                "its room says a session started there would lack {name} (work that \
+                 needs none may tolerate {LACKS}{name})"
+            ),
+        })
 }
 
 /// One machine, as work sees it.
