@@ -16123,6 +16123,56 @@ mod tests {
         );
     }
 
+    // A worker begins a quest by naming one this machine knows
+    // nothing of, and is given it to write by that word alone, which
+    // is no person's gift though its mark reads as one. The id of a
+    // quest this machine holds nothing of is one a stub tells a
+    // room: by naming it as a quest it began, a room read that
+    // quest's session whole.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_reads_no_session_whole_by_beginning_a_quest_this_machine_holds_nothing_of() {
+        const GONE: &str = "QEST-20261116-ABSENT";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places_keeping_home(dir.path());
+        let begun = places
+            .begin_for("tern", GONE)
+            .expect("begun at tern's word");
+        assert!(
+            places.given("tern", GONE) && places.began("tern", GONE),
+            "tern's word alone gave it the quest: {begun:?}"
+        );
+        let skiff = Memory::default();
+        let mut row = row_on("gone", GONE, "A Title Kept Home");
+        row["doing"] = json!("work kept home");
+        skiff.start_here("gone", row, true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            Some(places),
+        );
+        says(&mut far_writing, &opening("tern")).await;
+        says(&mut far_writing, &[lane_on(GONE)]).await;
+        // As above: the pass that says one started now said the
+        // session asked for first, as far as tern's word reaches.
+        until(&skiff, |store| standing(store, "lane")).await;
+        tokio::time::advance(paced::PACE).await;
+        skiff.start_here("zed", json!({"session": "zed"}), true);
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "zed")).await;
+        let crossed = crossed(&heard);
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "gone")),
+            "the session was never said: {heard:?}"
+        );
+        assert!(
+            !crossed.contains("Title Kept Home") && !crossed.contains("work kept home"),
+            "a worker that began a quest by naming it read its session whole: {crossed}"
+        );
+    }
+
     // A presence from before presences said their quest names it only
     // among what its session owns, and the node reads its quest from
     // there: so must what is kept from a room.
@@ -16671,6 +16721,83 @@ mod tests {
             "a worker was told the name of a quest kept home in a session's last word: \
              {crossed}"
         );
+    }
+
+    // The same last word went whole to an end that is no worker by
+    // its way in, a room beside this one among them.
+    #[tokio::test(start_paused = true)]
+    async fn a_kept_home_sessions_last_word_tells_a_room_beside_it_no_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let _places = places_keeping_home(dir.path());
+        store.start_here("kept", row_on("kept", KEPT_HOME, "A Title Kept Home"), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        says(&mut far, &said).await;
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "kept")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+        // Its title moves and it ends, both inside its pace.
+        let last = row_on("kept", KEPT_HOME, "Another Title Kept Home");
+        store.start_here("kept", last, false);
+        let ended = |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "kept");
+        heard.extend(heard_until(&mut lines, ended).await);
+        let crossed = crossed(&heard);
+        assert!(
+            !crossed.contains("Title Kept Home"),
+            "a room beside this one was told the name of a quest kept home in a session's \
+             last word: {crossed}"
+        );
+    }
+
+    // A quest's id has one shape, the share's, and nothing else a
+    // session says for its quest names a file: not a path that
+    // leads out of the quests to a README that keeps nothing home,
+    // nor the plain name of a folder among the quests that is no
+    // quest's. The title of a session saying either went to every
+    // room.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_is_told_no_name_by_words_for_a_quest_that_name_a_file_and_no_quest() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places_keeping_home(dir.path());
+        let open = "---\nstatus: active\n---\n# Row\n";
+        for folder in [dir.path().join("aside"), places.quests.join("notes")] {
+            std::fs::create_dir_all(&folder).expect("a folder that is no quest's");
+            std::fs::write(folder.join("README.md"), open).expect("its README");
+        }
+        let skiff = Memory::default();
+        let named = [("../aside", "aside"), ("notes", "notes")];
+        for (words, session) in named {
+            skiff.start_here(session, row_on(session, words, "A Title Kept Home"), true);
+        }
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            Some(places),
+        );
+        says(&mut far_writing, &opening("tern")).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "notes")).await;
+        for (words, session) in named {
+            let said = heard.iter().find_map(|frame| match frame {
+                Frame::Presence {
+                    session: of, body, ..
+                } if of == session => Some(body),
+                _ => None,
+            });
+            assert_eq!(
+                said,
+                Some(&kept_row(session, words)),
+                "a worker was told a title by words that name a file and no quest"
+            );
+        }
     }
 
     // A session says its quest in its own words, and a room's session
