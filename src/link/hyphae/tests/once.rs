@@ -11,8 +11,9 @@ use super::*;
 /// Whether each of one look's asks, a machine and a quest, reaches,
 /// asked as the share asks them of the link.
 fn look(places: &Places, asked: &[(&str, &str)]) -> Vec<bool> {
-    let reaches = |(machine, quest): &(&str, &str)| reaches_by_marks(places, machine, quest);
-    asked.iter().map(reaches).collect()
+    let pair = |(machine, quest): &(&str, &str)| ((*machine).to_owned(), (*quest).to_owned());
+    let asked: Vec<(String, String)> = asked.iter().map(pair).collect();
+    reaches_by_marks(places, &asked.iter().collect::<Vec<_>>())
 }
 
 #[test]

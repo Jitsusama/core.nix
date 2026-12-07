@@ -2098,15 +2098,27 @@ impl Places {
     /// walk's own read, so a reader that says why says what ended it.
     #[must_use]
     pub fn above_read(&self, id: &str) -> (Vec<String>, Option<(String, io::Error)>) {
+        self.above_named(id, |at| self.named_above(at))
+    }
+
+    /// The quests above `id` as [`Self::above_read`] gives them, each
+    /// README's word of the quest above it had of `named`
+    /// ([`Self::named_above`]): a reader that asks of many quests at
+    /// once reads each README once for them all.
+    #[must_use]
+    pub fn above_named(
+        &self,
+        id: &str,
+        mut named: impl FnMut(&str) -> io::Result<Option<String>>,
+    ) -> (Vec<String>, Option<(String, io::Error)>) {
         let mut above: Vec<String> = Vec::new();
         let mut at = id.to_owned();
         while above.len() < MOST_NESTED {
-            let readme = match fs::read_to_string(self.record(&at).join("README.md")) {
-                Ok(readme) => readme,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => break,
+            let parent = match named(&at) {
+                Ok(parent) => parent,
                 Err(error) => return (above, Some((at, error))),
             };
-            let Some(parent) = parent(&readme).filter(|parent| {
+            let Some(parent) = parent.filter(|parent| {
                 is_quest(parent)
                     && parent != id
                     && !above.contains(parent)
@@ -2118,6 +2130,21 @@ impl Places {
             at = parent;
         }
         (above, None)
+    }
+
+    /// The quest the README of the quest `id` names above it, its
+    /// front matter's `parent`, whatever that names; none where the
+    /// README names none or isn't there.
+    ///
+    /// # Errors
+    ///
+    /// When the README is there and can't be read.
+    pub fn named_above(&self, id: &str) -> io::Result<Option<String>> {
+        match fs::read_to_string(self.record(id).join("README.md")) {
+            Ok(readme) => Ok(parent(&readme)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     /// Whether `id` may be above `quest`, as their READMEs' `parent`s say:
@@ -3143,11 +3170,13 @@ pub struct Exchange {
     judged_to: Option<(String, String)>,
 }
 
-/// Whether a machine reaches a quest by this machine's marks in the
-/// places given: the judgement a link answers a quest by, handed in
-/// by the link ([`Exchange::judged_by`]) so the share makes no
-/// second one.
-pub type Judge = fn(&Places, &str, &str) -> bool;
+/// Whether each machine asked of reaches the quest beside it by this
+/// machine's marks in the places given, in the order asked: the
+/// judgement a link answers a quest by, handed in by the link
+/// ([`Exchange::judged_by`]) so the share makes no second one. What
+/// one look judges is asked as one, so its judge may read each quest
+/// once for them all.
+pub type Judge = fn(&Places, &[&(String, String)]) -> Vec<bool>;
 
 /// Which machines a link of this machine's node reaches now or did
 /// lately, by name, as it is asked at each look: handed in by the link
@@ -4374,10 +4403,10 @@ impl Exchange {
         let earlier = wanted
             .iter()
             .filter(|pair| after.is_some_and(|after| *pair <= after));
-        for pair in later.chain(earlier).take(MOST_JUDGED) {
-            let reaches = judge(&self.places, &pair.0, &pair.1);
-            self.judged.insert(pair.clone(), reaches);
-            self.judged_to = Some(pair.clone());
+        let look: Vec<&(String, String)> = later.chain(earlier).take(MOST_JUDGED).collect();
+        for (pair, reaches) in look.iter().zip(judge(&self.places, &look)) {
+            self.judged.insert((*pair).clone(), reaches);
+            self.judged_to = Some((*pair).clone());
         }
         if wanted.len() <= MOST_JUDGED {
             self.judged_to = None;
