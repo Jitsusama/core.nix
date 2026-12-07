@@ -7890,13 +7890,14 @@ onLinux {
     # starts the locked node on a table whose desk names an address, so a
     # lock whose node refuses such a table, or feeds no desk by one, still
     # passes.
-    lettered = count: letter: lib.concatStrings (lib.genList (_: letter) count);
     addresses = [
       "heron@harbour.example"
       "a@b"
       "Grey.Heron-2_tern+Wader@Harbour.2-quay_3+Mole"
-      "${lettered 126 "n"}@${lettered 127 "h"}"
+      "${repeated 126 "n"}@${repeated 127 "h"}"
     ];
+    # A letter said `count` times over.
+    repeated = count: letter: lib.concatStrings (lib.genList (_: letter) count);
     # What call-transcripts adds: the calendar's event, in its test's form.
     evented = [
       "--event"
@@ -8016,7 +8017,8 @@ onLinux {
     # (tests/takes-each-receptor-s-say.sh): on a stand-in mycelium that
     # keeps who put each change up whole it passes, and on one that keeps
     # none, part of an address, or other than was said, it fails naming
-    # the item.
+    # the item, as it does naming the saying on one that refuses an
+    # address's item or keeps another state than was said.
     mycelium-fails-a-saying-kept-wrong =
       pkgs.runCommandLocal "mycelium-fails-a-saying-kept-wrong" { }
         ''
