@@ -499,8 +499,15 @@ impl Mesh {
     pub fn send(&self, message: &Message) -> io::Result<()> {
         let folder = self.messages();
         let staged = folder.join(format!(".{}.json.tmp", message.id));
-        fs::write(&staged, serde_json::to_vec(message)?)?;
-        fs::rename(&staged, folder.join(format!("{}.json", message.id)))?;
+        let laid = fs::write(&staged, serde_json::to_vec(message)?)
+            .and_then(|()| fs::rename(&staged, folder.join(format!("{}.json", message.id))));
+        if let Err(unlaid) = laid {
+            // A sender that tries again would else leave a staged file
+            // at every try; one that can't be taken away stays, and the
+            // send fails for what stopped it either way.
+            let _ = fs::remove_file(&staged);
+            return Err(unlaid);
+        }
         for marker in json_files(&self.parked()).filter_map(|p| read_json::<Marker>(&p)) {
             let reached = marker
                 .addresses
@@ -1135,6 +1142,27 @@ mod tests {
         let landed = mesh.root.join("mesh-workflow/messages/1-CADENCE-1-aa.json");
         let read: Message = serde_json::from_slice(&fs::read(landed).unwrap()).unwrap();
         assert_eq!(read, question("1-CADENCE-1-aa", "WATCHER"));
+    }
+
+    /// A message that can't be moved into place, as one whose place a
+    /// folder holds can't, leaves no staged file: a sender that tries
+    /// again would else lay one at every try.
+    #[test]
+    fn a_message_that_cant_be_laid_leaves_no_staged_file() {
+        let (_dir, mesh) = mesh();
+        let folder = mesh.root.join("mesh-workflow/messages");
+        let held = "7-CADENCE-7-bb.json";
+        fs::create_dir_all(folder.join(held)).expect("a folder in the message's place");
+        let unlaid = mesh.send(&question("7-CADENCE-7-bb", "WATCHER"));
+        let left: Vec<String> = fs::read_dir(&folder)
+            .expect("the folder lists")
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            unlaid.is_err() && left == [held],
+            "a message that couldn't be laid was sent, or left its staged file: {unlaid:?} {left:?}"
+        );
     }
 
     #[test]

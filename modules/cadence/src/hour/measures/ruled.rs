@@ -455,8 +455,11 @@ pub fn unread(why: &str) -> Measure {
 /// round, breaks a line or draws as nothing, so a file's name or a
 /// sender's words can't write a line of the card that reads as cadence's,
 /// seem to name another sender, or carry words no reader of the card
-/// sees, as the Unicode tags and the variation selectors do.
-fn clean(text: &str) -> String {
+/// sees, as the Unicode tags and the variation selectors do. The
+/// fan-out signal holds its lines to the same, since they carry what
+/// records kept by others say.
+#[must_use]
+pub(crate) fn clean(text: &str) -> String {
     text.replace(
         |c: char| {
             c.is_control()

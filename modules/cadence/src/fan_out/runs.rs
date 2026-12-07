@@ -30,8 +30,7 @@
 //! stands refused for it: one mend cures them all, which no asker's
 //! own line shows; a why said is held through a read that leaves
 //! unjudged a row that may be a refused ask under the lead, for a day
-//! and no longer. A control character in the road's words is told as
-//! a space. A row that names no ask may be any of those said,
+//! and no longer. A row that names no ask may be any of those said,
 //! and holds them all for a day of its own and no longer too, where
 //! they were said under a week ago. A state the signal
 //! doesn't know is said of to no one, and what was said of its ask
@@ -54,6 +53,7 @@ use super::{
     COSTS_THE_LEAD_AT, Line, Look, State, UNPROVEN, WAITED, holdable, holds_all, lapse, let_go,
     not_ahead, stamped,
 };
+use crate::hour::measures::ruled::clean;
 
 /// The first name of the table's header.
 const FIRST: &str = "set";
@@ -183,13 +183,10 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
     let (set, asker) = (part("set")?, part("asker")?);
     let age = now - timed(row)?;
     let given = part("why");
-    // The road's words are another's, and go into a line a session
-    // reads: a control character in them is told as a space.
-    let plain = |c: char| if c.is_control() { ' ' } else { c };
-    let why: String = given
-        .unwrap_or("the road gives no why")
+    // Cleaned here as every line's words are, since it is kept as said
+    // under these words and told to the lead by them.
+    let why: String = clean(given.unwrap_or("the road gives no why"))
         .chars()
-        .map(plain)
         .take(WHY_AT_MOST)
         .collect();
     let sized = format!(
@@ -214,7 +211,7 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
     Some(Costs {
         key,
         asker: asker.to_owned(),
-        named: named.chars().map(plain).collect(),
+        named,
         waits,
         refused_for: (!waits && given.is_some()).then_some(why),
     })
