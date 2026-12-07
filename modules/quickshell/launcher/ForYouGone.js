@@ -302,6 +302,13 @@ function windowsOwner(sessions, focused) {
     return there.length === 1 ? String(there[0].address ?? "").toUpperCase() : "";
 }
 
+// Whether the keys came to the window `focused` from another, `before`
+// the last that had them: not as they come back to the one that had
+// them before a layer took them, nor to the first he's seen in.
+function cameTo(before, focused) {
+    return before !== null && String(before) !== String(focused);
+}
+
 // The addresses of the sessions whose asks the row `key` held as he took
 // it out and that he hasn't been to since, for what watches where he goes
 // to ask of those alone.

@@ -41,9 +41,11 @@
   the rows inside made, what each holds off For You's rows, its counts and the tray's alike at
   every step, an ask answered meanwhile taken off once, the row back whole on an ask of a
   session that wasn't there or on
-  u, out still as a session it held asks again and as the keys go to that session's window,
-  back on what that session asks after he was at it by its window or an act from here, the
-  counts let go with the launcher shut reading the same once it's open, a filter finding
+  u, out still as a session it held asks again, as the keys come back to the window he
+  cleared from, as they come to that session's window from another, and at a window two
+  sessions share, back on what that session asks after he was at it by its own window,
+  parked or not, or by a Go To from here, what's let go with For You's rows unasked
+  reading the same once they're asked, a filter finding
   what it holds all the while, and the margin's in-tray saying that count
   and dark at none; and Desktop standing there for a critical notice unread goes on d by
   Clear It, out of For You at once and back among Now's own rows with nothing read, off For

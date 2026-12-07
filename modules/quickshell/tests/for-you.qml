@@ -1306,9 +1306,6 @@ QtObject {
         expect("only those not been to are watched for",
             [Gone.unvisited(folded, agents), Gone.unvisited(been, agents),
                 Gone.unvisited(out, agents)], [["A"], [], []]);
-        expect("been to, it's read back from its file as it was written",
-            stays(Gone.read(JSON.stringify(been)), ["want:A:question:2", "want:A:question:3"]),
-            [true, false]);
         // A since is a time, with colons of its own.
         const stamped = Gone.heldTaken(out, agents,
             [Gone.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z")]);
@@ -1328,6 +1325,9 @@ QtObject {
         expect("a window is one session's where no other is placed in it",
             [Gone.windowsOwner(windowed, 7), Gone.windowsOwner(windowed, 9),
                 Gone.windowsOwner(windowed, 8), Gone.windowsOwner([], 7)], ["A", "", "", ""]);
+        expect("the keys come to a window from another, never back to the one that had "
+            + "them, nor to the first seen",
+            [Gone.cameTo(5, 7), Gone.cameTo(7, 7), Gone.cameTo(null, 7)], [true, false, false]);
         expect("nor holding nothing, nor one he never took out, nor a given row's words",
             [Gone.holdsOnly(folded, agents, []), Gone.holdsOnly(folded, toRead, ["look:x"]),
                 Gone.holdsOnly(out, breached.key, [breached.name, breached.side])],

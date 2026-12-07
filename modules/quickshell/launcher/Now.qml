@@ -2975,18 +2975,31 @@ Provider {
         }
     }
     // The keys in a window count only where it's one session's own, the
-    // one Go To would raise: a session with no window here, or one of
-    // several the shell places in the same window, is not known to be
-    // where he is.
+    // one Go To would raise, running or parked: a session with no window
+    // here, or one of several the shell places in the same window, is
+    // not known to be where he is. And only as they come to it from
+    // another window (ForYouGone.js's cameTo): niri says no window has
+    // them while the launcher does, so they come back to the window he
+    // pressed d from as it shuts, where he went nowhere, and counting
+    // that left the row back at the next ask of the session he sat in.
+    // Only the sessions he cleared and hasn't been to are looked for.
+    property var keysWere: null
     Connections {
         target: Niri
         ignoreUnknownSignals: true
         function onFocusedChanged() {
-            const cells = ForYouGone.unvisited(provider.givenGone, ForYouGone.agentsKey());
-            if (cells.length === 0 || Niri.focused === null)
+            const focused = Niri.focused ?? null;
+            if (focused === null)
                 return;
-            const there = ForYouGone.windowsOwner(Sessions.running, Niri.focused);
-            if (there !== "" && cells.includes(there))
+            const came = ForYouGone.cameTo(provider.keysWere, focused);
+            provider.keysWere = focused;
+            const cells = came
+                ? ForYouGone.unvisited(provider.givenGone, ForYouGone.agentsKey()) : [];
+            if (cells.length === 0)
+                return;
+            const there = ForYouGone.windowsOwner(
+                Sessions.running.concat(Sessions.parked), focused);
+            if (cells.includes(there))
                 provider.cellVisited(there);
         }
     }

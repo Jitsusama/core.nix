@@ -1872,6 +1872,9 @@ Provider {
         const ask = acts.find(one => one.key === `verb:agent:${id}`)?.ask
             ?? { ask: id, address: session.address };
         const said = Object.assign({}, ask, fields ?? {});
+        // An act of his on a session is his being at it (Sessions.qml's
+        // visit), as one the shell steers itself says.
+        Sessions.visit(session.address);
         if (!rowsKind) {
             Sessions.steered(session.address, null, id);
             return;
