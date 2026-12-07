@@ -427,9 +427,14 @@ mod tests {
         );
         // Read again: the question is let go, so nobody is named silent
         // about it an hour on, and the spell is over.
-        let read = [tick(&calm(said_at(25)), &mut state), tick(&calm(said_at(85)), &mut state)];
+        let read = [
+            tick(&calm(said_at(25)), &mut state),
+            tick(&calm(said_at(85)), &mut state),
+        ];
         assert!(
-            read.iter().all(Vec::is_empty) && state.asked.is_empty() && state.holds_unread.is_none(),
+            read.iter().all(Vec::is_empty)
+                && state.asked.is_empty()
+                && state.holds_unread.is_none(),
             "holds read again left their question waiting, or its asker named silent: \
              {read:?} {state:?}"
         );
@@ -442,7 +447,8 @@ mod tests {
         assert!(
             anew[0].is_empty()
                 && anew[1].len() == 1
-                && anew[1][0].key.as_deref() == Some(format!("alarm:holds-unread:{again}").as_str()),
+                && anew[1][0].key.as_deref()
+                    == Some(format!("alarm:holds-unread:{again}").as_str()),
             "a second spell of holds unread wasn't said by when it began: {anew:?}"
         );
     }
