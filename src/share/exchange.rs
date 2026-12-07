@@ -3059,6 +3059,14 @@ pub struct Exchange {
     /// still beside isn't asked again though its text, read back, names
     /// places otherwise.
     beside_as: BTreeMap<(String, String), (Option<String>, String)>,
+    /// What the other end, a node, last said it holds of each file
+    /// of which a copy of its stands beside where this machine holds
+    /// the file no longer, by quest and file. No entry is made of
+    /// such a copy, so the ledger keeps nothing of what the other
+    /// end holds, and that end says it again only as it changes: it
+    /// is heard again once this machine holds the file
+    /// ([`Self::hears_beside_again`]).
+    apart_beside: BTreeMap<String, BTreeMap<String, State>>,
     /// Each quest of which the log was told, on this link, that a copy
     /// the other end holds is behind what this machine last held of a
     /// file it holds no longer, so it is told once a quest.
@@ -4034,8 +4042,6 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        // Boxed, so the talk a link holds is no larger for it.
-        let no_body = Box::new(SentNoBody::by(&other));
         // Unread, none is known to be staged, so each is asked from its
         // start, which drops what was staged of it.
         let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
@@ -4047,6 +4053,8 @@ impl Exchange {
             places,
             machine,
             deleted_whole: SentDeleted::at_the_word_of(&other),
+            // Boxed, so the talk a link holds is no larger for it.
+            no_body: Box::new(SentNoBody::by(&other)),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
@@ -4078,6 +4086,7 @@ impl Exchange {
             untrue: BTreeMap::new(),
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
+            apart_beside: BTreeMap::new(),
             unseen_said: BTreeSet::new(),
             readme_ended: BTreeMap::new(),
             stands_over: BTreeMap::new(),
@@ -4100,7 +4109,6 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
-            no_body,
             living_there: BTreeSet::new(),
             above_again: true,
             named: BTreeSet::new(),
@@ -6433,7 +6441,13 @@ impl Exchange {
     ) -> bool {
         match ledger.kept_unseen(key, theirs) {
             None => false,
-            Some(Unseen::Apart) => self.beside_holds((id, key), (quest, shared), theirs),
+            Some(Unseen::Apart) => {
+                let held = self.beside_holds((id, key), (quest, shared), theirs);
+                if held {
+                    self.keeps_apart(id, key, theirs);
+                }
+                held
+            }
             Some(Unseen::Behind) => {
                 if self.unseen_said.insert(id.to_owned()) {
                     said!(
@@ -7267,10 +7281,106 @@ impl Exchange {
         // A quest shared no longer is looked at no longer. The look
         // said all it took in, of every quest it walked.
         self.unread.retain(|id, _| shares.contains_key(id));
+        self.apart_beside.retain(|id, _| shares.contains_key(id));
         self.took_in.clear();
         self.unlooked.clear();
         // Each quest this look said was said what was owed it.
         self.spent_owed.clear();
+    }
+
+    /// Keeps that the other end, a node, holds file `key` of quest
+    /// `id` at `theirs`, a copy of which stands beside where this
+    /// machine holds the file no longer
+    /// ([`Self::hears_beside_again`]). Nothing is kept of a worker's,
+    /// made by this machine or beside it: what one says it holds is
+    /// heard by other rules, and never settled so.
+    fn keeps_apart(&mut self, id: &str, key: &str, theirs: &State) {
+        if self.worker || self.sibling() {
+            return;
+        }
+        let apart = self.apart_beside.entry(id.to_owned()).or_default();
+        apart.insert(key.to_owned(), theirs.clone());
+    }
+
+    /// Hears again what the other end last said it holds of each file
+    /// of quest `id` of which a copy of its stands beside where this
+    /// machine held the file no longer, once this machine holds the
+    /// file again, written here or taken from another machine. Until
+    /// then the two don't settle, and no entry is made of the copy;
+    /// held again, the file stands apart from the other end's, which
+    /// leaves the two to the end that settles and says its own no
+    /// more. Where that end is this one, nothing else has it settle
+    /// them while the link stands. It is heard as that end's Holds
+    /// is, by every rule one said then would be, what it asks for
+    /// said with the look.
+    fn hears_beside_again(&mut self, id: &str) {
+        let Some(apart) = self.apart_beside.get_mut(id) else {
+            return;
+        };
+        let Ok(ledger) = self.places.ledgers().look(id) else {
+            return;
+        };
+        let held = |key: &String| ledger.files.contains_key(key);
+        let files: BTreeMap<String, State> = apart
+            .iter()
+            .filter(|(key, _)| held(key))
+            .map(|(key, theirs)| (key.clone(), theirs.clone()))
+            .collect();
+        apart.retain(|key, _| !files.contains_key(key));
+        if apart.is_empty() {
+            self.apart_beside.remove(id);
+        }
+        // Let go before the Holds is heard, which holds the ledger.
+        drop(ledger);
+        if files.is_empty() {
+            return;
+        }
+        let holds = Say::Holds {
+            quest: id.to_owned(),
+            files: files.clone(),
+        };
+        match self.heard(holds) {
+            Ok(wants) => self.owed.extend(wants),
+            // Kept on, so it is heard at the next look.
+            Err(error) => {
+                said!("hearing what {} holds of {id}: {error}", self.other);
+                let apart = self.apart_beside.entry(id.to_owned()).or_default();
+                apart.extend(files);
+            }
+        }
+    }
+
+    /// Takes what the other end says anew of quest `id`'s `files` as
+    /// what it holds of each with a copy of its beside where this
+    /// machine holds the file no longer, so what is heard again of
+    /// one is what it last said ([`Self::hears_beside_again`]). Of
+    /// one this machine holds again by now nothing is kept on: this
+    /// word of it is settled as it is heard, and the same word heard
+    /// again at the next look would ask a second time for a file
+    /// whose ask is out.
+    fn said_anew_beside(&mut self, id: &str, files: &BTreeMap<String, State>) {
+        let Some(apart) = self.apart_beside.get_mut(id) else {
+            return;
+        };
+        if !files.keys().any(|key| apart.contains_key(key)) {
+            return;
+        }
+        let ledger = self.places.ledgers().look(id).ok();
+        let held = |key: &String| {
+            ledger
+                .as_ref()
+                .is_some_and(|ledger| ledger.files.contains_key(key))
+        };
+        for (key, theirs) in files {
+            if held(key) {
+                apart.remove(key);
+            } else if let Some(kept) = apart.get_mut(key) {
+                kept.clone_from(theirs);
+            }
+        }
+        if apart.is_empty() {
+            self.apart_beside.remove(id);
+        }
     }
 
     /// Hears again what the other end said it holds of quest `id` at
@@ -7280,6 +7390,7 @@ impl Exchange {
     /// Holds is, what it asks for said with the look, and what still
     /// can't is kept on.
     fn hears_again(&mut self, id: &str) {
+        self.hears_beside_again(id);
         let Some(unread) = self.unread.get_mut(id) else {
             return;
         };
@@ -8070,6 +8181,7 @@ impl Exchange {
         self.no_body.unasked.retain(|(quest, _), _| quest != id);
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
+        self.apart_beside.remove(id);
         self.unseen_said.remove(id);
         self.readme_ended.remove(id);
         self.stands_over.retain(|(quest, _), _| quest != id);
@@ -8938,6 +9050,7 @@ impl Exchange {
     /// Hears what the other end holds of `quest`, as a Holds says,
     /// returning what this end asks for of it.
     fn hear_holds(&mut self, quest: String, files: BTreeMap<String, State>) -> Vec<Say> {
+        self.said_anew_beside(&quest, &files);
         // Kept for when a refused quest is taken up again.
         if self.refused.contains(&quest) {
             self.refused_holds
@@ -11208,6 +11321,10 @@ impl Exchange {
                 self.other,
                 crate::declared::controls_escaped(&at),
             );
+        }
+        // Beside no file of this machine's, no entry is made of it.
+        if matches!(quest.seen_of(shared), Ok(None)) {
+            self.keeps_apart(id, key, theirs);
         }
         let file = (id.to_owned(), key.to_owned());
         self.beside_as

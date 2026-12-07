@@ -6102,7 +6102,11 @@ settles with the other machine's as any two written apart do. The
 two don't settle
 while the file is held here no longer: each later write of that
 copy is asked for and put beside in its turn, as copies beside
-are, and the quest's sessions are told of each. A worker beside
+are, and the quest's sessions are told of each. Once this machine
+holds the file again, written here or taken from another machine,
+what the other end, a node, last said it holds of it is heard
+again as if said then, so the two are settled on that link
+whichever end settles copies written apart. A worker beside
 this one's copy written apart is taken as the file. A file
 deleted while the folder was there stays deleted,
 and a folder that can't be told to be there or not keeps its files
