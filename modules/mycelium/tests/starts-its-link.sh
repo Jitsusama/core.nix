@@ -237,16 +237,41 @@ kept=$(readlink "$links/mycelium.before" || true)
 [ "$kept" = "$before" ] ||
 	fail "the second start on trial let go of the root of the build it went back to"
 
-# A count that is a link naming nothing, which no node lays, counts as
-# any does: the start is pointed back, and nothing is written through
-# the link to wherever it names.
+# A count that is a link naming nothing, which no node lays, is no
+# count: it is taken away and said, the start is counted as a first
+# one in a file of its own, and nothing is written through the link
+# to wherever it named. So a build is never pointed back unstarted.
 fresh
 ln -s "$taken" "$links/mycelium"
 ln -s "$before" "$links/mycelium.was"
 ln -s "$work/through" "$links/mycelium.started"
-ran=$(start "" 2>/dev/null)
-[[ $ran == "before "* ]] || fail "with a count that is a link naming nothing it ran: $ran"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a count that is a link naming nothing started no node"
+ran=$(cat "$work/ran")
+[[ $ran == "taken "*" counted=1 "* ]] ||
+	fail "with a count that is a link naming nothing it ran: $ran"
 [ ! -e "$work/through" ] || fail "a count that is a link was written through"
+[ -f "$links/mycelium.started" ] && [ ! -L "$links/mycelium.started" ] ||
+	fail "a first start over a count that was a link left no count of its own"
+[[ $said == *"a count that is a link naming nothing is taken away"* ]] ||
+	fail "a count that was a link went unsaid: $said"
+
+# What the link named is said plain as it points back too, a byte
+# that steers a terminal as much as one that ends a line, and in a
+# locale that reads text as more than bytes as in one that doesn't,
+# after a byte that is no text in either.
+for locale in C C.UTF-8; do
+	fresh
+	ln -s $'z\xff\n<2>forged\e[2J' "$links/mycelium"
+	ln -s "$before" "$links/mycelium.was"
+	: >"$links/mycelium.started"
+	said=$(LC_ALL=$locale "$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+		fail "a point-back from a link naming a line of its own started no node"
+	[[ $said != *$'\n<2>'* && $said != *$'\e'* ]] ||
+		fail "under $locale a link's target reached the journal as it stood: $said"
+	[[ $said == *"the link points back from z"$'\xff'"?<2>forged?[2J"* ]] ||
+		fail "under $locale a point-back from a link naming a line went unsaid: $said"
+done
 
 # A second start on trial over no build to go back to: the link goes,
 # and so does the root before, which names no build to go back to.
@@ -476,6 +501,8 @@ said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) |
 	fail "a link naming a line of its own started no node"
 [[ $said != *$'\n<2>'* ]] ||
 	fail "a link's target wrote a line of its own in the journal: $said"
+[[ $said == *"links/mycelium names y?<2>starts-its-link: starts forged, which is no build"* ]] ||
+	fail "a link naming a line of its own went unsaid: $said"
 
 # A start with nothing left over says only what it starts.
 fresh
