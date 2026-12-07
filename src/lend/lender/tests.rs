@@ -17,6 +17,7 @@ mod draining;
 mod feeding;
 #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
 mod kept;
+mod noting;
 mod spending;
 
 /// Longer than any of these waits should take, so a test fails rather
