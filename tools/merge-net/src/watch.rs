@@ -8344,6 +8344,48 @@ mod tests {
     }
 
     #[test]
+    fn a_held_tests_run_that_waits_its_turn_runs_at_the_head_handed_last() {
+        // One held test's run goes at a time, and a pass waits on its
+        // hold's write, half an hour or more behind a settle. Another
+        // held test's run waited its turn behind it, and the run a
+        // later round handed for it, at the head that fixed it, was
+        // dropped: the turn ran at the older head, and a round hands
+        // a head once.
+        let state = state("forward-waiting-takes-newer");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "n".into(),
+            merges: names("m k n"),
+            ..Stand::default()
+        }
+        .exits("k", "vm-a", &[1, 1])
+        .exits("n", "vm-a", &[0]);
+        let settler = Settler::new(&world, &state);
+        let run_at = |newest: &str| Job::Forward {
+            head: "m".into(),
+            newest: newest.into(),
+            test: "vm-a".into(),
+        };
+        // Neither is under way: a settler not yet started only queues.
+        settler.hand(run_at("k"));
+        settler.hand(run_at("n"));
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.close();
+        });
+        let built = world.built();
+        let at: Vec<&str> = built.iter().map(|(commit, _)| commit.as_str()).collect();
+        assert_eq!(
+            (at, state.hold()),
+            (vec!["n"], None),
+            "a run that waited its turn ran at the head first handed, not the one handed \
+             last, which fixed it: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
     fn a_run_let_go_unrun_keeps_no_job_behind_a_settles_write() {
         // A run at the head its hold says the test last failed at is
         // let go with nothing to write. Its job waited on the hold's
