@@ -63,6 +63,8 @@ mod notices;
 mod opens;
 mod pace;
 mod pass;
+#[cfg(target_os = "linux")]
+mod pass_keeps;
 mod pass_lines;
 mod pass_skips;
 mod plan;
@@ -106,6 +108,8 @@ mod unread;
 mod unregistered;
 mod variants;
 mod vouch;
+#[cfg(target_os = "linux")]
+mod wont_run;
 mod words;
 mod workspaces;
 #[cfg(target_os = "linux")]

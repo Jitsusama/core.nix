@@ -37,7 +37,8 @@ pub(super) enum Read {
 /// with how this machine reads it and how the script another machine
 /// runs does, so one answer is given to both readings and a row where
 /// they part says so. As a list of starts, each reads as already refused
-/// where it reads here or there as standing, and as open otherwise.
+/// where it reads here or there as standing, and otherwise as open or as
+/// not saying, which [`MIDDLE_OPEN`] is read as by turns.
 pub(super) const READ: &[(&str, &str, Read, Read)] = &[
     ("printed", AS_PRINTED, Read::Stand, Read::Stand),
     (
@@ -87,13 +88,26 @@ pub(super) const READ: &[(&str, &str, Read, Read)] = &[
         Read::Stand,
         Read::Untold,
     ),
-    // And the one parting that reads a hold there where none is said:
-    // something after `Starts` in `Ok` that ends with a `stopped`, which
-    // sh can't tell from the end of `Starts`. mycelium prints `Starts`
-    // alone in its `Ok`, so it takes a wire that changed to meet it.
+    // And the partings that read a hold there where none is said:
+    // anything after `Starts`, in `Ok` or beside it, whose last object
+    // ends with a `stopped`, which sh can't tell from the end of
+    // `Starts`. mycelium prints `Starts` alone in its `Ok`, and nothing
+    // after it, so it takes a wire that changed to meet either.
     (
         "after-starts",
         r#"{"Ok":{"Starts":{},"Other":{"at":1,"stopped":true}}}"#,
+        Read::Untold,
+        Read::Stand,
+    ),
+    (
+        "after-ok",
+        r#"{"Ok":{"Starts":{}},"Other":{"Deep":{"at":1,"stopped":true}}}"#,
+        Read::Untold,
+        Read::Stand,
+    ),
+    (
+        "after-open",
+        r#"{"Ok":{"Starts":{"stopped":false}},"Other":{"Deep":{"at":1,"stopped":true}}}"#,
         Read::Untold,
         Read::Stand,
     ),
@@ -144,6 +158,13 @@ pub(super) const READ: &[(&str, &str, Read, Read)] = &[
         Read::Untold,
     ),
 ];
+
+/// A list that says agents' starts stand open with `stopped` between two
+/// other things: read as open here and as not saying there, so a hold
+/// the node refuses after it has the list asked once more here and is
+/// forgotten unasked there, each telling it its own way. Both forget the
+/// hold, and mycelium doesn't print the shape.
+pub(super) const MIDDLE_OPEN: &str = r#"{"Ok":{"Starts":{"at":1,"stopped":false,"newest":[]}}}"#;
 
 impl Machine {
     /// What the realm `reads` answers the next ask of `act` on its

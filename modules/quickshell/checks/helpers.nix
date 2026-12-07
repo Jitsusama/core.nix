@@ -3,6 +3,9 @@
 # Each place's file takes what it needs of these by name, as do the reader's,
 # mpv's, Inkscape's and Spotify's launcher checks, which import it with the
 # arguments every folder's checks get.
+# Long because its harnesses, the shell offscreen and the shell on niri, are
+# each made of the one reading here of the account's shell and its stand-ins,
+# which a file apiece would have to be handed whole.
 {
   account,
   bareNixos,
@@ -339,6 +342,9 @@ let
       inputs ? [ ],
       # What more the account's shell is given, as a stand-in for a program.
       shell ? { },
+      # What more its configuration holds, each file by its path there, as
+      # what a provider given to the shell reads beside it.
+      beside ? { },
       # The screen's size, as 2880x1800, or null for nested-niri.sh's own.
       size ? null,
     }:
@@ -380,7 +386,8 @@ let
                 }
             }
           '';
-        };
+        }
+        // lib.mapAttrs (_: source: { inherit source; }) beside;
       inherit (pkgs) mesa;
       # A setting of the account's shell unit, by its name: the last assignment of it in
       # its Environment, as systemd takes the last, each entry's words split at its spaces.
@@ -531,6 +538,7 @@ let
       given ? [ ],
       inputs ? [ ],
       shell ? { },
+      beside ? { },
       parts ? [ ],
       every ? [ ],
     }:
@@ -556,6 +564,7 @@ let
           given
           inputs
           shell
+          beside
           checked
           python
           every
@@ -584,6 +593,7 @@ let
       given,
       inputs,
       shell,
+      beside,
       checked,
       python,
       every,
@@ -592,7 +602,7 @@ let
     { from, until }:
     shellOnNiri {
       name = runName;
-      inherit shell;
+      inherit shell beside;
       # Away only after an hour, since nobody types here but the check.
       away = 3600;
       # foot gives the launcher windows to find, drawn without a GPU,

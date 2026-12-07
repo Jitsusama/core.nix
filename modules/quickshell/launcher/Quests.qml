@@ -554,17 +554,22 @@ Provider {
         return String(ready.held[summaryKey]?.summary?.said ?? "");
     }
 
+    // What was found let go, so the ended quests' rows are held only
+    // while a search shows them.
+    function searchRests() {
+        ready.ended();
+    }
+
     Connections {
         target: provider.launcher
 
-        // Closing lets go of what was found, so the ended quests' rows are
-        // held only while a search shows them.
+        // Closing lets go of what was found.
         function onOpenChanged() {
             if (provider.launcher.open) {
                 provider.feltOpening(() => Sessions.lookAround());
                 return;
             }
-            ready.ended();
+            provider.searchRests();
             for (const id of Object.keys(titled)) {
                 if (titled[id] === "")
                     delete titled[id];

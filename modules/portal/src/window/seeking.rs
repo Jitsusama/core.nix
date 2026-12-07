@@ -1,0 +1,45 @@
+//! The window's side of a search of the cell's screen: what the line
+//! says of one that found nothing or went round an end, and the
+//! colours what it found is lit in.
+
+use std::io::Write;
+
+use crossterm::style::Color;
+
+use super::Window;
+use crate::cell::Lit;
+use crate::frame::{Looks, Style};
+use crate::modes::Seek;
+use crate::seek::{End, Found};
+
+impl<Out: Write> Window<Out> {
+    /// Searches the cell's screen, and says on the line what his
+    /// editor would say of the search: that nothing matches, or that
+    /// it went round an end, each in Vim's own words for it.
+    pub(super) fn seeks(&mut self, seek: &Seek) {
+        let says = match self.joined.seek(seek) {
+            Some(Found::At(Some(End::Bottom))) => "search hit BOTTOM, continuing at TOP".to_owned(),
+            Some(Found::At(Some(End::Top))) => "search hit TOP, continuing at BOTTOM".to_owned(),
+            Some(Found::Nowhere(said)) => format!("Pattern not found: {said}"),
+            Some(Found::Unread(said)) => format!("Not a pattern: {said}"),
+            Some(Found::Unsought) => "No previous regular expression".to_owned(),
+            Some(Found::At(None)) | None => return,
+        };
+        self.modes.note = Some(vec![says]);
+    }
+
+    /// The colours a match is lit in, as his editor lights one: every
+    /// match raised, and the one the cursor stands on in the accent.
+    /// Where the theme names no ground for one, as a terminal with no
+    /// theme to read has none, the square's own colours are swapped.
+    pub(super) fn lit(&self) -> Lit {
+        let over = |ink: &str, ground: &str| match self.theme.ink(ground) {
+            Color::Reset => Style::default().looking(Looks::INVERSE),
+            ground => Style::inked(self.theme.ink(ink)).on(ground),
+        };
+        Lit {
+            found: over("strong", "raised"),
+            current: over("on_accent", "accent"),
+        }
+    }
+}

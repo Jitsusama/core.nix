@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use pineapple::pause::{self, Plan, Took};
 use serde_json::Value;
 
-use super::realms::{READ, Read};
+use super::realms::{MIDDLE_OPEN, READ, Read};
 use super::{
     DROPPED, FORKS, Machine, NEVER_RAN, asked_with, json, machine, plan, resumed, scratch, tend,
 };
@@ -691,6 +691,30 @@ fn a_refusal_where_the_list_never_said_how_starts_stood_is_forgotten_unasked() {
              isn't taken for this stop's hold, which may be Joel's own"
         );
     }
+}
+
+#[test]
+fn a_refusal_after_a_list_that_said_open_oddly_has_the_list_asked_once_more() {
+    let refusal = r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#;
+    let (kept, failed, asked) = stopped_reading(
+        "starts-middle-open",
+        &[("list", &[MIDDLE_OPEN]), ("stop", &[refusal])],
+    );
+    assert_eq!(
+        (kept, failed, asked),
+        (
+            serde_json::json!([]),
+            vec![
+                "couldn't refuse agents' starts in reads: the starts' stop couldn't be \
+                 changed: read-only"
+                    .to_owned()
+            ],
+            3
+        ),
+        "a list read here as open, which the script another machine runs reads as not \
+         saying, has the list asked once more after a refusal, and the hold forgotten \
+         as it is there"
+    );
 }
 
 #[test]

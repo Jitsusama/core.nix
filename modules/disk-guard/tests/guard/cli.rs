@@ -487,7 +487,7 @@ impl Machine {
 
     /// Runs a command line as the kit would, into a pipe: its exit, its
     /// answer, and its notes with the failure's words after them.
-    fn run(&self, line: &str) -> (i32, String, String) {
+    pub(crate) fn run(&self, line: &str) -> (i32, String, String) {
         self.run_in(line, Room::Unbounded)
     }
 
@@ -499,12 +499,7 @@ impl Machine {
     /// Runs a command's words as `run_in` runs a line's, one the reader
     /// refuses ending as it would at the kit.
     pub(crate) fn run_words(&self, words: Vec<String>, room: Room) -> (i32, String, String) {
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let mut context = Context::new(Environment::of([false; 3], &[]), words, &[]).unwrap();
-        context.room = room;
-        let ended = parse(&context.args)
-            .and_then(|command| run(command, &self.env, &context, &mut out, &mut err));
-        let mut err = String::from_utf8(err).unwrap();
+        let (ended, out, mut err) = self.ended(words, room);
         let code = match ended {
             Ok(()) => 0,
             Err(failure) => {
@@ -513,9 +508,24 @@ impl Machine {
                 i32::from(failure.exit.code())
             }
         };
-        (code, String::from_utf8(out).unwrap(), err)
+        (code, out, err)
+    }
+
+    /// How a command's words ended, with its answer and its notes: a
+    /// failure whole, so a case reads what it says to try.
+    pub(crate) fn ended(&self, words: Vec<String>, room: Room) -> (Ended, String, String) {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut context = Context::new(Environment::of([false; 3], &[]), words, &[]).unwrap();
+        context.room = room;
+        let ended = parse(&context.args)
+            .and_then(|command| run(command, &self.env, &context, &mut out, &mut err));
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (ended, text(out), text(err))
     }
 }
+
+/// How a command ended.
+pub(crate) type Ended = Result<(), Failure>;
 
 /// Writes `text` to `path`, making the directory it goes in.
 pub(crate) fn write_file(path: &Path, text: &str) {
@@ -747,6 +757,33 @@ fn status_says_what_holds_the_most_in_words() {
     .join("\n");
     assert!(out.contains(&said), "{out}");
     assert!(!out.contains("~/d"), "three at most: {out}");
+}
+
+// Why a cleanup command isn't run was said once in the guard's log, at
+// the minute it was first held, and `status` said nothing of it.
+#[test]
+fn status_says_which_commands_wont_run_and_why() {
+    let machine = Machine::new();
+    let at = wall() - 5.0;
+    write_file(
+        &machine.env.status,
+        &format!(
+            r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
+                 "wont_run": {{ "gc": "held by 2 keeps, first the one on /home/u/src",
+                               "podman:unused": "its folder gone" }} }}"#
+        ),
+    );
+    let (code, out, _) = machine.run("status");
+    let said = [
+        "  WON'T RUN",
+        "  gc             held by 2 keeps, first the one on /home/u/src",
+        "  podman:unused  its folder gone",
+    ]
+    .join("\n");
+    assert!(
+        code == 0 && out.contains(&said),
+        "status ended {code} without each command that won't run and why: {out}"
+    );
 }
 
 // Its sentences ran to 200 characters and its paths to 120, so in a

@@ -3,7 +3,7 @@
 //! that a unit gone meanwhile counts as done.
 
 use super::Plan;
-use super::system::Runs;
+use super::system::{Runs, unanswered};
 
 /// The slice agents' work runs in, and the slice beside it for their
 /// timed work. Joel's own terminal's work runs in another, the awaited
@@ -101,30 +101,78 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
     runs.run(&plan.systemctl, &args).map(|text| shown(&text))
 }
 
-/// Freezes or thaws `units`, `verb` as systemd says it, and answers why
-/// for each that is still running and still not as asked: one that ended
+/// Freezes or thaws `units`, `verb` as systemd says it, and answers each
+/// that is still running and may not be as asked: one that ended
 /// meanwhile is as good as frozen or thawed, so it isn't a failure.
+///
+/// After a freeze, systemd saying a unit is frozen isn't enough: it goes
+/// on saying so of work the jobs sorter thawed, whose freeze it may just
+/// have refused. The systemctl read and tried here, 262, freezes and
+/// thaws name by name, goes on past each it couldn't and says it by
+/// name, so such a unit is passed over only where what systemctl said
+/// names another and not it; where it names none, nothing says which
+/// froze. Where systemd gave no answer, or won't show the units, it
+/// isn't known which are left, so every one is; one that gave no answer
+/// isn't asked to show them, as it would answer that no sooner.
 pub fn settle(plan: &Plan, runs: &mut dyn Runs, verb: &str, units: &[String]) -> Vec<String> {
     if units.is_empty() {
         return Vec::new();
     }
-    if runs.run(&plan.systemctl, &user(&[verb], units)).is_ok() {
+    let Err(why) = runs.run(&plan.systemctl, &user(&[verb], units)) else {
         return Vec::new();
-    }
-    let wanted = if verb == "freeze" {
-        "frozen"
-    } else {
-        "running"
     };
-    match show(plan, runs, units) {
-        Ok(now) => now
-            .into_iter()
-            .filter(|unit| unit.active == "active" && unit.freezer != wanted)
-            .map(|unit| unit.id)
-            .collect(),
-        // Not knowing which are left, every one is.
-        Err(_) => units.to_vec(),
+    if unanswered(&why) {
+        return units.to_vec();
     }
+    let Ok(now) = show(plan, runs, units) else {
+        return units.to_vec();
+    };
+    let freezes = verb == "freeze";
+    let unnamed = !units.iter().any(|unit| why.contains(unit.as_str()));
+    let left = |unit: &Shown| {
+        if freezes {
+            unit.freezer != "frozen" || unnamed || why.contains(&unit.id)
+        } else {
+            unit.freezer != "running"
+        }
+    };
+    now.into_iter()
+        .filter(|unit| unit.active == "active" && left(unit))
+        .map(|unit| unit.id)
+        .collect()
+}
+
+/// Stops `timers`, and answers those still running with why where
+/// systemd refused. One that is no longer running, as one whose unit a
+/// switch took away, is as good as stopped, so it isn't a failure; but
+/// the systemd read here, 262, stops several as one job, which a name
+/// it no longer knows fails for them all, so those still running are
+/// asked stopped once more without it, and why is what that came to.
+/// Where systemd won't say which run, or gave the stop no answer and so
+/// isn't asked, every one is.
+pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
+    let why = runs.run(&plan.systemctl, &user(&["stop"], timers)).err()?;
+    if unanswered(&why) {
+        return Some((timers.to_vec(), why));
+    }
+    let Ok(now) = show(plan, runs, timers) else {
+        return Some((timers.to_vec(), why));
+    };
+    let running: Vec<String> = now
+        .into_iter()
+        .filter(|unit| unit.active == "active")
+        .map(|unit| unit.id)
+        .collect();
+    if running.is_empty() {
+        return None;
+    }
+    if running.len() == timers.len() {
+        return Some((running, why));
+    }
+    let why = runs
+        .run(&plan.systemctl, &user(&["stop"], &running))
+        .err()?;
+    Some((running, why))
 }
 
 /// Whether `name` is `pattern`, where each `*` stands for any run of
@@ -181,10 +229,37 @@ fn first_words(listed: &str) -> Vec<String> {
         .collect()
 }
 
-/// systemctl's words for the user's own manager: `act`, then `names`.
+/// systemctl's words for the user's own manager: `act`, then `names`
+/// after the word that ends its options, so a unit whose name starts
+/// with a dash is read as a name. A running unit named so otherwise
+/// failed the showing of every unit, and with it each freeze.
 pub fn user(act: &[&str], names: &[String]) -> Vec<String> {
     let mut args = vec!["--user".to_owned()];
     args.extend(act.iter().map(|word| (*word).to_owned()));
-    args.extend(names.iter().cloned());
+    if !names.is_empty() {
+        args.push("--".to_owned());
+        args.extend(names.iter().cloned());
+    }
     args
+}
+
+#[cfg(test)]
+mod tests {
+    use super::user;
+
+    #[test]
+    fn unit_names_follow_the_word_that_ends_systemctls_options() {
+        let names = ["-x.service".to_owned(), "work-1-2.scope".to_owned()];
+        assert_eq!(
+            user(&["freeze"], &names),
+            ["--user", "freeze", "--", "-x.service", "work-1-2.scope"],
+            "a unit named like an option is read as a name, as systemd 262 says to: \
+             without the word it answers `invalid option`"
+        );
+        assert_eq!(
+            user(&["list-units", "--no-pager"], &[]),
+            ["--user", "list-units", "--no-pager"],
+            "and with no names nothing ends the options"
+        );
+    }
 }
