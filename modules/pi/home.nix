@@ -335,7 +335,10 @@ in
       leads with another pi names it here. The Ask row's pi-ask starts it
       on pi's own plan; null is the pi on the PATH pi-ask is started with,
       found before the folders `jitsusama.pi.ask.path` names go ahead of
-      it.
+      it. The shell starts every session with it too, and a held session
+      keeps the path it was started with for as long as it lives, so name
+      one that outlives a switch: a profile's link rather than a store
+      path that a later collection takes.
     '';
   };
 

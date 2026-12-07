@@ -190,6 +190,11 @@ Singleton {
     // runs whichever `pi` a folder's PATH leads with.
     property string machinesPi: Quickshell.env("MACHINES_PI") || ""
     readonly property string piWord: SessionStarts.program(machinesPi)
+    // Said as the shell starts, so its journal tells which pi its sessions
+    // run: a shell its unit didn't start hears no path, and would start
+    // pi by name with nothing said.
+    Component.onCompleted: console.info(`sessions: each starts ${machinesPi === ""
+        ? "pi by its name, no path being told" : machinesPi}`)
     function startWindow(quest, folder, orchestrates) {
         const told = orchestrates ? ["QUEST_WORKFLOW_ORCHESTRATE=1"] : [];
         root.inSessions("pi-session", ["--directory", folder,
@@ -4781,8 +4786,9 @@ Singleton {
     // the machine it starts on, or that machine's home. With `quest` empty
     // it starts on none, as Machines' Start a Session Here does; `among`
     // names the realm whose node is asked, this machine's when left out.
-    // One started elsewhere runs `pi` by its name: the pi this machine's
-    // account names is this machine's, and the other's node finds its own.
+    // One the node starts runs `pi` by its name, through the login shell
+    // of the machine it lands on: the pi this machine's account names is
+    // this machine's, and the node may place one asked of no machine here.
     function startOn(on, quest, folder, among) {
         if (on === machine) {
             start(quest, folder);

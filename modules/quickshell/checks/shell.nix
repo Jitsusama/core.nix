@@ -254,25 +254,42 @@
 
   # The shell's unit is told the pi its account names, which every session
   # the shell starts here runs (Sessions.qml's piWord), and told nothing
-  # where the account has no pi to name, so those start pi by name as
-  # before. The one naming it is a machine of its own, since the shell
-  # comes with the graphical role and pi with the workstation's.
+  # where the account names none or has no pi, so those start pi by name
+  # as before, whatever the login's environment holds under the name. The
+  # path is quoted as systemd reads an entry, and the name is the one
+  # Sessions.qml reads. The Ask row carries a question on under no program
+  # of its own, so in the machine's pi too. The machines with pi are their
+  # own, since the shell comes with the graphical role and pi with the
+  # workstation's.
   the-shell-is-told-the-machines-pi =
     let
+      service = home: home.systemd.user.services.quickshell.Service;
       told =
-        home:
-        lib.filter (lib.hasPrefix "MACHINES_PI=") (
-          lib.toList (home.systemd.user.services.quickshell.Service.Environment or [ ])
-        );
-      naming = account (bareNixos [
-        self.nixosModules.workstation
-        self.nixosModules.graphical
-        { home-manager.users.someone.jitsusama.pi.program = "/a/machines/pi"; }
-      ]);
+        home: lib.filter (lib.hasInfix "MACHINES_PI=") (lib.toList ((service home).Environment or [ ]));
+      unset = home: lib.elem "MACHINES_PI" (lib.toList ((service home).UnsetEnvironment or [ ]));
+      both =
+        settings:
+        account (bareNixos [
+          self.nixosModules.workstation
+          self.nixosModules.graphical
+          { home-manager.users.someone.jitsusama.pi = settings; }
+        ]);
+      naming = both { program = "/a/machine's 100%/pi"; };
+      none = both { };
+      read = lib.hasInfix ''Quickshell.env("MACHINES_PI")'' (builtins.readFile ../Sessions.qml);
     in
     holds "the-shell-is-told-the-machines-pi"
       "Quickshell's unit isn't told the pi its account names, or is told one where it names none, so a session the shell starts runs whichever pi a folder's PATH leads with."
-      (told naming == [ "MACHINES_PI=/a/machines/pi" ] && told (account graphical) == [ ]);
+      (
+        told naming == [ ''"MACHINES_PI=/a/machine's 100%%/pi"'' ]
+        && !unset naming
+        && read
+        && !(naming.jitsusama.quickshell.launcher.providers.ask ? session)
+        && lib.all (home: told home == [ ] && unset home) [
+          none
+          (account graphical)
+        ]
+      );
 
   # Qt gives each window's GL context a second one for drawing decorations,
   # which the shell's windows never have (the unit's Environment says what
