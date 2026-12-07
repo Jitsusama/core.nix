@@ -12545,7 +12545,11 @@ each it held ran out. A lender says a take-back anew at its next
 look where whether the machine is fed changed since it said one, so
 a machine handed nothing and then cut off, or named by no lend, has
 its tokens taken away within that look, and one whose cut is lifted
-is fed again then. A node takes its hands and its
+is fed again then. Over a link that feeds nothing, as one to an end
+that is no worker, the machine is fed nothing either side of a cut,
+so the cut says no take-back anew. The worker's log says of each
+token so taken away that a take-back fed this machine nothing. A
+node takes its hands and its
 looks on one thread, and a hand's turn waits on nothing, so no
 look comes between a lend
 past its time ending and the lend that takes its place; the turn
@@ -12938,9 +12942,9 @@ least 600, how often a hand carries it, and is minted again once the
 `every_s` it is never fed, so no time is made up for it. One run out
 is never fed. A file not taken, as one opened to others' writes a
 while, mints nothing and feeds only the tokens held still standing,
-so a worker keeps what it was fed till it runs out, unless a
-take-back tells it and the lender holds none standing, and says why
-in the log once a change. Feeds ride a lend, so
+saying why in the log once a change: so a worker keeps what it was
+fed till it runs out, unless the lender holds none standing and a
+take-back then carries none. Feeds ride a lend, so
 a node given `--feeds` and no `--lend` feeds nothing and says so as
 it starts, and nothing is fed while the lend file can't be read.
 

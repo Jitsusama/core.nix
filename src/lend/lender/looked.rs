@@ -87,6 +87,16 @@ impl Looked {
         self.fed
     }
 
+    /// This look as a link that is `feeding` or not reads it: over one
+    /// that feeds nothing, as a link to an end that is no worker, the
+    /// machine is fed nothing whatever the lender feeds, so nothing the
+    /// link says turns on a feeding it never does.
+    #[must_use]
+    pub const fn over_a_link(mut self, feeding: bool) -> Self {
+        self.fed = self.fed && feeding;
+        self
+    }
+
     /// What the lender hands the machine to lend itself from, as this
     /// look found it: a lend naming the machine alone, with its budget's
     /// paths, prices and upstream as the file said them, the day's most

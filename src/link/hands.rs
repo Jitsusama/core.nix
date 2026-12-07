@@ -6,7 +6,8 @@
 //! new key reaches it within that, and takes it back within
 //! [`LOOKED_EVERY`] of a cut, of `hands` leaving its lend file or of
 //! spend-watch saying its budget is spent, saying so again every
-//! [`EVERY`] while it hands nothing. The
+//! [`EVERY`] while it hands nothing, and within [`LOOKED_EVERY`] where
+//! whether it feeds the machine changed since it said so. The
 //! handed end takes one only over a link its far key proved, and gives
 //! it to its node the way the node's asks come: from the node's own
 //! process, for a link it keeps, or over the connection carrying its
@@ -79,7 +80,9 @@ impl Handing {
     /// now, as a cut, its file or its spend-watch says, it takes back what
     /// it handed, and says so again every `every` while it still hands
     /// nothing, as it would hand a budget again, so a take-back the other
-    /// end lost is said anew. A file that can't be read leaves what was
+    /// end lost is said anew, and at the next look where whether the
+    /// machine is fed over this link changed since ([`taken_back`]).
+    /// A file that can't be read leaves what was
     /// handed standing until it lapses, as a key not had does, since it
     /// says nothing of whether the machine is handed one ([`unhanded`]).
     /// Why is said in the log each time it changes, never once a turn
@@ -111,17 +114,15 @@ impl Handing {
             let mut noted = Noted::of(lender.clone(), &machine);
             loop {
                 looking.tick().await;
-                let looked = lender.looks_at_named(&machine, proved);
+                let looked = lender.looks_at_named(&machine, proved).over_a_link(feeding);
                 let fed = looked.is_fed();
                 let said = to_say(looked, &mut noted, &mut said_last, every).await;
                 if let Some(mut said) = said {
                     // A mint runs only when a token is due, within its
                     // command's 30 s, and the hand waits for it. A cut
-                    // machine's take-back is fed nothing.
-                    if feeding
-                        && fed
-                        && let Some(feeds) = lender.feeds()
-                    {
+                    // machine's take-back is fed nothing, as is any
+                    // hand of a link that feeds nothing.
+                    if fed && let Some(feeds) = lender.feeds() {
                         said.feeds = feeds.fed(jiff::Timestamp::now().as_second()).await;
                     }
                     if saying.send(RunSaid::Hands(said)).is_err() {
@@ -404,6 +405,8 @@ pub(super) fn to_node(
 mod tests {
     use super::*;
 
+    /// When a take-back is said again.
+    mod fed;
     /// What two links to one machine leave of each other's reasons.
     mod looks;
 
