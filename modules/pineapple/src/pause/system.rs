@@ -40,6 +40,15 @@ pub struct System {
     pub limit: Duration,
 }
 
+/// How what a run killed at its limit says begins.
+const NO_ANSWER: &str = "no answer in ";
+
+/// Whether `why` a run failed is that it gave no answer by its limit, so
+/// that another run of its program would likely wait as long.
+pub(super) fn unanswered(why: &str) -> bool {
+    why.starts_with(NO_ANSWER)
+}
+
 /// How often a program running is looked at, to end it at its limit.
 const LOOKED: Duration = Duration::from_millis(10);
 
@@ -101,7 +110,7 @@ impl System {
                         // which is as good.
                         let _ = one.child.kill();
                         let _ = one.child.wait();
-                        Err(Err(format!("no answer in {} s", self.limit.as_secs())))
+                        Err(Err(format!("{NO_ANSWER}{} s", self.limit.as_secs())))
                     }
                     Ok(_) => continue,
                     Err(error) => {
@@ -220,7 +229,7 @@ mod tests {
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use super::super::reach::{BEGUN, didnt_run};
-    use super::{AT_ONCE, Runs, System, unstarted};
+    use super::{AT_ONCE, Runs, System, unanswered, unstarted};
 
     /// `sh -c` running `line`.
     fn sh(line: &str) -> Vec<String> {
@@ -252,6 +261,15 @@ mod tests {
             answers[1],
             Err("no answer in 4 s".to_owned()),
             "the hung one ended at its limit: {answers:?}"
+        );
+        let unanswered: Vec<bool> = answers
+            .iter()
+            .map(|answer| answer.as_ref().is_err_and(|why| unanswered(why)))
+            .collect();
+        assert_eq!(
+            unanswered,
+            [false, true, false, false],
+            "which alone reads as a program that gave no answer"
         );
         assert!(
             answers[2]

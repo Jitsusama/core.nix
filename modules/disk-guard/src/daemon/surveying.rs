@@ -13,7 +13,7 @@ use crate::pass::{End, Goal, Outcome, Report};
 use crate::plan::Class;
 use crate::survey::{Action, Offer, World, survey};
 use crate::{finished, garbage};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{fs, io};
@@ -173,6 +173,52 @@ pub(super) fn replaced_taken(
         }
     }
     taken
+}
+
+/// Why a clear of `path` is held off by `keeps`, when it is: the first
+/// by name of the keeps on, around or inside it, and how many more.
+/// One of podman's prunes leaves its storage's `volumes` alone, so no
+/// keep inside that holds it.
+pub(super) fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
+    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    held_at(keeps, &resolved, podman)
+}
+
+/// What a keep would hold of `offer`: the folder a keep on, around or
+/// inside holds it by, whether it is one of podman's prunes, and the
+/// command's name when it is a command. None for a producer whose
+/// command leaves its folder's files alone, which no keep holds. A
+/// survey and a pass that takes the offer judge it by the same.
+pub(super) fn what_a_keep_holds<'a>(
+    config: &Config,
+    offer: &'a Offer,
+) -> Option<(&'a Path, bool, Option<&'a String>)> {
+    let class = offer.candidate.class;
+    let (path, command) = match &offer.action {
+        Action::Run { source, .. }
+            if matches!(class, Class::Producer { .. }) && config.leaves_files(source) =>
+        {
+            return None;
+        }
+        Action::Run { root, source, .. } => (root.as_path(), Some(source)),
+        _ => (offer.candidate.path.as_path(), None),
+    };
+    Some((path, matches!(class, Class::Podman { .. }), command))
+}
+
+/// Why a clear of the folder `resolved` is held off, as `why_held`
+/// says it: the folder named with its links resolved, as keeps name
+/// theirs.
+pub(super) fn held_at(
+    keeps: &crate::keeps::Keeps,
+    resolved: &Path,
+    podman: bool,
+) -> Option<String> {
+    let volumes = podman.then(|| resolved.join("volumes"));
+    let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
+    let mut holding = crate::keeps::touching(keeps, resolved).filter(|kept| !left(kept));
+    let kept = holding.next()?;
+    Some(crate::survey::held_by(kept, holding.count()))
 }
 
 /// Whether a pass says how long reaching for room takes. One that ends
@@ -415,7 +461,11 @@ impl Guard {
     /// Mac's snapshot thinning names the whole disk, which holds every
     /// keep. podman's prunes take images and build cache and never a
     /// volume, so a keep inside its storage's `volumes` holds neither: a
-    /// database's volume is the likeliest keep there.
+    /// database's volume is the likeliest keep there. Each is told by
+    /// what its offer is, a producer's or podman's, and not by its
+    /// name: podman's second prune goes by its source's name with
+    /// `:unused` after it, and a producer so named that leaves its
+    /// files alone freed that prune from every keep.
     ///
     /// The commands held join `unoffered`, by name with which keep, the
     /// first by name that holds each and how many more, for the
@@ -425,25 +475,14 @@ impl Guard {
             crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
         let mut held = BTreeMap::new();
         offers.retain(|offer| {
-            let (path, command) = match &offer.action {
-                Action::Run { source, .. } if self.config.leaves_files(source) => return true,
-                Action::Run { root, source, .. } => (root, Some(source)),
-                _ => (&offer.candidate.path, None),
+            let Some((path, podman, command)) = what_a_keep_holds(&self.config, offer) else {
+                return true;
             };
-            let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-            let volumes = command
-                .filter(|source| self.config.prunes_images(source))
-                .map(|_| resolved.join("volumes"));
-            let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
-            let mut holding = crate::keeps::touching(&keeps, &resolved).filter(|kept| !left(kept));
-            let Some(kept) = holding.next() else {
+            let Some(why) = why_held(&keeps, path, podman) else {
                 return true;
             };
             if let Some(source) = command {
-                held.insert(
-                    source.clone(),
-                    crate::survey::held_by(kept, holding.count()),
-                );
+                held.insert(source.clone(), why);
             }
             false
         });
@@ -476,6 +515,7 @@ impl Guard {
     /// keep let go since, and unoffered now for its folder, stayed held
     /// by that keep.
     pub(super) fn say_unoffered(&mut self) {
+        self.forget_wont_run();
         let unoffered = std::mem::take(&mut self.unoffered);
         let memory = &mut self.memory;
         memory
@@ -654,15 +694,23 @@ impl Guard {
     /// failing command waits its window too. A command its pass came to
     /// counts as run though it never started, its folder gone since the
     /// survey or the guard stopped as it began: its news is spent, and it
-    /// runs next on its schedule or from its band.
+    /// runs next on its schedule or from its band. One among `held`, which
+    /// a keep made since the survey held as the pass reached it, doesn't:
+    /// its news and its window stay as they were, as with one a survey
+    /// holds, so it runs once the keep is let go. Noted as run, it waited
+    /// out its window after, an hour for one run from a band.
     pub(super) fn note_actions(
         &mut self,
         here: &[Offer],
         actions: &[(PathBuf, Outcome)],
         (wall, given_up): (f64, &[String]),
+        held: &BTreeSet<PathBuf>,
     ) {
         for (taken, outcome) in actions {
             self.tried.insert(taken.clone());
+            if held.contains(taken) {
+                continue;
+            }
             if *outcome == Outcome::Reclaimed
                 && let Some(offered) = &mut self.offered
             {

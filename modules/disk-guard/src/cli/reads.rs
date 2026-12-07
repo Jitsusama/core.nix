@@ -89,7 +89,8 @@ const INSET: usize = 2;
 
 /// One guard's status in words, as blocks: its name and when it was
 /// heard from; what it says; each disk and its last pass, as facts; what
-/// it cleared lately, by when; and what holds the most. Every block sits
+/// it cleared lately, by when; each cleanup command it won't run, and
+/// why; and what holds the most. Every block sits
 /// two cells in, is set at the reading measure into a terminal, and
 /// wraps under itself, so nothing folds at the terminal's edge; into a
 /// pipe each line stays whole.
@@ -152,6 +153,17 @@ pub(super) fn said_status(
         .collect();
     if !cleared.is_empty() {
         blocks.push(set(&cleared));
+    }
+    let wont_run: Vec<(String, String)> = status["wont_run"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, why)| (name.clone(), why.as_str().unwrap_or("?").to_owned()))
+        .collect();
+    if !wont_run.is_empty() {
+        let mut block = vec![format!("{}{}", " ".repeat(INSET), pen.label("won't run"))];
+        block.extend(set(&wont_run));
+        blocks.push(block);
     }
     let holders: Vec<&str> = status["holders"]
         .as_array()
@@ -299,14 +311,18 @@ struct Written {
 /// machine's guard owns the store and what lies outside every home, so
 /// the account's journal alone never said where most of a disk's room
 /// went. A machine's journal that can't be read is said on `err`, and the
-/// account's still shown.
+/// account's still shown. A line torn inside a character says nothing
+/// and costs no other, and neither does a whole one holding a byte
+/// that isn't UTF-8, which the guard never writes, as the guard reads
+/// what its journal left unfinished: read as text, one such byte had
+/// the whole journal refused.
 fn written(env: &Env, cut: f64, err: &mut dyn Write) -> Result<Vec<Written>, Failure> {
     let mut lines = Vec::new();
     for (whose, state) in [("account", &env.state), ("machine", &env.system_state)] {
         for name in ["journal.jsonl.1", "journal.jsonl"] {
             let path = state.join(name);
-            let text = match fs::read_to_string(&path) {
-                Ok(text) => text,
+            let bytes = match fs::read(&path) {
+                Ok(bytes) => bytes,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) if whose == "machine" => {
                     writeln!(
@@ -325,7 +341,7 @@ fn written(env: &Env, cut: f64, err: &mut dyn Write) -> Result<Vec<Written>, Fai
                     .because(error.to_string()));
                 }
             };
-            for line in text.lines() {
+            for line in crate::journal::lines(&bytes) {
                 // A line cut short by a crash says nothing.
                 let Ok(entry) = serde_json::from_str::<Value>(line) else {
                     continue;

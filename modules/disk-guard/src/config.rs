@@ -14,6 +14,38 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
+/// What the store's collection, its commands and its candidates are
+/// named for. No source's command may go by it.
+pub const GARBAGE: &str = "garbage";
+
+/// Refuses a source whose name a command of the guard's own goes by,
+/// since two commands of one name share when each last ran and what
+/// the guard says of each.
+fn named_apart(
+    name: &str,
+    source: &Source,
+    sources: &BTreeMap<String, Source>,
+) -> Result<(), String> {
+    // The collection's step is held off by when `garbage` last ran, and
+    // a producer's news is told by its name, so each would rest on the
+    // other's run.
+    if name == GARBAGE && matches!(source, Source::Producer { .. } | Source::Podman { .. }) {
+        return Err(
+            "the Nix store's collection goes by that name, so give this source another".to_owned(),
+        );
+    }
+    // Whatever its kind, the name would be read as this source and
+    // never as the prune, whose rest would be forgotten.
+    let podmans = |podman: &&str| matches!(sources.get(*podman), Some(Source::Podman { .. }));
+    if let Some(podman) = name.strip_suffix(":unused").filter(podmans) {
+        return Err(format!(
+            "the second prune of the podman source {podman} goes by that name, so give this \
+             source another"
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
@@ -744,6 +776,21 @@ impl Config {
         )
     }
 
+    /// The folder the command that goes by `name` runs on, and whether
+    /// it is one of podman's prunes, which leave its volumes alone;
+    /// none for a name no command goes by.
+    pub fn runs_on(&self, name: &str) -> Option<(&Path, bool)> {
+        match self.sources.get(name) {
+            Some(Source::Producer { path, .. }) => Some((path, false)),
+            Some(Source::Podman { path, .. }) => Some((path, true)),
+            Some(_) => None,
+            None => match self.sources.get(name.strip_suffix(":unused")?) {
+                Some(Source::Podman { path, .. }) => Some((path, true)),
+                _ => None,
+            },
+        }
+    }
+
     /// Whether a command of this configuration's goes by `name`: a
     /// producer's, or one of podman's two prunes.
     pub fn names_command(&self, name: &str) -> bool {
@@ -751,12 +798,15 @@ impl Config {
     }
 
     /// Whether `name` is one of podman's two prunes, the second named
-    /// for its source with `:unused` after it: they take images and
-    /// build cache, and never a volume.
+    /// for its source with `:unused` after it. A source's own name is
+    /// read first, so a podman source whose name ends so has its first
+    /// prune told as one, and no other source is told as a second.
     pub fn prunes_images(&self, name: &str) -> bool {
-        let podman = name.strip_suffix(":unused").unwrap_or(name);
-        !matches!(self.sources.get(name), Some(Source::Producer { .. }))
-            && matches!(self.sources.get(podman), Some(Source::Podman { .. }))
+        let podman = |name: &str| matches!(self.sources.get(name), Some(Source::Podman { .. }));
+        match self.sources.get(name) {
+            Some(_) => podman(name),
+            None => name.strip_suffix(":unused").is_some_and(podman),
+        }
     }
 
     pub fn parse(text: &str) -> Result<Config, String> {
@@ -781,6 +831,8 @@ impl Config {
             }
             source
                 .check()
+                .map_err(|error| format!("source {name}: {error}"))?;
+            named_apart(name, source, &rendered.sources)
                 .map_err(|error| format!("source {name}: {error}"))?;
         }
         let system = match rendered.scope {
