@@ -113,9 +113,14 @@ Programs run beside the repository rather than built into the command:
   whole against BASE, differs other than as a test's alone though no
   `test` commit is named so, as where a reverted commit moved a file
   one of them changed, and where a `test` commit touches a file whose
-  name git quotes, wherever it lies. Patches are read as git's own,
-  whatever a writer's settings or an attribute would hand them to,
-  and a git that can't list what a commit touched ends the run 2.
+  name holds a quote, a backslash or a control character, which git
+  quotes whatever it is told, wherever it lies. Patches are read as
+  git's own, whatever a writer's settings, the shell or an attribute
+  would do to them, a file paired with one it was renamed from and
+  never with one it copies, and a git that can't list or show what
+  the change or a commit touched ends the run 2. Not covered: a
+  merge driver or a `merge` attribute, which decides what a revert
+  leaves, and a link under `src` to a file under `tests`.
   A Rust file built for tests alone, as a stand-in
   declared straight under `#[cfg(test)]`, is a test's whole, and what
   a commit touches is read in the tree the pins run in. A file of

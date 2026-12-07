@@ -63,9 +63,14 @@
 # than as a test's alone though no `test` commit is named so, as
 # where a commit reverted here moved a file one of them changed; and
 # where a `test` commit touches a file whose name git quotes whatever
-# it is told, wherever it lies, since it can't be asked by name. A
-# git that can't list what a commit touched has said nothing, so
-# nothing is judged (exit 2). A commit that
+# it is told (one that holds a quote, a backslash or a control
+# character), wherever it lies, since it can't be asked by name. A
+# git that can't list or show what the change or a commit touched
+# has said nothing, so nothing is judged (exit 2). What the shell
+# holds for git that bends a path asked for, or the lines a patch
+# keeps, is set aside. Not covered: a merge driver or a `merge`
+# attribute, which decides what a revert here leaves, and a link
+# under `src` to a file under `tests`. A commit that
 # says it pins and adds no test this can name, as one pinning a
 # script's cases or tightening a test already there, is said, and
 # nothing of it is counted. Still read as code: an item under
@@ -88,6 +93,12 @@
 #
 # RED_FIRST_CARGO names the cargo to run, for this script's own tests.
 set -euo pipefail
+# What a writer's shell may hold that bends what git reads here: how
+# a path asked for is matched, which left `*.rs` matching no file,
+# and how many lines a patch keeps either side of a change, which
+# outranks what git is told as it is asked.
+unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS
+unset GIT_ICASE_PATHSPECS GIT_DIFF_OPTS
 
 usage="red-first.sh BASE HEAD"
 base=$(git rev-parse --verify "${1:?Name the base: ${usage}}^{commit}")
@@ -129,8 +140,11 @@ named() {
 # a writer's settings, the shell or an attribute in the tree would
 # have it hand to a tool, read another way or call no text. Until
 # the fifth change any of those left no line that adds a test, and
-# the check said the change added none.
-own_patch=(--no-color --no-ext-diff --no-textconv --text --unified=0)
+# the check said the change added none. A file is paired with one it
+# was renamed from, as git does unasked, and never with one it
+# copies, whatever a writer's settings say of either: a copy's tests
+# are new by name.
+own_patch=(--no-color --no-ext-diff --no-textconv --text --find-renames --unified=0)
 
 # A git that failed listing or showing what changed from `$1` to `$2`
 # has said nothing of it, so nothing is judged: the run ends 2 from
@@ -140,7 +154,9 @@ unlisted() {
   echo "Can't judge: git couldn't list what changed from $1 to $2, failing as it says above." >&2
   exit 2
 }
-found=$(git diff "${own_patch[@]}" "${base}" "${head}" -- '*.rs' | named)
+shown=$(git diff "${own_patch[@]}" "${base}" "${head}" -- '*.rs') ||
+  unlisted "${base}" "${head}"
+found=$(named <<< "${shown}")
 if grep -qx '?' <<< "${found}"; then
   echo "Can't judge: HEAD adds a test attribute over no function this can name."
   exit 2
@@ -427,7 +443,7 @@ not_tests_alone() {
   local touched by_code moved
   touched=$(git -c core.quotePath=false diff --no-renames --name-only "${from}" "${to}") ||
     unlisted "${from}" "${to}"
-  while read -r file; do
+  while IFS= read -r file; do
     [[ -n ${file} ]] || continue
     if [[ ${file} == \"* ]]; then
       echo "${file}"
@@ -478,7 +494,7 @@ not_tests_alone() {
     before=$(tests_of "${from}" "${file}")
     after=$(tests_of "${to}" "${file}")
     hunks=$(git diff "${own_patch[@]}" --no-renames "${from}" "${to}" \
-      -- ":(literal)${file}")
+      -- ":(literal)${file}") || unlisted "${from}" "${to}"
     if [[ -z ${after} ]] || ! grep -q '^@@ ' <<< "${hunks}"; then
       echo "${file}"
       return
@@ -541,7 +557,7 @@ changed_since() {
   local sha=$1 file name files shown added was now
   files=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}" -- '*.rs') ||
     unlisted "${sha}^" "${sha}"
-  while read -r file; do
+  while IFS= read -r file; do
     [[ -n ${file} ]] || continue
     shown=$(git diff "${own_patch[@]}" "${sha}^" "${sha}" -- ":(literal)${file}") ||
       unlisted "${sha}^" "${sha}"
@@ -617,7 +633,7 @@ main_code=$(git write-tree)
 # mention in prose, with no string after it, set every pin aside,
 # and a file only a comment named was taken for one code reads.
 found=0
-naming=$(git -c core.quotePath=false grep -l -E 'include(_str|_bytes)?!|#!?\[path' \
+naming=$(git -c core.quotePath=false grep --no-color -l -E 'include(_str|_bytes)?!|#!?\[path' \
   "${main_code}" -- '*.rs') || found=$?
 if ((found > 1)); then
   echo "Can't judge: git couldn't search main's code for the files its Rust reads" \
@@ -625,7 +641,7 @@ if ((found > 1)); then
   exit 2
 fi
 read_by_rust="" read_by_code="" unread=""
-while read -r file; do
+while IFS= read -r file; do
   [[ -n ${file} ]] || continue
   file=${file#"${main_code}":}
   if ! git show "${main_code}:${file}" > "${red}/naming"; then
@@ -716,7 +732,9 @@ done <<< "${naming}"
 pinned="" others="" stands=""
 while read -r sha subject; do
   [[ -n ${sha} ]] || continue
-  adds=$(git diff "${own_patch[@]}" "${sha}^" "${sha}" -- '*.rs' | named)
+  shown=$(git diff "${own_patch[@]}" "${sha}^" "${sha}" -- '*.rs') ||
+    unlisted "${sha}^" "${sha}"
+  adds=$(named <<< "${shown}")
   if [[ ${subject} == test\(* || ${subject} == test:* ]]; then
     code=$(not_tests_alone "${sha}^" "${sha}" rust)
     if [[ ${code} == \"* ]]; then
@@ -755,8 +773,16 @@ while read -r sha subject; do
       pinned+="${adds}"$'\n'
       continue
     fi
-    echo "${sha:0:12} (${subject}) says it pins, but touches ${kept_in}," \
-      "which isn't a test's alone, so its tests are judged as any are."
+    if [[ ${kept_in} == \"* ]]; then
+      echo "${sha:0:12} (${subject}) says it pins, but touches ${kept_in}, which" \
+        "isn't a test's alone as far as this can read: git quotes that name whatever" \
+        "it is told, so it can't be asked by it, and its tests are judged as any are." \
+        "For pins that count as pins, give the file a name that holds no quote, no" \
+        "backslash and no control character."
+    else
+      echo "${sha:0:12} (${subject}) says it pins, but touches ${kept_in}," \
+        "which isn't a test's alone, so its tests are judged as any are."
+    fi
   fi
   others+="${adds}"$'\n'
 done <<< "${changes}"
