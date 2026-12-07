@@ -3640,10 +3640,11 @@ Provider {
     // presses Return on it), wherever its row is, in Landed or For You.
     // It's read once the drawer leaves it, for another row's or as the
     // launcher closes, so the row he's on stays there for his Return,
-    // which a row gone dimmed would not take.
+    // which a row gone dimmed would not take. Stepped into, he's on it
+    // still, though its drawer goes in (Landed.js's on).
     readonly property string landingDrawn: provider.openHere()
-        && provider.launcher?.drawerOut === true
-        ? String(provider.launcher.drawerRow?.readsLanding ?? "") : ""
+        ? Landed.on(provider.launcher?.drawerOut === true ? provider.launcher.drawerRow : null,
+            provider.launcher?.held ?? []) : ""
     property string landingShown: ""
     onLandingDrawnChanged: {
         if (landingShown !== "" && landingShown !== landingDrawn)

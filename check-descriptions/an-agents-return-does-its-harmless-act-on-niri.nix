@@ -24,5 +24,6 @@
   shut, and only once the quiet is set back wraps all it owed and ends, saying it gave turns
   to keys; and d on what a session asks in For You puts it off, the launcher stepping back out
   of Agents once its last row has gone, the same ask laid again staying out and one asked anew
-  back, and d on Sessions to Reopen there puts the last boot's off
+  back, a step into a landing to try there by Ctrl+], its drawer out, leaves it unread and
+  the step under him, and d on Sessions to Reopen there puts the last boot's off
 ''

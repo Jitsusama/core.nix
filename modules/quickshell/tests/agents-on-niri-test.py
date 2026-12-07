@@ -4932,6 +4932,57 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(shell: 
         left_the_node("s-asking")
 
 
+def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
+    shell: Shell,
+) -> None:
+    """Ctrl+] into a landing in For You's To Try, its drawer out, leaves it unread.
+
+    A landing is read once its drawer leaves it, and the drawer goes in as a row is stepped
+    into, so the step read it: its row left To Try while Joel stood in its step, and To Try,
+    then holding nothing, was left for For You, as a row there whose last row goes is, so the
+    step went from under him. Its Open then walks to it in Landed, which reads it.
+    """
+    trying = "Step into what to try."
+    landing = {
+        "at": datetime.now(UTC).isoformat(),
+        "ref": "core.nix#6051",
+        "what": "A Step Keeps Its Landing",
+        "person": f"{trying} It stays.",
+    }
+    lay("TRYSTP", "Trying Quest", {"state": "listening", "busy": False, "landings": [landing]})
+    try:
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Try" in shown["rows"])
+        shell.down_to("To Try")
+        shell.step_in()
+        shell.launcher_until(
+            lambda shown: (
+                shown["rows"] == [trying]
+                and (shown["drawer"] or {}).get("out") is True
+                and shown["drawer"]["title"] == trying
+            )
+        )
+        stood = [*shell.showing()["held"], trying]
+        shell.normal()
+        shell.step_in("ctrl-bracketright")
+        shell.launcher_until(lambda shown: shown["held"] == stood and shown["rows"][:1] == ["Open"])
+        # A read is a round trip to the agents daemon and back, so it's waited past.
+        time.sleep(PAST_A_ROUND_TRIP)
+        held = shell.showing()
+        assert held["held"] == stood, f"the landing's step went from under him: {held}"
+        assert held["rows"][:1] == ["Open"], f"the step's acts changed: {held}"
+        # Its Open walks to it where it lives and reads it, so it's left To Try.
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", trying])
+        shell.close_launcher()
+        in_for_you(shell)
+        shell.launcher_until(lambda shown: "To Try" not in shown["rows"])
+    finally:
+        (PRESENCE / "trystp.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-trystp")
+
+
 def gone_from(shown: Json, thing: str) -> bool:
     """Say whether the launcher shows this thing as gone: where it left, dimmed."""
     return any(one["is"] == thing and one["gone"] for one in shown["things"])
