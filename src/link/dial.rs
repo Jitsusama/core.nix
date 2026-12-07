@@ -1263,8 +1263,12 @@ mod tests {
     // A link this end ended, its way in's output still open, has its
     // process stopped as the link is dropped, with nothing waited on,
     // and no line says how: the node's own line says why it ended.
-    #[tokio::test]
-    async fn a_way_in_whose_link_ended_here_is_stopped_saying_nothing() {
+    // Council 000104 (F3, F8, F17 and F20): bounded by a minute alone,
+    // a stop that waited a second and said nothing passed. The clock
+    // is paused and never moves while this task yields, so a stop
+    // that waits on a timer never comes.
+    #[tokio::test(start_paused = true)]
+    async fn a_way_in_whose_link_ended_here_is_stopped_at_once_saying_nothing() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let pid = dir.path().join("pid");
         let body = format!(
@@ -1283,13 +1287,50 @@ mod tests {
         drop(connection);
 
         let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
-        let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
-        assert!(stopped.await.is_ok(), "the program was left running");
+        assert!(
+            stopped_with_no_timer(pid.trim()).await,
+            "the program wasn't stopped as its link was dropped"
+        );
         assert_eq!(
             crate::lines::said(),
             [""; 0],
             "a process stopped with its link says nothing of its end"
         );
+    }
+
+    /// Whether this process's child `pid` runs no longer within a
+    /// real minute, this task yielding the while, so a paused clock
+    /// never moves and no timer set before comes due.
+    async fn stopped_with_no_timer(pid: &str) -> bool {
+        let given_up = std::time::Instant::now() + Duration::from_secs(60);
+        let stopped = until_stopped(pid);
+        tokio::pin!(stopped);
+        std::future::poll_fn(|context| {
+            if stopped.as_mut().poll(context).is_ready() {
+                return Poll::Ready(true);
+            }
+            if std::time::Instant::now() >= given_up {
+                return Poll::Ready(false);
+            }
+            Poll::Pending
+        })
+        .await
+    }
+
+    // The same round (F5 and F12): how a process ended is worded
+    // from its status alone, so each wording is held with no process:
+    // a status, a signal, and an end that says neither.
+    #[test]
+    fn how_a_process_ended_is_said_by_its_status_or_its_signal() {
+        use std::os::unix::process::ExitStatusExt;
+        use std::process::ExitStatus;
+        for (raw, how) in [
+            (3 << 8, "ended with status 3"),
+            (15, "was ended by signal 15"),
+            (0x137f, "ended, with no status to read"),
+        ] {
+            assert_eq!(how_ended(ExitStatus::from_raw(raw)), how, "{raw:#x}");
+        }
     }
 
     /// A provider program at `dir`/provider running `body`.
