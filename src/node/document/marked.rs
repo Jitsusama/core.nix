@@ -15,7 +15,7 @@ use rustix::io::Errno;
 use tokio::time::Instant;
 
 use super::{file_in, folder_in, marked_home, root_at};
-use crate::forage;
+use crate::share::ledger::is_quest;
 
 /// How long one reading of a quest's mark stands: half a link's
 /// keep, so the first telling of presence this long after a quest
@@ -35,15 +35,16 @@ pub(crate) enum Mark {
     /// It keeps them home, by its mark or because what is there can't
     /// be read to say it doesn't, as every reading of the mark takes
     /// it: a README torn, a folder with none, a link, a store that
-    /// won't open. An id that can be no quest's reads so too, and
-    /// names no file: a session says its quest in its own words, a
-    /// room's session in the room's, and nothing is looked for by
-    /// words that may be a path.
+    /// won't open. Words that are no quest's id as the share reads
+    /// one ([`is_quest`]) read so too, and name no file: a session
+    /// says its quest in its own words, a room's session in the
+    /// room's, and nothing is looked for by words that may be a
+    /// path, or the name of a folder that is no quest's.
     Home,
     /// It keeps nothing home: its README reads so.
     Open,
-    /// This machine holds nothing by that id, which could be a
-    /// quest's, so no mark is here to read. Whoever asks says what
+    /// This machine holds nothing by that id, which is a quest's
+    /// by its shape, so no mark is here to read. Whoever asks says what
     /// that means: of a session living here it says nothing the quest
     /// may be told by, and a quest a room began that nobody took up
     /// here is the room's to name.
@@ -69,7 +70,7 @@ thread_local! {
 /// documents home, as its README read within [`STANDS`] says
 /// ([`marked_home`]).
 pub(crate) fn mark_here(store: &Path, quest: &str) -> Mark {
-    if !forage::is_quest_id(quest) {
+    if !is_quest(quest) {
         return Mark::Home;
     }
     READ.with_borrow_mut(|read| {

@@ -1191,10 +1191,14 @@ impl Homed {
     /// can say none: its hello's word is no node's answer, and this
     /// end withholds each quest above from it for good.
     ///
+    /// Nothing proves what an end says of itself over such a link,
+    /// and three words are taken as said, as the share takes them.
     /// A room whose record names no machine that made it takes the
-    /// other end's hello at its word there, as the share does, and
-    /// an end that says falsely it is no worker is taken at its
-    /// word too: each is shared every quest with, so each reads all.
+    /// other end's hello at its word there; an end that says falsely
+    /// it is no worker is taken at its word too; and so is one whose
+    /// node says it declares nothing, to a lasting machine, which
+    /// shares with it as with the person's own but for each quest
+    /// shared only for those under it. Each reads all.
     const fn reads_all(&self, hears: bool) -> bool {
         matches!(self.now(), Some(Carrying::AsMade))
             && (hears || !matches!(self.there, There::Nothing))
@@ -11135,12 +11139,14 @@ impl<S: Store> End<S> {
 
     /// Tells the log, once a link, that the other end is told a
     /// session on a quest kept home as a room is though it is no
-    /// worker by its way in, where that isn't settled: either end
-    /// has yet to say what its machine is, or the other end can say
-    /// nothing. The person's other machine, its node or this one
-    /// slow to answer or a declaration unread, then goes without
-    /// the words of each such session, and nothing else would show
-    /// why, or which end to look at. Nothing is said of the pass
+    /// worker by its way in, and what each end is taken to be: either
+    /// end has yet to say what its machine is, or the other end can
+    /// say nothing, or declares nothing to a room. The person's other
+    /// machine, its node or this one slow to answer or a declaration
+    /// unread, then goes without the words of each such session, and
+    /// nothing else would show why, or which end to look at. The
+    /// words hold as well where neither end has more to say as where
+    /// one's word is waited on. Nothing is said of the pass
     /// made as a link opens, before the other end could have said
     /// its machine, nor of an end that says it is a worker, which is
     /// told so as a matter of course.
@@ -11153,8 +11159,9 @@ impl<S: Store> End<S> {
         if !settled && !opening && !std::mem::replace(&mut self.told_home.logged, true) {
             said!(
                 "{}, no worker by its way in, is told each session on a quest kept home \
-                 as a room is, without its title or its own words, while what both \
-                 machines declare isn't settled: this one is {}, and it is {}",
+                 as a room is, without its title or its own words, since by what both \
+                 machines declare now this one would not share every quest with it: \
+                 this one is {}, and it is {}",
                 self.other,
                 self.homed.here.word(),
                 self.homed.there.word()
@@ -11190,6 +11197,10 @@ impl<S: Store> End<S> {
     /// wants it says itself, of its own sessions, and a stub tells it
     /// the id to say. A quest this machine holds nothing of is kept
     /// so too, since no mark of it is here to read ([`Mark::Absent`]).
+    /// One the room began is given it to write by its own word
+    /// ([`Places::begin_for`]), which is no person's, as the share
+    /// reads it too: a room names any id it likes as one it began,
+    /// the id of a quest this machine holds nothing of among them.
     /// A machine that shares no quests keeps none home.
     fn reads(&self, body: &Value, wanted: bool) -> interest::Reads {
         let kept = (self.places.as_ref())
@@ -11197,7 +11208,9 @@ impl<S: Store> End<S> {
             .filter(|(places, quest)| mark_here(&places.quests, quest) != Mark::Open);
         match kept {
             Some((places, quest)) => {
-                let given = wanted && places.given_by_a_person(&self.other, quest);
+                let given = wanted
+                    && places.given_by_a_person(&self.other, quest)
+                    && !places.began(&self.other, quest);
                 interest::Reads::of(given, true)
             }
             None => interest::Reads::of(wanted, false),
