@@ -3,6 +3,17 @@ use crate::scratch::Scratch;
 
 use Touched::{Added, Changed, Input, Removed};
 
+/// What a case's git is run with: no user's or system's config, and a
+/// name to commit by.
+const ALONE: [(&str, &str); 6] = [
+    ("GIT_CONFIG_GLOBAL", "/dev/null"),
+    ("GIT_CONFIG_NOSYSTEM", "1"),
+    ("GIT_AUTHOR_NAME", "t"),
+    ("GIT_AUTHOR_EMAIL", "t@t"),
+    ("GIT_COMMITTER_NAME", "t"),
+    ("GIT_COMMITTER_EMAIL", "t@t"),
+];
+
 /// Runs git in `repo` with no user's or system's config, so a case reads
 /// the same wherever it runs, and gives what it printed.
 fn git_in(repo: &Path, arguments: &[&str]) -> String {
@@ -10,12 +21,12 @@ fn git_in(repo: &Path, arguments: &[&str]) -> String {
         .arg("-C")
         .arg(repo)
         .args(arguments)
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
+        .envs(ALONE)
+        // Run under a hook, git names its own repository in these, and
+        // the cases would make their commits there.
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
         .output()
         .expect("git ran");
     assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
@@ -52,9 +63,82 @@ fn a_folder_whose_name_opens_with_a_colon_is_asked_of_by_that_name() {
     let (repo, first, second) = repo("probe-colon");
     let root = repo.to_str().expect("text");
 
+    assert_eq!(
+        (held(root, &first, ":held"), held(root, &second, ":held")),
+        (Ok(false), Ok(true)),
+        "a folder named :held wasn't asked of by that name"
+    );
     assert!(
         came_or_went(root, &first, Some(&second), ":held"),
         "a folder named :held that came with the change read as having stayed"
+    );
+}
+
+#[test]
+fn the_trees_side_is_what_git_tracks_and_the_disk_still_has() {
+    let (repo, _, second) = repo("probe-tree");
+    let root = repo.to_str().expect("text");
+    // A folder whose files the disk lost, their going not staged, and
+    // one whose only file is staged and no commit's yet.
+    fs::remove_dir_all(repo.join("came")).expect("removed");
+    fs::create_dir_all(repo.join("staged")).expect("made");
+    fs::write(repo.join("staged/file"), "").expect("written");
+    git_in(&repo, &["add", "staged/file"]);
+
+    assert_eq!(
+        (
+            tracked(root, "came"),
+            tracked(root, "staged"),
+            tracked(root, "held"),
+            tracked(root, "held/in"),
+            tracked(root, "plain"),
+            tracked(root, ":held"),
+            tracked(root, "hel"),
+        ),
+        (
+            Ok(false),
+            Ok(true),
+            Ok(true),
+            Ok(true),
+            Ok(false),
+            Ok(true),
+            Ok(false)
+        ),
+        "a folder the disk lost, one staged, two kept, a file, one named oddly, half a name"
+    );
+    assert_eq!(
+        (
+            came_or_went(root, &second, None, "came"),
+            came_or_went(root, &second, None, "staged"),
+        ),
+        (true, true),
+        "a folder the disk lost went, and one staged came"
+    );
+}
+
+#[test]
+fn a_git_that_fails_with_no_word_is_said_to_have_said_nothing() {
+    let (repo, first, second) = repo("probe-silent");
+    let root = repo.to_str().expect("text");
+
+    assert_eq!(
+        git(&["-C", root, "diff", "--quiet", &first, &second]),
+        Err("git ended with exit status: 1, saying nothing".to_owned()),
+        "a git that failed and left no line"
+    );
+}
+
+#[test]
+fn a_tree_git_cant_be_asked_of_says_how_git_ended_and_what_it_said() {
+    let nowhere = Scratch::new("probe-no-repo");
+    fs::create_dir_all(&nowhere).expect("made");
+    let root = nowhere.to_str().expect("text");
+
+    let said = tracked(root, "held").expect_err("no repository answered");
+
+    assert!(
+        said.starts_with("git ended with exit status: 128, saying: fatal: not a git repo"),
+        "how git ended, or its reason, is no part of why it couldn't say: {said}"
     );
 }
 
@@ -85,19 +169,25 @@ fn git_is_asked_whether_a_commit_holds_a_folder_and_only_a_folder() {
         ),
         "a folder, one under it, one that came later, and files of those names"
     );
-    assert!(
-        !came_or_went(root, &first, Some(&second), "held")
-            && came_or_went(root, &first, Some(&second), "came")
-            && came_or_went(root, &first, None, "came")
-            && !came_or_went(root, &second, None, "came"),
-        "a folder on both sides came or went, or one on one side didn't"
+    assert_eq!(
+        (
+            came_or_went(root, &first, Some(&second), "held"),
+            came_or_went(root, &first, Some(&second), "came"),
+            came_or_went(root, &first, None, "came"),
+            came_or_went(root, &second, None, "came"),
+        ),
+        (false, true, true, false),
+        "a folder on both sides, one that came by a commit, by the tree, and one the tree kept"
     );
     let unknown = "0123456789abcdef0123456789abcdef01234567";
-    assert!(
-        holds(unknown, "held").is_err_and(|why| why.contains("ls-tree"))
-            && came_or_went(root, unknown, None, "held")
-            && came_or_went(root, &first, Some(unknown), "held"),
-        "a commit git doesn't have read as holding or lacking a folder"
+    assert_eq!(
+        (
+            holds(unknown, "held").map_err(|why| why.contains("saying: fatal: ")),
+            came_or_went(root, unknown, None, "held"),
+            came_or_went(root, &first, Some(unknown), "held"),
+        ),
+        (Err(true), true, true),
+        "a commit git doesn't have read as holding or lacking a folder, or lost git's reason"
     );
 }
 
@@ -168,7 +258,7 @@ fn a_folder_is_asked_of_from_the_commits_root_wherever_git_is_run() {
 #[test]
 fn only_what_git_diff_says_of_a_file_is_read_as_its_change() {
     assert_eq!(
-        touched("A\tnew.nix\nM\tsome/old.nix\nD\tgone.nix\nT\tlink\n"),
+        touched("A\0new.nix\0M\0some/old.nix\0D\0gone.nix\0T\0link\0"),
         Some(vec![
             ("new.nix".to_owned(), Added),
             ("some/old.nix".to_owned(), Changed),
@@ -178,11 +268,21 @@ fn only_what_git_diff_says_of_a_file_is_read_as_its_change() {
         "a change of kind takes away the entry a listing gave"
     );
     assert_eq!(touched(""), Some(Vec::new()), "no change touches nothing");
-    assert_eq!(touched("R100\ta\tb\n"), None, "a rename went unsaid");
+    assert_eq!(touched("R100\0a\0b\0"), None, "a rename went unsaid");
     assert_eq!(
-        touched("U\tboth.nix\n"),
+        touched("U\0both.nix\0"),
         None,
         "an unmerged file went unsaid"
+    );
+    assert_eq!(
+        touched("M\0a\0A\0"),
+        None,
+        "a status with no name went unsaid"
+    );
+    assert_eq!(
+        touched("A\tnew.nix\n"),
+        None,
+        "a list whose names end with no NUL, which git may have quoted, was read"
     );
 }
 
