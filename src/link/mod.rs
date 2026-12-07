@@ -1757,6 +1757,7 @@ async fn run_paced(
 
     let (mut keeping, mut looking) = paces();
     let mut queued = Waiting::default();
+    queued.held.whose = Some(end.other.clone());
     let (store, other_machine) = (end.store.clone(), end.other.clone());
     let carrying = async {
         loop {
@@ -1948,6 +1949,63 @@ struct Waiting {
     /// How many frames were heard ahead of the share or facts waiting
     /// first since one of those was last heard, or none waited.
     ahead: usize,
+    /// What the hold for an ask or an answer in view cost them.
+    held: Held,
+}
+
+/// What became of the shares and facts held past their turn for an
+/// ask or an answer in view ([`pull`]), since the link last said so.
+/// Nothing counted a hold when it was written, so the most it lasts
+/// ([`HELD_AHEAD_MOST`]) was a guess, and a share kept waiting by it
+/// read as a quiet link (round council-20261207T100645905-000075,
+/// F21): a hold that lasts its most is said, with those that ended
+/// sooner, so the number can be sized by what a loaded link says.
+#[derive(Default)]
+struct Held {
+    /// The other end's machine, as the link says it, once it is known.
+    whose: Option<String>,
+    /// How many were heard at the hold's most, one still in view.
+    most: u64,
+    /// How many were heard sooner, as the one they waited for was.
+    sooner: u64,
+    /// How many frames those heard sooner waited past their turns.
+    waited: usize,
+    /// When this was last said.
+    said: Option<tokio::time::Instant>,
+}
+
+impl Held {
+    /// Counts one heard with `ahead` frames heard ahead of it, at the
+    /// hold's `most` or sooner; one heard in its turn was never held
+    /// and isn't counted. One at the most is said, with all counted
+    /// since the last said, a minute apart at the least: on a link
+    /// where asks never leave the view every share ends so.
+    fn ended(&mut self, ahead: usize, most: bool) {
+        let past = ahead.saturating_sub(HEARD_AHEAD_MOST);
+        if past == 0 {
+            return;
+        }
+        if most {
+            self.most += 1;
+        } else {
+            self.sooner += 1;
+            self.waited += past;
+        }
+        if !most || self.said.is_some_and(|at| at.elapsed() < KEEP_EVERY) {
+            return;
+        }
+        said!(
+            "{} was held past its turn for an ask or an answer in view: {} of its shares \
+             and facts waited out all {HELD_AHEAD_MOST} frames the hold lasts, and {} were \
+             heard sooner, {} frames past their turns in all, since this was last said",
+            self.whose.as_deref().unwrap_or("the other end"),
+            self.most,
+            self.sooner,
+            self.waited
+        );
+        (self.most, self.sooner, self.waited) = (0, 0, 0);
+        self.said = Some(tokio::time::Instant::now());
+    }
 }
 
 /// The other end's next frame, from `waiting` and what waits in `frames`,
@@ -1998,8 +2056,10 @@ async fn pull(
     let passed = |frame: &io::Result<Frame>| frame.as_ref().is_ok_and(kind);
     let waits = queued.front().is_some_and(passed);
     let due = waits && waiting.ahead >= HEARD_AHEAD_MOST;
-    let held = due && waiting.ahead < HELD_AHEAD_MOST && awaited_ahead(queued, kind);
+    let in_view = due && awaited_ahead(queued, kind);
+    let held = in_view && waiting.ahead < HELD_AHEAD_MOST;
     if due && !held {
+        waiting.held.ended(waiting.ahead, in_view);
         waiting.ahead = 0;
         return if unheard {
             queued.pop_front()
@@ -2014,6 +2074,11 @@ async fn pull(
     };
     // The first waiting is passed only by what isn't of its kind.
     let ahead = waits && !next.as_ref().is_some_and(passed);
+    if !ahead {
+        // Heard with nothing left to hear ahead of it, so what it was
+        // held for was heard.
+        waiting.held.ended(waiting.ahead, false);
+    }
     waiting.ahead = if ahead { waiting.ahead + 1 } else { 0 };
     next
 }
@@ -2053,8 +2118,9 @@ fn awaited_ahead(queued: &VecDeque<io::Result<Frame>>, passed: fn(&Frame) -> boo
 /// sessions that steer each other do. At this an answer said behind
 /// a thousand frames of presence waits out seven shares, where it
 /// waited out sixty-two before any hold, and a share is heard once
-/// in 128 frames at the least. The number is a guess between those two: nothing has
-/// counted either on a loaded link yet.
+/// in 128 frames at the least. The number is a guess between those
+/// two, to be sized by what a loaded link says of its holds: how many
+/// lasted this long and how many ended sooner ([`Held`]).
 const HELD_AHEAD_MOST: usize = 128;
 
 /// Whether `frame` is an ask, the head or the end of the answer to
@@ -2064,14 +2130,25 @@ const HELD_AHEAD_MOST: usize = 128;
 /// answer's body is none, nor is the word that one more may be sent
 /// (`Taken`): they come as many as a command prints or a model
 /// says, so on a link a lent model call streams over one is in view
-/// nearly always, and nobody gives up on a piece. The rest an end
+/// nearly always, and nobody gives up on a piece. A `Taken` is what
+/// lets the far end send its next piece, the end among them, so a
+/// stream moves no faster than its `Taken`s are heard: unheld, each
+/// still waits out a share for every sixteen heard ahead (round
+/// council-20261207T100645905-000075, F8, F14). The rest an end
 /// says by itself, of its sessions and their words and of what it
-/// holds, as often as those move. Every frame is named, so one added
-/// later is weighed here.
+/// holds, as often as those move. Every frame is named, and each
+/// kind of what a run or a lend brings, so one added later is
+/// weighed here.
 fn awaited(frame: &Frame) -> bool {
     match frame {
-        Frame::Ran { ran, .. } => ran.ends(),
-        Frame::Lent { lent, .. } => !matches!(lent, Lent::Body(_)),
+        Frame::Ran { ran, .. } => match ran {
+            Ran::Exited(_) | Ran::Failed(_) => true,
+            Ran::Out(_) | Ran::Err(_) => false,
+        },
+        Frame::Lent { lent, .. } => match lent {
+            Lent::Head { .. } | Lent::Done | Lent::Refused { .. } => true,
+            Lent::Body(_) => false,
+        },
         Frame::Started { .. }
         | Frame::Steer { .. }
         | Frame::Update { .. }
@@ -13638,6 +13715,78 @@ mod tests {
             turns,
             [128],
             "the share waits for asks in view when its turn came, and no more than that"
+        );
+    }
+
+    // Round council-20261207T100645905-000075 (F21): nothing counted
+    // a hold, so the 128 it lasts stayed a guess, and a share kept
+    // waiting by it read as a quiet link. A hold that lasts its most
+    // is said, with those since the last said that ended sooner, as
+    // the one they waited for was heard; and no oftener than a minute
+    // apart, since where asks never leave the view every share ends so.
+    #[tokio::test(start_paused = true)]
+    async fn a_hold_that_lasts_its_most_is_said_with_those_that_ended_sooner() {
+        let before = crate::lines::said().len();
+        let said_since = || {
+            let said = crate::lines::said().into_iter().skip(before);
+            said.filter(|line| line.contains("waited out all 128 frames the hold lasts"))
+                .collect::<Vec<_>>()
+        };
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let mut queued = Waiting::default();
+        let mut hears = async |said: Vec<Frame>| {
+            let count = said.len();
+            for frame in said {
+                sender.send(Ok(frame)).expect("sent");
+            }
+            for _ in 0..count {
+                let next = pull(&mut queued, &mut frames, false).await;
+                next.expect("a frame").expect("read");
+            }
+        };
+        // Two shares, each held for an answer twenty-one frames on:
+        // five past its turn.
+        for file in ["one", "two"] {
+            let ends = [wanting(file)].into_iter().chain((0..20).map(ended_at));
+            hears(ends.chain([Frame::Stood { ask: 7 }]).collect()).await;
+        }
+        assert_eq!(
+            said_since(),
+            [""; 0],
+            "a hold that ends sooner says nothing"
+        );
+        // And three with more asks behind them than a hold lasts,
+        // so one is still in view as each is heard.
+        let behind_asks = |file: &str| -> Vec<Frame> {
+            let asks = (0_u64..).map(|ask| Frame::Stood { ask });
+            [wanting(file)].into_iter().chain(asks.take(130)).collect()
+        };
+        hears(behind_asks("three")).await;
+        let said = said_since();
+        assert_eq!(
+            said.len(),
+            1,
+            "the first that lasts its most is said: {said:?}"
+        );
+        assert!(
+            said[0].contains(": 1 of its shares and facts waited out all 128 frames")
+                && said[0].contains(", and 2 were heard sooner, 10 frames past their turns in all"),
+            "it counts those held since it was last said, and how long: {said:?}"
+        );
+        hears(behind_asks("four")).await;
+        assert_eq!(
+            said_since().len(),
+            1,
+            "none is said again within the minute"
+        );
+        tokio::time::advance(KEEP_EVERY).await;
+        hears(behind_asks("five")).await;
+        let said = said_since();
+        assert_eq!(said.len(), 2, "a minute on it is said again: {said:?}");
+        assert!(
+            said[1].contains(": 2 of its shares and facts waited out all 128 frames")
+                && said[1].contains(", and 0 were heard sooner, 0 frames past their turns in all"),
+            "with what was held since: {said:?}"
         );
     }
 

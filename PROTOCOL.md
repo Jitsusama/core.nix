@@ -1644,7 +1644,8 @@ The lines are:
    goes ahead of them where it reads nothing a share brings. That is a
    `Message`, `Presence`, `Patch`, `Ended`, `Replies`, `Ran`, `Taken`,
    `Lent` or `Started`, which are what the sending end says of its
-   sessions and its answers; a `Follow` or a `Carries`; and what it
+   sessions and its answers; a `Follow`, a `Carries` or a `Ways`; and
+   what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
    `Update`, a `Stood`, a `Take`, an `End`, a `Hands`, a `Lend`, a
    `Hypha`, a `Senses`, and
@@ -1664,10 +1665,15 @@ The lines are:
    run. It is heard as soon as that one was, or once 128 frames
    were heard ahead of it in all, since asks come as often as
    sessions steer each other. A piece a `Ran` or a `Lent` brings and
-   a `Taken` hold it back for nothing: they come as many as a
-   command prints or a model says, and nobody gives up on a piece.
+   a `Taken` don't hold it back: they come as many as a command
+   prints or a model says, and nobody gives up on a piece, though a
+   `Taken` is what lets the far end send its next, so a stream moves
+   no faster than its `Taken`s are heard. A link says in its log
+   when one waited out all 128, with how many did since it last said
+   so and how many were heard sooner and how far past their turns, a
+   minute apart at the least.
    Until 7 December 2026
-   nothing bounded it, so
+   nothing bounded how long a `Share` or `Machine` waited so, and
    an end that said of its sessions as fast as a busy node got round
    to its link was never heard to ask for a file, nor to say what it
    holds, while its presence stayed fresh. What keeps its place
