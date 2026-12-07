@@ -51,7 +51,12 @@ const SETTLING: i64 = HOUR;
 /// Over it, those whose holds were started or named longest ago go,
 /// down to an eighth under it, so the sorting is paid for only now
 /// and then.
-pub(super) const PAST_MOST: usize = 8 * KEPT_MOST;
+pub(in crate::node) const PAST_MOST: usize = 20 * KEPT_MOST;
+
+const _: () = assert!(
+    PAST_MOST == 40_960,
+    "PROTOCOL.md tells clients this number and what it thins to, so change them with it"
+);
 
 // A day of the most starts agents may make lands under it, so no
 // agent's starts alone bring the thinning on, which lets go the

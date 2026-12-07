@@ -30,6 +30,9 @@ use crate::wire::By;
 
 mod lives;
 
+#[cfg(test)]
+pub(super) use lives::PAST_MOST;
+
 /// The program whose sessions a start may bring back.
 const PI: &str = "pi";
 
@@ -44,15 +47,19 @@ const PIS_FOLDERS: [&str; 2] = ["/run/current-system/sw/bin/", "/etc/profiles/pe
 /// look like a session brought back.
 const RESUMING: [&str; 1] = ["--session"];
 
-/// The most sessions one cell may start in an hour: room for a hub
-/// starting its lanes in an hour, since a cell that sends each piece to a
-/// cloud room outgrew eight.
-pub const CELL_AN_HOUR: usize = 32;
+/// The most sessions one cell may start in an hour: room for a cell
+/// that seats a queue of work in cloud rooms to start a hundred and
+/// fifty in an hour, since one held to thirty-two had a hundred and
+/// thirty-five asks standing on 7 December 2026, four hours of seating
+/// by one hand. A cell gone wrong starts as many before it is held.
+pub const CELL_AN_HOUR: usize = 160;
 
 /// The most sessions agents together may start through one node in an
-/// hour: room for sixteen cells' whole hours at once, since a realm
-/// whose cells start their work in cloud rooms outgrew eight.
-pub const NODE_AN_HOUR: usize = 128;
+/// hour: room for four cells' whole hours at once, four such queues
+/// seated in the one hour. A claim of a cell proves nothing, so this,
+/// with [`RESUMED_AN_HOUR`], is what agents gone wrong may start in an
+/// hour before the person's stop: 1,408, where it was 384.
+pub const NODE_AN_HOUR: usize = 640;
 
 /// What a refusal of an agent's start, while the person's stop stands,
 /// ends by telling it to do: only the person lifts it, and an agent is
@@ -81,11 +88,13 @@ pub const UNTOLD_FOR_AN_AGENT: &str =
 /// agent that ends the sessions it starts to bring them back free gains
 /// at most this many an hour beside the [`NODE_AN_HOUR`]. It is set on
 /// its own, past the node's number, so a wave past that still comes
-/// back whole, and raising the node's pace widens it only by a choice.
-pub const RESUMED_AN_HOUR: usize = 256;
+/// back whole, and raising the node's pace widens it only by a choice:
+/// it stands as far past the node's number as it stood before that
+/// rose.
+pub const RESUMED_AN_HOUR: usize = 768;
 
 const _: () = assert!(
-    NODE_AN_HOUR == 128 && RESUMED_AN_HOUR == 256 && CELL_AN_HOUR == 32,
+    NODE_AN_HOUR == 640 && RESUMED_AN_HOUR == 768 && CELL_AN_HOUR == 160,
     "PROTOCOL.md tells clients these numbers, so change it with them"
 );
 
@@ -105,7 +114,11 @@ const HOUR: i64 = 3_600_000;
 /// of them out. The newest start of a hold that lives is held beside
 /// these once it is let go ([`lives`]), since it alone says who asked
 /// for that hold's cell.
-const KEPT_MOST: usize = 2048;
+pub(super) const KEPT_MOST: usize = 2048;
+
+// An hour of the most agents may start, none of which is let go for
+// room, fits within it: a pace raised past this grows the bound too.
+const _: () = assert!(KEPT_MOST >= NODE_AN_HOUR + RESUMED_AN_HOUR);
 
 /// How many bytes the book's file grows by, at least, before it is
 /// written again from what memory holds, so asks refused without end fill
@@ -2281,8 +2294,10 @@ mod tests {
     #[test]
     fn a_start_past_the_limits_says_when_there_is_room_and_not_to_ask_the_person() {
         let (_dir, starts) = book();
+        // Ten seconds apart, so a cell's hour of them is started
+        // within the half hour before the late one asks.
         for one in 0..CELL_AN_HOUR {
-            let at = NOW + 60_000 * i64::try_from(one).expect("few");
+            let at = NOW + 10_000 * i64::try_from(one).expect("few");
             started(&starts, agent("OSPREY", at), "h");
         }
         let late = agent("OSPREY", NOW + 30 * 60_000);
@@ -2467,6 +2482,39 @@ mod tests {
             .expect_err("past the node's");
         assert!(refused.contains("through this node"), "{refused}");
         started(&starts, asked(By::Person, None, NOW), "h");
+    }
+
+    // The rooms' finding, 7 December 2026: home's node refused the
+    // starts of the cell seating its queue of work at a cell's
+    // thirty-two an hour, a hundred and thirty-five asks standing,
+    // four hours of seating by one hand. A cell that seats a queue
+    // starts a hundred and fifty in an hour, and the node four such
+    // waves, each still held to a number.
+    #[test]
+    fn a_cell_seating_a_queue_starts_a_hundred_and_fifty_an_hour_and_the_node_four_such() {
+        let (_dir, starts) = book();
+        for cell in ["OSPREY", "SKIFFS", "TERNSS", "HERONS"] {
+            for one in 0..150 {
+                started(&starts, agent(cell, NOW + one), "h");
+            }
+        }
+        for _ in 150..CELL_AN_HOUR {
+            started(&starts, agent("OSPREY", NOW + 150), "h");
+        }
+        let refused = starts
+            .admit(agent("OSPREY", NOW + 200))
+            .expect_err("past its number");
+        assert!(refused.contains(&osprey_full()), "{refused}");
+        // The four waves and the first cell's rest are started; what
+        // the node has left goes to a fifth cell, and a sixth is
+        // refused for the node's number.
+        for _ in 450 + CELL_AN_HOUR..NODE_AN_HOUR {
+            started(&starts, agent("WRENSS", NOW + 150), "h");
+        }
+        let refused = starts
+            .admit(agent("GULLSS", NOW + 200))
+            .expect_err("past the node's");
+        assert!(refused.contains("through this node"), "{refused}");
     }
 
     #[test]

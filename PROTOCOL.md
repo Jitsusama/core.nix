@@ -5871,7 +5871,7 @@ in order and says each step:
    cell standing, naming the folder it read. On a
    machine nobody works at, every link's end is judged an agent's, so a
    person's carry there is started as an agent's start: counted among
-   the 32 an hour and 128 its asker and the node may start, arriving as
+   the 160 an hour and 640 its asker and the node may start, arriving as
    a new cell, and refused, where the limits or the person's stop
    refuse it, with no word of an orchestrator: it tells the person to
    carry to a machine a person works at, or, stopped, to resume starts
@@ -5882,7 +5882,7 @@ in order and says each step:
    only on a room's conditions (the link's key proved, the asker a
    link's end, the session told, an agent fence that opens no forge
    and no secret), booked as relayed from that room, and counted
-   toward the agents of no known cell, 32 an hour on the arriving
+   toward the agents of no known cell, 160 an hour on the arriving
    machine, which a packer emptying a room meets. So a seat that ran
    with a forge or a secret on the first room lands without it, and
    one held strict isn't begun, as an arrival begins at home, where
@@ -9401,10 +9401,10 @@ instead. A claim on the node's own process counts for none of this,
 and marks no asker as running below a session: a room's node writes
 each seat's presence and names itself its owner, though no seat
 started what the node starts, a link it dials among them.
-In any hour a cell starts at most 32
-and every agent together at most 128, and one past either is refused,
-saying which. A claim proves nothing, so the 32 are a cell's fair
-share, and the 128, with the ended sessions below, the bound no agent
+In any hour a cell starts at most 160
+and every agent together at most 640, and one past either is refused,
+saying which. A claim proves nothing, so the 160 are a cell's fair
+share, and the 640, with the ended sessions below, the bound no agent
 gets round. A start counts whether it started or failed, since a failed one may
 still have spent, and so does one still starting, so starts asked at
 once can't pass the limit; a refused one doesn't, nor one relayed to
@@ -9413,7 +9413,7 @@ not taken now, or not to be begun for want of a launcher, a starter,
 a home, its folder or leave to begin at home. The person's own
 starts are never counted or refused. An agent's first start in the
 hour that brings back a session the node knows has ended, on the
-machine it ran on, counts toward neither, up to 256 through the node
+machine it ran on, counts toward neither, up to 768 through the node
 in the hour, so every session a restarted machine held comes back at
 once; past that, each counts as new work. A node knows only its own
 machine's sessions as ended, since another's presence goes when it
@@ -9430,7 +9430,7 @@ word but `--session` and the session's id, so no prompt or flag gives
 it new work, nor a file an agent wrote; never `--session-id`, with
 which pi begins a new session under an id it finds none of. A bare
 `pi` is the one the login finds, so it fences habit alone, and each
-ended session once an hour through each node, and the 256, bound what
+ended session once an hour through each node, and the 768, bound what
 it hides. A second bringing back the same one within the hour counts
 as new work, unless the first failed, which brought nothing back. An
 agent's start bringing back a session on its own machine while
@@ -9515,10 +9515,10 @@ through is spent: the first judgement after it lets go a start over a
 day old whose hold no session has named to this node yet. Within such an
 hour the book holds so what its
 file held and what was started since, however many, so a node that is
-never up an hour lets none go; past it at most 16,384, far past any
+never up an hour lets none go; past it at most 40,960, far past any
 count of living holds a node has had: over that, those whose holds were
 started or named longest ago go at the next judgement, a start dated
-over an hour ahead taken as long ago here too, down to 14,336, and the
+over an hour ahead taken as long ago here too, down to 35,840, and the
 log says how many, opening `the book of starts held more starts past its
 bound than it may`; the file is then written again at the next start
 kept, whatever its size, so a node started again reads none of them back
@@ -9565,7 +9565,7 @@ there as that agent's own start.
 A session an orchestrator's carry takes to another machine begins no
 new work there, so on the node that ordered the carry its start counts
 toward neither limit, once an hour
-for each session, sharing the 256 with the sessions brought back. The
+for each session, sharing the 768 with the sessions brought back. The
 node asked judges it so only for a start counted toward the very cell
 that ordered the carry, word for word the start the carry gives its
 session, and matching the newest carry of that session this node kept
