@@ -368,14 +368,21 @@ impl Dial for Program {
         // it ends when it can't. A machine named is bounded all the same.
         let from = format!("link to {}", self.place);
         let hello_within = program_hello_within(&self.named);
-        std::future::ready(carried(program, from).map(|connection| Connection {
-            releases: true,
-            worker: self.worker,
-            named: Some(self.named.clone()),
-            booked: self.booked.clone(),
-            way: self.lasting(),
-            hello_within,
-            ..connection
+        std::future::ready(carried(program, from).map(|connection| {
+            Connection {
+                releases: true,
+                worker: self.worker,
+                named: Some(self.named.clone()),
+                // A way said to book a name its pin doesn't hold books
+                // nothing: the pin is what holds the far end to the name.
+                booked: self
+                    .booked
+                    .clone()
+                    .filter(|booked| self.named.get() == Some(booked)),
+                way: self.lasting(),
+                hello_within,
+                ..connection
+            }
         }))
     }
 
@@ -1005,6 +1012,15 @@ mod tests {
             dialled.booked.as_deref(),
             Some("skiff"),
             "a name a make booked"
+        );
+        let unpinned = Program {
+            named: Arc::default(),
+            ..way(Some("skiff"))
+        };
+        let dialled = unpinned.dial("work").await.expect("the program starts");
+        assert_eq!(
+            dialled.booked, None,
+            "a way said to book a name its pin doesn't hold books nothing"
         );
         let heard = way(None);
         let first = heard.dial("work").await.expect("the program starts");

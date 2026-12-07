@@ -12809,17 +12809,24 @@ An entry that says a `name` is the lend of no machine whose link
 only said that name: where no make of the lender's booked it, a lend
 is refused 403, as `this machine lends nothing to NAME by the lend
 that names it whole, as its link only said that name: no make of
-this machine's booked it`, and nothing is handed or fed, so a hand
-an older link gave is taken back at the next look. A key a link
-came in by proves no name for a lend, since no link that lends is
-keyed. The first name said over a way in is held to that way after
+this machine's booked it for the way its link came by`, and nothing
+is handed or fed, so a hand an older link gave is taken back at the
+next look. A key a link came in by proves no name for such a lend,
+since no link a lend file lends over is keyed; a room lending the
+rooms beside it goes by a key still. A name booked for a way that
+pins none is only said too. The first name said over a way in is
+held to that way after
 and is only said all the same, as any machine the way let in first
 could have said it. No `prefix` that starts the name stands in for
 that entry, which may hold less than the prefix's does; the machine
 is lent again once a make books its name, or the entry is written
-as a `prefix`, which then lends to every name it starts. The
-take-back only asks a machine to drop a key, and one that kept it
-holds it until the key itself is changed. And a `name` caps only
+as a `prefix`, which then lends to every name it starts. A room a
+make booked that a line of the links file names too is refused
+while that line's way carries it, as that way booked nothing: the
+line is taken out of the file, or the entry written as a `prefix`.
+The take-back only asks a machine to drop a key and each token it
+was fed, and one that kept either holds it until the key itself is
+changed or the token runs out. And a `name` caps only
 the machine a make booked: a `prefix` beside it still lends to any
 other name the far end of a way in chooses to say. A
 file whose entries overlap, or that says a `name`, is written only

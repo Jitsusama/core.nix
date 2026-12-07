@@ -1565,9 +1565,11 @@ async fn run_paced(
     // a make of this node's booked that very name, so the dial knew
     // it before the machine linked. The first name said over a way
     // is held to that way after, and was only said all the same; and
-    // no link that comes in by a key is one this machine lends over,
-    // so a key proves no name here.
-    let name_booked = booked.as_deref() == Some(other.machine.as_str());
+    // no link that comes in by a key is one a lend file lends over,
+    // so a key proves no name here. A name booked for a way that
+    // pins none is no more than said either: the pin is what holds
+    // the far end to it.
+    let name_booked = named.is_some() && booked.as_deref() == Some(other.machine.as_str());
     let mut dialled = dialled_over(named.as_deref(), way.as_deref(), releases, &other.machine);
     // Whether the ways kept leave the far end the machine it said: one
     // they speak against is no sibling proven, and no way it says is
@@ -35332,7 +35334,7 @@ mod tests {
     /// lend names whole.
     const ONLY_SAID: &str = "this machine lends nothing to tern by the lend that names it \
                              whole, as its link only said that name: no make of this \
-                             machine's booked it";
+                             machine's booked it for the way its link came by";
 
     /// How the first lend among `said` was answered.
     fn lent_among(said: &[Frame]) -> Option<Lent> {
@@ -35361,7 +35363,8 @@ mod tests {
         // A name no way pins, the first said over a way that pins it
         // from then, one a way held before that no make booked, and
         // one said over a way a make booked another name for, its
-        // pin left for the hello to fill.
+        // pin left for the hello to fill, and one said to be booked
+        // over a way that pins none.
         for (named, booked, how) in [
             (None, None, "a name only said"),
             (
@@ -35375,6 +35378,11 @@ mod tests {
                 Some("osprey"),
                 "a name said where a make booked another",
             ),
+            (
+                None,
+                Some("tern"),
+                "a name said to be booked over a way that pins none",
+            ),
         ] {
             let said = said_to_tern_alone(named, booked).await;
             assert_eq!(
@@ -35385,14 +35393,15 @@ mod tests {
                 }),
                 "{how} is lent nothing by the lend that names it whole"
             );
-            assert!(
-                handed_among(&said).is_some_and(|hands| hands.is_taken_back()),
-                "{how} is handed no key, what an older link handed taken back: {said:?}"
+            assert_eq!(
+                handed_among(&said),
+                Some(Hands::taken_back()),
+                "{how} is handed no key and fed nothing, what an older link handed taken back"
             );
         }
     }
 
-    // No link that comes in by a key is one this machine lends over
+    // No link that comes in by a key is one a lend file lends over
     // today, so a key proves no name to a lend: were such a link ever
     // a worker's, the lend that names it whole would wait for a make
     // all the same.
@@ -35415,9 +35424,10 @@ mod tests {
             }),
             "a name a key alone proved is lent nothing by the lend that names it whole"
         );
-        assert!(
-            handed_among(&said).is_some_and(|hands| hands.is_taken_back()),
-            "and is handed none of it, the key the entry guards least of all: {said:?}"
+        assert_eq!(
+            handed_among(&said),
+            Some(Hands::taken_back()),
+            "and is handed none of it, the key the entry guards least of all"
         );
     }
 

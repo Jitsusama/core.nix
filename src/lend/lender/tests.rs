@@ -631,7 +631,8 @@ async fn a_name_only_said_is_lent_and_handed_nothing_by_the_lend_that_names_it_w
         {"prefix": "agents-", "budget": "models", "requests_a_day": 3, "hands": "models"},
     ]));
     let why = "this machine lends nothing to agents-b1 by the lend that names it whole, as its \
-               link only said that name: no make of this machine's booked it";
+               link only said that name: no make of this machine's booked it for the way its \
+               link came by";
     let mut answers = answer_named(&lending.lender, ("agents-b1", false), lend("/v1/messages"));
     assert_eq!(
         refusal_and_why(&mut answers).await,

@@ -1657,7 +1657,7 @@ const LENDS_NOTHING_TO: &str = "this machine lends nothing to ";
 fn name_only_said(machine: &str) -> String {
     format!(
         "{LENDS_NOTHING_TO}{machine} by the lend that names it whole, as its link only said \
-         that name: no make of this machine's booked it"
+         that name: no make of this machine's booked it for the way its link came by"
     )
 }
 
