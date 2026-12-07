@@ -13427,6 +13427,72 @@ mod tests {
         );
     }
 
+    // The sixteen are counted in a row: a share heard in its own
+    // turn, nothing heard ahead of it waiting, begins the count again
+    // for the share after it.
+    #[tokio::test]
+    async fn the_count_begins_again_once_a_share_is_heard_in_its_own_turn() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let mut queued = Waiting::default();
+        let mut heard = Vec::new();
+        let first = [wanting("one")].into_iter().chain((0..10).map(ended_at));
+        let second = [wanting("two")].into_iter().chain((10..30).map(ended_at));
+        for (said, count) in [(first.collect::<Vec<_>>(), 11), (second.collect(), 21)] {
+            for frame in said {
+                sender.send(Ok(frame)).expect("sent");
+            }
+            for _ in 0..count {
+                let next = pull(&mut queued, &mut frames, false).await;
+                heard.push(next.expect("a frame").expect("read"));
+            }
+        }
+        assert_eq!(
+            heard[10],
+            wanting("one"),
+            "the first share is heard in its turn"
+        );
+        assert_eq!(
+            heard[11 + 16],
+            wanting("two"),
+            "the second waits out its own sixteen, not what was left of the first's: {heard:?}"
+        );
+    }
+
+    // What keeps its place is passed by nothing, so an answer said
+    // after it is reached only once the shares before it are heard,
+    // and holds none of them back.
+    #[tokio::test]
+    async fn an_answer_behind_what_keeps_its_place_holds_no_share_back() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let said = [wanting("one")].into_iter().chain((0..20).map(ended_at));
+        for frame in said.chain([Frame::HandedOver, Frame::Taken { ask: 7 }]) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 21, false).await;
+        assert_eq!(
+            turns,
+            [16],
+            "the share is heard once sixteen frames were heard ahead of it: {heard:?}"
+        );
+    }
+
+    // A look's time is set as the loop asks for it and not as its wait
+    // is first polled: a wait the loop got to late is due when it was.
+    #[tokio::test(start_paused = true)]
+    async fn a_look_is_due_from_when_it_was_asked_for_and_not_from_its_first_poll() {
+        let (_keeping, mut looking) = paces();
+        looking.tick().await;
+        let asked = tokio::time::Instant::now();
+        let wait = looking.tick();
+        tokio::time::advance(LOOK_EVERY * 3 / 2).await;
+        wait.await;
+        assert!(
+            asked.elapsed() < LOOK_EVERY * 2,
+            "a look asked for and first polled late came {:?} after it was asked for",
+            asked.elapsed()
+        );
+    }
+
     /// A run for `quest`, as a node says an agent's across a link.
     fn run_for(ask: u64, quest: Option<&str>) -> Frame {
         let mut run: Run = serde_json::from_value(json!({
