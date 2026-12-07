@@ -457,16 +457,22 @@ PanelWindow {
             // (heldShortOn), rides with its window from where it's drawn,
             // sits there at once, or lets a ride under way run on
             // (Carried.backOn). The screen is read through `present`, as
-            // the cut visit's is, since an event woke this.
+            // the cut visit's is, since an event woke this. Where niri's
+            // scroll carried it with this window, the window not moved
+            // since, it waits for niri's word of the scroll back
+            // (seatsSoon).
             const back = Carried.backOn(place, there, {
                 wide: size,
                 across: present.width,
                 riding: carry !== null,
                 scrolling: slides(wanted),
                 reshaped,
-                held: heldShortOn !== null && heldShortOn === wanted
+                held: heldShortOn !== null && heldShortOn === wanted,
+                carried: Carried.carriedHere(carriedTo, wanted, column, place)
             });
-            if (back === "walks")
+            if (back === "waits")
+                seatsSoon.restart();
+            else if (back === "walks")
                 walkFrom(true, saw);
             else if (back === "rides")
                 rideTo(there);
@@ -592,7 +598,12 @@ PanelWindow {
         if (moved?.how !== "carries" || place === null)
             return;
         rideTo({ x: place.x + moved.by.x, y: place.y + moved.by.y });
+        carriedTo = Carried.carriedTo(moved.on, tiles.find(one => one.id === moved.on), place);
     }
+    // Where niri's move last carried it, and with which window
+    // (Carried.carriedTo), so the keys back on that window before niri
+    // says its scroll back leave it there (follow).
+    property var carriedTo: null
     // Whether its place is `to` already, within half a pixel, as a cut
     // puppy visit asks of its seat.
     function placedAt(to: var): bool {
@@ -1545,6 +1556,24 @@ PanelWindow {
     }
 
     onThereChanged: follow()
+
+    // Its seat taken, as the keys have rested on its own column with niri
+    // moving nothing: a cat waiting where niri's scroll carried it
+    // (Carried.backOn's "waits") is sent on as it would have gone at once,
+    // so one whose window niri never scrolls back isn't left off its seat.
+    // niri's word of the scroll back, come first, has moved it already,
+    // and this finds it placed. The keys gone again, the carry is kept
+    // for when they come back.
+    Timer {
+        id: seatsSoon
+        interval: MarginCat.RESTS
+        onTriggered: {
+            if (window.wanted !== window.sat || window.carriedTo === null)
+                return;
+            window.carriedTo = null;
+            window.follow();
+        }
+    }
 
     // Nowhere, once it's held a moment: niri can say a column moving
     // to the keys' as nowhere between two of its events, which gone at
