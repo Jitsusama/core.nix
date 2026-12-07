@@ -682,27 +682,7 @@ impl Guard {
                 .filter(|tree| tree.exists())
                 .collect(),
         };
-        self.produced = self
-            .config
-            .sources
-            .iter()
-            .filter(|(name, source)| match source {
-                // One its news didn't run within the hour keeps what it
-                // heard, and is not walked for it again until the hour is up.
-                Source::Producer { watch, .. } => {
-                    let unrun = self.memory.unrun.get(*name).copied();
-                    crate::survey::rested(unrun, tick.wall)
-                        && crate::survey::news(
-                            watch,
-                            self.memory.ran.get(*name).copied(),
-                            self.memory.said.get(*name).copied(),
-                            tick.wall,
-                        )
-                }
-                _ => false,
-            })
-            .map(|(name, _)| name.clone())
-            .collect();
+        self.hear_producers(tick);
         // A snapshot cut since the last look, or every one at the guard's
         // start, may hold a build no survey has timed yet, so it's looked
         // at again an hour on.
@@ -768,5 +748,45 @@ impl Guard {
             }
         }
         self.memory.owners = Some(seen);
+    }
+
+    /// Notes the producers whose watched files said something new, for
+    /// `produce` to survey and run, and forgets the rest of any the
+    /// configuration names no longer: only a run ended one, so it stayed
+    /// for good.
+    fn hear_producers(&mut self, tick: &Tick) {
+        let sources = &self.config.sources;
+        let named = |name: &String| matches!(sources.get(name), Some(Source::Producer { .. }));
+        self.memory.unrun.retain(|name, _| named(name));
+        self.memory.unrun_why.retain(|name, _| named(name));
+        self.produced = self
+            .config
+            .sources
+            .iter()
+            .filter(|(name, source)| match source {
+                // One its survey offered nothing within the hour keeps what
+                // it heard, and is not walked for it again until the hour
+                // is up. One with no window on a healthy disk is never
+                // heard, since a producers' pass plans as healthy upkeep
+                // and could not take it: the whole survey of the band it
+                // runs from reads its news for itself.
+                Source::Producer {
+                    watch, every, from, ..
+                } => {
+                    let every = every.map(|span| span.0.as_secs_f64());
+                    let unrun = self.memory.unrun.get(*name).copied();
+                    crate::plan::producer_window(every, *from, Band::Healthy).is_some()
+                        && crate::survey::rested(unrun, tick.wall)
+                        && crate::survey::news(
+                            watch,
+                            self.memory.ran.get(*name).copied(),
+                            self.memory.said.get(*name).copied(),
+                            tick.wall,
+                        )
+                }
+                _ => false,
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
     }
 }

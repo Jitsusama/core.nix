@@ -14,7 +14,8 @@ or hold what the others share (`sandbox.rs`). A module's file that would pass 80
 splits off a part named for what it holds, as `freezer_thaw.rs` holds
 what `freezer`'s `disk-guard thaw` runs, `garbage_delete.rs`
 `garbage`'s deletes, `host_deletes.rs` how `host`'s reclaimer spaces
-them, `pass_lines.rs` what a pass says and `pass_skips.rs`
-what a cut reach skips.
+them, `pass_lines.rs` what a pass says, `pass_skips.rs`
+what a cut reach skips and `producers.rs` what `daemon`'s producers
+are heard and rested for.
 
 [1]: main.rs

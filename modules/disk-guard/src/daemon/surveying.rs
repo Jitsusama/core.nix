@@ -391,9 +391,16 @@ impl Guard {
         let keeps =
             crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
         // A keep names its folder with every link resolved, and a source's
-        // root may be named through one, so each offer is resolved too.
+        // root may be named through one, so each offer is resolved too. A
+        // command takes what it likes of its folder, and its offer goes
+        // by the folder and its source's name after it, which lies in no
+        // folder, so it's held against the folder: a producer ran over a
+        // keep on its folder, and over one inside it.
         offers.retain(|offer| {
-            let path = &offer.candidate.path;
+            let path = match &offer.action {
+                Action::Run { root, .. } => root,
+                _ => &offer.candidate.path,
+            };
             let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
             !crate::keeps::touches(&keeps, &resolved)
         });
@@ -567,7 +574,10 @@ impl Guard {
     }
 
     /// Notes what came of each action a pass took, whatever it was, so a
-    /// failing command waits its window too.
+    /// failing command waits its window too. A command its pass came to
+    /// counts as run though it never started, its folder gone since the
+    /// survey or the guard stopped as it began: its news is spent, and it
+    /// runs next on its schedule or from its band.
     pub(super) fn note_actions(
         &mut self,
         here: &[Offer],
@@ -585,8 +595,9 @@ impl Guard {
             match offered.map(|offer| &offer.action) {
                 Some(Action::Run { source, .. }) => {
                     self.memory.ran.insert(source.clone(), wall);
-                    // A run by any pass ends a rest its news not running set.
+                    // A run by any pass ends the rest of one offered nothing.
                     self.memory.unrun.remove(source);
+                    self.memory.unrun_why.remove(source);
                     if let Some(Source::Producer { watch, .. }) = self.config.sources.get(source)
                         && !watch.is_empty()
                     {
