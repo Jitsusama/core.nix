@@ -595,6 +595,25 @@ west=$(moves "${west}")
 rode refuses "not each of its heads rides on main now" \
   "a train one of whose heads clashes with the main that moved doesn't land" land "${mixed}"
 points refs/heads/main "${west}" "main stays where it was again"
+# Main holding one of a tip's two heads holds not each: the tip isn't
+# said to be landed, and the head main lacks is another train's.
+south_east=$(adds "${west}" south-east)
+lone_east=$(adds "${west}" lone-east)
+rode goes "riding ${south_east:0:12} ${lone_east:0:12}" "a train of two heads" \
+  make "${south_east}" "${lone_east}"
+pair=$(made)
+pass "${pair}"
+west=$(moves "${west}")
+rode goes "riding ${south_east:0:12};" "a train of the first of them alone" make "${south_east}"
+west=$(made)
+pass "${west}"
+rode goes "main is now ${west:0:12}" "which lands first" land "${west}"
+rode refuses "not each of its heads rides on main now" \
+  "a train one of whose heads main took another way isn't said to be landed" land "${pair}"
+if [[ ${said} == *"main already holds each head"* ]]; then
+  echo "FAIL main holding one head of two isn't said to hold each: ${said}" >&2
+  failed=1
+fi
 # A tip that is no train on main's line, as a writer's own head is, has
 # no heads to lay again.
 pass "${teller}"
@@ -665,6 +684,27 @@ if [[ $(git rev-parse -q --verify "${landed}^2" || true) != "${once}" ]]; then
   echo "FAIL and lays the same head there: ${said}" >&2
   failed=1
 fi
+if [[ ${said} != *"merge-gate: ${landed:0:12} holds main and is ${twice:0:12} made again there"* ]]; then
+  echo "FAIL and what lands is the tip the gate said yes of: ${said}" >&2
+  failed=1
+fi
+# Laid once more, the tip is judged as the first was: a pass grown old
+# meanwhile still doesn't carry, and the writer is told to build.
+rm "${MOVES_ONCE}"
+aging=$(adds "${landed}" aging)
+rode goes "riding ${aging:0:12}" "a train whose pass will be old" make "${aging}"
+aged=$(made)
+pass "${aged}"
+touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${aged}"
+moves "${landed}" > /dev/null
+rode refuses "more than the fifteen minutes a pass carries for" \
+  "a tip laid once more is refused as the gate refuses it" land "${aged}"
+if [[ ${said} != *"main moved again under"*"build the checks there, then land that"* ]]; then
+  echo "FAIL laid once more and refused for its pass, it is told to build: ${said}" >&2
+  failed=1
+fi
+git fetch -q origin main
+landed=$(git rev-parse refs/remotes/origin/main)
 # Main moving between the gate's yes and the push is met the same way:
 # the push refuses rather than force, and the heads are laid once more.
 after=$(adds "${landed}" after)
@@ -684,6 +724,38 @@ if [[ ${under} != "${west} main moves on" || ${said} != *"main is now ${landed:0
     "${west:0:12}: ${under}: ${said}" >&2
   failed=1
 fi
+if [[ ${said} != *"merge-gate: ${landed:0:12} holds main and is ${judged:0:12} made again there"* ]]; then
+  echo "FAIL and what lands is the tip the gate said yes of: ${said}" >&2
+  failed=1
+fi
+# A push refused while main stood still is no moved main: nothing is
+# laid again, and the landing fails saying so. Origin refuses any push
+# to main while REFUSES names a file that is there.
+printf '#!%s\n' "${BASH}" > "${work}/origin.git/hooks/pre-receive"
+cat >> "${work}/origin.git/hooks/pre-receive" << HOOK
+while read -r _ _ ref; do
+  if [[ \${ref} == refs/heads/main && -e ${work}/refuses ]]; then
+    echo "origin refuses main" >&2
+    exit 1
+  fi
+done
+HOOK
+chmod +x "${work}/origin.git/hooks/pre-receive"
+stood=$(adds "${landed}" stood)
+rode goes "riding ${stood:0:12}" "a train is made on a main about to refuse" make "${stood}"
+still=$(made)
+pass "${still}"
+west=$(moves "${landed}")
+: > "${work}/refuses"
+rode refuses "couldn't be pushed as main, though main didn't move" \
+  "a tip made again whose push is refused while main stands still doesn't land" land "${still}"
+if [[ ${said} == *"main moved again under"* ]]; then
+  echo "FAIL and isn't laid again, as no main moved: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and main stays where it was"
+rm "${work}/refuses"
+landed=${west}
 # A main that moves every time ends the laying after three more, told
 # to land the passed tip again, never to build what already passed.
 ever=$(adds "${landed}" ever)
