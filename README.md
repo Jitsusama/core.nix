@@ -77,3 +77,12 @@ request 8659): a search typed in Normal while a working cell adds
 twelve lines and then eight begins on the line he was on, shows its
 match on the rows he was reading, and gives him back that line at
 Escape. Five screens; its own README has the key-by-key table.
+
+## long-held-1
+
+Core's branch `jitsusama/portal-long-holds` at 4a39338aaebf (pull
+request 8677): the keys of `holds-1` on a cell whose talk is 10,200
+lines, more than the screen keeps once scrolled off. Normal holds the
+rows he reads while the cell adds twelve lines and then eight, and
+`G` follows again. Five screens; its own README has the key-by-key
+table.
