@@ -71,8 +71,8 @@ let
           exit 1
         fi
         left=$(printf '%s\n' "$leaves" | sed 's/^checks\.x86_64-linux\.//' | tr '\n' ' ')
-        if [[ "$left" != "mycelium mycelium-as-shipped mycelium-needs-no-libraries " ]]; then
-          echo "the merge gate leaves these for main, where only the release builds are: $left"
+        if [[ "$left" != "mycelium mycelium-as-shipped mycelium-needs-no-libraries mycelium-tests-pass-in-dev " ]]; then
+          echo "the merge gate leaves these for main, where only the tests are: $left"
           exit 1
         fi
       ''}
@@ -183,16 +183,17 @@ let
         };
       if mac then tested.overrideAttrs { __noChroot = true; } else tested;
 
-    # The tests pass in a debug build, the one check of them a merge waits
-    # for, so a join that breaks a test is found before main moves;
-    # scripts/merge-gate.sh says what the release builds took and why
-    # they are left for main. Left with them are the bars that hold a
+    # The tests pass in a debug build. No merge waits for it since 7
+    # December 2026: it is left for main with the release builds and
+    # built there right after a merge, so a join that breaks a test is
+    # found before a lock or a node takes that main; scripts/merge-gate.sh
+    # says why. Left to the release builds are the bars that hold a
     # release build alone: the second tests/cells.rs and tests/ties.rs
     # each give ten thousand cells, where a debug build is held by
     # growth alone, and the 5 s src/swarm/tests.rs gives a cut, where a
     # debug build gets 30.
     # The bars that hold whatever the build are held here too, so every
-    # merge waits on them in a debug build: tests/ties.rs's
+    # main is held to them in a debug build: tests/ties.rs's
     # `LOCKED_WITHIN`, 5 ms, tests/woven.rs's `WITHIN`, 5 s, and
     # tests/held.rs's `ENDS_WITHIN`, 400 ms. It builds no command to
     # ship, only what the tests ask for, and fails unless cargo left its

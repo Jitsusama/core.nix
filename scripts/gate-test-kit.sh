@@ -30,9 +30,10 @@ commit() {
 # lists them.
 waited_for=(agents-cargo-goes-through-nix-offload counts-name-their-lines
   counts-only-fall markdown-is-clean merge-gate-holds mycelium-passes-clippy
-  mycelium-tests-pass-in-dev names-stay-out nix-is-clean rust-is-formatted
-  toml-is-clean tree-keeps-its-rules)
-left_for_main=(mycelium mycelium-as-shipped mycelium-needs-no-libraries)
+  names-stay-out nix-is-clean rust-is-formatted toml-is-clean
+  tree-keeps-its-rules)
+left_for_main=(mycelium mycelium-as-shipped mycelium-needs-no-libraries
+  mycelium-tests-pass-in-dev)
 
 # Each check named after `sha` and `but` kept as passed at `sha`, but
 # those `but` names, a word each. A name `but` gives that isn't among
