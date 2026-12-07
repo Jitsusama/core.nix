@@ -476,6 +476,8 @@ ShellRoot {
         Expect.expect("one parked is woken, told to carry on, never begun",
             woken.steer.text === Sessions.carryOn && piFor("s-napped").length === 0,
             JSON.stringify(woken));
+        Expect.expect("and the shell's own carry-on is no going there of Joel's",
+            !root.visits.includes("NAPPED"), root.visits.join(" "));
         const place = Sessions.keptPlaces["s-napped"];
         Expect.expect("its place kept for its window as it wakes", place?.slept === true
             && place?.asleep === true && typeof place?.workspace === "number",
@@ -1113,8 +1115,13 @@ ShellRoot {
     property var steers: []
     // Each press Sessions said it couldn't answer, as who and why, in order.
     property var unhostedSaid: []
+    // Each session Sessions said Joel was at, in order.
+    property var visits: []
     Connections {
         target: Sessions
+        function onVisited(address) {
+            root.visits = root.visits.concat([address]);
+        }
         function onUnhosted(session, why) {
             root.unhostedSaid = root.unhostedSaid.concat([`${session.address} ${why}`]);
         }
