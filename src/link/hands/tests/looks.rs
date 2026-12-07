@@ -1,9 +1,9 @@
 //! Proves what two links to one machine leave of each other's
 //! reasons: a look that finds the budget standing forgets every
 //! reason such a look can see over, whichever link noted it, leaves
-//! a key not had, which the next link to ask it that didn't find it
-//! so last says once more, and a link whose reason stands keeps its
-//! machine's place among those a lender notes.
+//! a key not had, which the next link to ask it whose own last look
+//! didn't find it so says once more, and a link whose reason stands
+//! keeps its machine's place among those a lender notes.
 
 use super::*;
 
@@ -170,8 +170,9 @@ async fn a_reason_that_took_back_is_forgotten_where_a_look_finds_the_budget_stan
 // only until another reason is said in its place: a look that finds
 // the budget standing ends that one, and the lender then holds nothing
 // of a machine whose key is still not had. The link that asked the key
-// says nothing, its own reason standing, and the next to ask it that
-// didn't say so last, here one that comes up, says it once more.
+// says nothing, its own reason standing, and the next to ask it whose
+// own last look didn't find it so, here one that comes up, says it
+// once more.
 #[tokio::test]
 async fn a_key_not_had_is_said_once_more_after_another_reason_took_its_place_and_ended() {
     use crate::link::tests::{handing_tern, rewritten};
@@ -293,11 +294,20 @@ async fn another_reason_said_and_ended(dir: &std::path::Path) -> SaidAndEnded {
     (lender, first, second, unread)
 }
 
-/// Whether the log's last line says `why` of tern.
+/// Whether the log's last word of tern says `why`.
 fn said_last_of_tern(why: &str) -> bool {
     crate::lines::said()
-        .last()
-        .is_some_and(|said| said.starts_with("mycelium: tern is handed") && said.ends_with(why))
+        .iter()
+        .rev()
+        .find(|said| said.starts_with("mycelium: tern is handed"))
+        .is_some_and(|said| said.ends_with(why))
+}
+
+/// How many times the log says tern is handed nothing, its hand
+/// standing or none of it taken back.
+fn said_of_tern() -> usize {
+    said_starting("mycelium: tern is handed nothing new, and what it holds stands")
+        + said_starting("mycelium: tern is handed nothing, and nothing it may hold is taken back")
 }
 
 // The test of a key not had said once more held its counts whether
@@ -367,44 +377,130 @@ async fn a_link_still_up_says_a_key_not_had_once_more_as_its_pace_runs_out() {
 }
 
 // PROTOCOL said the next link to ask the key that didn't say so last
-// says it once more. What a link goes by is what it found at its own
-// last asking, said or not: one that came up while the lender noted
-// the key not had said nothing, and says nothing after either.
+// says it once more. What a link goes by is what its own last look
+// found, said or not: one that came up while the lender noted the
+// key not had said nothing, and says nothing after either. Each look
+// here is one a handing of one pace makes: the second is within its
+// pace throughout, and the others hold no hand.
 #[tokio::test]
 async fn a_link_that_found_a_key_not_had_unsaid_says_nothing_of_it_after() {
     use crate::link::tests::rewritten;
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let said = || {
-        said_starting("mycelium: tern is handed nothing new, and what it holds stands")
-            + said_starting(
-                "mycelium: tern is handed nothing, and nothing it may hold is taken back",
-            )
-    };
     let (lender, _first, mut second, _) = another_reason_said_and_ended(dir.path()).await;
-    assert!(looks(&lender, &mut second, Duration::ZERO).await.is_none());
-    assert_eq!(said(), 3, "the second says the key not had once more");
-    // A third comes up and finds the key not had, which the lender
+    let mut said_it = (Noted::of(lender.clone(), "tern"), None);
+    assert!(looks(&lender, &mut said_it, WITHIN).await.is_none());
+    assert_eq!(
+        said_of_tern(),
+        3,
+        "a link that comes up says the key not had"
+    );
+    // Another comes up and finds the key not had, which the lender
     // notes already: it says nothing.
-    let mut third = (Noted::of(lender.clone(), "tern"), None);
-    assert!(looks(&lender, &mut third, WITHIN).await.is_none());
-    assert_eq!(said(), 3, "a link that comes up says nothing");
+    let mut found_it = (Noted::of(lender.clone(), "tern"), None);
+    assert!(looks(&lender, &mut found_it, WITHIN).await.is_none());
+    assert_eq!(said_of_tern(), 3, "the next to come up says nothing");
     // The lend isn't read for one look of the second once more, and
     // its next look ends that, so the lender holds nothing again.
     let file = dir.path().join("lends.json");
     let lend = std::fs::read_to_string(&file).expect("the lend as written");
     rewritten(&file, "{");
     assert!(looks(&lender, &mut second, WITHIN).await.is_none());
-    assert_eq!(said(), 4, "the lend not read is said again");
+    assert_eq!(said_of_tern(), 4, "the lend not read is said again");
     rewritten(&file, &lend);
     assert!(looks(&lender, &mut second, WITHIN).await.is_none());
-    assert!(looks(&lender, &mut third, WITHIN).await.is_none());
+    assert!(looks(&lender, &mut found_it, WITHIN).await.is_none());
     assert_eq!(
-        said(),
+        said_of_tern(),
         4,
-        "the third asks the key, never having handed, and says nothing: it found it so last"
+        "the link that found it unsaid asks the key, holding no hand, and says nothing"
     );
-    let mut fourth = (Noted::of(lender.clone(), "tern"), None);
-    assert!(looks(&lender, &mut fourth, WITHIN).await.is_none());
-    assert_eq!(said(), 5, "and a link that comes up says it once more");
+    let mut comes_up = (Noted::of(lender.clone(), "tern"), None);
+    assert!(looks(&lender, &mut comes_up, WITHIN).await.is_none());
+    assert_eq!(
+        said_of_tern(),
+        5,
+        "and a link that comes up says it once more"
+    );
+}
+
+// PROTOCOL says a link still up that holds no hand says the key not
+// had once more at its next look, and the tests held only one such
+// link staying silent, which a look that asked no key would be too.
+// Here one whose last look found the lend not read, said already,
+// says the key not had at its very next look, whatever its pace.
+#[tokio::test]
+async fn a_link_holding_no_hand_says_a_key_not_had_at_its_next_look() {
+    use crate::link::tests::rewritten;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (lender, first, mut second, _) = another_reason_said_and_ended(dir.path()).await;
+    let key_not_had = first.0.why.expect("the key not had, as the first holds it");
+    let file = dir.path().join("lends.json");
+    let lend = std::fs::read_to_string(&file).expect("the lend as written");
+    rewritten(&file, "{");
+    assert!(looks(&lender, &mut second, WITHIN).await.is_none());
+    assert_eq!(said_of_tern(), 3, "the second says the lend not read again");
+    let mut holds_none = (Noted::of(lender.clone(), "tern"), None);
+    assert!(looks(&lender, &mut holds_none, WITHIN).await.is_none());
+    assert_eq!(
+        said_of_tern(),
+        3,
+        "a link that comes up finds the lend not read, said already, and says nothing"
+    );
+    rewritten(&file, &lend);
+    assert!(looks(&lender, &mut second, WITHIN).await.is_none());
+    assert_eq!(said_of_tern(), 3, "the second's look ends that reason");
+    assert!(looks(&lender, &mut holds_none, WITHIN).await.is_none());
+    assert_eq!(
+        said_of_tern(),
+        4,
+        "the link that holds no hand asks the key at its next look, and says it not had"
+    );
+    assert!(said_last_of_tern(&key_not_had), "in the key's own words");
+}
+
+// PROTOCOL listed a link that holds a hand as saying the key not had
+// once more only as its pace runs out. One whose pace ran out long
+// ago asks the key at every look, and a look of its own that finds
+// the lend not read takes the key's place as what it found last: so
+// the one link an operator most often has says the key not had again
+// at its next look, the lend read once more.
+#[tokio::test]
+async fn a_link_past_its_pace_says_a_key_not_had_again_after_its_own_look_found_another_reason() {
+    use crate::link::tests::{handing_tern, rewritten};
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let lender = Arc::new(handing_tern(dir.path()));
+    let file = dir.path().join("lends.json");
+    let lend = std::fs::read_to_string(&file).expect("the lend as written");
+    let mut only = (Noted::of(lender.clone(), "tern"), None);
+    assert!(
+        looks(&lender, &mut only, Duration::ZERO)
+            .await
+            .is_some_and(|hands| !hands.is_taken_back()),
+        "the one link hands its budget"
+    );
+    rewritten(&dir.path().join("key.sh"), "exit 1\n");
+    assert!(looks(&lender, &mut only, Duration::ZERO).await.is_none());
+    let key_not_had = only.0.why.clone().expect("the key not had, as it holds it");
+    assert_eq!(said_of_tern(), 1, "its pace out, it says the key not had");
+    rewritten(&file, "{");
+    assert!(looks(&lender, &mut only, Duration::ZERO).await.is_none());
+    assert_eq!(
+        said_of_tern(),
+        2,
+        "then the lend not read, which asks no key"
+    );
+    assert!(!said_last_of_tern(&key_not_had));
+    rewritten(&file, &lend);
+    assert!(looks(&lender, &mut only, Duration::ZERO).await.is_none());
+    assert_eq!(
+        said_of_tern(),
+        3,
+        "and, the lend read again, the key not had once more at its next look"
+    );
+    assert!(said_last_of_tern(&key_not_had), "in the key's own words");
+    assert!(looks(&lender, &mut only, Duration::ZERO).await.is_none());
+    assert_eq!(said_of_tern(), 3, "and no more while it stands");
 }
