@@ -1909,31 +1909,34 @@ pub(crate) fn told_by_its_maker<'a>(
 /// Takes out of `told`, the carries each machine told this one, those
 /// of `quest` from the machine `from` that were ordered no later than
 /// `taken_back`, when this machine last took that quest back from
-/// that one, and answers how many: the word that took the quest back
-/// is the newer, so a carry ordered before it lets nothing more
+/// that one, and answers when the newest of them was ordered, none
+/// where none was taken out: the word that took the quest back is
+/// the newer, so a carry ordered before it lets nothing more
 /// ([`told_by_its_maker`]), while one ordered after it stands. One of
-/// no time stays, being no word either way.
+/// no time stays, being no word either way, and lets nothing there.
 pub(crate) fn told_after(
     told: &mut std::collections::BTreeMap<String, Vec<Value>>,
     quest: &str,
     from: &str,
     taken_back: jiff::Timestamp,
-) -> usize {
-    let before = |line: &Value| {
-        let of = |name: &str| line.get(name).and_then(Value::as_str);
-        of("quest") == Some(quest)
-            && of("from") == Some(from)
-            && of("at")
-                .and_then(|at| at.parse::<jiff::Timestamp>().ok())
-                .is_some_and(|at| at <= taken_back)
-    };
-    let mut spent = 0;
-    for lines in told.values_mut() {
-        let all = lines.len();
-        lines.retain(|line| !before(line));
-        spent += all - lines.len();
+) -> Option<jiff::Timestamp> {
+    fn of<'a>(line: &'a Value, name: &str) -> Option<&'a str> {
+        line.get(name).and_then(Value::as_str)
     }
-    spent
+    let before = |line: &Value| {
+        let at = of(line, "at")?.parse::<jiff::Timestamp>().ok()?;
+        let theirs = of(line, "quest") == Some(quest) && of(line, "from") == Some(from);
+        (theirs && at <= taken_back).then_some(at)
+    };
+    let mut newest = None;
+    for lines in told.values_mut() {
+        lines.retain(|line| {
+            let spent = before(line);
+            newest = newest.max(spent);
+            spent.is_none()
+        });
+    }
+    newest
 }
 
 /// Whether a session's process runs.
@@ -3346,8 +3349,9 @@ mod tests {
         let mut told = BTreeMap::from([("kestrel".to_owned(), lines)]);
         assert_eq!(
             super::told_after(&mut told, QUEST, "tern", taken_back),
-            2,
-            "the one ordered before the quest was taken back and the one ordered as it was"
+            Some(taken_back),
+            "the one ordered before the quest was taken back and the one ordered as it was \
+             are taken out, and the newer of them is when it answers"
         );
         assert_eq!(
             told["kestrel"],

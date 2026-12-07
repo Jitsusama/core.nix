@@ -8564,10 +8564,16 @@ impl<S: Store> End<S> {
                     .ok_or_else(|| format!("{here} keeps no end as the one that made it"))?;
                 let mut told = self.store.told_carries();
                 told.retain(|teller, _| *teller == made);
-                let spent = self.spent_by_a_take_back(places, &mut told, &asked)?;
+                let (taken_back, spent) = self.spent_by_a_take_back(places, &mut told, &asked)?;
                 let now = jiff::Timestamp::now();
                 let told_of = crate::carry::told_by_its_maker(&told, &asked, here, now);
-                let word = match told_of.map_err(|untold| spent.unwrap_or(untold)) {
+                // What the rest missed is said beside the one passed
+                // over, which let nothing whatever they missed.
+                let passed = |untold: String| match &spent {
+                    Some(over) => format!("{over}; past it, {untold}"),
+                    None => untold,
+                };
+                let word = match told_of.map_err(passed) {
                     Ok(maker) => format!(
                         "on the word of {maker}, which told of its carry as the end that \
                          made this machine"
@@ -8587,7 +8593,7 @@ impl<S: Store> End<S> {
                     Err(untold) => return Err(untold.into()),
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
-                let marked = places.take_for_a_carry(room, quest);
+                let marked = places.take_for_a_carry_as_judged(room, quest, taken_back);
                 marked.map_err(|error| {
                     format!(
                         "its quest's handover can't be marked here as taken from {room} \
@@ -8628,29 +8634,35 @@ impl<S: Store> End<S> {
     /// told it, each of `asked`'s quest from the room at the other end
     /// that was ordered no later than this machine last took that
     /// quest back from that room ([`Places::taken_back`]), and answers
-    /// why none of those lets the arrival, where any was taken out.
+    /// when that was, as it was read, for the mark to be made against
+    /// ([`Places::take_for_a_carry_as_judged`]), and why none of those
+    /// lets the arrival, where any was taken out: when the newest of
+    /// them was ordered and when the quest was taken back, the first
+    /// by the clock of the machine that ordered it and the second by
+    /// this one's, weighed with no allowance between them.
     fn spent_by_a_take_back(
         &self,
         places: &Places,
         told: &mut BTreeMap<String, Vec<Value>>,
         asked: &crate::carry::SiblingArrival<'_>,
-    ) -> Result<Option<String>, String> {
+    ) -> Result<(Option<jiff::Timestamp>, Option<String>), String> {
         let (room, here) = (&self.other, &self.here);
         let quest = asked.arrives.quest;
         let taken_back = places.taken_back(room, quest).map_err(|error| {
             format!("when {here} last took {quest} back from {room} can't be read: {error}")
         })?;
         let Some(at) = taken_back else {
-            return Ok(None);
+            return Ok((None, None));
         };
-        let spent = crate::carry::told_after(told, quest, room, at);
-        Ok((spent > 0).then(|| {
+        let spent = crate::carry::told_after(told, quest, room, at).map(|ordered| {
             format!(
-                "the carry of {quest} from {room} that the end that made {here} told of was \
-                 ordered before {here} took that quest back from {room} at {at} (mycelium \
+                "a carry of {quest} from {room} that the end that made {here} told of is \
+                 passed over: it was ordered at {ordered}, no later than {here} took that \
+                 quest back from {room} at {at}, each by its own machine's clock (mycelium \
                  unshare --from)"
             )
-        }))
+        });
+        Ok((taken_back, spent))
     }
 
     /// The word that lets `asked` start as the arrival of a seat that
@@ -41119,6 +41131,14 @@ mod tests {
         /// took the quest back from it, as a person's `unshare --from`
         /// does.
         Back,
+        /// It took the quest back from tern with nothing taken from
+        /// it for a carry yet, as a person does before tern first asks.
+        Unmarked,
+        /// It keeps a time so many seconds before now as when it took
+        /// the quest back.
+        Ago(i64),
+        /// It keeps words that are no time as when it took it back.
+        Unread,
     }
 
     /// What stands between tern and skiff of a seat's own arrival.
@@ -41213,10 +41233,24 @@ mod tests {
             }
             Own::Reaches | Own::Shares | Own::Above => {}
         }
-        if seats.took == Took::Back {
-            let marked = shares.take_for_a_carry("tern", CARRIED);
-            let taken = marked.and_then(|()| shares.take_back("tern", CARRIED));
-            taken.expect("taken for a carry, then taken back");
+        let keeps = |words: String| {
+            let pair = shares.state.join("siblings/tern").join(CARRIED);
+            std::fs::create_dir_all(&pair).expect("the pair's folder");
+            std::fs::write(pair.join("taken-back"), words).expect("a time kept");
+        };
+        match seats.took {
+            Took::Never => {}
+            Took::Back => {
+                let marked = shares.take_for_a_carry("tern", CARRIED);
+                let taken = marked.and_then(|()| shares.take_back("tern", CARRIED));
+                taken.expect("taken for a carry, then taken back");
+            }
+            Took::Unmarked => shares.take_back("tern", CARRIED).expect("taken back"),
+            Took::Ago(seconds) => {
+                let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(seconds);
+                keeps(at.to_string());
+            }
+            Took::Unread => keeps("soon".to_owned()),
         }
     }
 
@@ -41358,12 +41392,17 @@ mod tests {
         let [Err(why)] = answers.as_slice() else {
             panic!("a carry ordered before its quest was taken back lets no arrival: {answers:?}");
         };
-        let spent = "skiff starts no arrival for tern: the carry of QEST-20261124-SKIFF1 from \
-                     tern that the end that made skiff told of was ordered before skiff took \
-                     that quest back from tern at ";
+        let spent = "skiff starts no arrival for tern: a carry of QEST-20261124-SKIFF1 from \
+                     tern that the end that made skiff told of is passed over: it was ordered \
+                     at ";
+        let untold = "each by its own machine's clock (mycelium unshare --from); past it, \
+                      nothing read here says the end that made skiff told of a carry of \
+                      QEST-20261124-SKIFF1 from tern to it";
         assert!(
-            why.starts_with(spent) && why.ends_with(" (mycelium unshare --from)"),
-            "it is refused as outranked by the taking back, and when that was: {why}"
+            why.starts_with(spent)
+                && why.contains(", no later than skiff took that quest back from tern at ")
+                && why.ends_with(untold),
+            "it is refused as outranked by the taking back, with both times: {why}"
         );
         assert!(
             handed.is_empty() && !marked,
@@ -41372,15 +41411,119 @@ mod tests {
         // One ordered after the quest was taken back is the newer word.
         let after = [(
             "kestrel",
-            told_to_skiff(jiff::SignedDuration::from_secs(-10)),
+            told_to_skiff(jiff::SignedDuration::from_secs(30)),
         )];
+        let earlier = Seats {
+            took: Took::Ago(60),
+            ..Seats::UNSAID
+        };
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &after, keyed, (asked(), taken)).await;
+            arrivals_asked_seated(made(), true, &after, keyed, (asked(), earlier)).await;
         assert!(
             matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
             "a carry ordered after it lets its arrival as before: {answers:?}"
         );
         assert!(marked, "and the mark is made again on that newer word");
+    }
+
+    // HBZALA's 2873ae4c, 7 December 2026: a person who took the quest
+    // back after its carry was told and before the room first asked
+    // left no time, so the room's ask made the mark and started.
+    #[tokio::test]
+    async fn a_quest_taken_back_before_its_rooms_first_ask_outranks_a_carry_told_before_it() {
+        let unmarked = Seats {
+            took: Took::Unmarked,
+            ..Seats::UNSAID
+        };
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = vec![arrival("tern", "skiff", "s1")];
+        let (answers, handed, marked) = arrivals_asked_seated(
+            MadeBy::Kept("kestrel"),
+            true,
+            &told,
+            (Proof::Key, false),
+            (asked, unmarked),
+        )
+        .await;
+        assert!(
+            matches!(answers.as_slice(), [Err(why)] if why.contains("is passed over")),
+            "the carry ordered before it lets no arrival: {answers:?}"
+        );
+        assert!(
+            handed.is_empty() && !marked,
+            "nothing is started and no mark is made: {handed:?}"
+        );
+    }
+
+    // The council on the first mend (000043), 7 December 2026: once one
+    // carry was passed over, its reason stood in for whatever a newer
+    // carry missed, so the room never heard why that one let nothing.
+    #[tokio::test]
+    async fn what_a_newer_carry_missed_is_said_beside_the_one_passed_over() {
+        let earlier = Seats {
+            took: Took::Ago(60),
+            ..Seats::UNSAID
+        };
+        let mut cells = told_to_skiff(jiff::SignedDuration::from_secs(30));
+        cells["by"] = json!("wcjqsg");
+        let older = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let told = [("kestrel", older), ("kestrel", cells)];
+        let asked = vec![arrival("tern", "skiff", "s1")];
+        let (answers, handed, marked) = arrivals_asked_seated(
+            MadeBy::Kept("kestrel"),
+            true,
+            &told,
+            (Proof::Key, false),
+            (asked, earlier),
+        )
+        .await;
+        let [Err(why)] = answers.as_slice() else {
+            panic!("neither carry lets the arrival: {answers:?}");
+        };
+        let missed = "; past it, the carry of QEST-20261124-SKIFF1 from tern that kestrel told \
+                      of wasn't ordered as this arrival says it was, by whom or why";
+        assert!(
+            why.contains("is passed over: it was ordered at ") && why.ends_with(missed),
+            "the one passed over, then what the newer one missed: {why}"
+        );
+        assert!(handed.is_empty() && !marked, "{handed:?}");
+    }
+
+    // The council on the first mend (000043) and HBZALA's 2873ae4c,
+    // 7 December 2026: two things that mend left as they should be
+    // and no test held: a time kept that can't be read refuses, and a
+    // told carry of no time lets nothing, taken back or not.
+    #[tokio::test]
+    async fn a_taking_back_leaves_these_as_they_were() {
+        let keyed = (Proof::Key, false);
+        let made = || MadeBy::Kept("kestrel");
+        let took = |took: Took, seats: Seats<'static>| Seats { took, ..seats };
+        let recent = || told_to_skiff(jiff::SignedDuration::from_secs(30));
+        let asked = || vec![arrival("tern", "skiff", "s1")];
+
+        let unread = took(Took::Unread, Seats::UNSAID);
+        let told = [("kestrel", recent())];
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked(), unread)).await;
+        let cant = "when skiff last took QEST-20261124-SKIFF1 back from tern can't be read";
+        assert!(
+            matches!(answers.as_slice(), [Err(why)] if why.contains(cant)),
+            "a time kept that can't be read is no word that it never was: {answers:?}"
+        );
+        assert!(handed.is_empty() && !marked, "{handed:?}");
+
+        let mut undated = recent();
+        undated.as_object_mut().expect("a line").remove("at");
+        let told = [("kestrel", undated)];
+        let back = took(Took::Back, Seats::UNSAID);
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked(), back)).await;
+        let untold = "nothing read here says the end that made skiff told of a carry";
+        assert!(
+            matches!(answers.as_slice(), [Err(why)] if why.contains(untold)),
+            "a told carry of no time is no word, so it lets nothing: {answers:?}"
+        );
+        assert!(handed.is_empty() && !marked, "{handed:?}");
     }
 
     // KP0L6A's e736e820, 5 December 2026: a key proves only the room
