@@ -239,11 +239,14 @@ ShellRoot {
                 lead ? `${lead.name} ${lead.note}` : "nothing");
             expect("its chords searched first", String(map.all[0].key)
                 .startsWith("shortcut:neovim:"), map.all[0].key);
-            // A program's own layer, by its desktop entry: Neovim's and
-            // btop's, though their windows are the terminal's, a window's own
-            // by its app id, and the desktop's for one with none; Neovim's
-            // and btop's layer rows say whose they are.
-            for (const entry of [["nvim", "neovim"], ["btop", "btop"], ["kitty", "terminal"],
+            // A program's own layer, by its desktop entry: Neovim's,
+            // btop's and the portal's, though their windows are the
+            // terminal's, a window's own by its app id, and the desktop's
+            // for one with none; Neovim's, btop's and the portal's layer
+            // rows say whose they are. The portal's is read here over
+            // Neovim, so its row holds its keys with no portal open.
+            for (const entry of [["nvim", "neovim"], ["btop", "btop"], ["portal", "portal"],
+                ["kitty", "terminal"],
                 ["swayimg", "swayimg"], ["google-chrome", "chrome"], ["slack", "slack"],
                 ["virt-manager", "desktop"]])
                 expect(`${entry[0]}'s own layer`, map.ofProgram(entry[0]) === entry[1],
@@ -254,6 +257,11 @@ ShellRoot {
             const btopKeys = map.layerOf("btop");
             expect("btop holds its own keys", btopKeys !== null && btopKeys.layer === "btop",
                 btopKeys ? btopKeys.layer : "nothing");
+            const portalKeys = map.layerOf("portal");
+            expect("portal holds the portal's keys, over no portal", portalKeys !== null
+                && portalKeys.layer === "portal" && portalKeys.name === "Portal"
+                && portalKeys.verbs().length > 0, portalKeys
+                ? `${portalKeys.layer} ${portalKeys.name}` : "nothing");
             over("kitty", "\u03C0 - core.nix");
             expect("over pi, Agents first", names(map.everything()).slice(0, 3).join(", ")
                 === "Agents, Terminal, Desktop", names(map.everything()).join(", "));

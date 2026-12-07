@@ -283,8 +283,9 @@ Provider {
     // path saying which program it is; over the desktop, on the layers.
     // The layers of programs that run inside the terminal, by their desktop
     // entries' ids, since their windows are the terminal's and say which
-    // they are only by their titles.
-    readonly property var terminalPrograms: ({ nvim: "neovim", btop: "btop" })
+    // they are only by their titles. The portal is one, so its row holds
+    // its keys as Shortcuts whether or not a portal is open.
+    readonly property var terminalPrograms: ({ nvim: "neovim", btop: "btop", portal: "portal" })
 
     // The layer a program's own keys are, by its desktop entry's id: one
     // run inside the terminal by its entry, any other by its windows, and

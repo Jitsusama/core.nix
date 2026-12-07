@@ -19,7 +19,9 @@ const TITLED = [["pi", /^(\u03C0|pi)( |$)/u], ["neovim", /^(\u{1F4DD}|n?vim\b)/i
 // program titled it (modules/portal/src/window.rs). The mark is the
 // theme's, so whoever asks gives it, read from the theme, and it's never
 // spelt here; with none given no title is the portal's. Only the title's start counts,
-// since a cell's name may hold the mark further on.
+// since a cell's name may hold the mark further on. The windows daemon
+// reads a title the same way to say a window is Portal's
+// (modules/windows/src/entries.rs's portal_titled): change both together.
 function portalTitled(title, mark) {
     return (mark ?? "") !== "" && (title === mark || title.startsWith(`${mark} `));
 }
