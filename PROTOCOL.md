@@ -11656,7 +11656,12 @@ the link reaching it (`Stood`, A Link), whole or not at all. A session
 on a room, which has no node socket, asks the same line of its node's
 worker socket, and is answered the same where its hold reads the
 realm (The Worker Socket): whoever judges that a build is good for
-every room runs on any of them. A hold that reads its own machine's
+every room runs on any of them, and hears there the rooms its node
+may ask (`Stood`, A Link). Of two rooms the one that dialled asks
+the other nothing: its node's refusal opens `HERE takes OTHER's word
+of how its take went only where`, which is HERE's own and says
+nothing of how OTHER's take went, where what OTHER refused is said
+as OTHER said it. A hold that reads its own machine's
 cells alone, the strict fence's among them, is refused it as it is
 the machines, of its own room too, since the answer names the room's
 build, its lender and how many sessions it holds. Whoever
@@ -11671,8 +11676,12 @@ a commit that isn't forty lowercase hex digits, a time not shaped as
 `2026-12-07T05:00:00Z`, a `why` past its bound, a lender's name past 255
 bytes, or any of them holding a character a log line would escape. An
 answer to anything else is refused, `MACHINE answered how its take went
-with an answer to something else, so nothing of it is passed on`. The
-answer is `{"Stood": stood}`, and `stood` holds every word below each
+with an answer to something else, so nothing of it is passed on`. Why
+a machine answered nothing is that machine's choosing too, so it is
+passed on plain and bounded: each character a log line would escape
+is said as a space, and 600 characters of it are passed on, with a
+space and `(cut short)` after them where it held more. The answer
+is `{"Stood": stood}`, and `stood` holds every word below each
 time, null where the room can't vouch for it; none is left out, and none
 says nought for what isn't known:
 
@@ -14308,24 +14317,41 @@ ask of this socket, on a connection's first line or after a read. It
 is answered word for word as the node's own socket answers it, for
 the node's own machine from what it kept and for another over the
 link reaching it, whole or not at all, and it changes nothing on
-either. A refusal is passed on too, word for word: that no link
-reaches the machine now, how the link to it is held, or what that
-machine's node said, which is said under its name where it begins as
-this socket's words for a line it doesn't know. An ask of the node's
-own machine takes a turn as a read of the sessions does. One of
-another machine is with the node one at a time across every
+either. A refusal is passed on too, as the node's own socket says
+it (Taking a Build): that no link reaches the machine now, how the
+link to it is held, or what that machine's node said, which is said
+under its name where it begins as this socket's words for a line it
+doesn't know. Those words with no name before them are a node's
+from before this ask, of which `mycelium stood` says a hand restarts
+it, and only where it asked a worker socket: a node's own socket
+never says them of itself. An ask of the node's own machine takes a
+turn as a read of the sessions does. One of a machine no link
+reaches now is refused at once, `no link reaches MACHINE now`, and
+waits on nothing. One of a machine a link reaches takes that machine's turn.
+Asks of one machine are with the node one at a time across every
 connection here, since the far end of a link hands its node two at
 once and refuses any past them: so every session of a room together
 leaves one of the two to whoever asks at the node's own socket,
-while that machine's node answers inside the link's wait. The ask is
-waited on that long, and as long again where the link dropped under
-it and it is asked once more. A session that hangs up while it
-waits gives up its place, as does one that sent a line more and
-hung up; one whose hold's session said strict as it waited is
-refused; neither has a link asked for it. One whose ask crossed a
-link keeps the turn until that is answered or the link's waits for
-it end. The node's log says which hold asked, never what it was
-answered. A placement
+while that machine's node answers inside the link's wait. Asks of
+two machines wait on each other not at all, so a machine that
+answers nothing keeps no session from another's word. The ask is
+waited on for as long as a link's ask is, and as long again where
+the link dropped under it and it is asked once more; a machine that
+has answered nothing by then may still hold that ask as the next is
+handed to it, and so hold both of the two. Four asks of one machine
+are in hand at most, one with it and three waiting, and one past
+them is refused at once, `4 asks of how MACHINE's take went are
+with this node or wait on it already, through its worker socket: ask
+again once one is answered`. A session that hangs up while it waits
+gives up its place; one that sent a line more and hung up keeps its
+place until its turn and has no link asked then; one whose hold's
+session said strict as it waited is refused, with no link asked
+either. One whose ask crossed a link keeps the turn until that is
+answered or the link's waits for it end. The node's log says which
+hold asked of which machine, `the worker's session in HOLD reads how
+MACHINE's take went`, once a minute for each, for the node's own
+machine and one a link reaches: never a name no link holds, nor a
+word of what was answered. A placement
 asked there counts nothing, is kept in no placements log, and is held
 to the machines an agent in the hold's fence may run on. A connection
 opening with the daemon interface's `hello` speaks that interface for

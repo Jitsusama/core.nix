@@ -32,6 +32,11 @@ const UNREACHED: &str = "no link reaches wren now";
 const OLDER: &str = "not an ask of the worker socket: unknown variant `Stood`, expected one \
     of `Presence`, `Cells`";
 
+/// What a worker socket answers an ask that it doesn't know and that
+/// is no ask of how a take went.
+const OTHER: &str = "not an ask of the worker socket: unknown variant `Take`, expected one \
+    of `Presence`, `Cells`";
+
 /// What a room chose to refuse in, said by the node here under that
 /// room's name.
 const CHOSEN: &str = "gull answered: not an ask of the worker socket: unknown variant `Stood`";
@@ -60,6 +65,8 @@ fn stood_prints_what_a_room_says_of_its_take_alone_and_fails_where_none_is_said(
             let read = BufReader::new(&stream).read_line(&mut line);
             let answer = if line.contains("\"tern\"") {
                 format!("{{\"Ok\":{{\"Stood\":{STOOD}}}}}\n")
+            } else if line.contains("\"gull\"") {
+                format!("{{\"Err\":\"{OLDER}\"}}\n")
             } else {
                 format!("{{\"Err\":\"{UNREACHED}\"}}\n")
             };
@@ -103,6 +110,27 @@ fn stood_prints_what_a_room_says_of_its_take_alone_and_fails_where_none_is_said(
     );
     let failed = String::from_utf8_lossy(&ended.stderr);
     assert!(failed.contains(UNREACHED), "and says why: {failed}");
+    // Council 000199 (F2, F16, F23): at a node's own socket those
+    // words are a room's, passed on by a node from before it said
+    // them under the room's name, and say nothing of a worker socket
+    // here, so nobody is told to restart this node.
+    let ended = mycelium(home.path(), &["stood", "gull"])
+        .output()
+        .expect("the command runs");
+    assert_eq!(
+        asked.recv_timeout(PATIENCE).as_deref(),
+        Ok("{\"Stood\":{\"machine\":\"gull\"}}\n"),
+        "the node is asked for a third room"
+    );
+    let failed = String::from_utf8_lossy(&ended.stderr);
+    assert!(
+        !ended.status.success() && ended.stdout.is_empty() && failed.contains(OLDER),
+        "it fails, prints no line and says what was answered: {failed}"
+    );
+    assert!(
+        !failed.contains("a hand restarts it"),
+        "a node's own socket is never said to want a restart for it: {failed}"
+    );
 }
 
 // KP0L6A 4b166023, 7 December 2026: whoever judges a build good for
@@ -132,6 +160,8 @@ fn stood_on_a_room_asks_the_worker_socket_its_session_was_told() {
                 format!("{{\"Err\":\"{UNREACHED}\"}}\n")
             } else if line.contains("\"gull\"") {
                 format!("{{\"Err\":\"{CHOSEN}\"}}\n")
+            } else if line.contains("\"grebe\"") {
+                format!("{{\"Err\":\"{OTHER}\"}}\n")
             } else {
                 format!("{{\"Err\":\"{OLDER}\"}}\n")
             };
@@ -167,6 +197,9 @@ fn stood_on_a_room_asks_the_worker_socket_its_session_was_told() {
     for (room, says, hinted) in [
         ("wren", UNREACHED, false),
         ("gull", CHOSEN, false),
+        // Council 000199 (F7): the words for another ask it doesn't
+        // know say nothing of the node's age.
+        ("grebe", "unknown variant `Take`", false),
         ("heron", "unknown variant `Stood`", true),
     ] {
         let (went, printed, failed) = stood(room);
