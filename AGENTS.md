@@ -130,29 +130,40 @@ How this repository keeps Joel's repository standard:
   git fetch -q --no-tags origin \
     +refs/heads/main:refs/remotes/origin/main &&
     main=$(git rev-parse refs/remotes/origin/main) &&
-    git grep -F -e "WORDS" "${main}" -- :/src :/tests :/scripts :/nix
+    git grep -F -e "WORDS" -e "MORE WORDS" "${main}" -- \
+      :/src :/tests :/scripts :/nix
   ```
 
-  The words go in double quotes, since most of them hold an
-  apostrophe, with a `"`, a `$` or a backtick among them escaped; the
-  paths are read from the top wherever it is run. It runs the grep
-  once for each short run of the old words that no line break or
-  filled-in value cuts in the source, as many as the words allow, up
-  to three, each taking in words that changed, since a test may wrap
-  the sentence where the source does not. At main the source's own
-  line still holds the old words, so a run that finds nothing is a
-  wrong pattern, not a pass. It mends what it finds in the same pull,
-  and says in the landing line, the note it sends as it lands, each
-  pattern it grepped, the sha of the main it grepped at and "no test
-  held the changed words", which means the source's own line alone
-  was found, or which test it moved, so a reader can run the same
-  again. No grep is run again before the landing, which would hold a
-  head on a main that keeps moving; but where `land` laid the head
-  onto a main that moved, it runs the same grep once after, at the
-  main it landed as, and the landing line says that sha and what it
-  found. A find there it mends forward at once, ahead of its next
-  change, and says to whoever builds the checks left for main, so a
-  red there is expected.
+  Each `-e` holds one short run of the old words, as the source's
+  line holds it, that no line break or filled-in value cuts there
+  and that holds no double quote, dollar, backtick, backslash or
+  brace, each of which cuts a run as a line break does: as many runs
+  as the words allow, up to three, each taking in words that
+  changed, since a test may wrap the sentence where the source does
+  not. The paths are read from the top wherever it is run. At main
+  the source's own line still holds the old words, so a pattern that
+  finds nothing is a wrong pattern, not a pass. It mends what it
+  finds in the same pull, and says in the landing line, the note it
+  sends as it lands, each pattern it grepped, the sha of the main it
+  grepped at and "no test held the changed words", which means the
+  source's own lines alone were found, or which test it moved, so a
+  reader can run the same again. No grep is run again before the
+  landing, which would hold a head on a main that keeps moving; but
+  where the main it landed on is not the main it grepped at, however
+  that came about, it greps once after, with SHA the main it landed
+  as:
+
+  ```sh
+  git grep -F -e "WORDS" -e "MORE WORDS" SHA -- \
+    :/src :/tests :/scripts :/nix
+  ```
+
+  There the source holds the new words, so nothing found is the
+  pass, and the landing line says that sha and what it found. A find
+  there is a test that still holds the old words: it mends it
+  forward at once, ahead of its next change, and names the test to
+  whoever builds the checks left for main, so a red there is known
+  when it comes.
   No merge waits for the tests, in `src/` or of the command as its own
   process, and on 7 December 2026 eight mains stood red on two that
   held a refusal's old words. Main is grepped since a test it gained
