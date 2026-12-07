@@ -668,7 +668,10 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
     let folder = feeding.folder.path();
     let file = folder.join("lend.json");
     let said = json!({
-        "vms": [{"prefix": "tern", "budget": "models", "requests_a_day": 10}],
+        "vms": [{"prefix": "tern", "budget": "models", "requests_a_day": 10},
+                 {"prefix": "tern-2", "budget": "models", "requests_a_day": 10},
+                 {"prefix": "kestrel", "budget": "models", "requests_a_day": 10},
+                 {"prefix": "kestrel", "budget": "models", "requests_a_day": 10}],
         "budgets": {"models": {"upstream": "relay/models.sock", "host": "models.example",
                                 "paths": ["/v1/messages"], "auth_header": "authorization",
                                 "key": ["/bin/sh", "-c", "printf key"]}},
@@ -682,6 +685,14 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
     let lender = Lender::new(file, declarers, lend.clone(), None).feeding(Some(fed));
     assert!(lender.feeds_to("tern-1"), "a machine it lends to is fed");
     assert!(!lender.feeds_to("wren-1"), "one it doesn't lend to isn't");
+    assert!(
+        lender.feeds_to("tern-2"),
+        "one a longer lend names whole is fed, that lend being its own"
+    );
+    assert!(
+        !lender.feeds_to("kestrel-1"),
+        "and one whose longest prefix two lends say is lent by none, so fed nothing"
+    );
     cut(&lend, &Cut::Machine("tern-1".to_owned())).expect("cut");
     assert!(!lender.feeds_to("tern-1"), "nor one cut off");
 }
