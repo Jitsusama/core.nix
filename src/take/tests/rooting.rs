@@ -125,13 +125,13 @@ async fn a_take_whose_link_cant_be_pointed_leaves_what_nix_holds_as_it_was() {
     );
 }
 
-// Our council 000137, F1, 7 December 2026: a take that isn't made put
-// the root of the build before back first. Until the root of the
-// build taken followed, the build the node runs was held by neither,
-// and for good where that one couldn't be put back; and a mark laid
-// while nix holds a passed build made of this an ordinary path.
-#[tokio::test]
-async fn a_root_that_cant_be_put_back_leaves_the_build_running_held() {
+/// A node that took two builds, the second running, and was then asked
+/// a third whose link couldn't be pointed, with `root` unable to be
+/// put back: a folder that holds something sits where a link is
+/// written, and another where `root` is written back. Answers the
+/// node, the build it runs, the build asked, and where `root` is
+/// written back.
+async fn unmade_with_stuck(root: &str) -> (Stood, PathBuf, PathBuf, PathBuf) {
     let mut tern = stood();
     let first = tern.build("aaa-mycelium", true);
     let second = tern.build("bbb-mycelium", true);
@@ -142,33 +142,90 @@ async fn a_root_that_cant_be_put_back_leaves_the_build_running_held() {
         pointed::proven(&tern.given.links).expect("and proves itself");
         tern.given.runs = path.join("bin/mycelium");
     }
-    // A folder that holds something sits where a link is written, so
-    // none can be pointed, and another where the root of the build
-    // taken is written back, so that root can't be.
-    for stuck in [".mycelium.new", ".mycelium.taken.back"] {
-        std::fs::create_dir_all(tern.links().join(stuck).join("kept"))
-            .expect("a folder in the way");
+    let back = tern.links().join(format!(".{root}.back"));
+    for stuck in [&tern.links().join(".mycelium.new"), &back] {
+        std::fs::create_dir_all(stuck.join("kept")).expect("a folder in the way");
     }
     let third = tern.build("ccc-mycelium", true);
     here(&tern.given, &mycelium_at(&third))
         .await
         .expect_err("its link can't be pointed");
     assert_eq!(tern.linked(), Some(second.clone()), "the link names it");
+    (tern, second, third, back)
+}
+
+/// Whether the log holds a line that opens with `opening`.
+fn said_opening(opening: &str) -> bool {
+    crate::lines::said()
+        .iter()
+        .any(|line| line.starts_with(opening))
+}
+
+// Our council 000137, F1, 7 December 2026: a take that isn't made put
+// the root of the build before back first. Until the root of the
+// build taken followed, the build the node runs was held by neither,
+// and for good where that one couldn't be put back; and a mark laid
+// while nix holds a passed build made of this an ordinary path.
+// Our council 000141, F2: one line said both roots' failures, and of
+// the root of the build taken it said "what nix holds beside it is
+// left as it stands", which names neither root nor how long.
+#[tokio::test]
+async fn a_root_that_cant_be_put_back_leaves_the_build_running_held() {
+    let (tern, second, third, back) = unmade_with_stuck(pointed::TAKEN).await;
     let held = [pointed::BEFORE, pointed::TAKEN].map(|root| rooted(&tern, root));
     assert!(
-        held.contains(&Some(second)),
+        held.contains(&Some(second.clone())),
         "the build the node runs is held by a root still: {held:?}"
     );
     let left = format!(
-        "mycelium: {} isn't put back as it was before a take that wasn't made, so what nix \
-         holds beside it is left as it stands: ",
+        "mycelium: {} isn't put back as it was before a take that wasn't made, so it and {} \
+         stand as that take left them until one that is made moves them: ",
+        tern.links().join(pointed::TAKEN).display(),
+        tern.links().join(pointed::BEFORE).display()
+    );
+    assert!(
+        said_opening(&left),
+        "and the log says which roots stand as the take left them: {:?}",
+        crate::lines::said()
+    );
+
+    // The same council, F7: nothing showed the room whole again once
+    // what was in the way is gone. The next take is made, and nix
+    // holds its build and the build the node ran.
+    for stuck in [&tern.links().join(".mycelium.new"), &back] {
+        std::fs::remove_dir_all(stuck).expect("what was in the way goes");
+    }
+    here(&tern.given, &mycelium_at(&third))
+        .await
+        .expect("it is taken");
+    assert_eq!(
+        [pointed::TAKEN, pointed::BEFORE].map(|root| rooted(&tern, root)),
+        [Some(third), Some(second)],
+        "the roots name the build taken and the build before it"
+    );
+}
+
+// Our council 000141, F2 and F11: where the root of the build before
+// is the one that can't be put back, the other is back already, and
+// the one line said of both that what nix holds "is left as it
+// stands", so whoever read it couldn't tell which root to look at.
+#[tokio::test]
+async fn a_root_of_the_build_before_that_cant_be_put_back_is_said_for_itself() {
+    let (tern, second, _, _) = unmade_with_stuck(pointed::BEFORE).await;
+    assert_eq!(
+        [pointed::TAKEN, pointed::BEFORE].map(|root| rooted(&tern, root)),
+        [Some(second.clone()), Some(second)],
+        "the root of the build taken is back, and the other names the build it runs still"
+    );
+    let left = format!(
+        "mycelium: {} isn't put back as it was before a take that wasn't made, and stands as \
+         that take left it until one that is made moves it; {} is back as it was: ",
+        tern.links().join(pointed::BEFORE).display(),
         tern.links().join(pointed::TAKEN).display()
     );
     assert!(
-        crate::lines::said()
-            .iter()
-            .any(|line| line.starts_with(&left)),
-        "and the log says which root stands as the take left it: {:?}",
+        said_opening(&left),
+        "the log says which root stands, and that the other is back: {:?}",
         crate::lines::said()
     );
 }

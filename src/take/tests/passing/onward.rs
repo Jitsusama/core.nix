@@ -197,7 +197,7 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
         assert_eq!(
             said_of_passing()[said_before..],
             [stray(&tern, &path, &what)],
-            "and its log says once what stands there (named: {named})"
+            "and its log says once what stood there (named: {named})"
         );
         assert!(
             !beside(&tern, "mycelium.onward"),
@@ -378,28 +378,75 @@ fn a_word_left_with_no_build_on_trial_goes_as_the_node_starts() {
     let tern = stood();
     let ran = tern.build("aaa-mycelium", true);
     std::os::unix::fs::symlink(&ran, tern.links().join(pointed::LINK)).expect("its link");
-    word_of(&tern, &tern.build("rrr-mycelium", true));
+    let named = tern.build("rrr-mycelium", true);
+    word_of(&tern, &named);
     assert_eq!(started::started(&tern.given), Started::Standing);
     assert!(
         !beside(&tern, "mycelium.onward"),
         "the word is nobody's, and goes"
     );
+    // Our council 000139, F2: it went in silence, where what starts
+    // the node says each word it takes away, and what it named is all
+    // that tells who laid it.
+    let word = tern.links().join("mycelium.onward");
+    let swept = |what: &str| {
+        format!(
+            "mycelium: {}, left with no build on trial and naming {what}, is taken away",
+            word.display()
+        )
+    };
+    let said = crate::lines::said;
+    assert!(
+        said().contains(&swept(&named.display().to_string())),
+        "the log says what went, and the build it named: {:?}",
+        said()
+    );
+    std::fs::write(&word, "").expect("a file in the word's place");
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    assert!(
+        !beside(&tern, "mycelium.onward") && said().contains(&swept("no build")),
+        "one that is no link goes as one naming no build: {:?}",
+        said()
+    );
+    let lines = said().len();
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    assert_eq!(said().len(), lines, "and a start with no word says nothing");
 
     // Our council 000136, F3: one that can't be taken away is said,
-    // where the node went on in silence.
-    let word = tern.links().join("mycelium.onward");
+    // where the node went on in silence. Our council 000139, F13: and
+    // it didn't say what follows, that every take here then fails,
+    // each clearing the word before it lays its own.
     std::fs::create_dir_all(word.join("kept")).expect("a folder in the word's place");
     assert_eq!(started::started(&tern.given), Started::Standing);
-    let said = format!(
+    let stands = format!(
         "mycelium: {} isn't taken away, though no build is on trial for it to be said of; \
-         it counts only for a build on trial that it names: ",
+         it counts only for a build on trial that it names, and no build of mycelium is \
+         taken here until a hand takes it away, since each take clears it first: ",
         word.display()
     );
     assert!(
-        crate::lines::said()
-            .iter()
-            .any(|line| line.starts_with(&said)),
-        "the log says the word stands: {:?}",
-        crate::lines::said()
+        said().iter().any(|line| line.starts_with(&stands)),
+        "the log says the word stands, and what that holds: {:?}",
+        said()
+    );
+    pointed::point(&tern.given.links, &named, None, (false, false))
+        .expect_err("as a take's pointing shows");
+}
+
+// Our council 000139, F14: the sweep went by any failure to read the
+// record of a trial, so a record that stands and can't be read, which
+// may be a live trial's, lost its word. Only one that isn't there
+// says no build is on trial.
+#[test]
+fn a_word_stays_where_a_trials_record_stands_and_cant_be_read() {
+    let tern = stood();
+    let ran = tern.build("aaa-mycelium", true);
+    std::os::unix::fs::symlink(&ran, tern.links().join(pointed::LINK)).expect("its link");
+    word_of(&tern, &tern.build("rrr-mycelium", true));
+    std::fs::write(tern.links().join("mycelium.was"), "").expect("a record that is no link");
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    assert!(
+        beside(&tern, "mycelium.onward"),
+        "the word is left for whoever reads the record"
     );
 }

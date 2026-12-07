@@ -427,8 +427,8 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 1);
     let line = format!(
         "mycelium: took {}, and restarts on it, though {} stands, and keeps this room on the \
-         build it runs until one is asked of it by name; the last read of the mark found \
-         none, so that holds the next build passed on and not this one",
+         build it runs until one is asked of it by name; the read before the link was pointed \
+         found none, so that holds the next build passed on and not this one",
         path.display(),
         mark.display()
     );
@@ -447,6 +447,49 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
         .expect("it is taken");
     let plain = format!("mycelium: took {}, and restarts on it", other.display());
     assert!(crate::lines::said().contains(&plain), "as it always did");
+}
+
+// Our council 000141, F3 and F4: the line named its read as "the last
+// read of the mark", where each refusal names its read by the step it
+// came before; and it was shown only of a mark that is a file, so
+// nothing held it whole for one that is no file or can't be looked at.
+#[test]
+fn a_late_mark_is_said_as_the_room_restarts_whatever_it_stands_as() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let links = dir.path().join("links");
+    std::fs::create_dir(&links).expect("its links");
+    let path = Path::new("/nix/store/aaa-mycelium");
+    let take = mycelium_at(path);
+    let tail = "; the read before the link was pointed found none, so that holds the next \
+                build passed on and not this one";
+
+    let mark = links.join("mycelium.stays");
+    std::fs::create_dir(&mark).expect("a folder stands as the mark");
+    assert_eq!(
+        told::restarts(&take, passed::stays(&links)),
+        format!(
+            "mycelium: took {}, and restarts on it, though {} stands, as no file: a hold that \
+             can't be read for what it is holds{tail}",
+            path.display(),
+            mark.display()
+        ),
+        "a mark that is no file"
+    );
+
+    // A folder of links that is no folder: the mark can't be looked at.
+    let file = dir.path().join("file");
+    std::fs::write(&file, "").expect("a file");
+    let line = told::restarts(&take, passed::stays(&file));
+    let opens = format!(
+        "mycelium: took {}, and restarts on it, though {} can't be looked at, and a hold that \
+         can't be read holds: ",
+        path.display(),
+        file.join("mycelium.stays").display()
+    );
+    assert!(
+        line.starts_with(&opens) && line.ends_with(tail),
+        "one that can't be looked at: {line}"
+    );
 }
 
 // Our council 000132: a passed build the room runs already was refused
