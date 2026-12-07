@@ -244,7 +244,8 @@ fn a_request_row_long_nameless_leaves_the_day_of_one_nameless_after_it() {
     let stray = stray.replacen("77", "-", 1);
     let queue = rows(&[stray.clone(), named.clone()]);
     let mut state = State::default();
-    let alone = merges::lines(&scene.look(NOW), &rows(&[stray.clone()]), &hubs, &mut state);
+    let lone = rows(std::slice::from_ref(&stray));
+    let alone = merges::lines(&scene.look(NOW), &lone, &hubs, &mut state);
     let first = merges::lines(&scene.look(NOW + UNPROVEN), &queue, &hubs, &mut state);
     assert!(
         alone.is_empty() && told(&first) == ["HUBAAA"],
