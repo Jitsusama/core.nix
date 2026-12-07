@@ -3191,22 +3191,32 @@ fn a_restarted_guard_names_the_holders_it_last_measured() {
 /// unpacked from an old archive is, refused the whole status file, and
 /// holders are measured just as a disk fills: the file the desktop reads
 /// stood at its last good write, its heartbeat kept fresh, while the
-/// guard acted.
+/// guard acted. Its bytes stand beside its text, as a journal line's do,
+/// since the status is read back for its holders: the command line marks
+/// them kept or clearing by path, and the desktop asks a keep or a clear
+/// of the path it's given, which by the text alone is another folder's.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_holder_whose_name_isnt_utf8_is_told_by_its_text() {
+fn a_holder_whose_name_isnt_utf8_is_told_by_its_text_and_its_bytes() {
     use disk_guard::holders::{Kind, Owner, Place};
+    use std::os::unix::ffi::OsStrExt;
     let home = Home::new();
     let pile = home.root.join("piles").join(crate::odd(b"caf\xe9"));
     fs::create_dir_all(&pile).unwrap();
-    let place = Place {
-        path: pile.clone(),
+    let plain = home.root.join("piles/plain");
+    fs::create_dir_all(&plain).unwrap();
+    let place = |path: &Path, name: &str| Place {
+        path: path.to_owned(),
         owner: Owner {
             kind: Kind::Other,
-            name: "caf\u{fffd}".to_owned(),
+            name: name.to_owned(),
         },
     };
-    disk_guard::ledger::record(&home.root.join("state"), 1000.0, &[(place, 5 << 30)])
+    let measured = [
+        (place(&pile, "caf\u{fffd}"), 5 << 30),
+        (place(&plain, "plain"), 1 << 30),
+    ];
+    disk_guard::ledger::record(&home.root.join("state"), 1000.0, &measured)
         .unwrap_or_else(|error| panic!("the ledger was refused: {error}"));
     let mut config = home.config("0%", "0%");
     config.holders.roots.push(home.root.join("piles"));
@@ -3216,12 +3226,20 @@ fn a_holder_whose_name_isnt_utf8_is_told_by_its_text() {
         .unwrap_or_else(|error| panic!("the step's status was refused: {error}"));
     let status = home.status();
     let shown = pile.to_string_lossy().into_owned();
+    let bytes = serde_json::json!(pile.as_os_str().as_bytes());
+    let holders = status["holders"].as_array().expect("no holders were told");
     assert!(
-        status["holders"].as_array().is_some_and(|holders| holders
+        holders
             .iter()
-            .any(|holder| holder["path"] == shown.as_str())),
-        "the status didn't name the holder by its text: {}",
-        status["holders"]
+            .any(|holder| holder["path"] == shown.as_str() && holder["path_raw"] == bytes),
+        "the status didn't name the holder by its text and its bytes: {holders:?}"
+    );
+    let plain = plain.to_string_lossy().into_owned();
+    assert!(
+        holders
+            .iter()
+            .any(|holder| holder["path"] == plain.as_str() && holder.get("path_raw").is_none()),
+        "a holder whose path is its text wasn't told by it alone: {holders:?}"
     );
 }
 
@@ -3269,7 +3287,17 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             why: "reach".to_owned(),
         }),
         failed: Some(pass),
-        frozen: Vec::new(),
+        // A frozen writer's disk is kept in the memory to the byte, and
+        // went into the status in that form, a NUL and `%E9` for the
+        // desktop to show.
+        frozen: vec![disk_guard::writers::Frozen {
+            unit: "build.scope".to_owned(),
+            pid: 7,
+            start: 9,
+            name: "cc".to_owned(),
+            path: crate::odd(b"/mnt/d\xe9"),
+            at: 3.0,
+        }],
         writer: None,
         notice: None,
         holders: Vec::new(),
@@ -3285,9 +3313,15 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
             &told["last"]["path"],
             &told["passing"]["path"],
             &told["failed"]["path"],
+            &told["frozen"][0]["path"],
         ],
-        [&shown; 4],
+        [&shown; 5],
         "a place the status names its disk didn't tell it by its text: {told}"
+    );
+    assert_eq!(
+        (&told["frozen"][0]["unit"], &told["frozen"][0]["pid"]),
+        (&serde_json::json!("build.scope"), &serde_json::json!(7)),
+        "a frozen writer lost what the desktop thaws it by: {told}"
     );
 }
 
