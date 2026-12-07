@@ -78,8 +78,13 @@ ShellRoot {
     property var retold: ({ parked: 0, closed: 0 })
     property var retoldBefore: null
 
+    // Each session Sessions said Joel was at, in order.
+    property var visits: []
     Connections {
         target: Sessions
+        function onVisited(address) {
+            root.visits = root.visits.concat([address]);
+        }
         function onRunningChanged() {
             Qt.callLater(root.check);
         }
@@ -251,6 +256,11 @@ ShellRoot {
         expect("its quest's title and its folder as its record says them, not its label",
             other.title === "Lighthouse - Keep It Lit" && other.folder === "lamp",
             `${other.title} ${other.folder}`);
+        // A record's folder is named at once however many slashes run
+        // inside its path: walked from its end (Viewers.js's unslashed).
+        const slashed = Sessions.named({ cwd: `/tmp${"/".repeat(2000000)}lamp//` });
+        expect("a folder is named past a long run of slashes inside its path",
+            slashed.folder === "lamp", slashed.folder);
         expect("of a kitty's several windows, the one opened with its app id",
             other.window.id === 21, other.window.id);
         expect("its kitty from its record's terminal",
@@ -279,6 +289,9 @@ ShellRoot {
         Sessions.goTo(other);
         expect("Go To focuses its window", JSON.stringify(Niri.acted) === '{"FocusWindow":{"id":21}}',
             JSON.stringify(Niri.acted));
+        expect("and says Joel was at it, for what he took out of For You for it",
+            root.visits[root.visits.length - 1] === String(other.address).toUpperCase(),
+            root.visits.join(" "));
         const unseen = find("NOWIN6");
         expect("with no window niri shows, none", unseen.window === null,
             JSON.stringify(unseen.window));
@@ -341,6 +354,8 @@ ShellRoot {
         Sessions.steer("farawy", { act: "pause" }, (put, answer, sent) => {
             root.farawyTold = [put, answer?.error?.message ?? null, sent];
         });
+        expect("an act of his steered to a session says he was at it, refused or not",
+            root.visits[root.visits.length - 1] === "FARAWY", root.visits.join(" "));
     }
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.

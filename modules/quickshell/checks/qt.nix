@@ -8,6 +8,44 @@
   pkgs,
   ...
 }:
+let
+  mend = ../qtdeclarative-qml-compiled-after-what-it-imports.patch;
+  # How the graph Qt's build is run by is read
+  # (modules/quickshell/tests/qt_qml_waits.py).
+  reader = "${lib.getExe pkgs.python3} ${../tests/qt_qml_waits.py}";
+  # A Qt unpacked, patched and configured as its own recipe says, with its
+  # outputs and all else its configure is told left alone, and nothing of it
+  # built: `read` is run as soon as the graph is written, after whatever
+  # Qt's own recipe does there, the build's own phase left as Qt's is so the
+  # graph is the one ninja would be given. Ninja is asked for its order
+  # first, running nothing, since it refuses a circle of waits, which the
+  # reader would read as each waiting for the other; the reader is given the
+  # order, and holds the compiles ninja would run to those it read.
+  configured =
+    name: qt: read:
+    qt.overrideAttrs (old: {
+      inherit name;
+      postConfigure = ''
+        ${old.postConfigure or ""}
+        ninja -n > order
+        ${read}
+      '';
+      dontBuild = true;
+      # Each output Qt names is given empty, since its configure was told
+      # where each goes and nothing was built to put there.
+      installPhase = ''
+        for output in $(getAllOutputNames); do
+          touch "''${!output}"
+        done
+      '';
+      dontFixup = true;
+    });
+  shells = graphical.pkgs.quickshell.qt6.qtdeclarative;
+  bash = lib.getExe pkgs.bash;
+  # What holds Qt as it comes to the patch's waits
+  # (modules/quickshell/tests/qt-as-it-comes.sh).
+  held = ../tests/qt-as-it-comes.sh;
+in
 {
   # The shell's own Qt compiles each of its QML files ahead of time only once
   # what the file imports is made
@@ -18,38 +56,44 @@
   # no word said, so Qt's libraries differed between two builds whenever the
   # builder was busy. The graph is read rather than Qt built twice, since two
   # builds agree by luck more often than not while the graph lacks its waits
-  # every time: Qt is unpacked, patched and configured as the shell's is,
-  # with its outputs and all else its configure is told left alone, and
-  # nothing of it is built.
+  # every time.
   qt-compiles-qml-after-what-it-imports =
-    graphical.pkgs.quickshell.qt6.qtdeclarative.overrideAttrs
+    configured "qt-compiles-qml-after-what-it-imports" shells
+      "${reader} . order";
+
+  # Qt as it comes, with every patch of the shell's but the one naming the
+  # waits, is refused by the same reader for each wait the patch names and
+  # no other (modules/quickshell/tests/qt-as-it-comes.sh). The check above
+  # passes over the one graph it reads, and the cases beside it are graphs
+  # written by hand, so this is where the reader is seen to refuse a graph
+  # Qt wrote, and for all of it: a reader that lost sight of some waits
+  # would pass the patched graph, which names more than it then asks for.
+  # A wait the patch names that this no longer finds lacked is one Qt needs
+  # no longer or gives itself now, one whose target Qt no longer has or
+  # one the reader stopped seeing, which the failure says and can't tell
+  # apart.
+  qt-as-it-comes-is-refused-for-its-waits = configured "qt-as-it-comes-is-refused-for-its-waits" (
+    shells.overrideAttrs
       (old: {
-        name = "qt-compiles-qml-after-what-it-imports";
-        # Read as soon as it's written, after whatever Qt's own recipe does
-        # there, the build's own phase left as Qt's is so the graph is the one
-        # ninja would be given. Ninja is asked for its order first, running
-        # nothing, since it refuses a circle of waits, which the reader would
-        # read as each waiting for the other. Its order is held to name the
-        # compiles, since ninja asked for an order of a graph it would write
-        # again first gives none and fails nothing.
-        postConfigure = (old.postConfigure or "") + ''
-          ninja -n > order
-          if ! grep --quiet --fixed-strings .rcc/qmlcache/ order; then
-            echo "ninja gave no order for Qt's QML compiles, so nothing was asked of a circle" >&2
-            exit 1
-          fi
-          ${lib.getExe pkgs.python3} ${../tests/qt_qml_waits.py} .
-        '';
-        dontBuild = true;
-        # Each output Qt names is given empty, since its configure was told
-        # where each goes and nothing was built to put there.
-        installPhase = ''
-          for output in $(getAllOutputNames); do
-            touch "''${!output}"
-          done
-        '';
-        dontFixup = true;
-      });
+        patches =
+          assert lib.assertMsg (lib.elem mend old.patches) "the shell's Qt no longer carries ${mend}";
+          lib.remove mend old.patches;
+      })
+  ) "${bash} ${held} ${mend} ${reader}";
+
+  # The script holding Qt as it comes, seen to end each way it can over
+  # readers and patches planted for it
+  # (modules/quickshell/tests/qt-as-it-comes-planted.sh), since over Qt it
+  # only ever passes: a word of the reader's it looks for could change, or
+  # one of its refusals stop refusing, with nothing to show it. It is a
+  # check of its own since it needs none of Qt, and one run from a hook of
+  # Qt's unpacking would pass unrun were that hook ever skipped.
+  qt-as-it-comes-refuses-each-reader-planted-wrong =
+    pkgs.runCommandLocal "qt-as-it-comes-refuses-each-reader-planted-wrong" { }
+      ''
+        ${bash} ${../tests/qt-as-it-comes-planted.sh} ${held}
+        touch $out
+      '';
 
   # What qt-compiles-qml-after-what-it-imports reads Qt's graph by, held to
   # graphs written by hand that each lack one thing, since that check runs

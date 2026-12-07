@@ -289,10 +289,30 @@ or launchd, and [`home.nix`][2] the account's.
   rather than `exhausted` then: that listing may name garbage the pass
   couldn't take, so it rests as any that fell short. On 7 December two
   passes a minute apart, made before the next listing was kept, rested a
-  disk six hours. Only while its rests still double, though: once they
-  reach the band's longest the next pass counts, since a failed listing
-  rests for hours with its ask standing, any account can keep one asked
-  for, and a nearly full disk surveys at every pass. Its status
+  disk six hours. Five such passes in a row at most, though: the sixth
+  counts, since a failed listing rests for hours with its ask standing,
+  any account can keep one asked for, and a nearly full disk surveys at
+  every pass. They are counted rather than told by the last rest's
+  length, which a disk just out of a six-hour rest had already spent.
+  The row begins again when a pass told of no listing empties a disk
+  just out of an emptied rest, and with whatever drops its rest: a pass
+  that reaches, is stopped or is cut by its length, a healthy reading.
+  A restart forgets the count too, though it keeps an emptied rest. A
+  disk emptied while told of a listing, or by the pass that ends a row,
+  gets one pass a rest until then: a row begun again at every emptied
+  rest would give an ask that stands, or one let go as its row ends,
+  seven surveys a rest, where asks an account times now buy a row at
+  every other rest. Once a listing has spared a pass, one that runs out
+  told of none adds to the row too, as answers that alternate would
+  else buy a survey between each two spared passes, eleven in a row. A
+  pass that fell short otherwise neither adds to the row nor begins it
+  again. A pass a listing spares is journalled and told `relisting`, not
+  `exhausted`: the status doesn't say the disk has cleared all it may,
+  and a nearly full disk's notice says its store is to be listed again
+  and asks nothing of its owner, though a critically full one's still
+  asks. Only a reach says so: any other pass that runs out says
+  `exhausted`, a collect the system daemon answers `relisting` too, as
+  no row ends that word for it. An emptied disk's status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the
@@ -809,8 +829,9 @@ or launchd, and [`home.nix`][2] the account's.
   listing runs expires routine generations in the step that begins that
   listing and young ones in the step that begins the next. Generations
   that expire while the second runs wait out its rest, the guard saying
-  so, since any account may ask for a pass that expires and each listing
-  could otherwise bring the next without end. Nearly full no listing owes
+  so once, at the first that finds a rest owed, since any account may
+  ask for a pass that expires and each listing could otherwise bring
+  the next without end. Nearly full no listing owes
   a rest, so nothing is said of one and a listing begun there ends the
   row, though an ask given there skips no rest short of it. A listing
   that failed rests the same however full the store, since it freed
@@ -1046,9 +1067,9 @@ or launchd, and [`home.nix`][2] the account's.
   a backslash and a `!` in such a name go as their `\xNN` too, so
   pasted into a shell with no `$'...'` the line names a folder nobody
   keeps and runs nothing of the name. A name that is UTF-8 is said
-  so too when it holds a backslash, which fish reads as an escape
-  inside single quotes, or two blanks together, a tab or a line
-  break, with which the kit draws no line to type. `disk-guard
+  so too when it holds what the kit draws no line to type with, two
+  blanks together, a tab or a line break among them; one holding a
+  backslash keeps the kit's quoting, which fish reads as well. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's

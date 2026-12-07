@@ -31,6 +31,7 @@ import "ForYouCells.js" as Cells
 import "ForYouDrawers.js" as ForYouDrawers
 import "ForYouFilter.js" as Filter
 import "ForYouGone.js" as ForYouGone
+import "ForYouKeys.js" as ForYouKeys
 import "Lately.js" as Lately
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
@@ -345,6 +346,9 @@ Provider {
         Qt.callLater(looksHeard);
         Qt.callLater(armLift);
         replaceLately();
+        // The window that has the keys as this is made, which niri tells
+        // no change of until they move.
+        keysFollowed();
     }
     onLauncherChanged: Qt.callLater(retime)
 
@@ -2387,10 +2391,12 @@ Provider {
     }
     // Clear It on a row For You takes out itself, a given row or one that
     // holds rows: `taking` gives those taken out with it (ForYouGone.js),
-    // and u puts it back.
+    // and u puts back what that d took out, the row's record as it was
+    // before it, so what an earlier d took out of a kind's row stays out.
     // `moved`, where given, is told once it's out (true) or back (false),
     // as one of Lately's rows changes where it stands at once.
     function clearIt(key, taking, moved) {
+        const before = { said: undefined };
         return thing(Object.assign({
             key: `verb:on:look:clear:given:${key}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -2399,11 +2405,13 @@ Provider {
             hue: "action",
             stays: true,
             run: () => {
+                before.said = provider.givenGone[key];
                 provider.givenLeaves(taking(provider.givenGone));
                 moved?.(true);
             },
             undo: () => {
-                provider.givenLeaves(ForYouGone.putBack(provider.givenGone, { key }));
+                provider.givenLeaves(ForYouGone.heldRestored(provider.givenGone, key,
+                    before.said));
                 moved?.(false);
             }
         }, Words.ending("verb:on:look:clear")));
@@ -2465,6 +2473,49 @@ Provider {
     // said yes to For You as the one place for what wants him, 2026-11-08),
     // and the tray counts as one (ForYouHolds.qml's reopen).
     readonly property var toReopen: source("agents")?.toReopen ?? null
+    // The sessions it holds, each by its id and the offer it came in
+    // (ForYouGone.js's reopenNamed), which it's kept out of For You by.
+    function reopenNames() {
+        const boot = Sessions.restoring.boot;
+        return Sessions.toReopen.map(one => ForYouGone.reopenNamed(one, boot));
+    }
+    // Whether he took it out of For You and it holds no session that
+    // wasn't there then. Read from the sessions themselves, so it holds
+    // while Agents hasn't made its row, as in a shell not yet opened.
+    readonly property bool reopenOut: ForYouGone.holdsOnly(givenGone, ForYouGone.reopenKey(),
+        reopenNames())
+    // Sessions to Reopen as For You lists it. Its own ending, Not Now,
+    // puts off the last boot's alone, and one another machine carried
+    // here, or pi's host gave back, is never put off with them, so with
+    // any of those the row stood at For You's top whatever d did, until
+    // each was reopened or forgotten (Joel, 2026-12-06: rows "that are
+    // not removable"). Holding one, d takes the row out of For You and
+    // its counts until a session comes that wasn't there. With the last
+    // boot's in it too, d is still Not Now and still puts those off, as
+    // it did before the row could leave, and has no way back, as Not Now
+    // never had: the daemon's put-off has none, so a u here would say
+    // the row was back while those sessions were offered nowhere. With
+    // none of the last boot's it's Clear It, which puts nothing off or
+    // forgotten, and u puts the row back. Agents lists what is left.
+    function reopenRow(row) {
+        return keptAlike(itemsKept, ForYouGone.reopenKey(), [row], () => Object.assign({}, row,
+            { operands: () => provider.reopenOperands(row) }));
+    }
+    function reopenOperands(row) {
+        const own = typeof row.verbs === "function" ? row.verbs() ?? [] : [];
+        if (Sessions.apart.length === 0)
+            return own;
+        const key = ForYouGone.reopenKey();
+        const taking = gone => ForYouGone.heldTaken(gone, key, provider.reopenNames());
+        if (!own.some(one => one?.act === "ending"))
+            return own.concat([clearIt(key, taking)]);
+        return own.map(one => one?.act !== "ending" ? one : Object.assign({}, one, {
+            run: () => {
+                provider.givenLeaves(taking(provider.givenGone));
+                one.run();
+            }
+        }));
+    }
     readonly property string first: toReopen !== null ? toReopen.name
         : sessions.length > 0
         ? `${sessions[0].title} ${Sessions.wanted(sessions[0].presence?.wants?.kind)}`
@@ -2750,17 +2801,18 @@ Provider {
             // blocks as many as there are, and he can do it now: after a
             // boot it's the first thing to do.
             kind: "do",
-            is: "agents:to-reopen",
+            is: ForYouGone.reopenItem(),
             thing: { kind: "todo", ready: true, blocks: Sessions.toReopen.length },
             cell: () => null,
-            make: () => provider.toReopen
+            make: () => provider.reopenRow(provider.toReopen)
         }]).concat((provider.source("agents") ? sessions : [])
         .map(session => ({
             // Gathered in Agents once two ask (ForYou.js).
             kind: "agent",
-            // Its session and the ask itself, so a new ask is another (heldIn).
-            is: ["want", String(session.address).toUpperCase(), session.presence?.wants?.kind ?? "",
-                session.presence?.wants?.since ?? ""].join(":"),
+            // Its session and the ask itself (heldIn); which is the same
+            // ask once he took Agents out is ForYouGone.js's to say.
+            is: ForYouGone.wantNamed(session.address, session.presence?.wants?.kind,
+                session.presence?.wants?.since),
             thing: { kind: "todo", blocks: 1, since: session.presence?.wants?.since ?? null },
             cell: () => session,
             make: () => {
@@ -2912,9 +2964,9 @@ Provider {
     // The names of what each row that holds rows holds, by its key, as
     // `bands` stand: To Look At, To Try and To Read their bands, and Agents
     // every item with a cell behind it (cellRows). Agents' is read only
-    // while it's out, or for taking it out (`gone` null), since it asks
-    // the session behind every item, which move far oftener than the
-    // items.
+    // while he keeps anything out of it, or for taking it out (`gone`
+    // null), since it asks the session behind every item, which move far
+    // oftener than the items.
     function heldIn(bands, gone) {
         const names = items => items.map(item => item.is);
         const held = {};
@@ -2924,13 +2976,19 @@ Provider {
             held["on:waitingOnYou:kind:agent"] = cellsOf(bands.all)
                 .filter(group => group.cell !== null)
                 .reduce((all, group) => all.concat(names(group.items)), []);
+        // Sessions to Reopen holds its sessions, read only while it's out.
+        if (gone !== null && ForYouGone.reopenKey() in gone)
+            held[ForYouGone.reopenKey()] = reopenNames();
         return held;
     }
-    // A row taken out is let go once it holds something that wasn't there
-    // (ForYouGone.js's heldStanding), so it can't go out again as that
-    // leaves; it's back whole before then, the bands leaving nothing of
-    // it out. Asked after the bands change, never inside it, since what's
-    // let go is what they're read from, and as For You's rows are asked.
+    // A row that is one thing, Sessions to Reopen or one of Lately's, is
+    // let go once it holds something that wasn't there (ForYouGone.js's
+    // heldStanding), so it can't go out again as that leaves; it's back
+    // whole before then, the bands leaving nothing of it out. A kind's row
+    // is never let go here: what he took out of it stays out as other
+    // things arrive, and it's back holding those alone. Asked after the
+    // bands change, never inside it, since what's let go is what they're
+    // read from, and as For You's rows are asked.
     onForYouBandsChanged: Qt.callLater(provider.heldLetGo)
     function heldLetGo() {
         const gone = givenGone;
@@ -2948,17 +3006,79 @@ Provider {
     // one let-go that runs with the launcher shut, where the tray alone
     // says the count.
     onLatelyCriticalWholeChanged: Qt.callLater(provider.heldLetGo)
+    // A session whose ask Agents held as he took it out stays out however
+    // often it asks again, until he has been to it (ForYouGone.js's
+    // visited): by Go To, Deal With It, an answer or a line told it from
+    // here, or the keys having stayed in its own window. Where he was
+    // there until `at`, what it has asked since is none he saw. Nothing
+    // is read while Agents isn't out.
+    function cellVisited(address, at) {
+        const gone = givenGone;
+        const key = ForYouGone.agentsKey();
+        if (!(key in gone))
+            return;
+        const held = heldIn(bandsWhole(Math.max(liftedAt, Date.now())), gone)[key] ?? [];
+        givenLeaves(ForYouGone.visited(gone, key, address,
+            at === undefined ? held : ForYouGone.stoodBy(held, at)));
+    }
+    Connections {
+        target: Sessions
+        function onVisited(address) {
+            provider.cellVisited(address);
+        }
+    }
+    // The keys in a window count only where it's one session's own, the
+    // one Go To would raise, running or parked: a session with no window
+    // here, or one of several the shell places in the same window, is
+    // not known to be where he is. And only as they leave it for another
+    // having stayed (ForYouKeys.js's keysMoved): while they're in it he
+    // sees all it asks, so nothing it asks then is new to him, and the
+    // pointer crossing a window is no being there. A stay begins again
+    // as he takes Agents out (keysRestart), so the window he pressed d
+    // from counts only if he stays on after; another row's d clears no
+    // session, so it leaves a stay as it stood. Only the sessions he
+    // cleared and hasn't been to are looked for.
+    property var keysAt: ForYouKeys.keysNowhere()
+    // The time the keys are followed by: now, but for a case that says
+    // its own times.
+    property var keysClock: () => Date.now()
+    function keysFollowed() {
+        const moved = ForYouKeys.keysMoved(keysAt, Niri.focused ?? null, keysClock());
+        keysAt = moved.keys;
+        return moved;
+    }
+    function keysRestart(out) {
+        if (out)
+            keysAt = ForYouKeys.keysCleared(keysAt, keysClock());
+    }
+    Connections {
+        target: Niri
+        function onFocusedChanged() {
+            const moved = provider.keysFollowed();
+            const cells = moved.left === null ? []
+                : ForYouGone.unvisited(provider.givenGone, ForYouGone.agentsKey());
+            if (cells.length === 0)
+                return;
+            const there = ForYouKeys.windowsOwner(
+                Sessions.running.concat(Sessions.parked), moved.left);
+            if (cells.includes(there))
+                provider.cellVisited(there, moved.at);
+        }
+    }
     // How many things the tray counts sit inside rows he took out, which
     // it takes off its count (ForYouHolds.qml's out), so the tray, For
     // You's row and its rows say one number. What To Read holds is never
     // counted. The critical notices in a row of Lately's he took out are
-    // among them.
+    // among them, and so is Sessions to Reopen while Agents hasn't made
+    // its row: the tray counts the sessions themselves, and no band holds
+    // the row then to be the fewer for it.
     readonly property int takenOut: {
         const shown = forYouBands;
         const whole = bandsWhole(Math.max(liftedAt, Date.now()));
         const fewer = band => whole[band].length - shown[band].length;
         return (shown === whole ? 0 : fewer("all") + fewer("look") + fewer("try"))
-            + criticalNotices.length - criticalShown.length;
+            + criticalNotices.length - criticalShown.length
+            + (toReopen === null && reopenOut ? 1 : 0);
     }
     Binding {
         target: ForYouHolds
@@ -3148,12 +3268,14 @@ Provider {
             }),
             // What d reads of it (Launcher's actionsOf): Clear It alone, so
             // d takes the row out and never reaches into what it holds,
-            // which stays as it is, found in Agents and by :filter. It's
-            // out, with what it holds off every count, until a row
-            // arrives inside that wasn't there, and u puts it back (Joel,
-            // 2026-12-06: every row at the top goes on one key).
+            // which stays as it is, found in Agents and by :filter. What
+            // it held is out, off every count, as other rows arrive
+            // inside, which it's back holding alone, and u puts back what
+            // that d took (Joel, 2026-12-06: every row at the top goes on
+            // one key).
             operands: () => [provider.clearIt(key, gone => ForYouGone.heldTaken(gone, key,
-                provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? []))],
+                provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? []),
+                kind === "agent" ? provider.keysRestart : undefined)],
             verbs: () => rows,
             targets: () => rows,
             run: () => provider.launcher?.enter(row)
@@ -3232,10 +3354,11 @@ Provider {
             : holds(bands.read) ? ["on:waitingOnYou:kind:read"]
             : looks.history.some(one => one.id === id)
                 || lookedRows().some(row => row.look === id) ? ["on:waiting:history"] : null;
-        // A link that leads through a row he took out puts it back, since
-        // he asked for what it holds.
-        if (through !== null && through.length > 0 && through[0] in givenGone)
-            givenLeaves(ForYouGone.putBack(givenGone, { key: through[0] }));
+        // A link that leads to a look he took out with its row puts that
+        // look back, since he asked for it; the rest of what he took out
+        // there stays out.
+        if (through !== null && through.length > 0)
+            givenLeaves(ForYouGone.heldBack(givenGone, through[0], `look:${id}`));
         return through === null ? null : {
             trail: ["collection:on", "on:waitingOnYou"].concat(through),
             spot: `on:look:${id}`

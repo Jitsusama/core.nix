@@ -178,6 +178,13 @@ pub fn cell<'a>(row: &'a Row, name: &str) -> &'a str {
     row.get(name).map_or("", String::as_str)
 }
 
+/// A row's words in the `parts` named, for a row that names nothing to
+/// be known by from one read to the next.
+pub fn worded(row: &Row, parts: &[&str]) -> String {
+    let cells: Vec<&str> = parts.iter().map(|part| cell(row, part)).collect();
+    cells.join("\t")
+}
+
 /// What is due of the bookings: each queued behind rows that are done
 /// said once to the session that asked for it, else to the sheet's
 /// keeper, and to the lead of them all while three or more stand so.

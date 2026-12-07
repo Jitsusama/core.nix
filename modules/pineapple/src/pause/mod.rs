@@ -114,7 +114,8 @@ pub struct Took {
     pub realm: Option<String>,
 }
 
-/// What a stop standing couldn't hold again at a look, and why.
+/// What a stop standing couldn't hold again at a look, and why; or
+/// its record's folder that an ask couldn't sync, though the stop holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unheld {
     /// What it is of: a realm's starts, one way agents' work or timers
@@ -135,18 +136,22 @@ pub struct Tended {
     pub skipped: bool,
     /// Agents' work started since the stop, frozen now.
     pub froze: Vec<String>,
+    /// Agents' timers a stop had noted, found running and stopped, each
+    /// named once though two stops found it.
+    pub found_running: Vec<String>,
     /// The realms whose agents' starts, open while a stop stands, are
     /// refused now; mycelium's own realm is the empty name.
     pub refused: Vec<String>,
     /// What a stop standing couldn't hold again: agents' starts open
     /// that couldn't be refused, or work and timers that couldn't be
-    /// listed, written down, frozen or stopped.
+    /// listed, written down, frozen or stopped; and a record's folder
+    /// that couldn't be synced.
     pub unheld: Vec<Unheld>,
     /// Whether agents' starts were listed this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
     pub asked_starts: bool,
-    /// Each stop standing, by its id, so a failure of one that wasn't at
-    /// the last look is told afresh.
+    /// Each stop standing, by its id, so what was told is told afresh
+    /// once none of the last look's stands.
     pub stood: Vec<String>,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
@@ -210,12 +215,12 @@ pub fn stop(
     write_paused(state, id, &paused)?;
     let mut failed = Vec::new();
     let timers = units::active_timers(plan, runs).unwrap_or_else(|why| {
-        failed.push(couldnt("list agents' timers", &why));
+        failed.push(standing::unlisted_at_stop("timers", &why));
         Vec::new()
     });
     let work: Vec<String> = units::agents_work(plan, runs).map_or_else(
         |why| {
-            failed.push(couldnt("list agents' work", &why));
+            failed.push(standing::unlisted_at_stop("work", why.why()));
             Vec::new()
         },
         |work| work.into_iter().map(|unit| unit.id).collect(),
@@ -254,9 +259,8 @@ pub fn stop(
             &mut failed,
         );
     }
-    let running = units::settle(plan, runs, "freeze", &work);
-    if !running.is_empty() {
-        failed.push(format!("couldn't freeze {}", running.join(", ")));
+    if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
+        failed.push(couldnt(&format!("freeze {}", running.join(", ")), &why));
     }
     let mut took = vec![Took {
         machine: host.to_owned(),
@@ -316,10 +320,10 @@ fn undo(
         .filter_map(Reached::from_kept)
         .collect();
     let mut failed = Vec::new();
-    let frozen = units::settle(plan, runs, "thaw", &froze);
-    if !frozen.is_empty() {
-        failed.push(format!("couldn't thaw {}", frozen.join(", ")));
-    }
+    let frozen = units::settle(plan, runs, "thaw", &froze).map_or_else(Vec::new, |(left, why)| {
+        failed.push(couldnt(&format!("thaw {}", left.join(", ")), &why));
+        left
+    });
     let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {
         failed.push(couldnt("start agents' timers", &why));
         left
@@ -400,6 +404,7 @@ pub fn tend(
     let standing = standing_ids(state);
     let held = stands(state).is_some();
     let mut tended = Tended::default();
+    let mut starts = standing::Gathered::default();
     for (_, mut paused) in pauses(state) {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {
@@ -412,11 +417,14 @@ pub fn tend(
             // by up to three asks' wait once a minute, as it does a stop.
             let again = standing::hold(plan, state, &mut paused, runs);
             tended.froze.extend(again.paused);
+            for timer in again.found {
+                if !tended.found_running.contains(&timer) {
+                    tended.found_running.push(timer);
+                }
+            }
             tended.unheld.extend(again.unheld);
             if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
-                tended.refused.extend(asked.refused);
-                tended.unheld.extend(asked.failed);
-                tended.asked_starts |= asked.listed;
+                starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
@@ -739,10 +747,23 @@ fn paused_file(state: &Path, id: &str) -> PathBuf {
 }
 
 fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
+    place_paused(state, id, paused, File::sync_all).map(|_unsynced| ())
+}
+
+/// Puts `paused` in place as the record of the stop `id`, and answers
+/// why `sync` couldn't sync its folder after, where it couldn't. A sync
+/// that fails isn't a record unwritten: it is in place, so answering
+/// that it failed would have its caller act on the old one; only an
+/// ask of agents' starts tells it, and all else goes on.
+fn place_paused(
+    state: &Path,
+    id: &str,
+    paused: &Value,
+    sync: fn(&File) -> io::Result<()>,
+) -> io::Result<Option<io::Error>> {
     let path = paused_file(state, id);
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
+    let folder = state.join(PAUSED);
+    fs::create_dir_all(&folder)?;
     let written = path.with_extension("new");
     let mut file = File::create(&written)?;
     file.write_all(format!("{paused:#}\n").as_bytes())?;
@@ -752,14 +773,9 @@ fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
     file.sync_all()?;
     fs::rename(&written, &path)?;
     // And its folder, so a realm written down before it is asked is still
-    // written down after a power loss that its node's hold outlasts. A
-    // sync that fails isn't a record unwritten: it is in place, where each
-    // look reads it, so answering that it failed would have its caller
-    // act on the old one.
-    if let Some(folder) = path.parent().and_then(|folder| File::open(folder).ok()) {
-        let _ = folder.sync_all();
-    }
-    Ok(())
+    // written down after a power loss that its node's hold outlasts.
+    let synced = File::open(&folder).and_then(|folder| sync(&folder));
+    Ok(synced.err())
 }
 
 /// An id as the file its record is kept in, as [`record::keep`] names it.

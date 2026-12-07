@@ -4527,26 +4527,14 @@ Scope {
 
     // The word that found a row by what else it's called ("sleep" for
     // Suspend the machine), shown after its name, so a row is never named
-    // by a word it doesn't say and Joel can see why it's there: the run of
-    // its other words that each word typed starts, or the first one.
+    // by a word it doesn't say and Joel can see why it's there. Its
+    // keywords hold its name too, so a search can say some words of each;
+    // only the others are shown (Fuzzy.js saidAs), read as the find made
+    // them ready rather than made ready again on each key.
     function saidAs(row) {
-        const typedWords = Fuzzy.words(typed);
-        // Its keywords hold its name too, and a hyphened word of it closed
-        // up, so a search can say some words of each; only the others are
-        // shown.
-        const named = new Set(Fuzzy.words(row ? row.name : "")
-            .reduce((all, word) => all.concat([word, word.replace(/-/g, "")]), []));
-        const own = row && row.keywords
-            ? Fuzzy.words(row.keywords.text ?? "").filter(word => !named.has(word)) : [];
-        const inName = word => Array.from(named).some(one => one.startsWith(word));
-        const typedOwn = typedWords.filter(word => !inName(word));
-        if (typedOwn.length === 0 || own.length === 0)
-            return "";
-        for (let at = 0; at + typedOwn.length <= own.length; at++) {
-            if (typedOwn.every((word, i) => own[at + i].startsWith(word)))
-                return own.slice(at, at + typedOwn.length).join(" ");
-        }
-        return own.find(word => word.startsWith(typedOwn[0])) ?? "";
+        const words = row?.keywords ?? null;
+        return Fuzzy.saidAs(typed, row ? row.name : "",
+            words && words.folded !== undefined ? words : words?.text ?? "");
     }
 
     // The fewest letters that reach a row from what's typed: the shortest
@@ -6197,9 +6185,11 @@ Scope {
         // A step into a place opens it as an opening does, the place made
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
-        if (row.from)
-            placeOpened = Steady.opened(prompt.keysTaken, row.from.settings.name,
-                openAsked >= 0 ? null : KeyTimes.now());
+        if (row.from) {
+            const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());
+            placeOpened = Steady.opened(prompt.keysTaken, steppedAt, row.from.settings.name,
+                steppedAt);
+        }
         // A row that marks what it holds once Joel's looked inside, as
         // For You's notices count as seen, says so only on a step in,
         // never when `:` lists its acts (Now.qml's noticesRow).
@@ -6773,8 +6763,6 @@ Scope {
             && Steady.making(placeOpened, source.settings.name, {
                 catches: source.catchesUp === true, now: KeyTimes.now(),
                 keys: prompt.keysTaken, within: makingSet() }));
-        if (open)
-            placeOpened = Steady.heardSince(placeOpened, due.map(source => source.settings.name));
         // When each began, by the shell's clock, which the pacing goes by:
         // a report said as one ends is moved by its own work.
         if (open)
@@ -11502,6 +11490,10 @@ Scope {
                 verb: root.verbOf(row),
                 chord: (row.chord ?? []).map(key => key.text).join(" "),
                 side: row.side ?? "",
+                // The word that found it, as its drawn row was handed it to
+                // say in quotes after its name, so a row that lost its
+                // word is seen to have; null while no row is drawn for it.
+                also: list.itemAtIndex(root.current)?.drawnRow.also ?? null,
                 // What's drawn after its name, what a row holds.
                 count: row.count ?? "",
                 // Its glyph's role, and whether what it says at its right
@@ -12476,8 +12468,10 @@ Scope {
         }
         // Every place is opened with the launcher, for a source catching
         // up with what went on while it was shut (Steady.making); one a
-        // step opened as it was asked for keeps its own.
-        placeOpened = open ? placeOpened ?? Steady.opened(prompt.keysTaken) : null;
+        // step opened as it was asked for keeps its own. Its time is its
+        // frame's where one is awaited, and now where none is.
+        placeOpened = open ? placeOpened ?? Steady.opened(prompt.keysTaken,
+            Steady.unawaited(openAsked, KeyTimes.now())) : null;
         tallyMarked();
         // An opening's selection rests anew, never on the last opening's.
         restsOn = null;
@@ -14669,7 +14663,7 @@ Scope {
         const sized = swappedAt ?? KeyTimes.now();
         // A source catching up with this opening is making its place only
         // soon after this frame (Steady.making).
-        placeOpened = Steady.drawnAt(placeOpened ?? Steady.opened(prompt.keysTaken), sized);
+        placeOpened = Steady.drawnAt(placeOpened ?? Steady.opened(prompt.keysTaken, sized), sized);
         const drawn = openFirstDrawn < 0 ? sized : openFirstDrawn;
         const took = Math.round(sized - asked);
         // Joel's wait runs from his chord to the frame niri shows at the
@@ -16858,7 +16852,6 @@ Scope {
                                             hue: Theme[commandRow.modelData?.hue
                                                 || (commandRow.act?.hue ?? "")] ?? Theme.text
                                             name: commandRow.named
-                                            plainName: commandRow.named
                                             count: commandRow.modelData?.title ?? ""
                                             side: commandRow.modelData?.key ?? ""
                                         }
@@ -17780,10 +17773,9 @@ Scope {
                                         && root.askedOver.includes(entry.index)
                                     // A flashed row's name is plain in the
                                     // flash's ink, as a selected one is.
-                                    name: selected || quiet || flashed || covered
-                                        ? entry.modelData.name
-                                        : root.marked(entry.modelData, matched)
-                                    plainName: entry.modelData.name
+                                    name: entry.modelData.name
+                                    markedName: selected || quiet || flashed || covered
+                                        ? "" : root.marked(entry.modelData, matched)
                                     finds: covered ? [] : Fuzzy.runs(matched)
                                     chord: entry.modelData.chord
                                     side: typeof entry.modelData.counts === "function"

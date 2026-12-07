@@ -3,8 +3,9 @@
 
 use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
+use super::relist::row_after;
 use super::status::{LastPass, Passing, Status};
-use super::{Aim, Guard, Rest, Watched, aim, ending};
+use super::{Aim, Guard, Rest, Watched, aim};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::Source;
@@ -334,6 +335,7 @@ impl Guard {
             unvouched: false,
             exhausted: true,
             emptied: true,
+            row: 0,
         })
     }
 
@@ -517,7 +519,9 @@ impl Guard {
             let aimed = aim(decision, surveyed);
             let end = self.pass_on(tick, device, &here, aimed, thresholds, &mut scan);
             // Taken after every pass, so one disk's answer isn't another's.
-            let relisting = scan.take_relisting() || self.relisting_on(device);
+            let relisting = self.told_relisting(device, &scan);
+            let uncounted = self.spared(device, &end, &scan);
+            scan.take_relisting();
             if decision == Decision::Collect {
                 self.rest_collect(tick.wall + self.stepped.elapsed().as_secs_f64(), &offered);
             }
@@ -530,7 +534,6 @@ impl Guard {
             // minutes on 25 November, and a rest counted from its start was
             // over before it ended.
             let since = self.stepped.elapsed().as_secs_f64();
-            let ended = tick.monotonic + since;
             if let Some(watched) = self.watched.get_mut(&device) {
                 let unvouched = unheard && !watched.rest.is_some_and(|rest| rest.unvouched);
                 // A pass that gave way to a disk shorter of room, to a
@@ -542,15 +545,12 @@ impl Guard {
                 // minute or two. Nor has one that ran out while Nix's
                 // garbage is listed again, here or by the system daemon it
                 // asked, which that listing may yet name: on 7 December
-                // two such passes rested a disk six hours. Only while its
-                // rests still double, though: a failed listing rests hours
-                // with its ask standing, any account can keep one asked
-                // for, and a nearly full disk surveys at every pass.
-                let doubling = watched
-                    .rest
-                    .is_none_or(|rest| rest.seconds < longest_rest(band));
-                let exhausted =
-                    matches!(end, End::Exhausted) && !unheard && !(relisting && doubling);
+                // two such passes rested a disk six hours. A few in a row
+                // only, though: a failed listing rests hours with its ask
+                // standing, any account can keep one asked for, and a
+                // nearly full disk surveys at every pass.
+                let ran_out = matches!(end, End::Exhausted) && !unheard;
+                let exhausted = ran_out && !uncounted;
                 // Filling or nearly full only: a healthy disk's rest goes at
                 // its next measure, so a long rest promised there would never
                 // hold, and a critically full one can't wait. Nor a
@@ -573,12 +573,13 @@ impl Guard {
                 watched.rest = fell_short.then(|| {
                     let seconds = ripens.map_or(doubled, |(seconds, _)| seconds);
                     Rest {
-                        until: ended + seconds,
+                        until: tick.monotonic + since + seconds,
                         seconds,
                         band,
                         unvouched,
                         exhausted,
                         emptied,
+                        row: row_after(watched.rest, ran_out, relisting, emptied),
                     }
                 });
                 keep_emptied(
@@ -697,7 +698,7 @@ impl Guard {
         let whole = surveyed.is_some() && matches!(goal, Goal::Upkeep | Goal::Reach);
         self.learn_from_pass(tick, device, (goal, why, whole), &report, scan, started);
         self.note_actions(here, &report.actions, (tick.wall, &given_up), &held);
-        let end = ending(&report.end);
+        let end = self.ended(device, why, &report.end, scan);
         let seconds = started.elapsed().as_secs_f64();
         let failing = say_pass(&report, scan, seconds, &crate::clock::stamp(tick.wall));
         // A journal on a full disk is told of and the step goes on, as each

@@ -21,5 +21,7 @@
   session line from outside words held whole and every address left off said, twenty to a
   line; and a record's fence comes back as the harness ran it, trimmed of each white space it
   trims and no other, in one walk, off only as it is, never looser, an env that's no object or
-  a fence that's no text strict and named; and a viewer's name is taken from outside only whole
+  a fence that's no text strict and named; and a viewer's name is taken from outside only whole;
+  and only the slashes a folder's path ends in are taken off, walked from its end, a run of
+  two million inside it or ending it read at once
 ''

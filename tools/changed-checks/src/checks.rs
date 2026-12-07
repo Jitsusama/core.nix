@@ -351,10 +351,21 @@ pub fn kept(
         fs::create_dir_all(folder).map_err(|error| unreadable(&error))?;
     }
     let lock = fs::File::create(path.with_extension("lock")).map_err(|error| unreadable(&error))?;
-    lock.lock().map_err(|error| unreadable(&error))?;
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(fs::TryLockError::WouldBlock) => {
+            // Said for as long as this run waits, so a keep that
+            // evaluates the record doesn't give way to the gate it
+            // keeps waiting (`gating::may_evaluate`).
+            let _awaited = crate::gating::awaits(path);
+            lock.lock().map_err(|error| unreadable(&error))?;
+        }
+        Err(fs::TryLockError::Error(error)) => return Err(unreadable(&error)),
+    }
     if let Some(found) = read_kept(path)? {
         return Ok(found);
     }
+    let _evaluating = crate::gating::evaluating(path);
     let found = evaluate()?;
     let writing = path.with_extension("writing");
     let text = serde_json::to_string(&found).map_err(|error| unreadable(&error))?;

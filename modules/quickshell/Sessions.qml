@@ -2429,7 +2429,8 @@ Singleton {
             { wants: wanting.some(session => session.presence?.session === one.id) }));
         const due = Reopening.carryOnsDue(asked, told, machineQueue.text(), now / 1000);
         for (const one of due) {
-            steer(runs(one.id).address, { text: carryOn, id: `carry-on-${now}-${one.id}` });
+            steerUnasked(runs(one.id).address,
+                { text: carryOn, id: `carry-on-${now}-${one.id}` });
             carryingOn.told.push({ id: one.id, at: now / 1000 });
         }
         const telling = due.map(one => one.id);
@@ -3187,7 +3188,8 @@ Singleton {
         console.info(`sessions: waking ${id}, parked here, kept at ${root.keptSaid(at)}`);
         const telling = next.told === root.carryOn;
         if (telling && !wokenByViewing(session) && carryOnNow(next.one, next.kept)) {
-            steer(session.address, { text: carryOn, id: `carry-on-${Date.now()}-${id}` });
+            steerUnasked(session.address,
+                { text: carryOn, id: `carry-on-${Date.now()}-${id}` });
             return;
         }
         wake(session, true);
@@ -3628,6 +3630,7 @@ Singleton {
     // (#6519's tenth round).
     function goTo(session, pressed, byPortal) {
         root.goneTo = pressed ?? { address: String(session.address ?? ""), at: Date.now() };
+        visit(session.address);
         readKittyPid();
         if (session.presence?.hosted)
             raisedOwn(viewerOf(session.presence));
@@ -4870,6 +4873,12 @@ Singleton {
     // it, and one unsent never left the shell, both apart from a refusal.
     signal unsteered(var session, string why, string act)
     function steer(address, fields, then) {
+        visit(address);
+        steerUnasked(address, fields, then);
+    }
+    // The same of the shell's own, which is no going there of Joel's: a
+    // session reopened told to carry on.
+    function steerUnasked(address, fields, then) {
         const upper = String(address).toUpperCase();
         const sent = PiSource.reaches();
         PiSource.steer(upper, fields, answer => {
@@ -5102,7 +5111,7 @@ Singleton {
     function named(presence) {
         const label = labelled(typeof presence.title === "string" ? presence.title : "");
         const title = presence.questInfo?.title;
-        const cwd = typeof presence.cwd === "string" ? presence.cwd.replace(/\/+$/, "") : "";
+        const cwd = typeof presence.cwd === "string" ? Viewers.unslashed(presence.cwd) : "";
         return {
             title: typeof title === "string" && title !== "" ? title : label.cut,
             folder: cwd !== "" ? cwd.slice(cwd.lastIndexOf("/") + 1) : label.folder
@@ -5687,6 +5696,16 @@ Singleton {
     // The session Go To was last asked for, and when, so a refusal can tell one Joel just
     // pressed for from one that came of no press, a walk's or a start's (Agents' refusedGoing).
     property var goneTo: ({ address: "", at: 0 })
+    // Joel was at the session `address` from here: he went to it, or said
+    // or answered something to it. What he took out of For You for it is
+    // held to the ask that stood then, and no longer to any it raises
+    // (Now.qml's cellVisited).
+    signal visited(string address)
+    function visit(address) {
+        const upper = String(address ?? "").toUpperCase();
+        if (upper !== "")
+            visited(upper);
+    }
     // Whether `session` sleeps in pi's host with no window, which only
     // viewing it wakes.
     // A window only the windows daemon's index names, which niri, its list

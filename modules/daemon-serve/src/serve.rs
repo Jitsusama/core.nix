@@ -20,7 +20,10 @@
 //! anew, which a watcher reads as its records being current. Asked
 //! again under its id for the same records, a watch keeps on at its new
 //! pace, telling at once what it held back rather than everything whole,
-//! as mycelium's node does (its PROTOCOL.md, The Daemon Interface).
+//! as mycelium's node does (its PROTOCOL.md, The Daemon Interface). A
+//! daemon that holds its own work back while nothing looks, as the
+//! agents daemon makes the fleet's moves once a second, is told as a
+//! watch drops its pace, which is the launcher opening on it.
 //!
 //! A daemon that serves something only while it's watched, as the notices
 //! daemon keeps a notice read while Now's Desktop is looked at, is
@@ -200,6 +203,9 @@ pub struct Shared {
     paced: Condvar,
     /// What's told as a watch begins or ends, once the daemon says.
     heed: OnceLock<Heed>,
+    /// What's told as a paced watch is kept on unpaced, once the daemon
+    /// says.
+    unpaced: OnceLock<Heed>,
     /// The daemon's own asks answered each on a thread of its own.
     slow: OnceLock<&'static [&'static str]>,
     /// The daemon's own asks answered knowing their connection, and what
@@ -252,6 +258,7 @@ impl Shared {
             }),
             paced: Condvar::new(),
             heed: OnceLock::new(),
+            unpaced: OnceLock::new(),
             slow: OnceLock::new(),
             peered: OnceLock::new(),
             fresh: OnceLock::new(),
@@ -267,6 +274,16 @@ impl Shared {
     /// the first a daemon gives is kept.
     pub fn on_watches(&self, heed: Heed) {
         let _ = self.heed.set(heed);
+    }
+
+    /// Tells `heed` each time a paced watch is kept on with no pace, from
+    /// then on, as the shut launcher's is when it opens; only the first a
+    /// daemon gives is kept. A watch begun unpaced is answered whole, and
+    /// one kept on at another pace still isn't looked at, so neither is
+    /// told. It's told with the records locked, as `on_watches`' is, so
+    /// it does no more than wake the daemon's own loop.
+    pub fn on_unpaced(&self, heed: Heed) {
+        let _ = self.unpaced.set(heed);
     }
 
     /// Answers these of the daemon's own asks each on a thread of its
@@ -756,8 +773,12 @@ fn kept_on(
     records: &BTreeMap<String, Value>,
     every: Option<Duration>,
 ) -> Option<Value> {
+    let paced = running.every.is_some();
     running.every = every;
     let Some(every) = every else {
+        if let Some(heed) = shared.unpaced.get().filter(|_| paced) {
+            heed();
+        }
         return running.held_back(records);
     };
     if let Some(due) = running.due {

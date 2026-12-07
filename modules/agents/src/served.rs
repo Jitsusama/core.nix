@@ -274,10 +274,20 @@ impl Served {
             .or_else(|| Some(&self.landed[*self.landed_at.get(key)?]))
     }
 
-    /// Every record as last served, Landed's last.
+    /// Every record as last served, Landed's last, as a case reads them:
+    /// the daemon's own readers want none of Landed's (`but_landed`).
+    #[cfg(test)]
     pub fn all(&self) -> impl Iterator<Item = &Value> {
         let landed = self.landed_at.values().map(|at| &self.landed[*at]);
         self.records.values().chain(landed)
+    }
+
+    /// Every record as last served but Landed's, for a reader that wants
+    /// none of those: there are thousands of them, and the two readers
+    /// that passed over each at every move to find their few took 8% of
+    /// the daemon's work with them in (perf, 2026-12-07).
+    pub fn but_landed(&self) -> impl Iterator<Item = &Value> {
+        self.records.values()
     }
 
     /// Landed's records as last served.
@@ -530,6 +540,49 @@ mod tests {
             (changed.changed, changed.gone.len()),
             (vec![reworded], 0),
             "a landing made anew under the key it had, saying more, is told"
+        );
+    }
+
+    // Who may hear a line and what's wanted of Joel were read from every
+    // record served at each move, Landed's thousands among them, none of
+    // which is a window's or a want.
+    #[test]
+    fn every_record_but_landeds_holds_each_row_and_whole_and_no_landing() {
+        let landing = json!({"key": "landed:o#1", "kind": "landed"});
+        let window = json!({"key": "agent-window:agents:P", "kind": "agent-window"});
+        let mut served = Served::default();
+        let made = Made {
+            windows: vec![window],
+            ..made(&[row("P", "working")], "").with_landed(Rc::new(vec![landing]))
+        };
+        served.take(made);
+        let kinds = |records: Vec<&Value>| -> Vec<String> {
+            let mut kinds: Vec<_> = records
+                .iter()
+                .filter_map(|one| one["kind"].as_str().map(str::to_owned))
+                .collect();
+            kinds.sort();
+            kinds
+        };
+        assert_eq!(
+            (
+                kinds(served.but_landed().collect()),
+                kinds(served.all().collect())
+            ),
+            (
+                vec![
+                    "agent-window".to_owned(),
+                    "row".to_owned(),
+                    "summary".to_owned()
+                ],
+                vec![
+                    "agent-window".to_owned(),
+                    "landed".to_owned(),
+                    "row".to_owned(),
+                    "summary".to_owned()
+                ]
+            ),
+            "but Landed's, then all"
         );
     }
 

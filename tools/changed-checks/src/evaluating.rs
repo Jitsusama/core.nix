@@ -9,7 +9,7 @@ use std::time::Instant;
 use crate::beside::Slots;
 use crate::checks::{self, Derivations};
 use crate::runs::{Evaluation, Run};
-use crate::{HERE, pressure, run};
+use crate::{HERE, gating, refusing, run};
 
 /// Each evaluation goes past nix's evaluation cache. Evaluated through
 /// `--apply`, a result can't be kept there, so the cache saved nothing (one
@@ -104,7 +104,23 @@ pub fn evaluated(
     let at_once = checks::at_once_here(env::var_os(HERE).is_some());
     let shared = SHARED.with_borrow(Clone::clone);
     let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
-    evaluated_sharing(flake, system, names, evaluation, (at_once, shared))
+    evaluated_sharing(flake, system, names, evaluation, (at_once, shared, None))
+}
+
+/// Evaluate as `evaluated` does, with each read of a built path refused
+/// unless the flake `base` holds one among the same checks, as a tree's
+/// checks are before a merge (`refusing.rs`).
+pub fn evaluated_refusing(
+    (flake, base): (&str, &str),
+    system: &str,
+    names: &[String],
+    evaluation: &mut Evaluation,
+) -> Result<Derivations, String> {
+    let at_once = checks::at_once_here(env::var_os(HERE).is_some());
+    let shared = SHARED.with_borrow(Clone::clone);
+    let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
+    let sharing = (at_once, shared, Some(base));
+    evaluated_sharing(flake, system, names, evaluation, sharing)
 }
 
 /// Evaluate as `evaluated` does, `at_once` chunks at a time.
@@ -115,17 +131,19 @@ pub fn evaluated_by(
     evaluation: &mut Evaluation,
     at_once: usize,
 ) -> Result<Derivations, String> {
-    evaluated_sharing(flake, system, names, evaluation, (at_once, None))
+    evaluated_sharing(flake, system, names, evaluation, (at_once, None, None))
 }
 
 /// Evaluate as `evaluated_by` does, each chunk in one of the places
-/// `shared` holds where another side evaluates beside this one.
+/// `shared` holds where another side evaluates beside this one, and with
+/// each read of a built path refused where `refusing` names the base's
+/// flake, unless the base holds one among the chunk's checks too.
 fn evaluated_sharing(
     flake: &str,
     system: &str,
     names: &[String],
     evaluation: &mut Evaluation,
-    (at_once, shared): (usize, Option<(&Slots, bool)>),
+    (at_once, shared, refusing): (usize, Option<(&Slots, bool)>, Option<&str>),
 ) -> Result<Derivations, String> {
     let checks = format!("{flake}#checks.{system}");
     let chunks = checks::chunks(names);
@@ -142,7 +160,7 @@ fn evaluated_sharing(
         &chunks,
         &checks::begin_order(&chunks),
         at_once,
-        || !pressure::memory_stalled(),
+        gating::may_evaluate,
         |chunk| {
             // Said before the place is left, so none that waits takes it:
             // no chunk of this side's, and where this is the base's no
@@ -157,7 +175,7 @@ fn evaluated_sharing(
             // Beside another side, a chunk waits for a place the two share,
             // and has none once the base wasn't had. A stall is asked of
             // there too, as this side's first worker asks nothing of it.
-            let calm = || !pressure::memory_stalled();
+            let calm = gating::may_evaluate;
             let gone = || failed.get().cloned();
             let _place = side
                 .as_ref()
@@ -165,7 +183,30 @@ fn evaluated_sharing(
                 .transpose()?;
             let began = Instant::now();
             let asked: [&str; 6] = ["eval", "--json", &checks, "--apply", &selecting, UNCACHED];
-            let evaluated = run("nix", &pure(&asked)).map_err(said)?;
+            let evaluated = match refusing.map(|base| (base, refusing::asked(&asked, true))) {
+                None => run("nix", &pure(&asked)).map_err(said)?,
+                Some((_, Ok(evaluated))) => evaluated,
+                Some((_, Err(refusing::Ended::Failed(why)))) => return Err(said(why)),
+                Some((base, Err(refusing::Ended::Refused))) => {
+                    let there = format!("{base}#checks.{system}");
+                    let same: [&str; 6] =
+                        ["eval", "--json", &there, "--apply", &selecting, UNCACHED];
+                    if matches!(refusing::asked(&same, false), Err(refusing::Ended::Refused)) {
+                        refusing::say_the_bases();
+                        run("nix", &pure(&asked)).map_err(said)?
+                    } else {
+                        // Said before the trace is asked for, which takes as
+                        // long again, so no chunk begins meanwhile; and only
+                        // the first to fail asks, so one trace is printed.
+                        let first = failed.get().is_none();
+                        let why = said(refusing::READS_BUILT.to_owned());
+                        if first {
+                            refusing::traced(&asked);
+                        }
+                        return Err(why);
+                    }
+                }
+            };
             let took = began.elapsed();
             let derivations: Derivations = serde_json::from_str(&evaluated)
                 .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))

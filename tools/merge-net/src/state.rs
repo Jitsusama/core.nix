@@ -19,6 +19,9 @@
 //! - `unwritten.json`: each failure of a held test still owed to its
 //!   hold, a test, a head and when it was first owed, until a write of
 //!   the hold places it or a day gives it up.
+//! - `mac-unweighed.json`: since which head main has moved files a
+//!   Mac's checks read in merges the net asked no Mac to compare, for a
+//!   reader; nothing clears it yet (`macs.rs`).
 //! - `unsettled.json`: a held test whose search couldn't tell which merge
 //!   broke it, kept like a hold but leaving switches alone.
 //! - `already-runs.json`: a hold whose bad merge the machine already runs,

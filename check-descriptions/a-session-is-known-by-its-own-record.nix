@@ -4,6 +4,7 @@
   or else through the kitty it runs in, and gone once its record or its process is; and those to reopen are the last boot's until
   put off, then those another machine carried here, newest first, never put off; and Reopen
   Them All's lists given before niri says its screens count what they find gone as one walk;
+  and a session's folder is named at once past a long run of slashes inside its path;
   and an ask Joel put off stays among those put off, rung for no more, while its session stands
   on that ask, though the daemon no longer says so, and a new ask there never is; and two
   asks put off a moment apart are written one at a time, the second following the first
@@ -11,5 +12,6 @@
   read before anything asks;
   and Super+S's thread's key on one running on another machine with no window here opens the
   Portal on it under an app id of its address, raises that window at a second press rather
-  than open another, and joins it as any Go To does where no Portal is installed
+  than open another, and joins it as any Go To does where no Portal is installed; and a Go
+  To, and an act of his steered to a session, say he was at it
 ''

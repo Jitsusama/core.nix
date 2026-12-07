@@ -211,6 +211,40 @@ def test_a_terminal_is_told_what_the_launcher_lists_for_the_same_words(shell: Sh
     shell.close_launcher()
 
 
+def test_a_review_says_after_its_name_only_a_word_its_name_lacks(shell: Shell) -> None:
+    """A review typed for by "reviews" is handed no word to say; typed on with "ch", "changes".
+
+    "reviews" stood in quotes after every review's name (WCJQSG, 2026-12-07): the name says
+    Review, and the row's other words hold its plural. The same row found by a word no name
+    says is handed it, so a row that says nothing is told from one whose word never comes.
+    """
+    kept(shell, CHANGES)
+    served(shell, "reviews", both)
+
+    def handed(typed: str) -> Json:
+        """Type this and give the review selected, as its drawn row was handed it."""
+        shell.answer(typed)
+        shell.launcher_until(
+            lambda shown: (
+                shown["typed"] == typed
+                and (shown["selected"] or {}).get("name") in (TERN, GODWIT)
+                and shown["selected"]["also"] is not None
+            )
+        )
+        selected = cast("Json", shell.showing()["selected"])
+        shell.close_launcher()
+        return selected
+
+    plural = handed("reviews")
+    assert plural["also"] == "", (
+        f"a review's row says {plural['also']!r} after a name that says it: {plural}"
+    )
+    other = handed("reviews ch")
+    assert other["also"] == "changes", (
+        f"a review found by a word its name lacks says {other['also']!r} after it: {other}"
+    )
+
+
 def test_what_was_picked_orders_what_a_terminal_is_told_before_any_opening(shell: Shell) -> None:
     """Picks kept from before a restart order a find asked before the launcher has opened.
 

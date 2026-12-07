@@ -10,10 +10,13 @@
 //! look of the carrier journals and keeps in look.rs. What the machine's
 //! mycelium answers in each realm is in realms.rs, and how agents' starts
 //! are held while a stop stands in standing.rs; what its systemctl says
-//! of a name it doesn't know is in systemd.rs.
+//! of a name it doesn't know is in systemd.rs, and what is told of work
+//! it shows as other than running or says nothing of in frozen.rs.
 
 mod again;
 mod carry;
+mod ends;
+mod frozen;
 mod held;
 mod locked;
 mod look;
@@ -26,6 +29,7 @@ mod shell_written;
 mod since;
 mod standing;
 mod started;
+mod synced;
 mod systemd;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -75,6 +79,8 @@ struct Machine {
     unshown: Vec<&'static str>,
     /// Units systemd can't freeze or thaw, though they run.
     stuck: Vec<&'static str>,
+    /// Units systemd shows as other than active or inactive, with how.
+    shown_as: Vec<(&'static str, &'static str)>,
     refusing: Option<&'static str>,
     unreached: Option<&'static str>,
     dropped: Option<&'static str>,
@@ -526,10 +532,12 @@ fn a_step_a_resume_cannot_take_is_tried_again_after_a_minute() {
     let took = pause::settle(&plan(), &other, "here", 2, &mut there).expect("settles");
     assert_eq!(
         pause::said("resuming", &took, None),
-        "resuming every session on here and mac; here couldn't thaw work-1-2.scope, tried \
+        "resuming every session on here and mac; here couldn't thaw work-1-2.scope: Failed \
+         to thaw unit work-1-2.scope: Device or resource busy (exit status: 1), tried \
          again each minute",
-        "work systemd can't thaw is told by name, and not what it thawed beside it or \
-         what ended, which is as good as thawed"
+        "work systemd can't thaw is told by name with what systemd said of it, and not \
+         what it thawed beside it or what ended, which is as good as thawed, nor what \
+         systemd said first, of the one that ended"
     );
     let _ = fs::remove_dir_all(&other);
     tend(&state, 2 + 60_000, &mut here);
@@ -603,8 +611,9 @@ fn a_stop_that_cannot_list_agents_work_says_so() {
     assert_eq!(
         pause::said("stopping", &took, Some(3)),
         "stopping 3 sessions on here and mac; here couldn't list agents' timers: refused \
-         here, couldn't list agents' work: refused here",
-        "Joel is told what wasn't paused"
+         here, so none is stopped until a look lists them, couldn't list agents' work: \
+         refused here, so none is frozen until a look lists it",
+        "Joel is told what wasn't paused, and that none of it is"
     );
     let _ = fs::remove_dir_all(&state);
 }

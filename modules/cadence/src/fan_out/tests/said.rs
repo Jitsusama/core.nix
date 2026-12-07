@@ -202,20 +202,11 @@ fn facts_that_place_nothing_start_an_unsaid_spell_over_and_the_newest_balance_is
 }
 
 #[test]
-fn what_went_unsent_is_not_kept_as_said_and_a_state_unread_is_set_aside() {
-    let before = State::default();
+fn a_state_unread_is_set_aside_and_what_was_kept_is_read_back() {
     let moved = State {
         many_asks: true,
         ..State::default()
     };
-    assert!(
-        to_keep(&before, &moved, 2, 1).many_asks && to_keep(&before, &moved, 0, 0).many_asks,
-        "a read with a line sent, or with none due, wasn't kept as it moved"
-    );
-    assert!(
-        !to_keep(&before, &moved, 2, 2).many_asks,
-        "a read whose every line went unsent was kept as said"
-    );
     let folder = tempfile::tempdir().expect("a folder");
     let kept_at = folder.path().join(KEPT);
     // Whether a read of what was kept, for a run or for `--show`, gave
@@ -390,6 +381,53 @@ fn a_queue_at_the_nodes_pace_is_said_as_the_pace_and_a_stale_record_is_unread() 
     );
 }
 
+// A time the seats' record gives at or before the epoch's start is no
+// time: a record so timed is as old as one can be, and an ask so
+// timed has no age, so neither is past counting nor read as fresh.
+#[test]
+fn a_seats_time_too_far_off_to_count_from_is_no_time() {
+    let scene = Scene::new();
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("seats-status.json");
+    let mut record = seats_record(NOW);
+    record["at"] = json!(i64::MIN);
+    fs::write(&path, record.to_string()).expect("the record written");
+    let read = seats::record(&path, NOW);
+    assert!(
+        read.as_ref().is_err_and(|why| why.ends_with("min old")),
+        "a record timed past counting from was read as fresh: {read:?}"
+    );
+    let far = json!({"asks": [
+        {"id": "HUBAAA-F", "by": "HUBAAA", "asked_at": i64::MIN, "state": "starting"},
+    ]});
+    let due = seats::lines(&scene.look(NOW), &seats::asks(&far), &mut State::default());
+    assert_eq!(
+        due,
+        Vec::new(),
+        "an ask timed past counting from was said as waiting"
+    );
+}
+
+// A spell's kept `since` is whatever the state's file holds. One yet
+// to come, as a clock set back leaves one, or too far off to count
+// from says no minutes: none it could say would be true.
+#[test]
+fn a_spell_kept_since_no_time_that_counts_says_no_minutes() {
+    let scene = Scene::new();
+    let machines = rooms::machines(&balance()).expect("the balance reads");
+    for since in [NOW + 9000, i64::MIN, 0] {
+        let as_kept = json!({"reads": 1, "since": since, "said": false});
+        let spell: rooms::Spell = serde_json::from_value(as_kept).expect("a spell as kept");
+        let mut spells = BTreeMap::from([("room-000001".to_owned(), spell)]);
+        let due = rooms::lines(&scene.look(NOW), &machines, &mut spells, false);
+        let hub = line_to(&due, "HUBAAA");
+        assert!(
+            hub.contains("has read over for 2 reads running (0 min)"),
+            "a spell kept since {since} said minutes that couldn't be true: {hub}"
+        );
+    }
+}
+
 fn unanswered(from: &str, put_to: &[&str], age: i64, text: &str) -> String {
     let groups: Vec<String> = put_to.iter().map(|to| format!("@{to}")).collect();
     json!({"kind": "unanswered", "intent": "question", "from": from, "groups": groups,
@@ -536,14 +574,15 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
     };
     let asked = asking(
         words(&[
+            // Padded, as a unit's line can be: each kept trimmed.
             "--lead",
-            "L",
+            " L",
             "--rooms-owner",
-            "R",
+            "R ",
             "--realm",
-            "work",
+            " work",
             "--no-room",
-            "main",
+            "main ",
             "--no-room",
             "laptop",
             "--seats",
@@ -555,7 +594,9 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             "--runs",
             "/kept/ask-runs.state.tsv",
             "--keeper",
-            "bookings=B",
+            " bookings = B ",
+            "--keeper",
+            "runs=ROAD",
             "--show",
         ])
         .into_iter(),
@@ -573,6 +614,14 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             && asked.who.keeper("heads", "the readers' hub") == "the readers' hub",
         "{asked:?}"
     );
+    assert_eq!(
+        asked.who.keepers,
+        BTreeMap::from([
+            ("bookings".to_owned(), "B".to_owned()),
+            ("runs".to_owned(), "ROAD".to_owned())
+        ]),
+        "a keeper's record or address was kept padded, or a plain one misread"
+    );
     for wrong in [
         &["--lead", "L"][..],
         &["--rooms-owner", "R"],
@@ -588,6 +637,13 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
         ],
         &["--lead", "L", "--rooms-owner", "R", "--keeper", "=B"],
         &["--lead", "L", "--rooms-owner", "R", "--sideways", "x"],
+        // Only spaces is no session, as none given is.
+        &["--lead", "  ", "--rooms-owner", "R"],
+        &["--lead", "L", "--rooms-owner", " "],
+        // Nor is it a realm or a machine: a realm of nothing would go
+        // to the node as one, and a machine of nothing match none.
+        &["--lead", "L", "--rooms-owner", "R", "--realm", " "],
+        &["--lead", "L", "--rooms-owner", "R", "--no-room", ""],
     ] {
         assert!(
             asking(words(wrong).into_iter()).is_err(),

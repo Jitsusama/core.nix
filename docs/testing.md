@@ -22,6 +22,17 @@ removed, or no longer evaluates. A check whose derivation is the same
 proves what it proved before, so only the others need building, and it
 builds them, all but the VM tests, which `run-subtests` takes a piece of
 and `merge-net needs` names where one runs whole before a merge.
+A run that builds evaluates the tree with every read of a built path
+refused, since a check that asks a package's output anything while it is
+evaluated, as `builtins.pathExists` of a file in it does, has Nix build
+that package inside each evaluation, before anything is compared: with
+two such checks one round of the net spent 1343.6 s evaluating on 7
+December. A read the base holds among the same checks is said and left,
+as it is no part of the change; any other fails the run, with Nix's trace
+of the file and line that read it, and the check looks at the built file
+in its own build instead. A run that only names what moved, as the net's
+is, refuses nothing, so a read that reached main costs a round time and
+never stops it.
 `--build` adds every VM test the change moved, which no gate asks for, so
 it says how many before it sends them: on 6 November one run for a change
 to the shell alone held every VM builder for 66 minutes. A named check
@@ -94,7 +105,12 @@ them. With `--here` it keeps each head on its own machine instead, for
 one that builds for itself with no builder lent, in one of the four
 turns nix-offload gives its gates there, and keeps nothing on a machine
 that doesn't: on 2026-12-05 the first gate to meet a new main on such a
-machine spent 965 of its 2,142 s evaluating it. A gate whose base no
+machine spent 965 of its 2,142 s evaluating it. Beside a gate on its
+machine a keep evaluates one chunk of each kind at a time, since on
+2026-12-07 one that went eight at once beside two gates took a room to
+its memory limit; it keeps its full pace for a gate that waits for the
+very head it evaluates, and what it began before a gate started goes
+on. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on
@@ -254,8 +270,47 @@ through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
 at each commit. A head behind origin's main merges as it stands where
-main has moved none of its files since, and one whose files main has
-moved takes main in and is gated again. It
+main has moved none of its files since. Where main has moved one, or one
+in a crate the change's crates read or are read by, `ready` builds again,
+at what the head lands as, each check the earlier pass's run named, VM
+tests apart: one main's moves don't reach builds nothing, and nothing is
+taken in. A head whose pass went stale takes main in and is gated again
+instead, and is told why, where the machine
+doesn't build its own checks (`nix-offload/builds-itself`) or kept no
+pass of its own, where a gate goes in the tree asked from or a run
+`ready` started at the head goes on or didn't pass, where `needs`
+wasn't heard or named a VM test that nix didn't answer for, or one
+the merge builds otherwise than the head does whose pass at the head
+doesn't stand, where
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
+change took a path away, which a file main moved may name, or where the
+run named a check nix can't be handed. Where a nix file is among those
+main moved that left the pass stale, `ready` asks nix for the names of
+the checks at the commit that passed and at what the head lands as, and
+builds each the merge has that the pass lacked too, wherever main made
+it, VM tests apart. A check main first made to read the change's files
+under the name it had isn't built, nor, where main moved no such nix
+file, one it added or renamed outside the crates the change shares with
+main, and the net runs it
+after the merge, as it does for a head whose files main left alone. A
+head that holds main is asked
+for a pass there of each VM test `needs` named, as any head is, and what
+the earlier pass named is built all the same. So is a head behind main
+where nix gives each such test, at what the head lands as, the very
+derivation it has at the head: nothing main moved reaches it, so its pass
+at the head stands. Where main's moves do reach one, it runs again at a
+head that holds main, but for `vm-desktop-keeps-pace`, the one test
+`tools/merge-net/must-run.txt` says a revert mends. For a head whose pass
+main's moves left stale, that test's pass at the head stands while the
+head is no more than ninety minutes behind main, counted from the first
+merge main made that the head lacks: a test of 26 minutes can't pass at
+the main of the minute while main moves every few, so the net runs it
+after the merge and holds a merge it fails at. Past ninety minutes, or
+where git doesn't say when that merge was made, it too runs again at a
+head that holds main. A VM test
+main has since made read the change is not
+among those `needs` named there, and the net runs it after the merge, as
+for a head that named none. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and
@@ -281,7 +336,8 @@ each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
-where it doesn't, each run of nix stopped at fifteen minutes; a machine that
+where it doesn't, each run of nix stopped at fifteen minutes, or at nine
+seconds for each check it builds where that is longer, up to an hour; a machine that
 isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check
@@ -412,8 +468,10 @@ louder: no run saw what main moved since, and on 2026-11-26 a change that
 passed at two commits merged as it stood after main moved a file it
 shared, and formatting went red on main. `ready` is a command its writer
 runs alone, and its writer merges on its yes: nothing queues a head. A
-head behind main that shares files with what main moved takes main in,
-and on the head that makes `ready` starts the run again itself. Until
+head that shares files with what main moved has the checks its pass
+named built again at the merge, by `ready` itself; where that can't be
+done it takes main in, and on the head that makes `ready` starts the run
+again itself. Until
 2026-12-07 such a change boarded a merge train, which merged every
 change aboard on one run of the merged tree; it was a queue, and two
 changes that break each other on main are now mended by whoever landed
@@ -424,7 +482,8 @@ main's moves; a clean pass past those goes unread, which costs a run at
 the head, and never lets a stale
 pass merge. `ready` holds no head for another's gate: a writer
 merges the minute its own checks pass at its head, and one whose pass a
-merge then left stale takes main in and runs again for what main moved.
+merge then left stale has `ready` build again what that pass named, at
+the merge.
 Until 2026-12-07 two changes sharing a file merged in the order their
 gates started: `ready` held the later one while the earlier gate ran and
 for ten minutes after, and `ready --wait` waited that out. It was a queue
@@ -505,10 +564,13 @@ breaks can stand at once: each keeps a hold of its own in the one file, the
 later under the earlier's `behind`, and one that lets switches through never
 stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same
 way and holds nothing, as no later head can say it passes. The net compares a Mac's checks only at
-a merge whose gate marked a comparison skipped, and a gate on a Linux room asks none: a round that
-moved files a Mac's checks read, with no merge marked, says so in the net's log and keeps
+a merge whose gate marked a comparison skipped, and a gate on a Linux room asks none: a round whose
+unmarked merges moved files a Mac's checks read by name says so in the net's log and keeps
 `mac-unweighed.json` in the net's state, which names the head a Mac's checks have stood unweighed
-since. A test that
+since. The net can't tell a gate that compared them on a Mac of its own, and it goes by name
+alone, so a package's sources, which a gate with a Mac counts too, aren't said. Nothing clears
+the file: remove it once a Mac has built its checks at a head, and the next such round starts it
+again. A test that
 failed before that merge too, or
 that didn't exist before it, as when a split moves a failing case under a
 new name, is a finding for its owner, and nothing is held. So is one
@@ -561,7 +623,12 @@ A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A search with no room asks there, not in the round, whether main's
+again. A test whose newest pass took twenty minutes or more runs behind its
+round the same way: the round ends on its other tests and says which go on
+behind it, and what such a test comes to is settled as the round's own are, a
+failure by a search and a flake by a list handed on in its place. Up to three
+such tests run at once, over the count a round runs at.
+A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
 it mid-round loses every run in flight; once its new build is installed, it
 starts no more runs and ends when those under way have, and the new build
