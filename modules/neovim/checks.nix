@@ -347,6 +347,8 @@ onLinux {
       # The same build told one thing more, which makes it a second build.
       again = list.overrideAttrs { again = true; };
     in
+    # Were the second build the first, the two would agree whatever it wrote.
+    assert list.drvPath != again.drvPath;
     pkgs.runCommandLocal "neovim-writes-its-waiting-list-the-same-twice" { } ''
       cmp ${list} ${again} || {
         echo "two builds of waiting.lua differ"
