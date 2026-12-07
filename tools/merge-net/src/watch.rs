@@ -7556,6 +7556,15 @@ mod tests {
             "a failure owed as it was heard waited past its round's end to be written: {}",
             said(&state)
         );
+        // Written as it was heard, the settle having let go too soon,
+        // it would say nothing of being kept, and prove nothing here.
+        assert_eq!(
+            said(&state)
+                .matches("that vm-a failed again at k is kept")
+                .count(),
+            1,
+            "the failure wasn't owed as it was heard, so the round's end had nothing to write"
+        );
     }
 
     #[test]
@@ -7579,6 +7588,13 @@ mod tests {
             (Ok(Some("r".into())), Some(json!("r")), Vec::new()),
             "a failure owed as it was heard waited past its look's end to be written: {}",
             said(&state)
+        );
+        assert_eq!(
+            said(&state)
+                .matches("that check-c failed again at r is kept")
+                .count(),
+            1,
+            "the failure wasn't owed as it was heard, so the look's end had nothing to write"
         );
     }
 
@@ -7696,29 +7712,88 @@ mod tests {
         // round asked only of the holds it began with, so the failure
         // at its head was written nowhere.
         let state = state("round-hold-made-after").at_once(1);
-        let file = state.root.join("hold.json");
         let made = json!({ "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m" });
-        let builds = std::sync::atomic::AtomicUsize::new(0);
-        // vm-a's two runs come first, so the third build is vm-b's.
-        let makes = move || {
-            if builds.fetch_add(1, Ordering::SeqCst) == 2 {
-                fs::write(&file, made.to_string()).unwrap();
-            }
-        };
         let world = Stand {
             head: "k".into(),
             merges: names("m k"),
             changed: changed("vm-a vm-b"),
-            as_it_builds: Some(Box::new(makes)),
+            as_it_builds: Some(made_at_the_third_build(&state, &made)),
             ..Stand::default()
         }
         .exits("k", "vm-a", &[1, 1]);
         let settler = Settler::new(&world, &state);
         let round = round_beside(&world, &state, "s", &settler);
         assert_eq!(
-            (round, state.hold().map(|hold| hold["fails_at"].clone())),
-            (Ok(Round::Failed("k".into())), Some(json!("k"))),
-            "a failure at k wasn't written to a hold made after it was heard: {}",
+            (
+                round,
+                state.hold().map(|hold| hold["fails_at"].clone()),
+                built_in_turn(&world).as_str()
+            ),
+            (
+                Ok(Round::Failed("k".into())),
+                Some(json!("k")),
+                "vm-a vm-a vm-b"
+            ),
+            "a failure at k wasn't written to a hold made after it was heard, or the hold \
+             wasn't made as vm-b began: {}",
+            said(&state)
+        );
+    }
+
+    /// What a world runs as each build begins, which writes `made` as
+    /// the hold when the third begins: after a first test's two runs,
+    /// where the tests run one at a time. A case that leans on that
+    /// order asserts it (`built_in_turn`), since a hold made before
+    /// the test is heard is written as it is heard.
+    fn made_at_the_third_build(state: &State, made: &Value) -> Box<dyn Fn() + Send + Sync> {
+        let file = state.root.join("hold.json");
+        let made = made.to_string();
+        let builds = std::sync::atomic::AtomicUsize::new(0);
+        Box::new(move || {
+            if builds.fetch_add(1, Ordering::SeqCst) == 2 {
+                fs::write(&file, &made).unwrap();
+            }
+        })
+    }
+
+    /// The checks `world` built, in the order their builds began.
+    fn built_in_turn(world: &Stand) -> String {
+        let built: Vec<String> = world.built().into_iter().map(|(_, check)| check).collect();
+        built.join(" ")
+    }
+
+    #[test]
+    fn a_hold_made_after_its_check_was_heard_is_written_as_the_look_ends() {
+        // As a round's end did, the look's asked only of the holds the
+        // look began with, so a hold a settle made while its other
+        // checks ran left the failure at the look's head unwritten.
+        let state = state("quick-hold-made-after").at_once(1);
+        state.set_heads("h", "h").unwrap();
+        state.set_quick("q").unwrap();
+        let made = json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" });
+        let world = Stand {
+            head: "r".into(),
+            merges: names("m q r"),
+            changed: changed("check-c check-d"),
+            as_it_builds: Some(made_at_the_third_build(&state, &made)),
+            ..Stand::default()
+        }
+        .exits("r", "check-c", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        let looked = quick_beside(&world, &state, &settler);
+        assert_eq!(
+            (
+                looked,
+                state.hold().map(|hold| hold["fails_at"].clone()),
+                built_in_turn(&world).as_str()
+            ),
+            (
+                Ok(Some("r".into())),
+                Some(json!("r")),
+                "check-c check-c check-d"
+            ),
+            "a failure at r wasn't written to a hold made after it was heard, or the hold \
+             wasn't made as check-d began: {}",
             said(&state)
         );
     }
