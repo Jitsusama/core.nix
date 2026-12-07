@@ -2469,6 +2469,39 @@ mod tests {
         started(&starts, asked(By::Person, None, NOW), "h");
     }
 
+    // The rooms' finding, 7 December 2026: home's node refused the
+    // starts of the cell seating its queue of work at a cell's
+    // thirty-two an hour, a hundred and thirty-five asks standing,
+    // four hours of seating by one hand. A cell that seats a queue
+    // starts a hundred and fifty in an hour, and the node four such
+    // waves, each still held to a number.
+    #[test]
+    fn a_cell_seating_a_queue_starts_a_hundred_and_fifty_an_hour_and_the_node_four_such() {
+        let (_dir, starts) = book();
+        for cell in ["OSPREY", "SKIFFS", "TERNSS", "HERONS"] {
+            for one in 0..150 {
+                started(&starts, agent(cell, NOW + one), "h");
+            }
+        }
+        for _ in 150..CELL_AN_HOUR {
+            started(&starts, agent("OSPREY", NOW + 150), "h");
+        }
+        let refused = starts
+            .admit(agent("OSPREY", NOW + 200))
+            .expect_err("past its number");
+        assert!(refused.contains(&osprey_full()), "{refused}");
+        // The four waves and the first cell's rest are started; what
+        // the node has left goes to a fifth cell, and a sixth is
+        // refused for the node's number.
+        for _ in 450 + CELL_AN_HOUR..NODE_AN_HOUR {
+            started(&starts, agent("WRENSS", NOW + 150), "h");
+        }
+        let refused = starts
+            .admit(agent("GULLSS", NOW + 200))
+            .expect_err("past the node's");
+        assert!(refused.contains("through this node"), "{refused}");
+    }
+
     #[test]
     fn a_start_still_going_counts_and_one_refused_or_the_persons_never_does() {
         let (_dir, starts) = book();
