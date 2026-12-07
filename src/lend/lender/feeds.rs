@@ -386,13 +386,14 @@ fn stamp(second: i64) -> String {
 /// there, so it takes away only what it wrote.
 pub const RECORD: &str = ".mycelium-feeds.json";
 
-/// What a hand says of the feeds: those it feeds, or that the machine
-/// lending is taken back, which ends every one.
+/// What a hand says of the feeds: those it feeds, a budget or a
+/// take-back alike, or that the lend is taken back and none is fed,
+/// which ends every one.
 #[derive(Debug, Clone, Copy)]
 pub enum Hand<'a> {
     /// The feeds the hand carries.
     Feeds(&'a [Fed]),
-    /// The lend is taken back, as a cut sends.
+    /// The lend is taken back and nothing is fed, as a cut sends.
     TakenBack,
 }
 
@@ -748,9 +749,10 @@ impl Writing {
     }
 
     /// Writes what `hand` feeds at `now`, as [`Folders::write`] does,
-    /// saying each feed written or taken away in the log. So a hand taken
-    /// back, as one to a machine cut off, takes away every feed written,
-    /// and one lacking a feed leaves it till its token runs out.
+    /// saying each feed written or taken away in the log. So a take-back
+    /// that feeds nothing, as one to a machine cut off, takes away every
+    /// feed written, and a hand lacking a feed leaves it till its token
+    /// runs out.
     pub fn take(&self, hand: Hand<'_>, now: i64) {
         let mut unwritten = self
             .unwritten
