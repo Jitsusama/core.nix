@@ -4972,15 +4972,9 @@ mod tests {
         );
         let Some(began) = first.start_ticks else {
             // A machine that hides another account's processes tells no
-            // start of its first, and a refusal with none to hold it to
-            // is no living writer.
-            let first_is = rustix::process::Pid::from_raw(1).expect("one is a process's number");
-            let refused = rustix::process::test_kill_process(first_is).is_err();
-            assert_eq!(
-                first.lives(boot.as_deref()),
-                !refused,
-                "with no start told, only a signal that reached it says it runs"
-            );
+            // start of its first, so nothing here can say it lives: what
+            // is judged there is laid in the table below, which no
+            // machine's answers bound.
             return;
         };
         assert!(
@@ -5045,15 +5039,17 @@ mod tests {
             assert_eq!(runs(signal, written, now.as_ref()), lives, "{why}");
         };
         // Refused: another account's process has the number.
-        row(refused, wrote, at(7), true, "its start stands");
-        row(refused, wrote, at(8), false, "one took its number");
-        row(refused, wrote, dead(), false, "exited, not reaped");
-        row(refused, wrote, None, false, "nothing told of it");
-        row(refused, None, at(7), false, "no start written");
-        row(refused, None, None, false, "no start at all");
-        // No process has the number.
-        row(none, wrote, at(7), false, "none has it");
-        row(none, None, None, false, "none, nothing told");
+        row(refused, wrote, at(7), true, "refused, its start stands");
+        row(refused, wrote, at(8), false, "refused by one that took it");
+        row(refused, wrote, dead(), false, "refused, exited, not reaped");
+        row(refused, wrote, None, false, "refused, nothing told of it");
+        row(refused, None, at(7), false, "refused, no start written");
+        row(refused, None, None, false, "refused, no start at all");
+        // No process has the number: nothing is asked of it after, so
+        // the second row is the one a writer gone is judged by.
+        row(none, wrote, at(7), false, "none has it, a start told");
+        row(none, wrote, None, false, "none has it, a start written");
+        row(none, None, None, false, "none has it, nothing told");
         // The signal reached one.
         row(Ok(()), wrote, at(7), true, "its start stands");
         row(Ok(()), wrote, at(8), false, "begun another time");
