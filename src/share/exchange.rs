@@ -1820,9 +1820,10 @@ impl Places {
     /// state. A machine is made once, and any end that dials in can
     /// say that word in its hello, so no end that says it later is
     /// taken for the one that did first, and none is kept on the word
-    /// of an end no key proved to be the machine it says it is: such
-    /// an end is the maker only where the record already names it,
-    /// as it stood before a first word asked a key. That leaves the
+    /// of an end no key proved to be the machine it says it is, nor
+    /// is such an end the maker where the record already names it
+    /// ([`Maker::NamedUnproven`]): a name said over a link no key
+    /// pinned to it let in is any end's to say. That leaves the
     /// first among ends a key proved: one of those that says the
     /// word before the maker does, on a machine whose record names
     /// none, is kept, until the record is written as the machine is
@@ -1856,10 +1857,12 @@ impl Places {
     fn made_by(&self, other: &str, proven: bool) -> io::Result<Maker> {
         let kept = self.state.join(MADE_BY);
         let kept_as = |maker: String| {
-            if maker == other {
+            if maker != other {
+                Maker::Another(maker)
+            } else if proven {
                 Maker::ThatEnd
             } else {
-                Maker::Another(maker)
+                Maker::NamedUnproven
             }
         };
         // Read before the asking end's name is judged: a record that
@@ -3583,13 +3586,19 @@ fn sibling_name(name: &str) -> bool {
 /// says it did finds it ([`Places::made_by`]).
 #[derive(Debug, PartialEq, Eq)]
 enum Maker {
-    /// That end's machine, kept before it said so or as it did.
+    /// That end's machine, kept before it said so or as it did, and
+    /// its link one a pinned key proved to be that machine's.
     ThatEnd,
     /// Another machine, named: the first that said so.
     Another(String),
     /// None, and that end's isn't kept either, since no pinned key
     /// proved its link.
     NoneKept,
+    /// The name that end says, over a link no pinned key proved: the
+    /// name is its hello's word, which any end so let in can say, so
+    /// it is taken for the machine kept no more than an end the
+    /// record doesn't name.
+    NamedUnproven,
 }
 
 /// Which end of a link made the other's machine, as their hellos say:
@@ -4408,10 +4417,11 @@ impl Exchange {
     /// proved, as `proven` says of this one, is kept as the one
     /// ([`Places::made_by`]), and an end that says so after, being
     /// another, made it no more than one that never said it: the log
-    /// says whose word is kept. Nor did one that says so first over a
-    /// link no key proved, which is kept by no record and so made
-    /// nobody here; nor any where which machine is kept can't be
-    /// read.
+    /// says that another's word is kept, and never whose. Nor did one
+    /// that says so over a link no key proved, whether the record
+    /// names none, so that it is kept by no record, or names the
+    /// very name it says, which any end so let in can say; nor any
+    /// where which machine is kept can't be read.
     #[must_use]
     pub fn made(mut self, made: Made, proven: bool) -> Self {
         self.made = made;
@@ -4426,9 +4436,20 @@ impl Exchange {
                     "{} says it made this machine, and no machine is kept as the one that \
                      did: its word isn't kept, nor its word of the machines given its \
                      quests, since no key pinned to its name let its link in, which the \
-                     first word of that asks: it is kept from its next link once such a \
-                     key lets it in or the record names it, as PROTOCOL.md says a \
-                     machine's making writes it",
+                     first word of that asks: it is kept from the next link of its that \
+                     such a key lets in, unless the record names another by then; \
+                     PROTOCOL.md says how a machine's making writes it",
+                    self.other
+                );
+                self.made = Made::Neither;
+            }
+            Ok(Maker::NamedUnproven) => {
+                said!(
+                    "{} says it made this machine, and the record of which machine did \
+                     names it, but no key pinned to its name let its link in, so the name \
+                     is its own word alone: its word isn't kept, nor its word of the \
+                     machines given its quests, until a link of its is let in by such a \
+                     key",
                     self.other
                 );
                 self.made = Made::Neither;
@@ -4436,7 +4457,8 @@ impl Exchange {
             Ok(Maker::Another(_)) => {
                 said!(
                     "{} says it made this machine, which keeps another machine's word alone \
-                     of the machines given its quests, as the first end that said so",
+                     of the machines given its quests, as its record of which machine made \
+                     it names that one",
                     self.other
                 );
                 self.made = Made::Neither;
@@ -36700,10 +36722,15 @@ mod tests {
                     "{left:?}: and an end that says so after is another than the one kept"
                 );
             }
-            assert_eq!(
+            assert_ne!(
                 skiff.places.made_by("osprey", false).expect("read"),
                 Maker::ThatEnd,
-                "{left:?}: while the end kept is it by its name, as before a key was asked"
+                "{left:?}: while the name kept, said over a link no key proved, is no maker's"
+            );
+            assert_eq!(
+                skiff.places.made_by("osprey", true).expect("read"),
+                Maker::ThatEnd,
+                "{left:?}: and the end a key proved to be the one kept is it still"
             );
             let entries = fs::read_dir(state).expect("its state read");
             let names: Vec<String> = entries
@@ -36744,6 +36771,56 @@ mod tests {
             Maker::Another("kestrel".to_owned()),
             "a name with a newline after it is the machine kept"
         );
+    }
+
+    // HBZALA d147b3b5 and the council on ab633811 (F13), 7 December
+    // 2026: the record was read before the asking end's key was, so
+    // an end no pinned key proved, named by its hello's word alone,
+    // was the maker wherever the record held the name it said, and
+    // its word of the machines given was kept as the maker's. The
+    // name the record holds makes no end the maker without a key
+    // pinned to it, whether the record was laid or kept on a first
+    // word.
+    #[test]
+    fn an_end_no_key_proved_is_no_maker_by_the_name_the_record_holds() {
+        for marked in [false, true] {
+            let (skiff, osprey) = (Machine::new("skiff"), Machine::new("osprey"));
+            let state = &skiff.places.state;
+            fs::create_dir_all(state).expect("its state");
+            fs::write(state.join(MADE_BY), "osprey").expect("its record");
+            if marked {
+                fs::write(state.join("said-made-by"), "osprey").expect("its mark");
+            }
+            let before = crate::lines::said().len();
+            let unproven = skiff.exchange(&osprey).made(Made::ByTheOther, false);
+            assert!(
+                !unproven.made_by_the_other() && !unproven.made_by_another(),
+                "marked {marked}: the name is its hello's word, so it made nobody here, \
+                 and the record, which names no other, speaks against nothing"
+            );
+            let said = crate::lines::said();
+            let said = &said[before..];
+            assert!(
+                said.len() == 1
+                    && said[0].starts_with(
+                        "osprey says it made this machine, and the record of which machine \
+                         did names it, but no key pinned to its name let its link in"
+                    ),
+                "marked {marked}: and the log says why, once: {said:?}"
+            );
+            let before = crate::lines::said().len();
+            let proven = skiff.exchange(&osprey).made(Made::ByTheOther, true);
+            assert!(
+                proven.made_by_the_other() && crate::lines::said().len() == before,
+                "marked {marked}: over a link a key pinned to its name let in it is the \
+                 maker, and nothing is said of it"
+            );
+            assert_eq!(
+                fs::read_to_string(state.join(MADE_BY)).expect("its record"),
+                "osprey",
+                "marked {marked}: and the record stands as it was"
+            );
+        }
     }
 
     // Council 20261206T054319627-000037, 6 December 2026: an end

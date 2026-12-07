@@ -9269,9 +9269,10 @@ impl<S: Store> End<S> {
     }
 
     /// Whether the other end's machine is the one kept as having made
-    /// this one: the first end that said so, by the one record of it
-    /// ([`Exchange::made`]), and none where this machine's node shares
-    /// nothing, which keeps no such record.
+    /// this one: the end the one record of it names, over a link a
+    /// pinned key proved to be that machine's ([`Exchange::made`]),
+    /// and none where this machine's node shares nothing, which keeps
+    /// no such record.
     fn made_by_other(&self) -> bool {
         (self.exchange.as_ref()).is_some_and(Exchange::made_by_the_other)
     }
@@ -48876,6 +48877,53 @@ mod tests {
         }
     }
 
+    // HBZALA d147b3b5 and the council on ab633811 (F13), 7 December
+    // 2026: an end no pinned key let in names itself by its hello's
+    // word alone, and where the record held the name it said it was
+    // kept as the machine that made this one: its told carries were
+    // kept as the maker's, by which a room beside is let arrive. A
+    // name is no maker's without a key pinned to it: what such an
+    // end tells of its carries is refused as any unkeyed end's is,
+    // and the log says why as its link opens.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_no_key_let_in_made_nobody_here_by_the_name_the_record_holds() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let state = places_in(dir.path()).state;
+        std::fs::create_dir_all(&state).expect("its state");
+        std::fs::write(state.join("made-by"), "kestrel").expect("its maker kept");
+        let said = ("kestrel", "walgit");
+        let (_far_reading, mut far_writing, _) =
+            says_it_made_skiff_let_in(&skiff, dir.path(), said, false).await;
+        let mut plain = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        plain.as_object_mut().expect("a line").remove("maker");
+        let carries = vec![plain];
+        says(
+            &mut far_writing,
+            &[Frame::Carries { carries }, present("walgit")],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "walgit")
+        })
+        .await;
+        assert_eq!(
+            skiff.told_carries().get("kestrel"),
+            None,
+            "what it tells is kept as no maker's: {:?}",
+            skiff.told_carries()
+        );
+        let said = crate::lines::said();
+        let why = "no key pinned to its name let its link in, so the name is its own word alone";
+        let whys = said.iter().filter(|line| line.contains(why)).count();
+        assert_eq!(whys, 1, "and the log says why, once: {said:?}");
+        assert_eq!(
+            places_in(dir.path()).maker().expect("the record is read"),
+            Some("kestrel".to_owned()),
+            "and the record is as it was"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_machine_keeps_the_carries_to_it_that_its_maker_tells_as_its_makers() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -49147,19 +49195,27 @@ mod tests {
             "the machine that made skiff, let in by its key, is kept as it by name"
         );
 
-        // Kept, kestrel is the maker by that record over any link
-        // that says its name, as before: only the first word of it
-        // asks a key.
+        // Kept, kestrel is the maker only over a link its pinned key
+        // let in: one that says its name by no such key is no
+        // maker's, whatever the record holds.
         skiff
             .put_told_carries("kestrel", &[])
             .expect("what it told let go");
         let (_again_reading, mut again, _) =
-            says_it_made_skiff_let_in(&skiff, dir.path(), ("kestrel", "walgit"), false).await;
-        says(&mut again, &[carries()]).await;
+            says_it_made_skiff_let_in(&skiff, dir.path(), ("kestrel", "merlin"), false).await;
+        says(&mut again, &[carries(), present("merlin")]).await;
         until(&skiff, |store| {
-            store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
+            store.presences().iter().any(|p| p.session == "merlin")
         })
         .await;
+        assert!(
+            skiff
+                .told_carries()
+                .get("kestrel")
+                .is_none_or(Vec::is_empty),
+            "what the name tells by no pinned key is kept as no maker's: {:?}",
+            skiff.told_carries()
+        );
     }
 
     // Our council 000079: PROTOCOL.md has a machine's making write
