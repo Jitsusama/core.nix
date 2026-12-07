@@ -30,6 +30,7 @@ well.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -298,19 +299,37 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
     return due
 
 
+# Words by which a question closes itself: its asker says what silence
+# means, so it stands waiting on nothing. The lead's own example, of
+# twelve end lines said as waits at 05:47Z: "No answer means no".
+CLOSES_ITSELF = re.compile(
+    r"no (answer|reply|word) (back )?(means|is needed|needed|is wanted|wanted|is owed|owed)"
+    r"|needs? no (answer|reply)"
+    r"|silence (means|is|reads)"
+    r"|unanswered (means|reads)"
+    r"|answer only (if|where|when)",
+    re.IGNORECASE,
+)
+
+
 def waits(unanswered: list, cells: list, state: dict, now: float) -> list:
     """The questions a session under the lead put to a session outside
     it, unanswered `WAITED` on, each said once to the asker's lead, and
     to the lead of them all while three or more wait on the same one. A
     question put to more than two is a call to many, which its asker
     doesn't stand waiting on, and the record doesn't say which of them
-    it still waits for."""
+    it still waits for. One that says what silence means waits on
+    nothing, and an asker working on something else meanwhile isn't
+    stopped by it, so neither is counted."""
     leads = led(cells, LEAD)
     inside = set(leads) | {LEAD}
+    working = {c["name"] for c in cells if c.get("standing") == "moving"}
     said = state.setdefault("questions", {})
     open_now = {}
     for q in unanswered:
         if q.get("kind") != "unanswered" or q.get("intent") != "question" or q.get("from") not in leads:
+            continue
+        if q["from"] in working or CLOSES_ITSELF.search(" ".join(q.get("text", "").split())):
             continue
         asked = [g[1:] for g in q.get("groups", []) if g.startswith("@")]
         outside = sorted(who for who in asked if who not in inside)
