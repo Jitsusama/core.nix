@@ -10570,18 +10570,17 @@ are put back as they were. Either leaves the link as it was and nothing
 held for the build, and says only that the read before held nothing,
 which is so of a mark that can't be looked at as of one laid. A mark
 laid after the last read holds the next take and not this one, and the
-node's log says so as it restarts: `took PATH, and restarts on it,
-though MARK stands, and keeps this room on the build it runs until one
-is asked of it by name: that came after the last read of the mark, so it
-holds the next build passed on and not this one`. A mark that is no
-file,
-or that can't be looked at, holds as it does for the other. Two builds
-passed on are answered and not refused, whatever the mark: the one the
-room runs by its link already, `took`, since nothing restarts for it,
-and the very build the room has on trial, which it says is `on trial` so
-that the room that passed it waits for how that ends. While any build is
-on trial another passed on is refused by the trial, in the trial's
-words, before the mark is read.
+node's log says so as it restarts: `mycelium: took PATH, and restarts on
+it, though MARK stands, and keeps this room on the build it runs until
+one is asked of it by name; the last read of the mark found none, so
+that holds the next build passed on and not this one`. A mark that is no
+file, or that can't be looked at, holds as it does for the other, and is
+said there in its own words. Two builds passed on are answered and not
+refused, whatever the mark: the one the room runs by its link already,
+`took`, since nothing restarts for it, and the very build the room has
+on trial, which it says is `on trial` so that the room that passed it
+waits for how that ends. While any build is on trial another passed on
+is refused by the trial, in the trial's words, before the mark is read.
 
 The mark holds what a room beside passes on and nothing else, which is
 less than keeping a room on the build it runs. The node holds a take by

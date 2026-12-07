@@ -4,10 +4,12 @@
 //!
 //! Both are moved only once a build has passed every check, the build
 //! before first, so the build the node runs is never held by neither.
-//! A take that then isn't made puts both back as they were. Nix knows a
-//! root by the path it was asked to make it at, so a root is never made
-//! under another name and moved into place: on a node's first take nix
-//! would know nothing at the name it was moved to.
+//! A take that then isn't made puts both back as they were, the build
+//! taken first and the other only once that is back, for the same
+//! reason. Nix knows a root by the path it was asked to make it at, so
+//! a root is never made under another name and moved into place: on a
+//! node's first take nix would know nothing at the name it was moved
+//! to.
 //!
 //! The build the link names may be one nix can't hold, in one of three
 //! ways. Where it is the build this node took last, the root that
@@ -36,19 +38,25 @@ pub(super) struct Were {
 
 impl Were {
     /// Puts both roots in `links` back as they were, for a take that
-    /// isn't made after all.
+    /// isn't made after all: the root of the build taken last first,
+    /// and the other only once that one is back. The take moved the
+    /// root of the build before onto the build the node runs, which
+    /// the other root held until the take moved it too, so in this
+    /// order one of the two holds that build at each step, and still
+    /// does where a root can't be put back.
     pub(super) fn put_back(&self, links: &Path) {
         let roots = [
-            (pointed::BEFORE, &self.before),
             (pointed::TAKEN, &self.taken),
+            (pointed::BEFORE, &self.before),
         ];
         for (name, was) in roots {
             if let Err(error) = pointed::put_back(links, name, was.as_deref()) {
                 said!(
-                    "mycelium: {} isn't put back as it was before a take that wasn't made: \
-                     {error}",
+                    "mycelium: {} isn't put back as it was before a take that wasn't made, \
+                     so what nix holds beside it is left as it stands: {error}",
                     links.join(name).display()
                 );
+                return;
             }
         }
     }
