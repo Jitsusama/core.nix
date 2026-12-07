@@ -172,11 +172,13 @@ pub(super) struct Asked {
     /// The realms whose list said their starts stood refused already.
     pub stand: Vec<String>,
     /// The realms listed open, asked refused and not said to stand
-    /// so, whose hold may land yet.
+    /// so, which the stop keeps as its hold may land yet.
     pub unrefused: Vec<String>,
-    /// The realms listed open and never asked, as the record couldn't
-    /// keep them.
-    pub unasked: Vec<String>,
+    /// The realms listed open and left so with no hold of the stop's
+    /// that may land: never asked, as the record couldn't keep them,
+    /// or asked, refused by their node and listed open after, so
+    /// forgotten.
+    pub open: Vec<String>,
     /// Each thing that couldn't be done, with what it leaves open.
     pub failed: Vec<Unheld>,
 }
@@ -261,12 +263,14 @@ pub(super) fn hold_starts(
     if let Err(error) = write_paused(state, &id, paused) {
         let again = "they are listed again in a minute";
         asked.failed.push(unasked(&error, again));
-        asked.unasked = open.into_iter().map(|(realm, _)| realm).collect();
+        asked.open = open.into_iter().map(|(realm, _)| realm).collect();
         return Some(asked);
     }
     let mut unrefused = Vec::new();
     let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
-    asked.unrefused = unrefused.iter().map(|(realm, _)| realm.clone()).collect();
+    let held = |realm: &String| refused.iter().any(|(one, _)| one == realm);
+    let left = unrefused.iter().map(|(realm, _)| realm.clone());
+    (asked.unrefused, asked.open) = left.partition(held);
     asked
         .failed
         .extend(unrefused.into_iter().map(|(realm, why)| {
@@ -278,7 +282,6 @@ pub(super) fn hold_starts(
         }));
     // A realm whose node said it refused nothing is forgotten again, as
     // at the stop, though the stop or a tend cut off had kept it.
-    let held = |realm: &String| refused.iter().any(|(one, _)| one == realm);
     let still: Vec<String> = kept
         .into_iter()
         .filter(|realm| held(realm) || !open.iter().any(|(one, _)| one == realm))
@@ -307,6 +310,9 @@ pub(super) struct Gathered {
     /// The realms an ask of this look asked refused and wasn't told
     /// stand so, whose hold may land yet.
     unrefused: Vec<String>,
+    /// The realms an ask of this look left open with no hold of its
+    /// stop's that may land.
+    open: Vec<String>,
 }
 
 impl Gathered {
@@ -325,18 +331,28 @@ impl Gathered {
     /// stand so, that this ask lists as refused are told as refused
     /// again, as a hold refused that a second list shows landed is
     /// (reach.rs): the look saw them open while a stop stood, which no
-    /// line would say otherwise.
+    /// line would say otherwise, and the stop that asked keeps them to
+    /// let go. Starts an earlier ask left open with no hold that may
+    /// land stay told as that though this ask lists them refused: the
+    /// hold is another's, which no stop here keeps or lets go, so the
+    /// next ask says only that they stand refused.
     pub(super) fn gather(&mut self, tended: &mut Tended, asked: Asked) {
         let open = |realm: &String| {
-            let each = [&asked.unrefused, &asked.unasked, &asked.refused];
+            let each = [&asked.unrefused, &asked.open, &asked.refused];
             each.iter().any(|some| some.contains(realm))
         };
         tended.refused.retain(|realm| !open(realm));
         let shut = |what: &str| {
-            let mut shut = asked.refused.iter().chain(&asked.stand);
+            let stand = asked
+                .stand
+                .iter()
+                .filter(|realm| !self.open.contains(realm));
+            let mut shut = asked.refused.iter().chain(stand);
             shut.any(|realm| starts_of(realm) == what)
         };
         tended.unheld.retain(|one| !shut(&one.what));
+        self.open.retain(|realm| !asked.refused.contains(realm));
+        self.open.extend(asked.open);
         let (landed, left) = std::mem::take(&mut self.unrefused)
             .into_iter()
             .partition(|realm| asked.stand.contains(realm));

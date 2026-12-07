@@ -331,8 +331,19 @@ fn unlisted(realm: &str) -> Asked {
 fn unkept(realm: &str) -> Asked {
     Asked {
         listed: true,
-        unasked: vec![realm.to_owned()],
+        open: vec![realm.to_owned()],
         failed: vec![fails("record")],
+        ..Asked::default()
+    }
+}
+
+/// An ask that listed `realm`'s starts open and forgot the realm, as
+/// its node refused the hold and listed them open after.
+fn forgot(realm: &str) -> Asked {
+    Asked {
+        listed: true,
+        open: vec![realm.to_owned()],
+        failed: vec![fails(&starts_of(realm))],
         ..Asked::default()
     }
 }
@@ -421,6 +432,32 @@ fn a_hold_a_later_list_of_the_look_shows_landed_is_told_as_refused_again() {
             vec![told_of("record", 1)],
             "nor is one listed open and never asked told as refused again, which the \
              look didn't do"
+        );
+        let look = gathered(vec![forgot(realm), stand(realm)]);
+        assert_eq!(
+            (look.refused.len(), Tending::default().lines(&look, 0)),
+            (0, vec![told_of(&starts_of(realm), 1)]),
+            "one whose node refused the hold, forgotten, stays told as that though a \
+             later list shows it refused: that hold is another's, and none here lets \
+             it go"
+        );
+        let asks = vec![
+            forgot(realm),
+            held(realm, true),
+            held(realm, false),
+            stand(realm),
+        ];
+        let look = gathered(asks);
+        assert_eq!(
+            (look.refused, look.unheld.len()),
+            (vec![realm.to_owned()], 1),
+            "until an ask of the look refuses it: let go and asked again after, its \
+             hold that lands is told as any other"
+        );
+        assert_eq!(
+            told(vec![held(realm, true), forgot(realm)]),
+            vec![told_of(&starts_of(realm), 1)],
+            "and a realm forgotten after the look refused it is told as open"
         );
     }
 }

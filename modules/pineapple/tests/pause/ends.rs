@@ -11,7 +11,7 @@ use pineapple::pause::{self, Plan, Runs, Tending};
 
 use super::reach::joining;
 use super::standing::{Blocked, tended};
-use super::{FORKS, Machine, machine, plan, running, scratch};
+use super::{FORKS, Machine, json, machine, plan, running, scratch};
 
 const FROZEN_AGAIN: &str = "none of agents' work systemd lists as running is left unfrozen";
 const TIMERS_STOPPED: &str = "none of agents' timers is left running";
@@ -164,7 +164,7 @@ fn two_stops_asking_in_one_look_tell_a_realm_as_the_later_ask_left_it() {
     const UNREFUSED: &str = "<4>couldn't refuse agents' starts in reads: ";
     const UNLISTED: &str = "<4>couldn't list agents' starts in reads: ";
     // Something lets the realm's starts go before each stop's ask.
-    let cases: [(&str, Each, Each, Each); 5] = [
+    let cases: [(&str, Each, Each, Each); 7] = [
         // Its node takes the second hold of the two, or the first.
         ("ends-failed-first", &[OPEN], &[REFUSAL, HELD], &[AGAIN]),
         (
@@ -176,6 +176,17 @@ fn two_stops_asking_in_one_look_tell_a_realm_as_the_later_ask_left_it() {
         // The first hold lands after its node answered that agents may
         // still start, as the second stop's list shows.
         ("ends-listed-after", &[OPEN, HELD], &[OPEN], &[AGAIN]),
+        // Neither hold lands that the look sees: the second list shows
+        // the realm open yet, which is no word that it stands refused.
+        ("ends-open-twice", &[OPEN], &[OPEN], &[UNREFUSED]),
+        // Its node refuses the first hold and another's hold lands, as
+        // the second stop's list shows: no stop here keeps it.
+        (
+            "ends-anothers-after",
+            &[OPEN, OPEN, HELD],
+            &[REFUSAL],
+            &[UNREFUSED],
+        ),
         // The second stop's list isn't answered, after a hold the node
         // took or one it refused.
         (
@@ -211,6 +222,16 @@ fn two_stops_asking_in_one_look_tell_a_realm_as_the_later_ask_left_it() {
                     .all(|(line, says)| line.starts_with(says)),
             "both stops ask in the one look, and the journal's last word on the realm is \
              how the later ask left it, {says:?}: {told:?}"
+        );
+        let kept = ["stop-all-1", "stop-all-2"].iter().any(|id| {
+            let starts = &json(&state.join(format!("paused/{id}.json")))["starts"];
+            starts
+                .as_array()
+                .is_some_and(|all| all.contains(&"reads".into()))
+        });
+        assert!(
+            kept || !says.contains(&AGAIN),
+            "starts told as refused again are some stop's to let go at its resume"
         );
         let open = told
             .iter()
