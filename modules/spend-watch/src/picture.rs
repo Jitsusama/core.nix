@@ -55,7 +55,8 @@ pub struct CapView {
     /// for a cap of the machine's own.
     pub owner: String,
     /// The window's spend now: the feed's figure plus what's been billed
-    /// since it was given. Nothing, for a share.
+    /// since it was given, less what has left a window that rolls since.
+    /// Nothing, for a share.
     pub spent: f64,
     /// The share of a plan's window used now, for a share: none
     /// since a reset nobody has read past.
@@ -899,8 +900,50 @@ fn share_view(cap: Cap, now: f64) -> CapView {
     }
 }
 
-/// A cap in dollars: its spend now, from the feed's figure and what its
-/// budget has billed since, and its clock, from the forecast at the
+/// A cap's spend now, at its `share` of what its budget bills. Read in a
+/// period that has since reset, it is what's billed since the reset. Else
+/// it is the feed's figure, plus what was billed in the hours wholly after
+/// it, less, for a window that rolls, what was billed in the hours that
+/// have left the window since: never less than nothing, which a window
+/// emptied since holds. A figure that came this hour stands as it was
+/// read, and so does a cap of the machine's own, counted afresh.
+///
+/// Without what left, a figure no longer read could only rise: on 7
+/// December 2026 a week's count last read a day before at $3,306, and
+/// falling $355 an hour as a heavy week rolled out, was shown as $3,589.
+/// It is an estimate either way: the newest hours' bill may yet grow.
+fn spent_now(
+    cap: &Cap,
+    share: f64,
+    hours: &BTreeMap<i64, f64>,
+    resets: Option<f64>,
+    now_hour: i64,
+) -> f64 {
+    let billed =
+        |first: i64, last: i64| share * hours.range(first..=last).map(|(_, d)| d).sum::<f64>();
+    let length = f64::from(cap.window_hours) * HOUR;
+    let reset_since = resets
+        .map(|next| next - length)
+        .filter(|start| cap.at < *start);
+    if let Some(start) = reset_since {
+        return billed(crate::time::hour_of(start), now_hour);
+    }
+    let after = crate::time::hour_of(cap.at) + 1;
+    if cap.feed.is_empty() || after > now_hour {
+        return cap.spent;
+    }
+    let window = i64::from(cap.window_hours);
+    // A period's cap keeps all it counted until the period resets.
+    let left = if resets.is_none() {
+        billed(after - window, now_hour - window)
+    } else {
+        0.0
+    };
+    (cap.spent + billed(after, now_hour) - left).max(0.0)
+}
+
+/// A cap in dollars: its spend now, from the feed's figure and how far
+/// its window has moved since, and its clock, from the forecast at the
 /// budget's share of all spend and the cap's share of its budget's.
 fn dollars_view(
     cap: Cap,
@@ -914,23 +957,8 @@ fn dollars_view(
     let now_hour = crate::time::hour_of(now);
     let window = i64::from(cap.window_hours);
     let cap_share = counted(&cap, earlier, hours);
-    // What's been billed since the feed's figure, hours wholly after it:
-    // none when the figure came this hour.
-    let after = crate::time::hour_of(cap.at) + 1;
-    let billed = |from: i64| cap_share * hours.range(from..=now_hour).map(|(_, d)| d).sum::<f64>();
-    let since: f64 = if cap.feed.is_empty() || after > now_hour {
-        0.0
-    } else {
-        billed(after)
-    };
     let resets = next_reset(&cap, now);
-    let spent = match resets {
-        // Read in a period that's since reset: what's billed since.
-        Some(next) if cap.at < next - f64::from(cap.window_hours) * HOUR => billed(
-            crate::time::hour_of(next - f64::from(cap.window_hours) * HOUR),
-        ),
-        _ => cap.spent + since,
-    };
+    let spent = spent_now(&cap, cap_share, hours, resets, now_hour);
     // What rolls out next: the window's oldest hours first.
     let past: Vec<f64> = (now_hour - window + 1..=now_hour)
         .map(|hour| cap_share * hours.get(&hour).copied().unwrap_or(0.0))
@@ -1138,6 +1166,74 @@ mod tests {
         assert_eq!(next_reset(&day, 106.0 * HOUR), Some(130.0 * HOUR));
         assert_eq!(next_reset(&day, 131.0 * HOUR), Some(154.0 * HOUR));
         assert_eq!(next_reset(&cap("proxy", 0.0), 101.0 * HOUR), None);
+    }
+
+    // A week's count read in hour 400, after a week whose hours billed $1,
+    // $2 and on to $168, so each hour's bill is its own, with $10 an hour
+    // billed in the day since. A day on, 24 hours at $10 have come into
+    // the week, $240, and its first 24 have left it, $300.
+    #[test]
+    fn a_rolling_cap_s_figure_loses_what_has_left_its_window() {
+        let week = |spent: f64| {
+            let mut week = cap("proxy", spent);
+            week.window_hours = 168;
+            week.at = 400.0 * HOUR + 60.0;
+            week
+        };
+        let mut hours: BTreeMap<i64, f64> = (1_u8..=168)
+            .map(|nth| (232 + i64::from(nth), f64::from(nth)))
+            .collect();
+        hours.extend((401..=424).map(|hour| (hour, 10.0)));
+        assert_eq!(
+            spent_now(&week(3000.0), 1.0, &hours, None, 424),
+            2940.0,
+            "a day on, what left the week wasn't taken off, or other hours were"
+        );
+        assert_eq!(
+            spent_now(&week(3000.0), 0.5, &hours, None, 424),
+            2970.0,
+            "a cap counting half of what's billed moved by other than half"
+        );
+        // A week emptied since holds nothing, never less: a count behind
+        // what the bill says left, and one read more than a week ago.
+        assert_eq!(
+            spent_now(&week(30.0), 1.0, &hours, None, 424),
+            0.0,
+            "more left than was counted, and the figure went under nothing"
+        );
+        assert_eq!(
+            spent_now(&week(14_196.0), 1.0, &hours, None, 600),
+            0.0,
+            "a week all of whose hours have left still holds some"
+        );
+        // A period's cap keeps all it counted until the period resets.
+        let mut period = week(3000.0);
+        period.resets = Some(500.0 * HOUR);
+        assert_eq!(
+            spent_now(&period, 1.0, &hours, period.resets, 424),
+            3240.0,
+            "a period's cap lost hours before it reset"
+        );
+        // Read before a reset at hour 410, it holds what's billed since.
+        assert_eq!(
+            spent_now(&period, 1.0, &hours, Some(578.0 * HOUR), 424),
+            150.0,
+            "a period that reset since its count kept some of the count"
+        );
+        // A figure of this hour stands as it was read, and so does a cap
+        // of the machine's own, counted afresh each time.
+        assert_eq!(
+            spent_now(&week(3000.0), 1.0, &hours, None, 400),
+            3000.0,
+            "a figure of this hour was moved"
+        );
+        let mut own = week(3000.0);
+        own.feed = String::new();
+        assert_eq!(
+            spent_now(&own, 1.0, &hours, None, 424),
+            3000.0,
+            "the machine's own cap was moved"
+        );
     }
 
     // $50 an hour billed for the day: a premium day that counted none of it
