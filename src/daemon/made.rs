@@ -27,7 +27,11 @@ struct Kept<Of> {
 
 /// A kind's records as last made, each by its id, held while the next
 /// are made, so two asking at once take turns and the second is
-/// handed what the first made.
+/// handed what the first made. What is kept is what the last to ask
+/// read, not the newest: one that read before another and asks after
+/// it has its older records made again and kept, and the next ask
+/// makes the newer once more. Each is still handed records of what it
+/// read; the cost is the makings.
 pub struct Made<Of>(Mutex<HashMap<String, Kept<Of>>>);
 
 impl<Of> Default for Made<Of> {
