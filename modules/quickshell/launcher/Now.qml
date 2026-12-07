@@ -29,6 +29,7 @@ import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
 import "ForYouDrawers.js" as ForYouDrawers
 import "ForYouFilter.js" as Filter
+import "ForYouAsks.js" as ForYouAsks
 import "ForYouGone.js" as ForYouGone
 import "ForYouKeys.js" as ForYouKeys
 import "Lately.js" as Lately
@@ -2350,12 +2351,14 @@ Provider {
     }
     // Clear It on a row For You takes out itself, a given row or one that
     // holds rows: `taking` gives those taken out with it (ForYouGone.js),
-    // and u puts back what that d took out, the row's record as it was
-    // before it, so what an earlier d took out of a kind's row stays out.
+    // and u puts back what that d took out and no more, so what an
+    // earlier d took out of a kind's row stays out, and a session he has
+    // been to since stays been to (ForYouGone.js's heldUntaken).
     // `moved`, where given, is told once it's out (true) or back (false),
-    // as one of Lately's rows changes where it stands at once.
+    // as one of Lately's rows changes where it stands at once, and what
+    // the row's record said before that d and after it.
     function clearIt(key, taking, moved) {
-        const before = { said: undefined };
+        const before = { said: undefined, took: undefined };
         return thing(Object.assign({
             key: `verb:on:look:clear:given:${key}`,
             verb: Words.verb("verb:on:look:clear"),
@@ -2365,13 +2368,15 @@ Provider {
             stays: true,
             run: () => {
                 before.said = provider.givenGone[key];
-                provider.givenLeaves(taking(provider.givenGone));
-                moved?.(true);
+                const taken = taking(provider.givenGone);
+                before.took = taken[key];
+                provider.givenLeaves(taken);
+                moved?.(true, before);
             },
             undo: () => {
-                provider.givenLeaves(ForYouGone.heldRestored(provider.givenGone, key,
-                    before.said));
-                moved?.(false);
+                provider.givenLeaves(ForYouGone.heldUntaken(provider.givenGone, key,
+                    before.said, before.took));
+                moved?.(false, before);
             }
         }, Words.ending("verb:on:look:clear")));
     }
@@ -2770,7 +2775,7 @@ Provider {
             kind: "agent",
             // Its session and the ask itself (heldIn); which is the same
             // ask once he took Agents out is ForYouGone.js's to say.
-            is: ForYouGone.wantNamed(session.address, session.presence?.wants?.kind,
+            is: ForYouAsks.wantNamed(session.address, session.presence?.wants?.kind,
                 session.presence?.wants?.since),
             thing: { kind: "todo", blocks: 1, since: session.presence?.wants?.since ?? null },
             cell: () => session,
@@ -2952,10 +2957,13 @@ Provider {
     function heldLetGo() {
         const gone = givenGone;
         const lately = ForYouGone.anyLately(gone);
-        const kinds = ForYouGone.anyHeld(gone);
-        if (!lately && !kinds)
+        const reopen = ForYouGone.reopenKey() in gone;
+        if (!lately && !reopen)
             return;
-        const held = kinds ? heldIn(bandsWhole(Math.max(liftedAt, Date.now())), gone) : {};
+        // What a kind's row holds is never read here, nothing of it let
+        // go: Agents' asks the session behind every item, and its record
+        // stands for as long as he keeps anything out of it.
+        const held = reopen ? { [ForYouGone.reopenKey()]: reopenNames() } : {};
         // One of Lately's rows holds its source's critical notices unread.
         for (const source of lately ? Lately.SOURCES : [])
             held[ForYouGone.latelyKey(source)] = latelyNames(latelyCriticalWhole, source);
@@ -2978,7 +2986,7 @@ Provider {
             return;
         const held = heldIn(bandsWhole(Math.max(liftedAt, Date.now())), gone)[key] ?? [];
         givenLeaves(ForYouGone.visited(gone, key, address,
-            at === undefined ? held : ForYouGone.stoodBy(held, at)));
+            at === undefined ? held : ForYouAsks.stoodBy(held, at)));
     }
     Connections {
         target: Sessions
@@ -3006,8 +3014,15 @@ Provider {
         keysAt = moved.keys;
         return moved;
     }
-    function keysRestart(out) {
-        if (out)
+    // `taken` says Agents' record before his d and after it: the stay
+    // begins again only where that d cleared the session whose window has
+    // the keys. Holding another's ask alone, it clears none of that
+    // window's, and a real stay there mustn't be thrown away.
+    function keysRestart(out, taken) {
+        const key = ForYouGone.agentsKey();
+        const there = ForYouKeys.windowsOwner(Sessions.running.concat(Sessions.parked),
+            keysAt.window);
+        if (out && there !== "" && ForYouGone.clearedAnew(key, taken?.said, taken?.took, there))
             keysAt = ForYouKeys.keysCleared(keysAt, keysClock());
     }
     Connections {
@@ -3233,7 +3248,8 @@ Provider {
             // that d took (Joel, 2026-12-06: every row at the top goes on
             // one key).
             operands: () => [provider.clearIt(key, gone => ForYouGone.heldTaken(gone, key,
-                provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? []),
+                provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? [],
+                provider.keysClock()),
                 kind === "agent" ? provider.keysRestart : undefined)],
             verbs: () => rows,
             targets: () => rows,
