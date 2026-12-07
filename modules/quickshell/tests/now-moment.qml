@@ -4065,7 +4065,7 @@ ShellRoot {
         stream.answeredThisWatch = true;
         stream.sources = { looks: { state: "absent" } };
         now.looksHeard();
-        const ends = [now.looksWhole, unlistedFor({}, 60)];
+        const ends = [now.looksWhole, unlistedFor({}, 60), unlistedFor(lone, 60)];
         stream.sources = { looks: { state: "answering" } };
         now.looksHeard();
         ends.push(now.looksWhole, unlistedFor({}, 60), unlistedFor(lone, 29.999));
@@ -4073,8 +4073,9 @@ ShellRoot {
         ends.push(unlistedFor(lone, 30));
         expect("a look taken out is back when pointed at again once it stood unlisted half "
             + "a minute of whole reads, the other out still; none is back for a daemon "
-            + "that hasn't read its looks, a read listing none, or a shorter while",
-            JSON.stringify(ends) === "[false,0,true,0,0,1]", JSON.stringify(ends));
+            + "that hasn't read its looks, whatever it lists, a read listing none, or "
+            + "a shorter while",
+            JSON.stringify(ends) === "[false,0,0,true,0,0,1]", JSON.stringify(ends));
         // The to-dos are listed only where the node's watch was answered
         // whole.
         WaitingOnYou.asked = [toDo("Sign In")];
