@@ -194,4 +194,154 @@ impl Record {
             "told": told,
         })
     }
+
+    /// What rests of this record, the sense of `session` going by
+    /// `want`, in a node that has counted to `reached`: that count,
+    /// the count the record moved at, and of each unit it told the
+    /// unit, the count, when and the names of the fields that moved,
+    /// all in plain beside the session and the want. Its cell's
+    /// address and its sense's words rest only within a digest of
+    /// whose it is ([`ours`]), which hides neither from one who can
+    /// guess them; what a unit holds rests once, with the unit.
+    pub(super) fn resting(&self, session: &str, want: &str, reached: u64) -> Value {
+        let ours = match &self.stands {
+            Stands::Taken(sense) => ours(&self.cell, &[sense.said()]),
+            Stands::Refused(refused) => refusal(&self.cell, refused),
+        };
+        let told: Vec<Value> = self
+            .told
+            .iter()
+            .map(|(unit, told)| {
+                json!({
+                    "unit": unit.to_string(),
+                    "seq": told.seq,
+                    "at": told.at,
+                    "changed": told.changed,
+                })
+            })
+            .collect();
+        json!({
+            "session": session,
+            "want": want,
+            "ours": ours,
+            "seq": self.seq,
+            "as": reached,
+            "told": told,
+        })
+    }
+
+    /// The record of `sense`, a sense of the cell at `cell`, taken up
+    /// again as `rested` says it stood before this node started,
+    /// where the node has counted to `count`: at the count it moved
+    /// at, told of each unit it was told of that `units` still holds,
+    /// at the count and time it was, with what the unit holds now,
+    /// which is what it was told but for a field that moved since
+    /// that the sense takes no word of. It is told of no unit it
+    /// wasn't told of before. None where `rested` is of another cell
+    /// or sense, counts past the node, or says of a unit what no
+    /// record is told; and none where a unit of `units` beneath the
+    /// sense moved after the count the record last rested live at,
+    /// as one does that another sense or a room held while this one
+    /// waited its turn: the record was told nothing of that move, so
+    /// taking it up would keep the move from its cell for good. The
+    /// sense is then newly taken, and told how things stand.
+    pub(super) fn taken_again(
+        cell: &str,
+        sense: &Sense,
+        units: &BTreeMap<Unit, Kept>,
+        rested: &Value,
+        count: u64,
+    ) -> Option<Self> {
+        let (seq, reached) = counted(rested, cell, &[sense.said()], count)?;
+        let since = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > reached;
+        if units.iter().any(since) {
+            return None;
+        }
+        let mut told = BTreeMap::new();
+        for said in rested.get("told")?.as_array()?.iter().take(MOST_TOLD + 1) {
+            let unit = Unit::parse(said.get("unit")?.as_str()?).ok()?;
+            let at = said.get("at")?.as_str()?;
+            let stamped: jiff::Timestamp = at.parse().ok()?;
+            let whole = stamped.subsec_nanosecond() == 0 && stamped.to_string() == at;
+            let moved = said.get("changed")?.as_array()?.iter();
+            let changed: Option<BTreeSet<String>> = moved
+                .map(|field| field.as_str().map(str::to_owned))
+                .collect();
+            let one = Told {
+                seq: said
+                    .get("seq")?
+                    .as_u64()
+                    .filter(|count| (1..=seq).contains(count))?,
+                at: at.to_owned(),
+                changed: changed?,
+                fields: Fields::new(),
+            };
+            if !whole || !sense.unit().holds(&unit) || told.len() >= MOST_TOLD {
+                return None;
+            }
+            // One let go since is told no longer, as nothing says it.
+            let Some(kept) = units.get(&unit) else {
+                continue;
+            };
+            let fields = told_of(&unit, &kept.fields, sense);
+            if !one.changed.iter().all(|field| fields.contains_key(field)) {
+                return None;
+            }
+            told.insert(unit, Told { fields, ..one });
+        }
+        Some(Self {
+            cell: cell.to_owned(),
+            said: sense.said().to_owned(),
+            stands: Stands::Taken(sense.clone()),
+            ended: units.get(sense.unit()).is_some_and(|kept| kept.ended),
+            seq,
+            told,
+        })
+    }
+
+    /// The record of a sense `refused` the cell at `cell`, taken up
+    /// again at the count `rested` says it was refused at, where the
+    /// node has counted to `count`; none where `rested` is of another
+    /// cell or says another refusal.
+    pub(super) fn refused_again(
+        cell: &str,
+        refused: &Refused,
+        rested: &Value,
+        count: u64,
+    ) -> Option<Self> {
+        let named = refused.named.as_deref().unwrap_or_default();
+        let (seq, _) = counted(rested, cell, &[&refused.why, named], count)?;
+        Some(Self::refused(cell, refused, seq))
+    }
+}
+
+/// Whose a record is, as it rests: a digest of its cell's address and
+/// each of `said`, the sense as said or why it was refused, each
+/// counted so no two tell alike.
+fn ours(cell: &str, said: &[&str]) -> String {
+    let mut whose = blake3::Hasher::new();
+    for part in std::iter::once(&cell).chain(said) {
+        whose.update(&(part.len() as u64).to_le_bytes());
+        whose.update(part.as_bytes());
+    }
+    whose.finalize().to_hex().to_string()
+}
+
+/// Whose a record of a sense `refused` the cell at `cell` is.
+fn refusal(cell: &str, refused: &Refused) -> String {
+    let named = refused.named.as_deref().unwrap_or_default();
+    ours(cell, &[&refused.why, named])
+}
+
+/// The count `rested` says its record moved at, and the count the
+/// node that last held it live had reached as it rested, where it
+/// is the record of `cell` and `said` and the counts are ones this
+/// node, at `count`, has reached, the first no later than the
+/// second.
+fn counted(rested: &Value, cell: &str, said: &[&str], count: u64) -> Option<(u64, u64)> {
+    let whose = rested.get("ours")?.as_str()?;
+    let seq = rested.get("seq")?.as_u64()?;
+    let reached = rested.get("as")?.as_u64()?;
+    let counts = (1..=reached).contains(&seq) && reached <= count;
+    (whose == ours(cell, said) && counts).then_some((seq, reached))
 }

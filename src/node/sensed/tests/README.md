@@ -3,6 +3,24 @@
 The tray's tests past those in `../tests.rs`, one file to an area, each
 a module of `tests.rs` that shares its helpers:
 
+- `again.rs`: what a node that starts again takes up of the records
+  the node before it held. A sense said again by its cell in its
+  words takes its record up as it stood, a refusal too: at its
+  count, told of each unit when it was and what moved then, with
+  what the unit holds now, so a cell that read it reads nothing.
+  The node counts on by one for each, as it does for a sense newly
+  taken, so a start gives no count sooner than it did before. A
+  record of another cell, session, sense or refusal, one planted as
+  no node rests one, or one past the most a node reads is newly
+  taken. So is one whose sense holds a unit that moved, or was first
+  said, while the record waited its turn, and a move of what its
+  sense isn't of leaves it be. A record no sense takes up rests on
+  with when it was first left untaken, through the next start too,
+  and is let go ten minutes from then, or where that time is after
+  now, leaving the file. One that doesn't fit what the records take
+  is passed over and keeps none after it from resting. What the
+  node's log says of how they went, and a wait open across the
+  start, are tested in `../../sensing.rs`.
 - `bounds.rs`: what a node's log says of a room past a bound on
   what rooms ask of, and what such an ask leaves standing, on the
   helpers of `rooms.rs` and `refusals.rs`. Each room past its own
