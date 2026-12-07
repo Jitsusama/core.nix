@@ -251,9 +251,11 @@ in
         # A read keeps about two thirds of a core busy for a minute and a
         # half, and at the top of the hour on 7 December Joel's apps waited
         # for CPU past their bar beside it, at a load of 34. So it takes at
-        # most one core, and gives way to the rest of the background too.
+        # most one core. Its slice already sits below his apps, so its weight
+        # orders it only among the background, where it still has to be done
+        # by ten past: half another's, not so little that it starves.
         CPUQuota = "100%";
-        CPUWeight = 10;
+        CPUWeight = 50;
         # No git it asks is timed, and a timed run saying no bound of its
         # own is ended only after three hours (home-manager/home.nix), so
         # one that hung held back the next two hours' reads unsaid. The
@@ -266,11 +268,12 @@ in
     systemd.user.timers.code-health = {
       Unit.Description = "Reads how messy each repository is getting, each hour";
       Timer = {
-        # Clear of the hour, when most timers fire, the quest backup's among
-        # them within its five minutes, yet early enough that the hour's
-        # file is fresh when `cadence hour` reads it at ten past, and the
-        # 17:06 read is in before cadence's day.
-        OnCalendar = "*-*-* *:06:30";
+        # Clear of the hour, when most timers fire, yet with seven minutes
+        # for a read held to a core before `cadence hour` reads its file at
+        # ten past, and the 17:03 read in before cadence's day. To the second,
+        # since systemd's minute of slack would spend one of those seven.
+        OnCalendar = "*-*-* *:03:00";
+        AccuracySec = "1s";
         Persistent = true;
       };
       Install.WantedBy = [ "timers.target" ];
