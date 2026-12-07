@@ -2014,6 +2014,67 @@ mod tests {
         assert_eq!(read(&file), None, "nor is a word this build doesn't know");
     }
 
+    /// Each line said on this thread that holds `words`.
+    fn lines_with(words: &str) -> Vec<String> {
+        (crate::lines::said().into_iter())
+            .filter(|line| line.contains(words))
+            .collect()
+    }
+
+    // A machine's own file is read whole or not at all, whatever a
+    // reader elsewhere makes of a word it doesn't know.
+    #[test]
+    fn a_file_saying_an_effect_or_a_probe_unknown_here_declares_nothing_known() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        for said in [
+            r#"{"reach": [], "outlives": [], "costs_money": false, "taints":
+                [{"key": "person-works", "effect": "mostly", "why": "a person works here"}]}"#,
+            r#"{"reach": [], "probes": {"home": {"ping": "192.0.2.1"}}, "outlives": [],
+                "costs_money": false, "taints": []}"#,
+            r#"{"reach": [], "outlives": ["sleep", "moving"], "costs_money": false,
+                "taints": []}"#,
+        ] {
+            fs::write(&file, said).expect("written");
+            let before = lines_with("declares isn't read").len();
+            assert_eq!(read(&file), None, "{said}");
+            assert_eq!(
+                lines_with("declares isn't read").len(),
+                before + 1,
+                "and the log is told once: {said}"
+            );
+            assert_eq!(
+                lines_with("which this build doesn't know"),
+                [""; 0],
+                "in no words of a machine heard from elsewhere: {said}"
+            );
+        }
+    }
+
+    /// What a machine elsewhere declares, as a reader hears it: the
+    /// least a machine says, and `with` over it.
+    fn heard(with: &serde_json::Value) -> Result<Declared, String> {
+        let mut said = serde_json::json!({
+            "reach": [], "outlives": [], "costs_money": false, "taints": [],
+        });
+        for (key, value) in with.as_object().expect("a map") {
+            said[key] = value.clone();
+        }
+        serde_json::from_value(said).map_err(|refused| refused.to_string())
+    }
+
+    // A part in no shape a machine says it in is refused, word or no.
+    #[test]
+    fn what_a_machine_declares_is_still_refused_where_a_part_is_no_list() {
+        for said in [
+            serde_json::json!({"outlives": "sleep"}),
+            serde_json::json!({"taints": [{"key": "costs", "why": "it costs money"}]}),
+            serde_json::json!({"probes": ["home"]}),
+        ] {
+            assert!(heard(&said).is_err(), "a shape, not a word: {said}");
+        }
+    }
+
     #[test]
     fn a_probe_connects_or_runs_a_command() {
         let folder = tempfile::tempdir().expect("a temporary folder");
