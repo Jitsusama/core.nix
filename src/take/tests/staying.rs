@@ -402,6 +402,9 @@ async fn a_mark_laid_while_nix_holds_a_rooms_first_passed_build_leaves_none_held
 // The same council: there is always a last read, and a room that
 // restarted with the mark standing said nothing of it, so whoever laid
 // it couldn't tell a mark laid too late from one not read.
+// Our council 000137, F19: it said the mark `came after` the last
+// read, which nobody knows of one that only can't be looked at now,
+// and read as said of the error such a mark ends in.
 #[tokio::test]
 async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
     let mut tern = stood();
@@ -424,8 +427,8 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 1);
     let line = format!(
         "mycelium: took {}, and restarts on it, though {} stands, and keeps this room on the \
-         build it runs until one is asked of it by name: that came after the last read of \
-         the mark, so it holds the next build passed on and not this one",
+         build it runs until one is asked of it by name; the last read of the mark found \
+         none, so that holds the next build passed on and not this one",
         path.display(),
         mark.display()
     );

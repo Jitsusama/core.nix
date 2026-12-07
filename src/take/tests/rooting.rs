@@ -125,6 +125,54 @@ async fn a_take_whose_link_cant_be_pointed_leaves_what_nix_holds_as_it_was() {
     );
 }
 
+// Our council 000137, F1, 7 December 2026: a take that isn't made put
+// the root of the build before back first. Until the root of the
+// build taken followed, the build the node runs was held by neither,
+// and for good where that one couldn't be put back; and a mark laid
+// while nix holds a passed build made of this an ordinary path.
+#[tokio::test]
+async fn a_root_that_cant_be_put_back_leaves_the_build_running_held() {
+    let mut tern = stood();
+    let first = tern.build("aaa-mycelium", true);
+    let second = tern.build("bbb-mycelium", true);
+    for path in [&first, &second] {
+        here(&tern.given, &mycelium_at(path))
+            .await
+            .expect("it is taken");
+        pointed::proven(&tern.given.links).expect("and proves itself");
+        tern.given.runs = path.join("bin/mycelium");
+    }
+    // A folder that holds something sits where a link is written, so
+    // none can be pointed, and another where the root of the build
+    // taken is written back, so that root can't be.
+    for stuck in [".mycelium.new", ".mycelium.taken.back"] {
+        std::fs::create_dir_all(tern.links().join(stuck).join("kept"))
+            .expect("a folder in the way");
+    }
+    let third = tern.build("ccc-mycelium", true);
+    here(&tern.given, &mycelium_at(&third))
+        .await
+        .expect_err("its link can't be pointed");
+    assert_eq!(tern.linked(), Some(second.clone()), "the link names it");
+    let held = [pointed::BEFORE, pointed::TAKEN].map(|root| rooted(&tern, root));
+    assert!(
+        held.contains(&Some(second)),
+        "the build the node runs is held by a root still: {held:?}"
+    );
+    let left = format!(
+        "mycelium: {} isn't put back as it was before a take that wasn't made, so what nix \
+         holds beside it is left as it stands: ",
+        tern.links().join(pointed::TAKEN).display()
+    );
+    assert!(
+        crate::lines::said()
+            .iter()
+            .any(|line| line.starts_with(&left)),
+        "and the log says which root stands as the take left it: {:?}",
+        crate::lines::said()
+    );
+}
+
 #[tokio::test]
 async fn a_build_this_node_took_is_never_left_for_nix_to_collect() {
     let mut tern = stood();
