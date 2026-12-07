@@ -57,7 +57,9 @@
 # stood under its figure and one more, then lowered on 6 December to the
 # 10772 main counted at 7d4691e5, below the figure it was held at, then
 # to 10750 that day as the screens cases took their shared steps into a
-# file of their own and their checks into one builder, and VM tests' lines
+# file of their own and their checks into one builder, then lowered on 7
+# December to the 10733 counted at 0fc0015e with cadence's fan-out
+# program taken in, below the figure it was held at, and VM tests' lines
 # lowered that day to the 45993 counted, below the figure they were held at.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
@@ -73,12 +75,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10750;
+    duplicated-lines = 10733;
     suppressions = 564;
     vm-test-lines = 45993;
   };
   setOn = {
-    duplicated-lines = "2026-12-06";
+    duplicated-lines = "2026-12-07";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-06";
   };
