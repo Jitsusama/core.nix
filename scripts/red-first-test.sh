@@ -2706,4 +2706,67 @@ chmod +x "${work}/bin-later/git"
 GIT_A_LATER_NAME=held PATH="${work}/bin-later:${PATH}" expect 0 main red "red: holds" \
   "a name a later git lists as a repository's own is set aside too"
 
+# A change that touches any line a node runs is never taken for one
+# of tests alone, whatever its commits are named: it is built, and
+# judged, as before. Each of these holds `test` commits alone, every
+# test it adds in a commit that says it pins: a line of code in the
+# pin's own commit; one in a `test` commit beside it; cargo's own
+# file; a file under `src` that is no Rust; one Rust names by a path
+# out of its folder; a file of another kind that no build reads,
+# which leaves a pin a pin and is no test's alone all the same; a pin
+# under an attribute that could leave it out; a test that is no pin
+# beside one; and a line of code one commit laid and the next took
+# back, where the tree is HEAD's own and commits were reverted to
+# make it.
+built() {
+  local base=$1 branch=$2 why=$3 said
+  rm -f "${work}/built-into"
+  said=$(BUILT_INTO="${work}/built-into" bash "${check}" "${base}" "${branch}" 2>&1) || true
+  if [[ ! -e ${work}/built-into || ${said} == *"Nothing judged"* ]]; then
+    echo "FAIL ${why}: it said: ${said}" >&2
+    failed=1
+  fi
+}
+built main pin-after-close "a line of code in a pin's own commit is built"
+git checkout -q -b code-beside main
+echo 'fn sneaked() {}' >> src/unit.rs
+commit 'test(unit): what the tests lean on'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+built main code-beside "as is one in a test commit beside the pin's"
+expect 1 main code-beside "touches src/unit.rs, which isn't a test's alone, so every pin is judged" \
+  "and its pin is judged as any test is, as before"
+built main list-beside "and cargo's own file in a test commit"
+built main table-beside "and a file under src that is no Rust"
+built main climbed-beside "and a file Rust names by a path out of its folder"
+git checkout -q -b script-beside main
+echo ': more cases' >> scripts/cases-test.sh
+commit 'test(scripts): more cases'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+built main script-beside "a file of another kind beside a pin is built"
+expect 0 main script-beside "0 red first, 1 pin that passed before." \
+  "its pin run and counted, as before"
+git checkout -q -b pin-under-cfg main
+add_test plain '#[test]' '#[cfg(unix)]'
+commit 'test(src): pin that it is plain'
+built main pin-under-cfg "a pin under an attribute that could leave it out is built"
+git checkout -q -b pin-and-unsaid main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+add_test weak '#[test]'
+commit 'test(src): it is weak too'
+built main pin-and-unsaid "a test that is no pin beside a pin is built"
+expect 1 main pin-and-unsaid "prove nothing of HEAD's change: weak" \
+  "and fails the check, as before"
+git checkout -q -b undone main
+echo 'plain weak calm still more' > src/lib.rs
+commit 'fix(src): more'
+echo 'plain weak calm still' > src/lib.rs
+commit 'fix(src): no more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+built main undone "a line of code laid and taken back in the range is built"
+expect 0 main undone "0 red first, 1 pin that passed before." "its pin run and counted, as before"
+
 exit "${failed}"
