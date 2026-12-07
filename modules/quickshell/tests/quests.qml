@@ -1108,6 +1108,29 @@ ShellRoot {
             expect("asked again with nothing told since, it's the row it was, none made",
                 theQuests.moved()[0] === row && theQuests.tally.rows === madeBy,
                 `${theQuests.tally.rows - madeBy} rows: ${theQuests.tally.lately.join(", ")}`);
+            // A next date is worded as the row is made, so a kept row is
+            // made anew once its side would say another day, as a night
+            // passing makes it. No case can turn the clock, so the date is
+            // moved instead, in the array it was served in, to the middle
+            // of a minute so a second more words the same.
+            const told = theQuests.searchedThrough.held["moved:quests"].moved[0];
+            const aDay = 86400000;
+            const midMinute = Math.floor(Date.now() / 60000) * 60000 + 30000;
+            told.side.push({ at: midMinute + 2 * aDay, as: "moment", said: "next {time}" });
+            const dated = theQuests.moved()[0];
+            expect("one whose side would say a day is made anew, saying it",
+                dated !== row && dated.side.startsWith("next "), dated.side);
+            // Kept by its words, not by what was served: a second on it
+            // says the same, as it does until the day turns, and is the
+            // row it was.
+            told.side[told.side.length - 1].at += 1000;
+            expect("its date a second on, saying the same, it's the row it was",
+                theQuests.moved()[0] === dated, theQuests.moved()[0].side);
+            told.side[told.side.length - 1].at += 40 * aDay;
+            const later = theQuests.moved()[0];
+            expect("and again once that day reads otherwise, its array the one it was",
+                later !== dated && later.side !== dated.side, `${dated.side}, ${later.side}`);
+            told.side.pop();
             // What What Moved's drawer counts, as the daemon served it: the
             // two asks that moved since the start, one of them landed.
             expect("its asks counted as the daemon served them",
