@@ -86,3 +86,13 @@ lines, more than the screen keeps once scrolled off. Normal holds the
 rows he reads while the cell adds twelve lines and then eight, and
 `G` follows again. Five screens; its own README has the key-by-key
 table.
+
+## slow-terminal-1
+
+Core's main at e1f3c99c042c against its branch
+`jitsusama/portal-slow-terminal` at 12aa0e5fb895 (pull request 8693).
+No pictures: a timed run in a pseudo-terminal read at most 4 KB each
+half second, under a cell repainting every square in true colour.
+`:q` Return to the portal's end took 14.5 s before and 0.5 s to 1.0 s
+after, and a line yanked just before it still reaches his clipboard.
+Its own README has the keys and every run's time.
