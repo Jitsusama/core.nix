@@ -11,7 +11,7 @@ use terminal_kit::layout::{cut, width};
 
 use super::{By, Told, Window};
 use crate::cell::Joined;
-use crate::cells::{self, Cell, Standing};
+use crate::cells::{self, Cell, Standing, Turns};
 use crate::finder::{self, Choice, Shows};
 use crate::frame::{Caret, Frame};
 use crate::modes::{Mode, Move, Step};
@@ -23,6 +23,11 @@ pub(super) struct Finding {
     /// The cells that answer what's typed, and how many the node holds.
     found: Vec<Cell>,
     all: usize,
+    /// When each cell had last taken a turn as the list was last laid
+    /// for him, which is the order it keeps until he types: sixty cells
+    /// take turns by the second, and a list laid again at each would
+    /// move under his eye while he reads it.
+    turns: Turns,
     choice: Choice,
     /// The address of the cell the node was last asked about.
     looked: Option<String>,
@@ -55,13 +60,14 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Finds again over what's typed and what the node now holds.
+    /// Finds again over what's typed and what the node now holds, in
+    /// the order the list was last laid in.
     fn find(&mut self) {
         let Some(typed) = self.sought() else {
             return;
         };
         let all = cells::sessions(&self.held);
-        self.finding.found = finder::matching(&all, typed);
+        self.finding.found = finder::matching(&all, typed, &self.finding.turns);
         self.finding.all = all.len();
     }
 
@@ -70,6 +76,11 @@ impl<Out: Write> Window<Out> {
     pub(super) fn choose(&mut self, step: Step) {
         if !self.floats() {
             return;
+        }
+        // A list he moves along keeps its order under his hand; one
+        // just floated or typed into is laid by the turns taken since.
+        if !matches!(step, Step::By(_)) {
+            self.finding.turns = cells::turns(&self.held);
         }
         self.find();
         if std::mem::take(&mut self.finding.unanswered) {
@@ -262,8 +273,11 @@ impl<Out: Write> Window<Out> {
             .last()
             .and_then(|address| cells::at(&self.held, address))
             .unwrap_or_else(|| self.cell.clone());
-        let place = finder::place(&from);
-        let after = needing.iter().find(|cell| finder::place(cell) > place);
+        let turns = cells::turns(&self.held);
+        let place = finder::place(&from, &turns);
+        let after = needing
+            .iter()
+            .find(|cell| finder::place(cell, &turns) > place);
         match after.or(needing.first()).copied().cloned() {
             Some(cell) => self.ask_to_open(cell, By::Next),
             // What a silent node last said is no word on who needs him

@@ -6,6 +6,8 @@
 //! Long because how far a record is trusted to say its own join is
 //! tested here beside it, a record at a time.
 
+use std::collections::HashMap;
+
 use daemon_serve::watch::Held;
 use serde_json::Value;
 use terminal_kit::failure::shell_word;
@@ -111,6 +113,24 @@ pub fn at(held: &Held, address: &str) -> Option<Cell> {
 pub fn sessions(held: &Held) -> Vec<Cell> {
     held.records()
         .filter_map(|(_, record)| cell(record))
+        .collect()
+}
+
+/// When each session's cell last took a turn, by its address, as its
+/// record says it (the harness's `usage.last_turn`): an instant its
+/// harness writes the one way, to the thousandth of a second and at no
+/// offset, so the later of two is the one whose letters sort after. A
+/// cell that has said none isn't among them.
+pub type Turns = HashMap<String, String>;
+
+/// When each session's cell the node holds last took a turn.
+pub fn turns(held: &Held) -> Turns {
+    held.records()
+        .filter(|(_, record)| text(record, "type") == "session")
+        .filter_map(|(_, record)| {
+            let turned = record.get("usage")?.get("last_turn")?.as_str()?;
+            Some((text(record, "name").to_owned(), turned.to_owned()))
+        })
         .collect()
 }
 
@@ -475,6 +495,31 @@ mod tests {
     #[test]
     fn the_cells_that_need_joel_and_the_stuck_are_counted_apart() {
         assert_eq!(wanting(&some()), (2, 1));
+    }
+
+    #[test]
+    fn a_cell_s_last_turn_is_read_from_its_record_and_a_machine_s_never() {
+        let turned = |name: &str, kind: &str, usage: Value| {
+            json!({"key": format!("cell:{name}"), "kind": "cell", "type": kind, "name": name,
+                "usage": usage})
+        };
+        let held = held(&json!([
+            turned(
+                "GATE01",
+                "session",
+                json!({"last_turn": "2026-12-07T03:53:45.575Z"})
+            ),
+            turned("MIRROR", "session", json!({"turns_today": 4})),
+            turned("ROOMS1", "session", json!({"last_turn": 7})),
+            turned(
+                "lighthouse",
+                "machine",
+                json!({"last_turn": "2026-12-07T04:00:00.000Z"})
+            ),
+            session("ROOMS2", "π - Keys for Rooms - mycelium", "quiet"),
+        ]));
+        let said = [("GATE01".to_owned(), "2026-12-07T03:53:45.575Z".to_owned())];
+        assert_eq!(turns(&held), Turns::from(said));
     }
 
     #[test]
