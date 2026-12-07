@@ -829,6 +829,12 @@ mod tests {
         let unjoined = format!("{}\u{2026}", "\u{e9}".repeat(119));
         assert_eq!(kept(joined), Some(unjoined.clone()), "a joiner at the cut");
         assert_eq!(kept(unjoined.clone()), Some(unjoined));
+        // Council 000121: a cut that leaves nothing says nothing, the
+        // mark alone being no why, and only the why's first part is
+        // cleaned, so a long one costs a reading no more than a short.
+        assert_eq!(kept("\u{17d2}".repeat(121)), Some(String::new()));
+        let buried = format!("{}its person is at it", "\u{fdd0}".repeat(5000));
+        assert_eq!(kept(buried), Some(String::new()));
     }
 
     // Council 000120: a machine that refuses by the cordon's key takes
@@ -856,7 +862,44 @@ mod tests {
             own.declared.get_or_insert_with(Default::default).taints = taints;
             let reading = read(&[own], &[], now());
             assert_eq!(of(&reading, "tern").cordoned, None);
+            assert_eq!(refuses(&reading), "never by the key");
         }
+    }
+
+    /// What the row of tern in `reading` says of why it refuses, as a
+    /// line kept of it holds it: null where it says none.
+    fn refuses(reading: &Reading) -> serde_json::Value {
+        let row = serde_json::to_value(of(reading, "tern")).expect("a row");
+        row.get("refuses").cloned().unwrap_or_default()
+    }
+
+    // Council 000121: with the row silent, the sentences said new work
+    // leans to the one machine that takes none of it, so the row says
+    // that it refuses, and why. Of the cordon's key alone: balance
+    // reads no other key.
+    #[test]
+    fn a_machine_that_refuses_by_the_cordons_key_says_so_in_its_row() {
+        use crate::declared::{Effect, Taint};
+        let row = |key: &str, effect: Effect| {
+            let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+            own.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+                key: key.to_owned(),
+                effect,
+                why: format!("{}\u{1b}[31m{}", "x".repeat(100), "y".repeat(100)),
+            }];
+            refuses(&read(&[own], &[], now()))
+        };
+        let kept = format!("{}[31m{}\u{2026}", "x".repeat(100), "y".repeat(16));
+        assert_eq!(
+            row(placement::CORDONED, Effect::Never),
+            kept,
+            "kept as a cordon's why is"
+        );
+        assert!(row(placement::CORDONED, Effect::PreferNot).is_null());
+        assert!(
+            row("fleets", Effect::Never).is_null(),
+            "another key isn't read"
+        );
     }
 
     #[test]

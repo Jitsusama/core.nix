@@ -623,6 +623,54 @@ fn cordoned(load: &Load, why: &str) -> Load {
     serde_json::from_value(said).expect("a load")
 }
 
+/// `load` as a line kept of it says it, with `why` it refuses new
+/// work by the cordon's key.
+fn refusing(load: &Load, why: &str) -> Load {
+    let mut said = serde_json::to_value(load).expect("a load");
+    said["refuses"] = why.into();
+    serde_json::from_value(said).expect("a load")
+}
+
+// Council 000121: a machine that refuses by the cordon's key had no
+// sentence, and the others said new work leans to it or should go to
+// it, which placement never does.
+#[test]
+fn a_machine_that_refuses_by_the_cordons_key_is_said_and_no_work_leans_to_it() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let mut cool = machine("osprey", 0.4, 13, 1.08);
+    cool.room = true;
+    let flags = vec![
+        Flag::HotWhileCool {
+            hot: "kestrel".to_owned(),
+            cool: "osprey".to_owned(),
+        },
+        Flag::Imbalanced,
+    ];
+    let machines = vec![hot, refusing(&cool, "its disk is being replaced")];
+    let read = reading(machines, Some(0.25), flags);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    for sentence in [
+        "refuses: osprey takes only work that tolerates `cordoned`, since its disk is being \
+         replaced\n",
+        "hot while cool: kestrel is over while osprey has room, but osprey takes only work \
+         that tolerates `cordoned`\n",
+        "osprey 40% and 1.08; place weighs headroom, which would lean new work to osprey, but \
+         it takes only work that tolerates `cordoned`\n",
+    ] {
+        assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
+    }
+    assert!(
+        !shown.contains("leans to osprey") && !shown.contains("should go to osprey"),
+        "no work is said to go to it:\n{shown}"
+    );
+    // A why that draws nothing is no reason.
+    let read = reading(vec![refusing(&cool, "\u{fdd0}")], Some(0.03), vec![]);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let plain = "refuses: osprey takes only work that tolerates `cordoned`\n";
+    assert!(shown.contains(plain), "{shown}");
+}
+
 // KP0L6A's third condition for the packer's loop switching on at home
 // (2026-12-07): the balance says which machine new work is kept off
 // and why, in a sentence of its own.
@@ -717,27 +765,52 @@ fn an_imbalanced_realm_whose_least_loaded_is_cordoned_says_no_lean_to_it() {
     );
 }
 
-// Council 000120: a machine over while a cordoned one has room was
-// told new work should go to the cordoned one, and that each minute
-// counts against place's weights, where the cordon is why.
+// Council 000121: placement sends new work to a cordoned machine with
+// room before one that is over, so beside the hot machine the cordon
+// keeps nothing off the cool one. It keeps work off it only for a
+// machine with room that isn't cordoned, which the pair doesn't name.
 #[test]
-fn a_hot_machine_beside_a_cool_one_that_is_cordoned_says_what_the_cordon_keeps() {
+fn a_hot_machine_beside_a_cordoned_cool_one_says_who_takes_the_work() {
     let mut hot = machine("kestrel", 0.9, 28, 1.75);
     hot.over = true;
     let mut cool = machine("osprey", 0.2, 1, 0.1);
     cool.room = true;
+    let cool = cordoned(&cool, "the cordon file names it");
     let flags = vec![Flag::HotWhileCool {
         hot: "kestrel".to_owned(),
         cool: "osprey".to_owned(),
     }];
-    let machines = vec![hot, cordoned(&cool, "the cordon file names it")];
-    let read = reading(machines, Some(0.4), flags);
+    // With no machine beside them, or none with room that isn't
+    // cordoned or refusing, the work still goes to the cordoned one.
+    let mut full = machine("tern", 0.7, 9, 0.9);
+    let mut cordoned_too = machine("wren", 0.2, 1, 0.1);
+    cordoned_too.room = true;
+    let cordoned_too = cordoned(&cordoned_too, "its own word");
+    let mut refuser = machine("skiff", 0.2, 1, 0.1);
+    refuser.room = true;
+    let refuser = refusing(&refuser, "its own word");
+    let mut unready = machine("harbour", 0.2, 1, 0.1);
+    unready.room = true;
+    unready.ready = false;
+    let still = "hot while cool: kestrel is over while osprey has room; new work should go to \
+                 osprey, cordoned as it is, since no machine that isn't has room, and each \
+                 minute of this counts against place's weights\n";
+    for beside in [vec![], vec![full.clone(), cordoned_too, refuser, unready]] {
+        let mut machines = vec![hot.clone(), cool.clone()];
+        machines.extend(beside);
+        let read = reading(machines, Some(0.4), flags.clone());
+        let shown = said(&read, "work", crate::swarm::WHOLE, false);
+        assert!(shown.contains(still), "the work still goes to it:\n{shown}");
+    }
+    // With one that has room and no cordon, the cordon is why.
+    full.room = true;
+    let read = reading(vec![hot, cool, full], Some(0.4), flags);
     let shown = said(&read, "work", crate::swarm::WHOLE, false);
     let kept = "hot while cool: kestrel is over while osprey has room, but osprey is cordoned, \
                 so new work goes there only where no other machine fits as well\n";
     assert!(
         shown.contains(kept) && !shown.contains("should go to osprey"),
-        "the cordon, not place's weights, is why:\n{shown}"
+        "the cordon keeps the work for the one that isn't:\n{shown}"
     );
 }
 
