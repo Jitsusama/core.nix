@@ -2635,4 +2635,51 @@ mod tests {
             .collect();
         assert_eq!(left, ["github.items.json"], "a staged name was left");
     }
+
+    /// A desk's cell fed a change, which `quest` claims where one is
+    /// named.
+    fn desked(quest: Option<&str>) -> Desked {
+        Desked {
+            fed: Fed {
+                cell: "KESTRL".to_owned(),
+                item: item("jsama/tern", 12),
+                at: at(NOW),
+            },
+            claimed_by: quest.map(str::to_owned),
+            starts: true,
+        }
+    }
+
+    // PROTOCOL.md quotes the fixed words a desk's cell is fed, a copy
+    // kept by hand beside the code's, which nothing held to them: the
+    // two could part with every test passing.
+    #[test]
+    fn what_is_written_of_a_desks_words_is_what_the_node_says() {
+        let said = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let protocol = said(include_str!("../PROTOCOL.md"));
+        let own = format!("{}. ", item("jsama/tern", 12).words(Source::Github));
+        let fixed = |quest| {
+            let words = desked(quest).words(Source::Github);
+            let after = words
+                .strip_prefix(&own)
+                .expect("the item's own words first");
+            after.to_owned()
+        };
+        let unclaimed = fixed(None);
+        let (both, _) = unclaimed
+            .split_once(" No answer is owed")
+            .expect("what is owed is said last");
+        let claimed = fixed(Some("ID"));
+        let quoted = [
+            both,
+            unclaimed[both.len()..].trim_start(),
+            claimed[both.len()..].trim_start(),
+        ];
+        for words in quoted {
+            assert!(
+                protocol.contains(&format!("`{words}`")),
+                "PROTOCOL.md quotes: {words}"
+            );
+        }
+    }
 }
