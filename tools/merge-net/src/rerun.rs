@@ -15,6 +15,15 @@
 //! again at the new head; and one that failed at this head is left to its
 //! author rather than run again.
 //!
+//! Its log gains no line for ten minutes or more while its checks are
+//! evaluated, and a fenced shell sees neither its processes nor its
+//! unit by the plain door: on 7 December a writer took one for gone,
+//! started a run by hand at a newer head, and the two shared the tree
+//! and the machine for a quarter hour. So the line that says a run
+//! goes says the log is quiet meanwhile and gives the command that
+//! stops it, through the door that answered, and a run asked for by
+//! hand stops the one `ready` started in its tree at another head.
+//!
 //! The run ends its log with how it ended, as `merge-net run-again` says
 //! it, so the log's last line is never a note from along the way. On 15
 //! November one that passed ended on nix-offload failing to share a kept
@@ -157,6 +166,9 @@ pub fn gate() -> Command {
 ///
 /// When nix-offload can't be started.
 pub fn again(commit: &str) -> Result<ExitCode, String> {
+    if let Ok(here) = std::env::current_dir() {
+        stop_older(&here, commit, &Manager::of_the_user());
+    }
     let ended = gate()
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
@@ -166,6 +178,48 @@ pub fn again(commit: &str) -> Result<ExitCode, String> {
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// What the manager is asked to show of a unit a run by hand may
+/// stop: where it runs too, since a unit is named after the last part
+/// of its tree's folder alone, which another tree may share.
+const SHOWN_WITH_TREE: &str = "--property=Description,ActiveState,WorkingDirectory";
+
+/// Stops the run `ready` started in the tree at `folder` where it goes
+/// at another commit than `commit`, for a run asked for there by hand:
+/// the tree has left that head, and the two would share the tree and
+/// the machine. The unit's own run asks at its own commit and stops
+/// nothing, a unit of another tree of the same name is left alone, and
+/// so is one no door reaches.
+fn stop_older(folder: &Path, commit: &str, manager: &Manager) {
+    let unit = unit(folder);
+    let Ok((door, shown)) = manager.reached(&["show", &unit, SHOWN_WITH_TREE]) else {
+        return;
+    };
+    let here = format!("WorkingDirectory={}", folder.display());
+    let in_this_tree = shown.lines().any(|line| line == here);
+    let Some(older) = going_at(&shown).filter(|at| *at != commit && in_this_tree) else {
+        return;
+    };
+    eprintln!(
+        "merge-net: the run merge-net started in this tree at {} still goes, as {unit}, and \
+         the tree has left that head: it is stopped",
+        crate::state::short(older)
+    );
+    if let Err(why) = manager.stopped(&door, &unit) {
+        eprintln!("merge-net: the stop of {unit} didn't end well: {why}");
+    }
+}
+
+/// The commit the unit the manager `shown` goes at: none where it
+/// doesn't go, or isn't a run again.
+fn going_at(shown: &str) -> Option<&str> {
+    let field = |name: &str| {
+        let said = shown.lines().find_map(|line| line.strip_prefix(name));
+        said.and_then(|said| said.strip_prefix('='))
+    };
+    let active = matches!(field("ActiveState"), Some("active" | "activating"));
+    field("Description").and_then(running_at).filter(|_| active)
 }
 
 /// What the unit's description says of the commit it runs at.
@@ -231,22 +285,30 @@ pub fn log(root: &Path, commit: &str) -> PathBuf {
 }
 
 /// What `ready` tells the asker, having done `done` for the change at
-/// `commit`, with its run's words in `log`. A run started ends only what
-/// main's moves left stale, so its line promises nothing of what else
-/// may stand before the merge, which `ready` says beside it.
+/// `commit`, with its run's words in `log`, `stop` being the command
+/// that stops the run. A run started ends only what main's moves left
+/// stale, so its line promises nothing of what else may stand before
+/// the merge, which `ready` says beside it.
 #[must_use]
-pub fn said(done: &Rerun, commit: &str, log: &Path) -> Option<String> {
+pub fn said(done: &Rerun, commit: &str, log: &Path, stop: &str) -> Option<String> {
     let short = crate::state::short(commit);
     let log = log.display();
+    // A quiet log reads as a run that died, and a fenced shell can't
+    // see that it didn't.
+    let quiet = format!(
+        "its log gains no line for ten minutes or more while its checks are evaluated, so \
+         a quiet log is no sign that it stopped, and `{stop}` stops it"
+    );
     match done {
         Rerun::Start | Rerun::Restart => Some(format!(
             "merge-net started changed-checks at {short} in this tree itself, its words \
              going to {log}, so start no other run here and change nothing in this tree \
-             until it ends; it still runs, about 13 minutes: merge again once it has passed"
+             until it ends; it still runs, a quarter hour or more; {quiet}: merge again \
+             once it has passed"
         )),
         Rerun::Runs => Some(format!(
             "merge-net's own run of changed-checks at {short} still runs, its words going \
-             to {log}; merge again once it ends"
+             to {log}; {quiet}; merge again once it ends"
         )),
         Rerun::Failed => Some(format!(
             "merge-net's own run of changed-checks at {short} ended without passing; its \
@@ -349,13 +411,7 @@ fn speaks_with(
         // No door reached a manager, so none started a run here.
         Err(Failed::Refused(_)) => String::new(),
     };
-    let field = |name: &str| {
-        let said = shown.lines().find_map(|line| line.strip_prefix(name));
-        said.and_then(|said| said.strip_prefix('='))
-    };
-    let active = matches!(field("ActiveState"), Some("active" | "activating"));
-    let going = field("Description").and_then(running_at).filter(|_| active);
-    if going == Some(commit) {
+    if going_at(&shown) == Some(commit) {
         return true;
     }
     // One that goes at another commit says nothing of the run at this.
@@ -410,9 +466,7 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Offered {
             .lines()
             .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
     };
-    let active =
-        field("ActiveState") == Some("active") || field("ActiveState") == Some("activating");
-    let ours = field("Description").and_then(running_at).filter(|_| active);
+    let ours = going_at(shown);
     let main_pid: u32 = field("MainPID")
         .and_then(|pid| pid.parse().ok())
         .unwrap_or(0);
@@ -446,7 +500,12 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Offered {
     };
     match begun {
         Ok(()) => Offered {
-            said: said(&done, commit, &log),
+            said: said(
+                &done,
+                commit,
+                &log,
+                &door.map_or(String::new(), |door| door.stop_of(&unit)),
+            ),
             sent: matches!(done, Rerun::Start | Rerun::Restart | Rerun::Leave),
         },
         Err(Failed::Refused(why)) => {
@@ -1142,10 +1201,91 @@ mod tests {
     #[test]
     fn a_run_started_promises_nothing_of_what_else_stands_before_the_merge() {
         for done in [Rerun::Start, Rerun::Restart] {
-            let said = said(&done, "c1", Path::new("/logs/c1.log")).unwrap_or_default();
+            let said = said(&done, "c1", Path::new("/logs/c1.log"), "stop it").unwrap_or_default();
             assert!(
                 said.ends_with("merge again once it has passed") && !said.contains("nothing more"),
                 "a run started was said to be all that stands before the merge: {said}"
+            );
+        }
+    }
+
+    // 7 December: a run's log was quiet for a quarter hour while its
+    // checks were evaluated, and from a fenced shell neither its
+    // processes nor its unit showed, so its writer took it for gone.
+    #[test]
+    fn a_run_that_goes_is_said_to_be_quiet_a_while_with_the_command_that_stops_it() {
+        let going = format!("Description={AT}c1\nActiveState=active\nMainPID=7\n");
+        let (found, _) = offered("quiet-found", |stand_ins| stand_ins.shows(&going));
+        let (started, _) = offered("quiet-started", |_| {});
+        let stop = "`systemctl --user --machine=1001@.host stop merge-net-rerun-a-tree.service` \
+                    stops it";
+        for (name, said) in [("found going", found), ("started", started)] {
+            assert!(
+                said.as_ref().is_some_and(|said| said.contains(stop)
+                    && said.contains("gains no line for ten minutes or more")),
+                "a run {name} wasn't said to be quiet while it evaluates, or the command \
+                 that stops it wasn't given by the door that answered: {said:?}"
+            );
+        }
+        assert_eq!(
+            Door::Plain.stop_of("a.service"),
+            "systemctl --user stop a.service",
+            "the plain door's stop isn't the plain ask"
+        );
+    }
+
+    // 7 December: a run by hand at the head that took main in went
+    // beside the one ready had started at the head before it.
+    #[test]
+    fn a_run_by_hand_stops_the_run_ready_started_in_its_tree_at_another_head() {
+        let tree = Path::new("/trees/a-tree");
+        let unit = "merge-net-rerun-a-tree.service";
+        let shown = |commit: &str, state: &str, folder: &str| {
+            format!("Description={AT}{commit}\nActiveState={state}\nWorkingDirectory={folder}\n")
+        };
+        // Each unit shown, and whether a run by hand at c1 stops it.
+        let rows = [
+            (
+                "a run at an older head",
+                shown("c0", "active", "/trees/a-tree"),
+                true,
+            ),
+            (
+                "one still starting",
+                shown("c0", "activating", "/trees/a-tree"),
+                true,
+            ),
+            (
+                "the unit's own run",
+                shown("c1", "active", "/trees/a-tree"),
+                false,
+            ),
+            (
+                "one that ended",
+                shown("c0", "inactive", "/trees/a-tree"),
+                false,
+            ),
+            (
+                "another tree's of the same name",
+                shown("c0", "active", "/other/a-tree"),
+                false,
+            ),
+            (
+                "a unit that is no run again",
+                "ActiveState=active\n".to_owned(),
+                false,
+            ),
+        ];
+        for (row, (name, shown, stops)) in rows.into_iter().enumerate() {
+            let stand_ins = StandIns::new(&format!("rerun-by-hand-{row}"), "machine");
+            stand_ins.shows(&shown);
+            stand_ins.with(nothing, |manager| stop_older(tree, "c1", manager));
+            let stop = format!("--user --machine=1001@.host stop {unit}");
+            assert_eq!(
+                stand_ins.order().contains(&stop),
+                stops,
+                "{name} was stopped by a run by hand at c1, or left to go beside it: {:?}",
+                stand_ins.order()
             );
         }
     }
