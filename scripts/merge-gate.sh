@@ -298,9 +298,9 @@ main=$(git rev-parse refs/remotes/origin/main)
 shallow=$(git rev-parse --is-shallow-repository)
 if [[ ${shallow} != false ]]; then
   echo "merge-gate: this checkout holds only part of the history, so git can't" \
-    "say here what main and a head share, and the gate judged nothing. No" \
-    "asking again changes that: ask in a whole checkout, or make this one" \
-    "whole with git fetch --unshallow origin." >&2
+    "say here what two commits share, and the gate judged nothing." \
+    "Asked again as it is, the gate says the same: make this checkout whole" \
+    "with git fetch --unshallow origin first, or ask in a whole one." >&2
   exit 4
 fi
 if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
@@ -1013,7 +1013,8 @@ owes_tests() {
 #
 # What to land once they pass is said as it will then be. Of a tip
 # made again that is the tip that passed, if its pass of the checks
-# still carries by then: tests started at the head before the tip
+# still carries by then, which is held to the tip's own date as to
+# its record's: tests started at the head before the tip
 # was made end within the fifteen minutes a pass carries for, and
 # until that third change the gate said flatly that no pass would
 # carry by then and sent every such writer to build the checks once
@@ -1059,12 +1060,13 @@ say_untested() {
   fi
   if [[ -n ${passed_at} ]]; then
     echo "merge-gate: once they pass there, land ${passed_at} again: it lands where" \
-      "its pass of the checks is kept and no older than fifteen minutes by then." \
-      "Where it isn't, make the train again, build the checks at its tip and" \
-      "land that." >&2
+      "it was made, and its pass of the checks last written, no more than" \
+      "fifteen minutes before. Where either is older by then, make the train" \
+      "again, build the checks at its tip and land that." >&2
   else
-    echo "merge-gate: once they pass there, land ${sha} again; where main has moved" \
-      "by then, make the train again and build the checks at its tip first." >&2
+    echo "merge-gate: once they pass there, land ${sha} again. Where main has moved" \
+      "by then, landing it lays its heads onto main again, and names the tip" \
+      "to build the checks at where its pass doesn't carry to that." >&2
   fi
 }
 # What the gate reads of the tip's own record once it merges, kept
