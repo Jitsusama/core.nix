@@ -40704,6 +40704,45 @@ mod tests {
         );
     }
 
+    // Council 000201 (F25), 7 December 2026, the pin: a link that
+    // opened against the record stands for as long as the record
+    // reads no better for the end: it names another still, names
+    // the end under the mark of a first word, or can't be read.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_opened_against_the_record_stands_while_it_reads_no_better() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for leg in ["another", "marked", "unread"] {
+            let kept = dir.path().join(leg);
+            let record = (Some("kestrel"), false);
+            let (mut lines, mut far, mut ended) =
+                skiff_kept_by(&Memory::default(), &kept, &declares(true), record);
+            let opening = a_room_saying_it_made_skiff();
+            let _ = heard_and_refused(&mut lines, &mut far, opening, Vec::new()).await;
+            let state = kept.join("state");
+            match leg {
+                "another" => std::fs::write(state.join("made-by"), "heron").expect("another"),
+                "marked" => {
+                    std::fs::write(state.join("said-made-by"), "").expect("its mark laid");
+                    std::fs::write(state.join("made-by"), "tern").expect("tern named");
+                }
+                _ => {
+                    std::fs::remove_file(state.join("made-by")).expect("its record removed");
+                    std::fs::create_dir(state.join("made-by")).expect("no record");
+                }
+            }
+            let within = KEEP_EVERY + Duration::from_secs(1);
+            assert!(
+                tokio::time::timeout(within, &mut ended).await.is_err(),
+                "{leg}: its link stands through a keep"
+            );
+            let said = crate::lines::said();
+            assert!(
+                said.iter().any(|line| line.contains(AGAINST_ITS_RECORD)),
+                "{leg}: and it opened against the record: {said:?}"
+            );
+        }
+    }
+
     // Council 20261206T054319627-000037, 6 December 2026: the record
     // was weighed once, as a link opened, so an end whose word stood
     // then was this machine's maker to its link for as long as it
