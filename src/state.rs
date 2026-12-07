@@ -160,11 +160,12 @@ impl State {
     /// The latest `each` messages of every group, oldest first: what each
     /// conversation was saying lately, however quiet the others are. A
     /// message to several groups is among them while it is among the
-    /// latest of any.
+    /// latest of any. Each is the one held, shared and not copied, so
+    /// one handed out twice is known for the same without being read.
     #[must_use]
-    pub fn latest_by_group(&self, each: usize) -> Vec<Message> {
+    pub fn latest_by_group(&self, each: usize) -> Vec<Arc<Message>> {
         let mut counted: HashMap<&Group, usize> = HashMap::new();
-        let mut found: Vec<Message> = self
+        let mut found: Vec<Arc<Message>> = self
             .messages
             .iter()
             .rev()
@@ -177,7 +178,7 @@ impl State {
                 }
                 latest
             })
-            .map(|message| Message::clone(message))
+            .map(Arc::clone)
             .collect();
         found.reverse();
         found
@@ -313,7 +314,7 @@ mod tests {
         let ids: Vec<String> = state
             .latest_by_group(2)
             .into_iter()
-            .map(|message| message.id)
+            .map(|message| message.id.clone())
             .collect();
         assert_eq!(
             ids,

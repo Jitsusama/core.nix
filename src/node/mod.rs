@@ -4801,6 +4801,9 @@ struct Shared<S> {
     /// Each session's record as last made, kept until what it says
     /// moves.
     sessions_made: Arc<daemon::Made<Shown>>,
+    /// Each of the latest messages' record as first made, kept while
+    /// the message is among them.
+    messages_made: Arc<daemon::Made<Arc<Message>>>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
     /// This node's own socket, which a carry the person asks of it runs
@@ -5320,21 +5323,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             cell::KIND => return Some(self.cell_records()),
             "session" => return Some(self.session_records()),
             "machine" => Some(self.machine_records()),
-            "message" => Some(
-                self.lock()
-                    .state
-                    .latest_by_group(MESSAGES_EACH)
-                    .into_iter()
-                    .map(|message| {
-                        #[cfg(test)]
-                        MESSAGES_MADE.set(MESSAGES_MADE.get() + 1);
-                        let heard = millis_at(&message.at);
-                        let id = message.id.clone();
-                        let record = daemon::record(kind, &id, heard, json_of(&message));
-                        (daemon::key(kind, &id), record)
-                    })
-                    .collect(),
-            ),
+            "message" => return Some(self.message_records()),
             team::KIND => Some(self.team_records()),
             unanswered::KIND => Some(self.unanswered_records()),
             words::KIND => Some(self.word_records()),
@@ -5555,6 +5544,17 @@ struct Shown {
     standing: Option<&'static str>,
     /// The strictest fence the node has seen it in, for one fenced here.
     fence: Option<crate::declared::Kind>,
+}
+
+/// A message as the daemon interface holds it: its fields, heard when
+/// it was sent.
+fn message_record(message: &Arc<Message>) -> (String, serde_json::Value) {
+    #[cfg(test)]
+    MESSAGES_MADE.set(MESSAGES_MADE.get() + 1);
+    let kind = "message";
+    let heard = millis_at(&message.at);
+    let record = daemon::record(kind, &message.id, heard, json_of(&**message));
+    (daemon::key(kind, &message.id), record)
 }
 
 /// A session as the daemon interface holds it: its fields, whether it
@@ -7001,6 +7001,7 @@ impl<S: Store> Shared<S> {
             weaving: Arc::default(),
             folded: Arc::default(),
             sessions_made: Arc::default(),
+            messages_made: Arc::default(),
             arrivals: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
@@ -8733,6 +8734,19 @@ impl<S: Store> Shared<S> {
             })
             .collect();
         self.sessions_made.records(shown, session_record)
+    }
+
+    /// Each of the latest messages of every group as a record: the one
+    /// first made of it while the node holds that very message, which
+    /// never changes, so one heard is written as JSON once however
+    /// often the kind is built. The messages are the node's own,
+    /// shared and not copied, and no record is made under its lock.
+    fn message_records(&self) -> BTreeMap<String, daemon::Record> {
+        let latest = self.lock().state.latest_by_group(MESSAGES_EACH);
+        let latest = latest
+            .into_iter()
+            .map(|message| (message.id.clone(), message));
+        self.messages_made.records(latest, message_record)
     }
 
     /// Each event the realm's sessions say, keyed by its session and its
