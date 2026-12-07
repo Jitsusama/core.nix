@@ -8,17 +8,25 @@
 # are managed centrally, where pi refuses --no-extensions, pi-ask leaves the
 # flag out and loads the machine's extensions all the same. Started with no
 # more than a user service has, as the launcher starts it, pi-ask puts the
-# machine's folders ahead on pi's PATH, in the order named. Stopped as the
+# machine's folders ahead on pi's PATH, in the order named, and the pi it
+# starts is the one it was started beside, or the one the machine names by
+# its path, never one in those folders and never by its bare name; with
+# neither it says so and starts nothing. Stopped as the
 # shell's service stops, every process at once, pi is gone at once, however
 # long it would take to wind down, and it reads what the launcher asks.
 # Started with --no-launcher, as Explain It starts it, it has no tools at
 # all, the launcher's either, on either plan, and its prompt names none.
 # usage: pi-ask-answers-on-the-machines-plan.sh <pi-ask on pi's plan>
 #          <pi-ask on the Claude plan> <the stand-in pi-claude>
+#          <the machine's first folder, holding a pi> <pi-ask with a pi named>
+#          <the pi-ask of an account whose machine names /a/machines/pi>
 set -euo pipefail
 
 on_pi=$1
 on_claude=$2
+folder=$4
+on_named=$5
+of_account=$6
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
@@ -66,6 +74,9 @@ chmod +x "$work/bin/pi"
 export PATH=$work/bin:$PATH SAID=$said
 
 has() { grep -qxF -- "$1" "$said" || fail "it wasn't given $1"; }
+# The pi in the machine's first folder writes to a file of its own each
+# time it starts, for its version too, which nothing here wipes.
+only_ours() { [ ! -e "$said.folder" ] || fail "the pi in a folder put ahead was started"; }
 lacks() { ! grep -qxF -- "$1" "$said" || fail "it was given $1"; }
 follows() {
   grep -A1 -xF -- "arg $1" "$said" | grep -qxF -- "arg $2" ||
@@ -129,10 +140,58 @@ untooled
 extensions=$(loaded)
 [ "$extensions" = 1 ] || fail "with no launcher, it loaded more than the digest"
 
+# The folders go ahead for what pi's extensions run. The first holds a pi
+# of its own, and the one pi-ask was started beside is still the one that
+# starts, the folder's never.
 : > "$said"
 env -i PATH="$work/bin" SAID="$said" "$on_pi"
 has "started pi"
-has "path /folders/the-token-maker:/folders/another:$work/bin"
+has "path $folder:/folders/another:$work/bin"
+only_ours
+
+# A pi the machine names by its path starts, whatever the PATH holds, and
+# with no pi on it at all.
+: > "$said"
+"$on_named"
+has "started the named pi"
+lacks "started pi"
+only_ours
+follows --mode rpc
+mkdir "$work/none"
+: > "$said"
+env -i PATH="$work/none" SAID="$said" "$on_named"
+has "started the named pi"
+
+# An account's pi-ask starts the pi its machine names: there's none at
+# that path here, so it fails naming it, the pi beside it left unstarted.
+: > "$said"
+if "$of_account" 2> "$work/missing"; then
+  fail "an account's pi-ask started without the pi its machine names"
+fi
+grep -q '/a/machines/pi' "$work/missing" ||
+  fail "an account's pi-ask didn't start the pi its machine names"
+lacks "started pi"
+
+# With no pi named and none beside it, it says so and starts nothing.
+: > "$said"
+refused=0
+env -i PATH="$work/none" SAID="$said" "$on_pi" 2> "$work/refused" || refused=$?
+[ "$refused" = 78 ] ||
+  fail "with no pi to start it exited $refused, not 78 as a setting left wrong does"
+grep -q 'no pi is named (jitsusama.pi.program)' "$work/refused" ||
+  fail "it didn't say it had no pi, or which setting names one"
+only_ours
+
+# Nothing in it starts pi by its bare name, which the PATH it makes
+# answers: no line of it, its comments and its help apart, has pi where a
+# command goes. The runs above and below hold the starts it makes today;
+# this holds one written in later that they don't reach.
+words='if|then|else|elif|do|while|until|asks|exec|command|env|nohup|timeout [0-9.]+'
+starts="(^|[;&|(!]|\\<(${words}))"
+if sed -e "/<< 'EOF'/,/^EOF$/d" -e '/^[[:space:]]*#/d' "$on_pi" |
+  grep -nE "${starts}[[:space:]]*\"?pi\"?([[:space:];)&|]|$)"; then
+  fail "pi-ask starts pi by its bare name"
+fi
 
 # Stopped as systemd stops the shell's service, each of its processes told
 # at once, pi is gone within a second rather than waited on.
@@ -180,3 +239,6 @@ extensions=$(loaded)
 [ "$extensions" = 2 ] || fail "it loaded more than the digest and the launcher's tool"
 digests
 launches
+
+# On pi's own plan, through every run above, the folder's pi never started.
+only_ours

@@ -154,8 +154,11 @@ fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
         "one handed the ask built again, or didn't refuse: {lines:?}"
     );
     assert!(
-        lines.len() == 1 && lines[0].contains("isn't the one origin's main"),
-        "one handed the ask says more than the refusal an older one gave: {lines:?}"
+        lines.len() == 2
+            && lines[0].contains("isn't the one origin's main")
+            && lines[1].contains("is older than origin's main (")
+            && lines[1].contains("ask merge-net ready again, which builds main's"),
+        "one handed the ask doesn't refuse as an older one did, then say to ask again: {lines:?}"
     );
 
     let ran = ready(&folder, &tree, &folder.join("another"), false);
