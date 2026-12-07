@@ -23889,6 +23889,36 @@ mod tests {
         assert!(marked(), "the mark is made holding them");
     }
 
+    // Council 000050, 7 December 2026: no test failed where a mark
+    // waited a part of a person's wait again, as it did when it was
+    // made on the thread a node serves on.
+    #[test]
+    fn a_carrys_mark_is_refused_only_once_a_persons_whole_wait_is_spent() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let wait = Duration::from_secs(1);
+        gifts_wait_here(wait);
+        let held = places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        let began = Instant::now();
+        let refused = places
+            .marking("tern", QUEST, None, false)
+            .make()
+            .expect_err("the gifts are another's for as long as it waits");
+        let waited = began.elapsed();
+        assert!(
+            waited >= wait,
+            "it waits the whole of what a person's word waits: {waited:?}"
+        );
+        let said = refused.to_string();
+        assert!(
+            said.contains("still holds this machine's gifts after 1 seconds"),
+            "and says how long that was: {said}"
+        );
+        drop(held);
+    }
+
     // Council 000086, 7 December 2026, on a taking back held against
     // a room's own seats until a person gives the quest by hand
     // again: that it was so given is kept beside the time, and a carry
