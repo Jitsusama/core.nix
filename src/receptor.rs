@@ -469,7 +469,9 @@ fn into_place(opened: &OwnedFd, staged: &str, name: &str) -> io::Result<()> {
 
 /// Whether `name` is one a writer of the receptors folder stages: a
 /// dot, a source's name of lowercase letters, [`crate::feed::ITEMS`]
-/// where it is staged for its items, a dot and a process's number.
+/// where it is staged for its items or [`crate::feed::DESKED`] where
+/// a node staged it for what it fed its desks, a dot and a process's
+/// number.
 /// Whether any build reads the source isn't asked, so what a source no
 /// longer read left is a staged name too.
 fn is_staged(name: &str) -> bool {
@@ -479,7 +481,10 @@ fn is_staged(name: &str) -> bool {
     else {
         return false;
     };
-    let source = stem.strip_suffix(crate::feed::ITEMS).unwrap_or(stem);
+    let source = stem
+        .strip_suffix(crate::feed::ITEMS)
+        .or_else(|| stem.strip_suffix(crate::feed::DESKED))
+        .unwrap_or(stem);
     !source.is_empty()
         && source.bytes().all(|byte| byte.is_ascii_lowercase())
         && !pid.is_empty()

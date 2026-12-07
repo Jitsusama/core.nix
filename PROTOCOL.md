@@ -15851,14 +15851,15 @@ its source's `outside.<source>` network, beyond the machines.
 The file is `receptors/<source>.json` in the realm's state folder,
 written whole through a dot-file renamed into place, the folder `0700`
 and the file `0600`. A name a write stopped part way left staged
-(`.<source>.<pid>`, or `.<source>.items.json.<pid>` for its items, the
-source lowercase letters and the rest a number, whether or not any
-build still reads that source) goes the next time a receptor's record
-or items are written there, once it was last written over ten minutes
-ago by that writer's clock: a file or a link, never a folder nor what
-a link names, and no other name. A writer still at work past ten
-minutes loses its staged name so and fails at its rename, and what
-stood before it stands. `mycelium
+(`.<source>.<pid>`, `.<source>.items.json.<pid>` for its items, or
+`.<source>.desked.<pid>` for what a node fed its desks, the source
+lowercase letters and the rest a number, whether or not any build
+still reads that source) goes the next time a receptor's record or
+items are written there or a node keeps what it fed its desks, once
+it was last written over ten minutes ago by that writer's clock: a
+file or a link, never a folder nor what a link names, and no other
+name. A writer still at work past ten minutes loses its staged name
+so and fails at its rename, and what stood before it stands. `mycelium
 receptors say SOURCE --state STATE
 --every SECS --pid PID` writes it, with `--hour`, `--today` and
 `--addressed` for its counts, and takes nothing else but the changes
@@ -16329,9 +16330,50 @@ itself, `mycelium@<machine>` with `-` written `_`, which starts the
 cell's turn. None is dropped. One that couldn't be said stays held, an
 `fyi` for the next start and the question for the next pass. A start
 the node holds as ahead of its clock, as after the clock is set back,
-holds no turn off. What a node has fed its desks it keeps only while
-it runs, so a node started again feeds a desk's cell what still stands
-once more.
+holds no turn off.
+
+What a node has fed its desks it keeps for the node started after it,
+in `receptors/<source>.desked`, beside that source's items and written
+the same way, `0600`, which the node never serves and no link carries:
+each desk's cell with the change it was fed, why, and when that change
+was first read, while the change stands, and when each cell's turn was
+last started, and never who wrote a change. A node reads it once, as
+it first reads that source's items, so one started again feeds a
+desk's cell only what the one before it hadn't, and holds its turn off
+for what is left of the ten minutes. What it took up it holds against
+those first items, once: a change they say was first read later than
+the one kept went and came back, as one withdrawn and asked again
+while no node ran, and is fed again. After that a feeding stands while
+its change does, as in a node that kept nothing, and what is kept
+follows the items' own first reads; so a receptor that couldn't read
+its items file and wrote each change as first read then has a running
+node feed nothing again, and only where that falls between two nodes
+is each fed once more. A feeding is kept after it is said, as the
+pass that said it ends, so a node stopped between the two feeds it
+once more. Only what was fed a desk is kept: a cell whose quest claims
+a change is told of it once more by a node started again, as an `fyi`,
+which starts no turn. A cell whose address is none a cell could have,
+which only a session's own word makes it, is never kept, so it alone
+is fed once more.
+
+A file of another source or realm, one naming a cell that is no
+address or a change its source may not name, one with a field that
+isn't its own, one holding a time ahead of the node's clock, as any is
+once after a clock is set back, one past 1,600 feedings or 512 KiB,
+and one whose read didn't end are each unsound. The node holds an
+unsound file as nothing kept, says `what <source>@<machine> fed this
+node's desks before it started couldn't be read from FILE, so what
+still stands is fed once more: WHY` in its log, in its own words and
+none of the file's, and keeps it anew in that pass, so the file it
+spoke of is gone by the pass's end. A keeping that fails stops no
+feeding: the log says `<source>@<machine> couldn't keep what it fed
+this node's desks, so a node started again would feed it once more:
+WHY` once until one is kept, and each pass tries again. A feeding
+stands while its change does, for a cell long gone too, so past 1,600
+of them nothing is kept, and that line is said, until changes go.
+Whoever may write the receptors' folder may write this file, as they
+may the items a desk is fed from, so it can hold a feeding back and
+never bring one about.
 
 Both say the same fixed words after the item's own: `The node feeds
 your desk this, an outsider's asking that no cell here claims: it

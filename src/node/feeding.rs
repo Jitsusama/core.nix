@@ -13,7 +13,10 @@
 //! cell's turn. Nothing is started or woken for a desk, and while
 //! any running cell's quest is still unread no desk is fed, since what
 //! that quest claims isn't known; the wait ends once the quest was
-//! read for, whatever was found.
+//! read for, whatever was found. What the node fed its desks it keeps
+//! in the receptors' folder as each pass ends, and takes up as it
+//! first reads a source, so a node started again feeds a desk only
+//! what the one before it hadn't.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -110,6 +113,117 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     pub(super) async fn feed_at(&self, folder: &Path, table: &Table, now: Timestamp) {
         let sources = feeding_sources(|source| table.says(source));
         let items = read_items(folder.to_owned(), sources, self.realm.clone(), now).await;
+        let read = items.iter().map(|(source, _)| *source).collect();
+        self.take_up_desks(folder, read, now).await;
+        let (moved, to_keep) = self.feed_read(items, table, now);
+        if moved {
+            self.said.fed.send_modify(|said| *said += 1);
+        }
+        self.keep_desks(folder, to_keep).await;
+    }
+
+    /// Has the feeder of each of the sources `read` that this node
+    /// hasn't fed from yet take up what the node before it kept of
+    /// its desks, as it reads at `now`, off the runtime's threads.
+    /// One whose file can't be trusted, or whose read didn't end,
+    /// starts with nothing fed, which the log is told with the file
+    /// and why, and keeps it anew.
+    async fn take_up_desks(&self, folder: &Path, read: Vec<Source>, now: Timestamp) {
+        let new: Vec<Source> = {
+            let feeders = self
+                .feeders
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            read.into_iter()
+                .filter(|source| !feeders.contains_key(source))
+                .collect()
+        };
+        if new.is_empty() {
+            return;
+        }
+        let (at, realm, sources) = (folder.to_owned(), self.realm.clone(), new.clone());
+        let kept = tokio::task::spawn_blocking(move || {
+            sources
+                .into_iter()
+                .map(|source| (source, feed::read_desks(&at, source, &realm, now)))
+                .collect::<Vec<_>>()
+        })
+        .await
+        // A read that panicked read none of them.
+        .unwrap_or_else(|_| {
+            let unread = |source| (source, Err("the read of it didn't end"));
+            new.into_iter().map(unread).collect()
+        });
+        let mut feeders = self
+            .feeders
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (source, kept) in kept {
+            if let Err(why) = &kept {
+                said!(
+                    "mycelium: what {} fed this node's desks before it started couldn't be \
+                     read from {}, so what still stands is fed once more: {why}",
+                    stimuli::cell(source, &self.machine),
+                    feed::desks_file(folder, source).display()
+                );
+            }
+            feeders
+                .entry(source)
+                .or_insert_with(|| feed::Feeder::resumed(kept.ok()));
+        }
+    }
+
+    /// Keeps what each feeder of `to_keep` fed its desks, written off
+    /// the runtime's threads. One that can't be kept stops nothing:
+    /// the log is told once, until one is kept, and the next pass
+    /// tries again.
+    async fn keep_desks(&self, folder: &Path, to_keep: Vec<(Source, feed::Desks)>) {
+        if to_keep.is_empty() {
+            return;
+        }
+        let (folder, realm) = (folder.to_owned(), self.realm.clone());
+        let kept = tokio::task::spawn_blocking(move || {
+            to_keep
+                .into_iter()
+                .map(|(source, desks)| {
+                    let kept = feed::keep_desks(&folder, source, &realm, &desks);
+                    (source, desks, kept)
+                })
+                .collect::<Vec<_>>()
+        })
+        .await
+        // A keeping that panicked kept nothing, and is tried again.
+        .unwrap_or_default();
+        let mut feeders = self
+            .feeders
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (source, desks, kept) in kept {
+            let Some(feeder) = feeders.get_mut(&source) else {
+                continue;
+            };
+            match kept {
+                Ok(()) => feeder.kept(desks),
+                Err(why) if feeder.unkept() => said!(
+                    "mycelium: {} couldn't keep what it fed this node's desks, so a node \
+                     started again would feed it once more: {why}",
+                    stimuli::cell(source, &self.machine)
+                ),
+                Err(_) => {}
+            }
+        }
+    }
+
+    /// Feeds the `items` just read by `table` at `now`, as
+    /// [`Shared::feed_at`] says: whether what is served of it moved,
+    /// and what each feeder fed its desks that its file doesn't hold
+    /// yet.
+    fn feed_read(
+        &self,
+        items: Vec<(Source, Vec<Item>)>,
+        table: &Table,
+        now: Timestamp,
+    ) -> (bool, Vec<(Source, feed::Desks)>) {
         // Only a desk is fed by what cells elsewhere claim, so a
         // table naming none has no quest of theirs read.
         let (claimants, whole) = self.claimants(!table.desks().is_empty());
@@ -168,10 +282,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         for feeder in feeders.values_mut() {
             moved |= feeder.fade(now);
         }
-        drop(feeders);
-        if moved {
-            self.said.fed.send_modify(|said| *said += 1);
-        }
+        let to_keep = feeders
+            .iter()
+            .filter_map(|(source, feeder)| Some((*source, feeder.to_keep()?)))
+            .collect();
+        (moved, to_keep)
     }
 
     /// Says a desk's feeding: as a question from the node itself where
