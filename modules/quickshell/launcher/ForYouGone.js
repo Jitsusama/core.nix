@@ -16,7 +16,8 @@ const KEPT = 500;
 // How long a name stands unlisted, whole read after whole read, before
 // its thing is taken as ended, in milliseconds: half a minute. A file
 // replaced takes its thing away for an instant, and a daemon starting
-// again answers before it has read, and neither has ended anything.
+// again says it has read a moment before its looks are taken, and
+// neither has ended anything.
 const ENDED_AFTER = 30_000;
 
 // What the name of a session's ask shown as a look starts with
@@ -317,12 +318,12 @@ function heldUntaken(gone, key, was, took) {
 // in milliseconds, and only where its last read was whole. A kept name
 // starting so and unlisted from one asking to another half a minute on
 // is a thing that ended, kept no more, so the same id listed again is
-// one that wasn't there. A source that lists nothing ends nothing: no
-// read, a failed one and a daemon that answered before reading all look
-// so, and a daemon that blinks must bring no cleared row back. A kind's
-// row left keeping nothing is kept no more.
+// one that wasn't there. A start `listed` doesn't give ends nothing,
+// and it is the caller's to leave out a source that can't tell having
+// read nothing from having nothing: a daemon that blinks must bring no
+// cleared row back. A kind's row left keeping nothing is kept no more.
 function heldEnded(gone, listed, absent, now) {
-    const starts = Object.keys(listed ?? {}).filter(start => listed[start].length > 0);
+    const starts = Object.keys(listed ?? {});
     const lists = starts.map(start => Asks.among(listed[start]));
     const unlisted = name => {
         const at = name.startsWith(WANT_LOOK) ? -1

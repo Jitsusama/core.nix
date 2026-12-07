@@ -15,7 +15,7 @@
   u putting back only what its d took, a session been to since staying been to, and a link
   one thing alone, of what it holds no more the newest two hundred names kept however much
   it holds, a name its source lists no more for half a minute of whole reads kept no more
-  and one whose source lists nothing or says nothing of its read kept, a moment that is no
+  and one whose source isn't listed or says nothing of its read kept, a moment that is no
   number none,
   a session's ask he was never seen at out twelve hours from his d, one back after
   them left in as he's at its session, a d clearing a session's ask where it keeps one of

@@ -1493,21 +1493,23 @@ QtObject {
             [true, { "look:a": 1000, "item:Sign In": 1000 }, true,
                 ["look:b", "look:want:A:question"],
                 ["want:A:question:1", "given:try:7", "notice:4"], {}]);
-        // Listed again meanwhile, the wait begins anew; a source whose
-        // read isn't whole, or that lists nothing, ends nothing, a daemon
-        // just started answering so before it has read.
+        // Listed again meanwhile, the wait begins anew; a source not
+        // listed, its read not whole, ends nothing; one listed as holding
+        // nothing ends each name of its, the rest of the record kept.
         const relisted = Gone.heldEnded(endedOut, { "look:": ["look:a", "look:b"],
             "item:": ["item:Sign In"] }, unlistedAt.absent, 31000);
-        const nothingListed = Gone.heldEnded(endedOut, { "look:": [], "item:": [] },
+        const nothingListed = Gone.heldEnded(endedOut, { "look:": [] },
             unlistedAt.absent, 99000);
-        expect("listed again, with no whole read, or its source listing nothing, a name is "
-            + "kept; a row left keeping nothing is kept no more",
+        expect("listed again, or its source not listed, a name is kept; a source listed as "
+            + "holding nothing ends its names alone; a row left keeping nothing is kept no "
+            + "more",
             [relisted.gone === endedOut, relisted.absent,
                 Gone.heldEnded(endedOut, {}, unlistedAt.absent, 99000).gone === endedOut,
-                nothingListed.gone === endedOut, nothingListed.absent,
+                Gone.heldThen(nothingListed.gone, toRead),
+                Gone.heldThen(nothingListed.gone, agents).length, nothingListed.absent,
                 toRead in Gone.heldEnded(Gone.heldTaken(out, toRead, ["look:a"]),
-                    { "look:": ["look:b"] }, { "look:a": 0 }, 30000).gone],
-            [true, {}, true, true, {}, false]);
+                    { "look:": [] }, { "look:a": 0 }, 30000).gone],
+            [true, {}, true, ["look:b", "look:want:A:question"], 4, { "look:b": 99000 }, false]);
         // What u gives back goes ahead of what stands, the older as it is.
         const dropped = Gone.heldTaken(keptRead, toRead, ["look:z"]);
         expect("u gives back what its d dropped past two hundred where it was, the oldest",

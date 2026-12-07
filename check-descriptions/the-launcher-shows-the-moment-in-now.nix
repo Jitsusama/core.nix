@@ -53,8 +53,8 @@
   only another session leaving the stay counted too, an ask back after its twelve hours
   and cleared from its own window out as it asks again, one back so left in as he's at
   its session, a look taken out back when pointed at again once it stood unlisted half a
-  minute of whole reads and none back for a daemon that hasn't read its looks or a read
-  listing none, the counts saying the same
+  minute of whole reads, each back once a whole read lists none, and none back for a
+  daemon that hasn't read its looks or has gone, the counts saying the same
   with For You's rows unasked, a filter finding
   what it holds all the while, and the margin's in-tray saying that count
   and dark at none; and Desktop standing there for a critical notice unread goes on d by
