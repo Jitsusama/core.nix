@@ -14275,13 +14275,12 @@ GitHub gives none and another host may, or is dots alone; and a say
 names at most 200 items, one more refusing it whole as well, so a
 receptor that reads more says no more than 200 of them.
 
-The node feeds nothing from the reviews receptor's file yet and keeps
-nothing of it: judging the folder it opens the file as it opens every
-`.json` file there, and lets it go as no receptor's record. The file
-is kept for a reader on its own machine, as the person's own list of
-what waits on them is, and that reader owes it what the node holds
-GitHub's to: never read through a link, a plain file of at most 64 KiB
-and 200 items, its source and its realm the ones asked for, each item
+The node feeds from the reviews receptor's file as it feeds from
+GitHub's, as below, where the person's table says the source. The
+file is kept for a reader on its own machine too, as the person's own
+list of what waits on them is, and that reader owes it what the node
+holds GitHub's to: never read through a link, a plain file of at most
+64 KiB and 200 items, its source and its realm the ones asked for, each item
 of the shape above, and none first said thirty days ago or more, or
 after the reader's own clock. A receptor that stopped, as one killed
 does, leaves its file as last written and its record still saying it
@@ -14342,9 +14341,13 @@ Slack's says it only where GitHub's hasn't. GitHub's never defers: a
 review it asks again is fed again, whatever Slack still names, and a
 change Slack named first is said once more when GitHub's names it,
 since a Slack message can stay unread long after its review is done,
-and deferring to it would leave a review asked again unsaid. Feeding
-happens
-only for a source the person's table names and whose receptor keeps a
+and deferring to it would leave a review asked again unsaid. The
+reviews receptor's change is claimed by the same alias, which names
+no host either, and is fed as GitHub's is: neither defers to the
+other, since one name in the two files is two changes, so a cell
+whose quest claims that name hears each, from its own receptor's
+cell; and Slack's says a change only where neither has. Feeding
+happens only for a source the person's table names and whose receptor keeps a
 record not reading `off`, as the node reads the folder's changes, a
 quest's README, and every 30 seconds. An items file that is there but
 can't be trusted (a link, too large, another realm's or source's, or
@@ -14354,8 +14357,9 @@ reading as no items.
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
 worded from the item's fields alone: `github: your person's review is
-asked on owner/name#N` (or `slack:` the same), or `calls: a summary
-is written of your person's call for calendar event ID`. Each cell
+asked on owner/name#N` (or `slack:` or `reviews:` the same), or
+`calls: a summary is written of your person's call for calendar event
+ID`. Each cell
 hears an item once while it stands, and again only once it went and
 came back; a restarted node may say one again. A feeding counts only
 once it was said, so one the node couldn't say is tried again on its
