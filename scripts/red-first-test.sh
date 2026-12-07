@@ -2115,6 +2115,14 @@ GIT_NOGLOB_PATHSPECS=1 expect 1 main green "prove nothing of HEAD's change: weak
 GIT_DIFF_OPTS=--unified=5 expect 0 main unit-first \
   "0 red first, 1 pin that passed before." \
   "lines the shell has git keep either side of a change set no pin aside"
+# Nor one that has it match a path whatever its case, which read a
+# file that is no Rust as Rust.
+git checkout -q -b shouted main
+mkdir notes
+printf '%s\n' '#[test]' 'fn shouted() {}' > notes/CASES.RS
+commit 'docs: cases, shouted'
+GIT_ICASE_PATHSPECS=1 expect 0 main shouted "HEAD adds no test over BASE" \
+  "nor one that has it match a path whatever its case"
 # Nor a git set to pair a new file with one it copies: the copy's
 # tests are new by name, and read as added.
 git checkout -q -b copied green
@@ -2149,6 +2157,17 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 1 main spaced "touches src/tests.rs , which isn't a test's alone" \
   "a name that ends in a space is read whole"
+# So is a folder's that opens with one: a pin under it that a fix
+# rewrote is still read there, and said.
+git checkout -q -b led main
+mkdir ' src'
+printf '%s\n' '// tests' '#[test]' 'fn plain() {}' > ' src/tests.rs'
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[test]' 'fn plain() {' '    let _ = 1;' '}' > ' src/tests.rs'
+echo 'plain weak more' > src/lib.rs
+commit 'fix(src): more, and the pin rewritten'
+expect 1 main led "isn't as that commit left it" \
+  "a pin in a folder whose name opens with a space is read where it lies"
 # A pin whose own commit brings a file under a name git quotes is
 # told the way out as well.
 git checkout -q -b quoted-own main
