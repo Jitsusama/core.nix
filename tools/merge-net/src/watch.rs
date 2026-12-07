@@ -4644,6 +4644,123 @@ mod tests {
         );
     }
 
+    /// The findings of `kind` the net wrote.
+    fn told(state: &State, kind: &str) -> Vec<Value> {
+        let mut told = findings(state);
+        told.retain(|finding| finding["kind"] == kind);
+        told
+    }
+
+    #[test]
+    fn a_break_is_told_with_every_merge_since_the_last_green_and_nothing_is_reverted() {
+        let state = state("says-a-red");
+        let world = Stand {
+            head: "ccc".into(),
+            merges: names("a bb ccc"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("bb", "vm-a", &[1])
+        .exits("ccc", "vm-a", &[1]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Failed("ccc".into())
+        );
+        let told = told(&state, "failed");
+        assert_eq!(told.len(), 1, "a break wasn't told once: {told:?}");
+        let told = &told[0];
+        assert_eq!(
+            (&told["test"], &told["commit"], &told["owner_pr"]),
+            (&json!("vm-a"), &json!("bb"), &json!(2)),
+            "the break wasn't told of the merge that made it: {told}"
+        );
+        assert_eq!(
+            (&told["since"], &told["failed_at"], &told["merged_since"]),
+            (&json!("s"), &json!("ccc"), &json!([1, 2, 3])),
+            "the break wasn't told with the last green head, the head it fails at and every \
+             pull request merged between them: {told}"
+        );
+        let unmended = |kept: &Value| {
+            ["revert_pr", "revert_error", "quarantine_pr", "reverting"]
+                .iter()
+                .all(|key| kept.get(key).is_none())
+        };
+        assert!(unmended(told), "the finding speaks of a revert: {told}");
+        let hold = state.hold().expect("a break held no switch");
+        assert_eq!(
+            (&hold["test"], &hold["bad"], &hold["since"]),
+            (&json!("vm-a"), &json!("bb"), &json!("s")),
+            "the hold names another break: {hold}"
+        );
+        assert!(unmended(&hold), "the hold speaks of a revert: {hold}");
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        assert!(
+            log.contains(
+                "holds switches for vm-a: bb (#2) broke it and it fails at ccc; whoever merged \
+                 it fixes it forward or reverts it, and the net reverts nothing"
+            ),
+            "the net didn't say whose the mending is: {log}"
+        );
+    }
+
+    #[test]
+    fn a_held_test_that_passes_again_is_told_as_mended_since_the_same_green() {
+        let state = state("mended");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("b h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        };
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        assert!(state.hold().is_none(), "a test that passes again is held");
+        let told = told(&state, "mended");
+        assert_eq!(told.len(), 1, "a mended test wasn't told once: {told:?}");
+        assert_eq!(
+            (&told[0]["test"], &told[0]["since"], &told[0]["head"]),
+            (&json!("vm-a"), &json!("s"), &json!("h")),
+            "a mended test wasn't told with the green its break was told since and the head \
+             it passes at: {told:?}"
+        );
+    }
+
+    #[test]
+    fn a_macs_failure_is_told_to_its_merge_and_holds_no_switch() {
+        let state = state("mac-told");
+        let check = crate::macs::check("s");
+        let world = Stand {
+            head: "h".into(),
+            merges: names("m1 h"),
+            changed: changed("vm-a"),
+            mac_skipped: names("m1"),
+            ..Stand::default()
+        }
+        .exits("m1", &check, &[1, 1])
+        .exits("h", &check, &[1, 1]);
+        round(&world, &state, "s").unwrap();
+        rounds_past_rests(&world, &state, "s", 3);
+        let told = told(&state, "failed");
+        assert_eq!(told.len(), 1, "a Mac's failure wasn't told once: {told:?}");
+        assert_eq!(
+            (&told[0]["test"], &told[0]["commit"], &told[0]["owner_pr"]),
+            (&json!(check), &json!("m1"), &json!(2)),
+            "a Mac's failure wasn't told of the merge it was compared at: {told:?}"
+        );
+        // No run at a later head can say a comparison at m1 passes, so a
+        // hold on it would never clear.
+        assert!(
+            state.hold().is_none(),
+            "a Mac's failure held switches: {:?}",
+            state.hold()
+        );
+    }
+
     #[test]
     fn a_test_that_fails_is_reverted_while_the_round_s_others_still_run() {
         let state = state("reverts-at-once");
