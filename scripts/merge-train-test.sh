@@ -694,6 +694,19 @@ if git rev-parse -q --verify refs/tags/main > /dev/null; then
   failed=1
   git tag -d main > /dev/null
 fi
+# Nor does the reading a refusal is followed by, where the train looks
+# whether main moved while the gate judged.
+unjudged=$(adds "${west}" unjudged)
+rode goes "riding ${unjudged:0:12}" "a train is made that no check is built at" \
+  make "${unjudged}"
+unjudged=$(made)
+rode refuses "nothing kept in" "a tip no check passed at is refused by the gate" \
+  land "${unjudged}"
+if git rev-parse -q --verify refs/tags/main > /dev/null; then
+  echo "FAIL nor does its reading of main after the gate refused" >&2
+  failed=1
+  git tag -d main > /dev/null
+fi
 git push -q origin --delete refs/tags/main
 # Main is read into the checkout's own name for it whatever the checkout
 # is set to fetch: one cloned to follow another branch alone maps no
@@ -906,6 +919,7 @@ points refs/heads/main "${west}" "and main stays where it was"
 # A push that lands and still says it failed has landed: main is the
 # tip, and the landing says so rather than that nothing landed.
 rm "${work}/refuses"
+git push -q origin "${base}:refs/tags/main"
 mkdir "${work}/lying"
 real_git=$(command -v git)
 printf '#!%s\n' "${BASH}" > "${work}/lying/git"
@@ -926,6 +940,15 @@ if [[ ${under} != "${west}" || ${said} != *"main is now ${landed:0:12}"* ]]; the
   echo "FAIL and main is the tip made again on ${west:0:12}: ${said}" >&2
   failed=1
 fi
+# The reading of main a failed push is followed by brings none of the
+# remote's tags either.
+if git rev-parse -q --verify refs/tags/main > /dev/null; then
+  echo "FAIL the reading of main after a push that said it failed brings" \
+    "none of the remote's tags into the checkout" >&2
+  failed=1
+  git tag -d main > /dev/null
+fi
+git push -q origin --delete refs/tags/main
 # A push that fails, with main unreadable after it, leaves the train
 # not knowing whether its tip landed, and it says that: until 7 December
 # 2026 it ended on git's words about the fetch, and none on the landing.
