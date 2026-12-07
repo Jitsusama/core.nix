@@ -29,13 +29,12 @@ fn unasked(path: &Path) -> String {
 }
 
 /// What a node's log says of a build it proved beside a word that
-/// names another build, or none.
-fn stray(tern: &Stood, path: &Path) -> String {
+/// stood as `what`: a link to another build, or no link.
+fn stray(tern: &Stood, path: &Path, what: &str) -> String {
     format!(
-        "take passed on no further: mycelium at {}, which this node proved: {} stands and \
-         doesn't name it, so its take is read as asking for no passing; one that did ask was \
-         heard by a node from before the word named its build, and each room is then asked \
-         by name",
+        "take passed on no further: mycelium at {}, which this node proved: {} stood as \
+         {what}, so its take is read as asking for no passing; one that did ask was heard \
+         by a node from before the word named its build, and each room is then asked by name",
         path.display(),
         tern.given.links.join("mycelium.onward").display()
     )
@@ -187,10 +186,17 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
         );
         // Our council 000133, F1: the log said its take asked for no
         // passing, which the word left by a node that wrote it as an
-        // empty file makes untrue. It says what it read instead.
+        // empty file makes untrue. It says what it read instead. And
+        // our council 000136, F1: it said the word `stands`, of one
+        // the proof had taken away by then, and not what it was.
+        let what = if named {
+            format!("a link to {}, which isn't it", before.display())
+        } else {
+            "no link, naming no build".to_owned()
+        };
         assert_eq!(
             said_of_passing()[said_before..],
-            [stray(&tern, &path)],
+            [stray(&tern, &path, &what)],
             "and its log says once what stands there (named: {named})"
         );
         assert!(
@@ -355,4 +361,45 @@ fn a_take_whose_record_cant_be_written_leaves_no_word_of_it() {
         "no word is left of a take that wasn't made"
     );
     assert_eq!(tern.linked(), None, "and its link is pointed at nothing");
+    // Our council 000136, F2: what else it had laid stood on, since
+    // what couldn't be removed first ended the clearing.
+    for left in ["mycelium.linked", ".mycelium.new"] {
+        assert!(!beside(&tern, left), "nor {left}");
+    }
+}
+
+// Core's council 000138, F19, 7 December 2026, on the script that
+// starts a node: a word left with no build on trial was looked at by
+// nothing. A node from before the word leaves one under a take, and a
+// hand going back leaves one, for a later take of the build it names
+// to be read as asking a passing it never asked.
+#[test]
+fn a_word_left_with_no_build_on_trial_goes_as_the_node_starts() {
+    let tern = stood();
+    let ran = tern.build("aaa-mycelium", true);
+    std::os::unix::fs::symlink(&ran, tern.links().join(pointed::LINK)).expect("its link");
+    word_of(&tern, &tern.build("rrr-mycelium", true));
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    assert!(
+        !beside(&tern, "mycelium.onward"),
+        "the word is nobody's, and goes"
+    );
+
+    // Our council 000136, F3: one that can't be taken away is said,
+    // where the node went on in silence.
+    let word = tern.links().join("mycelium.onward");
+    std::fs::create_dir_all(word.join("kept")).expect("a folder in the word's place");
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    let said = format!(
+        "mycelium: {} isn't taken away, though no build is on trial for it to be said of; \
+         it counts only for a build on trial that it names: ",
+        word.display()
+    );
+    assert!(
+        crate::lines::said()
+            .iter()
+            .any(|line| line.starts_with(&said)),
+        "the log says the word stands: {:?}",
+        crate::lines::said()
+    );
 }
