@@ -10881,7 +10881,9 @@ impl Exchange {
     /// crosses and as none once it lands. Only a mark said counts on
     /// either side, and the two are read apart where a README is cut
     /// short. This end's says the mark wherever a whole line read
-    /// says it; one that isn't there says none, and one that holds
+    /// says it, a byte of nothing hiding none, and where it runs past
+    /// what an answer reads with nothing certain in that; one that
+    /// isn't there says none, and one that holds
     /// nothing or is cut short before any mark says nothing certain,
     /// so the worker's whole one mends it as ever, though an answer
     /// keeps such a quest home, and the log says that mend once a
@@ -12758,7 +12760,10 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
 }
 
 /// What the log said on one link of the quests the other end, a
-/// worker, spoke of that aren't taken from it ([`Exchange::takes`]).
+/// worker, spoke of that aren't taken from it ([`Exchange::takes`]),
+/// and what the link keeps of the READMEs it sent of quests that
+/// are, weighed for the mark that keeps a quest's documents home
+/// ([`MarkKept`]): nothing that forgets a quest here lets that go.
 #[derive(Default)]
 struct Untaken {
     /// Each quest it said that the worker began and this machine

@@ -728,12 +728,20 @@ enum Marked {
 /// within what was read the last line may be cut short, and says
 /// nothing. One that holds a byte of nothing is no text, so nothing
 /// is certain of it, but its lines are read all the same for what
-/// they say. The lines are walked once from the last, each with the
+/// they say, each such byte taken out first: one on or above the
+/// line that opens the front matter, or between the letters of a
+/// README written two bytes a letter, hides no line that says the
+/// mark. The lines are walked once from the last, each with the
 /// next that isn't blank, so a README of blank lines costs no more
 /// than its length.
 fn mark_in(readme: &[u8]) -> Marked {
     let text = !readme.contains(&0);
     let readme = String::from_utf8_lossy(readme);
+    let readme = if text {
+        readme
+    } else {
+        readme.replace('\0', "").into()
+    };
     // A line ends as any writer ends one.
     let mut lines = readme.split(['\n', '\r']).peekable();
     let blank = |line: &&str| line.trim_matches(['\u{feff}', ' ', '\t']).is_empty();

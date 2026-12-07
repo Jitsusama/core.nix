@@ -4927,7 +4927,10 @@ lands. One said another way is a mark kept. Only a mark said counts,
 on either side, and the two are read apart where a README is cut
 short. This machine's says the mark wherever a whole line read after
 its front matter opens says it, as one cut short after its mark
-does, or one that holds a byte of nothing below it; and where it
+does, or one that holds a byte of nothing, which is read with each
+such byte taken out, so one on or above the line that opens the
+front matter hides no line, nor does a README written two bytes a
+letter; and where it
 runs past what an answer reads with nothing certain in that, since
 what lies past can't be known to hold no mark. One that isn't there
 says none. One that holds nothing or is cut short before any mark
