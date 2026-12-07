@@ -137,6 +137,9 @@ reader.
 - `onward.rs`: a take asked with `--onward` saying the word to its
   node, which answers a harness asked so that it goes onward to no
   machine
+- `stood.rs`: `mycelium stood` printing what a room says of its take
+  alone on one line, and printing nothing and ending badly where the
+  room isn't reached
 - `paced.rs`: a node given `--pace-shares` saying the rates its links
   send quests' files at as it starts, and ending at once, naming the
   file, where that file isn't there or others may write it; and

@@ -278,6 +278,19 @@ pub enum Request {
         /// The machine to update.
         machine: String,
     },
+    /// How the take of the build `machine` runs went, as the machine
+    /// itself kept it ([`crate::take::stood`]): the build and the
+    /// commit it says it is of, when it was taken and proved, how
+    /// often its node started on it since, how many sessions it held
+    /// before and holds now, and the build it went back from, if it
+    /// did. It changes nothing. A node answers it of its own machine
+    /// to whoever asks at its socket, and asks another machine over
+    /// the link reaching it, whose end hands it to that machine's
+    /// node where the link's key proved who asks.
+    Stood {
+        /// The machine asked.
+        machine: String,
+    },
     /// Have `machine` take the signed build of `kind` at the store path
     /// `path`, and say how that ended ([`crate::take`]). Nothing in it
     /// names a key or a cache: the machine's own nix fetches the path and
@@ -404,6 +417,11 @@ pub enum Request {
         /// none.
         #[serde(default)]
         takes: bool,
+        /// Whether the link carries an ask of how a machine's take
+        /// went, which one older than that can't read; a link that
+        /// doesn't say is handed none.
+        #[serde(default)]
+        stood: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1569,6 +1587,9 @@ pub enum Response {
     /// one JSON object naming its `step`, such as `done` or `refused`, and
     /// the commit the machine runs after it.
     Updated(serde_json::Value),
+    /// How the take of the build a machine runs went, as it kept it
+    /// ([`Request::Stood`]). Every field it can't vouch for is null.
+    Stood(Box<crate::take::stood::Stood>),
     /// How the take asked for ended, as the machine's `taken` fact says
     /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
     /// as `took`, or `pointed back` or `unproved` with `why`; or

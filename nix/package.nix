@@ -22,6 +22,11 @@
   # take refuses; it moves with every commit, so a commit touching no
   # source builds the package again.
   revision,
+  # The commit it is built from, named in full, which a room says when
+  # asked how its take went (src/take/stood.rs), so a build is matched to
+  # a commit on main and never to a time. Null of a tree no commit
+  # holds whole, whose build says none.
+  commit ? null,
 }:
 rustPlatform.buildRustPackage {
   pname = "mycelium";
@@ -70,6 +75,7 @@ rustPlatform.buildRustPackage {
   postInstall = ''
     mkdir -p $out/share/mycelium
     echo ${toString revision} > $out/share/mycelium/revision
+    ${lib.optionalString (commit != null) "echo ${commit} > $out/share/mycelium/commit"}
   '';
   meta = {
     description = "A nimble core for agent networks";

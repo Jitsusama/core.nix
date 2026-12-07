@@ -525,6 +525,20 @@ enum Action {
         /// The machine, such as `tern`.
         machine: String,
     },
+    /// Prints how the take of the build a machine runs went.
+    ///
+    /// One line of JSON, as the machine's own node kept it: the build
+    /// and its commit, when it was taken and when its health passed,
+    /// how often its node started on it since, how many sessions it
+    /// held before and holds now, and the build it went back from, if
+    /// it did. What the machine can't vouch for is null. It changes
+    /// nothing. Where the machine or a link refuses, or isn't
+    /// reached, this prints nothing and says why as it fails.
+    #[command(after_help = "Example:\n  mycelium stood tern")]
+    Stood {
+        /// The machine, such as `tern`.
+        machine: String,
+    },
     /// Asks a machine to take a signed build.
     ///
     /// The build is mycelium itself or the harness, named by its store
@@ -3782,6 +3796,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
         Action::Update { machine } => print_reply(&socket, &Request::Update { machine }),
+        Action::Stood { machine } => print_stood(&socket, machine),
         Action::Take {
             machine,
             kind,
@@ -4438,6 +4453,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // Each realm's node on the machine keeps the one book, its makes named.
     let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(&realm);
     let told = folders_told(&mut here, &realm, &state);
+    builds.sessions = Some(told.held.clone());
     // One value: the folder its membership reads is the one it says.
     let holds = HeldOff(state.join(HELD_OFF));
     let flows = flows_given(node.flows_to, node.flows_from, &state)?;
@@ -8996,6 +9012,19 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
     let mut records = mycelium::swarm::records(socket, kind, SWARM_WITHIN)?;
     records.sort_by_key(|record| record["heard"].as_i64());
     records.iter().try_for_each(print_line)
+}
+
+/// Prints how the take of the build `machine` runs went, as the node
+/// at `socket` answers it: the answer alone, a line of JSON, or
+/// nothing where it is refused or unreached, which fails saying why.
+fn print_stood(socket: &Path, machine: String) -> io::Result<()> {
+    match Client::connect(socket)?.ask(&Request::Stood { machine })? {
+        Ok(Response::Stood(stood)) => print_line(&stood),
+        Ok(_) => Err(io::Error::other(
+            "the node answered something other than how a take went",
+        )),
+        Err(why) => Err(io::Error::other(why)),
+    }
 }
 
 fn print_line(value: &impl serde::Serialize) -> io::Result<()> {

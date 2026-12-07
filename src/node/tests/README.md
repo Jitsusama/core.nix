@@ -56,6 +56,11 @@ module of its `tests` that shares its helpers:
   no session of it is ever present there, the node that asked it says
   so once on its own log, a sprout's patience on, naming the machine,
   the hold and the quest, and ends nothing.
+- `stood_asked.rs`: a room saying how the take of the build it runs
+  went. The build and its commit, when it was taken and proved, how
+  often its node started on it since, the sessions it held before and
+  holds now, whether each came through, and the build it went back
+  from; null for whatever no take of that build left a record of.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the

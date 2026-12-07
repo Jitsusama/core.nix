@@ -32,7 +32,7 @@
       linkedWhole =
         pkgs: gateTests:
         (pkgs.pkgsCross.${musl.${pkgs.stdenv.hostPlatform.system}}.callPackage ./nix/package.nix {
-          inherit gateTests revision;
+          inherit gateTests revision commit;
         }).overrideAttrs
           (old: {
             env = (old.env or { }) // {
@@ -94,12 +94,16 @@
       # revision (nix/package.nix). A tree with no commit to time, as a path
       # flake is, says 0, which a take refuses as no revision.
       revision = self.lastModified or 0;
+      # The commit built from, which the build says of itself beside its
+      # revision (nix/package.nix), or null of a tree that holds changes no
+      # commit does, which then says none.
+      commit = self.rev or null;
     in
     {
       packages = each (
         pkgs:
         {
-          default = pkgs.callPackage ./nix/package.nix { inherit revision; };
+          default = pkgs.callPackage ./nix/package.nix { inherit revision commit; };
         }
         // nixpkgs.lib.optionalAttrs (hasStatic pkgs) {
           static = static pkgs;

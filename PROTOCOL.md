@@ -985,7 +985,7 @@ The lines are:
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
-   "senses", "ways", "many", "seats"}}`,
+   "senses", "ways", "many", "seats", "stood"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1024,7 +1024,9 @@ The lines are:
    of it (`Patch`, below); an end older than it would skip one and keep
    the presence it had, so it is sent each whole. `takes` says it is
    asked to take a signed build (`Take`, below); an end older than it
-   is asked none. `hyphae` says it answers a quest asked of its node
+   is asked none. `stood` says it answers how its machine's take went
+   (`Stood`, below); an end older than it would skip the frame unread,
+   so it is asked none. `hyphae` says it answers a quest asked of its node
    (`Hypha`, below), or refuses it saying why; an end older than it
    would skip the frame, as one it can't read, and its asker would
    wait on an answer that never comes, so it is never sent one.
@@ -2614,6 +2616,21 @@ The lines are:
     other room senses is held for no one, so a room whose asks
     stopped longer is told the unit as it stood, until its reader
     says it again.
+25. `{"Stood": {"ask"}}`: say how the take of the build the other
+    end's machine runs went, as a `"Stood"` request says it (The
+    Socket), answered by `Started`, its reply `{"Stood": stood}` as
+    that machine's node said it. The other end asks its node only
+    where its membership proved which machine asked, as a pinned link
+    key does, and then whatever that machine is to its own: the
+    machine that made it, a room beside it or any other, since the
+    answer names no session, holds nothing the asker chose and
+    changes nothing there. Any other end is refused, `HERE says how
+    its take went only when asked over a link its key proved, which
+    this one isn't`, which its log says with who asked; an ask
+    handed on is no line in a log, since it is asked often. It is
+    sent only to an end saying `stood`; of one that doesn't, the
+    asker hears `MACHINE's mycelium is too old to say how its take
+    went`.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -7254,6 +7271,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest"}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
+| `{"Stood": {"machine"}}` | `{"Stood": stood}`, how the take of the build `machine` runs went, as its own node says it (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
@@ -7270,7 +7288,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -7399,7 +7417,10 @@ asker hears that the run was let go before it ended, as the asker
 of a run still going hears once the connection ends. A link says
 `takes` as it connects too, since one older can't read a `Take`,
 and to one that doesn't the node answers a take itself as
-`<machine>'s link here is too old to carry a take`. The link that is
+`<machine>'s link here is too old to carry a take`. It says `stood`
+the same way, and to one that doesn't the node answers an ask of how
+a take went as `<machine>'s link here is too old to carry how a take
+went`. The link that is
 too old runs on the machine that says so, where the named machine's
 dial started it, so this machine is the one to renew, not the one
 named. A take's
@@ -10470,7 +10491,8 @@ environment of the node it starts, a store path, which set to
 nothing says none. A node that runs the build its link names, and
 finds its unit's own says a newer revision, removes the link, and
 `links/mycelium.was`, `links/mycelium.started`, `links/mycelium.linked`,
-`links/mycelium.onward`, `links/mycelium.onward-to` and
+`links/mycelium.onward`, `links/mycelium.onward-to`,
+`links/mycelium.stood` and
 `links/mycelium.unproved` with it, and
 both of nix's roots, so nothing
 there names a build to go back to; it says so as `let go`, and ends
@@ -10655,6 +10677,73 @@ those that run a build with the word. A room that runs one with the hold
 and without the word takes it and passes it no further. A room that runs
 one from before the hold passes it on once more, without the word, and
 each room that takes it from there passes it no further.
+
+How a take went is each room's own to say, so that whether a build is
+good for every room is read from the rooms themselves. Any machine a
+key proves may ask it: `{"Stood": {"machine"}}` at a node's socket,
+which `mycelium stood MACHINE` asks, answers for the
+node's own machine from what it kept, and for another as that
+machine's node answers over the link reaching it (`Stood`, A Link),
+judging nothing of it. The answer is `{"Stood": stood}`, and `stood`
+holds every word below each time, null where the room can't vouch
+for it; none is left out, and none says nought for what isn't
+known:
+
+- `machine`: the room.
+- `at`: its clock as it answered, UTC to the second.
+- `path`: the build its node runs, where that is a build of its
+  store.
+- `commit`: the commit that build says it is of, forty hex digits,
+  which a build says in `share/mycelium/commit`. Null from a build
+  made before one said it, and from one built of a tree with changes
+  no commit holds.
+- `revision`: the revision that build says, its commit's time.
+- `since`: when the node that answers began.
+- `took`: when the take that brought the build pointed the node's
+  link at it.
+- `passed_on`: whether a room beside this one passed that take on,
+  `false` where it was asked of the room by name.
+- `proved`: when the build's health passed. Null while it is on
+  trial, and for good where it stands unproved.
+- `restarts`: how many times the node started on the build after
+  the first since its take. A crash and a stop both count.
+- `went_back`: `{"from", "commit", "at", "why"}`, the build the room
+  last took and went back from, the commit that build says, when its
+  link was pointed back and why, where the room runs another build
+  now.
+- `before`: how many sessions the room held as the take pointed its
+  link.
+- `now`: how many it holds as it answers, parked ones too.
+- `lender`: the machine its node was told it borrows model calls
+  from as it started.
+- `kept`: whether every session held as the link was pointed was
+  held as the build's health passed. It is judged once, then, by
+  each session's id, so a session that ends after says nothing here,
+  and one that starts after mends nothing.
+
+`took`, `passed_on`, `proved`, `restarts`, `before` and `kept` are
+of the take of the build the node runs and of no other. They are
+null where no take brought it, as of a unit's own build; where the
+room went back from the build it took, which `went_back` then says;
+and where a node from before this record took it. So `took` null
+with `went_back` null says the room kept no record, and never that
+its build is on trial.
+
+The room keeps the record in `links/mycelium.stood`, JSON, written
+whole beside it and moved into place as a take points the link, as
+the node starts, as the build's health passes and as the link is
+pointed back. It holds the ids of the sessions held before, which
+never leave the room. A record that can't be written fails no take:
+the log says `mycelium: how the take of PATH goes isn't kept in
+FILE: WHY`, and the room then answers null for what it didn't
+keep. It is read only where a plain file of at most 1 MiB stands,
+opened following no link, and believed only of the build it names.
+
+The command prints `stood` alone on one line and ends well. Where
+the room or a link refuses, the room isn't reached (`no link reaches
+MACHINE now`), or either end is too old to say it, it prints nothing
+on its output, says why on its error output and ends badly, so a
+line read from it is always a room's own word.
 
 The rest of this section, down to the mark, says what a node told of a
 proof does, which is a node whose take asked for the build to go onward.

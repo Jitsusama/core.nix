@@ -143,6 +143,7 @@ enum Carried {
         checked: bool,
     },
     Update,
+    Stood,
     Carry {
         quest: String,
         to: String,
@@ -189,6 +190,7 @@ impl Carried {
                 checked: steer.checked,
             },
             Asked::Update => Self::Update,
+            Asked::Stood => Self::Stood,
             Asked::Carry { quest, to, checked } => Self::Carry { quest, to, checked },
             Asked::End { held, by } => Self::End { held, by },
             Asked::Hypha {
@@ -238,6 +240,7 @@ impl Carried {
                 checked,
             }),
             Self::Update => Asked::Update,
+            Self::Stood => Asked::Stood,
             Self::Carry { quest, to, checked } => Asked::Carry { quest, to, checked },
             Self::End { held, by } => Asked::End { held, by },
             Self::Hypha {
@@ -304,6 +307,8 @@ pub enum Newer {
     Run,
     /// A take of a build.
     Take,
+    /// An ask of how a machine's take went.
+    Stood,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -333,6 +338,7 @@ impl Carries {
             Carried::Senses { .. } => (Newer::Senses, "what a room senses"),
             Carried::Run(_) => (Newer::Run, "a run"),
             Carried::Take { .. } => (Newer::Take, "a take"),
+            Carried::Stood => (Newer::Stood, "how a take went"),
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
@@ -810,6 +816,7 @@ async fn carry(
         senses: true,
         runs: true,
         takes: true,
+        stood: true,
     };
     write(&mut writing, &carry).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
@@ -1445,6 +1452,7 @@ mod tests {
             senses: true,
             runs: true,
             takes: true,
+            stood: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2001,6 +2009,7 @@ mod tests {
             senses: true,
             runs: true,
             takes: true,
+            stood: true,
         })
         .expect("a carry is said");
         assert!(
@@ -2477,6 +2486,7 @@ mod tests {
             senses: true,
             runs: true,
             takes: true,
+            stood: true,
         })
         .expect("a carry is said");
         assert!(

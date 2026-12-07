@@ -93,6 +93,7 @@ mod link_end;
 mod network;
 mod nowhere;
 mod once;
+mod stood;
 pub use network::{Holding, Standing, records as network_records};
 mod run_beside;
 mod secret_asks;
@@ -9892,6 +9893,7 @@ impl<S: Store> Shared<S> {
             Request::Rooms { .. } => Err("rooms are answered by `rooms_asked`".to_owned()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
+            Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -18641,6 +18643,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             senses,
             runs,
             takes,
+            stood,
         }) = request
         {
             // Judged before it reaches anything, so one refused takes
@@ -18657,6 +18660,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
                 (link::carried::Newer::Senses, senses),
                 (link::carried::Newer::Run, runs),
                 (link::carried::Newer::Take, takes),
+                (link::carried::Newer::Stood, stood),
             ]);
             link::carried::to_link(&shared.asks, (&machine, said), lines, writing, taking).await;
             return;
@@ -18743,6 +18747,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             session,
         }) => shared.spawned((pid, started), session).await.into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
+        Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::Take {
             machine,
             kind,
@@ -20100,8 +20105,8 @@ mod tests {
     // And a start another machine's node answered as started.
     mod far;
     // And a room saying how the take of the build it runs went.
-    mod stood_asked;
     mod from_demand;
+    mod stood_asked;
     // And a machine that holds this one off for a while.
     mod held_off;
     // Kept apart for the same reason: a machine that keeps which one
@@ -20930,6 +20935,7 @@ mod tests {
             busy: Arc::default(),
             taking: Arc::default(),
             proved: crate::take::passed::Proved::default(),
+            sessions: Some(held_of(socket)),
         }
     }
 

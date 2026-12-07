@@ -223,6 +223,7 @@ fn stood() -> Stood {
         busy: Arc::default(),
         taking: taking_already(),
         proved: passed::Proved::default(),
+        sessions: None,
     };
     Stood {
         dir,

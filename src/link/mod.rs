@@ -72,6 +72,7 @@ mod stand_in;
 mod started;
 pub mod starts;
 pub mod steers;
+mod stood;
 pub(crate) mod stubs;
 mod takeover;
 pub mod tally;
@@ -435,6 +436,14 @@ pub enum Frame {
     },
     /// Update the other end's machine to its configuration's main.
     Update {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+    },
+    /// Have the other end's machine say how the take of the build it
+    /// runs went ([`crate::take::stood`]), answered by
+    /// [`Frame::Started`]. It changes nothing there. An end asks its
+    /// node only where its key proved the other end.
+    Stood {
         /// Which ask, so its answer finds it.
         ask: u64,
     },
@@ -2074,6 +2083,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Started { .. }
         | Frame::Steer { .. }
         | Frame::Update { .. }
+        | Frame::Stood { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2177,6 +2187,7 @@ const fn asks(frame: &Frame) -> bool {
         Frame::Start { .. }
             | Frame::Steer { .. }
             | Frame::Update { .. }
+            | Frame::Stood { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
             | Frame::End { .. }
@@ -3481,6 +3492,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Reopen(_) => (said.starts && said.reopens, "judge a reopening"),
         Asked::Steer(_) => (said.steers, "carry steers"),
         Asked::Update => (said.updates, "be asked to update"),
+        Asked::Stood => (said.stood, "say how its take went"),
         Asked::Take(_) | Asked::Passed(_) => (said.takes, "be asked to take a build"),
         Asked::Run(run, _) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
@@ -5147,6 +5159,7 @@ impl<S: Store> End<S> {
                 send(writing, &Frame::Started { ask, reply }).await?;
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
+            Frame::Stood { ask } => self.stood(ask),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
@@ -5297,6 +5310,16 @@ impl<S: Store> End<S> {
         })))
     }
 
+    /// The refusal of a run numbered `ask`, which a run's asker reads
+    /// as how its run ended.
+    fn run_refused(&self, ask: u64) -> Refused {
+        let why = format!("{} runs nothing for {}", self.here, self.refused_as());
+        Refused::Answered(Box::new(Frame::Ran {
+            ask,
+            ran: Ran::Failed(why),
+        }))
+    }
+
     /// How a start numbered `ask` is refused an end weighed as a worker
     /// is: a sibling room nothing proved is told that, since its link
     /// may be let in by a key, or dialled from here, another time, and
@@ -5352,14 +5375,7 @@ impl<S: Store> End<S> {
             // ([`Self::run_for_a_sibling`]), by the word of the end
             // that made this machine.
             Frame::Run { .. } if self.asks_as_a_sibling() => None,
-            Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
-                ask: *ask,
-                ran: Ran::Failed(format!(
-                    "{} runs nothing for {}",
-                    self.here,
-                    self.refused_as()
-                )),
-            }))),
+            Frame::Run { ask, .. } => Some(self.run_refused(*ask)),
             // Following a talk here would read what this machine's
             // sessions say in it. An end says its talks once, as the
             // link opens, so those of one yet to say what it declares
@@ -5440,6 +5456,9 @@ impl<S: Store> End<S> {
             ))),
             Frame::Hello(_)
             | Frame::Have { .. }
+            // Judged as it's answered ([`Self::stood`]), by the link's
+            // key alone: a room beside this one may ask as its maker may.
+            | Frame::Stood { .. }
             // Made whole before a frame is weighed ([`patch::Heard`]), so
             // one is weighed as a presence.
             | Frame::Patch { .. }
@@ -6270,6 +6289,7 @@ impl<S: Store> End<S> {
                 checked: steer.checked,
             },
             Asked::Update => Frame::Update { ask: id },
+            Asked::Stood => Frame::Stood { ask: id },
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry { quest, to, checked } => Frame::Carry {
@@ -20665,6 +20685,7 @@ mod tests {
             hands: true,
             patches: false,
             takes: true,
+            stood: true,
             hyphae: true,
             senses: true,
             views: true,
