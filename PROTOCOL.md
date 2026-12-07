@@ -3212,14 +3212,29 @@ Three seams shape a link:
   of it crosses their own link. The mark is made
   again at each such start let, and it stands though the start
   then fails. A quest taken back from that room on this machine
-  while so marked (`mycelium unshare --from`) keeps when that
-  was, in `siblings/<machine>/<quest>/taken-back`, and a carry
-  ordered no later than that time is read as told no more: its
-  arrival is refused, saying so and when, and the mark isn't
-  made again, since the word that took the quest back is the
-  newer. A carry ordered after it lets its arrival and makes
-  the mark as before; a time kept there that can't be read
-  refuses each. One that
+  by a person (`mycelium unshare --from`) keeps when that was,
+  in `siblings/<machine>/<quest>/taken-back`, whether or not the
+  mark stood: written before the marks go, and put in place
+  whole. A carry's own taking back of a seat it gave keeps none,
+  and nor does a machine no other made, which starts no such
+  arrival. A carry ordered no later than that time is passed
+  over as told no more: where no other told carry lets the
+  arrival it is refused, saying when that carry was ordered,
+  when the quest was taken back and what any other missed, and
+  the mark isn't made again, since the word that took the quest
+  back is the newer. The two times are read off two clocks, the
+  ordering machine's and this one's, with no allowance between
+  them, so clocks apart can pass over a carry ordered just
+  after, or let one ordered just before. A carry ordered after
+  it lets its arrival and makes the mark as before; a time kept
+  there that can't be read refuses each, until the quest is
+  taken back again, which writes it anew. The mark is made
+  holding the lock a person's taking back holds (`given.lock`,
+  see A Carry an Orchestrator Orders), and only where the time
+  kept is still the one the arrival was judged against, so a
+  taking back that comes between refuses that arrival, which is
+  judged anew at the room's next ask. Nothing removes the time;
+  it goes with the machine. One that
   misses any of these, or whose mark can't be made, is refused
   saying which, and none is started narrower.
   Where the asking room's end said `seats` in its hello, an arrival

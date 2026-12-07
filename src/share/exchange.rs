@@ -289,16 +289,53 @@ impl Places {
     /// Takes quest `id` back from worker `worker`, so nothing more of it
     /// is sent there: each file it asks is judged against the gift as it
     /// comes, so a crossing already begun stops at its next piece. What
-    /// it holds already stays there.
+    /// it holds already stays there. On a machine another made, when
+    /// it was taken back is kept ([`Self::taken_back`]), whether or
+    /// not its handover was taken from that machine for a carry, so
+    /// a carry ordered before then makes that mark no more: this is
+    /// a person's word, and the newer.
     ///
     /// # Errors
     ///
     /// When `id` isn't a quest's id or `worker` can't be a machine's name,
     /// or its mark can't be taken away, or this machine's gifts can't
-    /// be held ([`Self::holds_gifts`]).
+    /// be held ([`Self::holds_gifts`]); or when that time can't be
+    /// kept, its marks taken away all the same.
     pub fn take_back(&self, worker: &str, id: &str) -> io::Result<()> {
         let _gifts = self.holds_gifts()?;
-        self.take_back_held(worker, id)
+        // The time first, so an arrival judged between it and the
+        // marks' going is weighed against it already.
+        let kept = self.keep_taken_back(worker, id);
+        self.take_back_held(worker, id).and(kept)
+    }
+
+    /// Keeps now as when quest `id` was taken back from `from` on
+    /// this machine ([`Self::taken_back`]), for one that holds this
+    /// machine's gifts: written aside and put in place whole, so no
+    /// look finds it half written and saying it again writes it anew
+    /// over one that doesn't read. Nothing is kept on a machine no
+    /// other made, which starts no room's arrival and would keep a
+    /// file for each machine a quest was ever taken back from; one
+    /// whose maker can't be read keeps it. Names that can't be a
+    /// quest's and a machine's keep nothing, and are refused by what
+    /// takes the marks away.
+    fn keep_taken_back(&self, from: &str, id: &str) -> io::Result<()> {
+        if !is_quest(id) || !may_be_machine(from) || matches!(self.maker(), Ok(None)) {
+            return Ok(());
+        }
+        let pair = self.carry_from(from, id);
+        fs::create_dir_all(&pair)?;
+        let aside = pair.join(format!("{TAKEN_BACK}.new"));
+        let written = fs::File::create(&aside).and_then(|mut file| {
+            let now = jiff::Timestamp::now().to_string();
+            io::Write::write_all(&mut file, now.as_bytes())?;
+            file.sync_all()
+        });
+        let put = written.and_then(|()| fs::rename(&aside, pair.join(TAKEN_BACK)));
+        if put.is_err() {
+            let _ = fs::remove_file(&aside);
+        }
+        put
     }
 
     /// Takes back from worker `worker` the seat on quest `id` a carry
@@ -321,12 +358,10 @@ impl Places {
         self.take_back_held(worker, id).map(|()| true)
     }
 
-    /// Takes quest `id` back from worker `worker` as [`Self::take_back`]
-    /// does, for one that holds this machine's gifts already. Where
-    /// its handover was marked as taken from that machine for a carry,
-    /// when it was taken back is kept where the mark stood
-    /// ([`Self::taken_back`]), so a carry ordered before then makes
-    /// the mark no more: the word that took it back is the newer.
+    /// Takes the marks of quest `id` away from worker `worker` as
+    /// [`Self::take_back`] does, for one that holds this machine's
+    /// gifts already. It keeps no time: a carry's own taking back of
+    /// its seat is no person's word that the quest was taken back.
     fn take_back_held(&self, worker: &str, id: &str) -> io::Result<()> {
         if !is_quest(id) || !may_be_machine(worker) {
             return Err(io::Error::new(
@@ -340,14 +375,10 @@ impl Places {
         // of the two stood.
         let carry = self.carry_from(worker, id);
         let marked = fs::remove_file(carry.join(CARRY));
-        let timed = match &marked {
-            Ok(()) => fs::write(carry.join(TAKEN_BACK), jiff::Timestamp::now().to_string()),
-            Err(_) => Ok(()),
-        };
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [given, marked, timed]
+        [given, marked]
             .into_iter()
             .find(|taken| {
                 taken
@@ -393,19 +424,31 @@ impl Places {
     /// Marks quest `id`'s handover as taken from `from` for a carry
     /// ([`Self::take_for_a_carry`]), as one judged against `judged`:
     /// when this machine last took that quest back from `from`, as
-    /// the judging read it ([`Self::taken_back`]). Marked whatever
-    /// that was, for now.
+    /// the judging read it ([`Self::taken_back`]). The look and the
+    /// marking are made holding this machine's gifts, as a person's
+    /// taking back holds them, and the mark is made only where that
+    /// time is still the one judged against: a taking back that came
+    /// between either stands before the look, and refuses, or waits
+    /// until the mark is made and then takes it away.
     ///
     /// # Errors
     ///
-    /// As [`Self::take_for_a_carry`].
+    /// As [`Self::take_for_a_carry`]; when this machine's gifts can't
+    /// be held ([`Self::holds_gifts`]) or that time can't be read; or
+    /// when the quest was taken back since it was judged.
     pub fn take_for_a_carry_as_judged(
         &self,
         from: &str,
         id: &str,
         judged: Option<jiff::Timestamp>,
     ) -> io::Result<()> {
-        let _ = judged;
+        let _gifts = self.holds_gifts()?;
+        if self.taken_back(from, id)? != judged {
+            return Err(io::Error::other(format!(
+                "{id} was taken back from {from} here after this was judged, so it is \
+                 judged anew when next asked"
+            )));
+        }
         self.take_for_a_carry(from, id)
     }
 
@@ -424,13 +467,13 @@ impl Places {
     }
 
     /// When quest `id` was last taken back from `from` on this
-    /// machine while its handover was taken from it for a carry
-    /// ([`Self::take_for_a_carry`]), as the taking back kept it
-    /// ([`Self::take_back`]): none where it never was, or the names
-    /// can't be a quest's and a machine's. The time stays as the
-    /// mark is made again or the quest given again, since a carry
-    /// ordered before it is still the older word, and until the
-    /// quest is next taken back so.
+    /// machine by a person's word, as that kept it
+    /// ([`Self::take_back`]): none where it never was, where no other
+    /// machine made this one, or the names can't be a quest's and a
+    /// machine's. The time stays as the handover is marked as taken
+    /// for a carry or the quest given again, since a carry ordered
+    /// before it is still the older word, and until the quest is
+    /// next taken back so. Nothing removes it.
     ///
     /// # Errors
     ///
@@ -1895,8 +1938,8 @@ pub const HANDOVER: &str = "handover";
 const CARRY: &str = "carry";
 
 /// The file that says, under `siblings/<machine>/<quest>/`, when the
-/// quest was last taken back from that machine while its handover
-/// was taken from it for a carry ([`Places::taken_back`]).
+/// quest was last taken back from that machine by a person's word
+/// ([`Places::taken_back`]).
 const TAKEN_BACK: &str = "taken-back";
 
 /// The most files a scratch folder named for sharing may hold, so a

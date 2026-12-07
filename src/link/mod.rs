@@ -8567,7 +8567,13 @@ impl<S: Store> End<S> {
                 let (taken_back, spent) = self.spent_by_a_take_back(places, &mut told, &asked)?;
                 let now = jiff::Timestamp::now();
                 let told_of = crate::carry::told_by_its_maker(&told, &asked, here, now);
-                let word = match told_of.map_err(|untold| spent.unwrap_or(untold)) {
+                // What the rest missed is said beside the one passed
+                // over, which let nothing whatever they missed.
+                let passed = |untold: String| match &spent {
+                    Some(over) => format!("{over}; past it, {untold}"),
+                    None => untold,
+                };
+                let word = match told_of.map_err(passed) {
                     Ok(maker) => format!(
                         "on the word of {maker}, which told of its carry as the end that \
                          made this machine"
@@ -8628,8 +8634,12 @@ impl<S: Store> End<S> {
     /// told it, each of `asked`'s quest from the room at the other end
     /// that was ordered no later than this machine last took that
     /// quest back from that room ([`Places::taken_back`]), and answers
-    /// when that was, as it was read, and why none of those lets the
-    /// arrival, where any was taken out.
+    /// when that was, as it was read, for the mark to be made against
+    /// ([`Places::take_for_a_carry_as_judged`]), and why none of those
+    /// lets the arrival, where any was taken out: when the newest of
+    /// them was ordered and when the quest was taken back, the first
+    /// by the clock of the machine that ordered it and the second by
+    /// this one's, weighed with no allowance between them.
     fn spent_by_a_take_back(
         &self,
         places: &Places,
@@ -8644,10 +8654,11 @@ impl<S: Store> End<S> {
         let Some(at) = taken_back else {
             return Ok((None, None));
         };
-        let spent = crate::carry::told_after(told, quest, room, at).map(|_| {
+        let spent = crate::carry::told_after(told, quest, room, at).map(|ordered| {
             format!(
-                "the carry of {quest} from {room} that the end that made {here} told of was \
-                 ordered before {here} took that quest back from {room} at {at} (mycelium \
+                "a carry of {quest} from {room} that the end that made {here} told of is \
+                 passed over: it was ordered at {ordered}, no later than {here} took that \
+                 quest back from {room} at {at}, each by its own machine's clock (mycelium \
                  unshare --from)"
             )
         });
