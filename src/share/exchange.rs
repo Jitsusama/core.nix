@@ -5989,9 +5989,9 @@ impl Exchange {
             id,
             &format!(
                 "{key} of {id} came from {other}, a worker, without the mark that keeps the \
-                 quest's documents home. {here} kept its own, and {other}'s is beside it on \
-                 {here} as {beside}: take what else it says as a worker's words, and keep \
-                 the mark, which is the person's alone to take off.",
+                 quest's documents home, which {here}'s holds. {here} kept its own, and \
+                 {other}'s is beside it on {here} as {beside}: take what else it says as a \
+                 worker's words, and leave the mark to the person.",
                 other = self.other,
                 here = self.machine,
             ),
@@ -10804,8 +10804,9 @@ impl Exchange {
     ///
     /// # Errors
     ///
-    /// This end's README in a store that can't be read now, so the
-    /// file is taken once it can.
+    /// This end's README in a store that can't be read now, named
+    /// with its quest: the file isn't taken until the other end next
+    /// says it holds it.
     fn keeping_mark(
         &mut self,
         id: &str,
@@ -10824,8 +10825,14 @@ impl Exchange {
         };
         // This end's first: most quests keep nothing home, and of
         // those nothing a worker sent is weighed.
-        let kept = !readme_says_home(&self.places.quests, id)?
-            || text_says_home(&local(written, &quest.home));
+        let ours = readme_says_home(&self.places.quests, id).map_err(|error| {
+            let said = format!(
+                "reading this machine's README of {id} for the mark that keeps its \
+                 documents home: {error}"
+            );
+            io::Error::new(error.kind(), said)
+        })?;
+        let kept = !ours || text_says_home(&local(written, &quest.home));
         if kept {
             return Ok(whole);
         }

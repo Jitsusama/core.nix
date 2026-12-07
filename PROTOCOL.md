@@ -4873,12 +4873,11 @@ ever, though an answer keeps such a quest home. What would land
 keeps the mark only in a front matter that closes with the mark
 inside it: one cut short would take the mark off in two steps, and
 one left open would lose it to whoever closes it. While this
-machine's store can't be read the README isn't taken, and is asked
-for again. The quest's other files cross as ever, the node's log
-says it once a link a quest, and the quest's sessions are told why
-the copy is beside, one written apart from this machine's too, and
-to keep the mark, which is the person's alone to take off. A worker
-may lay
+machine's store can't be read the README isn't taken, until the
+worker next says it holds it. The quest's other files cross as ever,
+the node's log says it once a link a quest, and the quest's sessions
+are told why the copy is beside, one written apart from this
+machine's too, and to leave the mark to the person. A worker may lay
 the mark, and a worker beside this one is held to nothing here: the
 mark that counts is a lasting machine's.
 Where a file isn't merged and

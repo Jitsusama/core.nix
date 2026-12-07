@@ -745,7 +745,10 @@ fn mark_in(readme: &[u8]) -> Marked {
 /// line `after` it being the next that isn't blank: the key, in any
 /// case, quoted or not, wherever on the line it stands, then a `:` and
 /// any word but YAML's null; or no word there and `after` set in from
-/// it or opening a list, where the word is said below its key.
+/// it or opening a list, where the word is said below its key. A line
+/// costs no more than its length however often it holds the key: one
+/// that begins no word is passed over unread, and the word after one
+/// is read once, as far as what ends it.
 fn marks(line: &str, after: Option<&str>) -> bool {
     const KEY: &str = "documents";
     let lower = line.to_ascii_lowercase();
@@ -755,20 +758,24 @@ fn marks(line: &str, after: Option<&str>) -> bool {
             .chars()
             .next_back()
             .is_none_or(|before| !before.is_alphanumeric() && before != '_' && before != '-');
+        if !begins {
+            return false;
+        }
         let rest = lower[at + KEY.len()..].trim_start_matches(quotes);
         let Some(said) = rest.trim_start_matches([' ', '\t']).strip_prefix(':') else {
             return false;
         };
         // A `#` after a blank begins a note, and a `,` the next key of
         // front matter written on one line.
-        let said = [" #", "\t#", ","].iter().fold(said, |said, ends| {
-            said.split(*ends).next().unwrap_or_default()
+        let ends = said.char_indices().find(|(at, ends)| {
+            *ends == ',' || (matches!(*ends, ' ' | '\t') && said[*at + 1..].starts_with('#'))
         });
+        let said = ends.map_or(said, |(at, _)| &said[..at]);
         let said = said.trim_end_matches(|c: char| c.is_whitespace() || c == '}' || c == ']');
         let said = said.trim_matches(|c: char| c.is_whitespace() || quotes.contains(&c));
         let nothing = said.is_empty() || said == "null" || said == "~";
         let below = after.is_some_and(|after| after.starts_with([' ', '\t', '-']));
-        begins && (!nothing || below)
+        !nothing || below
     })
 }
 
