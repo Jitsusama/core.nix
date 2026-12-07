@@ -2578,6 +2578,38 @@ touch "${work}/tmp-named/.cargo/config.toml"
 CARGO_HOME="${work}/tmp-named" TMPDIR="${work}/tmp-named" expect 2 main red \
   "/tmp-named/.cargo/config.toml, which lies above the folder this check clones into" \
   "a config in a folder of cargo's home that is no home is judged past by no run"
+# A `.cargo` above the clone that only leads to cargo's home is a
+# link another may have laid there: cargo reads the config through
+# it as that folder's, and reads each path it names from there.
+mkdir "${work}/tmp-led"
+ln -s ../cargo-kept "${work}/tmp-led/.cargo"
+CARGO_HOME="" HOME="${work}/tmp-linked" TMPDIR="${work}/tmp-led" expect 2 main red \
+  "/tmp-led/.cargo/config.toml, which lies above the folder this check clones into" \
+  "a link to cargo's home laid above the clone has its config judged past by no run"
+# A cargo that is rustup's reads a toolchain file in each folder
+# above the one it runs in, and one may name a folder of programs.
+mkdir "${work}/tmp-chain" "${work}/tmp-chain-toml"
+touch "${work}/tmp-chain/rust-toolchain" "${work}/tmp-chain-toml/rust-toolchain.toml"
+TMPDIR="${work}/tmp-chain" expect 2 main red \
+  "/tmp-chain/rust-toolchain, which lies above the folder this check clones into" \
+  "a toolchain file above the clone alone is judged past by no run"
+TMPDIR="${work}/tmp-chain-toml" expect 2 main red \
+  "/tmp-chain-toml/rust-toolchain.toml, which lies above the folder this check clones" \
+  "nor one named as a toml file"
+touch "${work}/tmp-home/rust-toolchain"
+CARGO_HOME="${work}/tmp-home/.cargo" TMPDIR="${work}/tmp-home" expect 2 main red \
+  "/tmp-home/rust-toolchain, which lies above the folder this check clones into" \
+  "nor one beside cargo's own home"
+rm "${work}/tmp-home/rust-toolchain"
+# A cargo home named by no path from the root is one cargo reads
+# from the folder it runs in, which is the clone and not where
+# this is asked: a config found from here by that name is no
+# home's.
+mkdir -p "${work}/tmp-from-here/.cargo"
+touch "${work}/tmp-from-here/.cargo/config.toml"
+CARGO_HOME="../tmp-from-here/.cargo" TMPDIR="${work}/tmp-from-here" expect 2 main red \
+  "/tmp-from-here/.cargo/config.toml, which lies above the folder this check clones" \
+  "a cargo home named from where this is asked has its config judged past by no run"
 
 # Nor does a program a writer's own settings name to watch a
 # repository's files run in the check's clone: git runs it as a
