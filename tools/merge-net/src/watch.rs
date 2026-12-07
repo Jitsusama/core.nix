@@ -7995,16 +7995,21 @@ mod tests {
     fn handed_twice(world: &Stand, state: &State, head: &str, newest: &str) {
         let settler = Settler::new(world, state);
         for _ in 0..2 {
-            settler.hand(Job::Forward {
-                head: head.into(),
-                newest: newest.into(),
-                test: "vm-a".into(),
-            });
-            std::thread::scope(|scope| {
-                settler.start(scope);
-                settler.close();
-            });
+            handed(&settler, head, newest);
         }
+    }
+
+    /// Hands vm-a's run at `newest` to `settler`, and runs it to its end.
+    fn handed(settler: &Settler, head: &str, newest: &str) {
+        settler.hand(Job::Forward {
+            head: head.into(),
+            newest: newest.into(),
+            test: "vm-a".into(),
+        });
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.close();
+        });
     }
 
     #[test]
@@ -8037,6 +8042,39 @@ mod tests {
             (1, 1, Vec::new()),
             "a run let go twice at one head was said other than once, named another head \
              than where the test last failed, or ran: {log}"
+        );
+    }
+
+    #[test]
+    fn a_run_let_go_unrun_at_a_later_head_is_said_for_that_head_too() {
+        // What is remembered is the line, not that the test had one: a
+        // head main moves to next is another fact.
+        let state = state("forward-same-drv-then-later");
+        let hold = json!({
+            "test": "vm-a", "bad": "m", "since": "s", "failed_at": "m", "fails_at": "f",
+        });
+        state.set_hold(&hold).unwrap();
+        let world = Stand {
+            head: "j".into(),
+            merges: names("m f h k j"),
+            same: names("h k j"),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        for newest in ["k", "k", "j", "j"] {
+            handed(&settler, "h", newest);
+        }
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches("vm-a's run at k is let go unrun, as k builds it as f does")
+                    .count(),
+                log.matches("vm-a's run at j is let go unrun, as j builds it as f does")
+                    .count(),
+                world.built(),
+            ),
+            (1, 1, Vec::new()),
+            "a run let go at one head and then at a later one wasn't said once for each: {log}"
         );
     }
 
@@ -8177,8 +8215,8 @@ mod tests {
             );
             assert!(
                 said(&state).contains(&format!(
-                    "vm-a's run at k came to neither a pass nor a failure, as {how}, so its \
-                     hold stands as it was"
+                    "vm-a's run at k came to neither a pass nor a failure, as {how}, so it \
+                     changes nothing of its hold"
                 )),
                 "a run that ended {name} left the hold with no word of how: {}",
                 said(&state)

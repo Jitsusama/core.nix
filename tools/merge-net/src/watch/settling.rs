@@ -19,7 +19,7 @@
 //! share one lock and one record on disk, so a job's rest, hold or end
 //! can't be read apart from the queue that takes it up.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::thread::Scope;
@@ -159,6 +159,11 @@ const UNRUN: u64 = 24 * 60 * 60;
 /// reached main's line, as one of a branch since rewritten, won't.
 const OWED_FOR: u64 = 24 * 60 * 60;
 
+/// What next hands a held test's run at main's head, said where one
+/// came to nothing: a round does at each test's end where main's head
+/// isn't the one it began at, and not for a move it saw as it began.
+const ROUND_HANDS: &str = "a round whose head isn't main's newest hands its run";
+
 /// How long a Mac's comparison that compared nothing rests before it's
 /// taken up again: as long as it has waited, from ten minutes to an hour.
 /// A round can come a minute after the last, and each comparison holds a
@@ -295,6 +300,10 @@ pub struct Settler<'a> {
     /// Each failure owed that this build has said git can't place, a
     /// test and a head, so it is said once and not at every write.
     unplaced: Mutex<Vec<(String, String)>>,
+    /// The line this build last said of each held test's run that came
+    /// to nothing (`forward`), so the same one isn't said each time its
+    /// head is handed again.
+    came_to_nothing: Mutex<BTreeMap<String, String>>,
 }
 
 impl<'a> Settler<'a> {
@@ -309,6 +318,7 @@ impl<'a> Settler<'a> {
             first_error: Mutex::new(None),
             unwritten: Mutex::new(state.unwritten()),
             unplaced: Mutex::default(),
+            came_to_nothing: Mutex::default(),
         }
     }
 
@@ -578,20 +588,26 @@ impl<'a> Settler<'a> {
         let Some(hold) = self.state.hold_of(test) else {
             return;
         };
-        let unasked = |why: &str| {
+        let unasked_until = |why: &str, then: &str| {
             self.state.say(&format!(
                 "the hold on {test} isn't asked of again now, though what was owed to it is \
-                 given up, as {why}; a round that sees main move hands its run"
+                 given up, as {why}; {then}"
             ));
         };
+        let unasked = |why: &str| unasked_until(why, ROUND_HANDS);
         // Main's head as it was last fetched. This runs inside the
         // hold's write, and asked of the remote, a fetch that hung held
         // that write and every write waiting behind it.
         let Some(newest) = self.world.fetched() else {
             return unasked("main's head isn't known here yet");
         };
+        // A round's run is let go by the failure still owed as this
+        // one would be, so the reader isn't sent to wait for it.
         if let Some(past) = self.owed_past(test, &newest) {
-            return unasked(&past.said());
+            return unasked_until(
+                &past.said(),
+                "it is asked of again once that failure is written or given up",
+            );
         }
         // The run is let go where it builds what the test last failed
         // as, so a hold naming no head it failed at gives it nothing
@@ -923,15 +939,28 @@ impl<'a> Settler<'a> {
         }
         // Each way the run ends without a pass or a failure is said: a
         // hold asked of again (`ask_again`) is said to run, and a run
-        // let go with no word sent its reader to look for one.
+        // let go with no word sent its reader to look for one. Each is
+        // said once for a head: a hold that stands is handed its run by
+        // every round whose head isn't main's, one taken up again among
+        // them, and most heads build a test as the one before did.
         let failed_at = last_failed(&hold).unwrap_or(head);
+        let at = short(newest);
+        if newest == failed_at {
+            self.say_came_to_nothing(
+                test,
+                format!("{test}'s run at {at} is let go unrun, as {at} is where it last failed"),
+            );
+            return self.let_go(test, || Ok(()));
+        }
         if same_drv(world, newest, failed_at, test) {
-            state.say(&format!(
-                "{test}'s run at {at} is let go unrun, as {at} builds it as {} does, where \
-                 it last failed",
-                short(failed_at),
-                at = short(newest)
-            ));
+            self.say_came_to_nothing(
+                test,
+                format!(
+                    "{test}'s run at {at} is let go unrun, as {at} builds it as {} does, \
+                     where it last failed",
+                    short(failed_at)
+                ),
+            );
             return self.let_go(test, || Ok(()));
         }
         let unsettled = match attempt(world, state, newest, test) {
@@ -944,12 +973,29 @@ impl<'a> Settler<'a> {
             Outcome::Unsent => "no builder took it",
             Outcome::Stalled => "it was stopped twice before it ended",
         };
-        state.say(&format!(
-            "{test}'s run at {} came to neither a pass nor a failure, as {unsettled}, so its \
-             hold stands as it was; a round that sees main move hands its run again",
-            short(newest)
-        ));
+        // A stall or a failure and a pass is read back from the record
+        // when the head is handed again, with nothing run. The line
+        // speaks for this run alone: a round may have cleared the hold
+        // while it waited.
+        self.say_came_to_nothing(
+            test,
+            format!(
+                "{test}'s run at {at} came to neither a pass nor a failure, as {unsettled}, \
+                 so it changes nothing of its hold; {ROUND_HANDS} again"
+            ),
+        );
         self.let_go(test, || Ok(()))
+    }
+
+    /// Say `line` of `test`'s run, unless it is what this build last
+    /// said of a run of that test that came to nothing.
+    fn say_came_to_nothing(&self, test: &str, line: String) {
+        let mut said = lock(&self.came_to_nothing);
+        if said.get(test) == Some(&line) {
+            return;
+        }
+        self.state.say(&line);
+        said.insert(test.to_owned(), line);
     }
 
     /// Compare a Mac's checks at `merge` as `check`, and tell the merge's
