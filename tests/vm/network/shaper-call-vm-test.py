@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import shaper_rig
+from shaper_rig import said
 from test_driver.machine import retry
 
 if TYPE_CHECKING:
@@ -40,6 +42,9 @@ SOURCE_PORT = 5202
 CALLS = {"media": 5301, "page": 443}
 # CAKE's diffserv4 tins, in the order its counts list them.
 TINS = ["bulk", "best effort", "video", "voice"]
+# The class on an IFB agents' downloads are held to their cap in, beside Joel's CAKE, as
+# src/qdisc/'s AGENTS_DOWN_CLASS has it.
+AGENTS_DOWN_CLASS = "1:30"
 # What fills the connection: the jobs' downloads and uploads, as agents' clones and pushes do,
 # and an app's downloads, as a page's do.
 JOBS_DOWNLOADS = 8
@@ -154,8 +159,17 @@ class Rig:
         return next(q for q in queues if q["kind"] == "cake" and q["handle"] == "2:")
 
     def counts(self, dev: str, what: str) -> list[int]:
-        """Give one of CAKE's counts on a device, a value per tin."""
-        return [int(tin[what]) for tin in self.cake(dev)["tins"]]
+        """Give one of CAKE's counts on a device, a value per tin.
+
+        On an IFB, what agents' class held to its cap counted, through its fq_codel, is bulk.
+        """
+        counts = [int(tin[what]) for tin in self.cake(dev)["tins"]]
+        queues: list[Json] = json.loads(self.client.succeed(f"tc -s -j qdisc show dev {dev}"))
+        held = what.removeprefix("sent_")
+        for agents in queues:
+            if agents["kind"] == "fq_codel" and agents.get("parent") == AGENTS_DOWN_CLASS:
+                counts[0] += int(agents[held])
+        return counts
 
     def upload_rates(self) -> tuple[int, int | None]:
         """Give the rate the upload's classes are held to, and Joel's CAKE's, in kbit/s.
@@ -216,8 +230,7 @@ class Rig:
 
     def ifb(self) -> str:
         """Give the name of the IFB that carries eth1's downloads."""
-        index = int(self.client.succeed("cat /sys/class/net/eth1/ifindex"))
-        return f"shaper{index:x}"
+        return shaper_rig.ifb(self.client)
 
     def room(self) -> int | None:
         """Give the rate the shaper says a call's room holds eth1's download to, in kbit/s.
@@ -231,13 +244,18 @@ class Rig:
     def watch(self) -> None:
         """Note once a second in WATCHED, until watched, how eth1's download is held.
 
-        Each second's line is whether the download is turned through the IFB, the IFB's queues,
-        and the shaper's status, so a hold is seen standing through the calls rather than once
+        Each second's line is whether the download goes through the IFB's CAKE, turned with no
+        filter passing it by to 1:40 since agents' cap keeps it turned, the IFB's queues, and
+        the shaper's status, so a hold is seen standing through the calls rather than once
         after them, and the shaper's room is told from the controller's own cut.
         """
-        turned = "tc filter show dev eth1 ingress | grep -c mirred"
+        ifb = self.ifb()
+        caked = (
+            "tc filter show dev eth1 ingress | grep -q mirred"
+            f" && ! tc filter show dev {ifb} parent 1: | grep -qw 1:40 && echo 1 || echo 0"
+        )
         each = (
-            f'printf "%s\\t%s\\t%s\\n" "$({turned})" "$(tc -j qdisc show dev {self.ifb()})"'
+            f'printf "%s\\t%s\\t%s\\n" "$({caked})" "$(tc -j qdisc show dev {ifb})"'
             ' "$(cat /run/shaper/status.json)"'
         )
         self.client.succeed(
@@ -248,7 +266,7 @@ class Rig:
     def watched(self) -> list[tuple[bool, int | None, int | None]]:
         """Stop the watch, and give what it noted of each second.
 
-        Whether the download was turned through the IFB, the IFB's CAKE's rate, and the room
+        Whether the download went through the IFB's CAKE, the CAKE's rate, and the room
         the shaper said held eth1, both in kbit/s, None where there was none. A line the stop
         cut short, or a status read as it was written, is passed over.
         """
@@ -256,7 +274,7 @@ class Rig:
         _, text = self.client.execute(f"cat {WATCHED}")
         seconds = []
         for line in text.splitlines():
-            turned, _, rest = line.partition("\t")
+            caked, _, rest = line.partition("\t")
             ifb, _, status = rest.partition("\t")
             try:
                 queues: list[Json] = json.loads(ifb)
@@ -267,7 +285,7 @@ class Rig:
             rate = cake.get("options", {}).get("bandwidth")
             room = next((link.get("room") for link in links if link["name"] == "eth1"), None)
             kbit = int(rate) * 8 // 1000 if isinstance(rate, int) else None
-            seconds.append((turned.strip() not in {"", "0"}, kbit, room))
+            seconds.append((caked.strip() not in {"", "0"}, kbit, room))
         return seconds
 
     def router_drops(self) -> int:
@@ -592,16 +610,6 @@ def counted(machine: BaseMachine, table: str, name: str) -> int:
     return next(int(item["counter"]["packets"]) for item in listed["nftables"] if "counter" in item)
 
 
-def said(machine: BaseMachine, command: str) -> str:
-    """Give what a command printed, or that it failed and what it said, for a trace.
-
-    Each opens with the machine's name, since every machine's links print alike.
-    """
-    status, output = machine.execute(f"( {command} ) 2>&1")
-    said = output if status == 0 else f"failed ({status}): {output.strip()}"
-    return f"{machine.name}: {command}\n{said}"
-
-
 @pytest.fixture(scope="module")
 def rig(machines: dict[str, BaseMachine]) -> Rig:
     """Give the machines once the shaper shapes the client's connection both ways."""
@@ -819,7 +827,7 @@ def under_load(
             )
             let_go = [second for second in seconds if not held_for_a_call(*second)]
             assert not let_go, (
-                f"the download wasn't held for the calls throughout, its seconds turned, at,"
+                f"the download wasn't held for the calls throughout, its seconds caked, at,"
                 f" and room said: {let_go} of {len(seconds)}\n{rig.trace()}"
             )
     finally:
@@ -867,15 +875,15 @@ def under_load(
     return lost
 
 
-def held_for_a_call(turned: bool, kbit: int | None, room: int | None) -> bool:
+def held_for_a_call(caked: bool, kbit: int | None, room: int | None) -> bool:
     """Give whether a watched second held the download for a call.
 
-    Turned through the IFB, its CAKE at the room or under, and the shaper saying its room
-    held it, so a cut of the controller's own under the room can't stand in for it. The
-    shaper leaves CAKE at a rate it already set while the one it would set is within a
-    hundredth of it (src/main.rs's `apply`), so CAKE may read up to ROOM_KBIT / 0.99.
+    Through the IFB's CAKE, not past it, the CAKE at the room or under, and the shaper
+    saying its room held it, so a cut of the controller's own under the room can't stand in
+    for it. The shaper leaves CAKE at a rate it already set while the one it would set is
+    within a hundredth of it (src/main.rs's `apply`), so CAKE may read up to ROOM_KBIT / 0.99.
     """
-    return turned and kbit is not None and kbit * 99 <= ROOM_KBIT * 100 and room == ROOM_KBIT
+    return caked and kbit is not None and kbit * 99 <= ROOM_KBIT * 100 and room == ROOM_KBIT
 
 
 def unanswered(result: Json) -> bool:
@@ -1009,7 +1017,7 @@ def test_a_call_loses_little(rig: Rig) -> None:
         f"the IFB dropped {ifb_dropped} of the download, the router's queue {router}: {dropped}"
         f"\n{rig.trace()}"
     )
-    # Once the call ends, the room goes at once. The download goes straight in again once
+    # Once the call ends, the room goes at once. The download passes CAKE by again once
     # nothing limits it, which with the loads stopped takes the controller's own cut, if it
     # made one, the spell's few seconds to let go too.
     rig.client.wait_until_succeeds(
@@ -1027,7 +1035,7 @@ def test_a_call_loses_little(rig: Rig) -> None:
     )
     rig.client.wait_until_succeeds(
         "journalctl -u shaper -o cat | sed -n '/no longer held for a call/,$p'"
-        " | grep -q 'goes straight in'",
+        " | grep -q 'passes CAKE by'",
         timeout=FILLING,
     )
 
