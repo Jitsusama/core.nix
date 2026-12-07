@@ -19,8 +19,9 @@ use super::{FORKS, json, scratch};
 mod heard;
 
 /// Names each other shell the script's cases are to pass under, as a
-/// path is written. The package names dash, which reads sh as it is
-/// written down and little more, where its build's own sh is bash.
+/// path is written. The package names dash and busybox's sh, which read
+/// sh as it is written down and little more, where its build's own sh
+/// is bash.
 const SHELLS: &str = "PINEAPPLE_SCRIPT_SHELLS";
 
 /// Runs the script's cases again with `shell` named as theirs, answering
@@ -155,10 +156,10 @@ fn a_stop_with_no_mycelium_there_leaves_its_resume_nothing_to_fail_on() {
     let said = pause::record("stop-all-1", "here", 1);
     let stop = script_bare(&home, &said, "stop", None);
     assert_eq!(
-        stop.ended,
-        Some(127),
-        "the stop can't refuse starts: {:?}",
-        stop.said
+        (stop.ended, stop.said.as_str()),
+        (Some(127), "pineapple: begun there\nno mycelium here\n"),
+        "the stop can't refuse starts, and says no more than that where id named the \
+         login whose profile it looked in"
     );
     let resume = script_bare(&home, &said, "resume", None);
     assert_eq!(
@@ -167,13 +168,38 @@ fn a_stop_with_no_mycelium_there_leaves_its_resume_nothing_to_fail_on() {
         "the stop refused nothing there, so its resume ends well: {:?}",
         resume.said
     );
+    let _ = fs::remove_dir_all(&home);
+}
+
+#[test]
+fn a_login_id_cant_name_is_looked_past_and_told_only_where_none_is_found() {
+    const UNNAMED: &str = "pineapple: begun there\nno mycelium here, and id named no login \
+                           whose profile to look in\n";
+    let home = scratch("script-nameless");
+    let said = pause::record("stop-all-1", "here", 1);
     let nameless = "#!/bin/sh\necho 'id: cannot find name for user ID 7' >&2\nexit 1\n";
+    for (id, how) in [(nameless, "fails"), ("", "isn't there")] {
+        let stop = script_bare_with(&home, &said, "stop", None, &[("id", id)]);
+        assert_eq!(
+            (stop.ended, stop.said.as_str()),
+            (Some(127), UNNAMED),
+            "where id {how} and no mycelium is found, what id or sh said of that isn't \
+             the line Joel is told, and he is told the login's profile went unlooked in"
+        );
+    }
+    let profile = home.join(".nix-profile/bin");
+    fs::create_dir_all(&profile).expect("a profile's folder");
+    let fake = "#!/bin/sh\necho \"$@\" >>\"$HOME/asked\"\ncase \"$2\" in\n\
+                list) echo '{\"Ok\":{\"Starts\":{\"stopped\":false,\"newest\":[]}}}';;\n\
+                *) echo '{\"Ok\":{\"Starts\":{\"stopped\":true,\"newest\":[]}}}';;\nesac\n";
+    crate::shell_written::program(&profile.join("mycelium"), fake);
     let stop = script_bare_with(&home, &said, "stop", None, &[("id", nameless)]);
     assert_eq!(
-        (stop.ended, stop.said.as_str()),
-        (Some(127), "pineapple: begun there\nno mycelium here\n"),
-        "where id can't name the login the script looks on without it, and what id \
-         said of that isn't the line Joel is told"
+        (stop.asked.as_str(), stop.ended, stop.told()),
+        ("starts list\nstarts stop\n", Some(0), None),
+        "and the script looks on past the profile it couldn't name, so a mycelium in \
+         the next place it looks is asked and nothing is said of id: {:?}",
+        stop.said
     );
     let _ = fs::remove_dir_all(&home);
 }
