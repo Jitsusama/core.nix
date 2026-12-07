@@ -5634,8 +5634,8 @@ onLinux {
               reading (countScan label counted "names(" 0)
               && reading (countScan label counted "raw[" 0)
               && reading (countScan label counted "vms" besideCounts.${file})
-              # A lend's prefix or name, which health.rs alone reads, in
-              # `unkept` and the line that takes its type.
+              # A lend's prefix or name, which health.rs alone of these
+              # reads, in `unkept` and the line that takes its type.
               && reading (countScan label counted "whom" (if above then 1 else 0))
               && reading (countScan label counted "Whom" (if above then 3 else 0))
               # None reads a lend's file or its text.
@@ -5762,15 +5762,16 @@ onLinux {
           # machine's, and in its look at a hand a machine is handed
           # nothing, or the file said unread, there too. A lend that
           # names the machine whole is its own only where the function
-          # is told its name was proved: told it was only said, the
-          # request is refused and the look hands nothing. A lend by
-          # prefix, the one kind core writes, is its machine's whether
-          # its name was proved or only said. Each run is
-          # read from its function's first line, so the name asked of
-          # is the one the function is given, as given. Where its
-          # caller has that name from, and how it knows the name was
-          # proved, is not read; the look that is told neither takes
-          # the name as proved.
+          # is told its name was proved, which mycelium says of a key
+          # its link came in by or a make of this machine's that booked
+          # it: told it was only said, the request is refused and the
+          # look hands nothing. A lend by prefix, the one kind core
+          # writes, is its machine's whether its name was proved or
+          # only said. Each run is read from its function's first
+          # line, so the name asked of is the one the function is
+          # given, as given. Where its caller has that name from, and
+          # how it knows the name was proved, is not read; the look
+          # that is told neither takes the name as proved.
           lends = [
             "fn allowed("
             "    lender: &Lender,"
@@ -5896,6 +5897,15 @@ onLinux {
             && reading (countScan "mod.rs" lines "Whom" 2)
             && reading (countScan "looked.rs" looking "whom" 1)
             && reading (countScan "looked.rs" looking "Whom" 2)
+            # Whether the name was proved is asked by each in one line,
+            # the refusal's, in a run read here. Each other line that
+            # says the word takes it or hands it on to that one, or is
+            # a comment or the refusal's own words: one more of any
+            # fails here until it is read.
+            && reading (countScan "mod.rs" lines "!proved" 1)
+            && reading (countScan "mod.rs" lines "proved" 18)
+            && reading (countScan "looked.rs" looking "!proved" 1)
+            && reading (countScan "looked.rs" looking "proved" 3)
             && unmounted "mod.rs" lines
             && unmounted "looked.rs" looking
             && unmounted "named.rs" saying
@@ -7626,9 +7636,10 @@ onLinux {
         # which these words are from, and at 0f0da14a, the lock after
         # that, which moves none of the code that answers the ask, that
         # places a dial, or that says a key proved a name or a dial
-        # pinned one. What a lender is told of a name there, proved or
-        # booked by a make, is worked out beside those and read by no
-        # ask.
+        # pinned one. What a lender is told of a name there is worked
+        # out beside those and read by no ask: it is told proved where
+        # a key the link came in by proved the name, or a make of this
+        # node's booked it and its dial holds the name.
         "frame Stood"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
