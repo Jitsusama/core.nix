@@ -121,7 +121,9 @@ pub(super) fn didnt_run(why: &str) -> bool {
         && !why.lines().any(|line| line.trim_start().starts_with(BEGUN))
 }
 
-/// `why` a run failed, without the script's word that it began.
+/// `why` a run failed, without the script's word that it began, or any
+/// line that says nothing: Joel is told the first line, and a blank one
+/// before the cause left him none.
 pub(super) fn without_begun(why: &str) -> String {
     why.lines()
         .map(|line| {
@@ -129,7 +131,7 @@ pub(super) fn without_begun(why: &str) -> String {
                 .strip_prefix(BEGUN)
                 .map_or(line, str::trim_start)
         })
-        .filter(|line| !line.is_empty())
+        .filter(|line| !line.trim().is_empty())
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -536,127 +538,33 @@ pub fn session_ids(plan: &Plan, machines: &[&str], runs: &mut dyn Runs) -> Optio
     )
 }
 
+/// What a machine runs for a stop or its resume, after the assignments
+/// [`script`] writes for each run. It is a file of its own so that it is
+/// linted and read as the shell it is.
+const SCRIPT: &str = include_str!("stop.sh");
+
 /// The script a machine runs for `act`, stop or resume, of the stop
-/// `said` in `realm`: its record written whole into that machine's
-/// stops, then its starts refused or let go again, leaving them refused
-/// on the resume when they were refused before the stop.
+/// `said` in `realm`: what `stop.sh` reads of this run, each as one word
+/// for sh, and then the script, which says what it does with each.
 #[must_use]
 pub fn script(said: &Value, act: &str, realm: Option<&str>) -> String {
     let id = said.get("id").and_then(Value::as_str).unwrap_or_default();
-    let (flag, mark) = match realm {
-        Some(realm) => (
-            format!(" --realm {}", quoted(realm)),
-            format!("-{}", file_of(realm)),
-        ),
-        None => (String::new(), String::new()),
-    };
-    // A resume whose answer came too late is tried again, so the first
-    // that finishes says so, and one after it lets nothing go: the starts
-    // Joel refused before the stop stay refused.
-    // A resume of a stop that never reached this machine has nothing to
-    // undo here, and letting its starts go would undo Joel's own refusal.
-    // So too for a realm whose starts the stop never refused, though it
-    // reached another: only a stop made before each noted its realms says
-    // nothing of which it refused, and is let go whole. Its note comes
-    // before its record, so no stop cut off between them reads as older.
-    // A resume looks for mycelium only once it has starts to let go, so
-    // a machine with none, which the stop refused nothing on, ends well.
-    // Each act is done only once mycelium's answer says the starts stand
-    // as asked, as here, since its client ends 0 on a refusal too: so a
-    // refused resume writes no mark and is asked again. `says` reads an
-    // answer as this machine does, by where `stopped` sits and not by its
-    // bytes: spaces dropped, then first or last in a `Starts` that ends
-    // the answer, as another machine's mycelium may print it, and never
-    // a `stopped` of some start listed in it. The list is read the same
-    // way. It parts from this machine's reading where `stopped` sits
-    // between two other things, or anything stands beside `Ok` or beside
-    // `Starts`, each untold there; and where something after `Starts`
-    // in `Ok` ends with a `stopped`, read there and untold here. So it
-    // trusts mycelium to print one answer, `Starts` alone in its `Ok`,
-    // and nothing after it, as its node's one reply is printed.
-    // A hold the node there refused is kept or forgotten as here
-    // (`refuse_starts`): its mark goes, so its resume has nothing to ask
-    // of a node that would go on refusing, unless the list said the
-    // starts stood open and, asked once more, doesn't say they still do.
-    // Where it says they stand refused after all the stop took, and the
-    // script ends well; where it no longer says, the stop is told failed.
-    // A list's own complaint is dropped, since its failing is read as a
-    // list that doesn't say, and Joel is told the first line said there.
-    let (unreached, note) = if act == "resume" {
-        (
-            format!("[ -e \"$d/{}.json\" ] || exit 0\n", file_of(id)),
-            "",
-        )
-    } else {
-        (String::new(), ": > \"$noted\"\n")
-    };
-    let starts = if act == "resume" {
-        format!(
-            "resumed=\"$d/{file}.resumed{mark}\"\n\
-             if [ -e \"$resumed\" ] || [ -e \"$kept\" ] || \
-             {{ [ -e \"$noted\" ] && [ ! -e \"$stopped\" ]; }}; then : > \"$resumed\"; \
-             else found; a=$(\"$m\" starts resume{flag}) || exit {OWN_FAILURE}; \
-             says false \"$a\" || untold \"agents' starts weren't let go\" \"$a\"; \
-             : > \"$resumed\"; fi\n",
-            file = file_of(id),
-        )
-    } else {
-        format!(
-            "found\n\
-             l=$(\"$m\" starts list{flag} 2>/dev/null) || l=\n\
-             if says true \"$l\"; then : > \"$kept\"; \
-             else : > \"$stopped\"; \
-             a=$(\"$m\" starts stop{flag}) || exit {OWN_FAILURE}; \
-             if ! says true \"$a\"; then \
-             if refused \"$a\"; then \
-             if says false \"$l\"; then n=$(\"$m\" starts list{flag} 2>/dev/null) || n=; \
-             if says true \"$n\"; then exit 0; fi; \
-             says false \"$n\" || \
-             untold \"agents' starts may not be refused, as their list no longer says\" \"$a\"; \
-             rm -f \"$stopped\"; \
-             else rm -f \"$stopped\"; \
-             untold \"agents' starts weren't refused, nor listed before, so a resume \
-             leaves them\" \"$a\"; \
-             fi; fi; \
-             untold \"agents' starts weren't refused\" \"$a\"; fi; fi\n"
-        )
-    };
-    format!(
-        "set -e\n\
-         echo '{BEGUN}' >&2\n\
-         d=\"${{XDG_STATE_HOME:-$HOME/.local/state}}/pineapple/stops\"\n\
-         mkdir -p \"$d\"\n\
-         kept=\"$d/{file}.starts-kept{mark}\"\n\
-         stopped=\"$d/{file}.stopped{mark}\"\n\
-         noted=\"$d/{file}.realms-noted\"\n\
-         {unreached}\
-         {note}\
-         printf '%s\\n' {record} > \"$d/{file}.new\"\n\
-         mv \"$d/{file}.new\" \"$d/{file}.json\"\n\
-         m=\n\
-         for c in \"$(command -v mycelium || true)\" \
-         \"/etc/profiles/per-user/$(id -un)/bin/mycelium\" \
-         \"$HOME/.nix-profile/bin/mycelium\"; do\n\
-         if [ -n \"$c\" ] && [ -x \"$c\" ]; then m=$c; break; fi\n\
-         done\n\
-         found() {{ [ -n \"$m\" ] || {{ echo 'no mycelium here' >&2; exit 127; }}; }}\n\
-         flat() {{ printf %s \"$1\" | tr -d ' \\t\\r\\n'; }}\n\
-         says() {{ case $(flat \"$2\") in \
-         '{{\"Ok\":{{\"Starts\":{{\"stopped\":'\"$1\"'}}}}}}'|\
-         '{{\"Ok\":{{\"Starts\":{{\"stopped\":'\"$1\"','*'}}}}}}'|\
-         '{{\"Ok\":{{\"Starts\":{{'*',\"stopped\":'\"$1\"'}}}}}}') return 0;; esac; return 1; }}\n\
-         refused() {{ case $(flat \"$1\") in '{{\"Err\":'*'}}') return 0;; esac; return 1; }}\n\
-         untold() {{ t=$(printf %s \"$2\" | tr '\\t\\r\\n' '   '); \
-         if [ -z \"$(flat \"$2\")\" ]; \
-         then printf '%s: mycelium answered nothing\\n' \"$1\" >&2; \
-         elif [ \"${{#t}}\" -gt {ANSWER_TOLD} ]; \
-         then printf '%s: mycelium answered %.{ANSWER_TOLD}s ...\\n' \"$1\" \"$t\" >&2; \
-         else printf '%s: mycelium answered %s\\n' \"$1\" \"$t\" >&2; fi; \
-         exit {OWN_FAILURE}; }}\n\
-         {starts}",
-        record = quoted(&said.to_string()),
-        file = file_of(id),
-    )
+    let mark = realm.map_or_else(String::new, |realm| format!("-{}", file_of(realm)));
+    let named = [
+        ("act", act.to_owned()),
+        ("begun", BEGUN.to_owned()),
+        ("file", file_of(id)),
+        ("mark", mark),
+        ("own", OWN_FAILURE.to_string()),
+        ("realm", realm.unwrap_or_default().to_owned()),
+        ("record", said.to_string()),
+        ("told", ANSWER_TOLD.to_string()),
+    ];
+    let named: Vec<String> = named
+        .iter()
+        .map(|(name, value)| format!("{name}={}", quoted(value)))
+        .collect();
+    format!("{}\n{SCRIPT}", named.join("\n"))
 }
 
 /// The stop `said` asked of the machine `at` reaches, for `act`.
@@ -735,6 +643,15 @@ mod tests {
             without_begun(&quiet),
             "(exit status: 255)",
             "and its status is kept"
+        );
+        let blank = failed(&format!(
+            "echo '{BEGUN}' >&2; printf ' \\n\\t\\nmycelium: its node is gone\\n' >&2; exit 3"
+        ));
+        assert_eq!(
+            without_begun(&blank),
+            "mycelium: its node is gone (exit status: 3)",
+            "a line of blanks before the cause is passed over, so the first line Joel \
+             is told is the cause"
         );
         let refused = failed("echo 'refused' >&2; exit 1");
         assert!(

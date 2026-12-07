@@ -282,17 +282,16 @@ pub fn lines(bytes: &[u8]) -> impl Iterator<Item = &str> {
 const TAIL: u64 = 1 << 20;
 
 /// The last `most` bytes of a file, from the first whole line in them.
-fn tail(path: &Path, most: u64) -> io::Result<String> {
+fn tail(path: &Path, most: u64) -> io::Result<Vec<u8>> {
     let mut file = fs::File::open(path)?;
     let length = file.metadata()?.len();
     let start = length.saturating_sub(most);
     file.seek(SeekFrom::Start(start))?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
-    let text = String::from_utf8_lossy(&bytes);
-    Ok(match text.find('\n') {
-        Some(end) if start > 0 => text[end + 1..].to_owned(),
-        _ => text.into_owned(),
+    Ok(match bytes.iter().position(|byte| *byte == b'\n') {
+        Some(end) if start > 0 => bytes.split_off(end + 1),
+        _ => bytes,
     })
 }
 
@@ -399,10 +398,13 @@ impl Journal {
         for file in [journal.earlier(), journal.path.clone()] {
             // A journal that can't be read remembers nothing, and the
             // guard goes on: it's only for the status file's list.
-            let Ok(text) = tail(&file, TAIL) else {
+            let Ok(bytes) = tail(&file, TAIL) else {
                 continue;
             };
-            for line in text.lines() {
+            // Through the one reader of a journal's lines: read with a
+            // replacement character, a line holding a byte that isn't
+            // UTF-8 told the status of a folder cleared that never was.
+            for line in lines(&bytes) {
                 if let Some(cleared) = serde_json::from_str::<Value>(line)
                     .ok()
                     .as_ref()

@@ -57,11 +57,12 @@ const AWAITED: usize = 30;
 const SHORT: usize = 40;
 
 impl<Out: Write> Window<Out> {
-    /// What's typed in the finder, while one floats.
-    fn sought(&self) -> Option<&str> {
+    /// What's typed in the finder, while one floats: under a command
+    /// line opened from its list it floats still.
+    pub(super) fn sought(&self) -> Option<&str> {
         match &self.modes.mode {
-            Mode::Find(typed) => Some(typed),
-            _ => None,
+            Mode::Find(typed) | Mode::Listed(typed) => Some(typed),
+            _ => self.modes.under(),
         }
     }
 
@@ -84,19 +85,42 @@ impl<Out: Write> Window<Out> {
         }
         // A list he moves along keeps its order under his hand; one
         // just floated or typed into is laid by the turns taken since.
-        if !matches!(step, Step::By(_)) {
+        if matches!(step, Step::First | Step::Shown) {
             self.finding.turns = cells::turns(&self.held);
         }
         self.find();
         if std::mem::take(&mut self.finding.unanswered) {
             self.finding.looked = None;
         }
+        let found = &self.finding.found;
+        let choice = &mut self.finding.choice;
         match step {
-            Step::First => self.finding.choice.first(&self.finding.found),
-            Step::By(rows) => self.finding.choice.by(rows, &self.finding.found),
-            Step::Shown => {
-                let found = &self.finding.found;
-                self.finding.choice.rest_on(&self.cell.address, found);
+            Step::First => choice.first(found),
+            Step::By(rows) => choice.by(rows, found),
+            Step::Shown => choice.rest_on(&self.cell.address, found),
+            Step::Round(rows) => {
+                // Every row answers what was typed, so going round an
+                // end is said as his editor says a search went round.
+                if choice.round(rows, found) {
+                    let (hit, at) = if rows < 0 {
+                        ("TOP", "BOTTOM")
+                    } else {
+                        ("BOTTOM", "TOP")
+                    };
+                    self.modes.note = Some(vec![format!("search hit {hit}, continuing at {at}")]);
+                }
+            }
+            Step::Pages(halves) => {
+                let page = finder::page(self.columns, self.rows.saturating_sub(1));
+                let rows = (i32::from(page) * halves / 2).abs().max(1) * halves.signum();
+                choice.by(rows, found);
+            }
+            Step::Row(nth) => {
+                choice.first(found);
+                choice.by(
+                    i32::try_from(nth.saturating_sub(1)).unwrap_or(i32::MAX),
+                    found,
+                );
             }
         }
         self.look();
@@ -203,12 +227,23 @@ impl<Out: Write> Window<Out> {
 
     /// Opens the cell the choice rests on: the one already here by
     /// giving its keys back, and another by asking the node how it's
-    /// joined, which the window hears as it's answered.
+    /// joined, which the window hears as it's answered. From the list,
+    /// where the keys are the list's own, Return on the cell already
+    /// here puts the list away and no more: it's the key his hands
+    /// press to get past the list `:ls` writes in his editor, and what
+    /// he types next from habit is a command, which a cell given the
+    /// keys would be sent.
     pub(super) fn open_chosen(&mut self) {
         let Some(cell) = self.finding.choice.cell(&self.finding.found).cloned() else {
             return;
         };
+        let listed = matches!(self.modes.mode, Mode::Listed(_));
         self.finding = Finding::default();
+        if listed && cell.address == self.cell.address {
+            self.modes.stand(&[]);
+            self.modes.note = None;
+            return;
+        }
         if cell.address == self.cell.address {
             // Back at its newest, as every way back to the cell is.
             self.joined.scroll(Move::Bottom);
@@ -266,6 +301,11 @@ impl<Out: Write> Window<Out> {
     /// where it can't know. The keys stay the window's, so nothing
     /// typed reaches a cell before it's read.
     pub(super) fn next(&mut self) {
+        // What `:bn` couldn't open is no place of this key's to go on
+        // from, nor a cell it was refused.
+        if self.by != By::Next {
+            self.passed.clear();
+        }
         let listed = finder::needing(&self.held);
         let needing: Vec<&Cell> = listed
             .iter()
@@ -301,6 +341,116 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Opens the cell after this one by name, or the one before, round
+    /// to the other end, as `:bn` and `:bp` go round his buffers: by
+    /// name, an order no turn taken changes, so the same command over
+    /// and over visits every cell the node holds. Run again with
+    /// nothing else of his done between, it goes on from a cell that
+    /// couldn't be opened, so that one keeps him from none past it.
+    /// The keys stay the window's, as his editor's mode is kept from
+    /// one buffer to the next.
+    pub(super) fn along(&mut self, back: bool) {
+        // What the leader's n couldn't open is no place of this
+        // command's to go on from: he is still on the cell shown.
+        if self.by != By::Along {
+            self.passed.clear();
+        }
+        let mut all = cells::sessions(&self.held);
+        all.sort_by(|one, other| finder::by_name(one).cmp(&finder::by_name(other)));
+        let others: Vec<&Cell> = all
+            .iter()
+            .filter(|cell| cell.address != self.cell.address)
+            .filter(|cell| !self.passed.contains(&cell.address))
+            .collect();
+        let from = self
+            .passed
+            .last()
+            .and_then(|address| cells::at(&self.held, address))
+            .unwrap_or_else(|| self.cell.clone());
+        let place = finder::by_name(&from);
+        let next = if back {
+            let before = others
+                .iter()
+                .rev()
+                .find(|cell| finder::by_name(cell) < place);
+            before.or(others.last())
+        } else {
+            let after = others.iter().find(|cell| finder::by_name(cell) > place);
+            after.or(others.first())
+        };
+        match next.copied().cloned() {
+            Some(cell) => self.ask_to_open(cell, By::Along),
+            // What a silent node last said is no word on what cells
+            // there are now.
+            None if !self.answering => {
+                self.modes
+                    .stand(&["no word of the cells", "the node isn't answering"]);
+            }
+            None if self.passed.is_empty() => self.modes.stand(&["no other cell"]),
+            None => self.modes.stand(&["no other cell can be opened"]),
+        }
+    }
+
+    /// Opens the cell a command named: the one at the address said,
+    /// whatever its case, or else the one called what was said, or
+    /// else the one cell whose name holds it, as `:b` takes a buffer's
+    /// number, its name, or a part of its name no other has. What
+    /// names no cell, or more than one, is said so and opens nothing.
+    /// The keys stay the window's.
+    pub(super) fn named(&mut self, said: &str) {
+        let all = cells::sessions(&self.held);
+        let sought = said.to_lowercase();
+        // A figure is a buffer's number in his editor and never a part
+        // of its name, and the cells have no numbers: one typed from
+        // habit opens no cell that happens to have it in its name.
+        let figure = said.bytes().all(|byte| byte.is_ascii_digit());
+        let rank = |cell: &Cell| {
+            let name = cell.name.to_lowercase();
+            if cell.address.eq_ignore_ascii_case(said) {
+                Some(0)
+            } else if figure {
+                None
+            } else if name == sought {
+                Some(1)
+            } else if name.contains(&sought) {
+                Some(2)
+            } else {
+                None
+            }
+        };
+        let ranked: Vec<(u8, &Cell)> = all
+            .iter()
+            .filter_map(|cell| Some((rank(cell)?, cell)))
+            .collect();
+        let best = ranked.iter().map(|(rank, _)| *rank).min();
+        let matching: Vec<&Cell> = ranked
+            .iter()
+            .filter(|(rank, _)| Some(*rank) == best)
+            .map(|(_, cell)| *cell)
+            .collect();
+        let said = cut(said, NAMED);
+        match matching.as_slice() {
+            // What a silent node last said is no word on what cells
+            // there are now.
+            [] if !self.answering => {
+                self.modes
+                    .stand(&["no word of the cells", "the node isn't answering"]);
+            }
+            [] if figure => {
+                let numbered = format!("no cell is numbered {said}");
+                self.modes.stand(&[&numbered, ":ls lists them"]);
+            }
+            [] => self.modes.stand(&[&format!("no cell matches {said}")]),
+            // The cell he's in already, as `:b` of the buffer he's in.
+            [cell] if cell.address == self.cell.address => {}
+            [cell] => self.ask_to_open((*cell).clone(), By::Back),
+            _ => {
+                let many = format!("more than one cell matches {said}");
+                self.modes.stand(&[&many, ":ls lists them"]);
+            }
+        }
+    }
+
     /// Notes a cell that couldn't be opened: the line names the key to
     /// the next for it no more, and where next asked for it, next
     /// pressed again goes on from it.
@@ -308,7 +458,7 @@ impl<Out: Write> Window<Out> {
         if !self.shut.iter().any(|shut| shut == address) {
             self.shut.push(address.to_owned());
         }
-        if self.by == By::Next {
+        if matches!(self.by, By::Next | By::Along) {
             self.passed.push(address.to_owned());
         }
     }
@@ -448,6 +598,7 @@ impl<Out: Write> Window<Out> {
             all: self.finding.all,
             chosen: self.finding.choice.at(),
             seen: seen.map(|(_, session)| session),
+            moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
         finder::draw(frame, self.rows.saturating_sub(1), &shows, &self.theme)
     }

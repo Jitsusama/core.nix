@@ -8,7 +8,8 @@
 //! need him, where this one stands among them, and the chord that opens
 //! the next, while any does. Once the keys are the window's it is the
 //! one bar on the sunken shade: the mode at the left, as his editor
-//! names one, with how far back the cell is scrolled, and at the right
+//! names one, with how much is selected or which match the cursor is
+//! on and how far back the cell is scrolled, and at the right
 //! how many others need him and how many are stuck. It says nothing
 //! the desktop says (docs/design.md, One Home for Each Fact).
 //!
@@ -31,7 +32,11 @@ use terminal_kit::layout::{one_line, width};
 
 use crate::cells::Standing;
 use crate::frame::{Frame, Style};
+// A selection's kind goes by another name here, where a span is a
+// run of the line's words drawn one way.
+use crate::modes::Span as Selects;
 use crate::seek::{MOST, Place};
+use crate::select::Picked;
 use crate::theme::Theme;
 
 /// Where the keys go, as the line says it.
@@ -43,8 +48,14 @@ pub enum Mode<'a> {
     /// To the finder floating over the cell, whose prompt says where
     /// the keys go: the line names no mode.
     Finder,
+    /// To the finder's list once the typing has stopped: named as
+    /// Normal is, with nothing said of a search of the cell under it.
+    List,
     /// To the portal: standing on the cell and acting on it.
     Normal,
+    /// To the portal, a selection standing on the cell's screen: named
+    /// by its kind, as his editor names visual mode and visual line.
+    Selecting(Selects),
     /// To the portal's command line, with what's typed on it.
     Command(&'a str),
     /// To the search line, with the pattern typed on it, sought on
@@ -67,6 +78,9 @@ pub struct Says<'a> {
     /// Where the match Normal's cursor stands on is among all a search
     /// found, as his editor's line says it: "2 of 17".
     pub found: Option<Place>,
+    /// How much is selected, as his editor's line says it while he
+    /// selects, in the place it says a match's: "3 lines".
+    pub picked: Option<Picked>,
     /// How many cells need Joel, and how many are stuck, anywhere; none
     /// while the node isn't answering, since a count last heard is no
     /// count now.
@@ -146,7 +160,16 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             return spans;
         }
         Mode::Finder => {}
-        Mode::Normal => spans.push(("NOR".to_owned(), Style::inked(theme.ink("accent")))),
+        Mode::Normal | Mode::List => {
+            spans.push(("NOR".to_owned(), Style::inked(theme.ink("accent"))));
+        }
+        Mode::Selecting(selects) => {
+            let named = match selects {
+                Selects::Letters => "VIS",
+                Selects::Lines => "V-L",
+            };
+            spans.push((named.to_owned(), Style::inked(theme.ink("accent"))));
+        }
         Mode::Command(typed) => {
             spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
             spans.push((":".to_owned(), Style::inked(theme.ink("accent"))));
@@ -175,14 +198,24 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         let words = format!(" {nth} of {of}{more}");
         spans.push((words, Style::inked(theme.ink("text"))));
     }
+    // While he selects the line says how much, and no match's place:
+    // his editor's says one or the other.
+    let picked = says
+        .picked
+        .filter(|_| matches!(says.mode, Mode::Selecting(_)));
+    if let Some(picked) = picked {
+        let words = format!(" {}", picked.said());
+        spans.push((words, Style::inked(theme.ink("text"))));
+    }
     if given.steps < 1 && says.back > 0 {
         let lines = if says.back == 1 { "line" } else { "lines" };
         // A square of nothing parts it from the mode before it, and
         // the line's separator from a place said before it.
-        let parted = match (found, spans.is_empty()) {
-            (Some(_), _) => separator(theme),
-            (None, true) => String::new(),
-            (None, false) => " ".to_owned(),
+        let placed = found.is_some() || picked.is_some();
+        let parted = match (placed, spans.is_empty()) {
+            (true, _) => separator(theme),
+            (false, true) => String::new(),
+            (false, false) => " ".to_owned(),
         };
         spans.push((format!("{parted}{} {lines} back", says.back), muted));
     }
@@ -312,6 +345,19 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         };
         spans_width(left) + gap + spans_width(right) <= room
     };
+    // A command line's menu gives up the commands it lists last, one
+    // at a time, as his editor's menu lists as many as it has room
+    // for: half a menu still says what the first of them do.
+    if let (Mode::Command(_), Some([fewer @ .., _])) = (says.mode, says.note)
+        && !fewer.is_empty()
+        && !fits(&sides(Given::default()))
+    {
+        let shorter = Says {
+            note: Some(fewer),
+            ..*says
+        };
+        return fitted(&shorter, theme, room);
+    }
     let mut given = Given::default();
     loop {
         let drawn = sides(given);
@@ -428,6 +474,7 @@ mod tests {
             leaves: Some("Shift+Esc"),
             back: 0,
             found: None,
+            picked: None,
             wanting: Some((7, 2)),
             place: None,
             onward: Some(("Alt+n", "next")),
@@ -702,6 +749,31 @@ mod tests {
     }
 
     #[test]
+    fn a_command_line_s_menu_lists_as_many_of_its_commands_as_it_has_room_for() {
+        let menu = ["q closes", "noh unlights", "ls lists", "b opens"].map(str::to_owned);
+        let says = Says {
+            mode: Mode::Command(""),
+            note: Some(&menu),
+            ..shown(Standing::Quiet)
+        };
+        let narrowing = [60, 40, 30, 20, 12].map(|columns| at(columns, &says));
+        assert_eq!(
+            narrowing.each_ref().map(|line| parted(line)),
+            [
+                (
+                    "CMD :",
+                    "q closes \u{b7} noh unlights \u{b7} ls lists \u{b7} b opens"
+                ),
+                ("CMD :", "q closes \u{b7} noh unlights"),
+                ("CMD :", "q closes"),
+                ("CMD :", "q closes"),
+                // With no room for one the line is the command's alone.
+                ("CMD :", ""),
+            ]
+        );
+    }
+
+    #[test]
     fn a_command_being_typed_takes_the_line_and_holds_the_caret() {
         let says = Says {
             mode: Mode::Command("qu"),
@@ -754,6 +826,44 @@ mod tests {
             ..says
         };
         assert_eq!(at(60, &under).find(" of "), None);
+        // Its list, once the typing has stopped, is named as Normal is.
+        let list = Says {
+            mode: Mode::List,
+            ..says
+        };
+        assert_eq!(parted(&at(60, &list)).0, "NOR");
+    }
+
+    #[test]
+    fn selecting_is_named_by_its_kind_and_says_how_much_as_his_editor_s_line_does() {
+        let says = Says {
+            mode: Mode::Selecting(Selects::Lines),
+            picked: Some(Picked::Lines(3)),
+            // A match the cursor is on is left unsaid while he selects.
+            found: Some(Place { nth: 2, of: 17 }),
+            ..standing_on(Standing::Quiet)
+        };
+        assert_eq!(parted(&at(60, &says)).0, "V-L 3 lines");
+        let letters = Says {
+            mode: Mode::Selecting(Selects::Letters),
+            picked: Some(Picked::Characters(5)),
+            back: 40,
+            ..says
+        };
+        assert_eq!(
+            parted(&at(60, &letters)).0,
+            "VIS 5 characters \u{b7} 40 lines back"
+        );
+        // The other side is normal's: who needs him, and who is stuck.
+        assert_eq!(parted(&at(60, &letters)).1, parted(&at(60, &says)).1);
+        assert_eq!(parted(&at(60, &says)).1, "W 7 need you \u{b7} ! 2 stuck");
+        // Normal says nothing of a selection it doesn't hold.
+        let normal = Says {
+            mode: Mode::Normal,
+            found: None,
+            ..says
+        };
+        assert_eq!(parted(&at(60, &normal)).0, "NOR");
     }
 
     #[test]

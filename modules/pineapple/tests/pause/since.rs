@@ -566,8 +566,9 @@ fn a_timer_that_ends_as_the_stop_of_the_rest_is_refused_isnt_told_as_running() {
 
 #[test]
 fn a_freeze_that_names_no_unit_or_gets_no_answer_has_every_unit_told() {
-    let which =
-        format!("systemctl --user show --property=Id,Slice,FreezerState,ActiveState -- {FROZEN}");
+    let which = format!(
+        "systemctl --user show --property=Id,Slice,FreezerState,ActiveState,LoadState -- {FROZEN}"
+    );
     let unfrozen = format!(
         "couldn't freeze {}; it is frozen again at each look",
         FROZEN.replace(' ', ", ")
@@ -600,7 +601,10 @@ fn work_a_failed_freeze_doesnt_name_is_told_where_systemd_says_it_runs() {
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     here.units.push(running("work-9-9.scope", "jobs.slice"));
-    // As a systemctl that stopped at the first unit it couldn't freeze.
+    // As a systemctl other than the one read here, 262, which goes on
+    // past a unit it couldn't freeze: one that stopped at the first,
+    // asking nothing of the rest, staged to show that what systemd says
+    // runs is told though the freeze doesn't name it.
     here.refusal = Some("Failed to freeze unit jobs.service: Device or resource busy");
     here.refusing = Some("--user freeze");
     let look = tended(&plan(), &state, 2, &mut here);

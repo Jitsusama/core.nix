@@ -24,11 +24,14 @@ Piece {
     // while (Holding.js's joined). Counted here, not read from the count, which Qt may not have
     // made again yet.
     function hold() {
-        const any = Holding.count(holds) > 0;
+        const any = Holding.count(holds, out) > 0;
         wants = any;
         active = any;
     }
     onHoldsChanged: hold()
+    // What sits inside rows he took out of For You, which lights nothing.
+    readonly property int out: ForYouHolds.out
+    onOutChanged: hold()
     Component.onCompleted: hold()
     hue: "voice"
     opens: "forYou"
