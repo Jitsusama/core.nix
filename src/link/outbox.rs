@@ -923,6 +923,7 @@ mod tests {
                 from: "dory".to_owned(),
                 kind: crate::take::Kind::Harness,
                 path: std::path::PathBuf::from("/nix/store/harness"),
+                passed: false,
             },
             Frame::End {
                 ask: 6,

@@ -13,7 +13,8 @@
 //! that the build stays and why ([`proved`]), and asks no room: what
 //! follows is what a node told of a proof does, and none is told.
 //!
-//! Who passed a build on decides nothing where it is heard. The room
+//! Who passed a build on decides nothing where it is heard, but for a
+//! build of the very revision the room runs (below). The room
 //! asked fetches it, checks it signed by its own node's key and above
 //! its own floor, proves it by its own health and points back by
 //! itself, as it does a build its maker asks it to take: a sibling adds
@@ -24,9 +25,13 @@
 //!
 //! A build goes round once. A room asked a build its link already names
 //! answers that it took and proves nothing, so it passes nothing; one
-//! on trial answers that it is, and takes nothing; and a room whose
+//! passed the very build it has on trial answers that it is, and one
+//! with another on trial refuses; and a room whose
 //! last take was of this build, however it ended, is not asked it
-//! again ([`whom`]). Each room that comes into reach within [`WITHIN`]
+//! again ([`whom`]). A room that runs another build of the revision
+//! passed to it keeps its own ([`kept_its_own`]), so two builds of one
+//! revision aren't swapped between two rooms without end. Each room
+//! that comes into reach within [`WITHIN`]
 //! of the proof is asked once, since the links a restart dropped come
 //! back one by one; one whose ask never left this node, as its link
 //! dropped again first, is asked again as it comes back, [`ASKS_MOST`]
@@ -220,6 +225,37 @@ pub struct Here<'a> {
     pub built_for: (&'a str, &'a str),
 }
 
+/// How a take of mycelium a room beside this one passed on ended where
+/// the build is another of the revision this node runs: nothing moved,
+/// and no `taken` fact is kept of it.
+pub const KEPT_ITS_OWN: &str = "kept its own";
+
+/// How a room answers a take of mycelium a room beside it passed on
+/// while that very build is on trial there: nothing is taken, and its
+/// `taken` fact says how the trial ends, as after a restart
+/// ([`super::asked::outcome`]).
+pub const ON_TRIAL: &str = "on trial";
+
+/// What a room answers a take a room beside it passed on, the build
+/// being the one on trial there ([`ON_TRIAL`]).
+#[must_use]
+pub fn on_trial(take: &Take) -> serde_json::Value {
+    let why = format!(
+        "{} is on trial here already: the `taken` fact says how that ends",
+        take.path.display()
+    );
+    super::Taken::now(take, ON_TRIAL, Some(why)).value()
+}
+
+/// What a room answers a take a room beside it passed on, the build
+/// being another of the revision it runs, as `same` says
+/// ([`KEPT_ITS_OWN`]).
+#[must_use]
+pub fn kept_its_own(take: &Take, same: &str) -> serde_json::Value {
+    let why = format!("{same}: a room passed another build of the revision it runs keeps its own");
+    super::Taken::now(take, KEPT_ITS_OWN, Some(why)).value()
+}
+
 /// The rooms `here` passes `take` on to, of the `others` it knows and
 /// the machines its links have `reached`, in the order of their names;
 /// or why it passes it to none.
@@ -344,6 +380,8 @@ enum Came {
 struct Turns {
     /// Every room a look named.
     found: BTreeSet<String>,
+    /// The rooms the last look that read named.
+    last: BTreeSet<String>,
     /// How often each room was asked.
     asks: BTreeMap<String, usize>,
     /// Those asked whose ask is out or didn't come back as one that
@@ -367,6 +405,7 @@ impl Turns {
     /// and none while an ask is out.
     fn next(&mut self, rooms: Vec<String>) -> Option<String> {
         self.found.extend(rooms.iter().cloned());
+        self.last = rooms.iter().cloned().collect();
         if self.out {
             return None;
         }
@@ -402,7 +441,10 @@ impl Turns {
     fn over(&self) -> String {
         let asked = self.settled.len();
         let unleft = self.asks.len() - asked;
-        let over = window_over(asked, unleft, self.found.len());
+        let waits = |room: &&String| !self.asks.contains_key(*room) && self.last.contains(*room);
+        let waited = self.found.iter().filter(waits).count();
+        let gone = self.found.len() - self.asks.len() - waited;
+        let over = window_over(asked, unleft, waited, gone);
         match &self.unread {
             None => over,
             Some((1, why)) => format!("{over}; 1 look in them asked no room, since {why}"),
@@ -428,8 +470,49 @@ impl Turns {
 /// goes by asks nobody, and the next look reads again. As the window
 /// ends the log says how many rooms it asked, each but one whose every
 /// ask never left this node, how many waited a turn that never came,
+/// how many a look found that left before their turn,
 /// and what its looks couldn't read.
+///
+/// A passing let go before it ends, as a node's is once it takes no
+/// more clients, says so in one line ([`CUT_SHORT`]): its closing line
+/// is the one place a log says which rooms were found and never asked,
+/// and nothing else would say that none of them is asked after.
 pub async fn on<A>(
+    take: &Take,
+    moved: watch::Receiver<u64>,
+    whom: impl FnMut() -> Result<Vec<String>, Unpassed>,
+    ask: impl Fn(String) -> A,
+) where
+    A: Future<Output = Result<Reply, Unasked>> + Send + 'static,
+{
+    let mut passing = Passing { take, over: false };
+    turns(take, moved, whom, ask).await;
+    passing.over = true;
+}
+
+/// Why a build is passed no further where its passing was let go
+/// before it ended.
+pub const CUT_SHORT: &str = "its node stopped before the passing was over, so a room it had yet \
+                             to ask is asked by no node, until one is asked to take the build";
+
+/// A passing of `take` under way, which says as it is let go whether
+/// it was `over`.
+struct Passing<'a> {
+    take: &'a Take,
+    over: bool,
+}
+
+impl Drop for Passing<'_> {
+    fn drop(&mut self) {
+        if !self.over {
+            said!("{}", no_further(self.take, CUT_SHORT));
+        }
+    }
+}
+
+/// The turns of [`on`], which says how they ended where they ended
+/// before the passing was let go.
+async fn turns<A>(
     take: &Take,
     mut moved: watch::Receiver<u64>,
     mut whom: impl FnMut() -> Result<Vec<String>, Unpassed>,
@@ -516,21 +599,26 @@ fn trial_failed(room: &str, ended: &str) -> String {
 }
 
 /// Why a build is passed no further once [`WITHIN`] of its proof is
-/// over, having `found` so many rooms to ask, `asked` those of them
-/// whose ask didn't come back as one that never left (a room that
-/// answered, one this node answered for where its link carries no
-/// take, and one yet to answer), and had every ask of `unleft` of
-/// them never leave. The rest waited a turn that never came. Where
-/// some were asked and some heard nothing it says each, so the closing
-/// line alone tells a room that was found and never asked from one
-/// that was never found.
-fn window_over(asked: usize, unleft: usize, found: usize) -> String {
+/// over, having `asked` so many rooms whose ask didn't come back as
+/// one that never left (a room that answered, one this node answered
+/// for where its link is too old to carry a take, and one yet to
+/// answer), had every ask of `unleft` rooms never leave, and left
+/// `waited` rooms that its last look still named waiting a turn that
+/// never came. Those are the rooms it found. A room an earlier look
+/// named and the last didn't, asked nothing, is `gone`: out of reach
+/// by then, or holding the build as another room passed it, and it
+/// is said apart, so a room that could still have been asked isn't
+/// counted with one that couldn't. Where some were asked and some
+/// heard nothing it says each, so the closing line alone tells a
+/// room that was found and never asked from one that was never
+/// found.
+fn window_over(asked: usize, unleft: usize, waited: usize, gone: usize) -> String {
     let minutes = WITHIN.as_secs() / 60;
     let rooms = |count: usize| match count {
         1 => "1 room".to_owned(),
         count => format!("{count} rooms"),
     };
-    let waited = found - asked - unleft;
+    let found = asked + unleft + waited;
     let others = |count: usize| if count == 1 { "other" } else { "others" };
     let asked = match (asked, unleft, waited) {
         (0, 0, _) => "it found no room to ask in them".to_owned(),
@@ -557,7 +645,17 @@ fn window_over(asked: usize, unleft: usize, found: usize) -> String {
             rooms(found)
         ),
     };
-    format!("the {minutes} minutes after its proof are over, and {asked}")
+    let gone = match gone {
+        0 => String::new(),
+        1 => "; 1 more it found had left its reach, or had the build by another room, before \
+              its turn came"
+            .to_owned(),
+        gone => format!(
+            "; {gone} more it found had left its reach, or had the build by another room, \
+             before their turn came"
+        ),
+    };
+    format!("the {minutes} minutes after its proof are over, and {asked}{gone}")
 }
 
 /// The line a node says as it asks `room` to take `take`, which it

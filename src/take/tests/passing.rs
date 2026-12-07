@@ -15,10 +15,9 @@ use crate::wire::{Reply, Response};
 
 mod turns;
 
-/// How a node refuses to ask a take of osprey, a machine that dialled
-/// it, as the link it carries says it for the node.
-const UNCROSSED: &str = "osprey isn't asked that: it dialled this machine, and a take goes only \
-                         where this machine dialled";
+/// How a node refuses to ask a take of a machine whose link here is
+/// older than a carried take.
+const UNCROSSED: &str = "osprey's link here is too old to carry a take";
 
 /// How often a room whose ask never left its node is asked for one
 /// proof.
@@ -91,8 +90,8 @@ async fn told(given: &Given) -> Option<Take> {
 /// Passes `take` on as a node does once it is told of its proof: to
 /// the rooms `whom` answers, looked at again each time `moved` moves,
 /// each ask named to `asked` and answered as restarting, but osprey's,
-/// which is refused as a take is that can't cross to the machine that
-/// dialled ([`UNCROSSED`]), and finch's, which never leaves the node
+/// which is refused as a take is that the link reaching it is too old
+/// to carry ([`UNCROSSED`]), and finch's, which never leaves the node
 /// ([`UNLINKED`]).
 async fn passes(
     take: Take,

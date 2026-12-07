@@ -139,6 +139,22 @@ impl Floor {
         }
     }
 
+    /// Why the build at `path` moves the machine nowhere, if it
+    /// doesn't: it is another build than `held`, which the machine
+    /// holds of its kind now, and says the revision that one says.
+    pub fn same(&self, path: &Path, held: Option<&Path>) -> Option<String> {
+        let held = held.filter(|&held| held != path)?;
+        let revision = self.said_by(path)?;
+        (self.said_by(held) == Some(revision)).then(|| {
+            format!(
+                "{} is revision {revision}, the revision of the build {}, {}",
+                path.display(),
+                self.holds,
+                held.display()
+            )
+        })
+    }
+
     /// The revision the build at `path` says, if it says one: 0, said
     /// by a build from a tree with no commit to time, is none.
     pub fn said_by(&self, path: &Path) -> Option<u64> {

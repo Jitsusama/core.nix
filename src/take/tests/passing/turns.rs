@@ -385,6 +385,48 @@ fn a_room_seen_to_have_failed_its_trial_of_the_build_ends_any_rooms_passing_of_i
     );
 }
 
+// Our council 000127 (F3, F9): the turn that never came counted
+// every room a look found and the passing never asked, one that had
+// left reach or took the build as another room passed it among them,
+// so the closing line said a room waited that nothing could have
+// asked. A room the last look no longer names is said apart.
+#[tokio::test(start_paused = true)]
+async fn a_room_that_left_before_its_turn_is_said_apart_from_one_that_waited() {
+    let take = a_build();
+    let one_left = "it asked 1 of the 2 rooms it found in them, and the turn of the other never \
+                    came, each asked only once the one before it answered; 1 more it found had \
+                    left its reach, or had the build by another room, before its turn came";
+    let two_left = "it asked 1 room in them; 2 more it found had left its reach, or had the \
+                    build by another room, before their turn came";
+    for (still, over) in [(2, one_left), (1, two_left)] {
+        let (machines, moved) = watch::channel(0_u64);
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        let (_answer, answers) = mpsc::unbounded_channel();
+        // The first look finds three rooms, and each after it fewer.
+        let mut looks = 0;
+        let whom = move || {
+            looks += 1;
+            let mut rooms = three_rooms();
+            rooms.truncate(if looks == 1 { 3 } else { still });
+            Ok(rooms)
+        };
+        // Heron never answers.
+        let passing = tokio::spawn(passes_in_turn(take.clone(), moved, whom, asks, answers));
+        assert_eq!(next(&mut asked).await.as_deref(), Some("heron"));
+        machines.send_modify(|said| *said += 1);
+        // The passing looks again before the window is over.
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        tokio::time::advance(WINDOW).await;
+        passing.await.expect("it ends");
+        assert_eq!(asked.try_recv().ok(), None, "no other is asked");
+        let over = format!("the 5 minutes after its proof are over, and {over}");
+        assert_eq!(
+            said_of_passing().last().map(String::as_str),
+            Some(no_further(&take, &over).as_str())
+        );
+    }
+}
+
 // The five minutes are hard: an answer that comes back as they end
 // has no room asked after it, and the room that waited is said so.
 #[tokio::test(start_paused = true)]
