@@ -6,4 +6,6 @@ checks all passed; it opens it ready and opens no other while one of its own is 
 It is that pull request's writer, so it lands it: it runs the gate once at its head and
 merges it once `merge-net ready` passes there, with no person reading it. A head whose gate
 failed is marked beside the record (`gated/HEAD`) and gated again once that file is removed;
-a gate that judged nothing, as one no builder answered, is tried again on the next run.
+a gate that judged nothing is tried again on the next run: with no bound where no builder
+answered or nowhere took it, and four times where its command couldn't be run or a signal
+ended it, after which the head is marked as failed too.

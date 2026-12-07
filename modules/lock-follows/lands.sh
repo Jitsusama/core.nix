@@ -22,9 +22,14 @@
 # mark was written before the gate began and removed only where the gate
 # found nowhere to run, so a gate no builder answered, or one killed
 # midway, held its head as failed for good. A gate or a VM test that
-# judged nothing (nowhere to run, no builder answering, a command not
-# found, a signal) leaves the mark as it was, and the next run tries
-# again.
+# judged nothing leaves the mark as it was, and the next run tries
+# again: with no bound where it found nowhere to run or no builder
+# answered, which costs seconds and ends by itself, and four times in
+# all where its command couldn't be run, a fault of nix-offload's own
+# ended it or a signal did, counted beside the mark (gated/HEAD.unjudged),
+# since each may cost a whole gate and nothing says the next ends
+# otherwise. After the fourth the head is marked as failed. A failed
+# mark and its line say how the run ended.
 #
 # It ends 0 once merged, and 1 where something kept it, said in one line
 # on stdout. Everything the tools it runs say goes to stderr. Its help
@@ -75,26 +80,52 @@ kept() {
   exit 1
 }
 
-# Marks the head with HOW its gate or a VM test ended.
+# Marks the head with HOW its gate or a VM test ended, which ends the
+# count of its runs that judged nothing.
 mark() {
   mkdir -p -- "$marks"
   echo "$1" >"$marks/$head"
+  rm -f -- "$marks/$head.unjudged"
 }
 
+# How many runs that judged nothing a head is given before it is marked
+# as failed, where nothing says the next would end otherwise.
+tries=4
+
 # Says WHAT, ended with CODE, kept it. One that found nowhere to run, 75,
-# that no builder answered, 69, whose command couldn't be run, 126 and
-# 127, or that a signal ended, judged nothing: the head's mark stays as
-# it was and the next run tries again. Any other failed, and marks it.
+# or that no builder answered, 69, judged nothing: the head's mark stays
+# as it was and the next run tries again, however often. One nix-offload
+# was asked wrongly for, 64, that a fault of its own ended, 70, or its
+# configuration, 78, whose command couldn't be run, 126 and 127, or that
+# a signal ended, judged nothing either, and is tried again until the
+# head's count of them reaches the bound, which marks it. Any other
+# failed, and marks it.
 ended() {
+  local tried=0
   case $2 in
   75) kept "$1 found nowhere to run at $short, so it's tried next run" ;;
-  69 | 126 | 127 | 12[89] | 1[3-9][0-9] | 2[0-9][0-9])
-    kept "$1 ended $2 at $short, judging nothing, so it's tried next run"
+  69) kept "$1 ended $2 at $short, judging nothing, so it's tried next run" ;;
+  64 | 70 | 78 | 126 | 127 | 12[89] | 1[3-9][0-9] | 2[0-9][0-9])
+    if [ -e "$marks/$head.unjudged" ]; then
+      tried=$(<"$marks/$head.unjudged")
+    fi
+    # A count that isn't a number, as one cut short, counts none.
+    if ! [[ $tried =~ ^[0-9]+$ ]]; then
+      tried=0
+    fi
+    tried=$((tried + 1))
+    if [ "$tried" -ge "$tries" ]; then
+      mark "failed $1 (ended $2, judging nothing, $tried times)"
+      kept "$1 ended $2 at $short, judging nothing, $tried times, and runs again once $marks/$head is removed"
+    fi
+    mkdir -p -- "$marks"
+    echo "$tried" >"$marks/$head.unjudged"
+    kept "$1 ended $2 at $short, judging nothing (try $tried of $tries), so it's tried next run"
     ;;
   *) ;;
   esac
-  mark "failed $1"
-  kept "$1 failed at $short"
+  mark "failed $1 (ended $2)"
+  kept "$1 failed at $short, ending $2"
 }
 
 command -v merge-net >/dev/null || kept "merge-net isn't on its PATH, so it merges nothing"
@@ -111,11 +142,16 @@ if [ "$passed" = false ]; then
   if [ -e "$marks/$head" ]; then
     how=$(<"$marks/$head")
   fi
+  # Where the gate passed in an earlier run, a refusal says the mark
+  # that keeps it from running again.
+  before=''
   case $how in
   failed\ *)
     kept "${how#failed } failed at $short before, and runs again once $marks/$head is removed"
     ;;
-  passed) ;;
+  passed)
+    before="; its gate passed there before, and runs again only once $marks/$head is removed"
+    ;;
   *)
     # No session reads this gate's words to take it elsewhere, so it
     # waits its turn, as merge-net's run again does.
@@ -166,7 +202,7 @@ if [ "$passed" = false ]; then
   said=$(merge-net ready "$head" 2>&1) || passed=false
   if [ "$passed" = false ]; then
     echo "$said" >&2
-    kept "merge-net ready refused $short: ${said##*$'\n'}"
+    kept "merge-net ready refused $short: ${said##*$'\n'}$before"
   fi
 fi
 "$pr" pr merge "$url" --merge --match-head-commit "$head" --body "$words" >&2 ||
