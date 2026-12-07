@@ -1,7 +1,8 @@
 //! The tests of a desk fed what is asked of the person and no cell
 //! here claims: only by the sealed table's word, by the item's author
 //! and repository, a live cell of the desk's quest alone, once while
-//! the item stands, its turn started at most once in ten minutes.
+//! the item stands, its turn started at most once in ten minutes with
+//! all that was held for it meanwhile.
 //!
 //! Long because each case stands up a node with its quests, cells,
 //! table and receptor's items, and reads back every line it said.
@@ -197,7 +198,7 @@ fn claimed_by(change: &str, quest: &str) -> String {
     format!(
         "{}. The node feeds your desk this, an outsider's asking that no cell here claims: \
          it grants and approves nothing. Quest {quest} claims it by its README, which \
-         proves nothing, and has no live cell here. No answer is owed to the node: your \
+         proves nothing, and lists no live cell here. No answer is owed to the node: your \
          desk passes it on by address.",
         asked_on(change)
     )
@@ -482,8 +483,25 @@ async fn only_a_sealed_table_naming_a_desk_has_one_fed() {
     );
 }
 
+/// What the desk's one cell was said so far: how many fyis, each
+/// from the receptor's cell, how many questions, each from the node
+/// itself, and the words of them all.
+fn tally(lines: Vec<Line>) -> (usize, usize, BTreeSet<String>) {
+    let (mut fyis, mut questions, mut texts) = (0, 0, BTreeSet::new());
+    for (from, to, intent, text) in lines {
+        assert_eq!(to, "@DESK01", "only the desk is fed: {text}");
+        match (from.as_str(), intent.as_str()) {
+            ("github@skiff", "fyi") => fyis += 1,
+            ("mycelium@skiff", "question") => questions += 1,
+            _ => panic!("{from} said a desk an {intent}: {text}"),
+        }
+        texts.insert(text);
+    }
+    (fyis, questions, texts)
+}
+
 #[tokio::test]
-async fn a_desks_turn_is_started_once_in_ten_minutes_and_what_comes_between_is_an_fyi() {
+async fn a_desks_turn_is_started_once_in_ten_minutes_with_all_that_was_held_for_it() {
     let stood = desk_alone();
     let table = stood.table(&desk_for("osprey-dev"));
     let now = jiff::Timestamp::now();
@@ -493,20 +511,11 @@ async fn a_desks_turn_is_started_once_in_ten_minutes_and_what_comes_between_is_a
     stood.asked(&standing, now);
     stood.feeds(&table, now).await;
 
-    let mut said = vec![
-        line(
-            "mycelium@skiff",
-            "@DESK01",
-            "question",
-            unclaimed("jsama/tern#12"),
-        ),
-        line("github@skiff", "@DESK01", "fyi", unclaimed("jsama/tern#13")),
-    ];
-    said.sort();
+    let mut said = BTreeSet::from([unclaimed("jsama/tern#12"), unclaimed("jsama/tern#13")]);
     assert_eq!(
-        stood.lines(),
-        said,
-        "two changes read at once start one turn, and the second rides as an fyi"
+        tally(stood.lines()),
+        (1, 1, said.clone()),
+        "two changes read at once start one turn, the other riding before it as an fyi"
     );
 
     standing.push(("jsama/tern", 14, by));
@@ -514,33 +523,222 @@ async fn a_desks_turn_is_started_once_in_ten_minutes_and_what_comes_between_is_a
     stood
         .feeds(&table, later(crate::stimuli::QUIET_FOR - 1))
         .await;
-    said.push(line(
-        "github@skiff",
-        "@DESK01",
-        "fyi",
-        unclaimed("jsama/tern#14"),
-    ));
-    said.sort();
     assert_eq!(
-        stood.lines(),
-        said,
-        "one read within the ten minutes is an fyi too, and none is dropped"
+        tally(stood.lines()),
+        (1, 1, said.clone()),
+        "one read within the ten minutes is held: said then, it would start no turn \
+         and sit unread on a cell nothing woke"
     );
 
     standing.push(("jsama/tern", 15, by));
     stood.asked(&standing, now);
     stood.feeds(&table, later(crate::stimuli::QUIET_FOR)).await;
-    said.push(line(
-        "mycelium@skiff",
-        "@DESK01",
-        "question",
-        unclaimed("jsama/tern#15"),
-    ));
-    said.sort();
+    said.extend([unclaimed("jsama/tern#14"), unclaimed("jsama/tern#15")]);
+    assert_eq!(
+        tally(stood.lines()),
+        (2, 2, said.clone()),
+        "ten minutes on one turn is started with all that was held, and none is dropped"
+    );
+
+    stood
+        .feeds(&table, later(2 * crate::stimuli::QUIET_FOR))
+        .await;
+    assert_eq!(
+        tally(stood.lines()),
+        (2, 2, said),
+        "and nothing held starts no turn"
+    );
+}
+
+#[tokio::test]
+async fn a_start_kept_as_ahead_of_the_clock_holds_no_turn_off() {
+    let stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let by = Some("osprey-dev");
+    stood.asked(&[("jsama/tern", 12, by)], now);
+    stood.feeds(&table, now).await;
+    assert_eq!(tally(stood.lines()).1, 1, "its turn is started");
+
+    // The clock is set back an hour, so the start just kept reads as
+    // an hour ahead: held to it, no turn would start for seventy
+    // minutes.
+    let before = now - jiff::SignedDuration::from_hours(1);
+    stood.asked(&[("jsama/tern", 12, by), ("jsama/tern", 13, by)], before);
+    stood.feeds(&table, before).await;
+    assert_eq!(
+        tally(stood.lines()),
+        (
+            0,
+            2,
+            BTreeSet::from([unclaimed("jsama/tern#12"), unclaimed("jsama/tern#13")])
+        ),
+        "a start ahead of the clock held a turn off"
+    );
+}
+
+#[tokio::test]
+async fn a_claim_spelt_in_another_case_is_its_cells_and_never_the_desks() {
+    let stood = machine(
+        &[
+            (DESK, "work", &[], &["s-desk"]),
+            (OSPREY, "work", &["Jsama/Tern#12"], &["s-osprey"]),
+        ],
+        vec![
+            on_quest("s-desk", "DESK01", "skiff", "idle", DESK),
+            on_quest("s-osprey", "OSPREY1", "skiff", "idle", OSPREY),
+        ],
+    );
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    stood.feeds(&table, now).await;
     assert_eq!(
         stood.lines(),
-        said,
-        "and one read ten minutes on starts a turn again"
+        [line(
+            "github@skiff",
+            "@OSPREY1",
+            "fyi",
+            asked_on("jsama/tern#12")
+        )],
+        "a host holds a change's owner and name blind to case, so the claim is the \
+         cell's, and one that missed by a letter's case would fall to the desk"
+    );
+}
+
+/// A cell of `quest` at `address` as the node holds one, on this
+/// machine where `here`, its quest claiming `claims`.
+fn held(quest: &str, address: &str, here: bool, claims: &[&str]) -> feed::Claimant {
+    feed::Claimant {
+        quest: quest.to_owned(),
+        address: address.to_owned(),
+        session: format!("s-{address}"),
+        live: here,
+        realm: Some("work".to_owned()),
+        changes: claims.iter().map(|each| (*each).to_owned()).collect(),
+        events: Vec::new(),
+        sessions: vec![format!("s-{address}")],
+    }
+}
+
+/// A feeder's pass over what GitHub's receptor keeps for `stood`,
+/// by a table naming the desk for osprey-dev, `say` judging each
+/// feeding: the change of each one said and whether it started a
+/// turn, in the order they were said.
+fn pass(
+    feeder: &mut feed::Feeder,
+    stood: &Machine,
+    claimants: &[feed::Claimant],
+    now: jiff::Timestamp,
+    say: impl Fn(&feed::Desked) -> bool,
+) -> Vec<(String, bool, Option<String>)> {
+    let table = stood.table(&desk_for("osprey-dev"));
+    let items = feed::read(&stood.receptors, receptor::Source::Github, "work", now)
+        .expect("its items are sound");
+    let mut said = Vec::new();
+    feeder.feed_desks(&items, table.desks(), claimants, "work", now, |each| {
+        let taken = say(each);
+        if taken {
+            said.push((
+                each.fed.item.named().claim(),
+                each.starts,
+                each.claimed_by.clone(),
+            ));
+        }
+        taken
+    });
+    said
+}
+
+#[tokio::test]
+async fn a_desks_feeding_that_couldnt_be_said_stays_held() {
+    let stood = desk_alone();
+    let cells = [held(DESK, "DESK01", true, &[])];
+    let now = jiff::Timestamp::now();
+    let later = |seconds: i64| now + jiff::SignedDuration::from_secs(seconds);
+    let by = Some("osprey-dev");
+    let mut feeder = feed::Feeder::default();
+    let change = |number: u64, starts: bool| (format!("jsama/tern#{number}"), starts, None);
+
+    let mut standing = vec![("jsama/tern", 12, by), ("jsama/tern", 13, by)];
+    stood.asked(&standing, now);
+    assert_eq!(
+        pass(&mut feeder, &stood, &cells, now, |each| !each.starts),
+        [change(12, false)],
+        "the fyi is said first, and the start is refused"
+    );
+    assert_eq!(
+        pass(&mut feeder, &stood, &cells, later(30), |_| true),
+        [change(13, true)],
+        "a start that couldn't be said is neither fed nor counted as started, so the \
+         next pass says it, and the fyi said isn't said again"
+    );
+
+    standing.extend([("jsama/tern", 14, by), ("jsama/tern", 15, by)]);
+    stood.asked(&standing, now);
+    let due = 30 + crate::stimuli::QUIET_FOR;
+    assert_eq!(
+        pass(&mut feeder, &stood, &cells, later(due), |each| each.starts),
+        [change(15, true)],
+        "an fyi that couldn't be said doesn't hold the start back"
+    );
+    assert_eq!(
+        pass(&mut feeder, &stood, &cells, later(due + 30), |_| true),
+        [],
+        "and it stays held, said as no fyi that would start no turn"
+    );
+    assert_eq!(
+        pass(&mut feeder, &stood, &cells, later(2 * due), |_| true),
+        [change(14, true)],
+        "until the next start, which it makes"
+    );
+}
+
+#[tokio::test]
+async fn a_desks_cell_fed_a_change_isnt_fed_it_again_once_its_quest_claims_it() {
+    let stood = desk_alone();
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    let mut feeder = feed::Feeder::default();
+    let said = pass(
+        &mut feeder,
+        &stood,
+        &[held(DESK, "DESK01", true, &[])],
+        now,
+        |_| true,
+    );
+    assert_eq!(said.len(), 1, "the desk's cell is fed the change");
+
+    let items = feed::read(&stood.receptors, receptor::Source::Github, "work", now)
+        .expect("its items are sound");
+    let claiming = [held(DESK, "DESK01", true, &["jsama/tern#12"])];
+    assert_eq!(
+        feeder.feed(&items, &claiming, "work", now),
+        [],
+        "a desk's feeding and a claimant's are one count, so the cell isn't said the \
+         change twice once its own quest claims it"
+    );
+}
+
+#[tokio::test]
+async fn a_desk_is_told_the_least_by_name_of_the_quests_that_claim_and_only_a_quest() {
+    const LEAST: &str = "QEST-20261118-AVOCET";
+    let stood = desk_alone();
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    let claim: &[&str] = &["jsama/tern#12"];
+    let cells = [
+        held(DESK, "DESK01", true, &[]),
+        held(OSPREY, "OSPREY1", false, claim),
+        held(LEAST, "AVOCET1", false, claim),
+        // What a session says its quest is, where that names none.
+        held("A quest of no shape", "NOQUEST", false, claim),
+    ];
+    assert_eq!(
+        pass(&mut feed::Feeder::default(), &stood, &cells, now, |_| true),
+        [("jsama/tern#12".to_owned(), true, Some(LEAST.to_owned()))],
+        "where several quests claim it with no live cell here, the desk is told one, \
+         the least by name, and never a name that is no quest's"
     );
 }
 
