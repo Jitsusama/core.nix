@@ -16134,21 +16134,13 @@ mod tests {
         );
     }
 
-    /// What the far end of one of skiff's links holds: the link's task,
-    /// the lines it hears and where it writes.
-    type FarEnd = (
-        tokio::task::JoinHandle<io::Result<Ending>>,
-        tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
-        WriteHalf<DuplexStream>,
-    );
-
     /// Links `skiff` to each of `machines`, each far end having heard
     /// of the session `first`.
     async fn linked_to_each(
         skiff: &store::folders::Folders,
         machines: &[&str],
         first: &str,
-    ) -> Vec<FarEnd> {
+    ) -> Vec<SkiffsLink> {
         let mut ends = Vec::new();
         for machine in machines {
             let (near, far) = tokio::io::duplex(1 << 16);
@@ -16237,6 +16229,8 @@ mod tests {
         };
         let message_of = |frame: &Frame, id: &str| matches!(frame, Frame::Message { id: heard, .. } if heard == id);
         write("s-first", "FIRST1");
+        // Whatever this thread built before the links here is not theirs.
+        built::taken("lives");
         let mut ends = linked_to_each(&skiff, &FAR, "s-first").await;
         let (unknown, known) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         let last = recent(0, "FIRST1", 3);
@@ -16294,12 +16288,9 @@ mod tests {
         }
     }
 
-    // The test of many links building once ended by holding this, under
-    // a name that said nothing of it, and leaned on a folder's watch
-    // telling two messages in the order they were kept. What is built
-    // once for every link on a thread is still judged by each link's
-    // own far end: a message for a session kestrel sent goes to kestrel
-    // alone.
+    // Proves what is built once for every link on a thread is still
+    // judged by each link's own far end: a message for a session
+    // kestrel sent goes to kestrel alone, once.
     #[tokio::test]
     async fn a_message_for_a_session_a_far_end_sent_goes_over_its_link_alone() {
         const FAR: [&str; 3] = ["kestrel", "osprey", "tern"];
@@ -16318,14 +16309,22 @@ mod tests {
         let (own, flush) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         said(&own, "@KESTR1");
         // Heard over kestrel's link before the next is kept, so the
-        // order a watch tells them in decides nothing.
+        // order a watch tells them in decides nothing. A wait that runs
+        // out here is kestrel's own link holding the message back.
         heard_until(&mut ends[0].1, |frame| message_of(frame, &own)).await;
         said(&flush, "#quest/any");
         for ((_, lines, _), machine) in ends.iter_mut().zip(FAR) {
             let heard = heard_until(lines, |frame| message_of(frame, &flush)).await;
+            // Kestrel's lines were read past the message above, so one
+            // found there now was said a second time.
+            let wrong = if machine == "kestrel" {
+                "was said twice over its own link"
+            } else {
+                "went over a link not its own"
+            };
             assert!(
                 !heard.iter().any(|frame| message_of(frame, &own)),
-                "a message for a session kestrel sent went over the link to {machine}"
+                "a message for a session kestrel sent {wrong}, to {machine}"
             );
         }
     }
