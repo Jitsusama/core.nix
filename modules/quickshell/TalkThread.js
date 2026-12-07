@@ -256,12 +256,41 @@ function followed(key, events, reach) {
 }
 
 // Whether the thread `key` is finished: the last the void wrote of it is an answer or a
-// landing, after which nobody has it (heldSince). A cell begun from it before then is
-// followed still, where it's here, since the void writes nothing of a cell's end, so the
-// step naming it says only that it hasn't ended (onItOf; council 000001 over #8470).
+// landing, after which nobody has it (heldSince). A cell begun from it is followed still,
+// where it's here, since the void writes nothing of a cell's end, so the step naming it
+// says only that it hasn't ended (onItOf; council 000001 over #8470). A cell's beginning
+// is a pointer, never the line's state, and the void may write one after the line's last
+// word (8GYNJ6 [ccf26d10]), so the last is read without them.
 function finished(key, events) {
-    const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
+    const own = key === "" ? []
+        : (events ?? []).filter(event => event.line === key && event.event !== "spawned");
     return own.length > 0 && ["answered", "landed"].includes(own[own.length - 1].event);
+}
+
+// The cells the void began for any line whose session isn't here any more, running or
+// parked (`held`, an address to its session or null, as Agents' heldAt), each once and in
+// order, as text, which is the same while they are, so the list holding it by value is made
+// again only when one goes or comes back, never at each change of the sessions.
+function goneSaid(events, held) {
+    const cells = (events ?? []).filter(event => event.event === "spawned")
+        .map(event => addressOf(event.cell));
+    return JSON.stringify(Array.from(new Set(cells)).sort()
+        .filter(address => (held(address) ?? null) === null));
+}
+
+// The events as the list reads them (TalkLine.js's gathered and exchange), `gone` as
+// goneSaid gives it: the void writes of a cell's end only when its owner answers on the
+// line, so a line waits on a cell begun only while its session is here, and a gone cell's
+// beginning is listed as `ended`, which holds nothing (8GYNJ6 [ccf26d10]). The thread
+// reads the events as written. With none gone they're the same events, not a copy.
+function listedOf(events, gone) {
+    const cells = gone === "" ? [] : JSON.parse(gone);
+    if (cells.length === 0) {
+        return events ?? [];
+    }
+    return (events ?? []).map(event => (event.event === "spawned"
+        && cells.includes(addressOf(event.cell))
+        ? Object.assign({}, event, { event: "ended" }) : event));
 }
 
 // Where Ctrl+] goes (`going`, as followed gives it), whether that session is parked and

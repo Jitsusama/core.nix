@@ -66,7 +66,7 @@ Scope {
     // is keyed, which would give it a line's routing (TalkThread.js's threadKeyOf).
     readonly property var talks: Said.gathered(
         saidHere.filter(one => Thread.threadKeyOf(one.sent) === ""),
-        servedLines.filter(one => Thread.threadKeyOf(one.sent) === ""), events,
+        servedLines.filter(one => Thread.threadKeyOf(one.sent) === ""), listed,
         { seen: seen, keep: openedSince })
     readonly property var servedLines: heard.filter(one => !Said.unanswered(one))
         .map(one => Said.fromServed(hears.to, one))
@@ -379,8 +379,16 @@ Scope {
         return When.day(since, Date.now(), { yesterday: String(said.yesterday ?? ""),
             date: (date, format) => Qt.formatDate(date, format) });
     }
+    // The events as the list reads them: a line waits on a cell the void began for it only
+    // while that cell's session is still here, running or parked, since the void writes of
+    // a cell's end only when its owner answers (8GYNJ6 [ccf26d10]). Which have gone is held
+    // by value and read only while the line's up, so a session starting or parking remakes
+    // the lines only when a cell begun goes (TalkThread.js's goneSaid and listedOf).
+    readonly property string goneSaid: root.up
+        ? Thread.goneSaid(root.events, address => root.agents()?.heldAt(address) ?? null) : ""
+    readonly property var listed: Thread.listedOf(root.events, root.goneSaid)
     // Each line as it shows.
-    readonly property var exchanges: talks.map(one => Said.exchange(one, events, said,
+    readonly property var exchanges: talks.map(one => Said.exchange(one, listed, said,
         since => root.dayOf(since)))
 
     // The line j and k picked in normal, -1 for none; the one Return opened as its thread,

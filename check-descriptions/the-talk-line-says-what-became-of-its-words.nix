@@ -4,5 +4,6 @@
   place, and taken back; a line's thread follows by Ctrl+] to whichever came last of the cell
   begun from it and whoever has it, where still here, and a step pinned under it names that
   session and whether it's parked, as one that hasn't ended once the line is answered or
-  landed; a line waits on the cell begun for it; the foot's hints give way whole
+  landed; a line waits on the cell begun for it while that cell is still here; the foot's
+  hints give way whole
 ''

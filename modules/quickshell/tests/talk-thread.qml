@@ -141,6 +141,32 @@ QtObject {
             Expect.same("a cell begun after a line's answers leaves it waiting on nobody",
                 [Said.open(threaded, held.concat([begunFor]), seenAll),
                     Said.past(held.concat([begunFor]), lineKey).waiting], [false, ""]);
+            // The void writes of a cell's end only when its owner answers on the line, so a
+            // line waits on a cell begun only while its session is still here, running or
+            // parked, and closes once it's gone (8GYNJ6 [ccf26d10]): the list reads the
+            // events with a gone cell's beginning written as ended, which holds nothing.
+            const begunGone = Object.assign({}, begunFor, { cell: "gone1", who: "Gone" });
+            const begunAll = [begunFor, begunGone,
+                Object.assign({}, begunGone, { line: "2026-11-13 20:29" }), routedFirst[0]];
+            const hereOnly = address => (address === "FXLDGN" ? { title: "Delta" } : null);
+            const gone = Thread.goneSaid(begunAll, hereOnly);
+            const asListed = Thread.listedOf(begunAll, gone);
+            Expect.same("the cells begun that have gone are said once each, as text",
+                [gone, Thread.goneSaid(begunAll, () => ({})), Thread.goneSaid(null, hereOnly),
+                    Thread.goneSaid([begunGone, begunFor], () => null)],
+                ["[\"GONE1\"]", "[]", "[]", "[\"FXLDGN\",\"GONE1\"]"]);
+            Expect.same("a gone cell's beginning is listed as ended, every other as written",
+                [asListed.map(event => event.event), asListed[1].who, begunAll[1].event,
+                    Thread.listedOf(begunAll, "[]") === begunAll, Thread.listedOf(null, "[]"),
+                    Thread.listedOf(begunAll, "") === begunAll],
+                [["spawned", "ended", "ended", "routed"], "Gone", "spawned", true, [], true]);
+            const goneLast = routedFirst.concat([begunGone]);
+            const goneListed = Thread.listedOf(goneLast, Thread.goneSaid(goneLast, hereOnly));
+            Expect.same("a line whose cell has gone waits on nobody and closes",
+                [Said.open(threaded, goneListed, {}), Said.past(goneListed, lineKey).waiting,
+                    Said.exchange(threaded, goneListed, threadWords).waiting,
+                    Said.open(threaded, goneLast, {})],
+                [false, "", "", true]);
             // The void may keep what was attached under his words (TalkLine.js's said).
             const withAttached = Object.assign({}, replyWritten,
                 { text: Said.said("and now?", [{ kind: "clip", sent: "a note" }]) });
@@ -380,6 +406,9 @@ QtObject {
             // A line answered or landed since is finished, and nobody is on it: a cell begun
             // from it that's still here is followed all the same, said as what it is, a
             // session that hasn't ended, never as work under way (council 000001 over #8470).
+            // A cell's beginning is a pointer, never the line's state: the void may write
+            // one after the line's last word, as its four backfilled on 4 December were
+            // (8GYNJ6 [ccf26d10]), so the last word is read without them.
             const finishedOf = events => Thread.finished("2026-11-13 20:30", events);
             const delta = began("FXLDGN", "Delta deploy");
             Expect.same("a line is finished once its last word is an answer or a landing",
@@ -387,11 +416,12 @@ QtObject {
                     finishedOf([onLine("routed", "A1"), delta, onLine("landed", "A1")]),
                     finishedOf([delta, onLine("answered", "A1"), onLine("replied", "A1")]),
                     finishedOf([onLine("answered", "A1"), delta]),
+                    finishedOf([onLine("routed", "A1"), delta]),
                     finishedOf([delta, onLine("let-go", "A1")]), finishedOf([delta]),
                     finishedOf([Object.assign(onLine("answered", "A1"),
                         { line: "2026-11-13 20:29" })]), finishedOf(null),
                     Thread.finished("", [Object.assign(onLine("answered", "A1"), { line: "" })])],
-                [true, true, false, false, false, false, false, false, false]);
+                [true, true, false, true, false, false, false, false, false, false]);
             Expect.same("a finished line's cell is said as not ended, never as on it now",
                 [onItSteps(listening, false, true)[1], onItSteps(listening, true, true)[1],
                     onItSteps(listening, false, false)[1]],

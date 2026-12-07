@@ -4391,6 +4391,9 @@ def test_super_s_line_says_a_threads_cell_is_parked_before_ctrl_bracket_wakes_it
     parked is the shell's own sessions' to say, so one is laid parked as pi parks it, its
     process gone and its mark laid, and the step is read as it's drawn (council 000001 over
     #8470: no case saw it true). It's taken away after, as the parked session's own case does.
+
+    In the list, the line waits on the cell begun for it by the name the void gave it, while
+    that cell is still here, parked as much as running.
     """
     # Well before the cases either side of it, so its thread holds its own events alone.
     at = datetime.now().astimezone() - timedelta(minutes=40)
@@ -4411,7 +4414,9 @@ def test_super_s_line_says_a_threads_cell_is_parked_before_ctrl_bracket_wakes_it
     try:
         shell.launcher_until(
             lambda shown: (
-                shown["line"]["keys"] and asked in [one["line"] for one in shown["line"]["talks"]]
+                shown["line"]["keys"]
+                and [asked, "waiting on The parked one"]
+                in [[one["line"], one["waiting"]] for one in shown["line"]["talks"]]
             )
         )
         at_line = [one["line"] for one in shell.showing()["line"]["talks"]].index(asked)
