@@ -437,7 +437,7 @@ fn run_again(commit: &str) -> String {
         .unwrap_or_default();
     env::current_dir()
         .ok()
-        .and_then(|here| rerun::offer(&here, commit, &gates))
+        .and_then(|here| rerun::offer(&here, commit, &gates).said)
         .unwrap_or_else(|| {
             format!(
                 "run changed-checks at {}, committed so it's sent, which builds only what \
