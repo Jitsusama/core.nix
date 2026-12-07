@@ -4272,7 +4272,7 @@ def answers_written(key: str, clock: str, events: list[Json]) -> None:
 
 @pytest.mark.usefixtures("said_over")
 def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_from_it(
-    shell: Shell,
+    shell: Shell, shoot: Callable[[str], None]
 ) -> None:
     """Ctrl+] in an open thread puts the line away and goes to the cell the void began for it.
 
@@ -4350,6 +4350,7 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
         shell.launcher_until(
             lambda shown: shown["line"]["mode"] == "normal" and goes_to(shown["line"], "Ctrl+]")
         )
+        shoot("follows-offered")
         # Another session comes while the thread is open: the shell sorts its sessions anew,
         # and the thread as drawn, held by what it says, isn't made again (councils 000422
         # over #8439 and 000001 over #8470: its description said so and no case did).
@@ -4387,6 +4388,12 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
                 for said in shown["saying"]
             )
         )
+        shoot("follows-went")
+        # And once the foot has stopped moving, where a run asks for pictures: the first
+        # is taken as the words come, part way through taking the foot's place.
+        if os.environ.get("SHOTS"):
+            time.sleep(1)
+            shoot("follows-went-rested")
         # The journal says the key went nowhere, by the address alone.
         deadline = time.monotonic() + 10
         journal = "talk line: couldn't go from a thread to LISTEN"
@@ -4500,6 +4507,191 @@ def test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes(
             shell.as_account(line)
         shell.close_launcher()
         left_the_node("s-parked")
+
+
+@pytest.mark.usefixtures("said_over")
+def test_super_s_line_waits_on_a_cell_named_by_an_address_its_session_only_goes_by(
+    shell: Shell,
+) -> None:
+    """A cell the void names by an address its session goes by, not its first, is still here.
+
+    The void names a cell by the address its owner's reply gave, which needn't be its
+    session's first (8GYNJ6 [fe9ee10c]); read by the first alone, the line said the cell had
+    ended while it ran. So a session is found by any address it goes by, and no case gave
+    one a second (council 000006 over #8517). A session whose own address it is answers
+    before one that only goes by it, so listing another's address never stands in for it.
+    """
+    # After every line any case lays, so it's the list's newest and its thread holds its own
+    # events alone.
+    at = datetime.now().astimezone() + timedelta(minutes=20)
+    clock = at.strftime("%H:%M")
+    key = f"{at.strftime('%Y-%m-%d')} {clock}"
+    asked = "is the twice named one on it?"
+    routed = {"msg": "t1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"}
+    begun = {"event": "spawned", "cell": "later2", "who": "The twice named", "by": "WCJQSG"}
+    listening = {"state": "listening", "busy": False}
+
+    def on_it(who: str) -> Callable[[dict[str, Any]], bool]:
+        """Give whether the open thread says `who` is on it now, the key going to LATER2."""
+        going = {"address": "LATER2", "who": who, "parked": False, "finished": False}
+        return lambda shown: (
+            (shown["line"]["thread"] or {}).get("key") == key
+            and shown["line"]["onIt"] == [f"{who} is on it now"]
+            and (shown["line"]["follows"] or {}) == going
+        )
+
+    line = shell.ipc("line")
+    laid: list[Path] = []
+    try:
+        arrived_shut(
+            shell,
+            lambda: lay("FIRST1", "Twice Quest", listening | {"addresses": ["FIRST1", "LATER2"]}),
+        )
+        laid.append(talk_laid(at, asked))
+        answers_written(key, clock, [routed, begun])
+        shell.as_account(line)
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["keys"]
+                and [asked, "waiting on The twice named"]
+                in [[one["line"], one["waiting"]] for one in shown["line"]["talks"]]
+            )
+        )
+        at_line = [one["line"] for one in shell.showing()["line"]["talks"]].index(asked)
+        # A key of another keymap first, as the cases before do, so the first Tab isn't lost.
+        shell.send_key("F24")
+        pick_by_tab(shell, at_line)
+        shell.send_key("ret")
+        shell.launcher_until(on_it("Twice Quest"))
+        # A session whose own address it is comes: the key and the step are its, from then.
+        arrived_shut(shell, lambda: lay("LATER2", "Own Quest", listening))
+        shell.launcher_until(on_it("Own Quest"))
+    finally:
+        # Taken away first, so a shell that answers nothing leaves no session for later cases,
+        # and the line with them, which would else lead every later case's list.
+        (PRESENCE / "first1.json").unlink(missing_ok=True)
+        (PRESENCE / "later2.json").unlink(missing_ok=True)
+        for one in laid:
+            one.unlink(missing_ok=True)
+        if shell.showing()["line"]["up"]:
+            shell.as_account(line)
+        shell.close_launcher()
+        left_the_node("s-first1")
+        left_the_node("s-later2")
+
+
+@pytest.mark.usefixtures("said_over")
+def test_super_s_line_keeps_its_pick_and_its_thread_as_the_void_keeps_what_was_just_said(
+    shell: Shell,
+) -> None:
+    """A line just said keeps its pick, and its open thread, as the void's copy takes its place.
+
+    A line said here is this shell's until the void keeps it, a moment after and under
+    another time; the list then shows the void's in its place. The pick went with the
+    shell's own, so a Return on its way sent what was typed as a new line, and `-` out of
+    its thread came back to no pick (councils 000004 and 000005 over #8517). Every other
+    case lays its lines as the void's already, so none saw a line change hands (council
+    000006). Holding the pick is done once the list is made, never while it's told of, which
+    Qt said as a binding loop at each pick; the journal is read for it.
+    """
+    kept = "waiting on your orchestrator"
+
+    def answered_minutes() -> set[str]:
+        """Give the minutes the cases before wrote the void's answers under."""
+        answers = STATE / "void" / "answers.jsonl"
+        written = answers.read_text().splitlines() if answers.exists() else []
+        return {str(json.loads(one).get("line", "")) for one in written}
+
+    def said_here(words: str) -> str:
+        """Say the words on the line, and give them as they reached the void's inbox.
+
+        The void's answers go by the minute a line was said in, so a line said in a minute
+        a case before wrote answers under would stand answered by them: it waits that
+        minute out, and the moments after in which the void's copy is laid.
+        """
+        taken = answered_minutes()
+        while {
+            (datetime.now().astimezone() + timedelta(seconds=ahead)).strftime("%Y-%m-%d %H:%M")
+            for ahead in (0, 5)
+        } & taken:
+            time.sleep(1)
+        shell.send_chars(words)
+        shell.launcher_until(lambda shown: shown["line"]["typed"] == words)
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["typed"] == ""
+                and [one["line"] for one in shown["line"]["talks"]][:1] == [words]
+            )
+        )
+        return reached(STEER / "VOID", words)[0]
+
+    def kept_by_the_void(sent: str) -> None:
+        """Lay the void's copy of what was sent, a second after it was said here.
+
+        It stays, as the void keeps it, and as the lines of the case of two lines do.
+        """
+        talk_laid(datetime.now().astimezone() + timedelta(seconds=1), sent)
+
+    def standing(shown: dict[str, Any], words: str) -> list[str]:
+        """Give how each line of these words stands: whom it waits on, or how it ended."""
+        return [one["waiting"] or one["stands"] for one in shown["line"]["talks"]
+                if one["line"] == words]  # fmt: skip
+
+    def picked(shown: dict[str, Any]) -> str:
+        """Give the words of the line picked, or none."""
+        at, talks = shown["line"]["picked"], shown["line"]["talks"]
+        return talks[at]["line"] if 0 <= at < len(talks) else ""
+
+    line = shell.ipc("line")
+    since = shell.mark()
+    try:
+        shell.as_account(line)
+        shell.launcher_until(
+            lambda shown: shown["line"]["keys"] and shown["line"]["mode"] == "insert"
+        )
+        # A key of another keymap first, as the cases before do, so the first letter isn't lost.
+        shell.send_key("F24")
+        # Its thread open as the void's copy comes: the thread stays, and - comes back to it.
+        opened = "does an open thread go with its line?"
+        sent = said_here(opened)
+        assert standing(shell.showing(), opened) != [kept], "the void had kept it already"
+        pick_by_tab(shell, 0)
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["line"]["thread"] is not None)
+        kept_by_the_void(sent)
+        shell.launcher_until(
+            lambda shown: standing(shown, opened) == [kept] and shown["line"]["thread"] is not None
+        )
+        comes_back_picked(shell, opened)
+        # Put away and opened again, to type; then only picked, the pick goes with its line.
+        shell.as_account(line)
+        shell.launcher_until(lambda shown: not shown["line"]["up"])
+        shell.as_account(line)
+        shell.launcher_until(
+            lambda shown: shown["line"]["keys"] and shown["line"]["mode"] == "insert"
+        )
+        shell.send_key("F24")
+        only_picked = "does a pick go with its line?"
+        sent = said_here(only_picked)
+        assert standing(shell.showing(), only_picked) != [kept], "the void had kept it already"
+        pick_by_tab(shell, 0)
+        kept_by_the_void(sent)
+        shell.launcher_until(
+            lambda shown: (
+                standing(shown, only_picked) == [kept]
+                and picked(shown) == only_picked
+                and shown["line"]["footKeys"][:1] == [["\u21b5", "opens it"]]
+            )
+        )
+        journal = launcher_on_niri.logged_since(shell, since)
+        assert 'Binding loop detected for property "talks"' not in journal, (
+            "holding the pick told the list of itself while it was being made"
+        )
+    finally:
+        if shell.showing()["line"]["up"]:
+            shell.as_account(line)
+        shell.close_launcher()
 
 
 def pick_by_tab(shell: Shell, at_line: int) -> None:
