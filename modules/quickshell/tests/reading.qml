@@ -389,6 +389,83 @@ QtObject {
             noteWords);
         const noNote = Reading.noteFitted("a password", 5, tenEach);
         expect("a note whose first word won't fit isn't said", noNote === "", noNote);
+        // A note naming every quest that moved, as What Moved's does, is
+        // fitted by asking a few widths of words about as long as what
+        // fits: asked of every cut from the whole down, 456 of them, each
+        // thousands of letters, it stalled the arrow that landed on it 105
+        // to 165 ms on Joel's laptop (2026-12-06). However long the note,
+        // what's kept is what the longest cut that fits keeps.
+        const quests = Array.from({ length: 58 }, (_, nth) => `The Stalls Under Key ${nth}`);
+        const widthsAsked = [];
+        const counting = words => {
+            widthsAsked.push(words.length);
+            return words.length * 10;
+        };
+        // Each letter ten pixels, so no cut asked is past twice its room.
+        const fewest = (what, room, fit, kept) => {
+            widthsAsked.length = 0;
+            const fits = fit(room, counting);
+            const long = widthsAsked.slice(1).filter(letters => letters > room / 5);
+            expect(`${what} keeps what fits`, fits === kept, fits);
+            expect(`${what} asks a few widths`, widthsAsked.length <= 16, widthsAsked.length);
+            expect(`${what} asks no cut much longer than its room`, long.length === 0, long);
+        };
+        fewest("a note of many names", 500,
+            (room, measure) => Reading.noteFitted(quests.join(", "), room, measure),
+            "The Stalls Under Key 0, The Stalls Under Key 1");
+        // A room wide enough for sixty words is found as soon, never by
+        // asking each cut from one word up.
+        fewest("a note of many names in a wide room", 3000,
+            (room, measure) => Reading.noteFitted(quests.join(", "), room, measure),
+            `${quests.slice(0, 12).join(", ")}, The Stalls`);
+        fewest("a note of many items", 500,
+            (room, measure) => Reading.noteFitted(quests.join(" \u00b7 "), room, measure),
+            "The Stalls Under Key 0 \u00b7 The Stalls Under Key 1");
+        fewest("a note of many items in a wide room", 3000,
+            (room, measure) => Reading.noteFitted(quests.join(" \u00b7 "), room, measure),
+            quests.slice(0, 12).join(" \u00b7 "));
+        fewest("a run of many names", 500,
+            (room, measure) => Reading.wholeNamesFromEnd(quests.join(", "), room, measure),
+            "The Stalls Under Key 0, The Stalls Under Key 1");
+        fewest("many words cut short", 500,
+            (room, measure) => Reading.wholeWords(quests.join(", "), room, measure),
+            "The Stalls Under Key 0, The Stalls Under Key 1\u2026");
+        fewest("many words cut short in a wide room", 3000,
+            (room, measure) => Reading.wholeWords(quests.join(", "), room, measure),
+            `${quests.slice(0, 12).join(", ")}, The\u2026`);
+        // And at every room, to the letter, each keeps what trying every
+        // cut from the whole down kept, a joint or a comma left dangling
+        // by a cut going as it did.
+        const joints = "one, two - three \u00b7 four, five | six seven, eight - nine ten";
+        const parts = joints.split(" ");
+        const cutAfter = count => parts.slice(0, count).join(" ")
+            .replace(/(?:[\s\u00b7,;:]|\s[-|\u2013])+$/u, "");
+        const everyCut = (room, mark) => {
+            if (joints.length * 10 <= room)
+                return joints;
+            for (let count = parts.length - 1; count > 0; count -= 1) {
+                if ((cutAfter(count).length + mark.length) * 10 <= room)
+                    return cutAfter(count) + mark;
+            }
+            return "";
+        };
+        const nine = "one two three four five six seven eight nine".split(" ");
+        const unlike = [];
+        for (let slack = 0; slack <= joints.length * 10 + 10; slack += 5) {
+            if (Reading.wordsFromEnd(joints, slack, tenEach) !== everyCut(slack, ""))
+                unlike.push(`a note in ${slack}: ${Reading.wordsFromEnd(joints, slack, tenEach)}`);
+            if (Reading.wholeWords(joints, slack, tenEach) !== everyCut(slack, "\u2026"))
+                unlike.push(`words in ${slack}: ${Reading.wholeWords(joints, slack, tenEach)}`);
+            // And items, by whole items: all nine, or the most from the
+            // first that fit, down to none.
+            const fitting = nine.map((_, at) => nine.slice(0, nine.length - at).join(" \u00b7 "))
+                .find(cut => cut.length * 10 <= slack) ?? "";
+            const given = Reading.wholeItemsFromEnd(nine.join(" \u00b7 "), slack, tenEach);
+            if (given !== fitting)
+                unlike.push(`items in ${slack}: ${given}`);
+        }
+        expect("each room keeps what the longest cut that fits keeps", unlike.length === 0,
+            unlike);
         // A row's words are measured once in a face, whichever opening
         // asks, since each opening made its rows anew and measured every
         // cut of their words again, about a tenth of an opening's thread

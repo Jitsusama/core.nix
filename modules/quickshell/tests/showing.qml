@@ -365,6 +365,19 @@ QtObject {
                     + "root.sourcesNamed[name]?.searchState?.() ?? null);\n"), true);
         expect("and it alone reads a source's whole state",
             view.split(".searchState").length - 1, 1);
+        // The made call says the last rows each source made by key or name,
+        // which a search's answer makes too, so it says them only there as
+        // well, and nothing else of the launcher says that list.
+        expect("the made call says which rows were made lately only where reports are read",
+            view.includes("                lately: Options.reports "
+                + "? root.tallies(\"lately\") : {},\n"), true);
+        expect("and it alone says them", view.split("tallies(\"lately\")").length - 1, 1);
+        // The spans kept of each opening name the rows stepped into and
+        // acted on, so the two calls that say them say none there either.
+        expect("the traced calls say the spans kept only where reports are read",
+            ["traced()", "tracedLatest()"].filter(call => !view.includes(
+                `            return Options.reports ? traces.${call} : "[]";\n`)), []);
+        expect("and they alone say them", view.split("traces.traced").length - 1, 2);
         expect("a ReadyRows says its search's state from the same two parts",
             Beside.text(Qt.resolvedUrl("source-ReadyRows.txt")).includes("        return "
                 + "Object.assign(SearchStands.turns(ready), SearchStands.link(ready));\n"), true);
