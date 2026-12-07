@@ -1548,8 +1548,9 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
 /// node reads them from and mends none of the passing causes.
 const RUNS_SAID: &str = "; runs in hand stay unsaid for good where a machine's node reads no \
                          queue's record or is too old to pass them on, or its harness is too \
-                         old to say them, and otherwise until its room is heard again or a run \
-                         in hand that named no cores is done";
+                         old to say them, and otherwise until its room is heard again, the \
+                         record its node reads is kept again, or no run in hand is left whose \
+                         cores nothing says or covers";
 
 /// A pack of `machines` weighed with no verdict, each of `unsaid`
 /// lacking what it is beside.
@@ -1566,6 +1567,36 @@ fn unsaid_of(machines: usize, unsaid: &[(&str, &[Lacks])]) -> Pack {
             .collect(),
         ..Pack::default()
     }
+}
+
+// Council 000126: with every machine that costs money refusing, the
+// pack's sentence was left out, as where none costs money, so nothing
+// said why no verdict came.
+#[test]
+fn a_pack_that_weighs_none_says_who_refuses() {
+    let none = |names: &[&str]| {
+        packing(Pack {
+            refusing: names.iter().map(|name| (*name).to_owned()).collect(),
+            ..Pack::default()
+        })
+    };
+    let one = none(&["wren"]);
+    assert!(
+        one.trim_end().ends_with(
+            "pack: no machine that costs money takes work: wren refuses work and isn't weighed"
+        ),
+        "{one}"
+    );
+    let three = none(&["osprey", "tern", "wren"]);
+    assert!(
+        three.trim_end().ends_with(
+            "pack: no machine that costs money takes work: 3 refuse work and aren't weighed \
+             (osprey, tern and wren)"
+        ),
+        "{three}"
+    );
+    // One that weighs none and names none says nothing, as before.
+    assert!(!packing(Pack::default()).contains("pack:"));
 }
 
 // WCJQSG's look at home (2026-12-07): with no verdict the pack's line

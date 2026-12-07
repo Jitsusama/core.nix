@@ -267,7 +267,10 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
 /// doesn't hold aren't said as none.
 fn packs(pack: &Pack) -> Option<String> {
     if pack.machines == 0 {
-        return None;
+        let refusing = refusers(pack)?;
+        return Some(format!(
+            "no machine that costs money takes work: {refusing}"
+        ));
     }
     let alone = pack.machines == 1;
     let those = if alone {
@@ -347,19 +350,23 @@ fn packs(pack: &Pack) -> Option<String> {
 }
 
 /// What ends the pack's sentence where machines that cost money refuse
-/// work, so aren't weighed: one by name, more counted and [`listed`].
-/// Nothing where none does.
+/// work, so aren't weighed ([`refusers`]). Nothing where none does.
 fn unweighed(pack: &Pack) -> String {
+    refusers(pack).map_or_else(String::new, |refusing| format!("; {refusing}"))
+}
+
+/// The machines that cost money and refuse work, so aren't weighed,
+/// as the pack's sentence says them: one by name, more counted and
+/// [`listed`]. None where none does.
+fn refusers(pack: &Pack) -> Option<String> {
     let refusing: Vec<&str> = pack.refusing.iter().map(String::as_str).collect();
     match refusing.as_slice() {
-        [] => String::new(),
-        [one] => format!("; {} refuses work and isn't weighed", named(one)),
+        [] => None,
+        [one] => Some(format!("{} refuses work and isn't weighed", named(one))),
         many => {
             let count = many.len();
-            format!(
-                "; {count} refuse work and aren't weighed ({})",
-                listed(many)
-            )
+            let listed = listed(many);
+            Some(format!("{count} refuse work and aren't weighed ({listed})"))
         }
     }
 }
@@ -479,13 +486,16 @@ fn watched(held: &VerdictHeld) -> String {
 /// ([`Lacks::RunsInHand`]): for good where its node reads no queue's
 /// record, its own login's, one it is told of or one found in its
 /// data home, or where node or harness is too old; and for a while
-/// where its room wasn't heard lately or a run said no cores that
-/// nothing covers ([`crate::placement::cores_taken`]). No flag is
-/// named: a record told of silences the node's own.
+/// where its room wasn't heard lately, where the record its node
+/// reads isn't kept now or can't be read, or where a run in hand,
+/// running or waiting, has cores nothing says or covers
+/// ([`crate::placement::cores_taken`]). No flag is named: a record
+/// told of silences the node's own.
 const RUNS_SAID: &str = "runs in hand stay unsaid for good where a machine's node reads no \
                          queue's record or is too old to pass them on, or its harness is too old \
-                         to say them, and otherwise until its room is heard again or a run in \
-                         hand that named no cores is done";
+                         to say them, and otherwise until its room is heard again, the record \
+                         its node reads is kept again, or no run in hand is left whose cores \
+                         nothing says or covers";
 
 /// The machines weighed that don't say their figures, as the pack's
 /// sentence says them: those that lack the very same things counted
