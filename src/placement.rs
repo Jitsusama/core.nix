@@ -3618,6 +3618,35 @@ pub(crate) mod tests {
         );
     }
 
+    // Our council on the wait to be fed (2026-12-07): it is asked of
+    // what the placer said of that machine, and nothing held that.
+    // Where the placer said nothing of it, or spoke of another alone,
+    // nothing shows its lack is what keeps the work off, so no wait is
+    // worth it.
+    #[test]
+    fn a_room_the_placer_said_nothing_of_is_worth_no_wait() {
+        let mut skiff = machine("skiff", "linux", 30, &[]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        let work = needing(vec![Need::Machine("skiff".to_owned())]);
+        assert!(
+            !kept_off_by_its_lacks_alone(&work, &skiff, &[]),
+            "no miss says its lack keeps the work off"
+        );
+        let mut osprey = skiff.clone();
+        osprey.name = "osprey".to_owned();
+        let there = needing(vec![Need::Machine("osprey".to_owned())]);
+        let (Placement::Pending { misses } | Placement::Refused { misses }) =
+            place(&there, std::slice::from_ref(&osprey))
+        else {
+            panic!("a room that lacks a thing takes no start");
+        };
+        assert!(
+            kept_off_by_its_lacks_alone(&there, &osprey, &misses)
+                && !kept_off_by_its_lacks_alone(&work, &skiff, &misses),
+            "what is said of another machine says nothing of this one: {misses:?}"
+        );
+    }
+
     // A run starts no session, and every run the node asks of a room
     // beside names no toleration (one that did is refused), so ten
     // rooms that lost a token would otherwise go dark for builds.

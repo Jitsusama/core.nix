@@ -60632,9 +60632,96 @@ esac
         crate::lines::said().iter().any(|line| line.contains(words))
     }
 
+    /// One turn of `placed`, a start: what it answered, or nothing
+    /// while it waits still. A wait that ended in a refusal answers
+    /// within the turn, since nothing it awaits stands between, so a
+    /// start that waits is told from one refused with no clock; one
+    /// that ended fed is told by the log.
+    async fn turn<F>(placed: &mut std::pin::Pin<&mut F>) -> Option<F::Output>
+    where
+        F: Future,
+    {
+        std::future::poll_fn(|turn| {
+            std::task::Poll::Ready(match placed.as_mut().poll(turn) {
+                std::task::Poll::Ready(answered) => Some(answered),
+                std::task::Poll::Pending => None,
+            })
+        })
+        .await
+    }
+
+    /// Runs `placed`, a start of osprey, until its provider has started
+    /// osprey again and the node's loop is told to dial it.
+    async fn until_dialled<F>(
+        placed: &mut std::pin::Pin<&mut F>,
+        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
+    ) where
+        F: Future,
+        F::Output: std::fmt::Debug,
+    {
+        let dialled = tokio::select! {
+            reply = placed.as_mut() => panic!("the start waits for osprey to link: {reply:?}"),
+            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
+        };
+        assert!(
+            dialled.is_ok_and(|dialled| dialled.is_some()),
+            "once its provider started it, the node's loop is told to dial it"
+        );
+    }
+
     /// What a start says that was placed on osprey and asked there,
     /// where no link reaches it, as in these tests.
     const ASKED_OF_OSPREY: &str = "no link reaches osprey now";
+
+    /// What the log is told as a start begins to wait for osprey's
+    /// room to be handed Delta's token, and that and GitHub's sign-in.
+    const WAITS_FOR_DELTA: &str =
+        "osprey linked, its room saying a session there would lack delta, so the start";
+    const WAITS_FOR_BOTH: &str =
+        "osprey linked, its room saying a session there would lack delta and github, so the start";
+
+    /// What the log is told as such a wait ends, the room fed, and as
+    /// its time runs out.
+    const FED: &str = "was handed what its room lacked";
+    const UNFED: &str = "wasn't handed what its room lacks";
+
+    /// Osprey woken for a start asked of `skiff`, linked with its room
+    /// lacking `lacks` and left so for the time `skiff` gives a room
+    /// to be fed, which the test has set to a second: what the start
+    /// was refused with once that ran out.
+    async fn left_unfed(
+        skiff: &Shared<Memory>,
+        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
+        lacks: &[&str],
+    ) -> String {
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, dials).await;
+        osprey_links_lacking(skiff, lacks);
+        tokio::time::timeout(PATIENCE, &mut placed)
+            .await
+            .expect("it waits no longer than a room has to be fed")
+            .expect_err("a room never fed takes no start")
+    }
+
+    /// Whether a start of osprey asked of `skiff` now, osprey stopped
+    /// again and woken for it with its room lacking Delta's token,
+    /// waits for the room to be fed, the whole time a node gives.
+    async fn waits_to_be_fed_delta(
+        skiff: &Shared<Memory>,
+        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
+    ) -> bool {
+        skiff.lock().fed_within = None;
+        osprey_is_stopped_again(skiff);
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, dials).await;
+        osprey_links_lacking(skiff, &["delta"]);
+        let waits = format!("{WAITS_FOR_DELTA} it was woken for waits 900s at most");
+        turn(&mut placed).await.is_none() && told(&waits)
+    }
 
     // Our council on what a room lacks (2026-12-07): a room made or
     // started again is handed its tokens from elsewhere, minutes after
@@ -60701,12 +60788,18 @@ esac
         };
         assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
         osprey_links_lacking(&skiff, &["delta", "github"]);
-        let waited = tokio::time::timeout(Duration::from_millis(300), &mut placed).await;
-        assert!(waited.is_err(), "it waits while the room lacks: {waited:?}");
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none() && told(WAITS_FOR_BOTH),
+            "it waits while the room lacks: {waited:?}"
+        );
         // Fed one of the two, it lacks the other still.
         osprey_links_lacking(&skiff, &["github"]);
-        let waited = tokio::time::timeout(Duration::from_millis(300), &mut placed).await;
-        assert!(waited.is_err(), "and while it lacks one: {waited:?}");
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none() && !told(FED),
+            "and while it lacks one: {waited:?}"
+        );
         osprey_links_lacking(&skiff, &[]);
         // No link reaches osprey here, so the start it is then asked
         // fails; what matters is that it was placed there and asked.
@@ -60817,12 +60910,15 @@ esac
         };
         assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
         osprey_links_lacking(&skiff, &["delta"]);
-        let waited = tokio::time::timeout(Duration::from_millis(300), &mut placed).await;
-        assert!(waited.is_err(), "it waits while the room lacks: {waited:?}");
-        osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
-        let waited = tokio::time::timeout(Duration::from_millis(300), &mut placed).await;
+        let waited = turn(&mut placed).await;
         assert!(
-            waited.is_err(),
+            waited.is_none() && told(WAITS_FOR_DELTA),
+            "it waits while the room lacks: {waited:?}"
+        );
+        osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none() && !told(FED) && !told(UNFED),
             "a link that dropped says nothing of whether the room was fed, so it waits \
              still: {waited:?}"
         );
@@ -60899,6 +60995,11 @@ esac
                 refused.contains("would lack delta") && refused.contains(&before),
                 "the next start it is woken for is refused at once, and told why: {refused}"
             );
+            assert!(
+                told("would lack delta still") && told("waits for nothing"),
+                "and the log is told it waited for nothing: {:?}",
+                crate::lines::said()
+            );
         }
         osprey_is_stopped_again(&skiff);
         let mut placed =
@@ -60909,11 +61010,96 @@ esac
         };
         assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
         osprey_links_lacking(&skiff, &["github"]);
-        let waited = tokio::time::timeout(Duration::from_millis(300), &mut placed).await;
+        let waited = turn(&mut placed).await;
         assert!(
-            waited.is_err() && told("would lack github, so the start it was woken for waits"),
+            waited.is_none() && told("would lack github, so the start it was woken for waits"),
             "a room that lacks another thing was handed the first, so it is waited for \
              again: {waited:?}"
+        );
+    }
+
+    // Our council on the wait to be fed (2026-12-07): the test above
+    // never asked about the hour, nor of a room away as its time ran
+    // out. Both held; these pin them. The hour is passed on the node's
+    // own clock, stopped for the moment, so no time is waited.
+    #[tokio::test]
+    async fn a_room_left_unfed_is_waited_for_again_once_the_hour_is_up() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let refused = left_unfed(&skiff, &mut dials, &["delta"]).await;
+        assert!(refused.contains("was given 1s to be handed what it lacks"));
+        tokio::time::pause();
+        tokio::time::advance(UNFED_STANDS).await;
+        tokio::time::resume();
+        assert!(
+            waits_to_be_fed_delta(&skiff, &mut dials).await,
+            "the hour up, a room that lacks the same is given its time again: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn nothing_is_kept_of_a_room_out_of_reach_as_its_time_ran_out() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        {
+            let at = jiff::Timestamp::now().as_millisecond();
+            let mut placed = std::pin::pin!(skiff.placed(
+                (start_of_osprey(true), at),
+                None,
+                Screen::Ground,
+                false
+            ));
+            until_dialled(&mut placed, &mut dials).await;
+            osprey_links_lacking(&skiff, &["delta"]);
+            let waited = turn(&mut placed).await;
+            assert!(
+                waited.is_none(),
+                "it waits while the room lacks: {waited:?}"
+            );
+            osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
+            tokio::time::timeout(PATIENCE, &mut placed)
+                .await
+                .expect("it waits no longer than a room has to be fed")
+                .expect_err("a room out of reach takes no start");
+        }
+        assert!(
+            waits_to_be_fed_delta(&skiff, &mut dials).await,
+            "a room away as its time ran out may have been fed since, so it is given \
+             its time again: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // And the wait is judged as the start will be placed: by what the
+    // node alone knows too, as that a room takes no more sessions,
+    // which no feed mends.
+    #[tokio::test]
+    async fn a_start_a_full_room_refuses_too_waits_for_no_feeding() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, &mut dials).await;
+        osprey_reads(&skiff, |osprey| {
+            links_lacking(osprey, &["delta"]);
+            osprey.declared.as_mut().expect("declared").sessions_at_most = Some(0);
+        });
+        let refused = tokio::time::timeout(PATIENCE, &mut placed)
+            .await
+            .expect("no feed makes room in a full room, so it is refused with no wait")
+            .expect_err("a full room takes no start");
+        assert!(
+            refused.contains("would lack delta") && !refused.contains("was given"),
+            "the refusal says nothing of a time it was never given: {refused}"
+        );
+        assert!(
+            !told("so the start it was woken for waits"),
+            "and the log is told of no wait: {:?}",
+            crate::lines::said()
         );
     }
 
