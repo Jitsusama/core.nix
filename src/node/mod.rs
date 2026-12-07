@@ -4663,6 +4663,9 @@ thread_local! {
     /// reads, for the test that holds the node's lock free by then.
     static AS_A_LINE_BEGINS: std::cell::RefCell<Option<Box<dyn Fn()>>> =
         const { std::cell::RefCell::new(None) };
+    /// How many times this thread folded the day's messages into the
+    /// ties, for the test that holds every ask to one fold of them.
+    static FOLDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// What the node's loop and every client share.
@@ -8516,6 +8519,8 @@ impl<S: Store> Shared<S> {
 
     /// [`Self::tie_records`] at `now`, each cell named as `aliases` says.
     fn ties_named(&self, aliases: &woven::Who, now: i64) -> BTreeMap<String, daemon::Record> {
+        #[cfg(test)]
+        FOLDS.set(FOLDS.get() + 1);
         let messages = self.lock().state.shared_messages();
         let mut made = tie::records(talk(messages.iter().map(AsRef::as_ref), aliases, now));
         self.arrivals.ties(&mut made, now);
@@ -61319,6 +61324,54 @@ esac
         assert!(
             !shared.tie_records().contains_key(TIE),
             "yet the ties, asked, have let go of what the cell it came with before brought"
+        );
+    }
+
+    // K205V7's read of home's node, 7 December: a fifth of it made
+    // records, and each ask for the ties or the hubs folded the day's
+    // messages again, though none had come since the ask before.
+    #[tokio::test]
+    async fn the_days_messages_are_folded_once_for_every_ask_until_they_move() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let before = FOLDS.get();
+        let folds = || FOLDS.get() - before;
+        let ties = shared.tie_records();
+        shared.hub_records();
+        shared.woven();
+        assert_eq!(shared.tie_records(), ties, "the ties say what they said");
+        assert_eq!(
+            folds(),
+            1,
+            "the ties, the hubs and a weaving take one fold while no message comes"
+        );
+        talked(&store, "TERN01", "KELP01");
+        shared.read_messages();
+        assert_ne!(shared.tie_records(), ties, "a message come is in the ties");
+        shared.hub_records();
+        assert_eq!(folds(), 2, "which are folded once more for it");
+        let gull = json!({"session": "s-gull", "addresses": ["GULL01"], "groups": [],
+               "busy": true, "state": "working",
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_here("s-gull", gull, true);
+        shared.read_sessions();
+        shared.hub_records();
+        shared.tie_records();
+        assert_eq!(
+            folds(),
+            3,
+            "and once more as a cell comes, which names them"
+        );
+        let later = jiff::Timestamp::now().as_millisecond() + 60_000;
+        shared.ties_named(&shared.who(), later);
+        assert_eq!(
+            folds(),
+            4,
+            "and once a minute has passed, in which a message may leave its hour"
         );
     }
 
