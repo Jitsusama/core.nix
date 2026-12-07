@@ -6764,8 +6764,6 @@ Scope {
             && Steady.making(placeOpened, source.settings.name, {
                 catches: source.catchesUp === true, now: KeyTimes.now(),
                 keys: prompt.keysTaken, within: makingSet() }));
-        if (open)
-            placeOpened = Steady.heardSince(placeOpened, due.map(source => source.settings.name));
         // When each began, by the shell's clock, which the pacing goes by:
         // a report said as one ends is moved by its own work.
         if (open)

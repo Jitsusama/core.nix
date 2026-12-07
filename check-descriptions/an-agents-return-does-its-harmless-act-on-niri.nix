@@ -28,7 +28,8 @@
   the step under him, d on Agents there takes the row out and what it holds off For You's
   count, u putting it back, each session still found asking in Agents and a session asking
   anew bringing the row back whole, Agents opened just after sessions ended and one began
-  lists the one begun among the sessions with none of the ended standing, one ending after
-  that dimming where it stood, the shell having gone by half a second for it until the
+  lists the one begun among the sessions with none of the ended standing, one more ending
+  inside the bound with no key pressed going too though it's a later change, one ending past
+  it dimming where it stood, the shell having gone by half a second for it until the
   harness asked otherwise, and d on Sessions to Reopen there puts the last boot's off
 ''

@@ -289,15 +289,15 @@ QtObject {
         // opening, three keys taken before it, its frame at 1,000.
         const whole = Steady.drawnAt(Steady.opened(3), 1000);
         const soon = { catches: true, now: 1200, keys: 3 };
-        const once = Steady.heardSince(whole, ["agents"]);
         const stepped = Steady.opened(4, "agents", 2000);
         // [what, the opening, the source, what was heard, whether it makes]
         const makings = [
-            ["its first change soon after the frame makes the place", whole, "agents", soon, true],
+            ["a change soon after the frame makes the place", whole, "agents", soon, true],
+            ["and so does each after it, while it's soon", whole, "agents",
+                { catches: true, now: 1400, keys: 3 }, true],
             ["a source that holds nothing back holds still", whole, "agents",
                 { catches: false, now: 1200, keys: 3 }, false],
-            ["its second change holds still", once, "agents", soon, false],
-            ["but another source's first makes its own", once, "people", soon, true],
+            ["another source's makes its own", whole, "people", soon, true],
             ["a key taken since holds still", whole, "agents",
                 { catches: true, now: 1200, keys: 4 }, false],
             ["a change late holds still", whole, "agents",
@@ -326,8 +326,6 @@ QtObject {
             failures.push("the bound isn't half a second where none is set, or isn't the one set");
         if (Steady.drawnAt(whole, 5000).drawn !== 1000 || Steady.drawnAt(null, 5000) !== null)
             failures.push("a frame drawn already, or no opening, takes no later frame");
-        if (Steady.heardSince(whole, []) !== whole || Steady.heardSince(null, ["agents"]) !== null)
-            failures.push("nothing heard, or no opening, changes no opening");
         // The place shown is a source's where the last step alone is its
         // own: [what, whose each step is, whether]
         const places = [
