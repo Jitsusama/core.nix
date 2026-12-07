@@ -554,6 +554,40 @@ expect merges "${stale_tip}" \
   "${came} ${alone:0:12}, ${kept_at} ${apart:0:12}, ${unleft} ${first:0:12}" \
   "a taking back to what a break's taking back left, its tests paid, owes none"
 git push -q -f origin "${alone}:main"
+# A taking back elsewhere, which leaves the folder as it was, is no
+# going back from it; nor is a commit a head takes back that main
+# never held, as where a writer undid a slip of the head's own.
+git push -q -f origin "${first}:main"
+hush=$(head_on "${first}" src/other.rs)
+hushed=$(lands "${first}" "${hush}")
+plinth=$(head_on "${hushed}" src/share/exchange.rs)
+tests_kept "${plinth}"
+plinthed=$(lands "${hushed}" "${plinth}")
+chip=$(head_on "${plinthed}" src/share/ledger.rs)
+chipped=$(lands "${plinthed}" "${chip}")
+unhush=$(taken_back "${chipped}" "${hushed}")
+unhushed=$(lands "${chipped}" "${unhush}")
+unchip=$(taken_back "${unhushed}" "${chipped}")
+unchip_tip=$(laid "${unhushed}" "${unchip}")
+pass "${unchip_tip}"
+expect merges "${unchip_tip}" \
+  "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
+  "a taking back elsewhere on main since is no going back from the folder"
+git checkout -q -B head "${plinthed}"
+echo "a slip" >> src/share/ledger.rs
+git add src/share/ledger.rs
+slip=$(commit "a slip")
+git revert --no-edit "${slip}" > /dev/null
+echo "and what was meant" >> src/share/exchange.rs
+git add src/share/exchange.rs
+wobble=$(commit "what was meant")
+wobbled=$(lands "${plinthed}" "${wobble}")
+steady=$(taken_back "${wobbled}" "${wobbled}")
+steady_tip=$(laid "${wobbled}" "${steady}")
+pass "${steady_tip}"
+expect merges "${steady_tip}" \
+  "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
+  "a head that took back a commit of its own went back from nothing of main's"
 # A merge that joined its head to a change there the head didn't hold
 # left a folder the tests ran on at neither: it doesn't count.
 git push -q -f origin "${first}:main"
