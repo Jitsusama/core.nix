@@ -524,7 +524,12 @@ pub fn net_holds(hold: &str) -> Option<Vec<NetHold>> {
 /// The net's holds as its `hold.json` was `read`: none held where no
 /// file is there, since the net writes it whole and removes it once no
 /// hold stops switches, and why they went unread where the read failed
-/// any other way or its text is no JSON object.
+/// any other way, its text is no JSON object, or it names no hold that
+/// stops switches. The net keeps the file only while its first hold
+/// stops them, so one there that names none wasn't read as the net
+/// wrote it: read as the net holding nothing, an object cadence
+/// couldn't make a hold of ended every standing hold's question as
+/// mended.
 ///
 /// # Errors
 ///
@@ -532,9 +537,68 @@ pub fn net_holds(hold: &str) -> Option<Vec<NetHold>> {
 /// the net's holds.
 pub fn net_holds_read(read: std::io::Result<String>) -> Result<Vec<NetHold>, String> {
     match read {
-        Ok(text) => net_holds(&text).ok_or_else(|| "it holds no JSON object".to_owned()),
+        Ok(text) => match net_holds(&text) {
+            None => Err("it holds no JSON object".to_owned()),
+            Some(holds) if holds.is_empty() => Err(NAMES_NO_HOLD.to_owned()),
+            Some(holds) => Ok(holds),
+        },
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(err) => Err(err.to_string()),
+    }
+}
+
+/// Why a `hold.json` that is there and names no hold cadence can read
+/// as stopping switches went unread.
+const NAMES_NO_HOLD: &str = "it names no hold that stops switches";
+
+/// What the net's `hold.json` said of main at one read. Unread is
+/// neither held nor not, so each reader says which it takes it as:
+/// handed on as no holds, an unread tick said a merge a hold kept off
+/// the machine as a switch stuck, and every reader had to remember a
+/// second field to know better.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NetHolds {
+    /// The holds that stop switches, the one a switch reads first: none
+    /// where the net holds nothing.
+    Read(Vec<NetHold>),
+    /// Why they couldn't be read, after the file they are kept in.
+    Unread(String),
+}
+
+impl Default for NetHolds {
+    fn default() -> Self {
+        Self::Read(Vec::new())
+    }
+}
+
+impl NetHolds {
+    /// The holds as the file at `path` was `read` (see
+    /// [`net_holds_read`]), its path before why where they went unread,
+    /// so whoever is told can look at the file.
+    #[must_use]
+    pub fn read_from(path: &std::path::Path, read: std::io::Result<String>) -> Self {
+        match net_holds_read(read) {
+            Ok(holds) => Self::Read(holds),
+            Err(why) => Self::Unread(format!("{}: {why}", path.display())),
+        }
+    }
+
+    /// The holds, where they were read.
+    #[must_use]
+    pub fn known(&self) -> Option<&[NetHold]> {
+        match self {
+            Self::Read(holds) => Some(holds),
+            Self::Unread(_) => None,
+        }
+    }
+
+    /// Why the holds went unread, where they did.
+    #[must_use]
+    pub fn unread(&self) -> Option<&str> {
+        match self {
+            Self::Read(_) => None,
+            Self::Unread(why) => Some(why),
+        }
     }
 }
 
@@ -687,10 +751,39 @@ mod tests {
         let gone = std::io::Error::from(std::io::ErrorKind::NotFound);
         let shut = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
         assert_eq!(net_holds_read(Err(gone)), Ok(Vec::new()));
-        assert_eq!(net_holds_read(Ok(lets.to_owned())), Ok(Vec::new()));
         assert_eq!(
             net_holds_read(Ok("[]".to_owned())),
             Err("it holds no JSON object".to_owned())
+        );
+        // The net keeps the file only while its first hold stops
+        // switches: one there that names none wasn't read as it wrote it.
+        for none in ["{}", "{\"at\":1.5,\"test\":\"vm-a\"}", lets] {
+            assert_eq!(
+                net_holds_read(Ok(none.to_owned())),
+                Err("it names no hold that stops switches".to_owned()),
+                "a hold.json there, {none:?}, naming no hold that stops switches, read as \
+                 the net holding nothing"
+            );
+        }
+        let path = std::path::Path::new("/state/net/hold.json");
+        let closed = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let unread = NetHolds::read_from(path, Err(closed));
+        assert!(
+            unread.known().is_none()
+                && unread
+                    .unread()
+                    .is_some_and(|why| why.starts_with("/state/net/hold.json: ") && why.len() > 22),
+            "holds that couldn't be read don't say their file and why: {unread:?}"
+        );
+        let held = NetHolds::read_from(path, Ok("{\"at\":1,\"test\":\"vm-a\"}".to_owned()));
+        assert!(
+            held.unread().is_none() && held.known().is_some_and(|holds| holds.len() == 1),
+            "a hold read wasn't handed on as read: {held:?}"
+        );
+        assert_eq!(
+            NetHolds::default().known(),
+            Some(&[][..]),
+            "with nothing said, the net was read as holding or unread"
         );
         assert!(
             net_holds_read(Err(shut)).is_err_and(|why| !why.is_empty()),
