@@ -6,6 +6,10 @@
 //! a machine busy with other tests ran two seconds past such a margin.
 //! Where the fault is waiting on a stand-in watch, the watch's own count
 //! of what it did tells it, and no clock is read at all ([`lingering`]).
+//! Where it is waiting on the history's holder, ten seconds as the
+//! database has it, the test's history is made to wait far longer
+//! ([`HELD_WAITS`]): a room at a load of fifty took 13.4 s over a report
+//! cut off at four on 7 December, past any bound near those ten.
 
 use super::*;
 use crate::cli::help;
@@ -15,13 +19,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use terminal_kit::Environment;
-
-// The report cut off at its deadline is told from one that waited on
-// the history's holder only while the deadline is the shorter.
-const _: () = assert!(
-    READ_WITHIN.as_secs() < crate::history::WAIT.as_secs(),
-    "the deadline is no shorter than the database's wait"
-);
 
 /// A watch on `dir`'s socket that answers its one connection's ask with
 /// `told`, and what it was asked.
@@ -55,6 +52,12 @@ fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
 /// other tests, and a tally refused for being late would pass a test of
 /// one refused for its age or its days.
 const ANSWERED: Duration = Duration::from_secs(10);
+
+/// How long a connection waits on the holder of a test's history where
+/// the test tells that wait from a busy machine's slowness: two minutes,
+/// thirty deadlines, so the bound is one no load has come near and the
+/// test still ends as soon as the report is cut off.
+const HELD_WAITS: Duration = Duration::from_secs(120);
 
 /// How many tenths of a second a stand-in watch that lingers keeps its
 /// connection, unless it's stopped first: ten seconds, so an ask that
@@ -383,7 +386,9 @@ fn a_wait_with_nothing_to_wait_for_is_refused() {
 #[test]
 fn a_cut_of_a_history_held_is_cut_off_in_time() {
     let dir = tempfile::tempdir().expect("a folder");
-    let holder = holding(&config_in(dir.path()).history());
+    let history = config_in(dir.path()).history();
+    let holder = holding(&history);
+    crate::history::waits_long(&history, HELD_WAITS);
     let began = std::time::Instant::now();
     let report = ran(dir.path(), &["report", "today", "by", "budget"]);
     let took = began.elapsed();
@@ -394,12 +399,12 @@ fn a_cut_of_a_history_held_is_cut_off_in_time() {
         report.stderr
     );
     // A deadline that left the wait on the holder uncounted would cut
-    // the report off only once the database gave that wait up, with the
-    // same words; a busy machine ran 6.1 s here on 7 December, past the
-    // two seconds over the deadline this once allowed.
+    // the report off only once that wait was given up, with the same
+    // words: two minutes here, where a busy machine's report took 6.1 s
+    // and then 13.4 s on 7 December.
     assert!(
-        took < crate::history::WAIT,
-        "a held history kept the report {took:?}"
+        took < HELD_WAITS,
+        "a held history kept the report {took:?}, as long as a wait on its holder"
     );
     drop(holder);
 }
