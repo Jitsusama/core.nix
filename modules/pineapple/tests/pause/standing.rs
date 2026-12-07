@@ -450,18 +450,24 @@ fn a_look_passed_over_while_the_pause_folder_is_held_says_so_and_asks_nothing() 
     );
     let mut tending = Tending::default();
     let mut told = |at: u64, here: &mut Machine| tending.tend(&plan(), &state, "here", at, here);
-    let (first, late) = (told(60_002, &mut here), told(360_002, &mut here));
+    let early: Vec<String> = (0..10)
+        .flat_map(|look| told(60_002 + look * 30_000, &mut here))
+        .collect();
+    let late = told(360_002, &mut here);
     assert!(
-        first.is_empty()
+        early.is_empty()
             && late.len() == 1
             && late[0].starts_with("<4>what a stop paused has gone unlooked at for five minutes"),
-        "looks passed over for five minutes on end are journalled: {first:?} {late:?}"
+        "looks passed over for five minutes on end are journalled: {early:?} {late:?}"
     );
     lock.unlock().expect("let go");
-    let looked = tended(&plan(), &state, 360_003, &mut here);
+    let over = told(360_003, &mut here);
+    let looked = tended(&plan(), &state, 360_004, &mut here);
     assert!(
-        !looked.skipped && looked.stood == ["stop-all-1"],
-        "and the next look names the stop: {looked:?}"
+        over.first().map(String::as_str) == Some("what a stop paused is no longer passed over")
+            && !looked.skipped
+            && looked.stood == ["stop-all-1"],
+        "and the next look says so and names the stop: {over:?} {looked:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

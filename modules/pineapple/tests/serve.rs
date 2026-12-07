@@ -4,7 +4,9 @@
 //! a press from anything but Joel's shell, as this test is, is refused
 //! and changes nothing; a live stop's row names a machine that couldn't
 //! take it as soon as that's known; and a live stop's notice is closed
-//! once it's resumed, and one that couldn't be sent is sent again.
+//! once it's resumed, and one that couldn't be sent is sent again; and
+//! what a stop paused is tended at each look, a tend that fails whole
+//! journalled as it is rationed.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -349,6 +351,50 @@ fn a_notice_numbered_by_a_server_since_started_again_is_left_alone() {
         !closed.exists(),
         "a number from the server before is never closed: {:?}",
         fs::read_to_string(&closed)
+    );
+    drop(daemon);
+}
+
+#[test]
+fn a_tend_that_fails_at_each_look_is_journalled_once() {
+    let dir = state("tend-fails");
+    fs::write(dir.join("pineapple/paused"), "").expect("a file in the pause folder's way");
+    let systemctl = dir.join("systemctl");
+    shell_written::program(&systemctl, "#!/bin/sh\nexit 0\n");
+    let plan = dir.join("pause.json");
+    fs::write(&plan, json!({"systemctl": systemctl}).to_string()).expect("a plan");
+    let journal = dir.join("journal");
+    let socket = dir.join("pineapple.sock");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
+    command
+        .args(["serve", "--socket"])
+        .arg(&socket)
+        .arg("--vocabulary")
+        .arg(dir.join("words.json"))
+        .args(["--every", "50"])
+        .env("XDG_STATE_HOME", &dir)
+        // A plan of its own, naming a stand-in: never the machine's.
+        .env("PINEAPPLE_PAUSE", &plan)
+        .stderr(fs::File::create(&journal).expect("a file for what it journals"));
+    let daemon = Daemon::start(&mut command, socket, dir.clone());
+    let told = || {
+        fs::read_to_string(&journal)
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.starts_with("<4>couldn't tend what a stop paused: "))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    until("a tend that failed whole was never journalled", || {
+        !told().is_empty()
+    });
+    // Long enough for a dozen looks, each of which fails the same way.
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    let told = told();
+    assert!(
+        told.len() == 1 && told[0].ends_with("line 1 of at most 4 in the last hour"),
+        "the daemon journals what its tending says, so a tend that fails at each look \
+         costs the journal one line: {told:?}"
     );
     drop(daemon);
 }

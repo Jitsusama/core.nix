@@ -13,7 +13,7 @@ use std::io;
 use std::path::Path;
 
 use super::standing::{each_look, starts_of};
-use super::{Plan, Runs, Tended, refused_again, said, tend};
+use super::{Plan, Runs, Tended, one_line, refused_again, said, tend};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
 /// an hour, so a machine gone that still lacks a standing stop, tried
@@ -43,20 +43,41 @@ pub struct Tending {
     refused: BTreeMap<String, u64>,
     undone: BTreeMap<String, Hourly>,
     failing: Lasting,
-    passed: Option<u64>,
+    passed: Option<Passed>,
     unlooked: Lasting,
+}
+
+/// Looks passed over on end: when the first was, and the last.
+#[derive(Clone, Copy)]
+struct Passed {
+    since: u64,
+    last: u64,
 }
 
 /// How long looks may be passed over, the pause folder held by a stop
 /// or a resume under way, before Joel is told, in milliseconds: some
-/// minutes, which is longer than either holds it for all its asks, so
-/// only one that hangs or was itself paused is told.
+/// minutes. A stop or a resume holds it through its asks, some seconds
+/// for each machine that doesn't answer, so beside one that hangs or
+/// was itself paused, one that waits out dozens of machines is told.
 const PASSED_OVER_MS: u64 = 5 * 60_000;
 
-/// What Joel is told of looks passed over that long.
-const UNLOOKED: &str = "<4>what a stop paused has gone unlooked at for five minutes: something \
-                        else holds the pause folder, so while a stop stands nothing agents \
-                        start is paused, and no resume is finished";
+/// The longest two looks passed over on end are apart, in milliseconds:
+/// looks come seconds apart, so a minute between two is the clock
+/// stepped forward or the machine asleep, and the count starts over.
+const PASSED_GAP_MS: u64 = 60_000;
+
+/// What Joel is told of looks passed over that long, in words that hold
+/// at each telling.
+const UNLOOKED: &str = "<4>what a stop paused has gone unlooked at for five minutes or more: \
+                        something else holds its lock, paused/.lock in pineapple's state \
+                        folder, so while a stop stands nothing agents start is paused, no \
+                        resume is finished, and a new stop or resume waits on the same lock";
+
+/// What is said once looks are no longer passed over.
+const LOOKED: &str = "what a stop paused is no longer passed over";
+
+/// What is said once a tend that failed whole looks again.
+const TENDED: &str = "what a stop paused is tended again";
 
 /// How long after a realm's starts were refused again another refusal of
 /// them reads as something that keeps letting them go, in milliseconds:
@@ -80,16 +101,28 @@ impl Tending {
 
     /// The journal lines for how a tend at `at`, in milliseconds, went:
     /// what [`Tending::lines`] says of one that looked, and of one that
-    /// failed whole, why, told as [`Hourly`] rations it, since a pause
-    /// folder that can't be opened fails every look the same way.
+    /// failed whole, why, on one line and told as [`Hourly`] rations it,
+    /// since a pause folder that can't be opened fails every look the
+    /// same way. One that failed wasn't passed over, whoever holds the
+    /// folder, so it ends the looks passed over as one that looked does.
     fn told(&mut self, tended: &io::Result<Tended>, at: u64) -> Vec<String> {
         match tended {
             Ok(tended) => self.lines(tended, at),
             Err(why) => {
+                let why = one_line(&why.to_string(), "; ");
                 let line = format!("<4>couldn't tend what a stop paused: {why}");
-                self.failing.tells(line, at).into_iter().collect()
+                let mut lines: Vec<String> = self.looked(at).into_iter().collect();
+                lines.extend(self.failing.tells(line, at));
+                lines
             }
         }
+    }
+
+    /// Ends the looks passed over at `at`, and answers what is said of
+    /// that where Joel was told of them.
+    fn looked(&mut self, at: u64) -> Option<String> {
+        self.passed = None;
+        self.unlooked.ends(LOOKED, at)
     }
 
     /// The journal lines for what a tend at `at`, in milliseconds, did:
@@ -113,26 +146,28 @@ impl Tending {
     /// they are refused. A look passed over says nothing of what stands,
     /// so it changes nothing of those; looks passed over for
     /// [`PASSED_OVER_MS`] on end are told, hourly while they are, counted
-    /// from the step where the clock steps back. A tend that failed
-    /// whole and was told, and looks passed over that were, are each
-    /// said over at the first look after that looked.
+    /// from the step where the clock steps back, and afresh where two
+    /// are more than [`PASSED_GAP_MS`] apart. A tend that failed whole
+    /// and was told, and looks passed over that were, are each said
+    /// over at the first look after that looked, as [`Lasting::ends`]
+    /// words it.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         let mut lines = Vec::new();
         if tended.skipped {
-            let since = self.passed.map_or(at, |since| since.min(at));
-            self.passed = Some(since);
+            let since = match self.passed {
+                Some(Passed { since, last }) if at.saturating_sub(last) <= PASSED_GAP_MS => {
+                    since.min(at)
+                }
+                _ => at,
+            };
+            self.passed = Some(Passed { since, last: at });
             if at - since >= PASSED_OVER_MS {
                 lines.extend(self.unlooked.tells(UNLOOKED.to_owned(), at));
             }
             return lines;
         }
-        self.passed = None;
-        if self.unlooked.ends(at) {
-            lines.push("what a stop paused is looked at again".to_owned());
-        }
-        if self.failing.ends(at) {
-            lines.push("what a stop paused is tended again".to_owned());
-        }
+        lines.extend(self.looked(at));
+        lines.extend(self.failing.ends(TENDED, at));
         if !tended.froze.is_empty() {
             lines.push(format!(
                 "paused agents' work started since: {}",
@@ -220,12 +255,24 @@ impl Lasting {
         told
     }
 
-    /// Whether any of it was told since it last ended, as it ends at
-    /// `at`: the same words are told if it comes back, though its lines
-    /// of the last hour still count.
-    fn ends(&mut self, at: u64) -> bool {
+    /// `over`, where any of it was told since it last ended, as it ends
+    /// at `at`: the same words are told if it comes back, though its
+    /// lines of the last hour still count. Where those are spent, `over`
+    /// says so, since the journal's last word would otherwise be that it
+    /// ended while it came back untold.
+    fn ends(&mut self, over: &str, at: u64) -> Option<String> {
         self.said.ended(at);
-        std::mem::take(&mut self.told)
+        if !std::mem::take(&mut self.told) {
+            return None;
+        }
+        Some(if self.said.spent() {
+            format!(
+                "{over}, though the hour's {TELLS_AN_HOUR} lines of it are spent, so if it \
+                 comes back within the hour it goes untold"
+            )
+        } else {
+            over.to_owned()
+        })
     }
 }
 
@@ -272,6 +319,12 @@ impl Hourly {
             holds: true,
         });
         Some(told)
+    }
+
+    /// Whether the hour's lines are all told, as of the last look, so
+    /// the next goes untold whatever its words.
+    fn spent(&self) -> bool {
+        self.said.len() >= TELLS_AN_HOUR
     }
 
     /// Forgets each line told an hour or more before `at`.
