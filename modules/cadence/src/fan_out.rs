@@ -27,12 +27,21 @@
 //! `fan-out-signal.json` in cadence's folder. Nothing is said while
 //! nothing slows them. A read of the node failing three runs running is
 //! said to cadence's keeper, once, so its silence isn't read as all
-//! being well.
+//! being well. A read that names no session at all is such a failure:
+//! taken as good, it would let go of every spell said.
+//!
+//! A line is told only to the lead or a session under it, to the
+//! rooms' owner, or to a record's keeper as the settings name one: the
+//! copied records are written on rooms by whoever keeps them, and a
+//! name in one is no reason to tell it. Where every line of a read
+//! goes unsent, what was said stays as it was before that read, so
+//! each is due again at the next: the mesh's folder takes all or none.
 //!
 //! `cadence fan-out --show` says what it would send now, sends nothing
 //! and keeps nothing.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -117,16 +126,17 @@ pub struct Look<'a> {
 }
 
 impl Look<'_> {
-    /// Whether `address` runs a session now, so a line to it is read.
-    fn runs(&self, address: &str) -> bool {
-        self.cells.iter().any(|cell| cell.name == address)
+    /// Whether `address` is the lead or a session under it: the only
+    /// sessions a name in a record has told.
+    fn under(&self, address: &str) -> bool {
+        address == self.who.lead || self.leads.contains_key(address)
     }
 }
 
 /// What was said and not yet let go, so each spell is said once. Its
 /// stamps are kept as they were written, the first cut's being
 /// fractions of a second.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct State {
     #[serde(default)]
     failed: u32,
@@ -237,7 +247,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let asked = asking(args).map_err(|why| wrongly("fan-out", why))?;
     let (_, state_home, folder) = folders().map_err(failed)?;
     let kept_at = folder.join(KEPT);
-    let mut state: State = read_kept(&kept_at).map_err(failed)?;
+    let mut state = kept(&kept_at);
     let now = now_ms() / 1000;
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
@@ -259,7 +269,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         Ok((machines, cells)) => (machines, led::sessions(&cells)),
         Err(why) => return unread(&asked, &mut state, &kept_at, &mesh, &why),
     };
+    if cells.is_empty() {
+        let why = "the node named no session";
+        return unread(&asked, &mut state, &kept_at, &mesh, why);
+    }
     state.failed = 0;
+    let before = state.clone();
     let leads = led::led(&cells, &asked.who.lead);
     let look = Look {
         who: &asked.who,
@@ -291,13 +306,43 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         }
         return Ok(());
     }
+    let mut unsent = 0_usize;
     for line in &due {
         // One line unsent stops no other.
         if let Err(why) = mesh.send(&message(&line.to, "fyi", line.text.clone())) {
             eprintln!("cadence fan-out: a line to {} went unsent: {why}", line.to);
+            unsent += 1;
         }
     }
-    keep(&kept_at, &state)
+    keep(&kept_at, to_keep(&before, &state, due.len(), unsent))
+}
+
+/// What is kept once a read's lines have gone out: the state as the
+/// read moved it, or as it stood before the read where lines were due
+/// and not one went, since nothing was said then.
+fn to_keep<'a>(before: &'a State, moved: &'a State, due: usize, unsent: usize) -> &'a State {
+    if due > 0 && unsent == due {
+        before
+    } else {
+        moved
+    }
+}
+
+/// What was said and not yet let go, as last kept. A file that can't
+/// be read as that is set aside beside itself, said on stderr, and the
+/// signal starts anew: each standing spell is then said once more,
+/// which costs less than a signal that fails at every run and tells no
+/// one.
+fn kept(kept_at: &Path) -> State {
+    read_kept(kept_at).unwrap_or_else(|why| {
+        let aside = kept_at.with_extension("json.unread");
+        let moved = match fs::rename(kept_at, &aside) {
+            Ok(()) => format!("set aside as {}", aside.display()),
+            Err(err) => format!("and it couldn't be set aside: {err}"),
+        };
+        eprintln!("cadence fan-out: what it had said went unread, {moved}; it starts anew: {why}");
+        State::default()
+    })
 }
 
 /// What the records beyond the rooms give: the lines due, and how each
