@@ -2,6 +2,10 @@
 //! quest's record, and one document of it, each asked of a node and
 //! given as the node answered.
 //!
+//! Long because each way the command reads a quest is drawn here: the
+//! index a page at a time, one quest, one document of it, and what a
+//! quest leaves open.
+//!
 //! Nothing here reads a quest store. On a machine the quests listed are
 //! the node's records of the kind [`KIND`], as the daemon interface
 //! lists them, and a quest or a document of it is the node's answer to
@@ -403,7 +407,9 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
 /// it: with no `document` named, its id and title, its status,
 /// priority and parent where it says them, and each document its
 /// record names with its size; with one named, that document as it
-/// was said, whole and nothing else. Where a room's node had it of
+/// was said, whole and nothing else; and with a view's word where a
+/// document's name would stand ([`crate::wire::OPEN`]), what the
+/// quest leaves open ([`opened`]). Where a room's node had it of
 /// another machine ([`read_from`]), the first line says so, before
 /// any word of the record, which is that machine's and could say the
 /// same of another.
@@ -413,6 +419,9 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
 /// When the document named stays on the machine that holds it, saying
 /// which and why, and which machine where it was read from another.
 pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
+    if document == Some(crate::wire::OPEN) {
+        return opened(answer);
+    }
     let record = &answer["record"];
     let quest = word(&record["id"]);
     let from = read_from(answer).map(controls_escaped);
@@ -471,6 +480,122 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
         let _ = writeln!(drawn, "and {more} more documents");
     }
     Ok(drawn)
+}
+
+/// A quest's open view as its node answered it ([`show`], asked with
+/// [`crate::wire::OPEN`]), as a person reads it: the quest, its
+/// Summary, each document with its stage and each item it leaves
+/// unticked by its line and heading, and who works on it. Every word
+/// is another machine's or a document's, so each is escaped; where a
+/// room's node had it of another machine ([`read_from`]) the first
+/// line says so, since what follows is that machine's word and none
+/// of this quest's own.
+///
+/// # Errors
+///
+/// When the answer holds no open view, saying why where the node did.
+fn opened(answer: &Value) -> Result<String, String> {
+    let record = &answer["record"];
+    let quest = word(&record["id"]);
+    let from = read_from(answer).map(controls_escaped);
+    let view = &answer["document"]["Open"];
+    if !view.is_object() {
+        let read = (from.as_ref()).map_or_else(String::new, |from| format!(" as read from {from}"));
+        return Err(match answer["document"]["Kept"].as_str() {
+            Some("Long") => {
+                format!("{quest}'s open view{read} is longer than an answer may be")
+            }
+            _ => format!("the node answered {quest}{read} and nothing of its open view"),
+        });
+    }
+    let mut drawn = from.map_or_else(String::new, |from| format!("read from {from}\n"));
+    let _ = writeln!(drawn, "{quest}  {}", word(&record["title"]));
+    let said = |field: &&str| {
+        Some(format!(
+            "{field} {}",
+            controls_escaped(record[*field].as_str()?)
+        ))
+    };
+    let said: Vec<String> = ["status", "priority", "parent"]
+        .iter()
+        .filter_map(said)
+        .collect();
+    if !said.is_empty() {
+        let _ = writeln!(drawn, "{}", said.join("  "));
+    }
+    if let Some(summary) = view["summary"].as_str() {
+        let _ = writeln!(drawn, "summary: {}", controls_escaped(summary));
+    }
+    if view["home"].as_bool() == Some(true) {
+        let _ = writeln!(
+            drawn,
+            "it keeps its documents home, so none of them is said"
+        );
+    }
+    let each = |field: &str| view[field].as_array().map_or(&[][..], Vec::as_slice);
+    for document in each("documents") {
+        open_document(&mut drawn, document);
+    }
+    let holders = each("holders");
+    if !holders.is_empty() {
+        let _ = writeln!(drawn, "worked on by");
+    }
+    for holder in holders {
+        let timed = |field: &str, said: &str| {
+            let at = holder[field].as_str().map(controls_escaped);
+            at.map_or_else(String::new, |at| format!("  {said} {at}"))
+        };
+        let _ = writeln!(
+            drawn,
+            "  {} on {}, {}{}{}",
+            word(&holder["address"]),
+            word(&holder["machine"]),
+            word(&holder["state"]),
+            timed("since", "since"),
+            timed("last_turn", "last turn"),
+        );
+    }
+    if view["more"].as_bool() == Some(true) {
+        let _ = writeln!(drawn, "more stands open than one answer says");
+    }
+    Ok(drawn)
+}
+
+/// Writes to `drawn` what one `document` of an open view leaves open
+/// ([`opened`]): its name and stage, why nothing of it is said where
+/// nothing is, each item by its line and heading, and how many more
+/// aren't said.
+fn open_document(drawn: &mut String, document: &Value) {
+    let stage = document["stage"].as_str().map(controls_escaped);
+    let stage = stage.map_or_else(String::new, |stage| format!("  ({stage})"));
+    let _ = writeln!(drawn, "{}{stage}", word(&document["name"]));
+    match document["kept"].as_str() {
+        Some("Token") => {
+            let _ = writeln!(drawn, "  kept: it holds something shaped like a token");
+        }
+        Some("Long") => {
+            let _ = writeln!(drawn, "  kept: it is longer than an answer may be");
+        }
+        Some(other) => {
+            let other = controls_escaped(other);
+            let _ = writeln!(drawn, "  kept: its node says {other}");
+        }
+        None => {}
+    }
+    for item in document["items"].as_array().into_iter().flatten() {
+        let line = item["line"].as_u64().unwrap_or_default();
+        let under = item["heading"].as_str().map(controls_escaped);
+        let under = under.map_or_else(String::new, |under| format!("{under}: "));
+        let cut = if item["cut"].as_bool() == Some(true) {
+            " (cut)"
+        } else {
+            ""
+        };
+        let _ = writeln!(drawn, "  {line:>5}  {under}{}{cut}", word(&item["text"]));
+    }
+    if let Some(dropped) = document["dropped"].as_u64().filter(|dropped| *dropped > 0) {
+        let _ = writeln!(drawn, "  and {dropped} more unticked that aren't said");
+    }
 }
 
 /// `text`, a document, as a terminal is shown it: each line and tab as
@@ -632,6 +757,51 @@ mod tests {
         assert_eq!(
             shown(&json!({"record": record}), Some("plans/a.md")).expect_err("a document unsaid"),
             "the node answered QEST-A and nothing of plans/a.md"
+        );
+    }
+
+    // A view is another machine's words and a document's, so none of
+    // it steers a terminal, and whose copy it is comes first.
+    #[test]
+    fn an_open_view_is_drawn_by_document_with_each_item_and_who_works_on_it() {
+        let record = json!({"id": "QEST-A", "title": "Dives", "status": "active"});
+        let view = json!({
+            "summary": "Dive\u{1b} deep.",
+            "documents": [
+                {"name": "README.md", "stage": null, "kept": null, "dropped": 2, "items": [
+                    {"line": 12, "heading": "Steps", "text": "- [ ] dive", "cut": true},
+                    {"line": 14, "heading": null, "text": "- [ ] rise", "cut": false},
+                ]},
+                {"name": "plans/a.md", "stage": "build", "kept": "Token", "dropped": 0,
+                 "items": []},
+            ],
+            "holders": [{"address": "7WRKR1", "machine": "tern", "state": "busy",
+                         "since": "2026-12-07T00:59:00Z", "last_turn": null}],
+            "home": false, "more": true,
+        });
+        let answer = json!({"record": record, "document": {"Open": view}, "from": "kestrel"});
+        assert_eq!(
+            shown(&answer, Some("open")).expect("a view drawn"),
+            "read from kestrel\nQEST-A  Dives\nstatus active\nsummary: Dive\\u{1b} deep.\n\
+             README.md\n     12  Steps: - [ ] dive (cut)\n     14  - [ ] rise\n  and 2 more \
+             unticked that aren't said\nplans/a.md  (build)\n  kept: it holds something shaped \
+             like a token\nworked on by\n  7WRKR1 on tern, busy  since 2026-12-07T00:59:00Z\n\
+             more stands open than one answer says\n"
+        );
+        let home = json!({"record": record, "document": {"Open": {"home": true}}});
+        assert_eq!(
+            shown(&home, Some("open")).expect("a view drawn"),
+            "QEST-A  Dives\nstatus active\nit keeps its documents home, so none of them is \
+             said\n"
+        );
+        let long = json!({"record": record, "document": {"Kept": "Long"}, "from": "tern"});
+        assert_eq!(
+            shown(&long, Some("open")).expect_err("no view"),
+            "QEST-A's open view as read from tern is longer than an answer may be"
+        );
+        assert_eq!(
+            shown(&json!({"record": record}), Some("open")).expect_err("no view"),
+            "the node answered QEST-A and nothing of its open view"
         );
     }
 

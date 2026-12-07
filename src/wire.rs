@@ -1019,13 +1019,161 @@ fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>
     Ok(serde_json::from_value(said).ok())
 }
 
-/// A document asked of the node that holds it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A document asked of the node that holds it, or a view asked for by
+/// its word where a document's name would stand ([`View`]). A later
+/// build may answer a kind this one doesn't know, a view of its own
+/// say, which this one reads as [`Document::Otherwise`] rather than
+/// failing to read the answer: a link's end that can't read a frame
+/// ends its link there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum Document {
     /// What it says, whole and never cut.
     Said(String),
     /// It isn't sent, and why.
     Kept(Kept),
+    /// The quest's open view ([`OPEN`]).
+    Open(Box<Open>),
+    /// Of a kind this reader doesn't know, and nothing of what it said.
+    Otherwise,
+}
+
+impl<'de> Deserialize<'de> for Document {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        /// The kinds this build reads, as they are written.
+        #[derive(Deserialize)]
+        enum Known {
+            Said(String),
+            Kept(Kept),
+            Open(Box<Open>),
+        }
+        let said = serde_json::Value::deserialize(said)?;
+        // A kind is written as its name alone, or as its name over
+        // what it holds.
+        let kind = match &said {
+            serde_json::Value::String(kind) => Some(kind.as_str()),
+            serde_json::Value::Object(held) if held.len() == 1 => {
+                held.keys().next().map(String::as_str)
+            }
+            _ => None,
+        };
+        if kind.is_some_and(|kind| !matches!(kind, "Said" | "Kept" | "Open")) {
+            return Ok(Self::Otherwise);
+        }
+        // One it knows whose body it can't read fails, as it did.
+        Ok(
+            match serde_json::from_value(said).map_err(serde::de::Error::custom)? {
+                Known::Said(text) => Self::Said(text),
+                Known::Kept(why) => Self::Kept(why),
+                Known::Open(view) => Self::Open(view),
+            },
+        )
+    }
+}
+
+/// The word that asks for a quest's open view ([`Open`]), standing
+/// where a document's name would.
+pub const OPEN: &str = "open";
+
+/// What an ask names with a word of the wire's own where a document's
+/// name would stand: something the answering node says of the subject
+/// in its own bounded words, which is no document of it. Each word is
+/// one no document is ever named, having no `.md` and no folder, and
+/// every view's word stands here, so none is taken twice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    /// What a quest leaves open ([`Open`]), asked by [`OPEN`].
+    Open,
+}
+
+impl View {
+    /// The view `name` asks for, where it is a view's word whole and
+    /// as written: any other name, one that differs by a letter's case
+    /// or holds the word in a path among them, names a document and is
+    /// held to every rule a document is.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        (name == OPEN).then_some(Self::Open)
+    }
+}
+
+/// What a quest leaves open, as the node whose store holds it says to
+/// a cell that has none of its files: of each document its record
+/// names but its journey, the stage and the first line of each item
+/// left unticked; its README's Summary; and the sessions working on
+/// it. Each is cut short and none shaped like a token is said, and a
+/// quest that keeps its documents home says only who holds it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Open {
+    /// The first paragraph of its README's Summary, cut; none where it
+    /// has none, or it holds something shaped like a token.
+    #[serde(default)]
+    pub summary: Option<String>,
+    /// Each document its record names, but its journey.
+    #[serde(default)]
+    pub documents: Vec<Opened>,
+    /// The sessions the answering node knows work on it.
+    #[serde(default)]
+    pub holders: Vec<Holder>,
+    /// Whether it keeps its documents home, so that none is said.
+    #[serde(default)]
+    pub home: bool,
+    /// Whether more stood open than one answer says.
+    #[serde(default)]
+    pub more: bool,
+}
+
+/// What one document of a quest leaves open.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Opened {
+    /// The name its quest's record lists it under.
+    pub name: String,
+    /// The stage its front matter says, where that is one plain word.
+    #[serde(default)]
+    pub stage: Option<String>,
+    /// Each item it leaves unticked, in the order it holds them.
+    #[serde(default)]
+    pub items: Vec<OpenItem>,
+    /// Why nothing of it is said, where nothing is.
+    #[serde(default)]
+    pub kept: Option<Kept>,
+    /// How many unticked items it holds that aren't said: each shaped
+    /// like a token, and each past what one answer says.
+    #[serde(default)]
+    pub dropped: u64,
+}
+
+/// One item a document leaves unticked.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenItem {
+    /// The line of the document it stands on, counted from one.
+    pub line: u64,
+    /// The heading it stands under, cut; none where it stands under
+    /// none that is said.
+    #[serde(default)]
+    pub heading: Option<String>,
+    /// Its first line, cut.
+    pub text: String,
+    /// Whether its first line was longer than is said.
+    #[serde(default)]
+    pub cut: bool,
+}
+
+/// A session that works on a quest, as the answering node knows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Holder {
+    /// Its address.
+    pub address: String,
+    /// The machine it runs on.
+    pub machine: String,
+    /// How it stands: busy, idle, ended or unreachable.
+    pub state: String,
+    /// Since when it has stood so, where it says a time.
+    #[serde(default)]
+    pub since: Option<String>,
+    /// When its last turn ended, where the answering node holds that;
+    /// never when it was last heard.
+    #[serde(default)]
+    pub last_turn: Option<String>,
 }
 
 /// Why a document stays on the node that holds it. A later node may
@@ -1426,6 +1574,61 @@ pub enum Event {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Our council 000102: a document's kinds had no catch-all, so an
+    // end that met one from a later build couldn't read the frame it
+    // rode in and ended its link there. One it doesn't know is read
+    // as a kind of its own, and is written on as that.
+    #[test]
+    fn a_document_of_a_kind_this_build_doesnt_know_is_read_and_said_as_otherwise() {
+        let answered = |document: serde_json::Value| {
+            let said = serde_json::json!({"Hypha": {"record": {"id": "QEST-20261116-KESTRL"}, "document": document}});
+            serde_json::from_value::<Response>(said).map(|read| {
+                serde_json::to_value(read).expect("an answer is written")["Hypha"]["document"]
+                    .clone()
+            })
+        };
+        for later in [
+            serde_json::json!({"Cells": {"cells": [], "more": false}}),
+            serde_json::json!({"Cells": null}),
+            serde_json::json!("Later"),
+            serde_json::json!("Otherwise"),
+        ] {
+            let read = answered(later.clone()).map_err(|error| error.to_string());
+            assert_eq!(
+                read,
+                Ok(serde_json::json!("Otherwise")),
+                "a kind from a later build is read, as none it knows: {later}"
+            );
+        }
+        // The kinds it knows are read as they were.
+        for known in [
+            serde_json::json!({"Said": "what it says"}),
+            serde_json::json!({"Kept": "Home"}),
+            serde_json::json!({"Kept": "a later reason"}),
+            serde_json::json!({"Open": {
+                "summary": null, "documents": [], "holders": [], "home": false, "more": false,
+            }}),
+        ] {
+            let read = answered(known.clone()).map_err(|error| error.to_string());
+            let kind = known.as_object().and_then(|kind| kind.keys().next());
+            assert!(
+                read.as_ref()
+                    .is_ok_and(|read| read.get(kind.expect("a kind")).is_some()),
+                "a kind it knows is read as that kind: {known} read as {read:?}"
+            );
+        }
+        // And one it knows whose body it can't read still fails, as
+        // does what is no kind at all.
+        for unread in [
+            serde_json::json!({"Said": 7}),
+            serde_json::json!({"Open": "no view"}),
+            serde_json::json!({"Said": "one", "Kept": "Home"}),
+            serde_json::json!(7),
+        ] {
+            assert!(answered(unread.clone()).is_err(), "unread: {unread}");
+        }
+    }
 
     #[test]
     fn a_watch_naming_no_groups_hears_only_sessions() {

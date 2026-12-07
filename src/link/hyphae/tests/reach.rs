@@ -1,7 +1,10 @@
 //! Proves which quests an end reaches by this machine's own marks: one
 //! it was given that is shared still in its own right, and one under
 //! such a quest, the walk up reading no README this machine knows may
-//! be a worker's word; nothing above a quest.
+//! be a worker's word; nothing above a quest. A view is asked of none
+//! of them: it is answered of any quest, for a view's word whole.
+
+use serde_json::Value;
 
 use super::*;
 use crate::share::exchange::Begun;
@@ -304,4 +307,248 @@ fn a_quest_that_keeps_its_documents_home_is_reached_only_as_given() {
         reached(MIDWAY) && !reached(MARKED) && !reached(LOWER) && !reached(LOWEST),
         "nothing is reached through a marked quest, however far under it or the quest given"
     );
+}
+
+/// Asks `answering` for `quest`'s `document` as dove does, a machine
+/// beside skiff, of skiff's node at `socket`.
+fn ask_beside(
+    answering: &Answering,
+    (socket, places): (&Path, &Places),
+    (quest, document): (&str, &str),
+    replies: &mpsc::UnboundedSender<Reply>,
+) {
+    let replies = replies.clone();
+    answering.answer_beside(
+        Ok((socket.to_owned(), places.clone())),
+        Between {
+            here: "skiff".to_owned(),
+            other: "dove".to_owned(),
+        },
+        Asked {
+            quest: quest.to_owned(),
+            document: Some(document.to_owned()),
+            by: "5e551011".to_owned(),
+        },
+        move |reply| {
+            let _ = replies.send(reply);
+        },
+    );
+}
+
+/// A node serving `socket` that answers a view's word with a view,
+/// and any other name with a document's words.
+fn viewing_node(socket: &Path) -> mpsc::UnboundedReceiver<Request> {
+    let (_opened, open) = watch::channel(true);
+    node(socket, open, move |asked| {
+        let Request::Hypha {
+            quest, document, ..
+        } = asked
+        else {
+            panic!("a link asks its node for a quest alone: {asked:?}");
+        };
+        let document = match document.as_deref() {
+            Some("open") => json!({"Open": {"home": true}}),
+            Some(_) => json!({"Said": "a document's own words"}),
+            None => json!(null),
+        };
+        let answer = json!({"Hypha": {"record": {"id": quest}, "document": document}});
+        Ok(serde_json::from_value(answer).expect("an answer the wire says"))
+    })
+}
+
+/// A node serving `socket` that answers every ask with a record
+/// naming a document, and `document` beside it.
+fn saying_node(socket: &Path, document: Value) -> mpsc::UnboundedReceiver<Request> {
+    let (_opened, open) = watch::channel(true);
+    node(socket, open, move |asked| {
+        let Request::Hypha { quest, .. } = asked else {
+            panic!("a link asks its node for a quest alone: {asked:?}");
+        };
+        let record = json!({"id": quest, "documents": [{"name": "README.md", "size": 40}]});
+        let answer = json!({"Hypha": {"record": record, "document": document}});
+        Ok(serde_json::from_value(answer).expect("an answer the wire says"))
+    })
+}
+
+// Our council 000103: an answer of a kind from a later build is read
+// as one this build doesn't know. Written on as that, it would end the
+// link of an end from before that reading, where the same answer was
+// refused in words before. It crosses to no end, under any name.
+#[tokio::test]
+async fn an_answer_of_a_kind_this_build_doesnt_know_crosses_to_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let later = dir.path().join("later.sock");
+    let _asks = saying_node(&later, json!({"Cells": {"cells": []}}));
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    for document in [PLAN, "open"] {
+        ask(
+            &answering,
+            Ok((later.as_path(), &places)),
+            (GIVEN, Some(document), "5e551011"),
+            &replies,
+        );
+        assert_eq!(
+            next(&mut answers).await,
+            Err("skiff's node answered what skiff's link is too old to read".to_owned()),
+            "a later kind crosses for no name: {document}"
+        );
+    }
+    // Our council 000105: nothing asked what the log says of it.
+    let said = told();
+    for which in [
+        format!("a document of {GIVEN}"),
+        format!("{GIVEN}'s open view"),
+    ] {
+        let line = format!(
+            "mycelium: tern asked skiff for {which}, for \"5e551011\", which its node \
+             didn't answer: what it said is of a kind this link doesn't read"
+        );
+        assert!(said.contains(&line), "the log says why: {said:?}");
+    }
+}
+
+// Our council 000105: a view too long for a link's line was kept as
+// a document too long is, and crossed as a record beside that, where
+// only a view crosses for a view's word.
+#[tokio::test]
+async fn a_view_too_long_to_write_crosses_as_no_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let long = dir.path().join("long.sock");
+    let _asks = saying_node(&long, json!({"Open": {"summary": "a".repeat(400 * 1024)}}));
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    ask(
+        &answering,
+        Ok((long.as_path(), &places)),
+        (ABOVE, Some("open"), "5e551011"),
+        &replies,
+    );
+    assert_eq!(
+        next(&mut answers).await,
+        Err("the quest's view is past what a link answers in one line".to_owned()),
+        "a view past the most is refused whole"
+    );
+    let line = format!(
+        "mycelium: tern asked skiff for {ABOVE}'s open view, for \"5e551011\", which its \
+         node answered past what a link writes"
+    );
+    let said = told();
+    assert!(said.contains(&line), "and the log says so: {said:?}");
+}
+
+/// What skiff's link refuses its node's answer to a view's word with
+/// where that is no view: in words that send nobody to ask again, since
+/// no second ask mends a node's build (our council 000102).
+const NO_VIEW: &str = "skiff's node gave no view of the quest, as one of a build from before \
+                       the view gives none";
+
+// Joel, 6 December: "we ultimately need to have a way for any cell to
+// be able to get information it needs". An end was answered only for
+// a quest it was given, or one under it, so a cell on a room read
+// nothing of most of the realm's quests.
+#[tokio::test]
+async fn a_view_is_answered_of_a_quest_the_end_doesnt_reach_and_no_other_name_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    let mut asks = viewing_node(&socket);
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    let hands = Ok((socket.as_path(), &places));
+
+    for quest in [STRANGER, ABOVE, ABSENT] {
+        ask(
+            &answering,
+            hands,
+            (quest, Some("open"), "5e551011"),
+            &replies,
+        );
+        assert!(
+            written(&answering, &mut answers).await.is_ok(),
+            "a view of {quest} is the node's to answer"
+        );
+        assert_eq!(
+            json!(asks.recv().await),
+            handed(quest, Some("open")),
+            "the node hears the view's word, and who asked"
+        );
+    }
+    // Any other name is a document's, and keeps a document's reach.
+    for name in ["Open", "open/", "open.md", "plans/open", " open", "opens"] {
+        ask(
+            &answering,
+            hands,
+            (STRANGER, Some(name), "5e551011"),
+            &replies,
+        );
+        assert_eq!(
+            next(&mut answers).await,
+            Err(UNREACHED.to_owned()),
+            "{name:?} is no view's word, so it is refused as a document is"
+        );
+    }
+    ask(&answering, hands, (STRANGER, None, "5e551011"), &replies);
+    assert_eq!(next(&mut answers).await, Err(UNREACHED.to_owned()));
+
+    // A machine beside this one is answered a view as one it made is.
+    ask_beside(&answering, (&socket, &places), (STRANGER, "open"), &replies);
+    assert!(
+        written(&answering, &mut answers).await.is_ok(),
+        "a machine beside is answered a view too"
+    );
+    ask_beside(&answering, (&socket, &places), (STRANGER, PLAN), &replies);
+    assert!(
+        next(&mut answers).await.is_err(),
+        "and no document of a quest it doesn't reach"
+    );
+    let said = told();
+    assert_eq!(
+        said[0],
+        format!(
+            "mycelium: tern asked skiff for {STRANGER}'s open view, for \"5e551011\", which \
+             its node answered"
+        ),
+        "the log says a view was asked for, of which quest and by whom: {said:?}"
+    );
+
+    // No mark is asked of a view, so nothing but a view crosses for
+    // one: a node that answered its ask with a document's words has
+    // them refused here (our council 000099).
+    let wordy = dir.path().join("wordy.sock");
+    let _asks = answering_node(&wordy, "a document's own words");
+    ask(
+        &answering,
+        Ok((wordy.as_path(), &places)),
+        (STRANGER, Some("open"), "5e551011"),
+        &replies,
+    );
+    assert_eq!(
+        next(&mut answers).await,
+        Err(NO_VIEW.to_owned()),
+        "a document's words cross for no view"
+    );
+
+    // Nor does a record alone, or one beside why a document is kept:
+    // a node from before the view answers its word of a quest kept
+    // home so, its record naming every document (our council 000101).
+    for (at, document) in [json!({"Kept": "Home"}), json!(null)]
+        .into_iter()
+        .enumerate()
+    {
+        let older = dir.path().join(format!("older-{at}.sock"));
+        let _asks = saying_node(&older, document.clone());
+        ask(
+            &answering,
+            Ok((older.as_path(), &places)),
+            (STRANGER, Some("open"), "5e551011"),
+            &replies,
+        );
+        assert_eq!(
+            next(&mut answers).await,
+            Err(NO_VIEW.to_owned()),
+            "nothing but a view crosses for one: {document}"
+        );
+    }
 }

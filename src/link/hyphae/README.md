@@ -1,4 +1,8 @@
-# A Quest Asked Over a Link: Its Tests
+# A Quest Asked Over a Link: What Crosses, and Its Tests
+
+`crosses.rs` holds what a link lets cross of its node's answer: only
+a view for a view's word, nothing of a kind this build doesn't know,
+and no line longer than a link writes.
 
 `tests.rs` holds the tests of `../hyphae.rs`, its `tests` module, kept
 beside it so the file that says which quests an end reaches stays

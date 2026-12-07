@@ -153,6 +153,12 @@ pub struct Hello {
     /// answer that never comes, and none is asked of it.
     #[serde(default)]
     pub senses: bool,
+    /// Whether it reads the answer to a view asked of a quest
+    /// ([`crate::wire::View`]), of whatever kind: an end older than
+    /// this can't read one, and ends its link at the frame it rides
+    /// in, so none is asked of it and none is answered it.
+    #[serde(default)]
+    pub views: bool,
     /// Whether it says the ways its machine holds to machines like its
     /// own and keeps those it is said ([`Frame::Ways`](super::Frame::Ways));
     /// an end older than this skips the frame, as one it can't read, so
@@ -429,6 +435,7 @@ impl Membership for Realm {
             takes: true,
             hyphae: true,
             senses: true,
+            views: true,
             ways: true,
             many: true,
             seats: true,
@@ -570,6 +577,30 @@ mod tests {
         assert_eq!(said, Some(serde_json::Value::Bool(true)));
         let older: Hello = serde_json::from_value(older).expect("an older hello is read");
         assert!(!older.senses, "{older:?}");
+    }
+
+    // Our council 000102: an end from before a quest's view can't read
+    // one, and ends its link at the answer, so an end says whether it
+    // reads them and one that doesn't say reads as reading none.
+    #[test]
+    fn an_older_hello_reads_no_view() {
+        let mut older =
+            serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+        let said = older
+            .as_object_mut()
+            .and_then(|fields| fields.remove("views"));
+        assert_eq!(
+            said,
+            Some(serde_json::Value::Bool(true)),
+            "an end says it reads a view"
+        );
+        let older: Hello = serde_json::from_value(older).expect("an older hello is read");
+        let read = serde_json::to_value(&older).expect("a hello is written");
+        assert_eq!(
+            read["views"],
+            serde_json::Value::Bool(false),
+            "and one that doesn't say reads none: {older:?}"
+        );
     }
 
     #[test]

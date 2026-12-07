@@ -1688,13 +1688,17 @@ enum HyphaeAct {
         #[command(flatten)]
         output: Output,
     },
-    /// Shows one quest, or prints one document of it.
-    #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL README.md")]
+    /// Shows a quest, one document of it, or what it leaves open.
+    #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL --open")]
     Show {
         /// The quest's id, as `list` says it
         id: String,
         /// The document, by the name the quest's record lists
         document: Option<String>,
+        /// Say what the quest leaves open: each document's stage and
+        /// unticked items, its Summary and who works on it
+        #[arg(long, conflicts_with = "document")]
+        open: bool,
         #[command(flatten)]
         output: Output,
     },
@@ -8674,8 +8678,23 @@ fn hyphae(socket: &Path, roomed: Option<&Path>, act: HyphaeAct) -> io::Result<()
         }
         HyphaeAct::Show {
             id,
+            open: true,
+            output,
+            ..
+        } => {
+            let answer = hyphae::show(through, &id, Some(mycelium::wire::OPEN))?;
+            if output.json() {
+                return print_line(&answer);
+            }
+            let view = Some(mycelium::wire::OPEN);
+            let opened = hyphae::shown(&answer, view).map_err(io::Error::other)?;
+            write!(io::stdout().lock(), "{opened}")
+        }
+        HyphaeAct::Show {
+            id,
             document,
             output,
+            ..
         } => {
             let answer = hyphae::show(through, &id, document.as_deref())?;
             if output.json() {

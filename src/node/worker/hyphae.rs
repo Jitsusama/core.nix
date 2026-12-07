@@ -20,6 +20,20 @@
 //! hold is judged as the ask is taken and not again before its answer,
 //! since what it is answered then it could have asked a moment sooner.
 //!
+//! One ask names no document: a quest's open view ([`View`]), asked
+//! by its word where a document's name would stand ([`viewed`]). It
+//! is the node's own bounded words of a quest, said to any cell of the
+//! realm, and it is asked by a session in a hold that reads the realm,
+//! as every read here is: a strict hold is refused it, and so is a
+//! process in no hold, which nothing here yet tells from one that left
+//! a hold behind. A room that hangs from a machine asks that machine
+//! for a view even of a quest its own index holds: that machine holds
+//! the quest whole and knows who works on it, where a room's copy may
+//! be old and its node knows only its own sessions. What it answers
+//! isn't remembered as a quest read elsewhere ([`read_from`]): a
+//! reader that walks every quest's view would turn out what the
+//! room's sessions read by name.
+//!
 //! An answer is capped: a page holds at most [`MOST_LISTED`] records
 //! and [`LISTED_BYTES`] of them, whole records only, and says how many
 //! more follow, which are asked for from after the last it held. So is
@@ -94,7 +108,7 @@ use crate::link::NO_QUEST_ASKED;
 use crate::link::starts::{Asks, QUEST_ANSWERED_WITHIN, Unsent};
 use crate::share::ledger;
 use crate::store::Store;
-use crate::wire::{Hypha, Response};
+use crate::wire::{Document, Hypha, OPEN, Response, View};
 
 /// The most records one page lists, the first by id.
 pub(super) const MOST_LISTED: usize = 1024;
@@ -128,7 +142,7 @@ pub(super) struct Page {
 pub(super) struct One {
     record: Value,
     #[serde(skip_serializing_if = "Option::is_none")]
-    document: Option<crate::wire::Document>,
+    document: Option<Document>,
     #[serde(skip_serializing_if = "Option::is_none")]
     from: Option<String>,
 }
@@ -216,6 +230,16 @@ fn session_in(held: &str) -> String {
     format!("the worker's session in {held}")
 }
 
+impl Asking {
+    /// The quest whose view is asked for, where one is: a quest named
+    /// with a view's word whole where a document's name would stand,
+    /// and nothing else.
+    fn viewed(&self) -> Option<&str> {
+        let View::Open = self.document.as_deref().and_then(View::named)?;
+        self.quest.as_deref().filter(|_| self.after.is_none())
+    }
+}
+
 /// Answers a connection whose first ask is `asking` on `writing`, and
 /// ends it ([`asked`]). A reader that hung up already hears nothing
 /// either way.
@@ -233,6 +257,9 @@ pub(super) async fn answer<S: Store>(
 /// which hold read what, never what any of it held.
 async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Reply {
     let (held, _) = reads::reader(shared, asker)?;
+    if let Some(quest) = asking.viewed() {
+        return viewed(shared, &session_in(&held), quest).await;
+    }
     let Asking {
         quest,
         document,
@@ -242,7 +269,8 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
         let document = document.as_deref();
         match hung_for(shared, quest).await? {
             Some(Hung::From(lender)) => {
-                return elsewhere(shared, (&lender, &held), quest, document).await;
+                let by = session_in(&held);
+                return elsewhere(shared, (&lender, &by), quest, document).await;
             }
             Some(Hung::FromNone) => {
                 // Where none of them was asked, this node answers as
@@ -280,6 +308,33 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
             Err("the index is listed from after an id, and of no one quest".to_owned())
         }
     }
+}
+
+/// The open view of the quest `quest`, for `by`: asked of the machine
+/// this node hangs from where it hangs from one, whether or not its
+/// own index holds the quest, since that machine holds the quest whole
+/// and knows who works on it ([`elsewhere`]); and else this node's own
+/// answer, as a document's is.
+async fn viewed<S: Store>(shared: &Shared<S>, by: &str, quest: &str) -> Reply {
+    if let Some(lender) = shared
+        .lends_from
+        .clone()
+        .filter(|_| ledger::is_quest(quest))
+    {
+        return elsewhere(shared, (&lender, by), quest, Some(OPEN)).await;
+    }
+    looked(&shared.hyphae).await?;
+    if matches!(shared.hyphae.holding(quest), Holding::LeftOut) {
+        return Err(CANT_READ.to_owned());
+    }
+    let got = shared
+        .document(by.to_owned(), quest.to_owned(), OPEN.to_owned())
+        .await?;
+    Ok(Said::Hypha(One {
+        record: got.record,
+        document: got.document,
+        from: None,
+    }))
 }
 
 /// Where a quest this node's index doesn't hold is asked for.
@@ -355,7 +410,7 @@ fn names_a_document(name: &str) -> bool {
 
 /// What `lender`, the machine this node hangs from, answers for the
 /// quest `quest`, and its `document` where one is named, asked for
-/// the session in the hold `held` over the link that machine dialled.
+/// the reader `by` over the link that machine dialled.
 /// Its answer is taken only as the quest's own, by its record's key;
 /// what it refuses, and what this node or its link refuses for it, is
 /// said as what came of asking it. As many are asked at once as the
@@ -373,11 +428,12 @@ fn names_a_document(name: &str) -> bool {
 /// looked at: that names none, and nothing then says none was meant.
 async fn elsewhere<S: Store>(
     shared: &Shared<S>,
-    (lender, held): (&str, &str),
+    (lender, by): (&str, &str),
     quest: &str,
     document: Option<&str>,
 ) -> Reply {
-    if document.is_some_and(|name| !names_a_document(name)) {
+    let viewed = document.and_then(View::named).is_some();
+    if document.is_some_and(|name| !viewed && !names_a_document(name)) {
         return Err("no quest's hypha names a document so".to_owned());
     }
     let Some(_turn) = shared.hyphae.asking().await else {
@@ -385,7 +441,7 @@ async fn elsewhere<S: Store>(
             "this node is asking {lender} for as many quests as it asks at once; ask again"
         ));
     };
-    let by = session_in(held);
+    let by = by.to_owned();
     let unheld = |why: &str| {
         // Whether any machine beside was asked too, by what [`far`]
         // and [`unnamed`]'s count say only then.
@@ -395,6 +451,12 @@ async fn elsewhere<S: Store>(
             format!("asked {lender} for a quest and was refused")
         };
         shared.hyphae.told_of(&by, &refused);
+        if viewed {
+            return format!(
+                "a quest's open view is asked of {lender}, the machine this node hangs from, \
+                 which holds the quest whole and knows who works on it: {why}"
+            );
+        }
         // The index's word and not the store's, which may hold a quest
         // the index doesn't.
         format!(
@@ -403,7 +465,13 @@ async fn elsewhere<S: Store>(
         )
     };
     let asked = (quest, document, by.as_str());
-    let (beside, unlooked) = beside(shared, lender, quest, &by).await;
+    // A view is asked of the lender alone: a machine beside holds a
+    // copy that may be old and knows only its own sessions.
+    let (beside, unlooked) = if viewed {
+        (Vec::new(), true)
+    } else {
+        beside(shared, lender, quest, &by).await
+    };
     let read = if beside.is_empty() {
         // A record that can't be looked at names none, and nothing
         // then says none was meant.
@@ -418,6 +486,11 @@ async fn elsewhere<S: Store>(
         far(&shared.asks, (lender, &beside), asked, BESIDE_AFTER).await
     };
     let read = read.map_err(|why| unheld(&why))?;
+    // Nothing else answered for a view's word is one: no view comes to
+    // more than a link writes, so none is said too long to.
+    if viewed && !matches!(read.1.document, Some(Document::Open(_))) {
+        return Err(unheld(&format!("{} answered no view of the quest", read.0)));
+    }
     Ok(read_from(shared, &by, (quest, document), read))
 }
 
@@ -473,21 +546,27 @@ async fn beside_alone<S: Store>(
 /// What the reader `by` is said of the quest and the document
 /// `asked` names, as the machine `from` answered it: the log says
 /// which machine's copy was read, and the node remembers it as read
-/// elsewhere.
+/// elsewhere, but where a view was asked for: a view is asked of
+/// every quest in turn by a reader that lists what stands open, and
+/// remembered, each would turn out a quest a session read by name.
 fn read_from<S: Store>(
     shared: &Shared<S>,
     by: &str,
     (quest, document): (&str, Option<&str>),
     (from, answer): (String, Hypha),
 ) -> Said {
+    let viewed = document.and_then(View::named).is_some();
     let read = match document {
+        Some(_) if viewed => format!("read {quest}'s open view from {from}"),
         Some(_) => format!("read a document of {quest} from {from}"),
         None => format!("read {from}'s record of {quest}"),
     };
     shared.hyphae.told_of(by, &read);
-    // The machine as the link that answered names it, whatever the
-    // record says of itself.
-    shared.hyphae.elsewhere.read(quest, &from, &answer.record);
+    if !viewed {
+        // The machine as the link that answered names it, whatever the
+        // record says of itself.
+        shared.hyphae.elsewhere.read(quest, &from, &answer.record);
+    }
     Said::Hypha(One {
         record: answer.record,
         document: answer.document,

@@ -3,7 +3,13 @@
 `reach.rs` holds the tests of which quests an end reaches by this
 machine's own marks, a module of `../tests.rs` kept apart so that file
 stays short: a quest given and shared still, one under it, nothing
-above, and each README that may be a worker's word leading nowhere.
+above, and each README that may be a worker's word leading nowhere; and a
+view asked over a link, answered of a quest the end doesn't reach, to
+a machine this one made and to one beside it, only for a view's word
+whole, with the log saying a view was asked, and anything but a view
+that a node answered a view's word with refused at the link: a
+document's words, a record alone, and a record beside why a document
+is kept.
 
 `unread.rs` holds what the log says of a quest this machine can't
 say an end reaches, since a ledger or a README of its own on the way

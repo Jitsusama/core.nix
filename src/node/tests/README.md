@@ -86,7 +86,9 @@ module of its `tests` that shares its helpers:
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty
   lines a minute for each machine, the log saying why where it leaves
-  them out, and the answer is the same with them and without.
+  them out, and the answer is the same with them and without. A
+  quest's open view asked on the node's own socket names who works
+  on the quest.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept

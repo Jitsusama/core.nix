@@ -14,7 +14,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, watch};
 
 use super::*;
-use crate::wire::Hypha;
+use crate::wire::{Document, Hypha, Kept};
 
 mod reach;
 mod unread;

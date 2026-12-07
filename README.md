@@ -467,7 +467,11 @@ The harness mesh's messages and presence, carried between machines:
   says to ask again.
   `mycelium hyphae show ID` says one quest's record and each document
   it names with its size, and `mycelium hyphae show ID DOCUMENT`
-  prints one of them whole. Each reads what the node answers and
+  prints one of them whole. `mycelium hyphae show ID --open` says
+  what the quest leaves open, for a cell that has none of its files:
+  each document's stage and the first line of each unticked item,
+  the README's Summary, and the sessions working on it. Each reads
+  what the node answers and
   never a quest store, so a document its node keeps isn't read, and
   why is said: its quest is marked to keep its documents home, it
   holds something shaped like a token, or it is longer than an answer

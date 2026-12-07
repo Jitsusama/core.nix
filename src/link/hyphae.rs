@@ -39,6 +39,16 @@
 //! at, and one this machine last kept with a fault, or whose maker's
 //! name it can't read, is no yes either.
 //!
+//! A view ([`View`]) is asked for by its word where a document's name
+//! would stand, and is no document: it is what this machine's node
+//! says of a quest in its own bounded words, to any cell of the realm,
+//! so a cell that has none of a quest's files can still learn what it
+//! leaves open (Joel, 6 December). No mark is asked whether the other
+//! end reaches the quest a view is asked of: an end that may ask this
+//! machine for a quest at all is answered a view of any quest its node
+//! holds, and what a view says of a quest that keeps its documents
+//! home is the node's to bound. Every other ask keeps the reach above.
+//!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
 //! refuses an ask past them rather than keep it waiting, and writes no
@@ -58,7 +68,8 @@ use crate::forage;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::{Ledger, Ledgers, is_quest};
-use crate::wire::{AskedBy, Document, Kept, Reply, Request, Response};
+use crate::wire::{AskedBy, Reply, Request, Response, View};
+use crosses::crossing;
 
 /// How many quests a link answers at once. A turn is held from the ask
 /// until the answer's line is written ([`Answering::crossed`]), or
@@ -139,6 +150,8 @@ pub(super) struct Answering {
     told: Arc<Mutex<Told>>,
     /// How long its node is waited on for one answer.
     within: Duration,
+    /// Whether the other end reads a view's answer.
+    views: bool,
 }
 
 impl Answering {
@@ -149,7 +162,15 @@ impl Answering {
             crossing: Arc::new(Mutex::new(Vec::new())),
             told: Arc::new(Mutex::new(Told::default())),
             within: NODE_WITHIN,
+            views: true,
         }
+    }
+
+    /// It, for an other end that reads a view's answer where `views`,
+    /// as its hello said: one from before a quest's view can't read
+    /// one and ends its link at the frame, so it is answered none.
+    pub(super) fn reading_views(self, views: bool) -> Self {
+        Self { views, ..self }
     }
 
     /// It, waiting on its node no longer than `within` for an answer.
@@ -200,7 +221,12 @@ impl Answering {
         asked: Asked,
         reply: impl FnOnce(Reply) + Send + 'static,
     ) {
+        let viewed = (asked.document.as_deref()).and_then(View::named).is_some();
         let held = hands.and_then(|hands| {
+            if viewed && !self.views {
+                let other = &between.other;
+                return Err(format!("{other}'s link is too old to read a quest's view"));
+            }
             let turn = Arc::clone(&self.turns).try_acquire_owned();
             turn.map(|turn| (hands, turn)).map_err(|_| {
                 format!(
@@ -226,8 +252,10 @@ impl Answering {
                 machine: end.clone(),
                 by: asked.by.clone(),
             });
+            // A view is the node's own bounded words of a quest, said
+            // to any end that may ask here at all.
             let mut read = tokio::task::spawn_blocking(move || {
-                if let Err(unreached) = reach.judge(&places, &end, &quest) {
+                if !viewed && let Err(unreached) = reach.judge(&places, &end, &quest) {
                     return Ok(Err(unreached));
                 }
                 let ask = Request::Hypha {
@@ -241,7 +269,7 @@ impl Answering {
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
-                    let answered = answered(read, &between, reach);
+                    let answered = answered(read, &between, reach, viewed);
                     if answered.0.is_ok() {
                         // Its line is the link's to write, and its turn is
                         // held until that is done.
@@ -389,10 +417,10 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     } else {
         "a quest named as none is"
     };
-    let which = if asked.document.is_some() {
-        format!("a document of {quest}")
-    } else {
-        format!("{quest}'s record")
+    let which = match asked.document.as_deref().map(View::named) {
+        Some(Some(View::Open)) => format!("{quest}'s open view"),
+        Some(None) => format!("a document of {quest}"),
+        None => format!("{quest}'s record"),
     };
     let by: String = forage::one_line(&asked.by).chars().take(BY_SAID).collect();
     let went = match went {
@@ -416,12 +444,14 @@ fn answered(
     read: Result<std::io::Result<Result<Reply, Unreached>>, tokio::task::JoinError>,
     between: &Between,
     reach: Reach,
+    viewed: bool,
 ) -> (Reply, Went) {
     let Between { here, other } = between;
     match read {
-        Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match written(response) {
+        // What the node answered crosses only as a link lets it.
+        Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match crossing(here, response, viewed) {
             Ok(response) => (Ok(response), Went::Answered),
-            Err(why) => (Err(why), Went::Long),
+            Err((why, went)) => (Err(why), went),
         },
         // Only a quest's answer crosses, and only one keeps a turn
         // until the link writes it.
@@ -464,29 +494,6 @@ fn unreached(here: &str, other: &str) -> String {
          for a share of it"
     )
 }
-
-/// The node's `response` as a link writes it: one written past
-/// [`MOST_WRITTEN`] keeps its document, as one too long, and one past
-/// it still is refused.
-fn written(response: Response) -> Result<Response, String> {
-    let fits = |response: &Response| {
-        serde_json::to_vec(response).is_ok_and(|line| line.len() <= MOST_WRITTEN)
-    };
-    match response {
-        response if fits(&response) => Ok(response),
-        Response::Hypha(mut hypha) if hypha.document.is_some() => {
-            hypha.document = Some(Document::Kept(Kept::Long));
-            Some(Response::Hypha(hypha))
-                .filter(fits)
-                .ok_or_else(|| LONG.to_owned())
-        }
-        _ => Err(LONG.to_owned()),
-    }
-}
-
-/// What an answer too long to cross, even with its document kept, is
-/// refused with.
-const LONG: &str = "the quest's record is past what a link answers in one line";
 
 /// By which of this machine's records an end reaches a quest.
 #[derive(Clone, Copy)]
@@ -751,5 +758,6 @@ fn wrote_readme(ledger: &Ledger) -> bool {
     (ledger.written.values()).any(|written| written.contains_key("README.md"))
 }
 
+mod crosses;
 #[cfg(test)]
 mod tests;
