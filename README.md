@@ -115,3 +115,14 @@ pictures and no keys: the room has no desktop. The launcher's own key
 map, asked what Portal's row asks it with no portal open, gives
 nothing before and the portal's 67 keys in seven groups after, so Tab
 on Portal's row has a step to open and Shortcuts in it.
+
+## place-right-1
+
+Core's branch `jitsusama/portal-place-at-right` at 2b13537c7a68 (pull
+request 8723) against its main at cc842edea8e4: which match the cursor
+is on ("62 of 63") and how much is selected ("4 lines") move from
+after the mode to the right of the portal's line, muted and before the
+counts, as his editor's line has them. Six screens from the head, the
+same six from main in `before`, and the lines alone stacked in
+`lines-after.png` and `lines-before.png`; its own README has the
+key-by-key table.
