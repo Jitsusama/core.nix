@@ -234,12 +234,9 @@ fn an_ask_said_stays_said_while_its_asker_or_a_refusals_since_goes_unread() {
     ]);
     let mut state = State::default();
     let first = lines(&scene.look(NOW), &road, &mut state);
-    assert_eq!(told(&first), ["HUBAAA"], "{first:?}");
-    assert_eq!(
-        state.runs.len(),
-        2,
-        "the ask that waits and the one refused weren't both said: {:?}",
-        state.runs
+    assert!(
+        told(&first) == ["HUBAAA"] && state.runs.len() == 2,
+        "the ask that waits and the one refused weren't both said to the hub: {first:?}"
     );
     let unread = asked(&[
         row("build", "-", "waiting", &at(700), &at(700), "-"),
