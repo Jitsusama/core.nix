@@ -487,7 +487,7 @@ impl Machine {
 
     /// Runs a command line as the kit would, into a pipe: its exit, its
     /// answer, and its notes with the failure's words after them.
-    fn run(&self, line: &str) -> (i32, String, String) {
+    pub(crate) fn run(&self, line: &str) -> (i32, String, String) {
         self.run_in(line, Room::Unbounded)
     }
 
@@ -769,14 +769,14 @@ fn status_says_which_commands_wont_run_and_why() {
         &machine.env.status,
         &format!(
             r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
-                 "wont_run": {{ "gc": "held by the keep on /home/u/src and 1 more",
+                 "wont_run": {{ "gc": "held by 2 keeps, first the one on /home/u/src",
                                "podman:unused": "its folder gone" }} }}"#
         ),
     );
     let (code, out, _) = machine.run("status");
     let said = [
         "  WON'T RUN",
-        "  gc             held by the keep on /home/u/src and 1 more",
+        "  gc             held by 2 keeps, first the one on /home/u/src",
         "  podman:unused  its folder gone",
     ]
     .join("\n");
