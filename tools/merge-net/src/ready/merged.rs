@@ -601,6 +601,65 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_checks_own_words_arent_read_as_nixs_for_a_lack() {
+        // A check that fails echoes its log, which the tree's text
+        // writes: nix's sentence in it read the check as missing, and
+        // the head it failed at passed.
+        let script = format!(
+            "echo \"error: Cannot build '/nix/store/abc-one.drv'.\" >&2; \
+             echo \"       > {}\" >&2; exit 1",
+            lacking("one")
+        );
+        let said = built(&|| stand_in(&script), "/a/checkout", "abc", &["one"])
+            .expect_err("a check that failed, echoing nix's words for a lack, passed");
+        assert!(
+            said.starts_with("exit status: 1, saying:\nerror: Cannot build "),
+            "the failure isn't refused with what nix said: {said}"
+        );
+    }
+
+    #[test]
+    fn a_merge_that_fails_where_main_does_too_says_the_fault_may_be_mains() {
+        // While main fails one of the checks every head behind it is
+        // refused, and each was told to mend it in its own branch.
+        let (repo, main, head) = apart("main-red", ("m", "main's\n"), ("h", "the head's\n"));
+        let asked = RefCell::new(Vec::new());
+        let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+            asked.borrow_mut().push(lands.to_owned());
+            Err("red".to_owned())
+        });
+        let said = weighed.expect_err("a merge whose checks fail passed");
+        let asked = asked.into_inner();
+        assert!(
+            asked.len() == 2 && asked.last() == Some(&main),
+            "main wasn't built, once, after the merge failed: {asked:?}"
+        );
+        let last = said.lines().last().unwrap_or_default();
+        assert!(
+            last.starts_with(&format!(
+                "{} can't merge as it stands, and not for a fault of its own alone: they \
+                 don't build at origin's main, {}, either.",
+                short(&head),
+                short(&main)
+            )),
+            "the refusal doesn't say main fails them too: {said}"
+        );
+        fs::remove_dir_all(&repo).unwrap();
+    }
+
+    #[test]
+    fn a_build_killed_past_its_limit_says_so() {
+        // One that doesn't end at the limit is killed ten seconds on,
+        // and that ends otherwise than one that did.
+        let said = built(&|| stand_in("exit 137"), "/a", "abc", &["one"])
+            .expect_err("a build that was killed passed");
+        assert!(
+            said.starts_with("stopped, not done within 900 seconds"),
+            "a build killed past its limit isn't said to be stopped: {said}"
+        );
+    }
+
+    #[test]
     fn a_build_stopped_for_taking_too_long_says_so() {
         let said = built(
             &|| stand_in("echo waiting >&2; exit 124"),
