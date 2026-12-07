@@ -5522,8 +5522,9 @@ impl Exchange {
         // A worker says so once a file as it takes a quest, so what
         // it holds is written soon and not at each word.
         let mut held = looked.to_change();
+        let again = Ledger::read_again(&self.other, &files);
         if held.ledger.read_by(&self.other, files) {
-            held.keep_soon()?;
+            held.keep_soon(again)?;
         }
         Ok(())
     }
@@ -9392,7 +9393,7 @@ impl Exchange {
         if sight.is_new() || asked {
             held.keep()?;
         } else if sent {
-            held.keep_soon()?;
+            held.keep_soon(held.ledger.sent_again(&self.other, key))?;
         }
         if sight == Sight::Changed {
             self.unsay(id, key);
@@ -21652,10 +21653,93 @@ mod tests {
         // As long as it may be held back has passed, and the link's
         // next look finds nothing changed and holds no ledger.
         super::super::ledger::unwritten_for_here(Duration::ZERO);
-        near.look().expect("skiff looks again");
+        // A look leaves a ledger it finds held to the next, and a
+        // lock let go a moment before may read as held still, while
+        // a child another test starts stands between its fork and
+        // its exec: so it looks until the file holds it.
+        let until = Instant::now() + Duration::from_secs(10);
+        while !in_the_file() && Instant::now() < until {
+            near.look().expect("skiff looks again");
+        }
         assert!(
             in_the_file(),
             "a look with nothing to say writes what tern last said it holds"
+        );
+    }
+
+    // 7 December 2026, a node's first six minutes on the build that
+    // held these back: 54 times a share command run beside the node
+    // wrote a ledger while what a room was sent and said it held of
+    // it stood unwritten, and each time that was dropped, so the
+    // room read as lacking files it held until its link was made
+    // again.
+    #[test]
+    fn what_a_worker_was_sent_and_holds_is_kept_through_another_processes_write() {
+        let (skiff, tern) = given_to_tern();
+        let note = "a note\n";
+        skiff.write("attachments/note.md", note);
+        let aged = std::time::SystemTime::now() - Duration::from_secs(3600);
+        for path in ["README.md", "attachments/note.md"] {
+            let file = skiff.places.quests.join(QUEST).join(path);
+            let file = fs::File::options().write(true).open(file).expect("opened");
+            file.set_modified(aged).expect("its time set");
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        near.watch.hear_anything();
+        near.look().expect("skiff looks, and enters the note");
+        super::super::ledger::unwritten_for_here(Duration::from_secs(3600));
+        let key = "record/attachments/note.md".to_owned();
+        let sent = near
+            .hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: key.clone(),
+                at: None,
+            })
+            .expect("asked");
+        assert!(!sent.is_empty(), "the note is sent tern");
+        let holds = State {
+            hash: Some(content(note.as_bytes()).hash),
+            ..State::default()
+        };
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key.clone(), holds)]),
+        })
+        .expect("heard");
+        // Another process reads the ledger's file, changes it and
+        // writes it whole, as a share run beside the node does.
+        let file = (skiff.places.state.join("shared")).join(format!("{QUEST}.json"));
+        let on_disk = || -> Ledger {
+            serde_json::from_slice(&fs::read(&file).expect("its file")).expect("a ledger")
+        };
+        let theirs = Ledger {
+            journey: Some("# Theirs\n".to_owned()),
+            ..on_disk()
+        };
+        let staged = file.with_extension("json.theirs");
+        fs::write(&staged, serde_json::to_vec(&theirs).expect("a ledger")).expect("written");
+        fs::rename(staged, &file).expect("put in its place");
+        let marked = |ledger: &Ledger| {
+            let read = (ledger.read.get("tern")).is_some_and(|read| read.contains_key(&key));
+            let sent = (ledger.sent.get("tern")).is_some_and(|sent| sent.contains_key(&key));
+            read && sent
+        };
+
+        let held = skiff.places.ledgers().hold(QUEST).expect("held");
+        assert_eq!(
+            held.ledger.journey.as_deref(),
+            Some("# Theirs\n"),
+            "what the other process wrote is read"
+        );
+        assert!(
+            marked(&held.ledger),
+            "with the copy tern was sent and what it holds entered in it"
+        );
+        drop(held);
+        let kept = on_disk();
+        assert!(
+            kept.journey.is_some() && marked(&kept),
+            "and the ledger's file holds both"
         );
     }
 

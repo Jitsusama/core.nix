@@ -4033,9 +4033,11 @@ stops. A look waits for no ledger another holds, and leaves that
 one to the next look. A node that
 dies between loses what a worker says again only once its link is
 made again, and the record of a copy sent it; another process
-reads them once written, and where one wrote the ledger or took it
-away meanwhile they are dropped, which the log says. A write that
-fails is tried
+reads them once written. Where one wrote the ledger meanwhile they
+are entered again in the ledger as it left it, and written at
+once; where one took the ledger away they are let go, which the
+log says. A ledger holding 1,024 of them back is written with the
+next. A write that fails is tried
 again and fails no reader.
 `mycelium unshare QEST-...` stops a share at once, with no node restart:
 it takes the ledger away, and each file a machine asks is judged as it
