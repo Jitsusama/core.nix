@@ -11,11 +11,13 @@
 # once the keys are taken from the cell. `act` is the key language's act
 # it does (../keys/language.toml), where Vim has one; `group` is the
 # launcher's group for it. A key the leader takes says its verb too, and
-# what the float says the verb does, in the order the float lists them.
+# what the float says the verb does, in the order the float lists them;
+# a key that does one of those verbs outright says which in `goes`.
 #
-# The portal takes its first two from whatever runs in the cell: Neovim's
-# own terminal mode gives Shift+Escape and Ctrl+\ Ctrl+N the same meaning,
-# and a cell's program that wants either never hears it.
+# The portal takes its first three from whatever runs in the cell:
+# Neovim's own terminal mode gives Shift+Escape and Ctrl+\ Ctrl+N the same
+# meaning, Alt+n is one neither pi nor his Neovim has, and a cell's
+# program that wants any of them never hears it.
 
 [[key]]
 chord = "Shift+Escape"
@@ -29,6 +31,15 @@ chord = "Ctrl+\\ Ctrl+N"
 does = "Take the keys from the cell"
 when = "while the cell has the keys"
 group = "cells"
+
+# One press for two: the keys are taken, and the leader's n is done, so
+# the next cell that needs him is a key away from inside a cell.
+[[key]]
+chord = "Alt+n"
+does = "Take the keys and open the next cell that needs you"
+when = "while the cell has the keys"
+group = "cells"
+goes = "next"
 
 [[key]]
 chord = "i"
@@ -67,6 +78,13 @@ does = "Open the next cell that needs you"
 group = "cells"
 verb = "next"
 says = "the next cell that needs you"
+
+# The same chord as from a cell, so one key goes on from cell to cell.
+[[key]]
+chord = "Alt+n"
+does = "Open the next cell that needs you"
+group = "cells"
+goes = "next"
 
 [[key]]
 chord = "Space w"
