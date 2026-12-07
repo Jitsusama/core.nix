@@ -7,7 +7,8 @@
 use std::fmt::Write as _;
 
 use super::{
-    Flag, HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, VerdictHeld, WINDOW,
+    Flag, HELD_FROM, IMBALANCE, Lacks, Load, MOST_WHY_CHARS, Pack, Paid, Reading, Verdict,
+    VerdictHeld, WINDOW,
 };
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
@@ -230,15 +231,16 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
     // A machine the node asked cordons is named with why, or its row,
     // idle and with room, reads as one that should be taking the work.
     sentences.extend(reading.machines.iter().filter_map(|one| {
-        let why = one.cordoned.as_deref()?;
-        Some((
-            "cordoned",
-            format!(
-                "new work is kept off {} while another machine fits, since {}",
-                named(&one.machine),
-                unmarked(why),
-            ),
-        ))
+        let why: String = unmarked(one.cordoned.as_deref()?)
+            .chars()
+            .take(MOST_WHY_CHARS)
+            .collect();
+        let off = named(&one.machine);
+        let mut said = format!("new work is kept off {off} while another machine fits as well");
+        if !why.trim().is_empty() {
+            let _ = write!(said, ", since {}", why.trim());
+        }
+        Some(("cordoned", said))
     }));
     if let Some(held) = reading.held.as_ref().filter(|held| !held.is_empty()) {
         let named: Vec<String> = held.iter().map(short).collect();
@@ -567,7 +569,7 @@ fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
 }
 
 /// What an imbalanced realm means: which machine carries most, which
-/// least, and where new work leans.
+/// least, and where new work leans, or would but for a cordon.
 fn imbalanced(reading: &Reading) -> String {
     let mut known: Vec<&Load> = reading
         .machines
@@ -583,16 +585,27 @@ fn imbalanced(reading: &Reading) -> String {
         (Some(each), false) => format!(" and {each:.2}"),
         (None, _) => String::new(),
     };
+    // The machine a packer cordons is the emptiest, so the lean is
+    // said as held where new work is kept off the least loaded.
+    let leans = if least.cordoned.is_some() {
+        format!(
+            "which would lean new work to {}, but it is cordoned",
+            unmarked(&least.machine)
+        )
+    } else {
+        format!(
+            "so new work leans to {} until the two even out",
+            unmarked(&least.machine)
+        )
+    };
     format!(
-        "{} carries {}{}, {} {}{}; place weighs headroom, so new work leans to {} \
-         until the two even out",
+        "{} carries {}{}, {} {}{}; place weighs headroom, {leans}",
         unmarked(&most.machine),
         percent(most.load),
         per_core(most, true),
         unmarked(&least.machine),
         percent(least.load),
         per_core(least, false),
-        unmarked(&least.machine),
     )
 }
 

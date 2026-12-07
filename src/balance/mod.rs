@@ -57,6 +57,11 @@ pub use shown::said;
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";
 
+/// How many characters of why new work is kept off a machine are kept
+/// and drawn at most ([`Load::cordoned`]): a machine may say it of
+/// itself, so it is free text.
+pub const MOST_WHY_CHARS: usize = 120;
+
 /// Processor pressure, in percent, at which a machine is over: the
 /// harness queue's own line, past which it starts no build beside a VM
 /// test.
@@ -181,13 +186,14 @@ pub struct Load {
     /// since the person at it feels it before the queue does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lively: Option<String>,
-    /// Why new work is kept off it while another machine fits, where
-    /// the node asked cordons it: what the taint it gives by the
-    /// cordon's key ([`placement::CORDONED`]) says, which only prefers
-    /// not. A machine that refuses by that key says so of itself, so
-    /// it isn't said here; and a node given no cordon file cordons
-    /// none, so only a reading of the node that reads the file says
-    /// it.
+    /// Why new work is kept off it while another machine fits as
+    /// well: what its first taint by the cordon's key
+    /// ([`placement::CORDONED`]) that only prefers not says, cut at
+    /// [`MOST_WHY_CHARS`] characters. The node asked gives that taint
+    /// to the machine its cordon file names, and only a node given
+    /// such a file does; a machine may also say it of itself, which
+    /// placement orders alike, so it is said alike and the why tells
+    /// the two apart. One that refuses by that key isn't said here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,
     /// Whether it has room for more: not over, stalling under
@@ -323,7 +329,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
             taint.key == placement::CORDONED && taint.effect == crate::declared::Effect::PreferNot
         };
         let taint = declared.taints.iter().find(cordons);
-        taint.map(|taint| taint.why.clone())
+        taint.map(|taint| taint.why.chars().take(MOST_WHY_CHARS).collect())
     });
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
