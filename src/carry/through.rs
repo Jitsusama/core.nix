@@ -1021,8 +1021,9 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
 /// whoever it names. One that can't be read is passed over this
 /// time and read again at the next look, so a refusal caught half
 /// written still gives its reason once whole, though the harness writes
-/// each whole, beside it and renamed into place. One whose reading
-/// failed once it was open is passed over so too, and named beside
+/// each whole, beside it and renamed into place. One whose opening
+/// failed though it may be there, or whose reading
+/// failed once it was open, is passed over so too, and named beside
 /// them with why ([`Hands::refusals_unread`]): nothing is known of
 /// what its session meant, and until the change after 7 December
 /// 2026's nothing said so. Any other that names
@@ -1081,15 +1082,18 @@ enum Look {
     Nothing,
     /// Its session refuses, with why.
     Refuses(String),
-    /// Its reading failed once it was open, with why.
+    /// Its opening failed though it may be there, or its reading
+    /// once it was open, with why.
     Unread(String),
 }
 
 /// What the refusal at `path`, named for `session`, gives a carry
 /// begun at `since`, as [`looked`] reads each.
 fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Look, String> {
-    let Some((stands, changed)) = changed(path, since) else {
-        return Ok(Look::Nothing);
+    let (stands, changed) = match changed(path, since) {
+        Ok(Some(found)) => found,
+        Ok(None) => return Ok(Look::Nothing),
+        Err(why) => return Ok(Look::Unread(why)),
     };
     match weighed(stands, path, session, (changed, since)) {
         Weighed::Own(one) if one.at >= since => Ok(Look::Refuses(one.why)),
@@ -1127,20 +1131,36 @@ const STAMPED_BEHIND: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
 /// as nothing there: a harness writes each refusal as a file, whole,
 /// and until 7 December 2026 a pipe left there held whoever read it,
 /// the hands at every look and the node at every judgement.
-fn changed(path: &Path, since: jiff::Timestamp) -> Option<(Plain, Changed)> {
-    let stands = plain(path).ok()?;
-    let changed = stands
+///
+/// An opening that fails though a file may be there ([`Unopened`])
+/// is an error, with why: nothing is known of the file, nor that
+/// none is there. Until the change after 7 December 2026's it was
+/// taken as no file, so a node out of descriptors, or kept from the
+/// file, let go of what it held of it and said it again after each
+/// such failure, and nothing said a refusal was hidden behind it.
+fn changed(path: &Path, since: jiff::Timestamp) -> Result<Option<(Plain, Changed)>, String> {
+    let stands = match opened(path) {
+        Ok(stands) => stands,
+        Err(Unopened::Nothing(_)) => return Ok(None),
+        Err(Unopened::Failed(why)) => return Err(why),
+    };
+    let Some(changed) = stands
         .kind
         .modified()
         .ok()
-        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())?;
+        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
+    else {
+        return Ok(None);
+    };
     let behind = since.duration_since(changed);
     let changed = if behind <= jiff::SignedDuration::ZERO {
         Changed::Since
+    } else if behind <= STAMPED_BEHIND {
+        Changed::Behind
     } else {
-        (behind <= STAMPED_BEHIND).then_some(Changed::Behind)?
+        return Ok(None);
     };
-    Some((stands, changed))
+    Ok(Some((stands, changed)))
 }
 
 /// What a carry makes of the refusal at its session's name, as both
@@ -1192,11 +1212,13 @@ fn weighed(
 
 /// The refusal at `path`, named for `session`: nothing while no file
 /// is there or it isn't whole yet, and an error when it names
-/// another session, is too long to read or its reading failed
-/// ([`said`]).
+/// another session, is too long to read, or its opening or its
+/// reading failed ([`Unopened`], [`said`]).
 fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
-    let Ok(stands) = plain(path) else {
-        return Ok(None);
+    let stands = match opened(path) {
+        Ok(stands) => stands,
+        Err(Unopened::Nothing(_)) => return Ok(None),
+        Err(Unopened::Failed(why)) => return Err(why),
     };
     said(stands, path)
         .map_err(|(Unsaid::Failed(error) | Unsaid::Long(error))| error)?
@@ -1297,7 +1319,8 @@ pub const UNREADABLE_REFUSAL: &str = "its refusal couldn't be read";
 /// ([`Unreadable::first_of`]), so a refusal written again naming
 /// another session, the same or a new one each time, or grown too
 /// long, is the outage already said, and is said no more while that
-/// is held. One whose reading fails once it is open refuses nothing,
+/// is held. One whose opening fails though it may be there, or whose
+/// reading fails once it is open, refuses nothing,
 /// since nothing is known of it: `say` is handed that once too, and
 /// what is held of the file stays held until it reads. That line is
 /// held apart from what the file reads as: once it reads, and can't
@@ -1312,11 +1335,31 @@ pub fn refused(
     let path = handover.join(format!("{session}{REFUSED}"));
     // Each error names the file first.
     let about = named(&path);
-    let Some((stands, changed)) = changed(&path, since) else {
+    // Nothing is known of one that can't be opened or read, so its
+    // session refuses nothing and what is held of the file stays
+    // held; it is one outage more where none is, said once until the
+    // file reads again.
+    let failed = |why: &str| {
+        format!(
+            "{about}{FAILED}, since {why}: what its session meant by it isn't known \
+             until it reads"
+        )
+    };
+    let found = match changed(&path, since) {
+        Ok(found) => found,
+        Err(why) => {
+            let error = failed(&why);
+            if unreadable.first_of(&about, &error) {
+                say(&error);
+            }
+            return None;
+        }
+    };
+    let Some((stands, changed)) = found else {
         // Passed over, it's read only while an outage of it is held, to
         // learn whether that outage ended, whoever asks: it has once the
-        // file is gone, unfinished or its own, and a reading that fails
-        // says none of those.
+        // file is gone, unfinished or its own, and an opening or a
+        // reading that fails says none of those.
         if unreadable.holds(&about) && own_refusal(&path, session).is_ok() {
             unreadable.read_again(&about);
         }
@@ -1338,14 +1381,8 @@ pub fn refused(
         // stopped by: what was said of it is held, or that carry would
         // say it again at every judgement (7 December 2026).
         Weighed::Earlier => None,
-        // Nothing is known of it, so its session refuses nothing and
-        // what is held of the file stays held; it is one outage more
-        // where none is, said once until the file reads again.
         Weighed::Failed(why) => {
-            let error = format!(
-                "{about}{FAILED}, since {why}: what its session meant by it isn't known \
-                 until it reads"
-            );
+            let error = failed(&why);
             if unreadable.first_of(&about, &error) {
                 say(&error);
             }
@@ -1612,27 +1649,71 @@ struct Plain {
     kind: fs::Metadata,
 }
 
-/// The file at `path`, or why it can't be read: opened never through a
-/// link and without waiting on a writer, and a file, as what was
-/// opened says of itself.
+/// Why no file is opened at a name ([`opened`]), as it is said of
+/// the file.
+enum Unopened {
+    /// No file a session left stands there: nothing does, or what
+    /// does is a link, a socket, a pipe or a folder.
+    Nothing(String),
+    /// Opening it failed, or asking what was opened what it is,
+    /// though a file may be there: the node is out of descriptors,
+    /// its account is kept from it, the disk fails. Nothing is known
+    /// of the file by it, nor that none is there.
+    Failed(String),
+}
+
+impl Unopened {
+    /// Why, as it is said of the file.
+    fn why(self) -> String {
+        let (Self::Nothing(why) | Self::Failed(why)) = self;
+        why
+    }
+}
+
+/// The file at `path`, or why it can't be read ([`opened`]), where
+/// its reader makes nothing of which.
 fn plain(path: &Path) -> Result<Plain, String> {
-    use rustix::fs::OFlags;
+    opened(path).map_err(Unopened::why)
+}
+
+/// The file at `path`, or why none is opened: opened never through a
+/// link and without waiting on a writer, and a file, as what was
+/// opened says of itself. The system's word that nothing is there,
+/// that a link is, that a socket is, or that its folder is none says
+/// no file is there; any other failure says nothing of that.
+fn opened(path: &Path) -> Result<Plain, Unopened> {
+    use rustix::{fs::OFlags, io::Errno};
+    let cant = |error: &dyn std::fmt::Display| format!("it can't be read ({error})");
     #[cfg(test)]
     if let Some(more) = OPENS_FAIL.get() {
         let Some(fewer) = more.checked_sub(1) else {
-            return Err("it can't be read (the disk failed)".to_owned());
+            return Err(Unopened::Failed(cant(&"the disk failed")));
         };
         OPENS_FAIL.set(Some(fewer));
     }
     let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let opened = rustix::fs::open(path, flags, rustix::fs::Mode::empty())
-        .map_err(|error| format!("it can't be read ({error})"))?;
+    let opened = rustix::fs::open(path, flags, rustix::fs::Mode::empty()).map_err(|error| {
+        // A socket is said as no such device, or on a Mac as not
+        // supported.
+        let nothing = [
+            Errno::NOENT,
+            Errno::LOOP,
+            Errno::NOTDIR,
+            Errno::NXIO,
+            Errno::OPNOTSUPP,
+        ];
+        if nothing.contains(&error) {
+            Unopened::Nothing(cant(&error))
+        } else {
+            Unopened::Failed(cant(&error))
+        }
+    })?;
     let file = fs::File::from(opened);
     let kind = file
         .metadata()
-        .map_err(|error| format!("it can't be read ({error})"))?;
+        .map_err(|error| Unopened::Failed(cant(&error)))?;
     if !kind.is_file() {
-        return Err("it is no file".to_owned());
+        return Err(Unopened::Nothing("it is no file".to_owned()));
     }
     Ok(Plain { file, kind })
 }
@@ -5660,7 +5741,8 @@ mod tests {
         assert!(refused.is_empty(), "nothing is known of it: {refused:?}");
         assert!(
             said.contains(
-                "ODD001 left a refusal nobody could read, since it can't be read (the disk failed)"
+                "; whether ODD001 refused isn't known: something stands at its refusal's \
+                 name, and it can't be read (the disk failed)"
             ),
             "patience ended, it is said why nothing was heard of it: {said}"
         );
@@ -5676,18 +5758,18 @@ mod tests {
     /// Fails every read of an open file on this thread for as long
     /// as it is held, so a case that ends early leaves the switch as
     /// it found it.
-    struct ReadsFailing;
+    #[must_use = "reads fail only while this is held"]
+    struct ReadsFailing(bool);
 
     impl ReadsFailing {
         fn begun() -> Self {
-            super::READS_FAIL.set(true);
-            Self
+            Self(super::READS_FAIL.replace(true))
         }
     }
 
     impl Drop for ReadsFailing {
         fn drop(&mut self) {
-            super::READS_FAIL.set(false);
+            super::READS_FAIL.set(self.0);
         }
     }
 
