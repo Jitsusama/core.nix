@@ -656,7 +656,28 @@ async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_sh
             made.display()
         );
     }
-    for unshared in [0o770, 0o2750, 0o2700, 0o755, 0o2775, 0o2777, 0o3770] {
+    nothing_is_shared_under(&[0o2750, 0o2700, 0o2775, 0o2777, 0o3770]).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    let scratch = a_scratch_kept(dir.path(), 0o2770);
+    let elsewhere = dir.path().join("elsewhere");
+    fs::create_dir_all(scratch.join(QUEST)).expect("its quest's folder");
+    fs::create_dir(&elsewhere).expect("a folder of this account's elsewhere");
+    keep(&elsewhere, 0o700);
+    std::os::unix::fs::symlink(&elsewhere, scratch.join(QUEST).join("tmp")).expect("a link");
+    let why = refused(&link, handed_on(BESIDE, "pwd -P")).await;
+    assert!(
+        why.contains("is no folder of its own"),
+        "through a link laid in a shared scratch it runs nothing: {why}"
+    );
+    assert_eq!(open_to(&elsewhere), 0o700, "what the link names is left");
+}
+
+/// A run a room beside asks under a scratch kept each of `unshared`
+/// in turn: it runs, and the quest's folder and its `tmp` are this
+/// account's alone.
+async fn nothing_is_shared_under(unshared: &[u32]) {
+    for &unshared in unshared {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let link = a_room_sharing(dir.path());
         let scratch = a_scratch_kept(dir.path(), unshared);
@@ -672,20 +693,18 @@ async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_sh
             );
         }
     }
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
-    let scratch = a_scratch_kept(dir.path(), 0o2770);
-    let elsewhere = dir.path().join("elsewhere");
-    fs::create_dir_all(scratch.join(QUEST)).expect("its quest's folder");
-    fs::create_dir(&elsewhere).expect("a folder of this account's elsewhere");
-    keep(&elsewhere, 0o700);
-    std::os::unix::fs::symlink(&elsewhere, scratch.join(QUEST).join("tmp")).expect("a link");
-    let why = refused(&link, handed_on(BESIDE, "pwd -P")).await;
-    assert!(
-        why.contains("is no folder of its own"),
-        "through a link laid in a shared scratch it runs nothing: {why}"
-    );
-    assert_eq!(open_to(&elsewhere), 0o700, "what the link names is left");
+}
+
+// Our council 000156, 7 December 2026: a scratch open to its group
+// that doesn't hand the group down shares nothing, and the two such
+// modes that ask no bit of the kernel stood behind the probe with
+// those that do, so where no folder keeps the bit no check asked
+// whether the node opens its folders on a group's bits alone. These
+// two a sandbox keeps and a Mac's build keeps, so they are asked
+// wherever the tests run.
+#[tokio::test]
+async fn a_scratch_open_to_a_group_it_doesnt_hand_down_shares_nothing_anywhere() {
+    nothing_is_shared_under(&[0o770, 0o755]).await;
 }
 
 // The same reading: a room that ran a quest's command before this
