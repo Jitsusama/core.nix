@@ -201,6 +201,38 @@ mod tests {
         serde_json::to_value(read(machines, sessions, now())).expect("a reading")
     }
 
+    // The council on reading a machine that holds off as stopped, 7
+    // December 2026 (000042): a paid room that held its home off read
+    // stopped, which is counted here as renting no cores.
+    #[test]
+    fn a_paid_machine_that_holds_this_one_off_isnt_counted_stopped() {
+        let (mut machines, sessions) = realm();
+        let stopped_by = |by: &str| {
+            Some(facts::Stopped {
+                since: 0,
+                said: 0,
+                by: by.to_owned(),
+            })
+        };
+        let wren = machines.last_mut().expect("wren, the one stopped");
+        wren.stopped = stopped_by(
+            "skiff is held off until 2026-12-07T00:22:00Z by a word said on wren (mycelium \
+             hold-off)",
+        );
+        assert_eq!(
+            line(&machines, &sessions)["paid"]["stopped"],
+            json!(0),
+            "one that holds this machine off runs still, so it isn't among those stopped"
+        );
+        let wren = machines.last_mut().expect("wren, the one stopped");
+        wren.stopped = stopped_by("wren is TERMINATED");
+        assert_eq!(
+            line(&machines, &sessions)["paid"]["stopped"],
+            json!(1),
+            "one its provider says is stopped is"
+        );
+    }
+
     #[test]
     fn a_reading_says_what_the_machines_that_cost_money_carry() {
         let (machines, sessions) = realm();
