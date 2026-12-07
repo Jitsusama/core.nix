@@ -2321,8 +2321,8 @@ mod tests {
             "what was kept soon is still read"
         );
         assert!(
-            !(crate::lines::said().iter()).any(|line| line.contains("was dropped")),
-            "and nothing is said dropped"
+            !(crate::lines::said().iter()).any(|line| line.contains("is let go")),
+            "and nothing is said let go"
         );
     }
 
@@ -2345,17 +2345,21 @@ mod tests {
         ledgers.write_unwritten();
         assert_eq!(kept_here() - before, 0, "nothing of it is written after");
         assert!(
-            !(crate::lines::said().iter()).any(|line| line.contains("was dropped")),
-            "and nothing is said dropped"
+            !(crate::lines::said().iter()).any(|line| line.contains("is let go")),
+            "and nothing is said let go"
         );
     }
 
     // KP0L6A's 6ff2a98e, the same day: a node stopped cleanly writes
-    // what it holds back, any keep writes it too, and where another
-    // process wrote the ledger between, what was held back is dropped
-    // and never written over that process's.
+    // what it holds back, and any keep writes it too. And 7 December
+    // 2026, a node's first six minutes on that build: where another
+    // process wrote the ledger between, what was held back was
+    // dropped, 54 times, by share commands run beside the node on
+    // quests its rooms were taking, so what a room said it held was
+    // lost until its link was made again. It is made again in the
+    // ledger as that process left it, and written.
     #[test]
-    fn a_ledger_held_back_is_written_as_a_node_stops_and_dropped_where_another_wrote_it() {
+    fn a_ledger_held_back_is_written_as_a_node_stops_and_laid_on_what_another_wrote() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let ledgers = Ledgers::in_state(dir.path());
         let quest_id = "QEST-20261013-4UHC5Q";
@@ -2377,11 +2381,12 @@ mod tests {
         ledgers.write_unwritten();
         assert_eq!(kept_here() - before, 2, "once, and nothing after");
         assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 2);
-        // Another process writes the ledger while a change is held back.
+        // Another process writes the ledger while a change is held
+        // back: it reads the file, changes it and writes it whole.
         kept_soon(&ledgers, quest_id, "three");
         let theirs = Ledger {
             journey: Some("# Theirs\n".to_owned()),
-            ..Ledger::default()
+            ..on_disk(dir.path(), quest_id)
         };
         let path = dir.path().join("shared").join(format!("{quest_id}.json"));
         let staged = path.with_extension("json.theirs");
@@ -2390,17 +2395,77 @@ mod tests {
         let held = ledgers.hold(quest_id).expect("held");
         assert_eq!(
             (held.ledger.journey.as_deref(), held.ledger.scratch.len()),
-            (Some("# Theirs\n"), 0),
-            "theirs is read, and what was held back is dropped"
+            (Some("# Theirs\n"), 3),
+            "theirs is read, with what was held back made again in it"
         );
         drop(held);
-        ledgers.write_unwritten();
-        assert_eq!(kept_here() - before, 2, "and never written over theirs");
-        assert!(
-            (crate::lines::said().iter())
-                .any(|line| line.contains("held back to be written once, was dropped")),
-            "which the log says"
+        assert_eq!(
+            kept_here() - before,
+            3,
+            "and written by the hold that found it"
         );
+        let kept = on_disk(dir.path(), quest_id);
+        assert_eq!(
+            (kept.journey.as_deref(), kept.scratch.len()),
+            (Some("# Theirs\n"), 3),
+            "so the file holds both"
+        );
+        ledgers.write_unwritten();
+        assert_eq!(kept_here() - before, 3, "and nothing is left held back");
+    }
+
+    // The same day: a ledger taken away while a change was held
+    // back, as an unshare run beside the node takes it, must stay
+    // away. Written with what was held back, it would share its
+    // quest again.
+    #[test]
+    fn a_ledger_taken_away_with_a_change_held_back_is_not_made_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        let path = dir.path().join("shared").join(format!("{quest_id}.json"));
+        fs::remove_file(&path).expect("taken away");
+
+        drop(ledgers.hold_to_look(quest_id).expect("held"));
+        ledgers.write_unwritten();
+        assert!(!path.exists(), "nothing shares its quest again");
+        let said = crate::lines::said();
+        assert!(
+            said.iter().any(|line| line.ends_with(
+                "QEST-20261013-4UHC5Q.json, held back to be written once, is let go: its \
+                 ledger was taken away meanwhile"
+            )),
+            "and the log says what was let go: {said:?}"
+        );
+    }
+
+    // What makes each change again is kept until its ledger is
+    // written, so a ledger whose write fails for long, or a worker
+    // that says more than a write can keep up with, would grow it
+    // without end.
+    #[test]
+    fn a_ledger_is_written_once_as_many_changes_are_held_back_as_it_keeps() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        let before = kept_here();
+        for nth in 0..1024 {
+            kept_soon(&ledgers, quest_id, &format!("folder-{nth}"));
+        }
+        assert_eq!(kept_here() - before, 0, "1,024 changes are held back");
+
+        kept_soon(&ledgers, quest_id, "one-more");
+        assert_eq!(kept_here() - before, 1, "and one more writes them all");
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1025);
     }
 
     #[test]
