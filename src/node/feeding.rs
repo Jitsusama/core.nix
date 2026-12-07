@@ -392,6 +392,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_later_source_defers_and_neither_host_of_changes_to_the_other() {
+        use Source::{Calls, Github, Mail, Reviews, Slack};
+        assert!(
+            !fed_before(Github, Reviews) && !fed_before(Reviews, Github),
+            "of GitHub's and the reviews receptor's, one defers to the other"
+        );
+        for asks in [Github, Reviews] {
+            for later in [Slack, Calls] {
+                assert!(fed_before(asks, later), "{later:?} defers to {asks:?}");
+                assert!(!fed_before(later, asks), "{asks:?} defers to {later:?}");
+            }
+            assert!(!fed_before(asks, asks), "{asks:?} defers to itself");
+        }
+        assert!(fed_before(Slack, Calls) && !fed_before(Calls, Slack));
+        assert!(
+            !fed_before(Mail, Slack) && !fed_before(Github, Mail),
+            "a source that is never fed from is fed before another, or after"
+        );
+    }
+
     #[tokio::test]
     async fn only_a_running_receptors_sound_items_are_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");

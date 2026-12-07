@@ -12,9 +12,9 @@
 //! GitHub's, Slack's and reviews' at a change, by its repository, as
 //! `owner/name`, and its number, and calls' at the calendar event a call
 //! was held for, by the event's id. Never a title, a body, a branch, a comment or a quote,
-//! and no person but the one a change of GitHub's may keep: the login
-//! GitHub gave as its author's, for the node alone, which no cell is
-//! told.
+//! and no person but the one a change may keep: the login GitHub gave
+//! as its author's, or the address another host did where the reviews
+//! receptor said it, for the node alone, which no cell is told.
 //!
 //! A quest claims a change by its README's `github-pr` alias,
 //! `owner/name#N`, and a call by its `calendar-event` alias, the event's
@@ -63,8 +63,9 @@ const MOST_ITEMS: usize = 200;
 /// The most an items file may hold, in bytes: [`MOST_ITEMS`] changes
 /// of some 150 bytes each, its author's login counted, or as many
 /// events of ids up to about 250 characters. As many changes of the
-/// longest names GitHub gives, some 350 bytes each, would pass it, and
-/// a writer refuses a file past it.
+/// longest names GitHub gives, some 350 bytes each, would pass it, as
+/// would as many each by an address near its longest, and a writer
+/// refuses a file past it.
 const LARGEST_FILE: u64 = 64 * 1024;
 
 /// The longest name GitHub gives an owner or a repository.
@@ -72,6 +73,9 @@ const LONGEST_NAME: usize = 100;
 
 /// The longest login GitHub gives an account.
 const LONGEST_LOGIN: usize = 39;
+
+/// The most characters an address holds, as a mailbox's may.
+const LONGEST_ADDRESS: usize = 254;
 
 /// The longest id an event may have: Google's run to about a hundred
 /// characters with a recurring event's instance suffix, so this is room
@@ -146,10 +150,11 @@ pub struct Change {
     /// When it was first read, so it is let go after
     /// [`KEPT_FOR_DAYS`].
     pub since: Timestamp,
-    /// The login of its author, where GitHub's receptor said the one
-    /// GitHub's own answer gave: kept for the node alone, never served
-    /// and never said to a cell, and no proof of who wrote the change,
-    /// since whoever writes the file writes it.
+    /// Its author, where its receptor said the one its host's own
+    /// answer gave: a login from GitHub's, an address from the reviews
+    /// receptor's. Kept for the node alone, never served and never
+    /// said to a cell, and no proof of who wrote the change, since
+    /// whoever writes the file writes it.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -158,7 +163,7 @@ pub struct Change {
     pub by: Option<String>,
 }
 
-/// The login a change's `by` holds: a string alone, so a `by` that
+/// The author a change's `by` holds: a string alone, so a `by` that
 /// says nothing, as `null`, is no item any receptor wrote, where an
 /// item that leaves `by` out names no author.
 fn said_login<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
@@ -225,7 +230,7 @@ impl Item {
         }
     }
 
-    /// The login its receptor said wrote it, where it said one: a
+    /// The author its receptor said wrote it, where it said one: a
     /// change's alone, since an event has no author.
     #[must_use]
     pub fn by(&self) -> Option<&str> {
@@ -235,12 +240,12 @@ impl Item {
         }
     }
 
-    /// It, kept with `login` as what its receptor said wrote it; an
+    /// It, kept with `author` as what its receptor said wrote it; an
     /// event keeps none.
-    fn said_by(self, login: Option<String>) -> Self {
+    fn said_by(self, author: Option<String>) -> Self {
         match self {
             Self::Change(change) => Self::Change(Change {
-                by: login,
+                by: author,
                 ..change
             }),
             Self::Event(_) => self,
@@ -351,13 +356,41 @@ pub(crate) fn is_login(login: &str) -> bool {
             .all(|part| !part.is_empty() && part.bytes().all(|each| each.is_ascii_alphanumeric()))
 }
 
+/// Whether `address` is one a host of changes other than GitHub
+/// gives a person: one `@`, and either side of it ASCII letters,
+/// digits, `.`, `-`, `_` and `+`, a letter or digit first and last,
+/// at most [`LONGEST_ADDRESS`] characters in all. A login holds no
+/// `@` and an address always one, so neither is ever read as the
+/// other, and a desk's authors need say no host.
+pub(crate) fn is_address(address: &str) -> bool {
+    let plain = |side: &str| {
+        let side = side.as_bytes();
+        let ends = |end: Option<&u8>| end.is_some_and(u8::is_ascii_alphanumeric);
+        ends(side.first())
+            && ends(side.last())
+            && side
+                .iter()
+                .all(|each| each.is_ascii_alphanumeric() || b".-_+".contains(each))
+    };
+    address.len() <= LONGEST_ADDRESS
+        && address
+            .split_once('@')
+            .is_some_and(|(name, host)| plain(name) && plain(host))
+}
+
 /// Whether an item of `source`'s file may hold `by` as who wrote its
-/// change, as the file is read: GitHub's alone, which reads a
-/// change's author from GitHub's own answer, and only a login GitHub
-/// could give. Holding none is any receptor's to do. What a say may
-/// hold is [`said_rightly`]'s to judge, in words.
+/// change, as the file is read: GitHub's, which reads a change's
+/// author from GitHub's own answer, only a login GitHub could give,
+/// and the reviews receptor's, which reads another host's, only an
+/// address. Holding none is any receptor's to do, and all that
+/// another's may. What a say may hold is [`said_rightly`]'s to judge,
+/// in words.
 fn may_say_by(source: Source, by: Option<&str>) -> bool {
-    by.is_none_or(|by| source == Source::Github && is_login(by))
+    by.is_none_or(|by| match source {
+        Source::Github => is_login(by),
+        Source::Reviews => is_address(by),
+        _ => false,
+    })
 }
 
 /// The fewest characters Google gives an event's own id.
@@ -458,9 +491,10 @@ pub fn change_of(said: &str, owners: &[String]) -> io::Result<Named> {
 
 /// The change `said` names, as [`change_of`] takes it, and what is
 /// said to have written it where an `@` follows its number, as
-/// `owner/name#N@LOGIN`. The change is judged here, so what is wrong
-/// with one is said of it whatever follows; what follows the `@` is
-/// handed on as said, and [`write_by`] judges it.
+/// `owner/name#N@LOGIN`, or `owner/name#N@ADDRESS`, split at the
+/// number's `@` and no later one. The change is judged here, so what
+/// is wrong with one is said of it whatever follows; what follows the
+/// `@` is handed on as said, and [`write_by`] judges it.
 ///
 /// # Errors
 ///
@@ -480,28 +514,43 @@ pub fn change_by(said: &str, owners: &[String]) -> io::Result<(Named, Option<Str
 
 /// Refuses what `items` say of who wrote them where `source`'s
 /// receptor may not say it: an author said by any receptor but
-/// GitHub's, one that is no login, and a change said twice and not by
-/// one author. None says back what was said as an author: what is no
-/// login is whatever its sayer passed, so its refusal names the
-/// change and how long that was, and of two logins which wrote the
-/// change can't be known.
+/// GitHub's and the reviews receptor's, GitHub's that is no login,
+/// the reviews receptor's that is no address, and a change said
+/// twice and not by one author. None says back what was said as an
+/// author: what is neither is whatever its sayer passed, so its
+/// refusal names the change and how long that was, and of two
+/// authors which wrote the change can't be known.
 fn said_rightly(source: Source, items: &[(Named, Reason, Option<String>)]) -> io::Result<()> {
     let mut said = BTreeMap::new();
     for (named, reason, by) in items {
         let by = by.as_deref();
-        if by.is_some() && source != Source::Github {
-            return Err(missaid(format!(
-                "only GitHub's receptor says who wrote a change, never the {} receptor",
-                source.name()
-            )));
-        }
-        if let Some(login) = by.filter(|login| !is_login(login)) {
-            return Err(missaid(format!(
-                "{}: the author said of it, {} characters, is no GitHub login: letters and \
-                 digits, single dashes between them, at most {LONGEST_LOGIN}",
-                named.claim(),
-                login.chars().count()
-            )));
+        if let Some(author) = by {
+            let shape = match source {
+                Source::Github if is_login(author) => None,
+                Source::Github => Some(format!(
+                    "GitHub login: letters and digits, single dashes between them, at most \
+                     {LONGEST_LOGIN}"
+                )),
+                Source::Reviews if is_address(author) => None,
+                Source::Reviews => Some(format!(
+                    "address: letters, digits, `.`, `-`, `_` and `+` either side of one `@`, \
+                     a letter or digit at each end of both, at most {LONGEST_ADDRESS}"
+                )),
+                _ => {
+                    return Err(missaid(format!(
+                        "only GitHub's receptor and the reviews receptor say who wrote a \
+                         change, never the {} receptor",
+                        source.name()
+                    )));
+                }
+            };
+            if let Some(shape) = shape {
+                return Err(missaid(format!(
+                    "{}: the author said of it, {} characters, is no {shape}",
+                    named.claim(),
+                    author.chars().count()
+                )));
+            }
         }
         if said
             .insert((named, *reason), by)
@@ -616,7 +665,7 @@ pub fn write(
     write_by(folder, source, realm, &items, now)
 }
 
-/// As [`write`], each change kept with the login said with it as who
+/// As [`write`], each change kept with the author said with it as who
 /// wrote it, and a change said with none kept with none, whatever it
 /// kept before. It is the one judge of what is said of an author, so
 /// nothing reaches the file as one by any road round it.
@@ -624,8 +673,9 @@ pub fn write(
 /// # Errors
 ///
 /// As [`write`], or, as [`is_missaid`] tells apart, when an author is
-/// said for a source that isn't GitHub's, one is no login, or a
-/// change is said twice and not by one author.
+/// said for a source that is neither GitHub's nor the reviews
+/// receptor's, GitHub's is no login, the reviews receptor's is no
+/// address, or a change is said twice and not by one author.
 pub fn write_by(
     folder: &Path,
     source: Source,
@@ -1566,39 +1616,11 @@ mod tests {
                 "{named:?}: {refused}"
             );
         }
-        // Who wrote a change is GitHub's alone to say, as written.
-        let (named, reason) = asked("jsama/tern", 12);
-        let authored = write_by(
-            state.path(),
-            Source::Reviews,
-            "work",
-            &[(named, reason, Some("osprey-dev".to_owned()))],
-            now,
-        )
-        .expect_err("an author said by the reviews receptor");
-        assert!(is_missaid(&authored), "{authored}");
-        assert!(
-            authored.to_string().contains("never the reviews receptor"),
-            "{authored}"
-        );
-        assert_eq!(
-            read(state.path(), Source::Reviews, "work", now),
-            kept,
-            "what was refused left the file as it stood"
-        );
-        // And as read: a file of its holding an author is unsound.
+        // Nor is a file of its holding a call's event, or a change kept for
+        // another reason, where the same file with its change alone is.
         let file = state.path().join("reviews.items.json");
         let mut written: Value =
             serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
-        written["items"][0]["by"] = "osprey-dev".into();
-        fs::write(&file, written.to_string()).expect("planted");
-        assert_eq!(
-            read(state.path(), Source::Reviews, "work", now),
-            None,
-            "a reviews file holding an author was read"
-        );
-        // Nor one holding a call's event, or a change kept for another
-        // reason, where the same file with its change alone is read.
         let since = now.to_string();
         let sound = json!({"repo": "jsama/tern", "number": 12, "reason": "review-asked",
             "since": since});
@@ -1622,6 +1644,70 @@ mod tests {
                 "a reviews file holding {planted} was read"
             );
         }
+    }
+
+    #[test]
+    fn reviews_may_say_who_wrote_a_change_as_an_address_and_no_login() {
+        let state = tempfile::tempdir().expect("a folder");
+        let now = at(NOW);
+        write(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &[asked("jsama/tern", 12)],
+            now,
+        )
+        .expect("kept");
+        let kept = Some(vec![item("jsama/tern", 12)]);
+        // Who wrote a change it may say as an address, the shape its
+        // hosts give an account, and never as GitHub's login.
+        let (named, reason) = asked("jsama/tern", 12);
+        let by = |by: &str| [(named.clone(), reason, Some(by.to_owned()))];
+        let authored = write_by(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &by("osprey-dev"),
+            now,
+        )
+        .expect_err("a login said by the reviews receptor");
+        assert!(is_missaid(&authored), "{authored}");
+        assert_eq!(
+            authored.to_string(),
+            "jsama/tern#12: the author said of it, 10 characters, is no address: letters, \
+             digits, `.`, `-`, `_` and `+` either side of one `@`, a letter or digit at each \
+             end of both, at most 254",
+        );
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now),
+            kept,
+            "what was refused left the file as it stood"
+        );
+        write_by(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &by("Heron.Dev+tern@Harbour.example"),
+            now,
+        )
+        .expect("an address is the reviews receptor's to say");
+        let read_back = read(state.path(), Source::Reviews, "work", now).expect("sound");
+        assert_eq!(
+            serde_json::to_value(&read_back[0]).expect("json")["by"],
+            "Heron.Dev+tern@Harbour.example",
+            "its author's address is kept as its host spelled it"
+        );
+        // And as read: a file of its holding a login is unsound.
+        let file = state.path().join("reviews.items.json");
+        let mut written: Value =
+            serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
+        written["items"][0]["by"] = "osprey-dev".into();
+        fs::write(&file, written.to_string()).expect("planted");
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now),
+            None,
+            "a reviews file holding a login as an author was read"
+        );
     }
 
     #[test]
@@ -1969,6 +2055,74 @@ mod tests {
             planted_by(state.path(), Source::Slack, &Value::Null),
             None,
             "an item of Slack's holding `by`, though it says no word, was read"
+        );
+    }
+
+    #[test]
+    fn an_address_is_held_to_plain_sides_of_one_at() {
+        let state = tempfile::tempdir().expect("a folder");
+        let longest = format!("{}@{}.example", "a".repeat(64), "b".repeat(181));
+        assert_eq!(longest.len(), 254, "the longest address there is");
+        for by in ["a@b", "7@7", "heron_dev@harbour.example", longest.as_str()] {
+            let kept = planted_by(state.path(), Source::Reviews, &json!(by));
+            assert_eq!(
+                kept.map(|items| items.len()),
+                Some(1),
+                "{by:?} is an address a host could give, and wasn't read as one"
+            );
+        }
+        let long = format!("a{longest}");
+        for (why, by) in [
+            ("no `@`", json!("heron-dev")),
+            ("two of `@`", json!("heron@harbour@example")),
+            ("nothing before its `@`", json!("@harbour.example")),
+            ("nothing after its `@`", json!("heron@")),
+            ("a dash first", json!("-heron@harbour.example")),
+            ("a dot last", json!("heron@harbour.example.")),
+            ("a dot before its `@`", json!("heron.@harbour.example")),
+            ("a dash after its `@`", json!("heron@-harbour.example")),
+            ("a space", json!("heron dev@harbour.example")),
+            ("a path", json!("heron/dev@harbour.example")),
+            (
+                "a letter outside ASCII",
+                json!("her\u{43e}n@harbour.example"),
+            ),
+            ("255 characters", json!(long)),
+            ("no word at all", Value::Null),
+            ("a list", json!(["heron@harbour.example"])),
+        ] {
+            assert_eq!(
+                planted_by(state.path(), Source::Reviews, &by),
+                None,
+                "an author of {why} was read as an address"
+            );
+        }
+        assert_eq!(
+            planted_by(
+                state.path(),
+                Source::Github,
+                &json!("heron@harbour.example")
+            ),
+            None,
+            "GitHub gives no account an address, and one was read as its login"
+        );
+        // Nor may any receptor but those two say one.
+        let said = write_by(
+            state.path(),
+            Source::Slack,
+            "work",
+            &[(
+                asked("jsama/tern", 12).0,
+                Reason::ReviewAsked,
+                Some("heron@harbour.example".to_owned()),
+            )],
+            at(NOW),
+        )
+        .expect_err("an author said by Slack's receptor");
+        assert_eq!(
+            said.to_string(),
+            "only GitHub's receptor and the reviews receptor say who wrote a change, never \
+             the slack receptor"
         );
     }
 

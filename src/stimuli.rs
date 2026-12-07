@@ -56,8 +56,8 @@ pub struct Table {
 pub struct Desk {
     quest: String,
     reason: Reason,
-    /// Its authors' logins, in lower case, of which it names one at
-    /// least.
+    /// Its authors, in lower case, of which it names one at least:
+    /// each a GitHub login or another host's address.
     by: BTreeSet<String>,
     /// The repositories it keeps to, in lower case, where it names any.
     within: Option<BTreeSet<String>>,
@@ -76,11 +76,11 @@ impl Desk {
         self.reason
     }
 
-    /// Whether `login` is an author it names, ASCII case aside, as
-    /// GitHub holds a login.
+    /// Whether `author` is one it names, ASCII case aside, as GitHub
+    /// holds a login and a host an address.
     #[must_use]
-    pub fn by(&self, login: &str) -> bool {
-        self.by.contains(&login.to_ascii_lowercase())
+    pub fn by(&self, author: &str) -> bool {
+        self.by.contains(&author.to_ascii_lowercase())
     }
 
     /// Whether a change of `repo` is in what it keeps to, ASCII case
@@ -299,8 +299,13 @@ fn desk_of(place: usize, said: &Said) -> Result<Desk, String> {
              the authors it names"
         ));
     }
-    if !by.iter().all(|login| feed::is_login(login)) {
-        return Err(format!("{of} names an author that is no GitHub login"));
+    if !by
+        .iter()
+        .all(|author| feed::is_login(author) || feed::is_address(author))
+    {
+        return Err(format!(
+            "{of} names an author that is no GitHub login and no address"
+        ));
     }
     let within = match field("in") {
         None => None,
@@ -701,6 +706,10 @@ mod tests {
                 {"quest": "QEST-20261118-KESTRL", "reason": "review-asked", "by": ["wren"]},
                 {"quest": "QEST-20261118-SKIFFS", "reason": "review-asked", "by": ["wren"]}]}"#,
             r#"{"say": ["github"], "desks": []}"#,
+            // An author elsewhere than GitHub, as an address.
+            r#"{"say": ["github", "reviews"], "desks": [{"quest": "QEST-20261118-KESTRL",
+                "reason": "review-asked", "by": ["Heron.Dev@Harbour.example", "wren"],
+                "in": ["jsama/tern"]}]}"#,
         ] {
             let (table, why) = table_of(text);
             assert_eq!(why, None, "a table of desks in shape wasn't taken: {text}");
@@ -743,7 +752,11 @@ mod tests {
             ),
             (
                 desk(r#""reason": "review-asked", "by": ["wren", "osprey dev"]"#),
-                format!("{of} names an author that is no GitHub login"),
+                format!("{of} names an author that is no GitHub login and no address"),
+            ),
+            (
+                desk(r#""reason": "review-asked", "by": ["heron@harbour@example"]"#),
+                format!("{of} names an author that is no GitHub login and no address"),
             ),
             (
                 desk(r#""reason": "review-asked", "by": ["osprey-dev"], "in": []"#),
