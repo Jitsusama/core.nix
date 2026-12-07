@@ -57,10 +57,12 @@
 //! many lines its store holds. A line its watch lost while it ran is
 //! judged whenever it was sent, since no node judged it. A seat
 //! that ran across the start reads as ended until it presents to
-//! this node, so for [`READ_FOR`] after a node's first look each
-//! line it holds, read from its store or landed since, stays to be
-//! judged, is owed a seat from when the seat is first read, and
-//! holds no floor back; past that each is a line as any other.
+//! this node, so until [`READ_FOR`] after a node has read the lines
+//! its store held as it started each line it holds, read then or
+//! landed since, stays to be judged, is owed a seat from when the
+//! seat is first read, and holds the floor back no further than
+//! where the node before left it; past that each is a line as any
+//! other.
 //!
 //! A judgement of the sessions says whether it read every presence
 //! while it still holds the sessions it set, and a look takes that
@@ -112,15 +114,19 @@ const WOKEN_FOR: Duration = Duration::from_secs(300);
 /// parked without taking.
 const OWED_MOST: usize = 64;
 
-/// The most lines kept to judge again while readings of the
-/// presences come up short, the newest.
+/// The most lines kept to judge again, the last sent: every line in
+/// a node's first minutes ([`READ_FOR`]), and after them each kept
+/// while readings of the presences come up short or that landed
+/// since the last judgement began. That ones sent before them were
+/// let go is said once, with how many went then.
 const PENDING_MOST: usize = 256;
 
-/// How long after a node's first look each line it holds stays to
-/// be judged, one it read among those its store held as it started
-/// and one that landed since alike: a seat that ran across that
-/// start reads as ended until it presents to this node, and a line
-/// is judged against it only then.
+/// How long after a node has read the lines its store held as it
+/// started each line it holds stays to be judged, one it read then
+/// and one that landed before or since alike: a seat that ran
+/// across that start reads as ended until it presents to this node,
+/// which it can't before those lines are read, and a line is judged
+/// against it only then.
 const READ_FOR: Duration = Duration::from_secs(300);
 
 /// How long before the floor a line a node reads among those its
@@ -259,6 +265,9 @@ struct Told {
     unwoken: HashSet<String>,
     /// Whether the log said the record couldn't be written.
     unkept: bool,
+    /// Whether the log said lines were let go past the most kept to
+    /// judge again.
+    let_go: bool,
 }
 
 /// What a node keeps toward waking its parked seats, which a look
@@ -271,8 +280,13 @@ struct Kept {
     /// read: the floor stays where the node before left it until
     /// they are.
     read: bool,
-    /// When the time after this node's first look ends in which a
-    /// seat that ran across its start may yet present ([`READ_FOR`]).
+    /// Where the node before left the floor, once those lines are
+    /// read: no line yet to be judged holds it further back while a
+    /// seat that ran across this node's start may yet present.
+    started_from: Option<i64>,
+    /// When the time ends in which a seat that ran across this
+    /// node's start may yet present: [`READ_FOR`] after those lines
+    /// were read, and not before they are.
     early_until: Option<Instant>,
     /// The lines to judge again: against a session a short reading
     /// left out, one written since the last judgement began, or one
@@ -422,11 +436,20 @@ impl Kept {
     /// before left it until the lines the store held at this start
     /// were read, then now, held back to the oldest line still owed
     /// or yet to be judged, by [`HELD_BACK_MOST`] at most. While
-    /// `early`, the lines yet to be judged hold none of it back:
-    /// each is kept for a seat that may yet present, and a node
-    /// started in that time reads it again all the same, where one
-    /// that held the floor back would have each start in it read
-    /// [`SENT_BEFORE`] further back than the last.
+    /// `early`, a line yet to be judged holds it back no further
+    /// than where the node before left it, and as far as that
+    /// however long ago it is, since those minutes bound it as the
+    /// hour bounds the rest: each is kept for a seat that may yet
+    /// present, so a node started in that time must read it again,
+    /// and it does, reading as far back as this one did, after a
+    /// stop of any length. Held back to the line itself, each start
+    /// in that time
+    /// would read [`SENT_BEFORE`] further back than the last; held
+    /// back by none, a second start would pass over a line that
+    /// landed more than [`SENT_BEFORE`] before it while no node ran.
+    /// A line sent before that floor that this node took all the
+    /// same, long on its way or lost by its watch, is so passed
+    /// over by a node started in that time.
     fn floor(&mut self, held: &Path, now: i64, early: bool) -> i64 {
         if !self.read {
             return self.record(held).floor;
@@ -434,9 +457,15 @@ impl Kept {
         let owed = (self.owed.values())
             .flat_map(|owing| &owing.lines)
             .map(|line| line.sent);
-        let pending = (self.pending.iter().filter(|_| !early)).map(|line| line.sent);
-        let oldest = owed.chain(pending).min().unwrap_or(now);
-        oldest.min(now).max(now - HELD_BACK_MOST)
+        let pending = self.pending.iter().map(|line| line.sent).min();
+        let within = |oldest: Option<i64>| {
+            let oldest = oldest.unwrap_or(now);
+            oldest.min(now).max(now - HELD_BACK_MOST)
+        };
+        match (self.started_from.filter(|_| early), pending) {
+            (Some(from), Some(pending)) => within(owed.min()).min(pending.max(from)),
+            _ => within(owed.chain(pending).min()),
+        }
     }
 }
 
@@ -493,6 +522,12 @@ impl<S: Store> Shared<S> {
             let mut kept = held(&self.rousing.kept);
             if !std::mem::replace(&mut kept.read, true) {
                 let now = now_ms();
+                // No seat that ran across this node's start can
+                // have presented before now: no client is taken
+                // until these lines are read.
+                kept.early_until = Some(Instant::now() + READ_FOR);
+                let from = kept.record(&self.held).floor;
+                kept.started_from = Some(from);
                 let record = kept.record(&self.held);
                 let since = record.floor.saturating_sub(SENT_BEFORE);
                 let (first, read) = (std::mem::take(&mut record.first), landed.len());
@@ -606,9 +641,10 @@ impl<S: Store> Shared<S> {
     /// the sessions ended since the last look, and wakes each parked
     /// seat still owed one, as far as the minute's count allows.
     fn look_owed(&self, kept: &mut Kept, now: Instant) {
-        // From this node's first look, for as long as a seat that
-        // ran across its start may take to present again.
-        let early = now < *kept.early_until.get_or_insert(now + READ_FOR);
+        // Until the lines its store held at its start are read, and
+        // then for as long as a seat that ran across that start may
+        // take to present again.
+        let early = kept.early_until.is_none_or(|until| now < until);
         for (session, marked) in held(&self.rousing.parked).drain(..) {
             // One woken since its mark was begun was woken from this
             // very park, by a look that ran before the node's thread
@@ -647,7 +683,21 @@ impl<S: Store> Shared<S> {
         let (short, began) = (kept.judged == Judged::Short, kept.began);
         landed.retain(|line| early || short || began.is_none_or(|began| line.at > began));
         let over = landed.len().saturating_sub(PENDING_MOST);
+        if over > 0 {
+            // The first sent go, wherever each stood: one read of
+            // the store as this node started lands behind those
+            // that landed while it was read.
+            landed.sort_by_key(|line| line.sent);
+        }
         kept.pending = landed.split_off(over);
+        if over > 0 && !std::mem::replace(&mut kept.told.let_go, true) {
+            said!(
+                "let {over} lines go that were yet to be judged against a seat, the first \
+                 sent of more than the {PENDING_MOST} this node keeps for that, so a seat \
+                 one was for and no judgement had read isn't woken for it; it says so this \
+                 once, however many more go"
+            );
+        }
         if let Some((began, _)) = judged {
             for seat in seats.iter().filter(|seat| seat.runs) {
                 kept.settle_taken(&self.held, &seat.session, began);
@@ -674,7 +724,11 @@ impl<S: Store> Shared<S> {
     /// Each is owed from when it landed, or from `early`, when this
     /// look began, where a seat that ran across this node's start
     /// may yet present: such a seat's harness can first have heard
-    /// a line once the seat presented here.
+    /// a line once the seat presented here. Nothing tells such a
+    /// seat from one here all along that a short reading left out,
+    /// so in that time each seat first judged against a line is
+    /// owed it from the look, and one that took the line before may
+    /// be started once for nothing.
     fn owe(&self, kept: &mut Kept, landed: &mut [Landed], seats: &[Seat], early: Option<Instant>) {
         for line in landed {
             let (re, answered, body) = (line.re.clone(), OnceCell::new(), OnceCell::new());
@@ -717,8 +771,9 @@ impl<S: Store> Shared<S> {
 
     /// Keeps beside the holds what this look settled and its floor,
     /// in one write; that it couldn't is said once until it can.
-    /// While `early`, no line yet to be judged holds that floor
-    /// back ([`Kept::floor`]).
+    /// While `early`, a line yet to be judged holds that floor
+    /// back no further than where the node before left it
+    /// ([`Kept::floor`]).
     fn keep_settled(&self, kept: &mut Kept, early: bool) {
         let floor = kept.floor(&self.held, now_ms(), early);
         match kept.record(&self.held).keep(&self.held, floor) {
