@@ -5052,54 +5052,126 @@ onLinux {
             "}"
           ];
           # The lender's other files, the tests apart, and how many lines
-          # of each read the lends: health.rs alone, in the one line that
-          # says a lend names a budget its file doesn't keep. None names
-          # the choosing function.
+          # of each read the lends and say the JSON's key for them. None
+          # names the choosing function or reads a `raw`. health.rs alone
+          # reads the lends, in the one line of `unkept`, read whole, and
+          # says the key in seven lines, which a count can't place.
           lenderFolder = "${self.inputs.mycelium}/src/lend/lender";
           besideCounts = {
-            "drain.rs" = 0;
-            "feeds.rs" = 0;
-            "health.rs" = 1;
-            "kept.rs" = 0;
-            "noted.rs" = 0;
-            "plain_file.rs" = 0;
-            "spend.rs" = 0;
+            "drain.rs" = [
+              0
+              0
+            ];
+            "feeds.rs" = [
+              0
+              0
+            ];
+            "health.rs" = [
+              1
+              7
+            ];
+            "kept.rs" = [
+              0
+              0
+            ];
+            "noted.rs" = [
+              0
+              0
+            ];
+            "plain_file.rs" = [
+              0
+              0
+            ];
+            "spend.rs" = [
+              0
+              0
+            ];
           };
-          # Whether the folder holds the files this check reads or counts
-          # and no other but its tests, so a file added beside them, which
+          # Why a lend naming a budget its file doesn't keep is unhealthy:
+          # health.rs's one reading of the lends, which chooses no
+          # machine's lend.
+          unkeeps = [
+            "fn unkept(written: &Written) -> Option<String> {"
+            "    written.vms.iter().find_map(|vm| {"
+            "        let mut named = std::iter::once(&vm.budget).chain(&vm.also);"
+            "        named"
+            "            .find(|budget| !written.budgets.contains_key(*budget))"
+            "            .map(|budget| match &vm.whom {"
+            "                Whom::Prefix(prefix) => {"
+            "                    format!("
+            "                        \"the machines {prefix}* name the budget {budget}, which it doesn't keep\""
+            "                    )"
+            "                }"
+            "                Whom::Name(name) => {"
+            "                    format!(\"the machine {name} names the budget {budget}, which it doesn't keep\")"
+            "                }"
+            "            })"
+            "    })"
+            "}"
+          ];
+          # The look's one reading of the file's JSON, for a budget, and
+          # its one saying of the key for the lends, where it writes what
+          # it hands of the lend already chosen.
+          budgeted = [ "        let mut budget = raw[\"budgets\"][name].clone();" ];
+          handing = [
+            "        let lend = json!({"
+            "            \"vms\": [{"
+            "                \"prefix\": machine,"
+            "                \"budget\": name,"
+            "                \"requests_a_day\": vm.requests_a_day,"
+            "                \"usd_a_day\": vm.usd_a_day,"
+            "            }],"
+            "            \"budgets\": {name.as_str(): budget},"
+            "        });"
+          ];
+          # Whether the folder holds the files this check reads or counts,
+          # its tests' file and their folder, and nothing else of any
+          # kind, so a file, a folder or a link added beside them, which
           # may ask the choosing function or read the lends unseen, fails
           # here by name.
           folderScan =
             let
-              found = lib.attrNames (
-                lib.filterAttrs (name: kind: kind == "regular" && name != "tests.rs") (
-                  builtins.readDir lenderFolder
-                )
-              );
-              wanted = lib.sort lib.lessThan (
-                lib.attrNames besideCounts
-                ++ [
-                  "looked.rs"
-                  "mod.rs"
-                  "named.rs"
-                ]
-              );
+              found = builtins.readDir lenderFolder;
+              wanted =
+                lib.genAttrs (
+                  lib.attrNames besideCounts
+                  ++ [
+                    "looked.rs"
+                    "mod.rs"
+                    "named.rs"
+                    "tests.rs"
+                  ]
+                ) (_: "regular")
+                // {
+                  tests = "directory";
+                };
+              said = held: lib.concatStringsSep ", " (lib.mapAttrsToList (name: kind: "${name} (${kind})") held);
             in
             if found == wanted then
               { read = true; }
             else
               {
-                failed = "lender's folder holds the files ${lib.concatStringsSep ", " found} where this check reads ${lib.concatStringsSep ", " wanted}";
+                failed = "lender's folder holds ${said found} where this check reads ${said wanted}";
               };
           besides =
             reading folderScan
+            # The tests' file and folder are the lender's only under test.
+            && runsIn "mod.rs" lines [
+              "#[cfg(test)]"
+              "mod tests;"
+            ]
+            && reading (countScan "mod.rs" lines "mod tests" 1)
             && lib.all (
               file:
               let
                 held = lib.splitString "\n" (builtins.readFile "${lenderFolder}/${file}");
+                counts = besideCounts.${file};
               in
               reading (countScan file held "names(" 0)
-              && reading (countScan file held ".vms" besideCounts.${file})
+              && reading (countScan file held "raw[" 0)
+              && reading (countScan file held ".vms" (lib.head counts))
+              && reading (countScan file held "\"vms\"" (lib.last counts))
+              && (file != "health.rs" || runsIn file held unkeeps)
             ) (lib.attrNames besideCounts);
           # How serde reads a lend's prefix and name: a string as said and
           # a null as neither; a key left out is left out by the attribute
@@ -5256,6 +5328,8 @@ onLinux {
             && runsIn "named.rs" saying chooses
             && runsIn "mod.rs" lines lends
             && runsIn "looked.rs" looking hands
+            && runsIn "looked.rs" looking budgeted
+            && runsIn "looked.rs" looking handing
             && reading (countScan "mod.rs" lines "names(" 1)
             && reading (countScan "mod.rs" lines ".vms" 0)
             && reading (countScan "looked.rs" looking "names(" 1)

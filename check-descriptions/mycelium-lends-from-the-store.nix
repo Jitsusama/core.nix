@@ -28,10 +28,12 @@
   one line and read the lends it holds in none, the first refusing the request, and the
   second handing the machine nothing or saying the file unread, where no one lend is the
   machine's, by lines read whole, and the function's own file names it once and reads the
-  lends in five lines, each in a run read whole; the lender's folder holds no file but
-  those three, seven counted and its tests, of which the seven name the function in no line
-  and one reads the lends, in one line, to say a file unhealthy, what those seven do
-  otherwise not being read; a reading shown to say which
+  lends in five lines, each in a run read whole, and the second reads the file's JSON in
+  one line, for a budget, and says its key for the lends in one, writing what it hands; the
+  lender's folder holds nothing, file, folder or link, but those three, seven counted, and
+  its tests' file and folder, which its main file takes only under test; the seven name the
+  function and read that JSON in no line, and one reads the lends, in one function read
+  whole, to say a file unhealthy, what those seven do otherwise not being read; a reading shown to say which
   line is out of place, and what stands there, where one is added, moved or missing, and how
   many it found where a count is off; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
