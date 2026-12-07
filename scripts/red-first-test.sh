@@ -2404,7 +2404,7 @@ mkdir "${work}/nowhere"
 told=$(cd "${work}/nowhere" && GIT_CEILING_DIRECTORIES="${work}" \
   GIT_DIR="${work}/elsewhere/.git" bash "${check}" main red 2>&1) || true
 words="the shell names a repository, ${work}/elsewhere/.git, which is set aside,"
-words+=" and this is asked in none."
+words+=" and git reads none where this is asked, as it says above."
 if [[ ${told} != *"${words}"* ]]; then
   echo "FAIL a shell that names a repository and asks in none is told so" >&2
   failed=1
@@ -2461,6 +2461,56 @@ mkdir -p "${work}/tmp-home/.cargo"
 touch "${work}/tmp-home/.cargo/config.toml"
 CARGO_HOME="${work}/tmp-home/.cargo" TMPDIR="${work}/tmp-home" \
   expect 0 main red "red: holds" "nor does cargo's own home above the clone"
+
+# Cargo reads a config from every folder above the one it runs in,
+# and the clone lies under a folder for temporary files that others
+# may write: a config laid above the clone and not above the
+# repository may be another's, naming a program cargo would run, so
+# nothing is judged.
+mkdir -p "${work}/tmp-shared/.cargo"
+touch "${work}/tmp-shared/.cargo/config.toml"
+TMPDIR="${work}/tmp-shared" expect 2 main red \
+  "/tmp-shared/.cargo/config.toml, which lies above the folder this check clones into" \
+  "a cargo config above the clone alone is judged past by no run"
+mv "${work}/tmp-shared/.cargo/config.toml" "${work}/tmp-shared/.cargo/config"
+TMPDIR="${work}/tmp-shared" expect 2 main red \
+  "/tmp-shared/.cargo/config, which lies above the folder this check clones into" \
+  "nor one by the name cargo read before"
+mkdir "${work}/tmp-shared/inner"
+ln -s tmp-shared/inner "${work}/tmp-link"
+TMPDIR="${work}/tmp-link" expect 2 main red \
+  "/tmp-shared/.cargo/config, which lies above the folder this check clones into" \
+  "nor one folders above where a link for temporary files leads"
+
+# Nor does a program a writer's own settings name to watch a
+# repository's files run in the check's clone: git runs it as a
+# hook wherever it reads an index, whatever folder of hooks is named.
+printf '#!%s\npwd >> %s\nexit 1\n' "${BASH}" "${work}/watch-ran" > "${work}/watch"
+chmod +x "${work}/watch"
+printf '[core]\n\tfsmonitor = %s\n' "${work}/watch" > "${work}/settings-watch"
+GIT_CONFIG_GLOBAL="${work}/settings-watch" expect 0 main red "red: holds" \
+  "a watch a writer's own settings name changes no verdict"
+if grep -q -v -x -F "${asked_in}" "${work}/watch-ran" 2> /dev/null; then
+  echo "FAIL nor does it run in the check's clone" >&2
+  failed=1
+fi
+
+# A shell's CDPATH doesn't have the repository it names from where
+# it stands read as another, nor does a name that begins with a
+# dash: it is told nothing, as none was set aside.
+mkdir -p "${work}/cdpath/.git"
+told=$(CDPATH="${work}/cdpath" GIT_DIR=.git bash "${check}" main red 2>&1) || true
+if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
+  echo "FAIL a shell with a CDPATH that names the repository it asks in is told nothing" >&2
+  failed=1
+fi
+ln -s .git "${asked_in}/-P"
+told=$(GIT_DIR=-P bash "${check}" main red 2>&1) || true
+rm "${asked_in}/-P"
+if [[ ${told} == *"names a repository"* || ${told} != *"red: holds"* ]]; then
+  echo "FAIL nor one that names it by a name beginning with a dash" >&2
+  failed=1
+fi
 
 # A git that fails saying whether a commit holds a file has said
 # neither, of the head or of main's code, and nothing is judged.
