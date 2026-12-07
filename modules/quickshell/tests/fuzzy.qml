@@ -259,6 +259,110 @@ QtObject {
                 failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
         }
 
+        // A row found by a word its name doesn't say shows that word after
+        // its name, and none its name says already: a word typed that
+        // starts one of the name's, wherever the matcher starts one and
+        // with a hyphen closed up, or one of them in the plural, which was
+        // printed on every review's row. A word that only ends in s, or
+        // runs on from a name's word some other way, or is the plural of
+        // a word too short to have one, or an -es after no hiss, is still
+        // shown, and so is a word of the row's own that starts as an -es
+        // plural does.
+        const suspend = ["Suspend the machine", "suspend the machine sleep hibernate"];
+        const review = ["Review jsama/tern#12",
+            "review jsama/tern#12 reviews asked to review pull requests changes"];
+        const wifi = ["Join a Wi-Fi network", "join a wi-fi network wifi wireless"];
+        const box = ["Box", "box boxes boxed crate"];
+        const marked = ["(Review) tern: now", "(review) tern: now reviews terns changes"];
+        const short = ["Do it as a guest", "do it as a guest its does guests login"];
+        const writer = ["LibreOffice Writer", "LibreOffice Writer word processor offices"];
+        const noted = ["Not now", "not now note notes notebook later"];
+        const fenced = ["[Review] ~tern~ {(Wi-Fi)} `box`_",
+            "[review] ~tern~ {(wi-fi)} `box`_ reviews terns wifi boxes changes"];
+        const long = `a${"!".repeat(20000)}b Review`;
+        // Review ends inside what's read of a name and tern one letter past it.
+        const edged = `${"a ".repeat(95)}Review tern`;
+        const echoes = [["sleep", suspend, "sleep"],
+            ["sl", suspend, "sleep"], ["sus", suspend, ""], ["sus hib", suspend, "hibernate"],
+            ["reviews", review, ""], ["review", review, ""], ["REVIEWS jsama", review, ""],
+            ["pull req", review, "pull requests"], ["reviews ch", review, "changes"],
+            ["asked", review, "asked"], ["wifi", wifi, ""], ["wire", wifi, "wireless"],
+            ["re", review, ""],
+            ["boxes", box, ""], ["cr", box, "crate"], ["", suspend, ""],
+            ["sleep", ["Suspend", ""], ""],
+            // Not narrowed to less than the plural, nor widened past it.
+            ["changes", review, "changes"], ["requests", review, "requests"],
+            ["wireless", wifi, "wireless"], ["boxed", box, "boxed"],
+            ["boxers", ["Box", "box boxers crate"], "boxers"],
+            ["reviewers", ["Review tern", "review tern reviewers"], "reviewers"],
+            ["its", short, "its"], ["does", short, "does"], ["doe", short, "does"],
+            ["guests", short, ""],
+            // One letter short of an -es plural shows nothing, unless a
+            // word of the row's own starts so; and -es is no plural after
+            // a letter that doesn't hiss.
+            ["boxe", ["Box", "box boxes crate"], ""], ["boxe", box, "boxed"],
+            ["boxe", ["Box", "box boxed crate"], "boxed"],
+            ["note", noted, "note"], ["notes", noted, "notes"], ["noteb", noted, "notebook"],
+            ["note", ["Not now", "not now notebook"], "notebook"],
+            // Each hiss makes an -es plural the name's, and an h that
+            // isn't one of them makes none.
+            ["buses", ["Bus", "bus buses"], ""], ["buzzes", ["Buzz", "buzz buzzes"], ""],
+            ["watches", ["Watch", "watch watches"], ""],
+            ["brushes", ["Brush", "brush brushes"], ""],
+            ["bathes", ["Bath", "bath bathes"], "bathes"],
+            // A name's word starts where the matcher starts one, so a
+            // word typed from inside one is the name's and the others'
+            // echo stands, whichever was typed first.
+            ["tern ch", review, "changes"], ["tern pull", review, "pull"],
+            ["pull tern", review, "pull"], ["terns ch", review, "changes"],
+            ["office word", writer, "word"], ["offices", writer, ""],
+            ["offices", ["OfficeWriter", "OfficeWriter offices"], ""],
+            ["reviews", ["Reviewer tern", "reviewer tern reviews"], "reviews"],
+            ["libreo proc", writer, "processor"],
+            // At a digit and at a mark inside a word too, and in a name
+            // whose lower case isn't letter for letter.
+            ["10 songs", ["Top10", "top10 songs"], "songs"],
+            ["#12 ch", ["Review jsama/tern#12", "review jsama/tern#12 #12 changes"], "changes"],
+            ["reviews", ["\u0130stanbul Review", "review reviews changes"], ""],
+            ["reviews ch", ["\u0130stanbul Review", "review reviews changes"], "changes"],
+            // The row's other words are read the same way, so one found
+            // from inside is said whole, as the row writes it.
+            ["wifi", ["Join a network", "join a network wi-fi"], "wi-fi"],
+            ["fi", ["Join a network", "join a network wi-fi"], "wi-fi"],
+            ["mail", ["Thunderbird", "thunderbird e-mail"], "e-mail"],
+            ["gtk", ["Text Editor", "text editor (GTK) cross-platform"], "(gtk)"],
+            ["platform gtk", ["Text Editor", "text editor (GTK) cross-platform"], "cross-platform"],
+            ["office", ["Writer", "writer LibreOffice"], "libreoffice"],
+            ["proc", ["Writer", "\u0130stanbul writer processor"], "processor"],
+            // Letters from the middle of a word land on neither.
+            ["view", ["Review tern", "review tern viewer"], "viewer"], ["eep", suspend, ""],
+            // Marks of every kind around a name's word, and a hyphen
+            // behind one, leave it the name's.
+            ["reviews", marked, ""], ["terns", marked, ""], ["review", marked, ""],
+            ["reviews", fenced, ""], ["terns", fenced, ""], ["wifi", fenced, ""],
+            ["boxes", fenced, ""], ["[review] ch", fenced, "changes"],
+            // A name another program wrote is read no further than a row
+            // draws it, however long its run of marks, and its other
+            // words no further than a bounded run: a word past either is
+            // not the name's, and past the second is not read at all.
+            ["reviews", [long, `reviews ${long}`], "reviews"],
+            ["review", [long, `reviews ${long}`], "reviews"],
+            ["reviews", [long, `${long} reviews`], ""],
+            ["reviews", [edged, "review tern reviews terns"], ""],
+            ["terns", [edged, "review tern reviews terns"], "terns"],
+            // A word that starts none of its own is passed over; and where
+            // no run of them says the rest in order, the first one's is
+            // shown.
+            ["sleep zzz", suspend, "sleep"], ["zzz sleep", suspend, "sleep"],
+            ["sleep zzz hib", suspend, "sleep hibernate"], ["hib sl", suspend, "hibernate"],
+            ["zzz", suspend, ""]];
+        for (const [typed, [name, keywords], want] of echoes) {
+            const said = Fuzzy.saidAs(typed, name, keywords);
+            if (said !== want)
+                failures.push(`"${typed}" over "${name}" said ${quoted(said)} after its name, `
+                    + `not ${quoted(want)}`);
+        }
+
         // A text kept ready is made once while it reads the same, and
         // matches as one made afresh does.
         const once = Fuzzy.kept("Open a terminal");
@@ -428,7 +532,7 @@ QtObject {
         for (const failure of failures.concat(slow))
             console.warn(failure);
         const asked = Object.keys(firsts).length + nothing.length + Object.keys(atMost).length + 9
-            + Object.keys(cases.found).length;
+            + Object.keys(cases.found).length + echoes.length;
         console.warn(failures.length > 0 ? `${failures.length} of ${asked} went wrong`
             : slow.length > 0 ? `${slow.length} of ${asked} too slow in this process`
             : `all ${asked} held`);

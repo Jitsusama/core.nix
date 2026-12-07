@@ -237,14 +237,15 @@ fn what_went_unsent_is_not_kept_as_said_and_a_state_unread_is_set_aside() {
     );
     // A state that is there and can't be read at all, as a folder in
     // its place can't, is left as it is and the run fails.
+    fs::remove_file(&aside).expect("the torn one goes");
     fs::create_dir(&kept_at).expect("a folder in its place");
     assert!(
-        kept(&kept_at, false).is_err() && kept_at.exists(),
+        kept(&kept_at, false).is_err() && kept_at.exists() && !aside.exists(),
         "a state the disk wouldn't give was set aside as a torn one"
     );
     fs::remove_dir(&kept_at).expect("the folder goes");
     assert!(
-        keep(&kept_at, &moved).is_ok() && !nothing(false),
+        keep(&kept_at, &moved).is_ok() && kept(&kept_at, false).is_ok_and(|state| state.many_asks),
         "what was kept wasn't read back"
     );
 }
@@ -535,10 +536,11 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
     };
     let asked = asking(
         words(&[
+            // Padded, as a unit's line can be: each kept trimmed.
             "--lead",
-            "L",
+            " L",
             "--rooms-owner",
-            "R",
+            "R ",
             "--realm",
             "work",
             "--no-room",
@@ -554,7 +556,9 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             "--runs",
             "/kept/ask-runs.state.tsv",
             "--keeper",
-            "bookings=B",
+            " bookings = B ",
+            "--keeper",
+            "runs=ROAD",
             "--show",
         ])
         .into_iter(),
@@ -572,11 +576,28 @@ fn its_flags_are_read_and_a_lead_with_no_rooms_owner_is_refused() {
             && asked.who.keeper("heads", "the readers' hub") == "the readers' hub",
         "{asked:?}"
     );
+    assert_eq!(
+        asked.who.keepers,
+        BTreeMap::from([
+            ("bookings".to_owned(), "B".to_owned()),
+            ("runs".to_owned(), "ROAD".to_owned())
+        ]),
+        "a keeper's record or address was kept padded, or a plain one misread"
+    );
     for wrong in [
         &["--lead", "L"][..],
         &["--rooms-owner", "R"],
         &["--lead", "L", "--rooms-owner"],
         &["--lead", "L", "--rooms-owner", "R", "--keeper", "bookings"],
+        &[
+            "--lead",
+            "L",
+            "--rooms-owner",
+            "R",
+            "--keeper",
+            "bookings= ",
+        ],
+        &["--lead", "L", "--rooms-owner", "R", "--keeper", "=B"],
         &["--lead", "L", "--rooms-owner", "R", "--sideways", "x"],
     ] {
         assert!(

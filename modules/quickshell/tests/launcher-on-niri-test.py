@@ -991,6 +991,29 @@ def test_keep_awake_is_one_row_beside_power_found_by_awake_and_sleep(shell: Shel
         shell.close_launcher()
 
 
+def test_a_row_found_by_other_words_says_them_after_its_name(shell: Shell) -> None:
+    """A row found by words its name doesn't say is handed them to draw after its name.
+
+    So he sees why it's there. What's read is what the drawn row was given, so a row that
+    lost its word fails here. Found by its name, a row is given none: that pair holds only
+    that a find by name asks for no word. Which words a name says is the table's to hold
+    (tests/fuzzy.qml), and a plural typed over the reviews' rows is replayed where they are
+    served (found-from-a-terminal-on-niri-test.py).
+    """
+
+    def says(typed: str, also: str, shown: Json) -> bool:
+        return bool(
+            shown["typed"] == typed
+            and (shown["selected"] or {}).get("name") == "Keep Awake"
+            and shown["selected"]["also"] == also
+        )
+
+    for typed, also in (("let it", "let it"), ("keep aw", "")):
+        shell.answer(typed)
+        shell.launcher_until(functools.partial(says, typed, also))
+        shell.close_launcher()
+
+
 def test_power_profiles_drawer_still_unread_has_a_terminal_ask_again(shell: Shell) -> None:
     """Power Profile's drawer, not yet read, says so, so a terminal asks again for it.
 

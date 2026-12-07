@@ -254,8 +254,26 @@ through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
 at each commit. A head behind origin's main merges as it stands where
-main has moved none of its files since, and one whose files main has
-moved takes main in and is gated again. It
+main has moved none of its files since. Where main has moved one, or one
+in a crate the change's crates read or are read by, `ready` builds again,
+at what the head lands as, each check the earlier pass's run named, VM
+tests apart: one main's moves don't reach builds nothing, and nothing is
+taken in. A head whose pass went stale takes main in and is gated again
+instead, and is told why, where the machine
+doesn't build its own checks (`nix-offload/builds-itself`) or kept no
+pass of its own, where a run `ready` started at the head goes on or
+failed, where `needs` wasn't heard or named a VM test for a head
+behind main, where
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
+file among those that left it stale, where the
+change took a path away, which a file main moved may name, or where the
+run named a check nix can't be handed. A check main added since, or one
+renamed or first made to read the change's files in a nix file outside
+the crates the change shares with main, isn't built, and the net runs it
+after the merge, as it does for a head whose files main left alone. A
+head that holds main is asked
+for a pass there of each VM test `needs` named, as any head is, and what
+the earlier pass named is built all the same. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and
@@ -412,8 +430,10 @@ louder: no run saw what main moved since, and on 2026-11-26 a change that
 passed at two commits merged as it stood after main moved a file it
 shared, and formatting went red on main. `ready` is a command its writer
 runs alone, and its writer merges on its yes: nothing queues a head. A
-head behind main that shares files with what main moved takes main in,
-and on the head that makes `ready` starts the run again itself. Until
+head that shares files with what main moved has the checks its pass
+named built again at the merge, by `ready` itself; where that can't be
+done it takes main in, and on the head that makes `ready` starts the run
+again itself. Until
 2026-12-07 such a change boarded a merge train, which merged every
 change aboard on one run of the merged tree; it was a queue, and two
 changes that break each other on main are now mended by whoever landed
@@ -424,7 +444,8 @@ main's moves; a clean pass past those goes unread, which costs a run at
 the head, and never lets a stale
 pass merge. `ready` holds no head for another's gate: a writer
 merges the minute its own checks pass at its head, and one whose pass a
-merge then left stale takes main in and runs again for what main moved.
+merge then left stale has `ready` build again what that pass named, at
+the merge.
 Until 2026-12-07 two changes sharing a file merged in the order their
 gates started: `ready` held the later one while the earlier gate ran and
 for ten minutes after, and `ready --wait` waited that out. It was a queue
@@ -505,10 +526,13 @@ breaks can stand at once: each keeps a hold of its own in the one file, the
 later under the earlier's `behind`, and one that lets switches through never
 stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same
 way and holds nothing, as no later head can say it passes. The net compares a Mac's checks only at
-a merge whose gate marked a comparison skipped, and a gate on a Linux room asks none: a round that
-moved files a Mac's checks read, with no merge marked, says so in the net's log and keeps
+a merge whose gate marked a comparison skipped, and a gate on a Linux room asks none: a round whose
+unmarked merges moved files a Mac's checks read by name says so in the net's log and keeps
 `mac-unweighed.json` in the net's state, which names the head a Mac's checks have stood unweighed
-since. A test that
+since. The net can't tell a gate that compared them on a Mac of its own, and it goes by name
+alone, so a package's sources, which a gate with a Mac counts too, aren't said. Nothing clears
+the file: remove it once a Mac has built its checks at a head, and the next such round starts it
+again. A test that
 failed before that merge too, or
 that didn't exist before it, as when a split moves a failing case under a
 new name, is a finding for its owner, and nothing is held. So is one

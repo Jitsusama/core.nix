@@ -581,7 +581,46 @@ fn on_disk<T>(db: &Connection, step: impl FnOnce() -> Result<T, String>) -> Resu
 
 /// How long a connection waits on another's write before it's told the
 /// history is busy.
-const WAIT: Duration = Duration::from_secs(10);
+pub(crate) const WAIT: Duration = Duration::from_secs(10);
+
+/// How long a connection to the history at `path` waits on another's
+/// write: [`WAIT`], whatever the path.
+#[cfg(not(test))]
+fn wait_at(_path: &Path) -> Duration {
+    WAIT
+}
+
+/// How long a connection to the history at `path` waits on another's
+/// write: [`WAIT`], but for a history a test has said waits longer
+/// ([`waits_long`]).
+#[cfg(test)]
+fn wait_at(path: &Path) -> Duration {
+    let waits = LONG_WAITS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    waits
+        .iter()
+        .find(|(long, _)| long == path)
+        .map_or(WAIT, |(_, wait)| *wait)
+}
+
+/// The histories a test has said wait longer on a writer than [`WAIT`].
+#[cfg(test)]
+static LONG_WAITS: std::sync::Mutex<Vec<(std::path::PathBuf, Duration)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Makes every connection to the history at `path` wait `wait` on a
+/// writer, for a test that tells a wait on the writer from a busy
+/// machine's slowness: ten seconds is a wait a loaded machine runs past
+/// with no fault, so the test makes it one no load reaches, and still
+/// ends as soon as what it looks for is seen.
+#[cfg(test)]
+pub(crate) fn waits_long(path: &Path, wait: Duration) {
+    LONG_WAITS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push((path.to_owned(), wait));
+}
 
 /// Why a reader without the lock leaves a history it would build or bring
 /// up, in the words a reader's failure is told apart by.
@@ -689,14 +728,14 @@ impl History {
         }
         if let Some(history) = history {
             if schema == Some(SCHEMA) {
-                history.index_sessions()?;
+                history.index_sessions(wait_at(path))?;
                 return Ok(Opened::Read(history));
             }
             if let Some(from) = schema.filter(|from| (1..SCHEMA).contains(from))
                 && holds
             {
                 history.upgrade(from)?;
-                history.index_sessions()?;
+                history.index_sessions(wait_at(path))?;
                 return Ok(Opened::Read(history));
             }
             // Closed before it's set aside, or brought up by the holder, so
@@ -761,13 +800,14 @@ impl History {
     /// a log, and a reader asked for JSON keeps its stderr for the error
     /// alone. Any other failure is the open's, as it was before the try
     /// went without waiting, so one that would recur at every open, never
-    /// making the index, is said rather than gone on from each time.
-    fn index_sessions(&self) -> Result<(), String> {
+    /// making the index, is said rather than gone on from each time. The
+    /// connection is left waiting `wait` on a writer, as it was opened.
+    fn index_sessions(&self, wait: Duration) -> Result<(), String> {
         self.db.busy_timeout(Duration::ZERO).map_err(sql)?;
         let made = self
             .db
             .execute_batch("CREATE INDEX IF NOT EXISTS files_session ON files (session);");
-        self.db.busy_timeout(WAIT).map_err(sql)?;
+        self.db.busy_timeout(wait).map_err(sql)?;
         match made {
             // Left for the next open, which makes it once no writer holds it.
             Err(error) if held(&error) => Ok(()),
@@ -793,7 +833,7 @@ impl History {
     fn shape(path: &Path) -> Option<i64> {
         let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY;
         let db = Connection::open_with_flags(path, flags).ok()?;
-        db.busy_timeout(WAIT).ok()?;
+        db.busy_timeout(wait_at(path)).ok()?;
         db.query_row("SELECT value FROM meta WHERE key = 'schema'", [], |row| {
             row.get::<_, String>(0)
         })
@@ -866,7 +906,7 @@ impl History {
             OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE
         };
         let db = Connection::open_with_flags(path, flags)?;
-        db.busy_timeout(WAIT)?;
+        db.busy_timeout(wait_at(path))?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "journal_size_limit", WAL_LIMIT)?;
         db.pragma_update(None, "synchronous", "NORMAL")?;
@@ -1323,8 +1363,10 @@ mod tests {
             "a reader couldn't open the history beside a writer: {:?}",
             opened.err()
         );
+        // Bounded by what waiting on the writer would take, so a busy
+        // machine's slow open isn't taken for it.
         assert!(
-            began.elapsed() < Duration::from_secs(5),
+            began.elapsed() < WAIT,
             "a reader waited on the writer to make the index"
         );
         let opened = opened.unwrap();

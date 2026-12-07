@@ -386,6 +386,13 @@ impl Guard {
         };
         for (path, band, responder) in asked {
             let reply = match self.collect(tick, &path, band) {
+                // One that ran out while the store is listed again may have
+                // left garbage only that listing names: on 7 December an
+                // asker told twice that the garbage ran out rested its
+                // disk six hours.
+                Ok(End::Exhausted) if self.relisting() => {
+                    Reply::Collected(crate::pass::RELISTING.to_owned())
+                }
                 Ok(end) => Reply::Collected(ending(&end)),
                 Err(why) => Reply::Error(why),
             };
