@@ -33,7 +33,8 @@
   names the machine whole and the function is told its name was only said, the look that is
   told neither taking the name as proved, and a lend by prefix, the one kind core writes,
   being its machine's whether its name was proved or only said, each asking whether it was
-  proved in that one line alone,
+  proved in one line, every other line of theirs that says the word counted by how it says it
+  and the lender's files beside them, tests aside, not saying it,
   by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
