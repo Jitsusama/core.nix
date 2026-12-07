@@ -186,3 +186,104 @@ async fn an_orderer_listing_an_address_another_goes_by_is_told_at_its_claims_alo
         "the node speaks at no address its orderer only says is its own"
     );
 }
+
+/// One session a node knows beside the steward: its id, its machine,
+/// how it stands (`idle`, `ended`, `parked` or `unreachable`) and the
+/// addresses its presence lists.
+type Beside<'a> = (&'a str, &'a str, &'a str, &'a [&'a str]);
+
+/// Skiff's node, reaching no machine, as it judges where an orderer is
+/// told: the steward standing here, its presence listing `steward`,
+/// and each of `others` known beside it, by its presence in the store
+/// where it is skiff's and by the sessions the node last judged.
+fn knowing(dir: &Path, steward: &[&str], others: &[Beside<'_>]) -> Shared<Memory> {
+    let shared = skiff_alone_keeping(dir);
+    let at = jiff::Timestamp::now().to_string();
+    let mut known = Vec::new();
+    let own: Beside<'_> = ("s-steward", "skiff", "idle", steward);
+    for &(id, machine, stands, addresses) in std::iter::once(&own).chain(others) {
+        let state = if stands == "parked" {
+            "parked"
+        } else {
+            "listening"
+        };
+        let presence = json!({"session": id, "addresses": addresses, "groups": [],
+                              "busy": false, "state": state, "at": at});
+        if machine == "skiff" {
+            shared
+                .store
+                .start_here(id, presence.clone(), stands == "idle");
+        } else {
+            shared.store.start_elsewhere(id, machine, presence.clone());
+        }
+        let judged = if stands == "parked" { "ended" } else { stands };
+        let session = json!({"id": id, "address": addresses.first(), "machine": machine,
+                             "groups": [], "state": judged, "at": at,
+                             "presence": presence});
+        known.push(serde_json::from_value(session).expect("a session"));
+    }
+    shared.lock().state.set_sessions(known);
+    shared
+}
+
+// Our round on #1518 (2026-12-07, F1, F9, F13, F21): only this
+// machine's presences were read for every address they list, so a
+// session elsewhere listing the address after its own was spoken at.
+#[tokio::test]
+async fn an_address_a_session_elsewhere_lists_further_down_is_no_orderers_to_be_told_at() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let tern: Beside<'_> = ("s-tern", "tern", "idle", &["TERN01", "STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[tern]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "tern's session listens there too, so the node doesn't speak there"
+    );
+}
+
+// The same round (F4): only the first address its presence lists was
+// held against the claim's, so an orderer listing another before it
+// was told twice, once at each.
+#[tokio::test]
+async fn an_orderer_still_listing_the_address_it_claimed_by_is_told_there_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = knowing(dir.path(), &["STWRD9", "WCJQSG"], &[]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        None,
+        "it still listens where it claimed, so it is told there once"
+    );
+}
+
+// The same round (F3, F16, F22): a session that ended, its record
+// still kept, withheld the address it went by from whoever goes by it
+// now, as each session of a quest goes by its quest's.
+#[tokio::test]
+async fn an_ended_session_that_went_by_an_orderers_address_keeps_nobody_from_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let here: Beside<'_> = ("s-old", "skiff", "ended", &["STWRD9"]);
+    let far: Beside<'_> = ("s-far", "tern", "ended", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[here, far]);
+    assert_eq!(
+        shared.asked_as("s-steward", "WCJQSG"),
+        Some("STWRD9".to_owned()),
+        "an ended session reads no inbox, so the address is its orderer's"
+    );
+}
+
+// The same round (F16, F22): an address withheld left no line, so
+// whoever asked why a hub never heard of its carry had nothing to read.
+#[tokio::test]
+async fn an_address_withheld_from_an_orderer_is_said_with_whose_it_is_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gull: Beside<'_> = ("s-gull", "skiff", "idle", &["GULL01", "STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[gull]);
+    assert_eq!(shared.asked_as("s-steward", "WCJQSG"), None);
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| line.contains("STWRD9")
+            && line.contains("s-gull")
+            && line.contains("WCJQSG")),
+        "the log names the address, who holds it too and where it is told: {said:?}"
+    );
+}
