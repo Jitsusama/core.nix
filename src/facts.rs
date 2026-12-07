@@ -1931,6 +1931,64 @@ mod tests {
         );
     }
 
+    /// A machine as it measures itself, named `name`, its state said
+    /// as `state`.
+    fn in_state(name: &str, state: serde_json::Value) -> serde_json::Value {
+        let mut machine =
+            serde_json::to_value(measure(name, &Sources::nowhere())).expect("it writes");
+        machine["state"] = state;
+        machine
+    }
+
+    /// Each line said on this thread that holds `words`.
+    fn lines_with(words: &str) -> Vec<String> {
+        (crate::lines::said().into_iter())
+            .filter(|line| line.contains(words))
+            .collect()
+    }
+
+    #[test]
+    fn a_machine_that_says_no_state_is_refused() {
+        let mut machine = in_state("kestrel", "ready".into());
+        (machine.as_object_mut().expect("a map")).remove("state");
+        assert!(
+            serde_json::from_value::<Machine>(machine).is_err(),
+            "a machine says its state, whatever else it leaves unsaid"
+        );
+    }
+
+    // The read that failed on 7 December: a program's, of the answer
+    // its node gives when asked for the realm's machines.
+    #[test]
+    fn a_programs_read_of_its_nodes_machines_passes_a_state_unknown_here() {
+        let answer = serde_json::json!({"Machines": [
+            in_state("kestrel", "ready".into()),
+            in_state("osprey", "dozing".into()),
+        ]});
+        let states: Vec<Readiness> = match serde_json::from_value(answer) {
+            Ok(crate::wire::Response::Machines(machines)) => {
+                machines.iter().map(|one| one.state).collect()
+            }
+            other => panic!("the answer reads as no machines: {other:?}"),
+        };
+        assert_eq!(states, [Readiness::Ready, Readiness::Unreachable]);
+    }
+
+    // The word is another machine's, so the log takes a bounded part.
+    #[test]
+    fn a_long_state_unknown_here_is_shown_cut_to_its_first_characters() {
+        let shown = "w".repeat(31) + "x";
+        let read =
+            serde_json::from_value::<Machine>(in_state("kestrel", (shown.clone() + "yz").into()));
+        assert_eq!(
+            read.map(|machine| machine.state).ok(),
+            Some(Readiness::Unreachable)
+        );
+        let told = lines_with(&shown);
+        assert_eq!(told.len(), 1, "said once: {told:?}");
+        assert!(!told[0].contains("xy"), "32 characters are shown: {told:?}");
+    }
+
     #[test]
     fn a_machine_keeps_the_revision_its_node_said_and_one_that_said_none_says_none() {
         let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
