@@ -668,6 +668,17 @@ pass "${level_tip}"
 expect merges "${level_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a change there that took back other code beside went back from nothing of the folder"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" --diff-merges=first-parent ${hush} -- src/share "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${level_tip}" \
+  "git couldn't say whether ${hush:0:12}, which ${asided:0:12}" \
+  "a git that fails saying whether what was taken back changed the folder is no yes"
 # A taking back of the very change that brought main to the folder,
 # another change there beside it, is a going back from it.
 git checkout -q -B head "${plinthed}"
