@@ -10122,7 +10122,10 @@ impl<S: Store> Shared<S> {
         // how its hander is seen ends nothing and says no lapse.
         self.sees_its_lender();
         let fed = std::mem::take(&mut hands.feeds);
-        let hand = if hands.is_taken_back() {
+        // A take-back to a machine a lend names carries its tokens, as
+        // a budget does: only one that carries none, as a cut
+        // machine's does, ends each token fed before it.
+        let hand = if hands.is_taken_back() && fed.is_empty() {
             crate::lend::lender::feeds::Hand::TakenBack
         } else {
             crate::lend::lender::feeds::Hand::Feeds(&fed)

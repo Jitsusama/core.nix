@@ -12272,8 +12272,13 @@ hand are written within its turn, so the tokens written last and
 the lend held, or left as nothing, are of one hand. A hand refused
 as no lend has the tokens it carries written all the same, and
 takes none away, though it ends the lend: a token stands until its
-own time. A take-back writes none, whatever it carries, and takes
-away every token fed before it. A node takes its hands and its
+own time. A take-back that carries tokens, as one to a machine a
+lend names does, has them written as a budget's are and takes none
+away, so a machine whose budget is refused or whose entry hands it
+nothing keeps what it is fed. One that carries none, as one to a
+machine cut off or named by no lend does, takes away every token
+fed before it; so does one from a lender none of whose mints came
+through, which can't be told from a cut. A node takes its hands and its
 looks on one thread, and a hand's turn waits on nothing, so no
 look comes between a lend
 past its time ending and the lend that takes its place; the turn

@@ -386,13 +386,14 @@ fn stamp(second: i64) -> String {
 /// there, so it takes away only what it wrote.
 pub const RECORD: &str = ".mycelium-feeds.json";
 
-/// What a hand says of the feeds: those it feeds, or that the machine
-/// lending is taken back, which ends every one.
+/// What a hand says of the feeds: those it feeds, a budget or a
+/// take-back alike, or that the lend is taken back and none is fed,
+/// which ends every one.
 #[derive(Debug, Clone, Copy)]
 pub enum Hand<'a> {
     /// The feeds the hand carries.
     Feeds(&'a [Fed]),
-    /// The lend is taken back, as a cut sends.
+    /// The lend is taken back and nothing is fed, as a cut sends.
     TakenBack,
 }
 
