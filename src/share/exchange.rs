@@ -1347,7 +1347,7 @@ impl Places {
     /// # Errors
     ///
     /// When the marks are there and can't be listed, each or all.
-    fn given_named(&self, worker: &str) -> io::Result<BTreeSet<String>> {
+    pub fn given_named(&self, worker: &str) -> io::Result<BTreeSet<String>> {
         let marks = match fs::read_dir(self.given_to(worker)) {
             Ok(marks) => marks,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
