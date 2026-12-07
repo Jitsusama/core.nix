@@ -68,6 +68,21 @@
       "name": "Open"
     },
     {
+      "id": "caught:fact:how",
+      "in": "for-you:source:caught",
+      "name": "Caught"
+    },
+    {
+      "id": "caught:fact:where",
+      "in": "for-you:source:caught",
+      "name": "Where"
+    },
+    {
+      "id": "caught:act:open",
+      "in": "for-you:source:caught",
+      "name": "Open"
+    },
+    {
       "id": "pineapple:fact:count",
       "in": "for-you:source:pineapple",
       "name": "Heard"

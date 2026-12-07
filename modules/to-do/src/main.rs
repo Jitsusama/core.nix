@@ -23,13 +23,17 @@
 //! beside each to-do as its owner wrote it, Joel's own word on it, the
 //! looks the agents left him, and what waits counted whole (stream.rs),
 //! so the bar's For You mark lights from one record rather than the
-//! shell watching three folders; and each look done with as For You's
-//! History lists it, a row ready to draw (history.rs).
+//! shell watching three folders; each look done with as For You's
+//! History lists it, a row ready to draw (history.rs); and each thing
+//! the mycelium's receptors caught and still keep, as a review asked
+//! of him (caught.rs).
 //!
 //! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
 //! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
 //! SYSTEMCTL] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
-//! [--words WORDS]]`. OWN is a folder it alone writes, its verdicts kept
+//! [--words WORDS] [--caught CAUGHT]]`. CAUGHT is the folder the
+//! mycelium's receptors keep their items in, read and never written.
+//! OWN is a folder it alone writes, its verdicts kept
 //! there as `verdicts.json` beside VERDICTS, none kept without it.
 //! SOCKET is where it answers, none served without it; LOOKS
 //! the harness's folder of looks, each of which it writes as Joel opens
@@ -65,6 +69,7 @@
 
 mod acts;
 mod bounded;
+mod caught;
 mod history;
 mod interface;
 mod judge;
@@ -122,6 +127,9 @@ enum Woken {
     /// only while a to-do waits toward it, which the daemon knows as
     /// it wakes and the thread that hears doesn't.
     Beside(WatchDescriptor),
+    /// What the receptors keep changed, or their folder came or went:
+    /// told the shell, judging nothing.
+    Caught,
     Signal,
     Journal(String),
     Ran {
@@ -148,6 +156,8 @@ struct Paths {
     settled: Option<PathBuf>,
     /// The launcher's words, for the shell.
     words: Option<PathBuf>,
+    /// The folder the receptors keep their items in, for the shell.
+    caught: Option<PathBuf>,
 }
 
 struct Daemon {
@@ -213,6 +223,8 @@ struct Daemon {
     beside: stream::Beside,
     /// History's rows of looks, as last made from them.
     history: history::History,
+    /// What the receptors keep, as last read, for the shell.
+    caught: caught::Caught,
     /// What the shell is told, where a socket is served.
     shared: Option<(Arc<Shared>, Arc<Acts>)>,
     /// The words each to-do is said in for For You, where it's given them.
@@ -710,6 +722,13 @@ impl Daemon {
         self.history.looks_changed();
     }
 
+    /// Reads what the receptors keep again, as inotify says it changed.
+    fn read_caught(&mut self) {
+        if let Some(folder) = &self.paths.caught {
+            self.caught.read(folder);
+        }
+    }
+
     /// Tells the shell every record as it stands, where a socket is
     /// served; only those that changed reach a watch. History's rows are
     /// told only where the launcher's words are, which say them.
@@ -721,6 +740,7 @@ impl Daemon {
             "waiting": stream::standing(self.paths.waiting.is_dir()),
             "looks": self.beside.looks_standing,
             "settled": self.beside.settled_standing,
+            "caught": self.caught.standing(),
         });
         let mut records = stream::records(
             &self.todos,
@@ -732,6 +752,7 @@ impl Daemon {
         if let Some(words) = &self.words {
             records.extend(self.history.records(&self.beside.looks, words, now_ms()));
         }
+        records.extend(self.caught.records(jiff::Timestamp::now()));
         acts.told(&records);
         shared.change(records, sources);
     }
@@ -975,6 +996,14 @@ fn run(
     if let Some(unit) = follower {
         follow_journal(tools.journalctl, unit, tell.clone());
     }
+    let heard = caught::Caught::default();
+    if let Some(folder) = &paths.caught {
+        let tell = tell.clone();
+        let deaf = heard.deafness();
+        caught::follow(folder.clone(), deaf, move || {
+            tell.send(Woken::Caught).is_ok()
+        })?;
+    }
     // What was found done before a restart stays done, but for a done
     // from before its to-do was raised: that is of an earlier to-do of
     // its name, as a folder left behind for a while holds. Judged here
@@ -1018,10 +1047,12 @@ fn run(
         todos: Vec::new(),
         beside: stream::Beside::default(),
         history: history::History::default(),
+        caught: heard,
         shared,
         words: vocabulary,
     };
     daemon.read_beside();
+    daemon.read_caught();
     wake(&mut daemon, &woken)
 }
 
@@ -1087,17 +1118,19 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         let mut signalled = false;
         let mut judge = false;
         let mut said = false;
+        let mut caught = false;
         for woke in first.into_iter().chain(woken.try_iter()) {
             judge |= match &woke {
-                Woken::Said => false,
+                Woken::Said | Woken::Caught => false,
                 Woken::Beside(folder) => daemon.waited.contains(folder),
                 _ => true,
             };
             said |= matches!(woke, Woken::Said);
+            caught |= matches!(woke, Woken::Caught);
             signalled |= match woke {
                 Woken::Journal(line) => daemon.follower.read(&line),
                 Woken::Signal => true,
-                Woken::Changed | Woken::Said | Woken::Beside(_) => false,
+                Woken::Changed | Woken::Said | Woken::Beside(_) | Woken::Caught => false,
                 Woken::Ran { key, check, run } => {
                     daemon.took(&key, &check, run);
                     false
@@ -1114,13 +1147,17 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         if said {
             daemon.read_beside();
         }
-        // A look or Joel's word alone is told the shell, judging nothing
-        // unless a to-do waits toward its folder; a check falling due
+        if caught {
+            daemon.read_caught();
+        }
+        // A look, Joel's word or what a receptor keeps is told the shell
+        // alone, judging nothing, a look or his word unless a to-do
+        // waits toward its folder; a check falling due
         // wakes with nothing said, and is judged. Another name nothing
         // waits on changes nothing the shell is told.
         if judge || due {
             next = daemon.tick();
-        } else if said {
+        } else if said || caught {
             daemon.tell_shell();
             next = next.into_iter().chain(daemon.history.due()).min();
         }
@@ -1159,6 +1196,10 @@ fn help() -> Help {
             "the file of Joel's word, with --socket",
         )
         .option("--words WORDS", "the launcher's words, with --socket")
+        .option(
+            "--caught CAUGHT",
+            "the folder the receptors keep their items in, with --socket",
+        )
         .exit(Exit::Usage, "it wasn't given its four folders and files")
         .exit(Exit::Failed, "it couldn't hear its folders or serve")
 }
@@ -1183,6 +1224,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let mut looks = None;
     let mut settled = None;
     let mut words = None;
+    let mut caught = None;
     let mut follower = Some("update-to-main-follows".to_owned());
     let mut tools = Tools {
         git: PathBuf::from("git"),
@@ -1208,6 +1250,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
             "--looks" => looks = rest.next().map(PathBuf::from),
             "--settled" => settled = rest.next().map(PathBuf::from),
             "--words" => words = rest.next().map(PathBuf::from),
+            "--caught" => caught = rest.next().map(PathBuf::from),
             _ => positional.push(PathBuf::from(arg)),
         }
     }
@@ -1228,6 +1271,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         looks: looks.filter(|_| socket.is_some()),
         settled: settled.filter(|_| socket.is_some()),
         words: words.filter(|_| socket.is_some()),
+        caught: caught.filter(|_| socket.is_some()),
     };
     run(paths, core.clone(), follower, tools, socket)
         .map_err(|error| Failure::new(Exit::Failed, "to-do stopped").because(error.to_string()))

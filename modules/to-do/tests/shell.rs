@@ -12,9 +12,11 @@ use std::time::{Duration, Instant};
 
 mod common;
 mod said;
+mod started;
 mod wakes;
-use common::{Running, command, state, to_dos, until};
+use common::{Running, state, to_dos, until};
 use said::{heard, refusal};
+use started::command;
 use wakes::{lines_in_a_second, waits_on};
 
 /// The daemon laid out as its unit lays it, its verdicts and Joel's

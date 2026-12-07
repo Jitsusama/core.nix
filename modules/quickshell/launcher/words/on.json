@@ -708,6 +708,30 @@
       }
     },
     {
+      "id": "for-you:source:caught",
+      "in": "on:waiting",
+      "name": "Caught",
+      "verb": "open",
+      "glyph": "branch",
+      "tells": {
+        "change": "A receptor caught this, and keeps it while it waits on you. Return opens it."
+      },
+      "states": {
+        "review": {
+          "name": "Review {change}"
+        },
+        "slack-link": {
+          "name": "Look at {change}"
+        }
+      },
+      "said": {
+        "review": "asked of you",
+        "slack-link": "linked in Slack",
+        "noCell": "no cell has this",
+        "cell": "{cell} has this"
+      }
+    },
+    {
       "id": "on:waiting:history",
       "in": "on",
       "name": "History",

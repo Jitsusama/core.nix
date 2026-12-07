@@ -18,6 +18,7 @@
 //! heard stands two minutes past its last yes, so one probe that ran past
 //! its time doesn't let go mid-call.
 
+use calls::elsewhere::seconds_of;
 use serde_json::Value;
 use std::fs;
 use std::io::{self, Read};
@@ -42,6 +43,14 @@ const FRESH: i64 = 180;
 /// How long a call heard elsewhere stands past its last yes.
 pub const HELD: Duration = Duration::from_secs(120);
 
+/// Where the kernel keeps this machine's host name.
+const HOSTNAME: &str = "/proc/sys/kernel/hostname";
+
+/// What follows for builds when this machine's own record can't be told
+/// from a peer's, as each line saying why ends.
+const BRAKED_PAST_ITS_OWN: &str =
+    "so this machine's own call record brakes builds as a call elsewhere would";
+
 /// Whether a call was heard elsewhere lately, as the thread last heard.
 pub struct Elsewhere {
     heard: Arc<Mutex<Heard>>,
@@ -56,12 +65,9 @@ impl Elsewhere {
         let (sockets, mycelium) = (sockets.to_path_buf(), mycelium.to_path_buf());
         // The node's answer holds this machine's own record too, whose call
         // the sorter already hears from the sound server.
-        let here = own_name(fs::read("/proc/sys/kernel/hostname"));
-        if here.is_empty() {
-            eprintln!(
-                "jobs-sorter: this machine's name can't be read, so its own call record brakes \
-                 builds as a call elsewhere would"
-            );
+        let (here, unnamed) = named_here(fs::read(HOSTNAME));
+        if let Some(unnamed) = unnamed {
+            eprintln!("jobs-sorter: {unnamed}");
         }
         let followed = thread::Builder::new()
             .name("calls-elsewhere".into())
@@ -103,16 +109,38 @@ impl Heard {
     }
 }
 
-/// The name this machine's node goes by, from the kernel's `hostname` as
-/// read: up to its first dot, read lossily, as mycelium's node names
-/// itself and as calls' `judge` holds its own record, so a dotted host's
-/// own record isn't heard as a call elsewhere, braking builds past its own
-/// call's end. None, empty, when it can't be read.
-fn own_name(hostname: io::Result<Vec<u8>>) -> String {
-    let Ok(hostname) = hostname else {
-        return String::new();
-    };
-    let whole = String::from_utf8_lossy(&hostname);
+/// The name this machine's node goes by, from what reading the kernel's
+/// `hostname` gave, and when that is none, the line saying why: the read's
+/// own error, or the name as read, which cuts to nothing at its first dot.
+fn named_here(hostname: io::Result<Vec<u8>>) -> (String, Option<String>) {
+    match hostname {
+        Err(error) => (
+            String::new(),
+            Some(format!(
+                "this machine's host name can't be read from {HOSTNAME} ({error}), \
+                 {BRAKED_PAST_ITS_OWN}"
+            )),
+        ),
+        Ok(hostname) => {
+            let here = own_name(&hostname);
+            let why = here.is_empty().then(|| {
+                format!(
+                    "this machine's host name, {:?}, holds nothing before its first dot, \
+                     {BRAKED_PAST_ITS_OWN}; a host name that opens with no dot mends it",
+                    String::from_utf8_lossy(&hostname).trim()
+                )
+            });
+            (here, why)
+        }
+    }
+}
+
+/// The name this machine's node goes by, from the kernel's `hostname`:
+/// up to its first dot, read lossily, as mycelium's node names itself and
+/// as calls' `judge` holds its own record, so a dotted host's own record
+/// isn't heard as a call elsewhere, braking builds past its own call's end.
+fn own_name(hostname: &[u8]) -> String {
+    let whole = String::from_utf8_lossy(hostname);
     let whole = whole.trim();
     whole
         .split_once('.')
@@ -120,79 +148,71 @@ fn own_name(hostname: io::Result<Vec<u8>>) -> String {
         .to_owned()
 }
 
-/// Whether a node's answer to `mycelium machines` says a call is on on any
-/// machine but `here` whose record was measured within [`FRESH`] of `now`,
-/// in seconds since the epoch. Only a literal `true` under `reached.call`
-/// counts. The answer is a JSON document a line, its machines' and then
-/// its builders', read up to the first that isn't JSON.
+/// What one node's answer says to the sorter.
+#[derive(Debug, Default, PartialEq)]
+struct Answered {
+    /// A call is on on a machine but this one.
+    call: bool,
+    /// A list held more than one record written as this machine, so none
+    /// was passed over as its own.
+    here_twice: bool,
+}
+
+/// What a node's answer to `mycelium machines` says: whether a call is on
+/// on any machine but `here` whose record was measured within [`FRESH`] of
+/// `now`, in seconds since the epoch, and whether its list holds `here`
+/// twice. Only a literal `true` under `reached.call` counts. The answer is
+/// a JSON document a line, its machines' and then its builders', read up
+/// to the first that isn't JSON.
 ///
 /// This machine's record is passed over as calls' `judge` passes it: when
 /// it is the one record in its list written as `here`, of any age. A node
 /// lists its own machine once and drops any other of its name, so a second
 /// is a peer that can't be told from it, whose call brakes all the same.
 /// An empty `here` is no machine, as when this one's name can't be read.
-pub fn a_call_in(answer: &str, now: i64, here: &str) -> bool {
+fn answered(answer: &str, now: i64, here: &str) -> Answered {
     let as_here = |machine: &Value| !here.is_empty() && machine["name"].as_str() == Some(here);
-    serde_json::Deserializer::from_str(answer)
+    let mut said = Answered::default();
+    for machines in serde_json::Deserializer::from_str(answer)
         .into_iter::<Value>()
         .map_while(Result::ok)
         .filter_map(|document| document["Ok"]["Machines"].as_array().cloned())
-        .any(|machines| {
-            let passed_over = machines.iter().filter(|machine| as_here(machine)).count() == 1;
-            machines.iter().any(|machine| {
-                let measured = machine["measured_at"].as_str().and_then(seconds_of);
-                let fresh = measured.is_some_and(|at| (now - FRESH..=now + 60).contains(&at));
-                let elsewhere = !(passed_over && as_here(machine));
-                elsewhere && fresh && machine["reached"]["call"] == Value::Bool(true)
-            })
-        })
-}
-
-/// The seconds since the epoch of an RFC 3339 time in UTC, as mycelium
-/// writes it, `2026-11-17T14:16:00.36Z`; any other shape is none.
-fn seconds_of(stamp: &str) -> Option<i64> {
-    let stamp = stamp.strip_suffix('Z')?;
-    let (date, time) = stamp.split_once('T')?;
-    let time = time.split_once('.').map_or(time, |(whole, _)| whole);
-    let figures = |text: &str| -> Option<Vec<i64>> {
-        text.split(['-', ':'])
-            .map(|figure| figure.parse().ok())
-            .collect()
-    };
-    let (date, time) = (figures(date)?, figures(time)?);
-    let ([year, month, day], [hour, minute, second]) = (date.as_slice(), time.as_slice()) else {
-        return None;
-    };
-    let in_range = (1..=12).contains(month)
-        && (1..=31).contains(day)
-        && (0..24).contains(hour)
-        && (0..60).contains(minute)
-        && (0..=60).contains(second);
-    in_range.then(|| {
-        days_from_civil(*year, *month, *day) * 86_400 + hour * 3_600 + minute * 60 + second
-    })
-}
-
-/// Days since 1970-01-01 of a date in the proleptic Gregorian calendar
-/// (Howard Hinnant's `days_from_civil`).
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let of_era = year - era * 400;
-    let of_year = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
-    let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    era * 146_097 + of_cycle - 719_468
+    {
+        let written_here = machines.iter().filter(|machine| as_here(machine)).count();
+        said.here_twice |= written_here > 1;
+        said.call |= machines.iter().any(|machine| {
+            let measured = machine["measured_at"].as_str().and_then(seconds_of);
+            let fresh = measured.is_some_and(|at| (now - FRESH..=now + 60).contains(&at));
+            let elsewhere = !(written_here == 1 && as_here(machine));
+            elsewhere && fresh && machine["reached"]["call"] == Value::Bool(true)
+        });
+    }
+    said
 }
 
 /// Asks each realm's node in `sockets`, every [`EVERY`], into `heard`.
+/// The first time a list holds two records written as `here`, it says so
+/// once: from then this machine's own call brakes builds past its end, and
+/// the brake's own line names a call on another machine.
 fn follow(sockets: &Path, mycelium: &Path, here: &str, heard: &Mutex<Heard>) {
+    let mut told_twice = false;
     loop {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0));
-        let yes = realms(sockets).iter().any(|(realm, socket)| {
-            ask(mycelium, realm, socket).is_some_and(|answer| a_call_in(&answer, now, here))
-        });
+        let answers: Vec<Answered> = realms(sockets)
+            .iter()
+            .filter_map(|(realm, socket)| ask(mycelium, realm, socket))
+            .map(|answer| answered(&answer, now, here))
+            .collect();
+        if !told_twice && answers.iter().any(|answer| answer.here_twice) {
+            told_twice = true;
+            eprintln!(
+                "jobs-sorter: a node lists more than one machine as {here:?}, \
+                 {BRAKED_PAST_ITS_OWN}, for as long as it does"
+            );
+        }
+        let yes = answers.iter().any(|answer| answer.call);
         heard
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -292,33 +312,13 @@ mod tests {
         listed(&[record(name, "2026-11-17T14:16:00Z", true)])
     }
 
+    /// Whether `answer` says a call is on elsewhere.
+    fn a_call_in(answer: &str, now: i64, here: &str) -> bool {
+        answered(answer, now, here).call
+    }
+
     /// 2026-11-17T14:16:00Z, in seconds since the epoch.
     const AT_0916: i64 = 1_794_924_960;
-
-    #[test]
-    fn mycelium_times_are_read_as_seconds_since_the_epoch() {
-        assert_eq!(seconds_of("1970-01-01T00:00:00Z"), Some(0), "the epoch");
-        assert_eq!(
-            seconds_of("2026-11-17T14:16:00.365918927Z"),
-            Some(AT_0916),
-            "a node's measure, with its fraction"
-        );
-        assert_eq!(
-            seconds_of("2024-02-29T23:59:59Z"),
-            Some(1_709_251_199),
-            "a leap day"
-        );
-        for unread in [
-            "2026-11-17T14:16:00",
-            "2026-11-17T14:16:00+01:00",
-            "2026-13-17T14:16:00Z",
-            "2026-11-17T24:16:00Z",
-            "2026-11-17 14:16:00Z",
-            "",
-        ] {
-            assert_eq!(seconds_of(unread), None, "{unread:?} was read as a time");
-        }
-    }
 
     #[test]
     fn this_machine_goes_by_its_host_name_up_to_the_first_dot() {
@@ -333,23 +333,44 @@ mod tests {
             (&b""[..], ""),
         ] {
             assert_eq!(
-                own_name(Ok(hostname.to_vec())),
+                own_name(hostname),
                 named,
                 "the host name {} wasn't known by its node's name",
                 hostname.escape_ascii()
             );
         }
-        assert_eq!(
-            own_name(Err(io::ErrorKind::NotFound.into())),
-            "",
-            "a host name that can't be read was taken for one"
-        );
         // Its own record, written by its node's name, is no call elsewhere
-        // on a dotted host.
-        let here = own_name(Ok(b"cistern.lan\n".to_vec()));
+        // on a dotted host, read as the sorter reads it at its start.
+        let (here, unnamed) = named_here(Ok(b"cistern.lan\n".to_vec()));
+        assert_eq!(unnamed, None, "a dotted host was said to have no name");
         assert!(
             !a_call_in(&on_a_call(HERE), AT_0916 + 30, &here),
             "a dotted host's own record was heard as a call elsewhere"
+        );
+    }
+
+    #[test]
+    fn a_host_name_that_gives_no_name_is_said_with_its_cause() {
+        let (here, said) = named_here(Err(io::Error::other("Permission denied")));
+        let said = said.unwrap_or_default();
+        assert_eq!(here, "", "a host name that can't be read was taken for one");
+        assert!(
+            said.contains("can't be read") && said.contains("Permission denied"),
+            "an unreadable host name wasn't said with the read's error: {said:?}"
+        );
+        let (here, said) = named_here(Ok(b".lan\n".to_vec()));
+        let said = said.unwrap_or_default();
+        assert_eq!(
+            here, "",
+            "a host name opening with a dot was taken for a name"
+        );
+        assert!(
+            said.contains(r#"".lan""#) && !said.contains("can't be read"),
+            "a host name that read but cut to nothing wasn't said as read: {said:?}"
+        );
+        assert!(
+            said.ends_with("mends it"),
+            "the line for a host name cut to nothing doesn't say what mends it: {said:?}"
         );
     }
 
@@ -358,22 +379,51 @@ mod tests {
         let now = AT_0916 + 30;
         let at = |call| record(HERE, "2026-11-17T14:16:00Z", call);
         let stale = record(HERE, "2026-11-17T14:00:00Z", false);
+        let stale_call = record(HERE, "2026-11-17T14:00:00Z", true);
         for (records, why) in [
             ([at(true), at(true)], "its own call beside a peer's"),
             ([at(false), at(true)], "its own no beside a peer's call"),
             ([at(true), at(false)], "a call beside a no"),
             ([stale, at(true)], "a call beside a stale record"),
         ] {
+            let said = answered(&listed(&records), now, HERE);
             assert!(
-                a_call_in(&listed(&records), now, HERE),
+                said.call,
                 "{why}, both written as this machine, wasn't heard"
+            );
+            assert!(said.here_twice, "{why} wasn't told as this machine twice");
+        }
+        for (records, why) in [
+            ([stale_call.clone(), at(false)], "a stale call beside a no"),
+            ([at(false), at(false)], "two noes"),
+            ([stale_call.clone(), stale_call], "two stale calls"),
+        ] {
+            assert!(
+                !a_call_in(&listed(&records), now, HERE),
+                "{why}, both written as this machine and neither a fresh call, was heard as one"
             );
         }
         // Each realm's node lists it once, so two answers hold no peer.
         let twice = format!("{}\n{}", on_a_call(HERE), on_a_call(HERE));
-        assert!(
-            !a_call_in(&twice, now, HERE),
+        assert_eq!(
+            answered(&twice, now, HERE),
+            Answered::default(),
             "this machine, listed once by each of two nodes, was heard as a peer"
+        );
+    }
+
+    #[test]
+    fn its_own_record_beside_a_named_peer_is_passed_over_and_the_peer_is_heard() {
+        let now = AT_0916 + 30;
+        let own = record(HERE, "2026-11-17T14:16:00Z", true);
+        let skiff = |call| record("skiff", "2026-11-17T14:16:00Z", call);
+        assert!(
+            !a_call_in(&listed(&[own.clone(), skiff(false)]), now, HERE),
+            "its own call beside a peer's no was heard as a call elsewhere"
+        );
+        assert!(
+            a_call_in(&listed(&[own, skiff(true)]), now, HERE),
+            "a peer's call beside this machine's own wasn't heard"
         );
     }
 
@@ -423,6 +473,10 @@ mod tests {
             (
                 answer("not a time", r#"{"call":true}"#),
                 "a record with no time",
+            ),
+            (
+                answer("9223372036854775807-01-01T00:00:00Z", r#"{"call":true}"#),
+                "a record from a year past 9999",
             ),
             (r#"{"Err":"no such realm"}"#.to_owned(), "a refusal"),
             ("not json".to_owned(), "an answer that isn't JSON"),

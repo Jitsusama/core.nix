@@ -7,11 +7,12 @@ use daemon_serve::asks::Domain;
 use serde_json::Value;
 
 /// The kinds of record this daemon keeps: each to-do, each look the
-/// agents left, what waits on Joel counted whole, and For You's History
-/// of looks as ready rows, with their count (history.rs).
+/// agents left, what waits on Joel counted whole, For You's History
+/// of looks as ready rows, with their count (history.rs), and each
+/// thing the receptors caught and still keep (caught.rs).
 pub const DOMAIN: Domain = Domain {
     name: "to-do",
-    kinds: &["to-do", "look", "waiting", "row", "summary"],
+    kinds: &["to-do", "look", "waiting", "row", "summary", "caught"],
     sole: &[],
     named_only: &[],
 };
@@ -81,6 +82,11 @@ mod tests {
             DOMAIN.kind_of("row:looks-history:01b53bb1"),
             Some("row"),
             "History's row of a look"
+        );
+        assert_eq!(
+            DOMAIN.kind_of("caught:github:jsama/tern#12"),
+            Some("caught"),
+            "a change a receptor caught"
         );
         assert_eq!(
             DOMAIN.kind_of("to-do:"),
