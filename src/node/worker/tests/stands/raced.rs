@@ -465,3 +465,31 @@ async fn a_line_a_running_nodes_watch_lost_is_as_new_as_the_read_that_found_it()
         "a line the watch lost was let go for when its id says it was sent"
     );
 }
+
+// Round council-20261207T035951752-000089 (F10): the rule for lines
+// that land while a node runs, stated. What goes over the 256 kept
+// is the first to land, whatever each id says: a stamp is its
+// sender's word, and a room keeps to its own clock. So a line that
+// lands for a seat yet to present is the one let go where 256 land
+// after it, though each of them says it was sent before it, as the
+// lines a link brings in after a long parting do.
+#[tokio::test(start_paused = true)]
+async fn a_line_that_lands_before_256_others_goes_though_each_says_it_was_sent_first() {
+    let (room, apart) = (tempfile::tempdir(), tempfile::tempdir());
+    let (room, apart) = (room.expect("a folder"), apart.expect("a folder"));
+    let (again, hold) = ran_across_a_start(room.path(), apart.path()).await;
+    again.read_sessions();
+    again.read_messages();
+    looked(&again).await;
+    // Stamped ahead of this node's clock, so each after it says it
+    // was sent before it however long they take to land.
+    lands(&again, &sent(-50_000, &["@3WRKR5"])).await;
+    for landed in 0..256 {
+        lands(&again, &sent(2_900 - landed, &["@9WRKR9"])).await;
+    }
+    assert_eq!(
+        woken_as_it_parks(&again, &hold).await,
+        None,
+        "the first line to land outlasted 256 that landed after it"
+    );
+}
