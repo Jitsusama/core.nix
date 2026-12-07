@@ -300,14 +300,22 @@ def waits(unanswered: list, cells: list, state: dict, now: float) -> list:
     for key in [k for k in said if k not in open_now]:
         del said[key]
     due = []
-    by_hub = {}
+    # One entry for each session that waits, however many questions it
+    # has open: its oldest, whom they wait on between them, and how many.
+    fresh = {}
     for key, (q, outside, minutes) in sorted(open_now.items()):
         if key in said:
             continue
         said[key] = now
-        opens = " ".join(q.get("text", "").split())[:90]
-        by_hub.setdefault(leads[q["from"]], []).append(
-            f"{q['from']} has waited {minutes} min on {' or '.join(outside)} (\"{opens}…\")"
+        fresh.setdefault(q["from"], []).append((minutes, outside, q))
+    by_hub = {}
+    for asker, theirs in sorted(fresh.items()):
+        minutes, _, oldest = max(theirs, key=lambda one: one[0])
+        on_whom = sorted({who for _, outside, _ in theirs for who in outside})
+        opens = " ".join(oldest.get("text", "").split())[:90]
+        count = f"{len(theirs)} questions, the oldest " if len(theirs) > 1 else ""
+        by_hub.setdefault(leads[asker], []).append(
+            f"{asker} has waited {minutes} min on {', '.join(on_whom)} ({count}\"{opens}…\")"
         )
     for hub, each in sorted(by_hub.items()):
         due.append(
