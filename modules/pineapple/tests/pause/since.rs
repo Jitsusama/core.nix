@@ -116,6 +116,7 @@ fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
     let told = whys(&unwritten);
     assert!(
         unwritten.froze.is_empty()
+            && unwritten.stopped == ["cadence.timer"]
             && told.len() == 2
             && unwritten.unheld[0].what == "work"
             && told[0].starts_with(
@@ -124,7 +125,8 @@ fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
             )
             && told[0].ends_with("; the note is tried again at each look")
             && told[1].starts_with("couldn't note that agents' starts are asked refused"),
-        "which is told, and the look goes on to agents' starts, told too: {told:?}"
+        "which is told, the timer stopped again said as that and nothing as new, and \
+         the look goes on to agents' starts, told too: {told:?}"
     );
     fs::remove_dir(&way).expect("the way cleared");
     here.timers.push("cadence.timer".to_owned());
@@ -132,20 +134,22 @@ fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
     assert_eq!(
         (
             written.froze,
+            written.stopped,
             written.unheld.len(),
             written.asked_starts,
             asked_with(&here, "systemctl --user stop")
         ),
         (
-            ["work-9-9.scope", "pain-hear.timer", "cadence.timer"]
+            ["work-9-9.scope", "pain-hear.timer"]
                 .map(str::to_owned)
                 .to_vec(),
+            vec!["cadence.timer".to_owned()],
             0,
             true,
             vec!["systemctl --user stop -- pain-hear.timer cadence.timer".to_owned()]
         ),
-        "once the record can be written the work is frozen, each timer stopped and the \
-         starts listed"
+        "once the record can be written the work is frozen, each timer stopped, the one \
+         the stop had stopped said apart from what is new, and the starts listed"
     );
     let record = json(&state.join("paused/stop-all-1.json"));
     let times = |key: &str, name: &str| {
@@ -534,6 +538,45 @@ fn a_timer_systemd_wont_stop_or_work_it_wont_freeze_is_told_and_not_as_paused() 
 }
 
 #[test]
+fn a_timer_the_stop_stopped_that_runs_again_is_said_stopped_again_and_not_as_new() {
+    let state = scratch("timer-again");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    // Something starts a timer the stop stopped, before each look.
+    for at in [2, 3] {
+        here.timers.push("cadence.timer".to_owned());
+        let look = tended(&plan(), &state, at, &mut here);
+        assert_eq!(
+            (
+                look.froze,
+                look.stopped,
+                &here.timers,
+                named(&state, "cadence.timer")
+            ),
+            (Vec::new(), vec!["cadence.timer".to_owned()], &Vec::new(), 1),
+            "it is stopped again and said as that at each look, never as new to the \
+             stop, and stays written down once"
+        );
+    }
+    here.timers.push("cadence.timer".to_owned());
+    here.refusing = Some("--user stop");
+    let look = tended(&plan(), &state, 4, &mut here);
+    assert_eq!(
+        (whys(&look), &look.froze, &look.stopped),
+        (
+            vec![
+                "couldn't stop agents' timers cadence.timer: refused here; they are \
+                 stopped again at each look"
+            ],
+            &Vec::new(),
+            &Vec::new()
+        ),
+        "and one systemd wouldn't stop isn't said stopped again"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_timer_that_ends_as_the_stop_of_the_rest_is_refused_isnt_told_as_running() {
     let state = scratch("timer-ended");
     let mut here = machine();
@@ -555,16 +598,18 @@ fn a_timer_that_ends_as_the_stop_of_the_rest_is_refused_isnt_told_as_running() {
          running are asked stopped once more without it"
     );
     assert_eq!(
-        (whys(&look), &look.froze),
+        (whys(&look), &look.froze, &look.stopped),
         (
             vec![
                 "couldn't stop agents' timers cadence.timer, pain-hear.timer: refused here; \
                  they are stopped again at each look"
             ],
+            &Vec::new(),
             &vec!["cadence-day.timer".to_owned()]
         ),
         "and where that is refused, only those two are told as running, with why they \
-         were refused and not what was said of the other, which is as good as stopped"
+         were refused and not what was said of the other, which is as good as stopped \
+         and, as one the stop had stopped, said stopped again and not as new"
     );
     let _ = fs::remove_dir_all(&state);
 }

@@ -135,6 +135,9 @@ pub struct Tended {
     pub skipped: bool,
     /// Agents' work started since the stop, frozen now.
     pub froze: Vec<String>,
+    /// Agents' timers the stop had stopped, found running and stopped
+    /// again.
+    pub stopped: Vec<String>,
     /// The realms whose agents' starts, open while a stop stands, are
     /// refused now; mycelium's own realm is the empty name.
     pub refused: Vec<String>,
@@ -413,6 +416,7 @@ pub fn tend(
             // by up to three asks' wait once a minute, as it does a stop.
             let again = standing::hold(plan, state, &mut paused, runs);
             tended.froze.extend(again.paused);
+            tended.stopped.extend(again.again);
             tended.unheld.extend(again.unheld);
             if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
                 starts.gather(&mut tended, asked);

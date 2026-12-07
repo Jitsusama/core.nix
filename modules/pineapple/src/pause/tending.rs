@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 
-use super::standing::{each_look, held_again, rests_on, starts_of};
+use super::standing::{TIMERS, each_look, held_again, rests_on, starts_of};
 use super::{Plan, Runs, Tended, one_line, refused_again, said, tend};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -32,7 +32,8 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 /// one look to the next: each stop's failing resume by its id, each thing
 /// a standing stop couldn't hold by what it is of, a realm's starts
 /// among them, and each realm whose starts keep being let go, with
-/// when they were last refused again. So one
+/// when they were last refused again, as each timer the stop stopped
+/// that keeps being started, with when it was last stopped again. So one
 /// stop's or one realm's failing words hold back none of another's, and
 /// one realm failing in two ways spends one ration. It holds too a tend
 /// that fails whole, and since when each look has been passed over.
@@ -43,6 +44,8 @@ pub struct Tending {
     unheld: BTreeMap<String, Lasting>,
     refused: BTreeMap<String, u64>,
     undone: BTreeMap<String, Hourly>,
+    stopped: BTreeMap<String, u64>,
+    starting: Lasting,
     failing: Lasting,
     passed: Option<Passed>,
     unlooked: Lasting,
@@ -89,8 +92,15 @@ const TENDED: &str = "what a stop paused is tended again";
 /// How long after a realm's starts were refused again another refusal of
 /// them reads as something that keeps letting them go, in milliseconds:
 /// some minutes, so that two stops standing, each asking in its own
-/// minute, read as one stop's asks do.
+/// minute, read as one stop's asks do. A timer the stop stopped that is
+/// stopped again reads the same way for as long.
 const LET_GO_MS: u64 = 5 * 60_000;
+
+/// What is said of timers the stop had stopped that a look stopped again.
+const STOPPED_AGAIN: &str = "stopped agents' timers found running again";
+
+/// What is said once timers something kept starting stay stopped.
+const STAY_STOPPED: &str = "agents' timers the stop stopped are no longer found running again";
 
 impl Tending {
     /// Tends what a stop paused on `host` at `at`, in milliseconds, as
@@ -211,8 +221,11 @@ impl Tending {
             self.unheld.clear();
             self.undone.clear();
             self.refused.clear();
+            self.stopped.clear();
+            self.starting = Lasting::default();
         }
         self.stood.clone_from(&tended.stood);
+        lines.extend(self.restarted(tended, at));
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
         let mut over = Vec::new();
         self.unheld.retain(|what, told| {
@@ -278,6 +291,46 @@ impl Tending {
                 let told = self.resuming.entry(stop.clone()).or_default();
                 lines.extend(told.tells(line, at));
             }
+        }
+        lines
+    }
+
+    /// The lines for agents' timers the stop had stopped that this look
+    /// found running and stopped again: a plain one for those not
+    /// stopped again within [`LET_GO_MS`], as a switch starts each
+    /// timer once, and for those that were a warning rationed hourly,
+    /// since something keeps starting them and each look would
+    /// otherwise tell it. That warning's end is said where it was told,
+    /// at the first look that held agents' timers with none stopped
+    /// again within that time; a look that couldn't list them, note
+    /// them or stop them says nothing of it.
+    fn restarted(&mut self, tended: &Tended, at: u64) -> Vec<String> {
+        self.stopped
+            .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
+        let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
+        let held = !fails(TIMERS) && !rests_on(TIMERS).iter().any(|on| fails(on));
+        let mut lines = Vec::new();
+        if held && tended.stopped.is_empty() && self.stopped.is_empty() {
+            lines.extend(self.starting.ends(STAY_STOPPED, "their starting", at));
+        }
+        let (again, first): (Vec<String>, Vec<String>) = tended
+            .stopped
+            .iter()
+            .cloned()
+            .partition(|timer| self.stopped.contains_key(timer));
+        if !first.is_empty() {
+            lines.push(format!("{STOPPED_AGAIN}: {}", first.join(", ")));
+        }
+        if !again.is_empty() {
+            let line = format!(
+                "<4>{STOPPED_AGAIN}, as within the five minutes before: {}; something \
+                 keeps starting what the stop stopped, so a timer may fire between looks",
+                again.join(", ")
+            );
+            lines.extend(self.starting.tells(line, at));
+        }
+        for timer in &tended.stopped {
+            self.stopped.insert(timer.clone(), at);
         }
         lines
     }

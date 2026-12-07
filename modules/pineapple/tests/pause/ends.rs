@@ -87,13 +87,15 @@ fn a_look_that_couldnt_note_whats_new_says_nothing_of_timers_it_may_have_left() 
     here.units.push(running("work-9-9.scope", "jobs.slice"));
     let unnoted = told(&mut tending, &plan(), &state, 4, &mut here);
     assert!(
-        unnoted.len() == 1
-            && unnoted[0].starts_with(
+        unnoted.len() == 2
+            && unnoted[0] == "stopped agents' timers found running again: pain-hear.timer"
+            && unnoted[1].starts_with(
                 "<4>couldn't note agents' work or timers started since the stop, so they \
                  run on"
             ),
-        "a look that couldn't write down what is new says so, and not that no timer is \
-         left running, as one it couldn't note would be: {unnoted:?}"
+        "a look that couldn't write down what is new says so beside the timer it \
+         stopped again, and not that no timer is left running, as one it couldn't note \
+         would be: {unnoted:?}"
     );
     fs::remove_dir(&way).expect("the way cleared");
     assert_eq!(
