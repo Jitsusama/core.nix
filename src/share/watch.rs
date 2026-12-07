@@ -737,6 +737,102 @@ mod tests {
         shut.open();
     }
 
+    // What a look keeps of a record, read once, stands only while
+    // nothing is heard of the record: when it was last heard is a
+    // count that only rises, whatever a look took meanwhile, and no
+    // count at all while the record isn't watched.
+    #[test]
+    fn a_record_reads_as_heard_only_when_something_was_heard_of_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let none = BTreeSet::new();
+        assert_eq!(watch.record_heard_at(QUEST), None, "not watched yet");
+        watch.to_look_at(QUEST, &none);
+        watch.to_look_at(OTHER, &none);
+        let first = watch.record_heard_at(QUEST).expect("watched now");
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            Some(first),
+            "with nothing heard it reads as it did"
+        );
+        let readme = |id: &str| Heard::At(records.join(id).join("README.md"));
+        watch.early.push(readme(OTHER));
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            Some(first),
+            "another quest's record changing is nothing heard of this one"
+        );
+        watch.early.push(readme(QUEST));
+        let second = watch.record_heard_at(QUEST).expect("watched still");
+        assert!(second > first, "heard to change, it reads later");
+        assert!(watch.to_look_at(QUEST, &none).1, "and its record is walked");
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            Some(second),
+            "a look that takes what was heard moves nothing of when it was"
+        );
+        watch.hear_anything();
+        let third = watch.record_heard_at(QUEST).expect("watched still");
+        assert!(third > second, "anything may have changed, this record too");
+    }
+
+    #[test]
+    fn a_record_not_watched_reads_as_heard_at_no_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST]);
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let none = BTreeSet::new();
+        watch.to_look_at(QUEST, &none);
+        let first = watch.record_heard_at(QUEST).expect("watched");
+        // Heard of whole, as one gone or made anew, it is watched no
+        // longer until a look names it again.
+        watch.early.push(Heard::At(records.join(QUEST)));
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            None,
+            "heard gone or made anew"
+        );
+        let gone = watch.records_heard[QUEST];
+        assert!(gone > first, "heard as it went");
+        watch.to_look_at(QUEST, &none);
+        let again = watch.record_heard_at(QUEST).expect("watched again");
+        assert!(
+            again > gone,
+            "taken to watch again it reads later still, whatever changed meanwhile"
+        );
+        watch.forget(QUEST);
+        assert_eq!(watch.record_heard_at(QUEST), None, "forgotten");
+        // A watch with no watcher watches nothing.
+        let mut unwatched = Watch::watched_by(scratch, records, |_| {
+            Err(notify::Error::generic("no watcher to be had"))
+        });
+        unwatched.to_look_at(QUEST, &none);
+        assert_eq!(unwatched.record_heard_at(QUEST), None, "never watched");
+    }
+
+    // A watch gone deaf hears nothing, so it says nothing of when.
+    #[test]
+    fn a_record_of_a_deaf_watch_reads_as_heard_at_no_time() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        // A quest is two paths, and this stream starts for no more.
+        let (counting, _) = Counting::holding_at_most(2);
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        watch.to_look_at(QUEST, &notes);
+        assert!(watch.record_heard_at(QUEST).is_some(), "watched");
+        watch.to_look_at(OTHER, &notes);
+        assert!(watch.deaf.is_some(), "the stream stopped");
+        assert_eq!(
+            watch.record_heard_at(QUEST),
+            None,
+            "what was watched before the stream stopped is heard no more"
+        );
+    }
+
     #[test]
     fn a_watch_that_overflows_has_a_folder_not_there_walked_too() {
         let dir = tempfile::tempdir().expect("a temporary folder");

@@ -26723,6 +26723,143 @@ mod tests {
         );
     }
 
+    /// Skiff's end of a link to kestrel, sharing the quest, after
+    /// looks enough that its record is watched and nothing more is
+    /// heard of it. The first look takes the record to watch; a mark
+    /// written in it then is waited for, so whatever the watcher was
+    /// to tell of before, as macOS tells late of what was made just
+    /// before a watch, has come; and the looks after take it all in.
+    fn looked_at_idle(skiff: &Machine, kestrel: &Machine) -> Exchange {
+        skiff.write("README.md", "# Shared\n");
+        share(skiff, QUEST);
+        let mut near = skiff.exchange(kestrel);
+        near.look().expect("skiff looks");
+        skiff.write("mark.md", "heard\n");
+        let mark = skiff.places.quests.join(QUEST).join("mark.md");
+        assert!(
+            near.watch.wait_for(&mark, HEARD_WITHIN),
+            "the watcher hears the mark"
+        );
+        for _ in 0..3 {
+            near.look().expect("skiff looks");
+        }
+        near
+    }
+
+    /// Whether the Shares among `says` names the quest as ended.
+    fn said_ended_in(says: &[Say]) -> Option<bool> {
+        says.iter().find_map(|say| match say {
+            Say::Shares { ended, .. } => Some(ended.contains(QUEST)),
+            _ => None,
+        })
+    }
+
+    // A quest that ends, or is opened again, after looks that heard
+    // nothing of its record is said so at the look that hears it.
+    #[test]
+    fn a_quest_ended_after_looks_that_heard_nothing_is_said_ended_once_heard() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+        skiff.write("README.md", &concluded());
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears the README written"
+        );
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "said ended at the look that heard its record change: {says:?}"
+        );
+        skiff.write("README.md", "# Shared\n");
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears it written again"
+        );
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(false),
+            "and said live at the look that heard it opened again: {says:?}"
+        );
+    }
+
+    // A README that is a link is written where no watch of the record
+    // hears, so what it says is read at each look.
+    #[test]
+    fn a_readme_that_is_a_link_is_read_at_each_look() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let kept = skiff.places.home.join("kept-elsewhere.md");
+        fs::create_dir_all(&skiff.places.home).expect("made");
+        fs::write(&kept, "# Shared\n").expect("written");
+        let record = skiff.places.quests.join(QUEST);
+        fs::create_dir_all(&record).expect("made");
+        std::os::unix::fs::symlink(&kept, record.join("README.md")).expect("linked");
+        share(&skiff, QUEST);
+        let mut near = skiff.exchange(&kestrel);
+        for _ in 0..3 {
+            near.look().expect("skiff looks");
+        }
+        fs::write(&kept, concluded()).expect("written");
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "what the link leads to says it ended, of which no watch here hears: {says:?}"
+        );
+    }
+
+    // A README that couldn't be read says nothing of its quest, and
+    // nothing is heard when it can be read again: new bits are no
+    // change a watch tells of.
+    #[test]
+    fn a_readme_that_couldnt_be_read_is_read_again_at_the_next_look() {
+        use std::os::unix::fs::PermissionsExt;
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+        skiff.write("README.md", &concluded());
+        let moded = |bits: u32| fs::set_permissions(&readme, fs::Permissions::from_mode(bits));
+        moded(0o000).expect("shut");
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears the README written"
+        );
+        let looked = near.look();
+        moded(0o644).expect("opened");
+        looked.expect("skiff looks");
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "read again once it can be, though nothing was heard of it: {says:?}"
+        );
+    }
+
+    // A record moved away and made anew at its path is another folder
+    // than the one watched.
+    #[test]
+    fn a_record_made_anew_has_its_readme_read_anew() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let record = skiff.places.quests.join(QUEST);
+        fs::create_dir_all(&skiff.places.home).expect("made");
+        fs::rename(&record, skiff.places.home.join("moved-away")).expect("moved away");
+        skiff.write("README.md", &concluded());
+        // Whatever the watcher tells of it, if anything.
+        near.watch.wait(HEARD_WITHIN);
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "the README of the record made anew is the one read: {says:?}"
+        );
+    }
+
     // 7 December 2026: a node sharing 710 quests asked its disk, at
     // each look of each link to a worker, a second apart, whether that
     // worker was given each of them, though a worker is given a few.
