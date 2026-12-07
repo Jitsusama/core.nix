@@ -124,10 +124,17 @@ Programs run beside the repository rather than built into the command:
   index, its folder or its objects lie, its grafts, shallow file
   and replaced objects, and settings handed on as to a hook's
   child. So the check reads the repository it is run in and works
-  in a clone of its own, and a shell that named one is told which
-  was read. Not covered: a
+  in a clone of its own, and a shell that named another is told
+  which was read before anything is, as one that handed settings
+  is told they were set aside. The clone takes no template and
+  names no folder of hooks, so no hook of the shell's or of a
+  writer's own settings runs in it, and no object is read in the
+  stead of one the repository has replaced. Not covered: a
   merge driver or a `merge` attribute, which decides what a revert
-  leaves, and a link under `src` to a file under `tests`.
+  leaves; a link under `src` to a file under `tests`; a shell
+  whose one way to have git trust the folder was a setting it
+  handed, which git then refuses in its own words; and what else
+  a writer's own settings have git run in the clone, as a filter.
   A Rust file built for tests alone, as a stand-in
   declared straight under `#[cfg(test)]`, is a test's whole, and what
   a commit touches is read in the tree the pins run in. A file of
