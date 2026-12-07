@@ -39379,6 +39379,56 @@ mod tests {
         );
     }
 
+    // Our council 000130, F10, and 20JEF4's 18cdd0d3, 6 December 2026:
+    // a node passed a build on to whatever end said a room's name, so
+    // an end nothing proved learned the path of the build and, by
+    // answering that it restarted, held the passing's turn for ten
+    // minutes while no real room was asked. A room hears a build
+    // passed on only of a room something proved, and passes one on to
+    // no other.
+    #[tokio::test]
+    async fn a_build_is_passed_on_to_no_end_that_nothing_proved() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far_writing, asks) = skiff_a_room_asking_tern(dir.path(), |end| end).await;
+        let take = || {
+            let said = json!({"kind": "mycelium", "path": a_build()});
+            serde_json::from_value::<crate::take::Take>(said).expect("a take reads")
+        };
+        let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
+        let reply = {
+            let mut asking = std::pin::pin!(asks.pass("tern", take()));
+            tokio::select! {
+                biased;
+                reply = &mut asking => reply,
+                heard = heard_until(&mut lines, takes) => {
+                    panic!("an end nothing proved was passed a build: {heard:?}")
+                }
+            }
+        };
+        let unproved = "skiff passes no build on to tern: nothing proved it is tern, neither the \
+                        key this link came in by nor this node's dial of a line of its SSH file";
+        assert!(
+            matches!(&reply, Ok(Err(why)) if why == unproved),
+            "its node is answered why, as a room that refused it would answer: {reply:?}"
+        );
+
+        // What a client asks still crosses, for the far end to judge:
+        // a maker's dial by a program proves no name either, and its
+        // take of the room it made goes by that.
+        let mut asking = std::pin::pin!(asks.take("tern", take()));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, takes) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        let written = serde_json::to_value(heard.last().expect("a frame")).expect("it writes");
+        assert_eq!(
+            written["Take"].get("passed"),
+            None,
+            "and the first take to cross is the client's: {heard:?}"
+        );
+    }
+
     // KP0L6A ae8eebc8, 6 December 2026: the end that asks a take
     // writes that it goes onward only where the take its node handed
     // it says so, asked by a client or passed on, so a room beside
