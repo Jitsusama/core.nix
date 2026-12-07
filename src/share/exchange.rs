@@ -18726,6 +18726,256 @@ mod tests {
         assert_eq!(wants(far.ask_more(QUEST)), ["record/note-04.md"]);
     }
 
+    /// Skiff holding ten notes of the quest, kestrel sharing it and
+    /// lacking them, their two ends of a link, and the eight notes
+    /// kestrel's end asks of skiff's first, in the order asked.
+    fn eight_asked_of_ten() -> (Machine, Machine, Exchange, Exchange, Vec<String>) {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        skiff.write("README.md", "# Shared\n");
+        for nth in 0..10 {
+            let note = format!("attachments/note-{nth:02}.md");
+            skiff.write(&note, &format!("note {nth}\n"));
+        }
+        share(&skiff, QUEST);
+        shared(&kestrel, QUEST, "# Shared\n");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.look().expect("skiff looks");
+        let queued = far.to_want.entry(QUEST.to_owned()).or_default();
+        for nth in 0..10 {
+            queued.insert(format!("record/attachments/note-{nth:02}.md"));
+        }
+        // They leave as any ask does.
+        let asks = far.ask_more(QUEST);
+        let asked = wanted_of(far.outbound(asks));
+        assert_eq!(asked.len(), ASKED_AT_ONCE, "eight are asked at once");
+        (skiff, kestrel, near, far, asked)
+    }
+
+    /// The files `says` asks for, in the order asked.
+    fn wanted_of(says: Vec<Say>) -> Vec<String> {
+        let files = says.into_iter().filter_map(|say| match say {
+            Say::Want { file, .. } => Some(file),
+            _ => None,
+        });
+        files.collect()
+    }
+
+    /// What `far` says back as it hears `near`'s answer to its ask for
+    /// file `key`.
+    fn answered(near: &mut Exchange, far: &mut Exchange, key: &str) -> Vec<Say> {
+        let mut says = Vec::new();
+        for say in sent(near, key) {
+            says.extend(far.hear(say).expect("the answer is heard"));
+        }
+        says
+    }
+
+    /// Whether `far` holds a turn for file `key` of the quest.
+    fn holds_turn(far: &Exchange, key: &str) -> bool {
+        far.wanted.contains_key(&(QUEST.to_owned(), key.to_owned()))
+    }
+
+    #[test]
+    fn an_ask_answered_in_its_turn_gives_up_no_turn_asked_after_it() {
+        let (_skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        // One whose name sorts ahead of all asked waits its turn, so
+        // the order asked is not the order of the names.
+        let early = "record/attachments/early.md";
+        let queued = far.to_want.entry(QUEST.to_owned()).or_default();
+        queued.insert(early.to_owned());
+        let next = wanted_of(answered(&mut near, &mut far, &asked[0]));
+        assert_eq!(
+            kestrel.read("attachments/note-00.md").as_deref(),
+            Some("note 0\n"),
+            "the first asked lands"
+        );
+        assert_eq!(next, [early], "and its turn alone goes to the next");
+        answered(&mut near, &mut far, &asked[1]);
+        assert!(
+            asked[2..].iter().all(|key| holds_turn(&far, key)) && holds_turn(&far, early),
+            "those asked after one answered keep their turns, whatever their names"
+        );
+        assert!(far.unanswered.is_empty(), "none: {:?}", far.unanswered);
+    }
+
+    // A file said again while it is asked is asked again in the turn
+    // it holds, and answered where it was first asked.
+    #[test]
+    fn a_file_said_again_while_asked_gives_up_no_turn_as_it_is_answered() {
+        let (skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        let before = crate::lines::said().len();
+        skiff.write("attachments/note-00.md", "note 0, written again\n");
+        near.watch.hear_anything();
+        let mut again = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            again.extend(far.hear(say).expect("kestrel hears"));
+        }
+        assert_eq!(wanted_of(again), [asked[0].clone()], "it is asked again");
+
+        answered(&mut near, &mut far, &asked[0]);
+        assert_eq!(
+            kestrel.read("attachments/note-00.md").as_deref(),
+            Some("note 0, written again\n"),
+            "it lands as it is now"
+        );
+        assert!(
+            asked[1..].iter().all(|key| holds_turn(&far, key)) && far.unanswered.is_empty(),
+            "those asked between its two asks keep their turns: {:?}",
+            far.unanswered
+        );
+        // Asked twice and answered once, it is asked a third time as
+        // it is said again, while the second ask may still be
+        // answered: that answer, come ahead of asks made since, gives
+        // up none of them either.
+        skiff.write("attachments/note-00.md", "note 0, written a third time\n");
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("kestrel hears");
+        }
+        let third = wanted_of(answered(&mut near, &mut far, &asked[1]));
+        assert_eq!(
+            third,
+            [asked[0].clone()],
+            "it is asked again in a turn freed"
+        );
+        answered(&mut near, &mut far, &asked[0]);
+        let since = "record/attachments/note-08.md";
+        assert!(
+            asked[2..].iter().all(|key| holds_turn(&far, key)) && holds_turn(&far, since),
+            "those asked since its second ask keep their turns: {:?}",
+            far.unanswered
+        );
+        let said = crate::lines::said();
+        assert_eq!(
+            times(&said[before..], "went unanswered"),
+            0,
+            "and none is said gone"
+        );
+    }
+
+    // A file said again while asked is asked again in the turn it
+    // holds, and the first of its two asks may never be answered: an
+    // answer to a file asked between the two is no word on the second.
+    #[test]
+    fn a_file_asked_again_in_its_turn_keeps_it_as_one_asked_between_is_answered() {
+        let (skiff, _kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        skiff.write("attachments/note-00.md", "note 0, written again\n");
+        near.watch.hear_anything();
+        for say in near.look().expect("skiff looks") {
+            far.hear(say).expect("kestrel hears");
+        }
+        answered(&mut near, &mut far, &asked[1]);
+        assert!(
+            holds_turn(&far, &asked[0]) && far.unanswered.is_empty(),
+            "asked twice, it keeps its turn as one asked between is answered: {:?}",
+            far.unanswered
+        );
+        assert_eq!(
+            far.asked_of(QUEST),
+            ASKED_AT_ONCE,
+            "and no more are asked at once"
+        );
+    }
+
+    // A carry sends its quest's shares ahead of other quests', so one
+    // quest's answer says nothing of another quest's asks.
+    #[test]
+    fn an_answer_gives_up_no_turn_of_another_quest() {
+        let (_skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        shared(&kestrel, KEPT_FIRST, "# Kept\n");
+        let other = (
+            KEPT_FIRST.to_owned(),
+            "record/attachments/other.md".to_owned(),
+        );
+        let queued = far.to_want.entry(other.0.clone()).or_default();
+        queued.insert(other.1.clone());
+        let asks = far.ask_more(KEPT_FIRST);
+        assert_eq!(far.outbound(asks).len(), 1, "the other quest's is asked");
+        // The ninth of the first quest is asked after it, as the first
+        // is answered, and answered once the eight before it are.
+        for key in &asked {
+            answered(&mut near, &mut far, key);
+        }
+        answered(&mut near, &mut far, "record/attachments/note-08.md");
+        assert_eq!(
+            kestrel.read("attachments/note-08.md").as_deref(),
+            Some("note 8\n"),
+            "the ninth lands"
+        );
+        assert!(
+            far.wanted.contains_key(&other) && far.unanswered.is_empty(),
+            "the other quest's ask, made before the ninth's, keeps its turn"
+        );
+    }
+
+    // A quest withheld from the other end is asked nothing: a file of
+    // it that comes is kept back, and its turn is asked no file more.
+    #[test]
+    fn an_answer_of_a_quest_withheld_asks_no_file_more() {
+        let (_skiff, kestrel, mut near, mut far, asked) = eight_asked_of_ten();
+        {
+            let mut held = kestrel.places.ledgers().hold(QUEST).expect("held");
+            held.ledger.above = true;
+            held.keep().expect("shared for those under it");
+        }
+        far.withhold_above(true);
+        let more = wanted_of(answered(&mut near, &mut far, &asked[1]));
+        assert!(more.is_empty(), "nothing is asked of it: {more:?}");
+        assert_eq!(
+            kestrel.read("attachments/note-01.md"),
+            None,
+            "nor its file taken"
+        );
+    }
+
+    // A worker's file said again while asked is asked no second time:
+    // the ask out brings it as it is now, and it waits out the time.
+    #[test]
+    fn an_ask_a_worker_said_again_keeps_its_turn_as_a_later_ask_is_answered() {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let says = |near: &mut Exchange, key: &str, body: &[u8]| {
+            let wants = near
+                .hear(Say::Holds {
+                    quest: QUEST.to_owned(),
+                    files: BTreeMap::from([(key.to_owned(), holding(body))]),
+                })
+                .expect("skiff hears what tern holds");
+            asked(&wants).len()
+        };
+        let first = "record/attachments/a.md";
+        assert_eq!(says(&mut near, first, b"one\n"), 1, "asked");
+        assert_eq!(says(&mut near, first, b"two\n"), 0, "not again while asked");
+        let rest = (0..15).map(|n| format!("record/attachments/b{n:02}.md"));
+        let taken: usize = rest.map(|key| says(&mut near, &key, b"more\n")).sum();
+        assert_eq!(taken, ASKED_AT_ONCE - 1, "the turns left are taken");
+
+        let next = near
+            .hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: "record/attachments/b00.md".to_owned(),
+                state: holding(b"more\n"),
+                body: Some(STANDARD.encode("more\n")),
+                mode: None,
+            })
+            .expect("an answer taken");
+        assert_eq!(
+            asked(&next),
+            [(QUEST, "record/attachments/b07.md")],
+            "the answered file's turn goes to the next waiting"
+        );
+        assert!(
+            holds_turn(&near, first),
+            "and the one said again, asked before it, keeps its own"
+        );
+    }
+
     // What is named past a handover has no file before the handover's
     // to go by, and is found past all of them.
     #[test]
@@ -18811,16 +19061,29 @@ mod tests {
         }
         assert_eq!(far.asked_of(QUEST), ASKED_AT_ONCE, "every turn is asked");
         let key = format!("record/{big}");
-        let want = wants
+        // Answered in the order asked, as an end answers them: what was
+        // asked before the big file is answered before it, its turn
+        // going to the quest's next.
+        let asks = wants
             .into_iter()
-            .find(|say| matches!(say, Say::Want { file, .. } if *file == key))
-            .expect("the big file is among the first asked");
-        let said: Vec<Say> = near
-            .hear(want)
-            .expect("skiff answers")
-            .into_iter()
-            .flat_map(|piece| far.hear(piece).expect("kestrel hears the piece"))
-            .collect();
+            .filter(|say| matches!(say, Say::Want { .. }));
+        let (mut said, mut found) = (Vec::new(), false);
+        for want in asks {
+            found = matches!(&want, Say::Want { file, .. } if *file == key);
+            said.clear();
+            for answer in near.hear(want).expect("skiff answers") {
+                said.extend(far.hear(answer).expect("kestrel hears the answer"));
+            }
+            if found {
+                break;
+            }
+        }
+        assert!(found, "the big file is among the first asked");
+        assert_eq!(
+            far.asked_of(QUEST),
+            ASKED_AT_ONCE,
+            "every turn is asked still"
+        );
         assert!(
             matches!(said.as_slice(), [Say::Want { at: Some(at), .. }] if *at == PIECE),
             "only the next piece is asked: {said:?}"
