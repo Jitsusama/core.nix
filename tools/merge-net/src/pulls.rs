@@ -369,6 +369,42 @@ mod tests {
     }
 
     #[test]
+    fn a_pull_request_whose_answer_lacks_a_field_says_nothing_of_it() {
+        // A draft state that didn't read was taken as no draft, and a
+        // number that didn't as no pull request at all, each with no
+        // word, though GitHub had failed to say.
+        let by_branch = |pull: Value| pull_in(&json!([pull]).to_string(), "owner");
+        let by_commit = |pull: Value| pull_at_in(&json!([pull]).to_string(), "owner", "abc");
+        let listed = json!({
+            "number": 7,
+            "headRefOid": "abc",
+            "headRepositoryOwner": {"login": "owner"},
+            "baseRefName": "main",
+        });
+        let at = |number: Value, draft: Value| {
+            json!({
+                "number": number,
+                "state": "open",
+                "draft": draft,
+                "head": {"sha": "abc", "repo": {"owner": {"login": "owner"}}},
+                "base": {"ref": "main"},
+            })
+        };
+        assert!(
+            by_branch(listed).is_err_and(|why| why.contains("draft state")),
+            "a listed pull request with no draft state read as one that is no draft"
+        );
+        assert!(
+            by_commit(at(json!(7), json!("no"))).is_err_and(|why| why.contains("draft state")),
+            "a commit's pull request whose draft state doesn't read was read as no draft"
+        );
+        assert!(
+            by_commit(at(json!("seven"), json!(false))).is_err_and(|why| why.contains("number")),
+            "a commit's pull request whose number doesn't read was read as none open"
+        );
+    }
+
+    #[test]
     fn a_draft_is_refused_and_a_failure_to_ask_is_kept_with_why() {
         let pull = |draft| Pull {
             number: 7,
