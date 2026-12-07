@@ -746,10 +746,18 @@ fn paused_file(state: &Path, id: &str) -> PathBuf {
 }
 
 fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
+    place_paused(state, id, paused).map(|_unsynced| ())
+}
+
+/// Puts `paused` in place as the record of the stop `id`, and answers
+/// why its folder couldn't be synced after, where it couldn't. A sync
+/// that fails isn't a record unwritten: it is in place, where each look
+/// reads it, so answering that it failed would have its caller act on
+/// the old one; a stop and a resume go on, and a look tells it.
+fn place_paused(state: &Path, id: &str, paused: &Value) -> io::Result<Option<io::Error>> {
     let path = paused_file(state, id);
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
+    let folder = state.join(PAUSED);
+    fs::create_dir_all(&folder)?;
     let written = path.with_extension("new");
     let mut file = File::create(&written)?;
     file.write_all(format!("{paused:#}\n").as_bytes())?;
@@ -759,14 +767,9 @@ fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
     file.sync_all()?;
     fs::rename(&written, &path)?;
     // And its folder, so a realm written down before it is asked is still
-    // written down after a power loss that its node's hold outlasts. A
-    // sync that fails isn't a record unwritten: it is in place, where each
-    // look reads it, so answering that it failed would have its caller
-    // act on the old one.
-    if let Some(folder) = path.parent().and_then(|folder| File::open(folder).ok()) {
-        let _ = folder.sync_all();
-    }
-    Ok(())
+    // written down after a power loss that its node's hold outlasts.
+    let synced = File::open(&folder).and_then(|folder| folder.sync_all());
+    Ok(synced.err())
 }
 
 /// An id as the file its record is kept in, as [`record::keep`] names it.

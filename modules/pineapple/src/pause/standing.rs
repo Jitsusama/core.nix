@@ -10,7 +10,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::system::unanswered;
-use super::{Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, names, reach, units, write_paused};
+use super::{Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, names, place_paused, reach, units};
 
 /// What holding agents' work and timers again, while a stop stands,
 /// came to.
@@ -50,8 +50,9 @@ pub(super) struct Held {
 /// freeze, is answered as what couldn't be held and not as paused, each
 /// way of failing as a thing of its own, so that the journal rations
 /// them apart and one whose words keep changing never spends another's
-/// lines. Nothing here fails the look, so agents' starts are still
-/// looked at after it.
+/// lines. A record written whose folder couldn't be synced is one
+/// written, told as [`note`] words it. Nothing here fails the look, so
+/// agents' starts are still looked at after it.
 pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn Runs) -> Held {
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
@@ -94,7 +95,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
                 .chain(timers.iter().filter(unnamed))
                 .collect::<Vec<_>>()
         );
-        match write_paused(state, &id, &noted) {
+        match note(state, &id, &noted, &mut unheld) {
             Ok(()) => *paused = noted,
             Err(error) => {
                 listed.retain(|unit| froze.contains(unit));
@@ -216,9 +217,9 @@ pub(super) struct Asked {
 /// the record can't be written nothing is asked, each look, of starts
 /// it couldn't keep. Answers none while the ask waits its minute, or
 /// else the realms mycelium says are refused now and each thing that
-/// couldn't be done, a record that couldn't be written among them, with
-/// what it leaves open and when it is tried again: nothing here fails
-/// the look.
+/// couldn't be done, a record that couldn't be written among them and
+/// one written whose folder couldn't be synced, with what it leaves
+/// open and when it is tried again: nothing here fails the look.
 pub(super) fn hold_starts(
     plan: &Plan,
     state: &Path,
@@ -235,7 +236,7 @@ pub(super) fn hold_starts(
     let id = paused["id"].as_str().unwrap_or_default().to_owned();
     let mut asked = Asked::default();
     paused["starts_asked"] = json!(at);
-    if let Err(error) = write_paused(state, &id, paused) {
+    if let Err(error) = note(state, &id, paused, &mut asked.failed) {
         let again = "the note is tried again at each look";
         asked.failed.push(unasked(&error, again));
         return Some(asked);
@@ -272,7 +273,7 @@ pub(super) fn hold_starts(
         json!(all)
     };
     paused["starts"] = with(&kept, &mut open.iter().map(|(realm, _)| realm));
-    if let Err(error) = write_paused(state, &id, paused) {
+    if let Err(error) = note(state, &id, paused, &mut asked.failed) {
         let again = "they are listed again in a minute";
         asked.failed.push(unasked(&error, again));
         asked.open = open.into_iter().map(|(realm, _)| realm).collect();
@@ -299,7 +300,7 @@ pub(super) fn hold_starts(
         .filter(|realm| held(realm) || !open.iter().any(|(one, _)| one == realm))
         .collect();
     paused["starts"] = with(&still, &mut refused.iter().map(|(realm, _)| realm));
-    if let Err(error) = write_paused(state, &id, paused) {
+    if let Err(error) = note(state, &id, paused, &mut asked.failed) {
         asked.failed.push(Unheld {
             what: RECORD.to_owned(),
             why: format!(
@@ -380,6 +381,35 @@ impl Gathered {
 
 /// What a failure to write the stop's record is told as being of.
 const RECORD: &str = "record";
+/// What a record written whose folder couldn't be synced is told as
+/// being of. Its end is said as a record's is, at a look that asks
+/// agents' starts, which writes the record, and fails neither; where
+/// no mycelium is configured none asks them, so it goes unsaid.
+const SYNC: &str = "record's sync";
+
+/// Writes `paused` as the record of the stop `id`, as a look does, and
+/// where it is in place but its folder couldn't be synced adds that to
+/// `unheld`, once however many of the writes it is given it for fail
+/// so: the record is the one each look reads, so the look goes on as
+/// with one written, and only a power loss could bring back the one
+/// before it.
+fn note(state: &Path, id: &str, paused: &Value, unheld: &mut Vec<Unheld>) -> io::Result<()> {
+    let Some(error) = place_paused(state, id, paused)? else {
+        return Ok(());
+    };
+    if !unheld.iter().any(|one| one.what == SYNC) {
+        unheld.push(Unheld {
+            what: SYNC.to_owned(),
+            why: format!(
+                "couldn't sync the folder a stop's record is kept in: {error}; the record is \
+                 in place, where each look reads it, but a power loss may leave the one \
+                 before it, whose resume wouldn't undo what the stop noted since; it is \
+                 synced again each time the record is written"
+            ),
+        });
+    }
+    Ok(())
+}
 
 /// What agents' work and timers started since the stop are told as being
 /// of where they couldn't be written down.
@@ -429,6 +459,7 @@ pub(super) fn held_again(what: &str) -> Option<String> {
         TIMERS => "none of agents' timers is left running",
         FROZEN => "none of agents' work systemd lists as running is left unfrozen",
         RECORD => "what a stop notes of agents' starts can be written again",
+        SYNC => "the folder a stop's record is kept in is synced again",
         starts if starts == "starts" || starts.starts_with("starts in ") => {
             return Some(format!("agents' {starts} stand refused"));
         }

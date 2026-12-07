@@ -77,6 +77,12 @@ fn a_look_where_what_it_rests_on_fails_says_nothing_of_what_couldnt_be_held() {
             "agents' starts stand refused",
             "what a stop notes of agents' starts can be written again",
         ),
+        (
+            "record's sync",
+            "record",
+            "the folder a stop's record is kept in is synced again",
+            "what a stop notes of agents' starts can be written again",
+        ),
     ] {
         let mut tending = Tending::default();
         assert_eq!(
@@ -157,6 +163,16 @@ fn a_look_where_something_else_fails_still_says_what_is_held_again() {
             "record",
             "work",
             "what a stop notes of agents' starts can be written again",
+        ),
+        (
+            "record",
+            "record's sync",
+            "what a stop notes of agents' starts can be written again",
+        ),
+        (
+            "record's sync",
+            "work",
+            "the folder a stop's record is kept in is synced again",
         ),
         (
             "starts in late",

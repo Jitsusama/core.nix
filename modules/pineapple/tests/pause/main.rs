@@ -27,6 +27,7 @@ mod shell_written;
 mod since;
 mod standing;
 mod started;
+mod synced;
 mod systemd;
 
 use std::collections::{BTreeMap, BTreeSet};
