@@ -1611,7 +1611,9 @@ The lines are:
    `documents: home`, read as
    [A Quest's Open View](#a-quests-open-view) reads it, so a mark
    that can't be read keeps it, and so does a quest this machine
-   holds nothing of, whose mark isn't here to read. A need asked
+   holds nothing of, whose mark isn't here to read, and words a
+   session says for its quest that can be no quest's id, by which
+   no file is looked for. A need asked
    on a worker finds no such session by what it works on, which is
    the mark's own meaning. Such a session goes whole only to a
    worker the person gave that quest, one of whose sessions wants
@@ -1621,25 +1623,30 @@ The lines are:
    by its way in may be a room all the same, as a room that links
    a sibling is, and one that dials a lasting machine. It is told
    its sessions whole, or past 64 as who each is, and of a session
-   on such a quest only the stub above, unless the person gave it
-   the quest, wherever this machine would not share every quest
-   with it: a session's own words of a quest go whole where the
-   quest's own files would, and nowhere else. So a lasting machine
-   tells such a session whole to an end that says it is no worker
-   or whose node answered that it declares nothing, and a room to
-   one that says it is no worker and to the machine that made it,
-   as its record names it. An end that declares itself a worker
-   is told as a room is whichever end dialled and whatever its
-   hello says of who made whom. So is one that has yet to say
-   what it is, which the log says once a link where its machine
-   was said and not what that declares; what was kept from it
-   goes at once when its word comes, on no pace. As with the
-   quests themselves, an end that says falsely that it is no
-   worker is told as the person's own machine is. The mark is
-   read from this machine's own copy, at most each half minute a
-   quest, as presences are told, which every link does each
-   minute at the least: the words of a quest newly marked here
-   are taken back from each room within two minutes. What is left
+   on such a quest only the stub above, whatever the person gave
+   a machine of its name, since only a worker's way in holds an
+   end to its name, wherever this machine would not share every
+   quest with it: a session's own words of a quest go whole where
+   the quest's own files would, and nowhere else. So a lasting
+   machine tells such a session whole to an end that says it is no
+   worker or whose node answered that it declares nothing, and a
+   room to one that says it is no worker and to the machine that
+   made it. An end that declares itself a worker is otherwise told
+   as a room is, whichever end dialled. So is one whose hello
+   takes no facts, which can say nothing, and one that has yet to
+   say what it is, or is told by a machine that has yet to say
+   what it is itself: the log says once a link which end's word
+   is wanting, and what was kept goes at once when the word comes,
+   on no pace. As with the quests themselves, two words are taken
+   as said: an end that says falsely that it is no worker is told
+   as the person's own machine is, and a room whose record names
+   no machine that made it takes the word of an end whose hello
+   says it did. The mark is read from this machine's own copy, at
+   most each half minute a quest, as presences are told, which
+   every link does each minute at the least while it isn't held
+   in sharing a quest: the words of a quest newly marked here are
+   taken back from each room within two minutes of such a link's
+   keep. What is left
    out so moving alone sends a room nothing. A machine that
    shares no quests has no mark to read and keeps none home. The
    leases a session holds go beside its stub as beside any, each
@@ -3207,7 +3214,8 @@ Three seams shape a link:
   too; a room's session on one, as on a quest the room began,
   keeps its title, unless this node knows the quest: one shared
   here, given that room or taken up from it is none the room
-  began. An end that is no worker by its way in, and with which
+  began, and nor is one said in words that can be no quest's id.
+  An end that is no worker by its way in, and with which
   this node wouldn't share every quest (`Presence` above), is
   told each stub as a worker is. Stubs of a
   reading that stands are made again a quarter minute on, so a
