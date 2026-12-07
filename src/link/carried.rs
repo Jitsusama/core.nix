@@ -1247,6 +1247,14 @@ mod tests {
             json!(true),
             "the link says its end holds that ask: {first}"
         );
+        // Council 000167 (F10): and that its end holds a take its
+        // node says was asked by name to a room beside it, which a
+        // link must say to be handed one at all.
+        assert_eq!(
+            said["Carry"]["beside"],
+            json!(true),
+            "the link says its end holds a take asked by name: {first}"
+        );
         write(&mut writing, &Reply::Ok(Response::Carrying))
             .await
             .expect("the node answers");
