@@ -1094,7 +1094,14 @@ mod here {
 
     const SUPPLIES: &str = "/sys/class/power_supply";
 
+    /// Each reading of the files that say what a boot fixes, for the
+    /// test that holds them to one.
+    #[cfg(test)]
+    static FIXED_READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
     pub(super) fn read() -> Read {
+        #[cfg(test)]
+        FIXED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let cpuinfo = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
         Read {
             os: fs::read_to_string("/etc/os-release")
@@ -1195,6 +1202,31 @@ mod here {
             .collect();
         found.sort_by(|a, b| a.driver.cmp(&b.driver));
         found.into_iter()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::sync::atomic::Ordering;
+
+        use super::{FIXED_READS, read};
+
+        // The files that say them are dear to read where a machine has
+        // many cores, and a node measures at every ask.
+        #[test]
+        fn what_a_boot_fixes_is_read_once_and_said_the_same_after() {
+            let first = read();
+            assert!(first.cpu.cores.is_some(), "this system says its cores");
+            let reads = FIXED_READS.load(Ordering::Relaxed);
+            for _ in 0..3 {
+                let again = read();
+                assert_eq!(again.cpu.model, first.cpu.model);
+                assert_eq!(again.cpu.cores, first.cpu.cores);
+                assert_eq!(again.model, first.model);
+                assert_eq!(again.model_name, first.model_name);
+            }
+            let after = FIXED_READS.load(Ordering::Relaxed);
+            assert_eq!(after, reads, "none of them read again");
+        }
     }
 }
 
