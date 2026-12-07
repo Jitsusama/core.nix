@@ -5357,7 +5357,7 @@ onLinux {
               "    /// names a source, the file read afresh: `refused` with why while the"
             ];
             "health.rs" = [
-              "    /// source: `refused` with why while its file isn't taken, a machine"
+              "    /// source: `refused` with why while its file isn't taken, its cuts"
               "        let file = match &self.source {"
             ];
           };
@@ -7402,6 +7402,16 @@ onLinux {
         "frame Start"
         "frame Steer"
         "frame Update"
+        # Another machine asking how the take of the build this machine
+        # runs went, answered as this machine's node says it. The node is
+        # asked only where the link proved the other end, by the key it
+        # came in by or by this node's own dial of that machine, whatever
+        # that machine is to this one, and any other end is refused. The
+        # answer holds no session's id and nothing the asker chose, and
+        # the ask changes nothing here. An end hands on two such asks at
+        # once and refuses one past them. Read at mycelium e8658844, where
+        # it came in, and again at 9069eb1c, the lock it is named with.
+        "frame Stood"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
         "frame Take"
