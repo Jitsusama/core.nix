@@ -1091,7 +1091,7 @@ mod tests {
     use super::*;
     use crate::cells::Standing;
     use crate::frame::Looks;
-    use crate::handed::{Closes, PART};
+    use crate::handed::{self, Closes, PART};
     use crate::language;
     use crate::node::Node;
 
@@ -2321,9 +2321,7 @@ mod tests {
 
         /// The next part the terminal is given.
         fn given(&self) -> Vec<u8> {
-            self.parts
-                .recv_timeout(PATIENCE)
-                .expect("the terminal was given nothing")
+            handed::tests::given(&self.parts)
         }
 
         /// Says the terminal took the part it was given last.

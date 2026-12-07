@@ -195,7 +195,7 @@ impl Closes {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::mpsc::Receiver;
     use std::time::Duration;
 
@@ -206,6 +206,14 @@ mod tests {
     /// listened to.
     const PATIENCE: Duration = Duration::from_secs(10);
     const QUIET: Duration = Duration::from_millis(100);
+
+    /// The next part given to a terminal that tells of each on
+    /// `parts`: kept here once, for the window's tests as well.
+    pub(crate) fn given(parts: &Receiver<Vec<u8>>) -> Vec<u8> {
+        parts
+            .recv_timeout(PATIENCE)
+            .expect("the terminal was given nothing")
+    }
 
     /// What a terminal that takes each part only when told to hears,
     /// and what the window hears of it.
@@ -244,9 +252,7 @@ mod tests {
     impl Slow {
         /// The next part the terminal is given.
         fn given(&self) -> Vec<u8> {
-            self.parts
-                .recv_timeout(PATIENCE)
-                .expect("the terminal was given nothing")
+            given(&self.parts)
         }
 
         fn takes(&self, said: io::Result<bool>) {
