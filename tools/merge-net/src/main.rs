@@ -542,8 +542,9 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                 on_main,
             };
             match ready::overlap::weighs_here(&here) {
-                Ok(named) => {
-                    let said = ready::overlap::said(&stands, &checked, &shared, named.len());
+                Ok((named, added)) => {
+                    let built = (named.len(), added);
+                    let said = ready::overlap::said(&stands, &checked, &shared, built);
                     return Ok(may_merge_with(commit, main, &passes, &files, &named, &said));
                 }
                 Err(why) if why.ends_the_ask() => return Ok(ExitCode::FAILURE),
