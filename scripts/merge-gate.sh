@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Whether a head may merge into main: it holds main as it is now, and every
-# check a merge waits for passed at that very commit. On 16 November 2026
+# check a merge waits for passed at that very commit. Long because it
+# is read whole, as one file of main's, before any of it runs: what it
+# judges by in a second file would be one more a head could bring. On 16 November 2026
 # two changes each passed on their own base, and main stopped compiling
 # once both were in, since nothing proved the head that merged was main as
 # it would be.
@@ -92,7 +94,8 @@
 # would change its answer, as where SHA raises a list that only
 # shrinks or doesn't hold main; the train tells a writer to build the
 # checks only on 3. Until 7 December 2026 it ended 1 for both, and
-# every such writer was sent to build.
+# every such writer was sent to build. Any other end is no answer of
+# the gate's, as said where it is made, below.
 #
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
@@ -112,6 +115,32 @@
 # tests. A Mac's build is said, never asked: where no Mac answered, the
 # merge says so, and a Mac builds it before a Mac takes it (AGENTS.md).
 set -euo pipefail
+
+# How the gate ends is its answer to whatever asked, so an end it
+# didn't choose is never read as one it did: 0 is its yes, 1 and 3 its
+# refusals, each reached through end_as. A command failing under it,
+# or a copy of it cut short, ends 0, 1 or 3 as well, having judged
+# nothing, and until the change after 7 December 2026 the train read
+# a git that ended 1 as the gate's considered no. Such an end is made
+# 4 and says so; any other is left as it came, under the words of
+# whatever ended it.
+chosen=""
+scratch=""
+ended=0
+trap '
+  ended=$?
+  [[ -z ${scratch} ]] || rm -rf "${scratch}"
+  if [[ -z ${chosen} ]] && ((ended == 0 || ended == 1 || ended == 3)); then
+    echo "merge-gate: the gate ended ${ended} by no choice of its own, a command" \
+      "under it having failed or its copy being cut short, so it judged" \
+      "nothing: what failed is said above. Ask again." >&2
+    exit 4
+  fi
+' EXIT
+end_as() {
+  chosen=yes
+  exit "$1"
+}
 
 # What is asked is said one way only: a word out of place, or a commit not
 # named whole, asks nothing rather than the weaker question.
@@ -135,7 +164,7 @@ passed_at=""
 if ((!asks && !after_landing)) && [[ ${1:-} == --remade ]]; then
   if (($# != 3)) || [[ ! $2 =~ ^[0-9a-f]{40}$ ]]; then
     echo "merge-gate: ${usage}" >&2
-    exit 1
+    end_as 1
   fi
   passed_at=$2
   shift 2
@@ -143,11 +172,11 @@ fi
 if ((asks)); then
   if (($# != 0)); then
     echo "merge-gate: ${usage}" >&2
-    exit 1
+    end_as 1
   fi
 elif (($# != 1)) || [[ ! $1 =~ ^[0-9a-f]{40}$ ]]; then
   echo "merge-gate: ${usage}" >&2
-  exit 1
+  end_as 1
 fi
 sha=${1:-}
 system=x86_64-linux
@@ -184,12 +213,12 @@ if ((asks)); then
   fi
   if ((${#named[@]} == 0)); then
     echo "merge-gate: the gate names no check there, which is no list to build." >&2
-    exit 1
+    end_as 1
   fi
   for check in "${named[@]}"; do
     echo "checks.${system}.${check}"
   done
-  exit 0
+  end_as 0
 fi
 
 passed=${MERGE_GATE_PASSED:-}
@@ -255,7 +284,7 @@ if ((after_landing)); then
   if ! git merge-base --is-ancestor "${sha}" "${main}"; then
     echo "merge-gate: ${sha:0:12} isn't on main, ${main:0:12}, so it's no landing" \
       "to take: name a commit main holds." >&2
-    exit 1
+    end_as 1
   fi
   # A train lays its riders onto main as merges, so every main a train
   # made is on main's line of first parents, and a rider's own head, a
@@ -266,14 +295,14 @@ if ((after_landing)); then
     echo "merge-gate: ${sha:0:12} isn't on main's own line, its first parents:" \
       "a merge put it under main, so it's no landing to take. Name the" \
       "commit main moved to." >&2
-    exit 1
+    end_as 1
   fi
   lacking "${checks[@]}" "${after[@]}"
   if ((${#missing[@]} > 0)); then
     echo "merge-gate: nothing kept in ${passed} says these passed at ${sha:0:12}:" \
       "${missing[*]}. Build them at that commit, as nix-offload there" \
       "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
-    exit 1
+    end_as 1
   fi
   said="merge-gate: ${sha:0:12} is on main's line, and it, with all it held,"
   said+=" passed every Linux check, those left for main among them, so a lock or a"
@@ -283,14 +312,14 @@ if ((after_landing)); then
     echo "${said} node may take it. No Mac built it, so no Mac takes it until" \
       "checks.aarch64-darwin.mycelium is built there."
   fi
-  exit 0
+  end_as 0
 fi
 if ! git merge-base --is-ancestor "${main}" "${sha}"; then
   echo "merge-gate: ${sha:0:12} doesn't hold main as it is now, ${main:0:12}," \
     "so what it merges into was never built. A train's tip whose checks" \
     "passed lands by merge-train.sh land, which lays its heads onto main" \
     "again; any other head is made a tip on main, and the checks run there." >&2
-  exit 1
+  end_as 1
 fi
 
 # Read before anything is asked of a pass: a count raised is refused
@@ -317,14 +346,21 @@ version=$(git version | sed -n 's/^git version \([0-9]*\.[0-9]*\).*/\1/p')
 if ! printf '%s\n' 2.42 "${version}" | sort -C -t . -k 1,1n -k 2,2n; then
   echo "merge-gate: git ${version:-of no version} can't read a tree without its" \
     "own attributes; run the gate with git 2.42 or later." >&2
-  exit 1
+  end_as 1
 fi
 scratch=$(mktemp -d)
-trap 'rm -rf "${scratch}"' EXIT
 empty_tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
-GIT_INDEX_FILE="${scratch}/index" git read-tree "${sha}"
-GIT_INDEX_FILE="${scratch}/index" GIT_ATTR_SOURCE="${empty_tree}" \
-  git -c core.symlinks=false checkout-index -a --prefix="${scratch}/tree/"
+# A tree git can't write out is the head's to mend, and no asking
+# again would change it: until the change after 7 December 2026 the
+# gate ended there as git did, which the train reads as no verdict.
+if ! GIT_INDEX_FILE="${scratch}/index" git read-tree "${sha}" \
+  || ! GIT_INDEX_FILE="${scratch}/index" GIT_ATTR_SOURCE="${empty_tree}" \
+    git -c core.symlinks=false checkout-index -a --prefix="${scratch}/tree/"; then
+  echo "merge-gate: git can't write ${sha:0:12}'s tree out, as it says above, so" \
+    "main's rule can't read its counts and it doesn't merge: mend the path" \
+    "git names." >&2
+  end_as 1
+fi
 rule=nix/counts.sh
 # Each commit's entry for the rule, read outside any condition so a commit
 # git can't read stops the gate with git's own words. Only a file's mode
@@ -335,12 +371,12 @@ as_file='^100(644|755) blob '
 if [[ ! ${main_rule} =~ ${as_file} ]]; then
   echo "merge-gate: main has no ${rule}, so nothing of main's can judge" \
     "${sha:0:12}'s counts: put the rule back on main first." >&2
-  exit 1
+  end_as 1
 fi
 if [[ ! ${head_rule} =~ ${as_file} ]]; then
   echo "merge-gate: ${sha:0:12} doesn't keep ${rule} as a file, so main would" \
     "have nothing to judge the next head by: keep the rule." >&2
-  exit 1
+  end_as 1
 fi
 git show "${main}:${rule}" > "${scratch}/counts.sh"
 raised=""
@@ -387,7 +423,7 @@ if [[ -n ${raised} ]]; then
   echo "${raised}" >&2
   echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
     "fix the code the line names rather than listing it." >&2
-  exit 1
+  end_as 1
 fi
 # The one list a count in may rise, as said below.
 suppression_list=nix/suppressions-waiting.txt
@@ -404,13 +440,13 @@ if [[ -n ${passed_at} && -n ${rises} ]]; then
     echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's" \
       "as it is now, with main's own reader: fix the code the line names rather" \
       "than listing it." >&2
-    exit 1
+    end_as 1
   fi
   echo "merge-gate: ${sha:0:12} raises a count above main's as it is now." \
     "Whether a reader it brings sees those lines on main is judged by" \
     "building from its flake, and no check was built at it: build the checks" \
     "at ${sha:0:12} and ask of it as of any head." >&2
-  exit 3
+  end_as 3
 fi
 
 # A tip main moved under after its checks passed, made again on the
@@ -493,25 +529,25 @@ if [[ -n ${passed_at} ]]; then
   if [[ ${carried} == no ]]; then
     echo "merge-gate: ${passed_at:0:12} ${not_merges}, onto a main of main's own" \
       "line, so no pass at it carries: build the checks at ${sha:0:12}." >&2
-    exit 3
+    end_as 3
   fi
   if [[ -z ${carried} ]]; then
     echo "merge-gate: ${passed_at:0:12} lays no head onto main's line, so there is" \
       "nothing of it to make again: name the passed tip." >&2
-    exit 3
+    end_as 3
   fi
   relaid=$(laid "${main}" "${sha}")
   if [[ ${relaid} == no ]]; then
     echo "merge-gate: ${sha:0:12} ${not_merges}, onto main as it is now," \
       "${main:0:12}, so it isn't ${passed_at:0:12} made again: make the tip again" \
       "and build the checks there." >&2
-    exit 3
+    end_as 3
   fi
   if [[ ${relaid} != "${carried}" ]]; then
     echo "merge-gate: ${sha:0:12} doesn't lay the heads ${passed_at:0:12} laid, in their" \
       "order, so no pass at one carries to the other: build the checks at" \
       "${sha:0:12}." >&2
-    exit 3
+    end_as 3
   fi
   kept=""
   if [[ -r "${passed}/${passed_at}" ]]; then
@@ -526,7 +562,7 @@ if [[ -n ${passed_at} ]]; then
     echo "merge-gate: nothing kept in ${passed} says these passed at ${passed_at:0:12}:" \
       "${missing[*]}. Build the checks a merge waits for at the tip made again, as" \
       "nix-offload there github:Jitsusama/mycelium/${sha}${build}" >&2
-    exit 3
+    end_as 3
   fi
   # GNU's stat, then BSD's, as a Mac has.
   written=$(stat -c %Y "${passed}/${passed_at}" 2> /dev/null || stat -f %m "${passed}/${passed_at}")
@@ -536,13 +572,13 @@ if [[ -n ${passed_at} ]]; then
     echo "merge-gate: what is kept as passed at ${passed_at:0:12} is dated ahead of this" \
       "machine's clock, so nothing says how old that pass is: build the checks" \
       "at ${sha:0:12}." >&2
-    exit 3
+    end_as 3
   fi
   if ((age > 900)); then
     echo "merge-gate: what is kept as passed at ${passed_at:0:12} was last written" \
       "${age} seconds ago, more than the fifteen minutes a pass carries for: build" \
       "the checks at ${sha:0:12}." >&2
-    exit 3
+    end_as 3
   fi
   # Any later build at the tip writes its record again, so the tip's
   # own date bounds the pass too: none is older than the tip it is of.
@@ -552,7 +588,7 @@ if [[ -n ${passed_at} ]]; then
     echo "merge-gate: ${passed_at:0:12} is dated ${since} seconds ago, not within the" \
       "fifteen minutes a pass carries for, whenever its record was last" \
       "written: build the checks at ${sha:0:12}." >&2
-    exit 3
+    end_as 3
   fi
   heads=$(wc -l <<< "${carried}")
   heads=${heads//[[:space:]]/}
@@ -579,7 +615,7 @@ if ((${#missing[@]} > 0)); then
   echo "merge-gate: nothing kept in ${passed} says these passed at ${sha:0:12}:" \
     "${missing[*]}. Build them at that commit, as nix-offload there" \
     "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
-  exit 1
+  end_as 1
 fi
 # What each rise was let through by, said once every other check passes.
 let_rise=""
@@ -590,7 +626,7 @@ if [[ -n ${rises} ]]; then
     echo "${said_rises}" >&2
     echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's," \
       "with main's own reader: fix the code the line names rather than listing it." >&2
-    exit 1
+    end_as 1
   fi
   while read -r file _ _; do
     # Git's own name for the key, read with no pathspec magic and unquoted,
@@ -602,7 +638,7 @@ if [[ -n ${rises} ]]; then
       echo "${said_rises}" >&2
       echo "merge-gate: ${sha:0:12} raises ${file}'s count, naming it other than as git" \
         "does, so it isn't the file its readers count: name it by its path from the top." >&2
-      exit 1
+      end_as 1
     fi
     # Each entry as mode and object, read as the key is, so a link or
     # folder named as Rust is no Rust file, and a head that changes either
@@ -616,14 +652,14 @@ if [[ -n ${rises} ]]; then
       echo "${said_rises}" >&2
       echo "merge-gate: ${sha:0:12} raises ${file}'s count, and only a Rust file's" \
         "may rise: fix the code rather than listing it." >&2
-      exit 1
+      end_as 1
     fi
     if [[ -z ${main_blob} || ${main_blob} != "${head_blob}" ]]; then
       echo "${said_rises}" >&2
       echo "merge-gate: ${sha:0:12} raises ${file}'s count but doesn't leave the file as" \
         "main has it, so the rise may hold a lint it turns off itself: fix the code" \
         "rather than listing it." >&2
-      exit 1
+      end_as 1
     fi
   done <<< "${rises}"
   # MERGE_GATE_BUILD_SECONDS bounds the head's build below, 1800 seconds
@@ -632,17 +668,17 @@ if [[ -n ${rises} ]]; then
   if [[ ! ${limit} =~ ^[1-9][0-9]*$ ]]; then
     echo "merge-gate: MERGE_GATE_BUILD_SECONDS is ${limit}, not a count of seconds" \
       "above 0, so the head's build can't be bounded." >&2
-    exit 1
+    end_as 1
   fi
   if ! command -v timeout > /dev/null; then
     echo "merge-gate: no timeout command is on this machine's path to bound the build" \
       "of ${sha:0:12}'s reader, so its rise can't be judged: put coreutils' on it." >&2
-    exit 1
+    end_as 1
   fi
   if ! command -v nix > /dev/null; then
     echo "merge-gate: no nix command is on this machine's path to build ${sha:0:12}'s" \
       "reader, so its rise can't be judged: put nix on it." >&2
-    exit 1
+    end_as 1
   fi
   # Main's reader judges the head first, below, with each risen file put
   # back at main's count, so a lint the head turns off itself is refused
@@ -656,7 +692,7 @@ if ! counted=$(cd "${scratch}/tree" \
   && GIT_DIR="${scratch}/none" bash "${scratch}/counts.sh" 2>&1 < /dev/null); then
   echo "${counted}" >&2
   echo "merge-gate: main's nix/counts.sh refuses ${sha:0:12}; above says why." >&2
-  exit 1
+  end_as 1
 fi
 if [[ -n ${rises} ]]; then
   # The head's flake builds its reader only once the keeper kept every
@@ -686,7 +722,7 @@ if [[ -n ${rises} ]]; then
     echo "merge-gate: ${sha:0:12}'s reader was still building after ${limit} seconds," \
       "so its rise can't be judged: see why its flake takes so long, or raise" \
       "MERGE_GATE_BUILD_SECONDS." >&2
-    exit 1
+    end_as 1
   fi
   # Timeout passes on the signal that killed nix, so a kill from this
   # machine, as for want of memory, comes back as timeout's own does.
@@ -694,25 +730,25 @@ if [[ -n ${rises} ]]; then
     echo "merge-gate: ${sha:0:12}'s reader was killed, by timeout a minute past" \
       "${limit} seconds or by this machine, so its rise can't be judged: see whether" \
       "this machine ran short of memory, or why its flake takes so long." >&2
-    exit 1
+    end_as 1
   fi
   if ((status >= 125 && status <= 127)); then
     echo "merge-gate: this machine couldn't start the build of ${sha:0:12}'s reader" \
       "(status ${status}), so its rise can't be judged: timeout or nix says why above." >&2
-    exit 1
+    end_as 1
   fi
   if ((status != 0)); then
     echo "merge-gate: ${sha:0:12}'s reader couldn't be built here as" \
       "checks.${system}.counts-name-their-lines, so its rise can't be judged. Nix" \
       "says why above: fix the head if its reader or flake fails, or land it from" \
       "a machine that builds ${system}." >&2
-    exit 1
+    end_as 1
   fi
   # Only a file the build wrote, never a link out of the store.
   if [[ -L ${built} || ! -f ${built} ]]; then
     echo "merge-gate: ${sha:0:12}'s counts-name-their-lines wrote no file, so its" \
       "rise can't be read." >&2
-    exit 1
+    end_as 1
   fi
   head_named=$(< "${built}")
   # Read outside any condition, so a reader that fails stops the gate in
@@ -725,7 +761,7 @@ if [[ -n ${rises} ]]; then
     echo "${unread}" >&2
     echo "merge-gate: the readers named these lines as other than PATH LINE, so" \
       "${sha:0:12}'s rise can't be read." >&2
-    exit 1
+    end_as 1
   fi
   # Each risen file, its counts on main's list and the head's, whether the
   # lines only the head's reader counts there are enough for the rise, how
@@ -757,7 +793,7 @@ if [[ -n ${rises} ]]; then
       echo "${said_rises}" >&2
       echo "merge-gate: ${sha:0:12} raises ${file} from ${from} to ${to}, but only" \
         "${count} of the lines its reader counts there are lines main's doesn't." >&2
-      exit 1
+      end_as 1
     fi
     let_rise+="merge-gate: ${suppression_list} lets ${file} rise from ${from} to ${to}:"
     let_rise+=" ${sha:0:12}'s reader counts lines ${lines} there, and main's doesn't."$'\n'
@@ -781,7 +817,7 @@ if [[ -n ${passed_at} ]]; then
     echo "merge-gate: once it's main, build ${missing[*]} there before a lock or a" \
       "node takes it; merge-gate.sh --after says when they passed."
   fi
-  exit 0
+  end_as 0
 fi
 if ((mac)); then
   echo "merge-gate: ${sha:0:12} holds main, every check a merge waits for" \
@@ -796,3 +832,4 @@ if ((${#missing[@]} > 0)); then
   echo "merge-gate: once it's main, build ${missing[*]} there before a lock or a" \
     "node takes it; merge-gate.sh --after says when they passed."
 fi
+end_as 0

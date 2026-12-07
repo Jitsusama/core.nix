@@ -42,8 +42,13 @@ Programs run beside the repository rather than built into the command:
   that main until each passed there. Asked so, the gate ends 3 where
   all it refuses is that the pass carries, which checks built at `SHA`
   answer, and 1 where no build would change its answer: the counts
-  are read before the pass, so a count raised ends 1 however old the
-  pass.
+  are read before the pass, so a count raised under main's own reader
+  ends 1 however old the pass, and one raised under a reader the head
+  brings ends 3, as only checks built at it say what that reader
+  sees. However it is asked, an end the gate didn't choose is no
+  answer: a command that failed under it, or a copy of it cut short,
+  ends 4 where it would have ended 0, 1 or 3, and says it judged
+  nothing.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
