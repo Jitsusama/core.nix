@@ -4710,6 +4710,10 @@ thread_local! {
     /// holds a message's record to one making however often it is
     /// asked for.
     static MESSAGES_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many times this thread made the model the networks' and
+    /// the cells' records are made of, for the tests that hold both
+    /// kinds to one making while nothing it is made of moves.
+    static MODELS_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// What the node's loop and every client share.
@@ -8719,6 +8723,8 @@ impl<S: Store> Shared<S> {
             formed: &self.formed,
             woven,
         };
+        #[cfg(test)]
+        MODELS_MADE.set(MODELS_MADE.get() + 1);
         making(&holding, &standing)
     }
 
@@ -61926,6 +61932,160 @@ esac
             folds(),
             4,
             "and once a minute has passed, in which a message may leave its hour"
+        );
+    }
+
+    /// The cells' and the networks' records `shared` holds, and how
+    /// many models this thread made for them since `before`.
+    fn cells_and_networks(
+        shared: &Shared<Memory>,
+        before: u32,
+    ) -> (
+        BTreeMap<String, daemon::Record>,
+        BTreeMap<String, daemon::Record>,
+        u32,
+    ) {
+        let asked = |kind: &str| daemon::Holds::records(shared, kind).expect("its records");
+        let (cells, networks) = (asked(cell::KIND), asked(network::KIND));
+        (cells, networks, MODELS_MADE.get() - before)
+    }
+
+    /// Skiff woven of KELP01 and TERN01, with REEF01 that talked with
+    /// neither and holds a tree alone, and WREN01 that ended saying it
+    /// parked, though no marker of it is kept; each kind's records
+    /// asked for once, with the store behind it and how many models
+    /// this thread had made by then. Its parked are marked under `dir`.
+    fn skiff_asked_of_both(dir: &Path) -> (Shared<Memory>, Memory, u32) {
+        let tides = json!({"trees": [{"key": "worktree-github-harbour-oars-jsama-tides",
+                    "repo": "github:harbour/oars", "branch": "jsama/tides"}]});
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+            ("s-reef", "REEF01", tides, true),
+            ("s-wren", "WREN01", json!({"state": "parked"}), false),
+        ];
+        let (mut shared, store) = skiff_woven(dir, &present);
+        shared.parked = dir.join("parked");
+        cells_and_networks(&shared, 0);
+        cells_and_networks(&shared, 0);
+        (shared, store, MODELS_MADE.get())
+    }
+
+    // K205V7's read of home's node, 7 December: a fourteenth of it
+    // made the networks' and the cells' records, each kind of a
+    // model of its own though both are made of the same, and each
+    // made again at every ask though nothing it is made of had moved.
+    #[tokio::test]
+    async fn the_networks_and_the_cells_are_of_one_making_until_a_session_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, before) = skiff_asked_of_both(dir.path());
+        let (cells, networks, made) = cells_and_networks(&shared, before);
+        assert_eq!(made, 0, "nothing is made again while nothing moved");
+        let renamed = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+               "busy": true, "state": "working", "title": "Counts the Kelp",
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_here("s-kelp", renamed, true);
+        shared.read_sessions();
+        let (moved, now, made) = cells_and_networks(&shared, before);
+        assert_eq!(made, 1, "one making gives both kinds once a session moved");
+        assert_eq!(
+            moved["cell:KELP01"].value()["title"],
+            json!("Counts the Kelp"),
+            "the cell that moved says what it says now: {:?}",
+            cells["cell:KELP01"].value()
+        );
+        assert_eq!(
+            moved["cell:TERN01"], cells["cell:TERN01"],
+            "the other as it did"
+        );
+        assert_eq!(
+            now.len(),
+            networks.len(),
+            "and the networks are the ones there were"
+        );
+        let (again, _, made) = cells_and_networks(&shared, before);
+        assert_eq!((again, made), (moved, 1), "which stand until the next move");
+    }
+
+    // How a session stands is read of the markers kept here, which no
+    // session's presence says.
+    #[tokio::test]
+    async fn the_cells_are_made_again_as_a_session_here_is_parked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _store, before) = skiff_asked_of_both(dir.path());
+        let (cells, _, _) = cells_and_networks(&shared, before);
+        fs::create_dir_all(&shared.parked).expect("where the parked are marked");
+        fs::write(shared.parked.join("s-wren.json"), "{}").expect("it is marked parked");
+        let (moved, _, made) = cells_and_networks(&shared, before);
+        assert_eq!(made, 1, "one making gives both kinds once one is parked");
+        let stands = |cells: &BTreeMap<String, daemon::Record>| {
+            let wren = cells.get("cell:WREN01").map(daemon::Record::value);
+            wren.map(|wren| wren["standing"].clone())
+        };
+        assert_eq!(
+            (stands(&moved), stands(&cells) == stands(&moved)),
+            (Some(json!("dormant")), false),
+            "and it is a cell again, one that sleeps, having stood {:?}",
+            stands(&cells)
+        );
+    }
+
+    // A weaving that wove other networks moves what both kinds say of
+    // the networks of ties, though no session did.
+    #[tokio::test]
+    async fn the_cells_are_made_again_as_the_ties_weave_other_networks() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, before) = skiff_asked_of_both(dir.path());
+        let (cells, _, _) = cells_and_networks(&shared, before);
+        talked(&store, "KELP01", "REEF01");
+        shared.read_messages();
+        woven_later(&shared, 6_000);
+        let (moved, _, made) = cells_and_networks(&shared, before);
+        assert_eq!(
+            made, 1,
+            "one making gives both kinds once the weaving moved"
+        );
+        assert_ne!(
+            moved["cell:REEF01"].value()["woven"],
+            cells["cell:REEF01"].value()["woven"],
+            "and the cell newly tied says the network it is woven in"
+        );
+    }
+
+    // A tree's network formed, left or faded moves the networks, though
+    // nothing else they are made of did.
+    #[tokio::test]
+    async fn the_networks_are_made_again_as_a_trees_network_forms() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, _store, before) = skiff_asked_of_both(dir.path());
+        let (_, networks, _) = cells_and_networks(&shared, before);
+        let holding = BTreeMap::from([("tree.github:harbour/oars:jsama/tides".to_owned(), 2)]);
+        let now = jiff::Timestamp::now().as_millisecond();
+        assert!(shared.formed.saw(&holding, now), "a tree's network forms");
+        let (_, moved, made) = cells_and_networks(&shared, before);
+        assert_eq!(made, 1, "one making gives both kinds once a network formed");
+        assert_ne!(
+            moved.keys().collect::<Vec<_>>(),
+            networks.keys().collect::<Vec<_>>(),
+            "and the networks say the one that formed"
+        );
+    }
+
+    // A machine come moves the cells, a machine's being one of them.
+    #[tokio::test]
+    async fn the_cells_are_made_again_as_a_machine_comes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, before) = skiff_asked_of_both(dir.path());
+        let (cells, _, _) = cells_and_networks(&shared, before);
+        store
+            .put_machine(&fenced("osprey", &["remote"]))
+            .expect("osprey is kept");
+        let (moved, _, made) = cells_and_networks(&shared, before);
+        assert_eq!(made, 1, "one making gives both kinds once a machine came");
+        assert!(
+            moved.contains_key("cell:osprey") && !cells.contains_key("cell:osprey"),
+            "and the machine come is a cell: {:?}",
+            moved.keys().collect::<Vec<_>>()
         );
     }
 
