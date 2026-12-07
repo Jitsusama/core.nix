@@ -771,8 +771,17 @@ green_at() {
 # Main has gone back from them where a later commit of the line
 # holds the folders as one before them did: the inner merge of a
 # train whose last head undid it, which landed owing no tests, and
-# a merge that broke main and was taken back. Neither is laid again
-# as a way back; laid again with its tests, it counts from there.
+# a merge that broke main and was taken back. So it has where a
+# later commit of the line changed the folders to other than them
+# and brought a commit that says it takes back one main held by
+# then: a break taken back with another change beside it left
+# standing leaves folders main never held, and until the change
+# after 7 December 2026 that reads those words a head that took such
+# a taking back away was called plain on the other change's tests,
+# and laid the break again. None of these is laid again as a way
+# back; laid again with its tests, it counts from there. A going
+# back made by hand, with no such words, to folders main never held
+# isn't seen.
 #
 # A git that can't say what a commit holds there, or which commits
 # the line is, has said nothing, so the gate judges nothing.
@@ -787,6 +796,33 @@ folder_at() {
       "says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
+}
+# Whether a commit `$2` brought onto `$1`, main before it, says it
+# takes back a commit `$1` holds, left in `took`. A commit named
+# that this checkout doesn't hold was never main's.
+took=0
+takes_back() {
+  local said taken held
+  took=0
+  if ! said=$(git log --no-show-signature --format=%B "$1..$2"); then
+    echo "merge-gate: git couldn't read what ${2:0:12} brought onto ${1:0:12}," \
+      "failing as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  while [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{40}) ]]; do
+    taken=${BASH_REMATCH[1]}
+    said=${said#*"This reverts commit ${taken}"}
+    held=0
+    git rev-parse --verify --quiet "${taken}^{commit}" > /dev/null || held=$?
+    ((held != 0)) || git merge-base --is-ancestor "${taken}" "$1" || held=$?
+    if ((held > 1)); then
+      echo "merge-gate: git couldn't say whether ${1:0:12} holds ${taken:0:12}, which" \
+        "${2:0:12} brought a taking back of, ending ${held} as it says above, so" \
+        "the gate judged nothing. Ask once more." >&2
+      exit 4
+    fi
+    ((held != 0)) || took=1
+  done
 }
 stood_at() {
   local want line at head i j k to count found left_at=0
@@ -860,6 +896,10 @@ stood_at() {
       for ((k = 0; k < i; k++)); do
         [[ ${folders[j]} != "${folders[k]}" ]] || left_at=${j}
       done
+      if ((left_at == 0)) && [[ ${folders[j]} != "${folders[j - 1]}" ]]; then
+        takes_back "${commits[j - 1]}" "${commits[j]}"
+        ((!took)) || left_at=${j}
+      fi
     done
     if ((left_at)); then
       unstood=left
