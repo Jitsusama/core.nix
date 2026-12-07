@@ -5568,6 +5568,44 @@ mod tests {
         );
     }
 
+    // Council 000081 (F14), 7 December 2026: the thread holding the
+    // sessions' processes stopped once a telling found no reader, and
+    // a watch still kept was handed to the next reader holding no
+    // process, so no end was told by its process while that watch
+    // stood. Only the order two fields of `Changes` drop in kept
+    // that from a node's links.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_watch_kept_past_its_reader_s_receiving_tells_the_next_reader_each_end() {
+        let (_dir, store) = store();
+        let before = store.judged.ends.load(Ordering::Acquire);
+        let mut first = store.changes().expect("the store tells its changes");
+        let mut one = present_sleeping(&store, "one");
+        let held = heard_to_here(&mut first, &store, "1793046604647-0FX11G-2-0").await;
+        // The reader receives no more, while what it keeps stands.
+        let (_, none) = mpsc::unbounded_channel();
+        drop(std::mem::replace(&mut first.changes, none));
+        one.kill().expect("the child is killed");
+        let counted = ends_counted(&store, before + 1).await;
+        let mut second = store.changes().expect("and tells a second reader");
+        let mut two = present_sleeping(&store, "two");
+        let held_again = heard_to_here(&mut second, &store, "1793046604647-0FX11G-2-1").await;
+        two.kill().expect("the child is killed");
+        let counted_again = ends_counted(&store, before + 2).await;
+        let told = counted_again && ended(&mut second, &store).await == Ok(true);
+        let _ = (one.wait(), two.wait());
+        assert!(
+            held && held_again,
+            "each presence was heard before its process was killed"
+        );
+        assert!(counted, "the end nobody received is counted");
+        assert!(
+            counted_again,
+            "the end after it is counted too, by the watch the next reader was handed"
+        );
+        assert!(told, "and that reader is told it within {PATIENCE:?}");
+    }
+
     // Council 000081 (F3, F9, F19 and F1), 7 December 2026: nothing
     // showed the one watch goes with its last reader, and a reader
     // begun after could be told by the old watch's last events. The
