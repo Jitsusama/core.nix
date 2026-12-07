@@ -10,14 +10,14 @@
 //! run again, those main moved under the change; for `ok`, the change's
 //! own. A run again says `why` besides, what main moved: `lists`, only
 //! lists each change adds to, whose own checks run again; or `files`,
-//! files its checks read, so changed-checks runs again over it, alone or
-//! on the merge train, as the train's own record says. Lines kept
-//! before 18 November have no `why`. An answer that turns on no
+//! files its checks read, so changed-checks runs again over it. Lines
+//! kept before 18 November have no `why`. An answer that turns on no
 //! file, a head off main or one never run, isn't kept, so a change
 //! edited after its pass is never counted here. A run again is kept only
-//! once something runs: a head that boards the merge train, or one on
-//! main that runs alone; a head behind main that can't board keeps none,
-//! nor does one off for a reason with its own step, such as a draft.
+//! once something runs: for a head on main, which runs alone; a head
+//! behind main keeps none, since the head that takes main in keeps the
+//! one line its change counts. Until 7 December a head that boarded the
+//! merge train kept one too.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -45,7 +45,7 @@ pub enum Rerun {
     /// Main moved only lists each change adds to, so their own checks run.
     Lists,
     /// Main moved a file its checks read, so changed-checks runs again
-    /// over it, alone or on the merge train.
+    /// over it.
     Files,
 }
 

@@ -65,8 +65,7 @@ pub enum Before {
     Clean(String),
     /// The same change passed at this commit, the newest that did, but
     /// main has since moved these of its files, so changed-checks runs
-    /// again at the head or the train checks it merged, however many
-    /// earlier commits passed.
+    /// again at the head, however many earlier commits passed.
     Shares(String, Vec<String>),
     /// No commit of the same change passed.
     Unchecked,
@@ -74,8 +73,8 @@ pub enum Before {
 
 impl Before {
     /// The commit whose run lets the head merge as it stands, with no run
-    /// of its own or the train's: one only when main moved none of its
-    /// files, since no run saw what main moved.
+    /// of its own: one only when main moved none of its files, since no
+    /// run saw what main moved.
     pub fn speaker(&self) -> Option<&str> {
         match self {
             Self::Clean(checked) => Some(checked.as_str()),
@@ -89,9 +88,8 @@ impl Before {
 /// diff of hundreds of files, so a day of a change's passes isn't each
 /// read. Candidates come newest record first (a head behind main before
 /// them, as [`speakers`] puts it), not newest base, so a clean
-/// pass past these two can go unread; that costs a run at the head, or the
-/// train's run of the merged tree, since the cap only ever turns a `Clean`
-/// into `Shares`, never the other way.
+/// pass past these two can go unread; that costs a run at the head, since
+/// the cap only ever turns a `Clean` into `Shares`, never the other way.
 const SHARING_READ: usize = 2;
 
 /// Whether the head is the same change as one of `candidates`, newest
@@ -110,8 +108,8 @@ const SHARING_READ: usize = 2;
 /// rest from the builders. Passing at more commits speaks no louder: no
 /// run saw what main moved since, and at 11:07 on 26 November #6727,
 /// passed at two commits, merged as it stood after main moved a file it
-/// shared, so formatting went red on main. A change main outruns boards
-/// the train, whose candidate run checks the merged tree.
+/// shared, so formatting went red on main. A change main outruns takes
+/// main in and runs again at the head that makes.
 pub fn checked_before(
     candidates: &[String],
     record: &dyn Fn(&str) -> String,
