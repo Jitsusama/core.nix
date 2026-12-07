@@ -1,7 +1,8 @@
 //! What a stop says of another machine that refuses it, that mycelium
 //! never reached or whose link dropped part way, and which of them its
 //! resume goes on trying; and of mycelium refusing it here in words while
-//! it ends well.
+//! it ends well, or answering a stop or a resume of agents' starts
+//! without saying they stand as asked.
 
 use std::fs;
 use std::path::PathBuf;
@@ -388,7 +389,7 @@ fn a_refusal_of_agents_starts_that_ends_well_is_still_told() {
         "couldn't refuse agents' starts in refuses: \
          the starts' stop couldn't be changed: read-only",
         r#"couldn't refuse agents' starts in odd: {"why":"odd"}"#,
-        "couldn't refuse agents' starts in mute: mycelium's answer couldn't be read",
+        "couldn't refuse agents' starts in mute: mycelium answered nothing",
     ] {
         assert!(
             line.contains(told),
@@ -451,5 +452,134 @@ fn a_resume_mycelium_refuses_in_words_is_tried_again_alone() {
         "a minute on, only the refused realm is asked again: {:?}",
         here.asked
     );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_of_starts_mycelium_doesnt_say_took_is_told_and_kept_to_be_let_go() {
+    let state = scratch("starts-unsaid");
+    let mut here = machine();
+    let realms = joining(&["work", "open", "done"]);
+    let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let line = pause::said("stopping", &took, None);
+    for told in [
+        "couldn't refuse agents' starts in open: mycelium says agents may still start",
+        "couldn't refuse agents' starts in done: mycelium answered without how they \
+         stand: {\"Ok\":\"Done\"}",
+    ] {
+        assert!(
+            line.contains(told),
+            "a stop mycelium takes, and answers without saying the starts stand refused, \
+             isn't read as done: {line}"
+        );
+    }
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert_eq!(
+        paused["starts"],
+        serde_json::json!(["work", "open", "done"]),
+        "the node took each, so a hold that lands all the same is kept to be let go"
+    );
+    resumed(&state, 2);
+    let took = pause::settle(&realms, &state, "here", 2, &mut here).expect("settles");
+    let line = pause::said("resuming", &took, None);
+    assert!(
+        line.contains(
+            "couldn't let agents start in done: mycelium answered without how they stand: \
+             {\"Ok\":\"Done\"}, tried again each minute"
+        ) && !line.contains("in open"),
+        "a resume answered without how they stand isn't read as done either, while the \
+         realm that says agents may start ends at once: {line}"
+    );
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert!(
+        paused["starts"] == serde_json::json!(["done"])
+            && paused["retry_at"].as_u64() == Some(2 + 60_000),
+        "and it is left to be tried again, alone: {paused}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_resume_that_leaves_starts_refused_is_tried_again() {
+    let state = scratch("starts-held");
+    let mut here = machine();
+    let realms = joining(&["work", "held"]);
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 2);
+    let took = pause::settle(&realms, &state, "here", 2, &mut here).expect("settles");
+    let line = pause::said("resuming", &took, None);
+    assert!(
+        line.contains(
+            "couldn't let agents start in held: mycelium says they are still refused, \
+             tried again each minute"
+        ),
+        "a resume mycelium takes and answers with the starts still refused is told: {line}"
+    );
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert_eq!(
+        (&paused["starts"], paused["undone"].is_null()),
+        (&serde_json::json!(["held"]), true),
+        "and left to be tried again: {paused}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_refusal_that_follows_a_hold_that_landed_keeps_its_realm_to_be_let_go() {
+    let state = scratch("starts-landed");
+    let mut here = machine();
+    let realms = joining(&["lands", "refuses"]);
+    let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let line = pause::said("stopping", &took, None);
+    assert!(
+        line.contains(
+            "couldn't refuse agents' starts in lands: the newest starts couldn't be read, \
+             though mycelium now says they are refused"
+        ),
+        "a refusal is told, with what the list says after it: {line}"
+    );
+    assert_eq!(
+        (
+            asked_with(&here, "starts list --realm lands").len(),
+            asked_with(&here, "starts list --realm refuses").len()
+        ),
+        (2, 2),
+        "the list is asked once more of a realm that refused: {:?}",
+        here.asked
+    );
+    let paused = json(&state.join("paused/stop-all-1.json"));
+    assert_eq!(
+        paused["starts"],
+        serde_json::json!(["lands"]),
+        "a hold the list says landed is kept, where one it doesn't is forgotten: {paused}"
+    );
+    resumed(&state, 2);
+    pause::settle(&realms, &state, "here", 2, &mut here).expect("settles");
+    assert!(
+        !here.landed && pause::left(&state).is_empty(),
+        "so its resume lets it go, and ends"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_refusal_is_told_by_its_start_alone() {
+    let state = scratch("starts-wordy");
+    let mut here = machine();
+    let realms = joining(&["wordy"]);
+    let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let line = pause::said("stopping", &took, None);
+    let start = "the starts' stop couldn't be changed: /home/joel/.local/state/mycelium/wordy/sta";
+    assert_eq!(start.chars().count(), 80, "the first 80 characters of why");
+    for told in [
+        format!("couldn't list the sessions in wordy: {start}, so"),
+        format!("couldn't refuse agents' starts in wordy: {start}"),
+    ] {
+        assert!(
+            line.contains(&told) && !line.contains("os error 30"),
+            "a refusal's words are cut as any answer told is, so a tail that names a \
+             folder or changes each look isn't told: {line}"
+        );
+    }
     let _ = fs::remove_dir_all(&state);
 }

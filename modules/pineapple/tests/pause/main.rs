@@ -7,13 +7,15 @@
 //! reader keeps here is given to the other machines in carry.rs, and how
 //! a machine that couldn't take one is tried again in again.rs, how
 //! one that went no further than here is held in held.rs, and what each
-//! look of the carrier journals and keeps in look.rs.
+//! look of the carrier journals and keeps in look.rs. What the machine's
+//! mycelium answers in each realm is in realms.rs.
 
 mod again;
 mod carry;
 mod held;
 mod look;
 mod reach;
+mod realms;
 mod script;
 
 use std::collections::BTreeSet;
@@ -42,7 +44,9 @@ struct Unit {
 /// file, what it holds as the Mac is asked is kept in `peeked`, and when
 /// `block` names one, a folder is made there as the Mac is asked, so no
 /// file can be written in its place. How many
-/// programs each batch run together held is kept in `batches`.
+/// programs each batch run together held is kept in `batches`. Whether
+/// the realm `lands` holds its starts, which its node refuses to say it
+/// did, is kept in `landed`.
 #[derive(Default)]
 struct Machine {
     asked: Vec<String>,
@@ -58,6 +62,7 @@ struct Machine {
     peeked: Option<String>,
     block: Option<PathBuf>,
     starts_stopped: bool,
+    landed: bool,
 }
 
 /// What a run says when mycelium couldn't run the command there at all.
@@ -172,37 +177,7 @@ impl Runs for Machine {
                 }
                 String::new()
             }
-            // mycelium's client prints the node's refusal and still ends 0.
-            ["sessions", "--realm", "refuses"] => {
-                r#"{"Err":"who asks couldn't be told: gone"}"#.to_owned()
-            }
-            ["sessions", "--realm", "bare"] => r#"{"Ok":"Done"}"#.to_owned(),
-            ["starts", "stop" | "resume", "--realm", "refuses"]
-            | ["starts", "resume", "--realm", "stuck"] => {
-                r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#.to_owned()
-            }
-            ["starts", "stop", "--realm", "odd"] => r#"{"Err":{"why":"odd"}}"#.to_owned(),
-            ["starts", "stop", "--realm", "mute"] => String::new(),
-            ["sessions", "--realm", "personal"] => r#"{"Ok":{"Sessions":[
-                {"id":"p1","machine":"builder","state":"idle"},
-                {"id":"p2","machine":"here","state":"ended"}]}}"#
-                .to_owned(),
-            ["sessions", ..] => r#"{"Ok":{"Sessions":[
-                {"id":"a","machine":"here","state":"busy"},
-                {"id":"b","machine":"here","state":"idle"},
-                {"id":"c","machine":"here","state":"ended"},
-                {"id":"d","machine":"mac","state":"idle"}]}}"#
-                .to_owned(),
-            // The node answers each act with how the starts now stand.
-            ["starts", act @ ("list" | "stop" | "resume"), ..] => format!(
-                r#"{{"Ok":{{"Starts":{{"stopped":{},"newest":[]}}}}}}"#,
-                if *act == "list" {
-                    self.starts_stopped
-                } else {
-                    *act == "stop"
-                }
-            ),
-            _ => String::new(),
+            words => realms::answers(self, words),
         })
     }
 }
