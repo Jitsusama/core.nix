@@ -52,10 +52,21 @@
 # and every check a merge waits for passed at it), then moves main to it
 # without forcing, so it goes only if main hasn't moved since. Each rider's
 # head is then in main, and its change reads merged so long as that is
-# still its head. The train's branch goes. Where main moved first, make the
-# train again on it. The gate names the checks it left for main: build
-# them there next, and say main may be taken only once merge-gate.sh
-# --after says so.
+# still its head. The train's branch goes. The gate names the checks it
+# left for main: build them there next, and say main may be taken only
+# once merge-gate.sh --after says so.
+#
+# Where main moved under the tip first, land lays the tip's heads again,
+# in their order, onto main as it is, and asks the gate whether the pass
+# kept at TIP carries to the tip made again (merge-gate.sh --remade): it
+# does where each head still merges cleanly and the pass is no older
+# than fifteen minutes, and then main moves to the tip made again with
+# no second run of the checks. No check was built there, so the gate
+# names every one to build at main. Where a head no longer merges, or
+# the pass is too old, land names the tip made again to build the
+# checks at and land. Until 7 December 2026 every tip main moved under
+# was built again, about three minutes a time, and with a main every
+# three minutes one writer's tip went back three times running.
 #
 # Run main's own copy, as the gate is run, so no branch can loosen it:
 #
@@ -256,7 +267,10 @@ make_train() {
     "${riding[*]}; ${#off[@]} left off, ${signed_as}." \
     "It's pushed as train/${tip:0:12}: build the checks there, then land it."
   echo "${tip}"
+  last_train=${tip}
 }
+# The tip of the train made last, for a landing that makes one again.
+last_train=""
 
 # Every train's branch whose tip no longer holds `main`, which can never
 # land, goes. One this checkout hasn't seen is fetched first, so a train
@@ -343,6 +357,24 @@ same_train() {
   echo same
 }
 
+# The heads the train `tip` laid, a line each in order, onto whichever
+# commit of `main`'s own line of first parents it was made on; nothing
+# where its first parents reach none through merges alone, or where git
+# can't read it.
+riders_of() {
+  local main=$1 at=$2 listed line heads=""
+  local -a parents
+  line=$(git rev-list --first-parent "${main}") || return 0
+  while ! grep -qxF "${at}" <<< "${line}"; do
+    listed=$(git rev-list --parents -n 1 "${at}") || return 0
+    read -ra parents <<< "${listed}"
+    ((${#parents[@]} == 3)) || return 0
+    heads="${parents[2]}"$'\n'"${heads}"
+    at=${parents[1]}
+  done
+  printf '%s' "${heads}"
+}
+
 land_train() {
   local tip signing
   tip=$(known "${1:?Name the tip of the train: ${usage}}")
@@ -354,6 +386,44 @@ land_train() {
     echo "merge-train: main already holds ${tip:0:12}, so there's nothing" \
       "to land."
     return
+  fi
+  # Main moved under the tip while its checks ran: until 7 December 2026
+  # it was sent back to be made and built again, about three minutes a
+  # time, and one writer's tip went back three times running. Its heads
+  # are laid again, in their order, onto main as it is now, and where
+  # each still merges cleanly the gate is asked whether the pass kept at
+  # the tip named carries to the one made again; the gate reads both
+  # tips itself and takes nothing here on trust. A head that no longer
+  # merges, or that main has since taken, leaves the tip made again for
+  # its checks to be built at.
+  local passed_at="" heads again
+  if ! git merge-base --is-ancestor origin/main "${tip}"; then
+    heads=$(riders_of origin/main "${tip}")
+    if [[ -z ${heads} ]]; then
+      echo "merge-train: main moved under ${tip:0:12}, which isn't a train made" \
+        "on a main of main's own line, so it can't be made again from its" \
+        "heads: make the train on main, naming each head." >&2
+      exit 1
+    fi
+    local -a riding
+    mapfile -t riding <<< "${heads}"
+    echo "merge-train: main moved under ${tip:0:12}, so its heads are laid" \
+      "again, in their order, onto main as it is now." >&2
+    # Made in this shell, never one of its own, so whatever stops the
+    # making stops the landing, saying why; what it says of the train
+    # made is for one who builds it, and is said here only where the
+    # pass doesn't carry.
+    make_train "${riding[@]}" > /dev/null
+    passed_at=${tip}
+    tip=${last_train}
+    again=$(riders_of origin/main "${tip}")
+    if [[ ${again} != "${heads}" ]]; then
+      echo "merge-train: main moved under ${passed_at:0:12}, and not each of its" \
+        "heads rides on main now (above says which was left off), so its pass" \
+        "doesn't carry: build the checks at ${tip:0:12}, pushed as" \
+        "train/${tip:0:12}, then land that." >&2
+      exit 1
+    fi
   fi
   local among signed_as
   among=$(signed_among origin/main "${tip}")
@@ -381,16 +451,34 @@ land_train() {
     only+=" knows of those merges is their headers, which anyone who can"
     only+=" push a branch can write."
   fi
-  git show origin/main:scripts/merge-gate.sh | bash -s -- "${tip}"
+  local next="make the train again on main"
+  if [[ -n ${passed_at} ]]; then
+    next="land ${passed_at} again, which lays its heads onto main anew"
+    git show origin/main:scripts/merge-gate.sh |
+      bash -s -- --remade "${passed_at}" "${tip}" || {
+      echo "merge-train: so the pass at ${passed_at:0:12} doesn't carry to" \
+        "${tip:0:12}, pushed as train/${tip:0:12}: build the checks there," \
+        "then land that." >&2
+      exit 1
+    }
+  else
+    git show origin/main:scripts/merge-gate.sh | bash -s -- "${tip}"
+  fi
   if ! git push -q origin "${tip}:refs/heads/main"; then
     echo "merge-train: main moved while the gate judged ${tip:0:12}, so it" \
-      "didn't land: make the train again on main." >&2
+      "didn't land: ${next}." >&2
     exit 1
   fi
   git push -q origin --delete "train/${tip:0:12}" ||
     echo "merge-train: couldn't delete train/${tip:0:12}; it's spent." >&2
+  local carried=""
+  if [[ -n ${passed_at} ]]; then
+    carried=" It is ${passed_at:0:12} made again, on the pass kept there: no"
+    carried+=" check was built at ${tip:0:12} itself, so build every check"
+    carried+=" there, as the gate names them above."
+  fi
   echo "merge-train: main is now ${tip:0:12}, each rider's head in it as" \
-    "made, ${signed_as}.${only}"
+    "made, ${signed_as}.${only}${carried}"
 }
 
 case ${verb} in

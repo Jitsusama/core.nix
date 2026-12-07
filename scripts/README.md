@@ -30,11 +30,23 @@ Programs run beside the repository rather than built into the command:
   builds that check from the head's flake with the nix on the machine it
   runs on, sandboxed as that machine's settings sandbox a build, within
   `MERGE_GATE_BUILD_SECONDS`, 1800 seconds unless set, and needs
-  coreutils' `timeout` to bound it.
+  coreutils' `timeout` to bound it. `merge-gate.sh --remade PASSED SHA`
+  asks of a tip made again on a main that moved under a passed one: it
+  merges on the pass kept at `PASSED`, with no second run, where both
+  tips are lines of merges each holding the tree git itself makes,
+  laying the same heads in the same order, `PASSED` onto a main of
+  main's own line, and that pass was kept no more than fifteen minutes
+  ago, as the keeper's record is dated. Nothing built the join of
+  those heads with what main gained, so it names every check to build
+  at main, and `--after` refuses that main until each passed there.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
-  gate lets it, which only goes if main hasn't moved since. Run main's
+  gate lets it. Where main moved under the tip first, `land` lays its
+  heads again onto main as it is and asks the gate whether the pass
+  kept at the tip carries, as `--remade` says: it lands with no second
+  run of the checks, or says which tip to build them at where a head
+  no longer merges cleanly or the pass grew old. Run main's
   copy, as the gate is run. No train waits to fill and nobody's go is
   asked; heads ready in the same minute may be named together and ride
   one tip, on one run of the checks.

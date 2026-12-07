@@ -107,10 +107,15 @@ How this repository keeps Joel's repository standard:
   SHA`, with the head's full sha: it lays the head onto main as a
   tip, and the checks a merge waits for are built at that tip, not at
   the head. `land TIP` then moves main to it through main's gate, the
-  change reading merged. One tip lands on each main: a tip main moved
-  under is refused and made again, at about three minutes of checks a
-  try. Heads ready in the same minute may ride one tip, each named by
-  its full sha.
+  change reading merged. Where main moved under a tip whose checks
+  passed, `land TIP` lays its heads again onto main as it is and lands
+  that on the pass kept at the tip, with no second run: each head must
+  still merge cleanly, and the pass be no older than fifteen minutes.
+  A head that clashes with what main gained, or an older pass, leaves
+  the tip made again to build the checks at. Nothing built a main
+  landed so, so every check is built there, and `--after` refuses it
+  until each passed. Heads ready in the same minute may ride one tip,
+  each named by its full sha.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.

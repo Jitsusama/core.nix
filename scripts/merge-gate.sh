@@ -9,6 +9,7 @@
 #   merge-gate.sh --after SHA
 #   merge-gate.sh --asks
 #   merge-gate.sh --asks --after
+#   merge-gate.sh --remade PASSED SHA
 #
 # A merge waits for the checks that prove the join, and no longer for the
 # release builds and their tests: on 5 December 2026 those took 29 of a
@@ -82,6 +83,11 @@
 #
 # Its end is no yes: only a line the gate says of a commit is one.
 #
+# --remade asks of SHA, a tip made again on a main that moved under
+# PASSED after PASSED's checks passed: whether that pass carries, so the
+# tip merges with no second run. What must hold is said where it is
+# read, below. `merge-train.sh land` asks it; nothing else needs to.
+#
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
 # by:
@@ -100,7 +106,8 @@ set -euo pipefail
 # named whole, asks nothing rather than the weaker question.
 usage="Name the commit by its whole sha: merge-gate.sh SHA, or merge-gate.sh --after SHA"
 usage+="; or ask for the checks by name, and no commit: merge-gate.sh --asks, or"
-usage+=" merge-gate.sh --asks --after"
+usage+=" merge-gate.sh --asks --after; or name a passed tip made again on a main that"
+usage+=" moved, both whole: merge-gate.sh --remade PASSED SHA"
 asks=0
 if [[ ${1:-} == --asks ]]; then
   asks=1
@@ -110,6 +117,16 @@ after_landing=0
 if [[ ${1:-} == --after ]]; then
   after_landing=1
   shift
+fi
+# The tip a passed one was made again as is asked of only as a merge.
+remade=""
+if ((!asks && !after_landing)) && [[ ${1:-} == --remade ]]; then
+  if (($# != 3)) || [[ ! $2 =~ ^[0-9a-f]{40}$ ]]; then
+    echo "merge-gate: ${usage}" >&2
+    exit 1
+  fi
+  remade=$2
+  shift 2
 fi
 if ((asks)); then
   if (($# != 0)); then
@@ -188,6 +205,9 @@ main=$(git rev-parse refs/remotes/origin/main)
 if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
   git fetch -q origin "${sha}"
 fi
+if [[ -n ${remade} ]] && ! git cat-file -e "${remade}^{commit}" 2> /dev/null; then
+  git fetch -q origin "${remade}"
+fi
 # What the keeper kept as passed at the commit, and which of the checks
 # named aren't among it, left in missing.
 kept=""
@@ -246,9 +266,153 @@ if ((after_landing)); then
 fi
 if ! git merge-base --is-ancestor "${main}" "${sha}"; then
   echo "merge-gate: ${sha:0:12} doesn't hold main as it is now, ${main:0:12}," \
-    "so what it merges into was never built: rebase onto main and run the" \
-    "checks again." >&2
+    "so what it merges into was never built. A train's tip whose checks" \
+    "passed lands by merge-train.sh land, which lays its heads onto main" \
+    "again; any other head is made a tip on main, and the checks run there." >&2
   exit 1
+fi
+
+# A tip main moved under after its checks passed, made again on the
+# newest main: until 7 December 2026 it was sent back to build them
+# again, about three minutes a time, and with a main every three minutes
+# one writer's tip went back three times running. It merges on the pass
+# kept at the tip it was, with no second run, only where all of these
+# hold, each read here from git and the keeper's folder and none taken
+# on the word of whatever made it again:
+#
+# - the tip it was sits on a main of main's own line of first parents;
+# - both tips are lines of merges onto their mains, each merge of the
+#   one before and a head and holding the tree git itself makes of that
+#   merge, so neither carries a line no head brought, and a head that
+#   clashes with what main gained has no such tree;
+# - both lay the same heads in the same order;
+# - every check a merge waits for is kept as passed at the tip it was,
+#   in a record no older than fifteen minutes. The keeper's record
+#   holds no time, so its file's last change stands in for the pass,
+#   which is when the last check kept there was; a later build there
+#   changes it again, so the tip's own date, which no pass comes
+#   before, is held to the fifteen minutes too.
+#
+# What that leaves unbuilt is the join of those heads with what main
+# gained since: nothing compiled or read it, so a main landed this way
+# holds no kept check at its own commit, every check is named to build
+# there, and --after refuses it until each passed there. A break is
+# then main's to mend forward (AGENTS.md). What the gate itself reads
+# of a head, the counts that only fall, it reads below of the tip made
+# again against the newest main, as of any head.
+#
+# The heads the line of merges from `base` to `tip` lays, a line each
+# in order, or `no` alone where it isn't such a line or git can't read
+# it, so a tip in doubt carries nothing.
+laid() {
+  local base=$1 tip=$2 at=$1 merges merge listed tree held heads=""
+  local -a parents
+  if ! merges=$(git rev-list --first-parent --reverse "${base}..${tip}"); then
+    echo no
+    return
+  fi
+  while read -r merge; do
+    [[ -n ${merge} ]] || continue
+    listed=$(git rev-list --parents -n 1 "${merge}") || listed=""
+    read -ra parents <<< "${listed}"
+    tree=""
+    held=none
+    if ((${#parents[@]} == 3)) && [[ ${parents[1]} == "${at}" ]]; then
+      tree=$(git merge-tree --write-tree --no-messages "${at}" "${parents[2]}" 2> /dev/null) ||
+        tree=""
+      held=$(git rev-parse "${merge}^{tree}") || held=none
+    fi
+    if [[ ${tree%%$'\n'*} != "${held}" ]]; then
+      echo no
+      return
+    fi
+    heads+="${parents[2]}"$'\n'
+    at=${merge}
+  done <<< "${merges}"
+  printf '%s' "${heads}"
+}
+# What the gate reads of the tip's own record once it merges, kept
+# apart while the checks a merge waits for are read of the tip it was.
+own=${kept}
+if [[ -n ${remade} ]]; then
+  # Where the tip it was left main's line: the first of its own first
+  # parents that main's line holds.
+  line=$(git rev-list --first-parent "${main}")
+  its_line=$(git rev-list --first-parent "${remade}")
+  was=$(awk 'FNR == NR { on[$0] = 1; next } $0 in on { print; exit }' \
+    <(printf '%s\n' "${line}") <(printf '%s\n' "${its_line}"))
+  not_merges="isn't a line of merges, each the tree git itself makes of the one"
+  not_merges+=" before and a head"
+  carried=no
+  if [[ -n ${was} ]]; then
+    carried=$(laid "${was}" "${remade}")
+  fi
+  if [[ ${carried} == no ]]; then
+    echo "merge-gate: ${remade:0:12} ${not_merges}, onto a main of main's own" \
+      "line, so no pass at it carries: build the checks at ${sha:0:12}." >&2
+    exit 1
+  fi
+  if [[ -z ${carried} ]]; then
+    echo "merge-gate: ${remade:0:12} lays no head onto main's line, so there is" \
+      "nothing of it to make again: name the passed tip." >&2
+    exit 1
+  fi
+  relaid=$(laid "${main}" "${sha}")
+  if [[ ${relaid} == no ]]; then
+    echo "merge-gate: ${sha:0:12} ${not_merges}, onto main as it is now," \
+      "${main:0:12}, so it isn't ${remade:0:12} made again: make the tip again" \
+      "and build the checks there." >&2
+    exit 1
+  fi
+  if [[ ${relaid} != "${carried}" ]]; then
+    echo "merge-gate: ${sha:0:12} doesn't lay the heads ${remade:0:12} laid, in their" \
+      "order, so no pass at one carries to the other: build the checks at" \
+      "${sha:0:12}." >&2
+    exit 1
+  fi
+  kept=""
+  if [[ -r "${passed}/${remade}" ]]; then
+    kept=$(< "${passed}/${remade}")
+  fi
+  lacking "${checks[@]}"
+  build=""
+  for check in "${checks[@]}"; do
+    build+=" checks.${system}.${check}"
+  done
+  if ((${#missing[@]} > 0)); then
+    echo "merge-gate: nothing kept in ${passed} says these passed at ${remade:0:12}:" \
+      "${missing[*]}. Build the checks a merge waits for at the tip made again, as" \
+      "nix-offload there github:Jitsusama/mycelium/${sha}${build}" >&2
+    exit 1
+  fi
+  # GNU's stat, then BSD's, as a Mac has.
+  written=$(stat -c %Y "${passed}/${remade}" 2> /dev/null || stat -f %m "${passed}/${remade}")
+  now=$(date +%s)
+  age=$((now - written))
+  if ((age < 0)); then
+    echo "merge-gate: what is kept as passed at ${remade:0:12} is dated ahead of this" \
+      "machine's clock, so nothing says how old that pass is: build the checks" \
+      "at ${sha:0:12}." >&2
+    exit 1
+  fi
+  if ((age > 900)); then
+    echo "merge-gate: what is kept as passed at ${remade:0:12} was last written" \
+      "${age} seconds ago, more than the fifteen minutes a pass carries for: build" \
+      "the checks at ${sha:0:12}." >&2
+    exit 1
+  fi
+  # Any later build at the tip writes its record again, so the tip's
+  # own date bounds the pass too: none is older than the tip it is of.
+  made=$(git log -1 --no-show-signature --format=%ct "${remade}")
+  since=$((now - made))
+  if ((since < 0 || since > 900)); then
+    echo "merge-gate: ${remade:0:12} is dated ${since} seconds ago, not within the" \
+      "fifteen minutes a pass carries for, whenever its record was last" \
+      "written: build the checks at ${sha:0:12}." >&2
+    exit 1
+  fi
+  heads=$(wc -l <<< "${carried}")
+  heads=${heads//[[:space:]]/}
 fi
 
 # The counts that only fall (nix/counts.sh), judged by main's copy of the
@@ -341,6 +505,15 @@ if [[ -n ${raised} ]]; then
   echo "${raised}" >&2
   echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
     "fix the code the line names rather than listing it." >&2
+  exit 1
+fi
+# A rise is judged, below, by building from the head's own flake, which
+# is trusted only as far as the checks built from it at that commit: at
+# a tip made again none was.
+if [[ -n ${remade} && -n ${rises} ]]; then
+  echo "merge-gate: ${sha:0:12} raises a count by a reader it brings, which is" \
+    "judged by building from its flake, and no check was built at it: build" \
+    "the checks at ${sha:0:12} and ask of it as of any head." >&2
   exit 1
 fi
 
@@ -553,6 +726,23 @@ fi
 
 printf '%s' "${let_rise}"
 
+if [[ -n ${remade} ]]; then
+  plural=s
+  ((heads != 1)) || plural=""
+  echo "merge-gate: ${sha:0:12} holds main and is ${remade:0:12} made again there:" \
+    "the same ${heads} head${plural} in the same order, each merge the tree git" \
+    "itself makes, and every check a merge waits for passed at ${remade:0:12}, kept" \
+    "${age} seconds ago. None was built at ${sha:0:12}." \
+    "No Mac built it: say so in the Validation, and build" \
+    "checks.aarch64-darwin.mycelium before a Mac takes it."
+  kept=${own}
+  lacking "${checks[@]}" "${after[@]}"
+  if ((${#missing[@]} > 0)); then
+    echo "merge-gate: once it's main, build ${missing[*]} there before a lock or a" \
+      "node takes it; merge-gate.sh --after says when they passed."
+  fi
+  exit 0
+fi
 if ((mac)); then
   echo "merge-gate: ${sha:0:12} holds main, every check a merge waits for" \
     "passed there, and a Mac built it."
