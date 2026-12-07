@@ -120,6 +120,8 @@
         "follows": "follows it",
         "onIt": "{who} is on it now",
         "onItParked": "{who} is on it now, parked",
+        "notEnded": "{who} hasn't ended",
+        "notEndedParked": "{who} hasn't ended, parked",
         "yesterday": "yesterday",
         "selection": "selection",
         "clipboard": "clipboard",

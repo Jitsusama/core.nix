@@ -246,30 +246,43 @@ function followed(key, events, reach) {
     return holder ?? cell?.to ?? null;
 }
 
-// Where Ctrl+] goes (`going`, as followed gives it) and whether that session is parked, as
-// text, which is the same while they are, so the view holding it by value is made again
-// only when it changes, never at each change of the sessions (round -000418's F92); and
-// that text read back as `{ address, who, parked }`, or null for "", nowhere.
-function goingSaid(going, parked) {
-    return (going ?? null) === null ? "" : JSON.stringify([going.address, going.who, parked]);
+// Whether the thread `key` is finished: the last the void wrote of it is an answer or a
+// landing, after which nobody has it (heldSince). A cell begun from it before then is
+// followed still, where it's here, since the void writes nothing of a cell's end, so the
+// step naming it says only that it hasn't ended (onItOf; council 000001 over #8470).
+function finished(key, events) {
+    const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
+    return own.length > 0 && ["answered", "landed"].includes(own[own.length - 1].event);
+}
+
+// Where Ctrl+] goes (`going`, as followed gives it), whether that session is parked and
+// whether the line is finished (`done`, as finished says), as text, which is the same
+// while they are, so the view holding it by value is made again only when it changes, never
+// at each change of the sessions (round -000418's F92); and that text read back as
+// `{ address, who, parked, finished }`, or null for "", nowhere.
+function goingSaid(going, parked, done) {
+    return (going ?? null) === null ? ""
+        : JSON.stringify([going.address, going.who, parked === true, done === true]);
 }
 function goingOf(said) {
     if (said === "") {
         return null;
     }
-    const [address, who, parked] = JSON.parse(said);
-    return { address, who, parked: parked === true };
+    const [address, who, parked, done] = JSON.parse(said);
+    return { address, who, parked, finished: done };
 }
 
 // The thread's step naming where Ctrl+] goes (`follows`, as goingOf gives it), drawn pinned
 // under the others (TalkThread.qml): the session by its own title, and that it's parked,
-// where it is, so a press that wakes one says so first; the address under the fold. None
-// where it goes nowhere.
+// where it is, so a press that wakes one says so first; the address under the fold. On a
+// finished line it's said as a session that hasn't ended, never as on it now. None where
+// it goes nowhere.
 function onItOf(follows, words) {
     if ((follows ?? null) === null) {
         return [];
     }
-    const text = Said.worded(words, follows.parked ? "onItParked" : "onIt", follows.who);
+    const name = `${follows.finished ? "notEnded" : "onIt"}${follows.parked ? "Parked" : ""}`;
+    const text = Said.worded(words, name, follows.who);
     return [{ text, answer: false, mine: false, by: "", side: "", nerd: `at ${follows.address}`,
         follows: true }];
 }

@@ -4314,7 +4314,12 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
             and "Tern's fix began from it" in steps
             and line["onIt"] == ["Listening Quest is on it now"]
             and (line["follows"] or {})
-            == {"address": "LISTEN", "who": "Listening Quest", "parked": False}
+            == {
+                "address": "LISTEN",
+                "who": "Listening Quest",
+                "parked": False,
+                "finished": False,
+            }
         )
 
     line = shell.ipc("line")
@@ -4339,6 +4344,18 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
         shell.send_key("esc")
         shell.launcher_until(
             lambda shown: shown["line"]["mode"] == "normal" and goes_to(shown["line"], "Ctrl+]")
+        )
+        # The line lands while its thread is open: nobody is on it now, and the cell begun
+        # from it, still here, is said as a session that hasn't ended, the key still offered.
+        landed = {"msg": "f3", "re": "f1", "owner": "BOSSES", "who": "Your orchestrator",
+                  "event": "landed", "text": "Begun, and done."}  # fmt: skip
+        answers_written(key, clock, [landed])
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["onIt"] == ["Listening Quest hasn't ended"]
+                and ["Ctrl+]", "follows it"] in shown["line"]["footKeys"]
+                and (shown["line"]["follows"] or {}).get("finished") is True
+            )
         )
         since = shell.mark()
         shell.send_key("ctrl-bracketright")

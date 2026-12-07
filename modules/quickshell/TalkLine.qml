@@ -426,8 +426,8 @@ Scope {
             picked = Thread.picking(picked, by, talks.length);
     }
 
-    // Where Ctrl+] goes from the open thread, `{ address, who, parked }`: whichever came last
-    // of the cell the void began for its line and whoever has the line now, where either is
+    // Where Ctrl+] goes from the open thread, `{ address, who, parked, finished }`: whichever
+    // came last of the cell the void began for its line and whoever has the line now, where either is
     // a session still here that isn't the void, named by its own title, as the thread's
     // pinned step says (`drawn`); else null, and the foot offers no Ctrl+]
     // (TalkThread.js's followed and reachedBy). Held by value (goingSaid), so a session's
@@ -443,11 +443,13 @@ Scope {
                 address => Thread.reachedBy(root.agents() ?? null, address))
             : null;
         return Thread.goingSaid(going,
-            going !== null && Sessions.parkedAs(going.address) !== null);
+            going !== null && Sessions.parkedAs(going.address) !== null,
+            going !== null && Thread.finished(root.thread.key, root.events));
     }
     readonly property var follows: Thread.goingOf(root.followsSaid)
     // The open thread as it's drawn, a step pinned under it naming the session Ctrl+] goes
-    // to and whether it's parked, so a press that wakes one says so first (onItOf).
+    // to and whether it's parked, so a press that wakes one says so first, and on a line
+    // answered or landed since, that the session hasn't ended rather than is on it (onItOf).
     readonly property var drawn: Thread.drawnOf(root.thread, root.follows, root.said)
 
     // Ctrl+] in the thread: the line is put away, its words kept, and Agents goes to the cell

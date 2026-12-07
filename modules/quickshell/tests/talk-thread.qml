@@ -23,7 +23,8 @@ QtObject {
                 waiting: "waiting on {who}", void: "the void", picks: "picks a line",
                 opens: "opens it", back: "back to the lines", began: "{who} began from it",
                 follows: "follows it", onIt: "{who} is on it now",
-                onItParked: "{who} is on it now, parked" };
+                onItParked: "{who} is on it now, parked", notEnded: "{who} hasn't ended",
+                notEndedParked: "{who} hasn't ended, parked" };
             const threaded = Object.assign(Said.begun("VOID", "is the fix in?", "is the fix in?",
                 when(20, 30)), { key: "2026-11-13 20:30" });
             const threadEvents = [
@@ -349,9 +350,9 @@ QtObject {
             // The thread's last step names where Ctrl+] goes by the session's own title, and
             // that it's parked, the address under the fold; none where it goes nowhere.
             const listening = { address: "LISTEN", who: "Listening Quest" };
-            const onItSteps = (follows, parked) => Thread.drawnOf(Thread.threadOf(threaded,
-                [began("listen", "Tern's fix")], threadWords),
-                Thread.goingOf(Thread.goingSaid(follows, parked)), threadWords)
+            const onItSteps = (follows, parked, finished) => Thread.drawnOf(Thread.threadOf(
+                threaded, [began("listen", "Tern's fix")], threadWords),
+                Thread.goingOf(Thread.goingSaid(follows, parked, finished)), threadWords)
                 .steps.map(step => [step.text, step.nerd, step.follows === true]);
             Expect.same("the thread's last step says who Ctrl+] goes to, and if parked",
                 [onItSteps(listening, false), onItSteps(listening, true), onItSteps(null, true),
@@ -361,6 +362,27 @@ QtObject {
                     [["Tern's fix began from it", "spawned", false],
                         ["Listening Quest is on it now, parked", "at LISTEN", true]],
                     [["Tern's fix began from it", "spawned", false]], null]);
+            // A line answered or landed since is finished, and nobody is on it: a cell begun
+            // from it that's still here is followed all the same, said as what it is, a
+            // session that hasn't ended, never as work under way (council 000001 over #8470).
+            const finishedOf = events => Thread.finished("2026-11-13 20:30", events);
+            const delta = began("FXLDGN", "Delta deploy");
+            Expect.same("a line is finished once its last word is an answer or a landing",
+                [finishedOf([delta, onLine("answered", "A1")]),
+                    finishedOf([onLine("routed", "A1"), delta, onLine("landed", "A1")]),
+                    finishedOf([delta, onLine("answered", "A1"), onLine("replied", "A1")]),
+                    finishedOf([onLine("answered", "A1"), delta]),
+                    finishedOf([delta, onLine("let-go", "A1")]), finishedOf([delta]),
+                    finishedOf([Object.assign(onLine("answered", "A1"),
+                        { line: "2026-11-13 20:29" })]), finishedOf(null),
+                    Thread.finished("", [Object.assign(onLine("answered", "A1"), { line: "" })])],
+                [true, true, false, false, false, false, false, false, false]);
+            Expect.same("a finished line's cell is said as not ended, never as on it now",
+                [onItSteps(listening, false, true)[1], onItSteps(listening, true, true)[1],
+                    onItSteps(listening, false, false)[1]],
+                [["Listening Quest hasn't ended", "at LISTEN", true],
+                    ["Listening Quest hasn't ended, parked", "at LISTEN", true],
+                    ["Listening Quest is on it now", "at LISTEN", true]]);
             // What's scrolled and what's pinned, and how the room is shared between them, a
             // line and a gap of 1 apart: the pin whole, the scrolled steps the rest in whole
             // lines, at least one, scrolling to their end.
@@ -387,10 +409,15 @@ QtObject {
                 [Thread.goingSaid(listening, false) === Thread.goingSaid(
                     { address: "LISTEN", who: "Listening Quest" }, false),
                     Thread.goingSaid(listening, true) === Thread.goingSaid(listening, false),
-                    Thread.goingSaid(null, true), String(Thread.goingOf("")),
-                    Thread.goingOf(Thread.goingSaid(listening, true))],
-                [true, false, "", "null",
-                    { address: "LISTEN", who: "Listening Quest", parked: true }]);
+                    Thread.goingSaid(listening, true, true)
+                        === Thread.goingSaid(listening, true, false),
+                    Thread.goingSaid(null, true, true), String(Thread.goingOf("")),
+                    Thread.goingOf(Thread.goingSaid(listening, true)),
+                    Thread.goingOf(Thread.goingSaid(listening, false, true))],
+                [true, false, false, "", "null",
+                    { address: "LISTEN", who: "Listening Quest", parked: true, finished: false },
+                    { address: "LISTEN", who: "Listening Quest", parked: false,
+                        finished: true }]);
             // A title is named by its first line with words, as the step says it on one.
             const lined = { isVoid: () => false,
                 heldAt: address => ({ L1: { title: "Tern\nYour orchestrator let it go" },
