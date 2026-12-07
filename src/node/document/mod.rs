@@ -956,11 +956,13 @@ impl<S: Store> Shared<S> {
 
     /// `hypha`, this node's answer for the quest `quest`, with the
     /// sessions this node knows work on that quest named in its open
-    /// view, where it holds one ([`open::holders`]): of a quest that
-    /// keeps its documents home too, since who works on a quest is no
-    /// word of its documents.
+    /// view, where it holds one ([`open::holders`]): never of a quest
+    /// that keeps its documents home, since a session's own row says
+    /// its quest's title, so naming who works on one would name it.
     fn held_by(&self, quest: &str, mut hypha: Hypha) -> Hypha {
-        if let Some(Document::Open(view)) = &mut hypha.document {
+        if let Some(Document::Open(view)) = &mut hypha.document
+            && !view.home
+        {
             let works_on = |session: &&Session| session.quest.as_deref() == Some(quest);
             let inner = self.lock();
             let sessions: Vec<&Session> = inner.state.each_session().filter(works_on).collect();
