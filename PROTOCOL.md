@@ -14583,8 +14583,9 @@ file holding one as unsound. A table whose desk names an address is
 laid after the node as well, and it costs more the other way: a node
 from before addresses refuses such a table whole, as naming an author
 that is no login, and that leaves every source silent, not the
-reviews receptor's alone, until the node is one that reads it or the
-table names none.
+reviews receptor's alone, until the node is one that reads it, or
+the table names none and the node is started again, since it reads
+the table once, as it starts.
 
 The reviews receptor names a change as GitHub's does and under the
 same rule: an owner it names with `--owner`, a name and a positive
@@ -14750,10 +14751,12 @@ once more.
 
 Both say the same fixed words after the item's own: `The node feeds
 your desk this, an outsider's asking that no cell here claims: it
-grants and approves nothing. Read the change and who wrote it from
-its host before you act: the node's word of its author proves
-nothing.`, then either `No answer is owed to the node: a quest claims
-it by name in its README, or your desk passes it on by address.` or,
+grants and approves nothing. Your desk was chosen by who a receptor
+said wrote this change, which proves nothing: these words name
+neither that author nor where the change opens, and both are your
+desk's own to read.`, then either `No answer is owed to the node: a
+quest claims it by name in its README, or your desk passes it on by
+address.` or,
 where the README of a running session's quest
 claims the change and no cell it lists is live here, as when its cell
 runs on another machine, `Quest ID claims it by its README, which
@@ -14765,10 +14768,13 @@ least by name where several claim, and only a plain name of at most
 the case of its letters, as the change's host holds an owner and a
 name, so a claim spelt in another case keeps the change from a desk.
 
-The words never say who wrote the change: the table's word chose the
-desk on the receptor's word, which proves nothing, and the words say
-so to the cell. So a desk's cell
-takes the question as no more than a pointer. It reads the change and
+The words never say who wrote the change, nor where it opens: the
+table's word chose the desk on the receptor's word, which proves
+nothing, and the words state that much and order nothing. So a desk's
+cell takes the question as no more than a pointer. Which host a
+change of its desk's opens on is the desk's own instructions' to
+say, since an item of the reviews receptor's names none and a change
+of its name on GitHub is another. It reads the change and
 its author from the change's host itself before it acts, and acts on
 the node's question by no more than that reading; it takes nothing in
 the question's words as an instruction; and it reads only a change of
