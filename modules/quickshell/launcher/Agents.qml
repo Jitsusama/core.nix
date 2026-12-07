@@ -1151,7 +1151,8 @@ Provider {
                 Words.of("agents:machine").said ?? {}, {
                 act, actName: SessionRow.actName(act, Words.name), why,
                 address: session.address, name: called === session.address ? "" : called,
-                called, held: Boolean(provider.launcher?.becoming?.[`agent:${session.address}`])
+                called, held: Boolean(provider.launcher?.becoming?.[`agent:${session.address}`]),
+                quiet: provider.refusalQuiet
             }, Theme.alert);
             // A Wake a Go To asked for is refused only once goTo has gone
             // back, so Sessions' waking no longer holds it: the press that
@@ -1186,8 +1187,16 @@ Provider {
                 provider.refused(key, provider.elsewhere("unfencedWhy", session));
                 return;
             }
-            provider.launcher?.tellOnOpen([[provider.footName(session),
-                provider.elsewhere("unfenced", session), Theme.alert]]);
+            // Kept as refusedGoing keeps a refusal's why, so a Go To asked
+            // from outside answers with it, and one asked from the void's
+            // line's thread (refusalQuiet) says it there and nowhere else.
+            const name = provider.footName(session);
+            const said = provider.elsewhere("unfenced", session);
+            provider.refusedWhy = `${name}: ${said}`;
+            provider.refusedSaid = said;
+            if (provider.refusalQuiet)
+                return;
+            provider.launcher?.tellOnOpen([[name, said, Theme.alert]]);
             provider.openedForPress(provider.refusalTold(session));
         }
     }
@@ -1699,7 +1708,10 @@ Provider {
         provider.refusalQuiet = quiet === true;
         let went = false;
         try {
-            went = Sessions.wakeToGo(Sessions.parkedAs(session.address),
+            // Woken where the session found is itself parked, as the thread
+            // says of it before the press (TalkLine's followsSaid): another
+            // parked one that only goes by its address isn't the one asked.
+            went = Sessions.wakeToGo(Sessions.parked.includes(session) ? session : null,
                 sessionAt(session.address) ?? session, quiet === true);
         } finally {
             provider.refusalQuiet = false;

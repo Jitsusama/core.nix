@@ -909,9 +909,12 @@ Scope {
             caret: prompt.caret, quietDropped: prompt.quietDropped,
             hears: root.hears === null ? "" : root.said.hearer ?? "",
             about: foot.text, refused: root.refused,
-            footEnds: foot.visible ? foot.x + Math.min(foot.width, foot.implicitWidth) : 0,
-            footKeysAt: offer.visible ? offer.x : foot.parent.width, attached: root.shownRows.map(row => ({ kind: row.kind,
-                text: row.text, note: row.note })), lines: prompt.typedLines, talk: root.talk?.said ?? "",
+            // Where the foot's words end as they're painted, and whether they were cut
+            // to fit, so a case sees a why said whole rather than one that only fits.
+            footEnds: foot.visible ? foot.x + foot.contentWidth : 0, footCut: foot.truncated,
+            footKeysAt: offer.visible ? offer.x : foot.parent.width,
+            attached: root.shownRows.map(row => ({ kind: row.kind, text: row.text,
+                note: row.note })), lines: prompt.typedLines, talk: root.talk?.said ?? "",
             standing: root.standingOf(root.exchanges[0] ?? null), talks: root.exchanges,
             takes: (root.talk?.undo ?? "") !== "", footKeys: offer.keys, commanding,
             command: commandLine.text,

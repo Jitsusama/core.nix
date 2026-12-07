@@ -209,6 +209,10 @@ QtObject {
             sessions.push(NiriRecords.isSessionApp(app));
         Expect.same("a hosted viewer is a session's window, a bare pi-hosted isn't", sessions,
             [true, true, true, true, false, false, false, false, false, false]);
+        // A portal's window is classed as a session's, its number written from
+        // the cell it was opened on behind a 0 (Sessions.qml's portalNamed).
+        Expect.expect("a portal's window is a session's window too",
+            NiriRecords.isSessionApp("pi-session.0102097114097119121"), "it isn't");
 
         const programs = NiriRecords.byApp({
             4: window(4, { app_id: "Slack" }),

@@ -346,50 +346,95 @@ ShellRoot {
     // refusal, and sent, so a caller tells it from one never sent.
     property var farawyTold: null
 
-    // The void's line's Ctrl+] on a session elsewhere (goTo's `byPortal`):
-    // the portal on it, by the Portal entry's words and its address, under
-    // an app id naming the address, where its join would open; once, while
+    // The void's line's Ctrl+] on a session elsewhere (goTo's `byPortal`,
+    // which the line reaches through wakeToGo): the portal on it, by the
+    // Portal entry's words and its address, under a session's app id
+    // written from the address, where its join would open; once, while
     // it's coming; its window raised rather than a second once niri lists
     // it; and with no Portal installed, or no words to join by, as Go To.
+    // A Go To from anywhere else joins it as before, Portal or none.
     function portals(far, out) {
-        const before = Niri.spawns.length;
+        // The node's sessions are heard once the source sorts them, never as
+        // the lists are only made again, which a window's coming does too
+        // and says nothing of the node (Sessions' heard).
+        Sessions.heard = false;
+        Sessions.relive();
+        const remade = Sessions.heard;
+        PiSource.sorted();
+        expect("the node's sessions are heard as the source sorts them, not as lists are remade",
+            remade === false && Sessions.heard === true, `${remade} ${Sessions.heard}`);
+        // The join made a moment ago is let go, so each press here is judged
+        // by itself, never passed as still coming.
+        Sessions.attaching = ({});
+        let before = Niri.spawns.length;
         Sessions.portalWords = [];
-        const joins = Sessions.goTo(far, undefined, true);
-        expect("with no Portal installed the key joins as Go To does, here still coming",
-            joins === true && Niri.spawns.length === before, Niri.spawns.slice(before).join("\n"));
+        const joins = Sessions.wakeToGo(null, far, true);
+        const bare = Niri.spawned.join(" ");
+        expect("with no Portal installed the key joins as Go To does",
+            joins === true && Niri.spawns.length === before + 1
+            && inSessions(bare) === "sessions zsh -lic mycelium attach r-far"
+            && /^pi-session\.[1-9]\d*$/.test(asked(bare)?.classed ?? ""), bare);
+        Sessions.attaching = ({});
+        before = Niri.spawns.length;
         Sessions.portalWords = ["/bin/portal", "--hold"];
+        const plain = Sessions.wakeToGo(null, far);
+        const plainly = Niri.spawned.join(" ");
+        expect("with a Portal installed a Go To that isn't the key's still joins",
+            plain === true && Niri.spawns.length === before + 1
+            && inSessions(plainly) === "sessions zsh -lic mycelium attach r-far", plainly);
+        before = Niri.spawns.length;
         Niri.acted = null;
-        const opened = Sessions.goTo(far, undefined, true);
+        const opened = Sessions.wakeToGo(null, far, true);
         const ported = Niri.spawned.join(" ");
-        expect("the key opens the portal on one elsewhere, by its address",
+        expect("the key opens the portal on one elsewhere, its address behind a --",
             opened === true && Niri.spawns.length === before + 1
-            && inSessions(ported) === "sessions /bin/portal --hold FARAWY", ported);
+            && inSessions(ported) === "sessions /bin/portal --hold -- FARAWY", ported);
+        // f, a, r, a, w and y by their codes, behind the 0 no counted number opens with.
+        const named = "pi-session.0102097114097119121";
         const placed = Niri.acted?.OpenNextWindowOn;
-        expect("under an app id naming the address, on its orchestrator's workspace",
-            asked(ported)?.classed === "portal.farawy" && placed?.app_id === "portal.farawy"
-            && placed?.reference?.Id === 8, JSON.stringify([asked(ported), Niri.acted]));
-        const again = Sessions.goTo(far, undefined, true);
+        expect("under a session's app id written from the address, on its orchestrator's "
+            + "workspace", asked(ported)?.classed === named && placed?.app_id === named
+            && placed?.reference?.Id === 8,
+            JSON.stringify([asked(ported), Niri.acted]));
+        const again = Sessions.wakeToGo(null, far, true);
         expect("a second press while it's coming opens no second",
             again === true && Niri.spawns.length === before + 1,
             Niri.spawns.slice(before).join("\n"));
-        // Its window listed, long after: raised, and no second opened.
+        // Still coming long past a join's five seconds, as a viewer is waited for.
+        Sessions.attaching = Object.assign({}, Sessions.attaching,
+            { [named]: Date.now() - Sessions.viewPatience + 5000 });
+        const slow = Sessions.wakeToGo(null, far, true);
+        expect("nor a press while it has been coming for most of a viewer's wait",
+            slow === true && Niri.spawns.length === before + 1,
+            Niri.spawns.slice(before).join("\n"));
+        // Its window listed: coming no longer, raised, and no second opened.
         const listed = Niri.windows;
-        Sessions.attaching = ({});
-        Niri.windows = Object.assign({}, listed, { "77": { id: 77,
-            pid: Number(Sessions.sessionsKittyPid || 600), title: "Far", opened: "portal.farawy" } });
-        const raised = Sessions.goTo(far, undefined, true);
+        const window = { id: 77, pid: Number(Sessions.sessionsKittyPid || 600), title: "Far",
+            opened: named };
+        Niri.windows = Object.assign({}, listed, { "77": window });
+        Sessions.windowHeard(window);
+        expect("its window listed, it's coming no longer",
+            Sessions.attaching[named] === undefined, JSON.stringify(Sessions.attaching));
+        const raised = Sessions.wakeToGo(null, far, true);
         expect("a press with its portal's window listed raises that window",
             raised === true && Niri.acted?.FocusWindow?.id === 77
             && Niri.spawns.length === before + 1,
             `${JSON.stringify(Niri.acted)} ${Niri.spawns.slice(before).join("\n")}`);
+        // Closed, the next press opens it again at once.
         Niri.windows = listed;
+        const reopened = Sessions.wakeToGo(null, far, true);
+        expect("a press after its window closed opens the portal again",
+            reopened === true && Niri.spawns.length === before + 2
+            && asked(Niri.spawned.join(" "))?.classed === named,
+            Niri.spawns.slice(before).join("\n"));
         root.unjoined = "";
-        const refused = Sessions.goTo(out, undefined, true);
+        const refused = Sessions.wakeToGo(null, out, true);
         expect("one with no words to join by is refused as Go To refuses it",
             refused === false && root.unjoined === "OUTRCH"
-            && Niri.spawns.length === before + 1, `${refused} ${root.unjoined}`);
+            && Niri.spawns.length === before + 2, `${refused} ${root.unjoined}`);
         root.unjoined = "";
         Sessions.portalWords = null;
+        Sessions.attaching = ({});
     }
 
     // A node out of reach refuses a wake at once, inside wake(), so that
@@ -1124,18 +1169,22 @@ ShellRoot {
         // One no kitty took is asked for again once, by the id it was first.
         const asks = Niri.spawns.map(command => asked(command)).filter(one => one !== null);
         const untaken = asks.filter(one => one.classed === "pi-hosted.s-untaken").length;
-        const named = asks.filter(one => one.classed !== "pi-hosted.s-untaken")
-            .map(one => [one.classed]);
+        // The portal opened on a cell goes by that cell's address, a session's
+        // number behind a 0: asked for once, and once more after its window
+        // closed (portals).
+        const portal = "pi-session.0102097114097119121";
+        const ported = asks.filter(one => one.classed === portal).length;
+        const named = asks.filter(one => one.classed !== "pi-hosted.s-untaken"
+            && one.classed !== portal).map(one => [one.classed]);
         const socket = `${Quickshell.env("XDG_RUNTIME_DIR")}/pi-sessions/kitty.sock`;
         const viewed = "hosted|sleeper|dreamer|stale|row-waiting|row-listed|row-stale|untaken"
             + "|pressed|row-led";
-        // The portal opened on a cell goes by that cell's address, once.
-        const own = new RegExp(
-            `^(pi-((session|spawned)\\.\\d+|hosted\\.s-(${viewed}))|portal\\.farawy)$`);
+        const own = new RegExp(`^pi-((session|spawned)\\.\\d+|hosted\\.s-(${viewed}))$`);
         expect("each window is asked of the sessions' socket with an app id of its own",
             asks.every(one => one.socket === socket && own.test(one.classed))
-            && new Set(named.map(([told]) => told)).size === named.length && untaken === 2,
-            `${untaken} ${JSON.stringify(asks.map(one => [one.socket, one.classed]))}`);
+            && new Set(named.map(([told]) => told)).size === named.length && untaken === 2
+            && ported === 2,
+            `${untaken} ${ported} ${JSON.stringify(asks.map(one => [one.socket, one.classed]))}`);
         // What the script does with them is its own case's
         // (the-sessions-kitty-is-asked-only-its-own-way).
         expect("each is opened by the script beside the shell's files",

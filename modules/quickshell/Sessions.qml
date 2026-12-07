@@ -1089,6 +1089,7 @@ Singleton {
     function windowHeard(window) {
         heardWindow(window);
         viewerCame(window);
+        portalCame(window);
         focusOpened(window);
         if (reopening && window.session === true)
             reopenedWindow(window.id);
@@ -3692,9 +3693,17 @@ Singleton {
     // The app id a portal opened on `address` goes by, which the portal
     // never sets itself, so its window is found again by the cell it was
     // opened on (U30BT9 [5655b230]); not by its title, which the portal
-    // writes and changes as he moves to another cell inside it.
+    // writes and changes as he moves to another cell inside it. It's a
+    // session's class, as a join's window is, so every list, mark, key and
+    // daemon reads it as kitty's holding a session (NiriRecords.js's
+    // isSessionApp, the windows daemon's app_of), where a class of its
+    // own would be a program none of them knows. Its number is the
+    // address, each letter or digit by its code in three digits, behind a
+    // 0 that no number inSessions counts opens with, those being times.
     function portalNamed(address) {
-        return `portal.${String(address).toLowerCase()}`;
+        const coded = String(address).toLowerCase().split("")
+            .map(each => String(each.charCodeAt(0)).padStart(3, "0")).join("");
+        return `pi-session.0${coded}`;
     }
     // The void's line's Ctrl+] on a session that runs on another machine,
     // with no window here: the portal on it, in a new window of the
@@ -3702,9 +3711,16 @@ Singleton {
     // attach, since the portal is the one window on a cell he then moves
     // on from (WCJQSG [d769b455], on Joel's "one window, one TUI"). A
     // press on one whose portal window niri still lists raises that window,
-    // never a second ([13220317]); one asked for moments ago is still
-    // coming. With no Portal installed it joins as Go To does, and with no
-    // words to join by it's refused the same way, by joinElsewhere.
+    // never a second ([13220317]); one asked for is still coming for as
+    // long as a viewer's window is waited for (viewPatience), the portal
+    // being slower to draw than a join, which reaches its machine first.
+    // The window is the one opened on that cell: where he has since moved
+    // it to another cell inside, a press on the first still raises it, and
+    // one on the other opens a second, which is said to the journal by the
+    // cell asked. With no Portal installed it joins as Go To does, and
+    // with no words to join by it's refused the same way, by joinElsewhere.
+    // The address follows a `--`, so one opening with a hyphen is no
+    // option to the portal.
     function portalOn(session) {
         const runs = portalRuns();
         const words = session.attach;
@@ -3714,15 +3730,29 @@ Singleton {
         const listed = listedNamed(named);
         if (listed) {
             Niri.act({ FocusWindow: { id: listed.id } });
+            Report.say(`raised the portal opened on ${session.address}, window ${listed.id}`);
             return true;
         }
-        if (Date.now() - (attaching[named] ?? 0) < attachPatience)
+        if (Date.now() - (attaching[named] ?? 0) < viewPatience)
             return true;
         attaching = Object.assign({}, attaching, { [named]: Date.now() });
-        root.inSessions("portal", runs.concat([String(session.address)]),
+        root.inSessions("pi-session", runs.concat(["--", String(session.address)]),
             root.goesTo(session), named);
         Report.say(`opened the portal on ${session.address}, on ${session.machine}`);
         return true;
+    }
+
+    // A portal's window, listed, is coming no longer, so one he closes
+    // opens again at his next press rather than reading as still coming
+    // for what is left of viewPatience.
+    function portalCame(window) {
+        const named = String(window?.opened ?? "");
+        if (!named.startsWith("pi-session.0") || attaching[named] === undefined
+            || !drawnHere(window))
+            return;
+        const still = Object.assign({}, attaching);
+        delete still[named];
+        attaching = still;
     }
 
     // Views a hosted session in a new window of the sessions' kitty, by its

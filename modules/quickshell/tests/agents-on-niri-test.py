@@ -4459,7 +4459,9 @@ def refused_in_its_thread(shell: Shell, key: str, shoot: Callable[[str], None]) 
         f"a press refused from a thread left its why for the launcher's next opening: "
         f"{refused['toldWaiting']} waiting there, where {waiting} waited before"
     )
-    # The why stands inside the card and ends before the keys begin, none drawn over.
+    # The why is said whole, none of it cut to fit, and where it's painted ends before the
+    # keys begin, none drawn over.
+    assert not stayed["footCut"], f"the why was cut to fit its foot: {stayed['about']!r}"
     assert 0 < stayed["footEnds"] <= stayed["footKeysAt"], (
         f"the why ends at {stayed['footEnds']}, the keys begin at {stayed['footKeysAt']}"
     )
@@ -4728,8 +4730,10 @@ def test_super_s_line_keeps_its_pick_and_its_thread_as_the_void_keeps_what_was_j
             )
         )
         journal = launcher_on_niri.logged_since(shell, since)
-        assert 'Binding loop detected for property "talks"' not in journal, (
-            "holding the pick told the list of itself while it was being made"
+        # Any loop the line made, not only the one over its talks that this began with.
+        looped = [one for one in journal.splitlines() if "Binding loop" in one]
+        assert not looped, (
+            f"holding the pick told the list of itself while it was being made: {looped}"
         )
     finally:
         if shell.showing()["line"]["up"]:
@@ -5335,8 +5339,16 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
                 and not any("ASKING" in said for said in shown["saying"])
             )
         )
-        room = shell.showing()["keysRoom"]
+        told = shell.showing()
+        room = told["keysRoom"]
+        # Told whole it's wider than its room, or this case would hold with nothing cut.
+        assert room["told"] > room["left"], f"what it says fits whole, so nothing is cut: {room}"
         assert 0 < room["drawn"] <= room["left"], f"what it says runs past its room: {room}"
+        # Cut at whole words behind an ellipsis, its name down to its first word at the least.
+        drawn = [said.replace("\xa0", " ") for said in told["hints"]]
+        assert len(drawn) == 1, f"the tell isn't alone on the foot: {drawn}"
+        assert drawn[0].startswith("Asking"), f"the tell lost its name's first word: {drawn}"
+        assert drawn[0].endswith("\u2026"), f"the tell was fitted without an ellipsis: {drawn}"
         shoot("tell-fits")
     finally:
         (PRESENCE / "asking.json").unlink(missing_ok=True)

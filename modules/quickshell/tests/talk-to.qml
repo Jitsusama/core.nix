@@ -73,6 +73,8 @@ QtObject {
             at("LISTEN"), "Listens");
         Expect.same("an address nobody goes by is nobody's",
             [at("GONE42"), at("")], ["", ""]);
+        Expect.same("no address is nobody's, though a session has none yet",
+            TalkTo.sessionAt([{ title: "Unnamed" }, { title: "Blank", address: "" }], ""), null);
         Expect.same("a session with no presence is found by its own address alone",
             TalkTo.sessionAt([{ title: "Bare", address: "BARE01" }], "BARE01")?.title, "Bare");
     }

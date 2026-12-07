@@ -4087,8 +4087,10 @@ Scope {
     // What the foot says (say), still too wide then, is cut at a whole word
     // behind an ellipsis, its name first (Standing.toldCut): keys give way
     // whole, and a tell, which has nothing to give way, ran over the facts
-    // and past the card, loose or in Return's place as a refusal's is. A
-    // row's own keys are never cut.
+    // and past the card, loose or in Return's place as a refusal's is.
+    // Anything the foot says in place of the keys is cut so, a key's word
+    // ("not here") as a tell is, since each is words that would otherwise
+    // run over; a row's own keys, which say nothing, are never cut.
     readonly property var footFitted: ({ keys: 0, facts: 0 })
     function keysFittedIn(told, loose, room) {
         footFitted.keys += 1;

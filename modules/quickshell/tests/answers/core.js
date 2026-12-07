@@ -155,6 +155,9 @@ function run(failures) {
     machine("a tell cut keeps its colour and what follows it",
         Standing.toldCut(tell.concat([["d", "close"]]), keysWide, 56),
         [["Listening Quest\u2026", "not opened \u00b7 it runs far away", "alert"], ["d", "close"]]);
+    machine("a key beside a tell is never cut, with no room at all for either",
+        Standing.toldCut(tell.concat([["d", "close"]]), keysWide, 3),
+        [["Listening\u2026", "not\u2026", "alert"], ["d", "close"]]);
     machine("nothing told is nothing cut", Standing.toldCut([], keysWide, 0), []);
     // On the find they give way by need instead, the words named first
     // going first, in their order, wherever they're drawn: the
