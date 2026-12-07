@@ -436,8 +436,8 @@ impl ready::stale::Asks for Stale<'_> {
         ready::passes::behind(self.commit, self.main, self.checked, self.shared)
     }
 
-    fn own_steps(&self) -> bool {
-        ready::own::done(&ready::own::At {
+    fn own_steps(&self) -> ready::own::Stands {
+        ready::own::standing(&ready::own::At {
             commit: self.commit,
             main: self.main,
             passes: &[self.commit, self.checked],
