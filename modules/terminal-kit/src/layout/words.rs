@@ -160,23 +160,27 @@ const fn tag(c: char) -> bool {
     matches!(c, '\u{e0020}'..='\u{e007f}')
 }
 
+/// The runs of tags Unicode recommends a flag for (UTS 51's tag
+/// sequences for general interchange): England's, Scotland's and
+/// Wales's, each the tags that spell its code (gbeng, gbsct, gbwls)
+/// and the one that ends them.
+const REGIONS: [&str; 3] = [
+    "\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}",
+    "\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}",
+    "\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f}",
+];
+
 /// How many tag characters at the start of `after`, the words straight
-/// after a flag, spell it: a region's code as Unicode writes one (UTS
-/// 51, Annex C), three to seven tags that are each a small letter or a
-/// digit, and the one that ends them (U+E007F). None for any other
-/// run, or one that never ends or is parted: it draws as the flag
-/// alone, and a run of any length in any letters would hide a sentence
-/// behind one. Seven letters is what a flag may still hide.
+/// after a flag, spell it: the whole of one of the three runs a flag is
+/// drawn for. None for any other run, though it be a region's code as
+/// the standard writes one: no font draws it as more than the flag
+/// alone, and the letters of any code a writer chose, at each flag in
+/// a row of them, would hide a sentence behind flags.
 fn spelled(after: &str) -> usize {
-    let mut run = 0;
-    for c in after.chars() {
-        match c {
-            '\u{e007f}' if run >= 3 => return run + 1,
-            '\u{e0030}'..='\u{e0039}' | '\u{e0061}'..='\u{e007a}' if run < 7 => run += 1,
-            _ => return 0,
-        }
-    }
-    0
+    REGIONS
+        .iter()
+        .find(|region| after.starts_with(**region))
+        .map_or(0, |region| region.chars().count())
 }
 
 /// What the kit keeps from the terminal as words are walked a character
@@ -365,10 +369,11 @@ pub fn shortened(word: &str, room: usize) -> String {
     }
     let head: String = letters[..head].iter().collect();
     let tail: String = letters[letters.len() - tail..].iter().collect();
-    // A tag takes no cell, so the end keeps a flag's tags where the
-    // flag itself didn't fit, and those spell nothing any more. The
-    // start can't part one: it takes every tag after a flag for free.
-    format!("{head}{CUT}{}", seen(&tail))
+    // A tag takes no cell, so either end can keep some of a flag's tags
+    // without the flag or the rest of them, and those spell nothing any
+    // more: the whole is read again, the cut parting whatever run it
+    // lands in.
+    seen(&format!("{head}{CUT}{tail}")).into_owned()
 }
 
 /// Words set as a paragraph `inset` cells in: wrapped at whole words to

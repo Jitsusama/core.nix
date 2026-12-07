@@ -458,103 +458,22 @@ fn every_mark_that_reorders_text_is_kept_from_the_terminal() {
     );
 }
 
-#[test]
-fn a_tag_character_reaches_a_terminal_only_where_it_spells_a_flag() {
+/// Scotland's flag: the waving flag, the tags that spell gbsct and the
+/// one that ends them.
+const SCOTLAND: &str = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+
+/// Tags that spell a word nothing draws, "ignore" here, which what reads
+/// a terminal's text or a parser's string would still be given.
+const HIDDEN: &str = "\u{e0069}\u{e0067}\u{e006e}\u{e006f}\u{e0072}\u{e0065}";
+
+/// Holds each of the words to what's drawn of them, on a line and in
+/// JSON, where the only tags left unescaped are those drawn and a
+/// parser reads the words back whole.
+fn draws_only(cases: Vec<(String, String)>) {
     let tags = |words: &str| {
         let tag = |c: &char| ('\u{e0020}'..='\u{e007f}').contains(c);
         words.chars().filter(tag).count()
     };
-    // Scotland's: the waving flag, the tags that spell gbsct and the one
-    // that ends them.
-    let scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
-    // The shortest code a region may have, and the longest, which holds
-    // the first and last digit and letter a code is written in.
-    let short = "\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f}";
-    let long = "\u{1f3f4}\u{e0030}\u{e0039}\u{e0031}\u{e0061}\u{e007a}\u{e0062}\u{e0063}\u{e007f}";
-    for flag in [scotland, short, long] {
-        let named = format!("{flag} den {flag}");
-        assert_eq!(drawn(&named), named, "a flag lost its tags");
-        assert_eq!(one_line(&named), named, "a flag lost its tags");
-        let written = serde_json::to_string(&named).unwrap_or_default();
-        assert!(
-            matches!(json_escaped(&written), Cow::Borrowed(_)),
-            "a flag's tags were escaped in JSON"
-        );
-    }
-    // Tags spell words that nothing draws, "ignore" here, which what
-    // reads a terminal's text or a parser's string would still be given.
-    let hidden = "\u{e0069}\u{e0067}\u{e006e}\u{e006f}\u{e0072}\u{e0065}";
-    let mut cases = vec![
-        // After a letter, with the tag that ends a run and without.
-        (format!("den{hidden}"), "den".to_owned()),
-        (format!("den{hidden}\u{e007f}"), "den".to_owned()),
-        // After a flag, where the run is no region's code: too short,
-        // too long, or the words end before it does.
-        (
-            "\u{1f3f4}\u{e0075}\u{e0073}\u{e007f} den".to_owned(),
-            "\u{1f3f4} den".to_owned(),
-        ),
-        (
-            format!(
-                "{}\u{e0064}\u{e007f} den",
-                long.trim_end_matches('\u{e007f}')
-            ),
-            "\u{1f3f4} den".to_owned(),
-        ),
-        (format!("den \u{1f3f4}{hidden}"), "den \u{1f3f4}".to_owned()),
-        (
-            format!("den {}", scotland.trim_end_matches('\u{e007f}')),
-            "den \u{1f3f4}".to_owned(),
-        ),
-    ];
-    // Or holds a tag no code is written in: the space, a capital, and
-    // the tag either side of the digits and of the small letters.
-    for odd in [
-        '\u{e0020}',
-        '\u{e0041}',
-        '\u{e002f}',
-        '\u{e003a}',
-        '\u{e0060}',
-        '\u{e007b}',
-        '\u{e007e}',
-    ] {
-        cases.push((
-            format!("\u{1f3f4}\u{e0067}\u{e0062}{odd}\u{e0073}\u{e007f} den"),
-            "\u{1f3f4} den".to_owned(),
-        ));
-    }
-    cases.extend([
-        // After a flag that has ended.
-        (
-            format!("{scotland}{hidden}\u{e007f} den"),
-            format!("{scotland} den"),
-        ),
-        // After a flag whose run never ends, or ends before it began.
-        (format!("\u{1f3f4}{hidden} den"), "\u{1f3f4} den".to_owned()),
-        (
-            "\u{1f3f4}\u{e007f}\u{e0067}\u{e007f} den".to_owned(),
-            "\u{1f3f4} den".to_owned(),
-        ),
-        // In a run that a letter or a dropped character parts.
-        (
-            "\u{1f3f4}\u{e0067}a\u{e0062}\u{e007f}".to_owned(),
-            "\u{1f3f4}a".to_owned(),
-        ),
-        (
-            "\u{1f3f4}\u{e0067}\u{200b}\u{e0062}\u{e007f}".to_owned(),
-            "\u{1f3f4}".to_owned(),
-        ),
-        // Each end of the block alone, and a second flag's run after a
-        // first that spelled nothing.
-        (
-            "a\u{e0020}b\u{e007e}c\u{e007f}d".to_owned(),
-            "abcd".to_owned(),
-        ),
-        (
-            format!("\u{1f3f4}\u{e0067}{scotland}"),
-            format!("\u{1f3f4}{scotland}"),
-        ),
-    ]);
     for (words, shown) in cases {
         assert_eq!(drawn(&words), shown, "{words:?} drew a tag no flag spells");
         assert_eq!(
@@ -578,6 +497,119 @@ fn a_tag_character_reaches_a_terminal_only_where_it_spells_a_flag() {
 }
 
 #[test]
+fn a_tag_character_reaches_a_terminal_only_where_it_spells_a_flag() {
+    let scotland = SCOTLAND;
+    // England's and Wales's, the other two a flag is drawn for.
+    let england = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}";
+    let wales = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f}";
+    for flag in [scotland, england, wales] {
+        // Alone, after words, and straight after another.
+        let named = format!("{flag} den {flag}{flag}");
+        assert_eq!(drawn(&named), named, "a flag lost its tags");
+        assert_eq!(one_line(&named), named, "a flag lost its tags");
+        let written = serde_json::to_string(&named).unwrap_or_default();
+        assert!(
+            matches!(json_escaped(&written), Cow::Borrowed(_)),
+            "a flag's tags were escaped in JSON"
+        );
+    }
+    let hidden = HIDDEN;
+    draws_only(vec![
+        // After a letter, with the tag that ends a run and without.
+        (format!("den{hidden}"), "den".to_owned()),
+        (format!("den{hidden}\u{e007f}"), "den".to_owned()),
+        // After a flag that has ended.
+        (
+            format!("{scotland}{hidden}\u{e007f} den"),
+            format!("{scotland} den"),
+        ),
+        // After a flag whose run never ends, or ends before it began.
+        (format!("\u{1f3f4}{hidden} den"), "\u{1f3f4} den".to_owned()),
+        (
+            "\u{1f3f4}\u{e007f}\u{e0067}\u{e007f} den".to_owned(),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        // Each end of the block alone, and a second flag's run after a
+        // first that spelled nothing.
+        (
+            "a\u{e0020}b\u{e007e}c\u{e007f}d".to_owned(),
+            "abcd".to_owned(),
+        ),
+        (
+            format!("\u{1f3f4}\u{e0067}{scotland}"),
+            format!("\u{1f3f4}{scotland}"),
+        ),
+    ]);
+}
+
+#[test]
+fn a_flag_keeps_only_the_runs_a_font_draws_one_for() {
+    let (scotland, hidden) = (SCOTLAND, HIDDEN);
+    let mut cases = vec![
+        // After a flag, in a run no flag is drawn for, though each is a
+        // region's code as the standard writes one: the shortest (usa),
+        // the longest (091azbc), Texas's (ustx) and one a letter from
+        // Scotland's (gbsco). A row of such flags would spell a sentence.
+        (
+            "\u{1f3f4}\u{e0075}\u{e0073}\u{e0061}\u{e007f} den".to_owned(),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        (
+            "\u{1f3f4}\u{e0030}\u{e0039}\u{e0031}\u{e0061}\u{e007a}\u{e0062}\u{e0063}\u{e007f} den"
+                .to_owned(),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        (
+            "\u{1f3f4}\u{e0075}\u{e0073}\u{e0074}\u{e0078}\u{e007f} den".to_owned(),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        (
+            "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e006f}\u{e007f} den".to_owned(),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        // Scotland's run cut a tag short, a tag too long, and with the
+        // words ending before it does.
+        (
+            "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e007f} den".to_owned(),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        (
+            format!(
+                "{}\u{e0074}\u{e007f} den",
+                scotland.trim_end_matches('\u{e007f}')
+            ),
+            "\u{1f3f4} den".to_owned(),
+        ),
+        (format!("den \u{1f3f4}{hidden}"), "den \u{1f3f4}".to_owned()),
+        (
+            format!("den {}", scotland.trim_end_matches('\u{e007f}')),
+            "den \u{1f3f4}".to_owned(),
+        ),
+    ];
+    // Scotland's run with another tag inside it: the space, a capital
+    // of its own letter, and the tag that ends a run, come early.
+    for odd in ['\u{e0020}', '\u{e0053}', '\u{e007f}'] {
+        cases.push((
+            format!("\u{1f3f4}\u{e0067}\u{e0062}{odd}\u{e0073}\u{e0063}\u{e0074}\u{e007f} den"),
+            "\u{1f3f4} den".to_owned(),
+        ));
+    }
+    cases.extend([
+        // In Scotland's run parted by a letter, or by a character the
+        // kit drops, which would spell the flag were it read past.
+        (
+            "\u{1f3f4}\u{e0067}\u{e0062}a\u{e0073}\u{e0063}\u{e0074}\u{e007f}".to_owned(),
+            "\u{1f3f4}a".to_owned(),
+        ),
+        (
+            "\u{1f3f4}\u{e0067}\u{e0062}\u{200b}\u{e0073}\u{e0063}\u{e0074}\u{e007f}".to_owned(),
+            "\u{1f3f4}".to_owned(),
+        ),
+    ]);
+    draws_only(cases);
+}
+
+#[test]
 fn a_flag_cut_from_its_tags_leaves_none_of_them() {
     // A tag takes no cell, so a word's end keeps them where the flag
     // before them didn't fit; left, they'd be a run no flag spells.
@@ -591,6 +623,23 @@ fn a_flag_cut_from_its_tags_leaves_none_of_them() {
         shortened(scotland, 1),
         "\u{2026}",
         "a cut left a flag's tags without the flag"
+    );
+    // The start can part one too, where a word's cells counted whole
+    // pass its letters' counted singly, as a heart's and its selector's
+    // do: the two ends then meet inside the run.
+    let hearts = "\u{2764}\u{fe0f}\u{2764}\u{fe0f}";
+    let cut = shortened(&format!("{scotland}{hearts}"), 5);
+    assert!(
+        cut.contains(scotland)
+            || !cut
+                .chars()
+                .any(|c| ('\u{e0020}'..='\u{e007f}').contains(&c)),
+        "a cut inside a flag's run left some of its tags: {cut:?}"
+    );
+    assert_ne!(
+        cut,
+        format!("{scotland}{hearts}"),
+        "the word fit whole, so nothing was cut"
     );
     // And one that fits whole at either end is kept whole.
     assert_eq!(
@@ -606,11 +655,24 @@ fn a_flag_cut_from_its_tags_leaves_none_of_them() {
 }
 
 #[test]
+fn a_line_to_type_holds_a_tag_only_in_a_flag() {
+    // A line offered to type is refused when it wouldn't be drawn as
+    // written, so one carrying a tag no flag spells isn't offered.
+    let flagged = "net devices \u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+    assert_eq!(typed(flagged), Some(flagged), "a flag was refused");
+    assert_eq!(
+        typed("net devices Den\u{e0072}"),
+        None,
+        "a line carrying a tag no flag spells was offered"
+    );
+}
+
+#[test]
 fn a_walk_lets_by_only_a_flags_own_tags_whatever_a_caller_passes_over() {
     // A caller may pass over what it writes itself between two asks. One
     // that skipped a flag's tags must not have the next characters let
     // by in their place.
-    let run = "\u{e0067}\u{e0062}\u{e0073}\u{e007f}";
+    let run = "\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
     let mut held = Held::default();
     assert!(
         !held.keeps('\u{1f3f4}', run),
