@@ -735,11 +735,12 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "git couldn't list what ${unslip:0:12} holds that ${plinthed:0:12} doesn't" \
   "nor one that fails listing what the taking back holds that main didn't"
 # Nor has one that fails taking the commit found out of the folder
-# as the taking back's parent holds it: laying that folder out, the
-# commit's change, the taking out itself, or what it left.
+# as the taking back's parent holds it: listing the folder as the
+# commit found holds it, or as the commit it was made on does,
+# keeping either alone, the taking out itself.
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" read-tree ${slip} "* ]]; then
+if [[ " \$* " == *" ls-tree -r -z ${slip} -- src/share "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
@@ -747,10 +748,10 @@ exec "${real_git}" "\$@"
 EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "git couldn't lay out what ${slip:0:12} changed in src/share" \
-  "nor one that fails laying out the folder the taking back was made on"
+  "nor one that fails listing the folder as the commit found holds it"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" diff-tree -p --binary --full-index ${plinthed} ${slip} "* ]]; then
+if [[ " \$* " == *" ls-tree -r -z ${plinthed} -- src/share "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
@@ -758,18 +759,18 @@ exec "${real_git}" "\$@"
 EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "git couldn't lay out what ${slip:0:12} changed in src/share" \
-  "nor one that fails laying out what the commit found changed"
+  "nor one that fails listing it as the commit that one was made on does"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" apply -R --cached "* ]]; then
+if [[ " \$* " == *" update-index -z --index-info "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
 exec "${real_git}" "\$@"
 EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
-  "git couldn't take what ${slip:0:12} changed out of src/share" \
-  "nor one that fails taking it out"
+  "git couldn't lay out what ${slip:0:12} changed in src/share" \
+  "nor one that fails laying a folder out alone"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
 if [[ " \$* " == *" write-tree "* ]]; then
@@ -779,8 +780,30 @@ fi
 exec "${real_git}" "\$@"
 EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
-  "git couldn't keep src/share with what ${slip:0:12} changed taken out" \
-  "nor one that fails keeping what that left"
+  "git couldn't lay out what ${slip:0:12} changed in src/share" \
+  "nor one that fails keeping a folder alone"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" commit-tree --no-gpg-sign -m the folders alone "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
+  "git couldn't lay out what ${slip:0:12} changed in src/share" \
+  "nor one that fails making a commit of a folder alone"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" merge.directoryRenames=false merge-tree --write-tree "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
+  "git couldn't take what ${slip:0:12} changed out of src/share" \
+  "nor one that fails taking it out"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
 if [[ " \$* " == *" merge-base --is-ancestor ${plinthed} ${plinthed} "* ]]; then
@@ -1538,6 +1561,60 @@ GIT_CONFIG_GLOBAL="${work}/signs" expect merges "${unten_tip}" "${words}" \
   "and on a seat that signs each commit by a key it hasn't"
 GIT_AUTHOR_NAME="" GIT_COMMITTER_NAME="" expect merges "${unten_tip}" "${words}" \
   "and on a seat with no name to commit by"
+# Nor does the copy come out of the break's place once the line
+# after the copy has changed: a patch lays wherever its lines fit,
+# and the copy's fit only where the break lies, but the copy is
+# taken out where it was made, which clashes, so it counts.
+git checkout -q -B head "${twin}"
+printf '%s\n' a b c snag d e f a b c snag D e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "the line after the copy, changed"
+printf '%s\n' a b c d e f a b c snag D e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "Take the first snag out" -m "This reverts commit ${twin}."
+nigh=$(git rev-parse HEAD)
+copy=$(git diff-tree -p "${nigh}" "${nigh}^" -- src/share | git patch-id --stable)
+if [[ ${its%% *} != "${copy%% *}" ]]; then
+  echo "FAIL the taking out of the case below has the id git gives the break's patch" >&2
+  failed=1
+fi
+tests_kept "${nigh}"
+nighed=$(lands "${gapped}" "${nigh}")
+unnigh=$(taken_back "${nighed}" "${nighed}")
+unnigh_tip=$(laid "${nighed}" "${unnigh}")
+pass "${unnigh_tip}"
+expect refuses "${unnigh_tip}" \
+  "${unnigh:0:12} says it takes back ${nighed:0:12}, ${other} ${gapped:0:12}" \
+  "a break taken out under the name of a copy whose own neighbour changed counts"
+# And a patch that strays counts what it shouldn't: a slip whose
+# lines, with those beside them, a later commit laid a second time
+# nearer the line the patch names comes out of the copy as a
+# patch, which leaves no undoing, though git took it back where
+# it was made. That is the commit's exact undoing, and is spared.
+git checkout -q -B head "${gapped}"
+printf '%s\n' a b c snag d e f a b "a slip" c d e f > src/share/rows.rs
+git add src/share/rows.rs
+rhyme_slip=$(commit "a slip, between lines about to lie elsewhere too")
+printf '%s\n' f a b "a slip" c d e a b c snag d e f a b "a slip" c d e f \
+  > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "the slip and the lines beside it, laid above as well"
+git revert --no-edit "${rhyme_slip}" > /dev/null
+printf '%s\n' f a b "a slip" c d e a b c snag d e f a b c d e f > "${work}/rhymed"
+if ! cmp -s src/share/rows.rs "${work}/rhymed"; then
+  echo "FAIL the taking back of the case below leaves the copy laid above alone" >&2
+  failed=1
+fi
+echo "and what was meant" >> src/share/exchange.rs
+git add src/share/exchange.rs
+rhyme=$(commit "what was meant, after a slip whose lines lie twice")
+rhymed=$(lands "${gapped}" "${rhyme}")
+unrhyme=$(taken_back "${rhymed}" "${rhymed}")
+unrhyme_tip=$(laid "${rhymed}" "${unrhyme}")
+pass "${unrhyme_tip}"
+expect merges "${unrhyme_tip}" \
+  "${came} ${gapped:0:12}, ${kept_at} ${gap:0:12}, ${unleft} ${first:0:12}" \
+  "a slip taken back by git where a copy of its lines lies nearer is spared"
 # Lines a head takes out by hand and lays again by git's own line
 # were the folder's before the head: the laying is spared, having
 # taken nothing, but a later head that takes the laying back takes
