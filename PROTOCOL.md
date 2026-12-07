@@ -10726,8 +10726,10 @@ In the same minute a node tells the same cells, the same way, of each
 lane that ended with no end asked: a lane's `started_by` and `owner` as
 the node's own book of starts names them for the machine and held id
 it started it under, each told only where it runs on the node's own
-machine, in one finding listing at most 20 lanes. A lane held on the
-node's own machine is judged by what its holder kept as `<id>.ended`
+machine, in one finding listing at most 20 lanes. Only the lanes a
+finding lists are kept as told; where more are due its last line says
+`and <n> more, told at this node's next look`, and they are. A lane
+held on the node's own machine is judged by what its holder kept as `<id>.ended`
 (A Held Session): it is told where that says neither `asked` nor a
 `code` of 0, and says a `code` or a `signal`, so an end somebody asked
 for, a program that exited 0 and a hold that never started its program
@@ -10745,15 +10747,28 @@ as `ended, and how is kept on <machine>, not said to this node`, with
 when its presence was last written, once the node has known it gone
 for ten minutes, where its presence didn't say `parked`, carries no
 `unreachableSince` (a session given up after its link dropped, which
-nothing said ended), its id is present on no machine, and the node
-relayed no end of its hold since it started. So a lane elsewhere that
+nothing said ended), its id is present on no machine, no later
+presence of its id went from another machine (a lane carried on is
+judged where it went last), and no node here relayed an end of its
+hold in the last two days. The ends a node relays, by a person's or
+a starter's ask or a cell's end of the lane it sprouted beside, are
+kept in `lost-asked-<realm>.jsonl` beside `starts.jsonl`, a line each
+of `machine`, `held` and `at`, after a first line whose `first` says
+when a node here first kept the file; it is written whole and read
+where it is a plain file of eight mebibytes at most. Nothing that
+ended before `first` is told, a lane here by its outcome's `at` and
+one elsewhere by the count below, so a node that first runs this
+tells of no lane already ended; a file that can't be read is said in
+the log and counts as first kept then. So a lane elsewhere that
 quit of its own accord, or was ended by an ask this node didn't
 relay, is told too, as ended and how not known. The node counts a
 session gone from when it first read it so, or, of one gone before
 the node's first look, from when its presence was last written, and
+afresh once its id has been present again, and
 tells of none gone a day or more by that count; a lane here is told
 only within a day of its outcome's `at`. A lane's machine, held id
-and title are the book's. Its address and its session's id are its
+and title are the book's; a `"` in a title is said as `'`, since the
+title is said in quotes. Its address and its session's id are its
 presence's word, another machine's for a lane elsewhere: an address
 that isn't letters and digits alone, 32 at most, is left out, the
 line saying `a lane`, and an id that isn't letters, digits, `-`, `_`
