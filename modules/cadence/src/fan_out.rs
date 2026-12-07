@@ -48,6 +48,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -269,7 +270,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let asked = asking(args).map_err(|why| wrongly("fan-out", why))?;
     let (_, state_home, folder) = folders().map_err(failed)?;
     let kept_at = folder.join(KEPT);
-    let mut state = kept(&kept_at);
+    let mut state = kept(&kept_at, asked.show)?;
     let now = now_ms() / 1000;
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
@@ -350,21 +351,35 @@ fn to_keep<'a>(before: &'a State, moved: &'a State, due: usize, unsent: usize) -
     }
 }
 
-/// What was said and not yet let go, as last kept. A file that can't
-/// be read as that is set aside beside itself, said on stderr, and the
-/// signal starts anew: each standing spell is then said once more,
-/// which costs less than a signal that fails at every run and tells no
-/// one.
-fn kept(kept_at: &Path) -> State {
-    read_kept(kept_at).unwrap_or_else(|why| {
+/// What was said and not yet let go, as last kept. A file that reads
+/// and isn't JSON of its shape is set aside beside itself, said on
+/// stderr, and the signal starts anew: each standing spell is then
+/// said once more, which costs less than a signal that fails at every
+/// run and tells no one. With `show`, which keeps nothing, the file is
+/// left where it is and read as nothing said.
+///
+/// # Errors
+///
+/// When the file is there and can't be read, which a later run may
+/// read: it is kept as it is, and nothing is said twice for one fault
+/// of the disk.
+fn kept(kept_at: &Path, show: bool) -> Result<State, Failure> {
+    let why = match read_kept(kept_at) {
+        Ok(state) => return Ok(state),
+        Err(err) if err.kind() == io::ErrorKind::InvalidData => err,
+        Err(err) => return Err(failed(err)),
+    };
+    let moved = if show {
+        "left where it is, as --show keeps nothing".to_owned()
+    } else {
         let aside = kept_at.with_extension("json.unread");
-        let moved = match fs::rename(kept_at, &aside) {
+        match fs::rename(kept_at, &aside) {
             Ok(()) => format!("set aside as {}", aside.display()),
             Err(err) => format!("and it couldn't be set aside: {err}"),
-        };
-        eprintln!("cadence fan-out: what it had said went unread, {moved}; it starts anew: {why}");
-        State::default()
-    })
+        }
+    };
+    eprintln!("cadence fan-out: what it had said went unread, {moved}; it starts anew: {why}");
+    Ok(State::default())
 }
 
 /// What the records beyond the rooms give: the lines due, and how each
@@ -421,14 +436,19 @@ fn further(
             Err(why) => read_as.push(format!("the merge requests went unread: {why}")),
         }
     }
-    let asked_runs = asked.runs.as_deref().map(runs::record);
-    match asked_runs {
-        None | Some(Ok(None)) => read_as.push("no table of runs asked for".to_owned()),
-        Some(Ok(Some(rows))) => {
-            read_as.push(format!("{} runs asked for read", rows.len()));
-            due.extend(runs::lines(look, &rows, state));
+    if let Some(path) = asked.runs.as_deref() {
+        match runs::record(path) {
+            Ok(None) => read_as.push("no table of runs asked for".to_owned()),
+            Ok(Some(rows)) => {
+                let untimed = match runs::untimed(&rows) {
+                    0 => String::new(),
+                    count => format!(", {count} of them with no time that reads"),
+                };
+                read_as.push(format!("{} runs asked for read{untimed}", rows.len()));
+                due.extend(runs::lines(look, &rows, state));
+            }
+            Err(why) => read_as.push(format!("the runs asked for went unread: {why}")),
         }
-        Some(Err(why)) => read_as.push(format!("the runs asked for went unread: {why}")),
     }
     (due, read_as)
 }
