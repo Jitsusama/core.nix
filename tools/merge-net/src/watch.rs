@@ -322,6 +322,9 @@ pub trait World: Sync {
     fn fetched(&self) -> Option<String>;
     /// The first-parent commits after `base` up to `head`, oldest first.
     fn merges(&self, base: &str, head: &str) -> Result<Vec<String>, String>;
+    /// Whether `head` comes before `commit` on main's line, so holds
+    /// nothing `commit` brought.
+    fn before(&self, head: &str, commit: &str) -> Result<bool, String>;
     /// A commit's subject line.
     fn subject(&self, commit: &str) -> String;
     /// A commit's first parent: main as it was before the merge.
@@ -2633,6 +2636,19 @@ mod tests {
                 .unwrap()
                 .push((base.to_owned(), head.to_owned()));
             Ok(self.merges.clone())
+        }
+        /// By where each stands: the start `s`, each of `merges` in
+        /// turn, then `head`. A commit named nowhere among them comes
+        /// before nothing.
+        fn before(&self, head: &str, commit: &str) -> Result<bool, String> {
+            let at = |named: &str| {
+                let merged = self.merges.iter().position(|merge| merge == named);
+                merged
+                    .map(|at| at + 1)
+                    .or_else(|| (named == "s").then_some(0))
+                    .or_else(|| (named == self.head).then_some(self.merges.len() + 1))
+            };
+            Ok(matches!((at(head), at(commit)), (Some(head), Some(commit)) if head < commit))
         }
         fn subject(&self, commit: &str) -> String {
             format!("Merge pull request #{} from someone/branch", commit.len())
@@ -6453,6 +6469,131 @@ mod tests {
             held(&state),
             names("vm-b vm-a"),
             "the holds didn't stand as they were"
+        );
+    }
+
+    #[test]
+    fn a_round_taken_up_before_a_holds_break_leaves_the_hold_though_its_test_passes() {
+        // A round that ended unfinished is taken up again at its own
+        // head, while the quick look holds breaks at main's newest. The
+        // test passes at the older head, where its break isn't yet, and
+        // the hold was cleared as mended with main still red.
+        let state = state("before-the-break");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "m", "since": "h", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "q".into(),
+            merges: names("h m q"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("q", "vm-a", &[1, 1]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        assert_eq!(
+            (held(&state), told(&state, "mended")),
+            (names("vm-a"), Vec::new()),
+            "a hold was cleared at a head from before its break"
+        );
+    }
+
+    #[test]
+    fn a_test_not_yet_on_main_at_a_rounds_head_keeps_the_hold_its_break_left() {
+        // The same round, where the held check was added after its head:
+        // it read as gone from main.
+        let state = state("before-the-check");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "q".into(),
+            merges: names("h m q"),
+            changed: changed("vm-a"),
+            missing: vec![("h".into(), "check-c".into())],
+            ..Stand::default()
+        }
+        .exits("q", "check-c", &[1, 1]);
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        assert_eq!(
+            (held(&state), told(&state, "mended")),
+            (names("check-c"), Vec::new()),
+            "a hold was cleared as gone at a head from before its check was added"
+        );
+    }
+
+    #[test]
+    fn a_held_check_that_passes_at_a_quick_look_has_its_hold_cleared() {
+        // A check the quick look held, then mended by a plain revert,
+        // builds at the next round's head what it built at the round's
+        // base, so no round runs it, and the look that ran it only
+        // counted failures: the hold stood on a green main.
+        let state = state("quick-clears");
+        state.set_heads("h", "h").unwrap();
+        state.set_quick("q").unwrap();
+        state
+            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "r".into(),
+            merges: names("m q r"),
+            changed: changed("check-c vm-b"),
+            ..Stand::default()
+        };
+        assert_eq!(quick(&world, &state), Some("r".into()));
+        assert_eq!(
+            held(&state),
+            Vec::<String>::new(),
+            "a held check that passed at a quick look kept its hold"
+        );
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["test"] == "check-c" && mended[0]["head"] == "r",
+            "a check mended at a quick look wasn't told as mended there: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn a_held_test_is_run_at_a_newest_head_that_builds_what_the_rounds_head_did() {
+        // The run at main's newest head was skipped where it builds the
+        // test as the round's head did, taken as where it failed. A hold
+        // the quick look made failed elsewhere, and a revert builds the
+        // test as the round's head did.
+        let state = state("forward-from-where-it-failed");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-z", "bad": "m", "since": "h", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "r".into(),
+            merges: names("h m q"),
+            changed: changed("vm-a"),
+            newest_builds_as: Some("h".into()),
+            ..Stand::default()
+        };
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        assert_eq!(
+            held(&state),
+            Vec::<String>::new(),
+            "a held test wasn't run at a head that builds it other than where it failed"
+        );
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["head"] == "r",
+            "a test mended at main's newest head wasn't told as mended there: {mended:?}"
         );
     }
 

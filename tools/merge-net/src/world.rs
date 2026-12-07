@@ -1336,6 +1336,16 @@ impl World for Real {
         Ok(listed.lines().map(str::to_owned).collect())
     }
 
+    fn before(&self, head: &str, commit: &str) -> Result<bool, String> {
+        let ahead = self.git(&[
+            "rev-list",
+            "--first-parent",
+            "--count",
+            &format!("{head}..{commit}"),
+        ])?;
+        Ok(ahead.trim() != "0")
+    }
+
     fn subject(&self, commit: &str) -> String {
         self.git(&["log", "-1", "--format=%s", commit])
             .unwrap_or_default()
