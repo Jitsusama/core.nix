@@ -12,10 +12,17 @@ in one build and not in the next, and the libraries built differed from build to
 For each step this follows the file's imports through each module's qmldir as qmlcachegen's
 importer does (its `import`, `depends` and `default import` lines, never a plain `optional
 import`) and asks, of each thing a module built in this tree makes, whether the step waits for
-it. A thing that itself waits for the step is passed by: the step never sees it, the same in every
-build, which is Qt's own circle between a style and its implementation. Any other the step
-doesn't wait for is refused, with the line that would name the wait in
+it. A wait is any path through the graph, an order-only one included, which is the kind a target's
+dependency gives each of its commands and all a build from nothing needs. A thing that itself
+waits for the step is passed by: the step never sees it, the same in every build, which is Qt's
+own circle between a style and its implementation. Any other the step doesn't wait for is
+refused, with the line that would name the wait in
 modules/quickshell/qtdeclarative-qml-compiled-after-what-it-imports.patch.
+
+A graph this can't read is refused as well, since the patch skips a target Qt no longer has
+without a word and only this would say so: one with no step, a step compiling other than one
+file, no module's type file or copied files found, or a module imported whose type file nothing
+found makes.
 """
 
 from __future__ import annotations
@@ -27,11 +34,14 @@ from pathlib import Path
 
 # Where Qt's build puts each module: its qmldir, its type file and its copied QML files.
 MODULES = "lib/qt-6/qml/"
-# What a step's output is named by, which is how a step is told from every other command.
+# The folder a step's output is in, which with its ending, the QML file's name and _qml.cpp,
+# is how a step is told from every other command.
 COMPILED = "/.rcc/qmlcache/"
 # The targets Qt's build names for the two things a module makes.
 TYPES = "_qmltyperegistration"
 COPIES = "_copy_qml"
+# The two things, as a refusal names them.
+KINDS = ("type file", "QML files")
 # The qmldir lines the importer follows, and the words of such a line that aren't the module.
 FOLLOWED = {"import", "depends", "default"}
 WORDS = {"import", "depends", "default", "optional"}
@@ -88,7 +98,7 @@ def made(before: Graph) -> dict[tuple[str, str], tuple[str, str]]:
         if not target.endswith(TYPES) or "/CMakeFiles/" in target:
             continue
         files = [one for one in inputs if one.startswith(MODULES) and one.endswith(".qmltypes")]
-        if not files:
+        if len(files) != 1:
             continue
         module = str(Path(files[0]).parent)[len(MODULES) :].replace("/", ".")
         things[module, "type file"] = (files[0], Path(target).name)
@@ -128,8 +138,25 @@ def imported(build: Path, source: Path, own: list[str]) -> set[str]:
     return seen
 
 
-def unwaited(build: Path) -> tuple[int, dict[tuple[str, str], list[str]]]:
-    """Count the steps, and give each target and wait it lacks with the files that lack it."""
+def compiles(before: Graph) -> tuple[list[str], list[tuple[str, str, list[str]]]]:
+    """Say which steps can't be read, and give each other's output, QML file and own qmldir."""
+    unread, steps = [], []
+    for output, inputs in sorted(before.items()):
+        if COMPILED not in output or not output.endswith("_qml.cpp"):
+            continue
+        sources = sorted(one for one in inputs if one.endswith(".qml"))
+        own = sorted(one for one in inputs if one.startswith(MODULES) and one.endswith("/qmldir"))
+        if len(sources) == 1:
+            steps.append((output, sources[0], own))
+        else:
+            unread.append(f"{output} compiles {len(sources)} QML files")
+    if not steps:
+        unread.append("no ahead-of-time compile of one QML file found")
+    return unread, steps
+
+
+def unwaited(build: Path) -> tuple[list[str], int, dict[tuple[str, str], list[str]]]:
+    """Say what of the graph can't be read, count its steps, and give each wait they lack."""
     before = graph(build)
     after: Graph = defaultdict(set)
     for output, inputs in before.items():
@@ -139,30 +166,29 @@ def unwaited(build: Path) -> tuple[int, dict[tuple[str, str], list[str]]]:
     waiting = {read: reached(read, after) for read, _ in things.values()}
     needs = {read: reached(read, before) for read, _ in things.values()}
     modules = owners(before)
-    steps = 0
+    found = {thing for _, thing in things}
+    unread = [f"no module's {thing} found" for thing in KINDS if thing not in found]
+    odd, steps = compiles(before)
     lacking = defaultdict(list)
-    for output, inputs in list(before.items()):
-        sources = [one for one in inputs if one.endswith(".qml")]
-        if COMPILED not in output or not output.endswith(".cpp") or not sources:
-            continue
-        steps += 1
+    for output, source, own in steps:
         folder = output.split(COMPILED)[0]
-        own = [one for one in inputs if one.startswith(MODULES) and one.endswith("/qmldir")]
-        for module in imported(build, build / sources[0], own):
-            for thing in ("type file", "QML files"):
+        for module in sorted(imported(build, build / source, own)):
+            if (module, "type file") not in things:
+                unread.append(f"nothing found makes the type file of {module}")
+            for thing in KINDS:
                 read, target = things.get((module, thing), ("", ""))
                 if read and output not in waiting[read] and output not in needs[read]:
                     wait = (modules.get(folder, folder), target)
-                    lacking[wait].append(f"{Path(sources[0]).name} reads {module}'s {thing}")
-    return steps, lacking
+                    lacking[wait].append(f"{Path(source).name} reads {module}'s {thing}")
+    return sorted({*unread, *odd}), len(steps), lacking
 
 
 def main() -> int:
-    """Say each wait Qt's build graph lacks, and fail on any, or on a graph with no step read."""
+    """Say each wait Qt's build graph lacks, and fail on any, or on a graph it can't read."""
     build = Path(sys.argv[1]).resolve()
-    steps, lacking = unwaited(build)
-    if not steps:
-        print("no ahead-of-time compile of a QML file was found in build.ninja", file=sys.stderr)
+    unread, steps, lacking = unwaited(build)
+    if unread:
+        print("\n".join(["Qt's build graph isn't as this reads it:", *unread]), file=sys.stderr)
         return 1
     if not lacking:
         print(f"each of Qt's {steps} QML files is compiled after what it imports")
