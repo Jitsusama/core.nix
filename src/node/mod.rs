@@ -20280,6 +20280,8 @@ mod tests {
     mod from_demand;
     // And a room saying how the take of the build it runs went.
     mod stood_asked;
+    // And what a node told of idle lanes, kept past its own life.
+    mod told_idle;
     // And a machine that holds this one off for a while.
     mod held_off;
     // Kept apart for the same reason: a machine that keeps which one

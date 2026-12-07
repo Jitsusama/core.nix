@@ -61,6 +61,9 @@ module of its `tests` that shares its helpers:
   often its node started on it since, the sessions it held before and
   holds now, whether each came through, and the build it went back
   from; null for whatever no take of that build left a record of.
+- `told_idle.rs`: what a node told of idle lanes, kept past its own
+  life. A node started again over the same folder tells no cell of a
+  stretch it told before, and still tells one that began since.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
