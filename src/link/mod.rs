@@ -10951,9 +10951,11 @@ impl<S: Store> End<S> {
     /// at each use and never kept across a wait, so what was built of
     /// it is the one every link on this thread shares
     /// ([`usable::known`]). What comes of it is kept across waits: a
-    /// batch of messages is judged by the one its first message took,
-    /// held across each send, so a far end that reads slowly is judged
-    /// for the rest of its batch by where sessions lived then.
+    /// batch of messages is judged by the one the first of them to be
+    /// judged took, held across each send, so a far end that reads
+    /// slowly is judged for the rest of its batch by where sessions
+    /// lived then. That costs delay and loses nothing: what is held
+    /// back by it is judged again at the next catch-up.
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());
