@@ -163,6 +163,15 @@ end_as() {
 trap 'echo "merge-gate: stopped by SIGHUP, having judged nothing." >&2; exit 129' HUP
 trap 'echo "merge-gate: stopped by SIGINT, having judged nothing." >&2; exit 130' INT
 trap 'echo "merge-gate: stopped by SIGTERM, having judged nothing." >&2; exit 143' TERM
+# What the shell that asks holds for git that changes an answer
+# here is set aside. With no lines kept either side of a change,
+# a slip taken back after the lines beside it changed read as its
+# exact undoing on one seat and not on the next; and told to stop
+# a star at a folder's edge, or to match a path whatever its case,
+# git refused a file the gate reads and the gate ended as git did.
+# Told to match a path by its letters alone, or to read no
+# pattern, git answers the same, and the back test holds that.
+unset GIT_DIFF_OPTS GIT_GLOB_PATHSPECS GIT_ICASE_PATHSPECS
 # Whether the second commit named holds the first, as git says it,
 # left in `held`: ending 0 it does, 1 it doesn't. Any other end is git
 # failing, which says neither, so the gate judges nothing: until the
@@ -850,6 +859,44 @@ patch_of() {
   fi
   patch=${patch%% *}
 }
+# Whether what commit `$2` changed in the folders from `$1`, the
+# commit it was made on, when taken out of them as commit `$3` holds
+# them, leaves them as commit `$4` holds them: left in `exact`. A
+# patch that won't come out of them there leaves nothing of the
+# kind, and a git that fails otherwise has said neither.
+exact=0
+undoes() {
+  local index=${scratch}/undoes code=0 tree left
+  exact=0
+  rm -f "${index}"
+  if ! GIT_INDEX_FILE="${index}" git read-tree "$3" ||
+    ! git diff-tree -p --binary --full-index "$1" "$2" -- "${suites_for[@]}" \
+      > "${scratch}/undone"; then
+    echo "merge-gate: git couldn't lay out what ${2:0:12} changed in ${suites_for[*]}" \
+      "to take it out of them as ${3:0:12} holds them, failing as it says above," \
+      "so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  GIT_INDEX_FILE="${index}" git apply -R --cached "${scratch}/undone" \
+    2> "${scratch}/unapplied" || code=$?
+  if ((code > 1)); then
+    cat "${scratch}/unapplied" >&2
+    echo "merge-gate: git couldn't take what ${2:0:12} changed out of ${suites_for[*]}" \
+      "as ${3:0:12} holds them, ending ${code} as it says above, so the gate" \
+      "judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  ((code == 0)) || return 0
+  if ! tree=$(GIT_INDEX_FILE="${index}" git write-tree); then
+    echo "merge-gate: git couldn't keep ${suites_for[*]} with what ${2:0:12} changed" \
+      "taken out, failing as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  folder_at "${tree}"
+  left=${folder}
+  folder_at "$4"
+  [[ ${left} != "${folder}" ]] || exact=1
+}
 # The first parent of commit `$1`, left in `parent`, and nothing
 # where it has none.
 parent=""
@@ -953,11 +1000,26 @@ takes_back() {
 # undoing of what one commit did there that it holds and `$2`, the
 # last main to hold the folders asked of, doesn't, and that was
 # made on a commit that holds `$3`, the main they came to stand so
-# at: left in `spared`. The two changes are held against each other
-# by git's id of a patch, which is of its lines and the three kept
-# either side of them, their spaces left out, and not of where they
-# lie; so a slip taken back after the lines beside it changed isn't
-# found, and counts.
+# at: left in `spared`. The two changes are first held against each
+# other by git's id of a patch, which is of its lines and the three
+# kept either side of them, their spaces left out, and not of where
+# they lie; so a slip taken back after the lines beside it changed
+# isn't found, and counts.
+#
+# That id is blind to place, which can spare as well as count: the
+# lines of a break laid a second time elsewhere, between the same
+# three lines, have the break's own id. So the commit found must
+# also come out of the folders as the taking back's parent holds
+# them and leave them as the taking back does, or it spares
+# nothing. Until the sixth change after 7 December 2026 that reads
+# those words the id alone spared.
+#
+# The commit found is the oldest `$1` holds, and `$2` doesn't, that
+# did there what `$1` undid or what `$1` itself did. Where the
+# oldest did what `$1` did, the folders held those lines before any
+# commit here laid them: one taken out by hand, laid again, and
+# that laying taken back by git's own line took a break out, and
+# until the same change the laying spared it.
 #
 # A commit made on one that doesn't hold `$3` can't be told from a
 # twin of a change the folders were made of, or from main merged
@@ -965,14 +1027,17 @@ takes_back() {
 # cut before `$3` that takes back a commit of its own there counts.
 spared=0
 its_own() {
-  local undone lines at on
+  local undone did lines at on before laid="" laid_on=""
   spared=0
   parent_of "$1"
-  [[ -n ${parent} ]] || return 0
-  patch_of "$1" "${parent}" "the taking back ${1:0:12} undid"
+  before=${parent}
+  [[ -n ${before} ]] || return 0
+  patch_of "$1" "${before}" "the taking back ${1:0:12} undid"
   undone=${patch}
   [[ -n ${undone} ]] || return 0
-  if ! lines=$(git rev-list --parents "$1" "^$2"); then
+  patch_of "${before}" "$1" "the taking back ${1:0:12}"
+  did=${patch}
+  if ! lines=$(git rev-list --topo-order --parents "$1" "^$2"); then
     echo "merge-gate: git couldn't list what ${1:0:12} holds that ${2:0:12}" \
       "doesn't, failing as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
@@ -980,12 +1045,18 @@ its_own() {
   while read -r at on _; do
     [[ -n ${on} && ${at} != "$1" ]] || continue
     patch_of "${on}" "${at}" "${at:0:12}, which ${1:0:12} holds,"
-    [[ ${patch} == "${undone}" ]] || continue
-    held_by "$3" "${on}" "the main ${suites_for[*]} came to stand so at"
-    ((holds)) || continue
-    spared=1
-    return 0
+    if [[ ${patch} == "${undone}" ]]; then
+      laid=${at}
+      laid_on=${on}
+    elif [[ ${patch} == "${did}" ]]; then
+      laid=""
+    fi
   done <<< "${lines}"
+  [[ -n ${laid} ]] || return 0
+  held_by "$3" "${laid_on}" "the main ${suites_for[*]} came to stand so at"
+  ((holds)) || return 0
+  undoes "${laid_on}" "${laid}" "${before}" "$1"
+  spared=${exact}
 }
 stood_at() {
   local want line at head i j k to count found left_at=0
@@ -1086,7 +1157,7 @@ way_back() {
   said=$(git log -1 --format=%B "${head}")
   if [[ ! ${said} =~ This\ reverts\ commit\ ([0-9a-f]{40}) ]]; then
     if [[ ${said} =~ This\ reverts\ commit\ [0-9a-f]{4} ]]; then
-      notes+=("${head:0:12} says it takes one back by a name short of a full sha, which no way back is read by")
+      notes+=("${head:0:12} says it takes one back by a name short of a full sha, which no way back is read by: git -c revert.reference=false revert names it whole")
     fi
     return 0
   fi

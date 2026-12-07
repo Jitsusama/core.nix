@@ -725,7 +725,7 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "nor one that fails making its id of a patch"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" rev-list --parents ${unslip} ^${plinthed} "* ]]; then
+if [[ " \$* " == *" rev-list --topo-order --parents ${unslip} ^${plinthed} "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
 fi
