@@ -159,11 +159,15 @@ mod tests {
     /// where its own steps are done.
     fn told_where() -> Vec<String> {
         let told = format!("tell: {WHERE}");
-        ["round", "own steps", &told, "run again", "keep"]
-            .into_iter()
-            .chain(["tell: it runs"])
-            .map(str::to_owned)
-            .collect()
+        let did = [
+            "round",
+            "own steps",
+            &told,
+            "run again",
+            "keep",
+            "tell: it runs",
+        ];
+        did.map(str::to_owned).to_vec()
     }
 
     // The steps said tell the writer to run things at the head, and the

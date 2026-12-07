@@ -167,19 +167,24 @@ fn unnamed(commit: &str) -> String {
     )
 }
 
-/// Why `commit` can't merge yet for the tests its `needs` `named`, by
-/// `records` and main's quarantine `list`, or nothing when each passed
-/// or is excused, saying which were excused. A pass brought from
-/// another machine goes under `root`.
+/// What the tests `commit`'s `needs` `named` came to by `records` and
+/// main's quarantine `list`, saying which were excused, or why it can't
+/// merge yet, where a pass is owed or `needs` kept no names. A pass
+/// brought from another machine goes under `root`.
+///
+/// One reading of the records gives both the answer and what is said.
+/// The refusal was this function's and the three-way answer worked out
+/// beside it from a second read, by a line no case drove: the two
+/// could differ, and a record that didn't read said so twice.
 pub fn held(
     commit: &str,
     named: Option<&Named>,
     records: &[String],
     list: &Value,
     root: &Path,
-) -> Option<String> {
+) -> Result<Tests, String> {
     let Some(named) = named else {
-        return Some(unnamed(commit));
+        return Err(unnamed(commit));
     };
     let owed = owed(named, records, list);
     for test in &owed.listed {
@@ -189,12 +194,19 @@ pub fn held(
              failed, and name what did in the landing note"
         );
     }
-    (!owed.nothing()).then(|| refusal(commit, &owed, root))
+    if !owed.nothing() {
+        return Err(refusal(commit, &owed, root));
+    }
+    Ok(if owed.listed.is_empty() {
+        Tests::Passed
+    } else {
+        Tests::Excused
+    })
 }
 
-/// Why `commit` can't merge yet for the tests the `heard` needs named,
-/// by what `kept` gives of a commit's passes and main's quarantine
-/// `list`. Only `commit`'s own passes are asked for: needs may have
+/// What the tests the `heard` needs named came to at `commit`, or why
+/// it can't merge yet, by what `kept` gives of a commit's passes and
+/// main's quarantine `list`. Only `commit`'s own passes are asked for: needs may have
 /// been asked at an earlier commit of the same change, whose names
 /// stand, but a pass there ran another tree.
 fn held_at(
@@ -203,7 +215,7 @@ fn held_at(
     list: &Value,
     root: &Path,
     kept: &dyn Fn(&str) -> Vec<String>,
-) -> Option<String> {
+) -> Result<Tests, String> {
     held(commit, heard.named.as_ref(), &kept(commit), list, root)
 }
 
@@ -219,18 +231,6 @@ pub enum Tests {
     Owed,
 }
 
-/// What the tests `named` came to by `records` and main's quarantine
-/// `list`, where [`held`] `refused` or not.
-fn came_to(refused: bool, named: Option<&Named>, records: &[String], list: &Value) -> Tests {
-    if refused {
-        Tests::Owed
-    } else if named.is_some_and(|named| !owed(named, records, list).listed.is_empty()) {
-        Tests::Excused
-    } else {
-        Tests::Passed
-    }
-}
-
 /// What the VM tests the `heard` needs named for `commit` came to at
 /// it, here or brought from another machine, saying why where a pass
 /// is owed ([`held`]).
@@ -243,11 +243,10 @@ pub fn each_passed(commit: &str, main: &str, heard: &Heard) -> Tests {
     });
     // The commit's record holds what was brought beside this machine's own.
     let kept = |commit: &str| vec![super::record(commit)];
-    let held = held_at(commit, heard, &list, &root, &kept);
-    if let Some(said) = &held {
+    held_at(commit, heard, &list, &root, &kept).unwrap_or_else(|said| {
         eprintln!("merge-net: {said}");
-    }
-    came_to(held.is_some(), heard.named.as_ref(), &kept(commit), &list)
+        Tests::Owed
+    })
 }
 
 /// What `ready` says of `commit` while no pass is kept for what is
@@ -566,21 +565,29 @@ mod tests {
     #[test]
     fn what_the_tests_came_to_tells_one_excused_and_asked_for_from_a_pass() {
         let named = Named {
-            whole: names(&["vm-flaky", "vm-passed"]),
+            whole: names(&["vm-flaky", "vm-unlisted"]),
             subtests: Vec::new(),
         };
-        let passed = [[check("vm-flaky"), check("vm-passed")].concat()];
-        let came_to =
-            |refused, records: &[String]| came_to(refused, Some(&named), records, &list());
+        let passed = [[check("vm-flaky"), check("vm-unlisted")].concat()];
+        let came_to = |named: Option<&Named>, records: &[String]| {
+            held(
+                "0123456789abcdef",
+                named,
+                records,
+                &list(),
+                Path::new("/state"),
+            )
+            .ok()
+        };
         assert_eq!(
             (
-                came_to(false, &[check("vm-passed")]),
-                came_to(false, &passed),
-                came_to(true, &[]),
-                super::came_to(false, None, &[], &list()),
+                came_to(Some(&named), &[check("vm-unlisted")]),
+                came_to(Some(&named), &passed),
+                came_to(Some(&named), &[check("vm-flaky")]),
+                came_to(None, &passed),
             ),
-            (Tests::Excused, Tests::Passed, Tests::Owed, Tests::Passed),
-            "a test main lists whole with no pass kept, each passed, a refusal, and no names"
+            (Some(Tests::Excused), Some(Tests::Passed), None, None),
+            "a test main lists whole with no pass kept, each passed, a pass owed, and no names"
         );
     }
 
@@ -672,7 +679,7 @@ mod tests {
     fn a_needs_that_kept_no_names_is_asked_again_and_each_record_counts() {
         let root = Path::new("/state");
         let said = held("0123456789abcdef", None, &[], &Value::Null, root)
-            .expect("a needs that kept no names let the head merge");
+            .expect_err("a needs that kept no names let the head merge");
         assert!(
             said.contains("ask merge-net needs there again"),
             "the refusal doesn't say to ask needs again: {said}"
@@ -689,7 +696,7 @@ mod tests {
                 &Value::Null,
                 root
             ),
-            None,
+            Ok(Tests::Passed),
             "a needs that named no test held the head"
         );
         let records = [check("vm-here"), check("vm-brought")];
@@ -701,7 +708,7 @@ mod tests {
                 &Value::Null,
                 root
             ),
-            None,
+            Ok(Tests::Passed),
             "a test passed in one record and one in another held the head"
         );
         let said = held(
@@ -711,7 +718,7 @@ mod tests {
             &Value::Null,
             root,
         )
-        .expect("a test with no pass in any record let the head merge");
+        .expect_err("a test with no pass in any record let the head merge");
         assert!(
             said.contains("vm-brought") && !said.contains("vm-here"),
             "the refusal doesn't name the one unpassed test alone: {said}"
@@ -742,7 +749,7 @@ mod tests {
             root,
             &passed_before,
         )
-        .expect("a pass at the commit needs was asked at let a later head merge");
+        .expect_err("a pass at the commit needs was asked at let a later head merge");
         assert!(
             said.contains("vm-a") && said.contains("0123456789ab "),
             "the refusal doesn't name the test and the head it is owed at: {said}"
@@ -759,7 +766,7 @@ mod tests {
                 root,
                 &passed_at_it
             ),
-            None,
+            Ok(Tests::Passed),
             "a pass at the head, brought beside this machine's empty record, held it"
         );
     }

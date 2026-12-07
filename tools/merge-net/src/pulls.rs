@@ -50,19 +50,28 @@ fn pull_of(slug: &str, branch: &str) -> Asked {
 /// GitHub merges a pull request into its own base.
 fn pull_in(listed: &str, owner: &str) -> Asked {
     let pulls = listed_of(listed)?;
-    Ok(pulls
+    pulls
         .iter()
         .find(|pull| {
             pull["headRepositoryOwner"]["login"].as_str() == Some(owner)
                 && pull["baseRefName"].as_str() == Some("main")
         })
-        .and_then(|pull| {
-            Some(Pull {
-                number: pull["number"].as_u64()?,
-                head: pull["headRefOid"].as_str()?.to_owned(),
-                draft: pull["isDraft"].as_bool().unwrap_or(false),
+        .map(|pull| {
+            Ok(Pull {
+                number: field(pull["number"].as_u64(), "number")?,
+                head: field(pull["headRefOid"].as_str(), "head")?.to_owned(),
+                draft: field(pull["isDraft"].as_bool(), "draft state")?,
             })
-        }))
+        })
+        .transpose()
+}
+
+/// What GitHub's answer gave of a pull request as its `named` field,
+/// or that it gave none that reads. A draft state that didn't read
+/// was taken as no draft, and a number that didn't as no pull request
+/// at all, each with no word, though GitHub had failed to say.
+fn field<T>(read: Option<T>, named: &str) -> Result<T, String> {
+    read.ok_or_else(|| format!("GitHub's answer gave a pull request no {named} that reads"))
 }
 
 /// The open pull request into main of the repository `slug` whose head is
@@ -88,7 +97,7 @@ fn holds_no_commit(why: &str) -> bool {
 /// names closed ones and those that only hold it.
 fn pull_at_in(listed: &str, owner: &str, head: &str) -> Asked {
     let pulls = listed_of(listed)?;
-    Ok(pulls
+    pulls
         .iter()
         .find(|pull| {
             pull["state"].as_str() == Some("open")
@@ -96,13 +105,14 @@ fn pull_at_in(listed: &str, owner: &str, head: &str) -> Asked {
                 && pull["head"]["repo"]["owner"]["login"].as_str() == Some(owner)
                 && pull["base"]["ref"].as_str() == Some("main")
         })
-        .and_then(|pull| {
-            Some(Pull {
-                number: pull["number"].as_u64()?,
+        .map(|pull| {
+            Ok(Pull {
+                number: field(pull["number"].as_u64(), "number")?,
                 head: head.to_owned(),
-                draft: pull["draft"].as_bool().unwrap_or(false),
+                draft: field(pull["draft"].as_bool(), "draft state")?,
             })
-        }))
+        })
+        .transpose()
 }
 
 /// GitHub's answer `listed` as the list it is, or why it isn't one.
