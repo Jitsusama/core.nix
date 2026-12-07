@@ -16,6 +16,9 @@ a module of `tests.rs` that shares its helpers:
   makes as it starts. It is kept in one file of the login's runtime
   folder, only where that folder is kept in memory, and one that fails
   a check is removed unread. Linux alone, where a folder says so.
+- `moved_onto.rs`: that a feed's name is only ever moved onto as each
+  token comes, by what a watch of its folder says, and that the watch
+  says each thing the name is never to meet. Linux alone.
 - `noting.rs`: the reasons a lender notes of the machines it hands
   nothing. One noted again in the same words is ended by what was said
   of it last.
