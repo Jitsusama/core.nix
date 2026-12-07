@@ -84,6 +84,11 @@ How this repository keeps Joel's repository standard:
   owes of them before the checks it lacks. A head never changes, so
   that pass stands however main moves; a folder joins `src/share`
   there once a red at main is traced to it.
+  A head that is only `git revert -m 1` of one merge on main's own
+  line, leaving `src/share` as main held it before that merge, owes
+  no tests, so the way back from a break doesn't wait on them: the
+  gate proves it by git's trees and says so. Keep git's own message,
+  which names the merge, and put nothing else in the head.
   Those four are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there. Its yes is for SHA, on main's own line,

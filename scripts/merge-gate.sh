@@ -674,14 +674,85 @@ tested_at() {
     tested=1
   fi
 }
+# A head that only takes back one merge of main's owes no tests
+# where that leaves each folder named above as main held it before
+# that merge: the tests would run on what main ran them on, and the
+# way back from a break isn't to wait 16 minutes on them while main
+# stands red. The gate proves it of the head by git's trees, taking
+# nothing from the head but which merge its message names:
+# - the head is one commit, on a commit the merge before it holds;
+# - its message names, as git's revert words it, a merge of two on
+#   main's own line;
+# - its tree is the one git makes of taking that merge back there,
+#   to its first parent, and so holds nothing else;
+# - each folder named above is, at the head and in its merge, as the
+#   main before the merge taken back held it, so nothing changed
+#   there since that the taking back is mixed with.
+# Any other head pays the tests, and one whose message names what it
+# takes back is told in `notes` which of these it fails. Whether a
+# head is such a way back is left in `plain`. The checks every merge
+# waits for are owed at its tip as at any other. A git that can't
+# make the taking back, ending other than in a clash, has said
+# nothing, so the gate judges nothing.
+plain=0
+notes=()
+way_back() {
+  local merge=$1 before=$2 head=$3 said taken line beyond made=0 tree held
+  local -a parents its
+  plain=0
+  said=$(git log -1 --format=%B "${head}")
+  [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{40}) ]] || return 0
+  taken=${BASH_REMATCH[1]}
+  said="${head:0:12} says it takes back ${taken:0:12},"
+  line=$'\n'$(git rev-list --first-parent --parents "${main}")
+  line=${line#*$'\n'"${taken} "}
+  read -ra parents <<< "${line%%$'\n'*}"
+  if ((${#parents[@]} != 2)); then
+    notes+=("${said} which is no merge of two on main's own line")
+    return 0
+  fi
+  line=$(git rev-list --parents -n 1 "${head}")
+  read -ra its <<< "${line}"
+  beyond=$(git rev-list --count "${before}..${head}")
+  if ((${#its[@]} != 2 || beyond != 1)); then
+    notes+=("${said} and isn't one commit on a commit ${before:0:12} holds")
+    return 0
+  fi
+  tree=$(git merge-tree --write-tree --no-messages --merge-base="${taken}" \
+    "${its[1]}" "${parents[0]}") || made=$?
+  if ((made > 1)); then
+    echo "merge-gate: git couldn't make the taking back of ${taken:0:12} on" \
+      "${its[1]:0:12}, ending ${made} as it says above, so the gate judged" \
+      "nothing. Ask once more." >&2
+    exit 4
+  fi
+  ((made == 0)) || tree=""
+  held=$(git rev-parse "${head}^{tree}")
+  if [[ ${tree%%$'\n'*} != "${held}" ]]; then
+    notes+=("${said} and holds other than git makes of taking it back on ${its[1]:0:12}")
+    return 0
+  fi
+  changes_suites "${parents[0]}" "${head}"
+  ((changed)) || changes_suites "${parents[0]}" "${merge}"
+  if ((changed)); then
+    notes+=("${said} yet ${suites_for[*]} has changed since ${taken:0:12} landed, so taking it back doesn't leave what main held before it, at ${parents[0]:0:12}")
+    return 0
+  fi
+  echo "merge-gate: ${head:0:12} only takes back ${taken:0:12}, a merge on main's" \
+    "own line, and leaves ${suites_for[*]} as main held it before that, at" \
+    "${parents[0]:0:12}, so it owes no tests there." >&2
+  plain=1
+}
 # Each commit the tests are owed at and not kept at, left in
 # `untested`: none where the tip changes no such folder, or holds
-# them itself, or the tip it was does.
+# them itself, or the tip it was does, nor at a head that only takes
+# back a merge of main's, as said above.
 untested=()
 no_line=""
 owes_tests() {
   local heads line merge before head
   untested=()
+  notes=()
   changes_suites "${main}" "${sha}"
   ((changed)) || return 0
   tested_at "${sha}"
@@ -701,7 +772,9 @@ owes_tests() {
     changes_suites "${before}" "${merge}"
     ((changed)) || continue
     tested_at "${head}"
-    ((tested)) || untested+=("${head}")
+    ((!tested)) || continue
+    way_back "${merge}" "${before}" "${head}"
+    ((plain)) || untested+=("${head}")
   done <<< "${line}"
 }
 # What is said of a tip that lacks them: each commit to build them
@@ -715,7 +788,7 @@ owes_tests() {
 # December 2026 the tip that passed was named to land again, which
 # the gate then refused as too old.
 say_untested() {
-  local at each="" builds=""
+  local at each="" builds="" note
   for at in "${untested[@]}"; do
     each+="${each:+, nor at }${at:0:12}"
     builds+="${builds:+ && }nix-offload there github:Jitsusama/mycelium/${at}"
@@ -729,6 +802,9 @@ say_untested() {
     "a change there waits for the tests in a debug build, which ask a second" \
     "process what the library's own tests don't. Build them at a head, whose" \
     "pass no move of main makes stale, as ${builds}" >&2
+  for note in "${notes[@]}"; do
+    echo "merge-gate: ${note}: it owes the tests as any change does." >&2
+  done
   if [[ -n ${passed_at} ]]; then
     echo "merge-gate: once they pass there, make the train again, build the checks" \
       "at its tip and land that: a pass of the checks carries for fifteen" \

@@ -50,7 +50,9 @@ Programs run beside the repository rather than built into the command:
   brings ends 3, as only checks built at it say what that reader
   sees. A tip made again whose head owes the tests a change under
   `src/share` waits for ends 1 too, told to build them at the head and
-  make the train again. A check counts as passed only as built from
+  make the train again. A head that only takes back one merge of
+  main's own line, leaving `src/share` as main held it before, owes
+  none. A check counts as passed only as built from
   the flake at the commit's root. However it is asked, an end the gate
   didn't choose is no
   answer: a command that failed under it, or a copy of it cut short,
