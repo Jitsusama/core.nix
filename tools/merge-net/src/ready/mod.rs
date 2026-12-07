@@ -34,6 +34,30 @@ use crate::apart::{
     LISTS, apart, cases_apart, checks_apart, is_cases, is_prose, lines_apart, prose_apart,
 };
 
+/// `text` as `ready` says it where the tree, nix or another program
+/// wrote it: each mark a terminal obeys or a reader can't see said as a
+/// space. Those are the control characters, the line and paragraph
+/// separators, the marks that turn the direction of text or have no
+/// width, and the tags. A path is the tree's own text and a check's log
+/// is its own, and whoever asked `ready` keeps its last line: a newline
+/// in one would forge a line of what `ready` says, and a mark that
+/// turns text round would show a path as another.
+pub fn plainly(text: &str) -> String {
+    let unseen = |letter: char| {
+        letter.is_control()
+            || matches!(
+                letter,
+                '\u{200B}'..='\u{200F}'
+                    | '\u{2028}'..='\u{202E}'
+                    | '\u{2060}'..='\u{2069}'
+                    | '\u{FEFF}'
+                    | '\u{E0000}'..='\u{E007F}'
+            )
+    };
+    let plain = |letter: char| if unseen(letter) { ' ' } else { letter };
+    text.chars().map(plain).collect()
+}
+
 /// Whether nix-offload's record for a commit holds a changed-checks run that
 /// passed there and built what it named, against a base `on_main` says
 /// origin's main holds, so it named everything a merge onto main moves.

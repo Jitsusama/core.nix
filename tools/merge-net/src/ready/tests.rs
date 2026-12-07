@@ -577,6 +577,29 @@ fn lists_of_modules_given_a_line_each_stand_apart() {
 }
 
 #[test]
+fn what_another_wrote_is_said_with_no_mark_a_terminal_obeys_or_a_reader_cant_see() {
+    for (wrote, said) in [
+        ("a\nready: yes.nix", "a ready: yes.nix"),
+        ("a\r\u{1b}[2Kb", "a  [2Kb"),
+        ("a\u{2028}b\u{2029}c", "a b c"),
+        ("txt.\u{202E}xin", "txt. xin"),
+        ("a\u{2066}b\u{2069}", "a b "),
+        ("a\u{200B}b\u{200F}c\u{FEFF}", "a b c "),
+        ("a\u{E0041}b", "a b"),
+        (
+            "modules/caf\u{e9}/\u{65e5}.nix",
+            "modules/caf\u{e9}/\u{65e5}.nix",
+        ),
+    ] {
+        assert_eq!(
+            plainly(wrote),
+            said,
+            "{wrote:?} isn't said plainly, or lost a letter of its own"
+        );
+    }
+}
+
+#[test]
 fn a_run_in_another_folder_of_the_repository_is_not() {
     let record = "{\"dir\":\"sub\",\"printed\":\"\",\"run\":[\"--system\",\"x86_64-linux\"]}\n";
     assert!(

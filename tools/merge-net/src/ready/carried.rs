@@ -370,10 +370,9 @@ fn ended(ran: &Output, within: &str, or: &str) -> (String, bool) {
         Some(_) => {
             let words = String::from_utf8_lossy(&ran.stderr);
             let last = words.lines().rev().find(|line| !line.trim().is_empty());
-            let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
             let said = last.map_or_else(
                 || "it failed with no word".to_owned(),
-                |line| line.trim().chars().map(plain).collect(),
+                |line| super::plainly(line.trim()),
             );
             (said, false)
         }

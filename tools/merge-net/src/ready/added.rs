@@ -95,11 +95,10 @@ pub fn added(of: (&str, &str), main: &str, file: &str) -> Result<Vec<String>, Un
 /// What is said before nix is asked what main added since the pass at
 /// `passed`, main having moved `file`. A path is the tree's own text,
 /// and a newline in one would forge a line of what `ready` says, so
-/// what a terminal obeys is said as a space, as it is of what nix says
+/// it is said plainly ([`super::plainly`]), as what nix says is
 /// (`carried.rs`).
 fn asking(file: &str, passed: &str) -> String {
-    let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
-    let file: String = file.chars().map(plain).collect();
+    let file = super::plainly(file);
     format!(
         "main has moved {file} since the pass, a nix file among those that left it stale, \
          so nix is asked which checks the merge has that the pass at {passed} lacked, \

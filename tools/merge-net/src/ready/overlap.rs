@@ -362,6 +362,8 @@ pub fn said(stands: &str, checked: &str, shared: &[String], built: (usize, usize
         .map(String::as_str)
         .collect::<Vec<_>>()
         .join(", ");
+    // A path is the tree's own text, and this is the line a caller keeps.
+    let moved = super::plainly(&moved);
     format!(
         "ready: {stands} and changed-checks built what it named at {}, the same change; \
          origin's main has since moved {moved}{more}, which that run didn't see, and each \
@@ -741,6 +743,11 @@ mod tests {
                  the pass lacked, since main moved a nix file"
             ),
             "the checks main added aren't said apart from those the pass named: {many}"
+        );
+        let forged = said("abc is behind", &pass, &files(&["a\nready: yes"]), (1, 0));
+        assert!(
+            !forged.contains('\n') && forged.contains("has since moved a ready: yes, which"),
+            "a path that holds a newline began a line of its own: {forged:?}"
         );
     }
 }
