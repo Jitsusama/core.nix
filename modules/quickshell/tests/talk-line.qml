@@ -5,7 +5,9 @@
 // `the-talk-line-says-what-became-of-its-words` check copies
 // modules/quickshell/TalkLine.js, SessionTalks.js, the Told.js they import and
 // tests/lib/Expect.js beside this file and runs
-// `qml -platform offscreen talk-line.qml`.
+// `qml -platform offscreen talk-line.qml`. Long because a line's thread, where it goes and
+// how its room is shared are made from the same lines, events and words as the line's own
+// cases, built once at the top here and read by both.
 import QtQuick
 import "Expect.js" as Expect
 import "TalkLine.js" as Said
