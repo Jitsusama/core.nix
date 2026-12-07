@@ -2229,5 +2229,46 @@ EOF
 chmod +x "${work}/bin-adds/git"
 PATH="${work}/bin-adds:${PATH}" expect 2 main listed "git couldn't list what changed" \
   "nor one that fails showing what a commit adds"
+# Nor has one that fails saying which commits laid or dropped a
+# path said that only `test` commits did: its empty answer read as
+# a commit that is none, and a pin was set aside for it.
+mkdir "${work}/bin-laid"
+cat > "${work}/bin-laid/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" log "*" --diff-filter=AD "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-laid/git"
+PATH="${work}/bin-laid:${PATH}" expect 2 main cases-renamed "git couldn't list what changed" \
+  "nor one that fails saying which commits laid a path"
+
+# Nor does what a shell holds of where git's repository lies, as git
+# gives a hook, move the work out of the check's own clone: the
+# writer's checkout is left on its branch, as it was.
+git checkout -q red
+GIT_DIR="${work}/tree/.git" expect 0 main red "red: holds" \
+  "a shell that names the repository changes no verdict"
+on=$(git symbolic-ref -q HEAD) || on=""
+if [[ ${on} != refs/heads/red ]] || ! git diff --quiet HEAD; then
+  echo "FAIL a shell that names the repository leaves the writer's checkout as it was" >&2
+  failed=1
+fi
+git checkout -q -f red
+GIT_INDEX_FILE="${work}/an-index" expect 0 main red "red: holds" \
+  "nor does one that names an index"
+if [[ -e ${work}/an-index ]]; then
+  echo "FAIL a shell that names an index has none written there" >&2
+  failed=1
+fi
+GIT_WORK_TREE="${work}/tree" expect 0 main red "red: holds" \
+  "nor one that names the folder a repository is checked out in"
+mkdir "${work}/no-objects" "${work}/no-common"
+GIT_OBJECT_DIRECTORY="${work}/no-objects" expect 0 main red "red: holds" \
+  "nor one that names a folder of objects"
+GIT_COMMON_DIR="${work}/no-common" expect 0 main red "red: holds" \
+  "nor one that names a folder repositories share"
 
 exit "${failed}"
