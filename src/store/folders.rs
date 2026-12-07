@@ -5039,20 +5039,20 @@ mod tests {
 
     /// What the machine tells of a process that runs and started at
     /// `start_ticks`.
-    fn at(start_ticks: u64) -> Option<Stat> {
-        Some(Stat {
+    const fn began(start_ticks: u64) -> Stat {
+        Stat {
             start_ticks,
             exited: false,
-        })
+        }
     }
 
     /// What the machine tells of a process that started at 7 and has
     /// exited, though it isn't reaped yet.
-    fn dead() -> Option<Stat> {
-        Some(Stat {
+    const fn exited() -> Stat {
+        Stat {
             start_ticks: 7,
             exited: true,
-        })
+        }
     }
 
     // The judgement apart from the asking, so every answer a machine
@@ -5062,6 +5062,7 @@ mod tests {
     #[test]
     fn a_refusal_is_believed_only_by_the_start_that_stands() {
         use rustix::io::Errno;
+        let (at, dead) = (|ticks| Some(began(ticks)), || Some(exited()));
         let (refused, none, wrote) = (Err(Errno::PERM), Err(Errno::SRCH), Some(7));
         let row = |signal, written, now: Option<Stat>, lives, why: &str| {
             assert_eq!(runs(signal, written, now.as_ref()), lives, "{why}");
@@ -5097,6 +5098,7 @@ mod tests {
     #[test]
     fn an_end_is_known_by_a_free_number_or_another_start() {
         use rustix::io::Errno;
+        let (at, dead) = (|ticks| Some(began(ticks)), || Some(exited()));
         let (refused, none, wrote) = (Err(Errno::PERM), Err(Errno::SRCH), Some(7));
         let row = |signal, written, now: Option<Stat>, ended, why: &str| {
             assert_eq!(runs_no_more(signal, written, now.as_ref()), ended, "{why}");
@@ -5126,7 +5128,7 @@ mod tests {
     #[test]
     fn the_machine_is_asked_of_a_number_while_any_process_has_it() {
         use rustix::io::Errno;
-        let told = |signal| asked_while_held(signal, || at(7)).is_some();
+        let told = |signal| asked_while_held(signal, || Some(began(7))).is_some();
         assert!(told(Ok(())), "asked of one the signal reached");
         assert!(told(Err(Errno::PERM)), "asked of one that refused it");
         assert!(!told(Err(Errno::SRCH)), "nothing asked where none has it");
