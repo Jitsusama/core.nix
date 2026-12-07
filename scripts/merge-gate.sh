@@ -87,14 +87,21 @@
 # PASSED after PASSED's checks passed: whether that pass carries, so the
 # tip merges with no second run. What must hold is said where it is
 # read, below. `merge-train.sh land` asks it; nothing else needs to.
+# Asked so, the gate ends 3 where all it refuses is that the pass
+# carries, so checks built at SHA would answer, and 1 where no build
+# would change its answer, as where SHA raises a list that only
+# shrinks or doesn't hold main; the train tells a writer to build the
+# checks only on 3. Until 7 December 2026 it ended 1 for both, and
+# every such writer was sent to build.
 #
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
-# by:
+# by, and read whole before any of it runs, so a copy git can't show
+# judges nothing rather than end well having said nothing:
 #
-#   bash -c 'git fetch -q origin refs/heads/main &&
-#     git show refs/remotes/origin/main:scripts/merge-gate.sh |
-#       bash -s -- "$1"' gate SHA
+#   git fetch -q origin refs/heads/main &&
+#     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
+#     bash -c "${gate}" merge-gate.sh SHA
 #
 # Only what nix-offload's keeper kept as passed counts, since only the
 # keeper writes it: its folder where the machine runs a keeper, else the
@@ -204,7 +211,10 @@ cd "${top}"
 # remote names main is taken for the branch where it is fetched by its
 # short name, which until 7 December 2026 it was, leaving the branch as
 # it was last read; and a tag named origin/main can't stand in for it.
-git fetch -q origin refs/heads/main
+# Fetched into the name it is read by, since a checkout set to fetch
+# another branch alone writes main nowhere otherwise, and until that
+# day the gate there judged by main as last had.
+git fetch -q origin +refs/heads/main:refs/remotes/origin/main
 main=$(git rev-parse refs/remotes/origin/main)
 if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
   git fetch -q origin "${sha}"
@@ -339,6 +349,8 @@ laid() {
 # apart while the checks a merge waits for are read of the tip it was.
 own=${kept}
 if [[ -n ${passed_at} ]]; then
+  # Each refusal here ends 3: the pass doesn't carry, and checks built
+  # at the tip made again would answer.
   # Where the tip it was left main's line: the first of its own first
   # parents that main's line holds.
   line=$(git rev-list --first-parent "${main}")
@@ -354,25 +366,25 @@ if [[ -n ${passed_at} ]]; then
   if [[ ${carried} == no ]]; then
     echo "merge-gate: ${passed_at:0:12} ${not_merges}, onto a main of main's own" \
       "line, so no pass at it carries: build the checks at ${sha:0:12}." >&2
-    exit 1
+    exit 3
   fi
   if [[ -z ${carried} ]]; then
     echo "merge-gate: ${passed_at:0:12} lays no head onto main's line, so there is" \
       "nothing of it to make again: name the passed tip." >&2
-    exit 1
+    exit 3
   fi
   relaid=$(laid "${main}" "${sha}")
   if [[ ${relaid} == no ]]; then
     echo "merge-gate: ${sha:0:12} ${not_merges}, onto main as it is now," \
       "${main:0:12}, so it isn't ${passed_at:0:12} made again: make the tip again" \
       "and build the checks there." >&2
-    exit 1
+    exit 3
   fi
   if [[ ${relaid} != "${carried}" ]]; then
     echo "merge-gate: ${sha:0:12} doesn't lay the heads ${passed_at:0:12} laid, in their" \
       "order, so no pass at one carries to the other: build the checks at" \
       "${sha:0:12}." >&2
-    exit 1
+    exit 3
   fi
   kept=""
   if [[ -r "${passed}/${passed_at}" ]]; then
@@ -387,7 +399,7 @@ if [[ -n ${passed_at} ]]; then
     echo "merge-gate: nothing kept in ${passed} says these passed at ${passed_at:0:12}:" \
       "${missing[*]}. Build the checks a merge waits for at the tip made again, as" \
       "nix-offload there github:Jitsusama/mycelium/${sha}${build}" >&2
-    exit 1
+    exit 3
   fi
   # GNU's stat, then BSD's, as a Mac has.
   written=$(stat -c %Y "${passed}/${passed_at}" 2> /dev/null || stat -f %m "${passed}/${passed_at}")
@@ -397,13 +409,13 @@ if [[ -n ${passed_at} ]]; then
     echo "merge-gate: what is kept as passed at ${passed_at:0:12} is dated ahead of this" \
       "machine's clock, so nothing says how old that pass is: build the checks" \
       "at ${sha:0:12}." >&2
-    exit 1
+    exit 3
   fi
   if ((age > 900)); then
     echo "merge-gate: what is kept as passed at ${passed_at:0:12} was last written" \
       "${age} seconds ago, more than the fifteen minutes a pass carries for: build" \
       "the checks at ${sha:0:12}." >&2
-    exit 1
+    exit 3
   fi
   # Any later build at the tip writes its record again, so the tip's
   # own date bounds the pass too: none is older than the tip it is of.
@@ -413,7 +425,7 @@ if [[ -n ${passed_at} ]]; then
     echo "merge-gate: ${passed_at:0:12} is dated ${since} seconds ago, not within the" \
       "fifteen minutes a pass carries for, whenever its record was last" \
       "written: build the checks at ${sha:0:12}." >&2
-    exit 1
+    exit 3
   fi
   heads=$(wc -l <<< "${carried}")
   heads=${heads//[[:space:]]/}
@@ -532,7 +544,7 @@ if [[ -n ${passed_at} && -n ${rises} ]]; then
     "Whether a reader it brings sees those lines on main is judged by" \
     "building from its flake, and no check was built at it: build the checks" \
     "at ${sha:0:12} and ask of it as of any head." >&2
-  exit 1
+  exit 3
 fi
 
 # A suppression line may rise only where a head brings a reader that sees
