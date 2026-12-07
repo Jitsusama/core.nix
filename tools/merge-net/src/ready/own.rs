@@ -165,11 +165,11 @@ mod tests {
     use std::cell::RefCell;
 
     /// A head whose pull request is `drafted` or not, where GitHub
-    /// could be asked, of which needs was `asked` or not, whose VM
+    /// could be asked, of which needs was asked or not, whose VM
     /// tests came to `tests`, and which keeps each thing done in turn.
     struct Head {
         drafted: Result<bool, String>,
-        asked: bool,
+        needs_asked: bool,
         tests: Tests,
         did: RefCell<Vec<String>>,
     }
@@ -179,7 +179,7 @@ mod tests {
         fn whole() -> Self {
             Self {
                 drafted: Ok(false),
-                asked: true,
+                needs_asked: true,
                 tests: Tests::Passed,
                 did: RefCell::default(),
             }
@@ -208,7 +208,7 @@ mod tests {
             Ok(drafted.then(|| "a draft".to_owned()))
         }
         fn heard(&self) -> Result<Heard, String> {
-            if self.asked {
+            if self.needs_asked {
                 Ok(Heard {
                     head: "h".to_owned(),
                     named: None,
@@ -285,6 +285,14 @@ mod tests {
             ),
             "a head told to run a test main excuses wasn't counted as told to run one"
         );
+        let excused = Head {
+            tests: Tests::Excused,
+            ..Head::whole()
+        };
+        assert!(
+            excused.judged().0,
+            "a head whose only test with no pass is one main excuses was refused"
+        );
     }
 
     #[test]
@@ -298,18 +306,38 @@ mod tests {
             (false, did(&["tell: a draft", "each passed", "mark macs"])),
             "a draft whose tests passed was passed, or its draft wasn't said before them"
         );
+        let alone = Head {
+            drafted: Ok(true),
+            ..Head::whole()
+        };
+        assert_eq!(
+            alone.stands().0,
+            Stands {
+                draft: true,
+                owed: false,
+                asked: false
+            },
+            "a draft alone was said to have something to run at the head"
+        );
     }
 
     #[test]
     fn a_head_needs_was_never_asked_of_is_refused_with_its_draft_said_too() {
         let head = Head {
             drafted: Ok(true),
-            asked: false,
+            needs_asked: false,
             ..Head::whole()
         };
         assert_eq!(
-            head.judged(),
-            (false, did(&["tell: a draft", "tell: needs wasn't asked"])),
+            head.stands(),
+            (
+                Stands {
+                    draft: true,
+                    owed: true,
+                    asked: true
+                },
+                did(&["tell: a draft", "tell: needs wasn't asked"])
+            ),
             "a head needs was never asked of was passed, or told less than what stands"
         );
     }
@@ -319,7 +347,7 @@ mod tests {
         // The draft beside it refused the case above whatever needs
         // came to, so nothing held that needs unasked refuses alone.
         let head = Head {
-            asked: false,
+            needs_asked: false,
             ..Head::whole()
         };
         assert_eq!(
@@ -335,7 +363,7 @@ mod tests {
             "a head needs was never asked of, and no draft, owed nothing to run"
         );
         let unasked = Head {
-            asked: false,
+            needs_asked: false,
             ..Head::whole()
         };
         assert!(

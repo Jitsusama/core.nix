@@ -13,6 +13,7 @@ mod runaways;
 mod status;
 mod steps;
 mod surveying;
+mod wont_run;
 
 use crate::band::{Band, Space};
 use crate::config::{Config, GARBAGE, Source};
@@ -287,6 +288,9 @@ pub struct Guard {
     /// What held the store at the last look: the processes with temporary
     /// roots, and the results Nix's roots link to that are still there.
     holding: Option<Holding>,
+    /// What the status last told of the commands that won't run, kept
+    /// so the keeps are read again only once they change.
+    told_wont_run: std::cell::RefCell<Option<wont_run::Judged>>,
     /// When owners were last looked at, in monotonic seconds.
     owners_at: Option<f64>,
     /// The producers whose watched files said something new at that look,
