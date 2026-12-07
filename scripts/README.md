@@ -50,7 +50,9 @@ Programs run beside the repository rather than built into the command:
   brings ends 3, as only checks built at it say what that reader
   sees. A tip made again whose head owes the tests a change under
   `src/share` waits for ends 1 too, told to build them at the head and
-  make the train again. A check counts as passed only as built from
+  make the train again. A head that only takes back one merge of
+  main's own line, leaving `src/share` as main held it before, owes
+  none. A check counts as passed only as built from
   the flake at the commit's root. However it is asked, an end the gate
   didn't choose is no
   answer: a command that failed under it, or a copy of it cut short,
@@ -124,5 +126,7 @@ Programs run beside the repository rather than built into the command:
   whatever asked reads the end as its answer, run beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
   under `src/share` waits for before it merges, run beside them
-- `gate-test-kit.sh`: what the five share, sourced by each: their folder,
+- `merge-gate-back-test.sh`: the gate's cases for a head that takes
+  back one merge of main's, run beside them
+- `gate-test-kit.sh`: what the six share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`
