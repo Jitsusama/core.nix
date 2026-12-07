@@ -1204,15 +1204,6 @@ impl Homed {
             )
     }
 
-    /// Whether the other end is a room beside this one: each
-    /// declares itself a worker and neither made the other. It is
-    /// told this machine's sessions as far as its own work with them
-    /// ([`End::as_read`]). Not so an end that has yet to say its
-    /// machine: it may be a lasting one, which is told each whole.
-    const fn beside_a_worker(&self) -> bool {
-        !self.made && matches!((self.here, self.there), (Here::Worker, There::Worker))
-    }
-
     /// Whether the other end, no worker by its way in, reads a
     /// session on a quest kept home as it reads any
     /// ([`End::as_read`]): only where this end would share every
@@ -1304,7 +1295,9 @@ impl Homed {
     /// Whether the two ends are sibling rooms, as far as each has said:
     /// this machine declares itself a worker, the other end said its
     /// machine declares itself one too, and it didn't make this one.
-    /// An end yet to say either is none yet.
+    /// An end yet to say either is none yet: it may be a lasting
+    /// machine, which is told each session whole, where a sibling is
+    /// told as far as its own work with them ([`End::as_read`]).
     const fn siblings(&self) -> bool {
         !self.made && matches!((self.here, self.there), (Here::Worker, There::Worker))
     }
@@ -11301,9 +11294,15 @@ impl<S: Store> End<S> {
         let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
         self.relink(&reading, writing).await?;
         // A room beside this one is told as a worker is: whole only
-        // what works with a session of its own.
-        let interest = (self.worker || self.homed.beside_a_worker())
-            .then(|| interest::Interest::of(&reading, &self.other));
+        // what works with a session of its own, or that one of its
+        // own leads.
+        let interest = if self.worker {
+            Some(interest::Interest::of(&reading, &self.other))
+        } else if self.homed.siblings() {
+            Some(interest::Interest::beside(&reading, &self.other))
+        } else {
+            None
+        };
         self.handover.ran |= !living.is_empty();
         // One that ended here has no place left to keep.
         self.told_first
@@ -11330,7 +11329,7 @@ impl<S: Store> End<S> {
         }
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
-        let (pass, due) = self.judging(interest.as_ref(), &carried, now);
+        let (pass, due, turned) = self.judging(interest.as_ref(), &carried, now);
         // Those a Have left unnamed are ended at the other end until
         // it hears of them, so they go ahead of the rest, in the order
         // they would have been named, which lets no id longer than a
@@ -11350,11 +11349,12 @@ impl<S: Store> End<S> {
             let stub = stubbed.contains(&session);
             let light = self.light.contains(&session);
             let whole = Arc::clone(&body);
-            let body = self.as_read(&session, &body, interest.as_ref(), (stub, light));
             let started_by = held
                 .as_deref()
                 .and_then(|held| self.starters.of(held))
                 .map(str::to_owned);
+            let tied = (interest.as_ref(), started_by.as_deref());
+            let body = self.as_read(&session, &body, tied, (stub, light));
             // An end told as a worker is, or a session told as who it
             // is alone, reads no step, and ticks as to a worker, which
             // acts on no far `at`.
@@ -11377,7 +11377,11 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                going if !self.pacing.allows(&session, now, going.after(lightly)) => {
+                // An end that turned out to be a room beside this one,
+                // or to be none, is told each anew now, on no pace:
+                // what the opening pass told it whole isn't its to
+                // hold once it says it is a worker.
+                going if !turned && !self.pacing.allows(&session, now, going.after(lightly)) => {
                     continue;
                 }
                 _ => {}
@@ -11432,10 +11436,13 @@ impl<S: Store> End<S> {
         interest: Option<&interest::Interest>,
         carried: &Arc<store::Carried>,
         now: tokio::time::Instant,
-    ) -> (u64, Vec<String>) {
+    ) -> (u64, Vec<String>, bool) {
         let few = (self.homed.tells_few(), self.most_between_workers());
         let all = self.homed.reads_all(self.said.facts);
         let by = &mut self.judging;
+        // Whether the other end went, since the pass before, between
+        // one told by what its own sessions work in and one told all.
+        let turned = by.anew.is_some() && by.interest.is_some() != interest.is_some();
         let same = by.interest.as_ref() == interest
             && (Arc::ptr_eq(&by.carried, carried) || by.carried == *carried)
             && by.light == self.light
@@ -11451,7 +11458,7 @@ impl<S: Store> End<S> {
             by.all = all;
             by.anew = Some(now + JUDGED_ANEW_EVERY);
         }
-        (by.pass, self.pacing.due_by(now))
+        (by.pass, self.pacing.due_by(now), turned)
     }
 
     /// Whether `session` was judged in this `pass`'s number by the
@@ -11620,7 +11627,11 @@ impl<S: Store> End<S> {
         // What a quest kept home keeps from an end moves with what
         // the end is known to be.
         let read_moved = self.reads_moved();
+        // The opening pass told an end yet to say its machine whole:
+        // one heard to be a room beside this one is told again now.
+        let turned = self.judging.interest.is_some() != (self.worker || self.homed.siblings());
         if read_moved
+            || turned
             || ((moved || more) && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM))
         {
             self.send_presence(writing).await?;
@@ -11704,9 +11715,11 @@ impl<S: Store> End<S> {
         stubbed
     }
 
-    /// `session`'s `body` as the other end reads it: a worker, whose
-    /// `interest` says what its own sessions work in, as far as it
-    /// reads the session ([`Self::reads`]), but a `stub` of a session
+    /// `session`'s `body` as the other end reads it: a worker, or a
+    /// room beside this one, whose `interest` says what its own
+    /// sessions work in, as far as it reads the session
+    /// ([`Self::reads`]; a room beside as [`interest::Reads::beside`]
+    /// says, and whole one its own `started_by` too), but a `stub` of a session
     /// living elsewhere as it was made, cut already; and an end that
     /// is no worker by its way in whole or, of one told `light`, as
     /// who it is alone, but for what a quest kept home keeps from
@@ -11716,7 +11729,7 @@ impl<S: Store> End<S> {
         &mut self,
         session: &str,
         body: &Arc<Value>,
-        interest: Option<&interest::Interest>,
+        (interest, started_by): (Option<&interest::Interest>, Option<&str>),
         (stub, light): (bool, bool),
     ) -> Arc<Value> {
         let home = interest::Reads::Home;
@@ -11725,7 +11738,12 @@ impl<S: Store> End<S> {
         match interest {
             Some(_) if stub && !light => Arc::clone(body),
             Some(interest) => {
-                let reads = self.reads(body, !light && interest.wants(body));
+                // A room beside this one works with what one of its
+                // own started, by this node's book, as with what
+                // names one as leading it.
+                let wanted =
+                    interest.wants(body) || started_by.is_some_and(|by| interest.leads(by));
+                let reads = self.reads(body, !light && wanted);
                 let reads = if self.worker { reads } else { reads.beside() };
                 self.cuts.of(session, body, reads)
             }
@@ -11872,7 +11890,9 @@ impl<S: Store> End<S> {
             }
             let light = self.light.contains(&presence.session);
             let (session, body) = (&presence.session, &presence.body);
-            let body = self.as_read(session, body, interest, (false, light));
+            let started_by = (self.sent.get(session)).and_then(|said| said.started_by.clone());
+            let tied = (interest, started_by.as_deref());
+            let body = self.as_read(session, body, tied, (false, light));
             let Some(said) = self.sent.get(&presence.session) else {
                 continue;
             };
@@ -18900,7 +18920,12 @@ mod tests {
         .await;
         time_passes(paced::PACE * 2).await;
         store.start_here("mark00", json!({"session": "mark00"}), true);
-        heard_until(lines, |frame| presence_of(frame, "mark00")).await;
+        let heard = heard_until(lines, |frame| presence_of(frame, "mark00")).await;
+        let told = last_said_of(&heard, "lane01");
+        assert!(
+            told.get("waits").is_some() && told.get("strip").is_none(),
+            "tern works with lane01, so reads it whole less what a launcher reads: {told}"
+        );
     }
 
     // A node takes a session as at work where its presence says so by

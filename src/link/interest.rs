@@ -27,7 +27,11 @@
 //! the only road a session's usage took to a room. It is told two
 //! things more of a session it works with ([`Reads::Beside`]): whether
 //! it is paused and when its last turn ended, which a room's node reads
-//! of the lanes its hub started on the rooms beside it.
+//! of the lanes its hub started on the rooms beside it. And it works
+//! with one more kind of session: one that names a session of its own
+//! as what started, orchestrates or stewards it ([`Interest::leads`]).
+//! The opening pass of a link still goes whole, since the other end
+//! has yet to say its machine and may be a lasting one.
 //!
 //! Both cut bandwidth, not what a worker may know: a worker says its own
 //! sessions' groups, so it can make any session wanted. Two things are
@@ -129,6 +133,11 @@ pub struct Interest {
     /// Each cell a worker's session names as what orchestrates or
     /// stewards it, by its address uppercased.
     named: BTreeSet<String>,
+    /// Each session of a room beside this one, by its id and by each
+    /// of its addresses, uppercased: who a session here may name as
+    /// leading it ([`Self::leads`]). None of a worker by its way in
+    /// ([`Self::of`]), which is told as it ever was.
+    own: BTreeSet<String>,
 }
 
 impl Interest {
@@ -154,10 +163,41 @@ impl Interest {
         interest
     }
 
+    /// What the sessions of `room`, a room beside this one, work
+    /// in, and who they are. A hub on one room starts lanes on those
+    /// beside it and its node watches each, so its room reads whole a
+    /// session that names one of the room's own as leading it too.
+    #[must_use]
+    pub fn beside(reading: &Reading, room: &str) -> Self {
+        let mut interest = Self::of(reading, room);
+        for presence in &reading.presences {
+            if presence.elsewhere.as_deref() == Some(room) {
+                interest.own.extend(
+                    strings(&presence.body["addresses"])
+                        .chain([presence.session.as_str()])
+                        .map(str::to_ascii_uppercase),
+                );
+            }
+        }
+        interest
+    }
+
+    /// Whether `named`, an address or a session's id, is a session
+    /// of the room beside this one: whether that room leads what
+    /// names it so, as its starter, its orchestrator or its steward.
+    #[must_use]
+    pub fn leads(&self, named: &str) -> bool {
+        self.own.contains(&named.to_ascii_uppercase())
+    }
+
     /// Whether a worker reads the session saying `body` whole.
     #[must_use]
     pub fn wants(&self, body: &Value) -> bool {
-        body["quest"]
+        let led = NAMING
+            .iter()
+            .filter_map(|field| body[*field].as_str())
+            .any(|named| self.leads(named));
+        led || body["quest"]
             .as_str()
             .is_some_and(|quest| self.quests.contains(quest))
             || strings(&body["addresses"])
@@ -422,6 +462,21 @@ mod tests {
             !interest.wants(&elsewhere),
             "another worker's quest, and groups no quest's, aren't the worker's"
         );
+
+        // A room beside this one reads whole what one of its own
+        // leads as well; a worker by its way in is told as ever.
+        let led = json!({"orchestratedBy": "lane", "groups": []});
+        let stewarded = json!({"stewardedBy": "LaNe", "groups": []});
+        let beside = Interest::beside(&reading(), "tern");
+        assert!(beside.wants(&led), "a session tern's lane orchestrates");
+        assert!(beside.wants(&stewarded), "one it stewards, however spelled");
+        assert!(beside.leads("LANE"), "one it started, by the node's book");
+        assert!(
+            !beside.leads("other"),
+            "osprey's session is no room's beside"
+        );
+        assert!(beside.wants(&hub) && !beside.wants(&elsewhere));
+        assert!(!interest.wants(&led) && !interest.leads("lane"));
     }
 
     // Our round on #850 (F33): a link matched a listed group as the
