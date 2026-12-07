@@ -1,11 +1,12 @@
 //! A reading of the realm's balance as a person reads it: a line saying
 //! the realm and what its machines that cost money carry, a row for each
-//! machine, and a sentence for each thing wrong saying what it means and
-//! what follows.
+//! machine, a sentence for each thing wrong saying what it means and
+//! what follows, and one saying whether the machines that cost money
+//! pack.
 
 use std::fmt::Write as _;
 
-use super::{Flag, IMBALANCE, Load, Paid, Reading};
+use super::{Flag, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, WINDOW};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
 
 /// The table's columns after the machine's name and how it stands, each
@@ -193,7 +194,7 @@ fn carried(paid: &Paid) -> String {
 /// The sentences under the table, each as its word and the rest: what
 /// each flag means, or that nothing is wrong, why each machine that
 /// stands lively is over, then the flags held most of the last ten
-/// minutes.
+/// minutes, and last whether the machines that cost money pack.
 fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
     let mut sentences: Vec<(&str, String)> = if reading.flags.is_empty() {
         vec![(
@@ -229,7 +230,127 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
             format!("{}, in most of the last ten minutes", named.join(", ")),
         ));
     }
+    if let Some(said) = reading.pack.as_deref().and_then(packs) {
+        sentences.push(("pack", said));
+    }
     sentences
+}
+
+/// Whether the machines that cost money and take work pack, as a
+/// person reads it: this minute's verdict with the figures it stands
+/// on, then what a follower's watch holds of it, since a verdict is of
+/// its minute alone; or, with no verdict, each machine that doesn't
+/// say its figures and what it lacks. None where none is weighed.
+fn packs(pack: &Pack) -> Option<String> {
+    if pack.machines == 0 {
+        return None;
+    }
+    let alone = pack.machines == 1;
+    let those = if alone {
+        "the 1 machine that costs money and takes work".to_owned()
+    } else {
+        format!(
+            "the {} machines that cost money and take work",
+            pack.machines
+        )
+    };
+    let Some(verdict) = pack.verdict else {
+        let lacking: Vec<String> = (pack.unsaid.iter())
+            .map(|one| {
+                let lacks: Vec<&str> = one.lacks.iter().map(|lack| lacked(*lack)).collect();
+                format!(
+                    "{} doesn't say {}",
+                    unmarked(&one.machine),
+                    lacks.join(", ")
+                )
+            })
+            .collect();
+        let mut said = format!("no verdict this minute on {those}");
+        if !lacking.is_empty() {
+            let _ = write!(said, ", since {}", lacking.join("; "));
+        }
+        return Some(said);
+    };
+    let their = if alone { "its" } else { "their" };
+    let cores = pack.cores.unwrap_or(0);
+    let taken = pack.cores_taken.unwrap_or(0.0);
+    let overhead = pack.overhead_cores.unwrap_or(0);
+    let figures =
+        format!("{taken:.0} of {their} {cores} cores are taken, with {overhead} kept free");
+    let mut said = match verdict {
+        Verdict::OneFewer => {
+            let goes = pack.emptiest.as_ref().map_or_else(String::new, |one| {
+                let sessions = if one.sessions == 1 {
+                    "session"
+                } else {
+                    "sessions"
+                };
+                format!(
+                    ", {} going first with its {} {sessions}",
+                    unmarked(&one.machine),
+                    one.sessions
+                )
+            });
+            format!("this minute {those} fit on one fewer{goes}; {figures}")
+        }
+        Verdict::OneMore => {
+            let want = if alone { "wants" } else { "want" };
+            let free = (f64::from(cores) - taken).max(0.0);
+            if free < f64::from(overhead) {
+                format!(
+                    "this minute {those} {want} one more, since {free:.0} of {their} {cores} \
+                     cores are free, fewer than the {overhead} kept free"
+                )
+            } else {
+                let roomless = if alone {
+                    "it has no room"
+                } else {
+                    "none of them has room"
+                };
+                format!("this minute {those} {want} one more, since {roomless}; {figures}")
+            }
+        }
+        Verdict::AsIs => {
+            let stay = if alone {
+                "stays as it is"
+            } else {
+                "stay as they are"
+            };
+            format!("this minute {those} {stay}; {figures}")
+        }
+    };
+    if let Some(held) = &pack.held {
+        let _ = match (held.verdict, held.taken) {
+            (Some(_), _) => write!(
+                said,
+                "; held, said so in {} of the last {WINDOW} readings",
+                held.readings
+            ),
+            (None, Some(taken)) => write!(
+                said,
+                "; not held yet, this watch having taken {taken} of the {WINDOW} readings \
+                 it holds one fewer on"
+            ),
+            (None, None) => write!(
+                said,
+                "; not held, said so in {} of the last {WINDOW} readings",
+                held.readings
+            ),
+        };
+    }
+    Some(said)
+}
+
+/// A thing a machine weighed doesn't say, as a sentence names it.
+fn lacked(lacks: Lacks) -> &'static str {
+    match lacks {
+        Lacks::FreshFacts => "fresh facts",
+        Lacks::BusyShare => "how busy its cores are",
+        Lacks::Cores => "its cores",
+        Lacks::RunsInHand => "what its runs in hand take",
+        Lacks::Memory => "its memory",
+        Lacks::Room => "a room",
+    }
 }
 
 /// One machine's figures, in the order of [`COLUMNS`].
