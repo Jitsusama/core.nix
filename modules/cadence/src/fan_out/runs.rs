@@ -4,12 +4,18 @@
 //! part says nothing, a row an ask. Of its parts the signal reads `set`
 //! (the ask's key), `asker` (the session told of it), `cores` and
 //! `memory`, `asked` (when it was taken), `state` (`waiting`, `placed`,
-//! `running`, `ended` or `refused`) and `why` (what the rooms' doors
-//! said, or why it was refused).
+//! `running`, `ended` or `refused`), `since` (when it came to that
+//! state) and `why` (what the rooms' doors said, or why it was
+//! refused). A time is read as the mesh writes one or as a count of
+//! seconds, since the road's own words on which it writes aren't here.
 //!
 //! Two states cost an asker: an ask still `waiting` ten minutes after
 //! it was taken, which the road has found no room for, and one
-//! `refused`, which will never run as asked. Each is said once, with
+//! `refused`, which will never run as asked, while it was refused
+//! within a day: an older one its asker has mended or left, and a
+//! table first read would else say every refusal it ever held. A row
+//! whose time doesn't read is said of to no one, and counted on the
+//! run's own line ([`untimed`]). Each is said once, with
 //! its `why`, to the session that leads its asker, since the road
 //! tells the asker itself; an ask by a session that is none under the
 //! lead goes to the keeper of `runs` where one was given, else to no
@@ -34,6 +40,9 @@ const FIRST: &str = "set";
 const WHY_AT_MOST: usize = 120;
 /// How many waiting asks the lead's line names before "and more".
 const NAMED_AT_MOST: usize = 10;
+/// How long ago an ask may have been refused, in seconds, and still be
+/// one its asker waits on.
+const LONG_REFUSED: i64 = 86_400;
 
 /// An ask that costs its asker: the key it is kept by, who asked, how
 /// a line names it, and whether it still waits for a room.
@@ -53,32 +62,63 @@ pub fn record(path: &Path) -> Result<Option<Vec<Row>>, String> {
     there(path)?.map(|text| table(&text, FIRST)).transpose()
 }
 
+/// What a part of `row` says, or nothing where it is empty or a dash.
+fn said<'a>(row: &'a Row, name: &str) -> Option<&'a str> {
+    Some(cell(row, name)).filter(|part| !matches!(*part, "" | "-"))
+}
+
+/// The seconds of the time `row` gives for when it was taken, or for
+/// when it was refused where it was: the time since it stood as it
+/// does, else when it was asked.
+fn timed(row: &Row) -> Option<i64> {
+    let read = |name: &str| {
+        let text = said(row, name)?;
+        stamped(text).or_else(|| text.parse().ok())
+    };
+    if cell(row, "state") == "refused" {
+        read("since").or_else(|| read("asked"))
+    } else {
+        read("asked")
+    }
+}
+
+/// How many rows that wait or were refused give no time that reads,
+/// so none of them is said: for the run's own line, since a road that
+/// writes its times another way would else read as costing no one.
+pub fn untimed(rows: &[Row]) -> usize {
+    rows.iter()
+        .filter(|row| matches!(cell(row, "state"), "waiting" | "refused"))
+        .filter(|row| timed(row).is_none())
+        .count()
+}
+
 /// What a row costs its asker at `now`, or nothing where it costs
 /// nothing a line would cure: one placed, running or ended, one that
-/// has waited under ten minutes, or one that names no ask or no asker.
+/// has waited under ten minutes, one refused a day ago or more, or one
+/// that names no ask, no asker or no time that reads.
 fn costs(row: &Row, now: i64) -> Option<Costs> {
-    let said = |name: &str| Some(cell(row, name)).filter(|part| !matches!(*part, "" | "-"));
-    let (set, asker) = (said("set")?, said("asker")?);
-    let why: String = said("why")
+    let part = |name: &str| said(row, name);
+    let (set, asker) = (part("set")?, part("asker")?);
+    let age = now - timed(row)?;
+    let why: String = part("why")
         .unwrap_or("the road gives no why")
         .chars()
         .take(WHY_AT_MOST)
         .collect();
     let sized = format!(
         "{set}, asked by {asker} for {} cores and {} GiB,",
-        said("cores").unwrap_or("unsaid"),
-        said("memory").unwrap_or("unsaid")
+        part("cores").unwrap_or("unsaid"),
+        part("memory").unwrap_or("unsaid")
     );
     let (key, named, waits) = match cell(row, "state") {
         "waiting" => {
-            let age = now - stamped(said("asked")?)?;
             if age < WAITED {
                 return None;
             }
             let named = format!("{sized} has waited {} min for a room ({why})", age / 60);
             (set.to_owned(), named, true)
         }
-        "refused" => {
+        "refused" if age < LONG_REFUSED => {
             let named = format!("{sized} was refused ({why})");
             (format!("{set}:refused"), named, false)
         }
