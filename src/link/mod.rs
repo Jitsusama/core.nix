@@ -13253,6 +13253,29 @@ mod tests {
         );
     }
 
+    // The look's timer counted from when a look began, so one that
+    // ran past a second had the next due as it ended, and the loop's
+    // other work got a turn only as chance gave it one against a look
+    // always ready: about one frame heard a look. Read on 2026-12-07
+    // as why a Mac's end of home's link, its every look long, served
+    // nothing home asked of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_look_that_ran_long_is_followed_a_whole_look_after_it_ended() {
+        let (_keeping, mut looking) = paces();
+        looking.tick().await;
+        // The look runs three seconds, and the loop comes back for
+        // the next.
+        tokio::time::advance(LOOK_EVERY * 3).await;
+        let ended = tokio::time::Instant::now();
+        looking.tick().await;
+        assert!(
+            ended.elapsed() >= LOOK_EVERY,
+            "the next look came {:?} after one that ran long ended, and left the link's \
+             other work no time of its own",
+            ended.elapsed()
+        );
+    }
+
     // An end that has yet to say its machine has its shares passed
     // the same way, and is held to the same count.
     #[tokio::test]
