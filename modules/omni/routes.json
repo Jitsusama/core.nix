@@ -65,9 +65,9 @@
               "about": "every session, or what one is"
             },
             {
-              "name": "open",
+              "name": "go",
               "runs": ["portal"],
-              "about": "opens a session in this terminal, or the first that needs Joel"
+              "about": "goes to a session here: one named, the first needing Joel, or the finder"
             },
             {
               "name": "new",
