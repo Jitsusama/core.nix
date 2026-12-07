@@ -1352,7 +1352,8 @@ QtObject {
         const shutOver = Gone.keysMoved(cleared, 7, 52000).keys;
         expect("a row taken out, the window he pressed d from counts only if he stays on",
             [leaving(cleared, 90000), leaving(shutOver, 54999), leaving(shutOver, 55000),
-                leaving(Gone.keysCleared(keysIn.keys, 50000), 52999)], [null, null, 7, null]);
+                leaving(Gone.keysCleared(keysIn.keys, 50000), 52999),
+                leaving(Gone.keysCleared(keysIn.keys, 50000), 53000)], [null, null, 7, null, 7]);
         expect("an ask raised after the keys left its window is none he saw there",
             Gone.stoodBy(["item:Sign In", "want:A:question:1", spells[0], spells[1]],
                 Date.parse("2026-12-07T15:30:00.000Z")),

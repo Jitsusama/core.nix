@@ -2985,8 +2985,9 @@ Provider {
     // having stayed (ForYouGone.js's keysMoved): while they're in it he
     // sees all it asks, so nothing it asks then is new to him, and the
     // pointer crossing a window is no being there. A stay begins again
-    // as he takes a row out (keysRestart), so the window he pressed d
-    // from counts only if he stays on after. Only the sessions he
+    // as he takes Agents out (keysRestart), so the window he pressed d
+    // from counts only if he stays on after; another row's d clears no
+    // session, so it leaves a stay as it stood. Only the sessions he
     // cleared and hasn't been to are looked for.
     property var keysAt: ForYouGone.keysNowhere()
     // The time the keys are followed by: now, but for a case that says
@@ -3224,7 +3225,7 @@ Provider {
             // 2026-12-06: every row at the top goes on one key).
             operands: () => [provider.clearIt(key, gone => ForYouGone.heldTaken(gone, key,
                 provider.heldIn(provider.bandsWhole(Date.now()), null)[key] ?? []),
-                provider.keysRestart)],
+                kind === "agent" ? provider.keysRestart : undefined)],
             verbs: () => rows,
             targets: () => rows,
             run: () => provider.launcher?.enter(row)
