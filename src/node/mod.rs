@@ -22304,6 +22304,42 @@ mod tests {
         );
     }
 
+    // On 7 December each of three rooms lost its link with the seven
+    // rooms beside it once a minute. Those dialled whatever their
+    // names, as a build from before the rule does; each dial took this
+    // room's link over, and this room, its name sorting first, dialled
+    // again and took it back. A room whose link the other's own dial
+    // took over rests on that dial, as the name that sorts after does.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_whose_name_sorts_first_rests_once_the_other_s_dial_took_its_link_over() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "skiff", Wren::Beside);
+        // Wren's own dial isn't up as skiff's node starts.
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(60)).await,
+            1,
+            "skiff sorts before wren, so it dials, and its link stands"
+        );
+        room.theirs_comes_again().await;
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "wren's own dial took skiff's link over, so skiff rests on it and dials no more"
+        );
+        // It rests and hasn't stopped: wren's dial drops.
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "and skiff dials within a second of wren's link dropping"
+        );
+        assert!(
+            room.near.claimed_here().contains("wren"),
+            "skiff's own link carries wren again"
+        );
+    }
+
     // On 4 December a room was named by the node's own provider and by a
     // line of its links file, under two paths to one program. Each link
     // took the other's over as a newer link from its machine, 41 to 57
