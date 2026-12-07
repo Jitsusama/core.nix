@@ -1901,6 +1901,114 @@ mod tests {
         );
     }
 
+    /// `quest`'s ledger as its file under `dir` holds it, read past
+    /// what this process keeps as read.
+    fn on_disk(dir: &Path, quest: &str) -> Ledger {
+        let file = dir.join("shared").join(format!("{quest}.json"));
+        serde_json::from_slice(&fs::read(file).expect("its file")).expect("a ledger")
+    }
+
+    /// Holds `quest`'s ledger, adds `folder` to it and keeps it soon.
+    fn kept_soon(ledgers: &Ledgers, quest: &str, folder: &str) {
+        let mut held = ledgers.hold(quest).expect("held");
+        held.ledger.scratch.insert(folder.to_owned());
+        held.keep_soon().expect("kept soon");
+    }
+
+    // K205V7's 1b6ef55d, 7 December 2026: a node wrote one quest's
+    // ledger of 4.9 MB whole 16 times a second, 80 MB a second to a
+    // person's disk, since each file a room asked for and each word
+    // of what it held was kept at once, forty rooms over.
+    #[test]
+    fn a_ledger_kept_soon_is_read_here_at_once_and_written_by_a_later_hold() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        let before = kept_here();
+        for n in 0..20 {
+            kept_soon(&ledgers, quest_id, &format!("folder-{n}"));
+        }
+        assert_eq!(
+            kept_here() - before,
+            0,
+            "twenty changes kept soon write nothing yet"
+        );
+        assert_eq!(
+            ledgers.look(quest_id).expect("looked").scratch.len(),
+            20,
+            "each is read here at once"
+        );
+        assert!(
+            on_disk(dir.path(), quest_id).scratch.is_empty(),
+            "while its file holds none of them"
+        );
+        // Held back as long as it may be, it is written by whoever
+        // holds it next, and nothing is left to write after.
+        unwritten_for_here(Duration::ZERO);
+        drop(ledgers.hold_to_look(quest_id).expect("held"));
+        ledgers.write_unwritten();
+        drop(ledgers.hold_to_look(quest_id).expect("held again"));
+        assert_eq!(kept_here() - before, 1, "one write for the twenty");
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 20);
+    }
+
+    // KP0L6A's 6ff2a98e, the same day: a node stopped cleanly writes
+    // what it holds back, any keep writes it too, and where another
+    // process wrote the ledger between, what was held back is dropped
+    // and never written over that process's.
+    #[test]
+    fn a_ledger_held_back_is_written_as_a_node_stops_and_dropped_where_another_wrote_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        let before = kept_here();
+        kept_soon(&ledgers, quest_id, "one");
+        ledgers.write_unwritten();
+        assert_eq!(kept_here() - before, 1, "a stop writes what is held back");
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
+        // A keep of any other change writes what was held back with it.
+        kept_soon(&ledgers, quest_id, "two");
+        let mut held = ledgers.hold(quest_id).expect("held");
+        held.ledger.journey = Some("# Journey\n".to_owned());
+        held.keep().expect("kept");
+        drop(held);
+        ledgers.write_unwritten();
+        assert_eq!(kept_here() - before, 2, "once, and nothing after");
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 2);
+        // Another process writes the ledger while a change is held back.
+        kept_soon(&ledgers, quest_id, "three");
+        let theirs = Ledger {
+            journey: Some("# Theirs\n".to_owned()),
+            ..Ledger::default()
+        };
+        let path = dir.path().join("shared").join(format!("{quest_id}.json"));
+        let staged = path.with_extension("json.theirs");
+        fs::write(&staged, serde_json::to_vec(&theirs).expect("a ledger")).expect("written");
+        fs::rename(staged, &path).expect("put in its place");
+        let held = ledgers.hold(quest_id).expect("held");
+        assert_eq!(
+            (held.ledger.journey.as_deref(), held.ledger.scratch.len()),
+            (Some("# Theirs\n"), 0),
+            "theirs is read, and what was held back is dropped"
+        );
+        drop(held);
+        ledgers.write_unwritten();
+        assert_eq!(kept_here() - before, 2, "and never written over theirs");
+        assert!(
+            (crate::lines::said().iter())
+                .any(|line| line.contains("held back to be written once, was dropped")),
+            "which the log says"
+        );
+    }
+
     #[test]
     fn a_look_shares_the_ledger_kept_and_sees_what_is_kept_next() {
         let dir = tempfile::tempdir().expect("a temporary folder");
