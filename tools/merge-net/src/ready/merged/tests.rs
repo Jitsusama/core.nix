@@ -229,7 +229,7 @@ fn the_list_names_each_check_and_no_comment() {
 
 /// A shell that runs `script` in nix's place, with what nix would
 /// be given after it.
-fn stand_in(script: &str) -> Command {
+pub(in crate::ready) fn stand_in(script: &str) -> Command {
     let mut shell = Command::new("sh");
     shell.args(["-c", script, "nix"]);
     shell

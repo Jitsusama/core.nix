@@ -124,7 +124,9 @@ checks fail has main built the same way. On a Mac it builds nothing, says so,
 and the head passes unweighed. On a machine that builds its own checks it
 builds more for a head whose pass main's moves left stale: each check that
 pass named, VM tests apart, which takes minutes where main's moves reach them
-(`tools/merge-net/src/ready/overlap.rs`). For such a head behind main whose
+(`tools/merge-net/src/ready/overlap.rs`), and where main moved a nix file among
+them it evaluates the checks' names at the pass and at the merge, to build each
+check main has added (`tools/merge-net/src/ready/added.rs`). For such a head behind main whose
 `needs` named VM tests, and that nothing cheaper refuses, it evaluates those
 tests too, at the head and at the merge, to say whether each is the same build
 there (`tools/merge-net/src/ready/carried.rs`).

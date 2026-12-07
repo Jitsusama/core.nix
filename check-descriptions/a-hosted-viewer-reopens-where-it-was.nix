@@ -5,5 +5,5 @@
   a viewer and a plain pi kept where their orchestrator isn't at their kept place; and of plain
   pis, brings back held,
   at the walk's pace, those kept nowhere, even one whose folder went, but in a window when no
-  boot's places are known
+  boot's places are known; and the carry-on it tells one woken says no going there of his
 ''

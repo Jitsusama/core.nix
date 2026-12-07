@@ -22,6 +22,17 @@ removed, or no longer evaluates. A check whose derivation is the same
 proves what it proved before, so only the others need building, and it
 builds them, all but the VM tests, which `run-subtests` takes a piece of
 and `merge-net needs` names where one runs whole before a merge.
+A run that builds evaluates the tree with every read of a built path
+refused, since a check that asks a package's output anything while it is
+evaluated, as `builtins.pathExists` of a file in it does, has Nix build
+that package inside each evaluation, before anything is compared: with
+two such checks one round of the net spent 1343.6 s evaluating on 7
+December. A read the base holds among the same checks is said and left,
+as it is no part of the change; any other fails the run, with Nix's trace
+of the file and line that read it, and the check looks at the built file
+in its own build instead. A run that only names what moved, as the net's
+is, refuses nothing, so a read that reached main costs a round time and
+never stops it.
 `--build` adds every VM test the change moved, which no gate asks for, so
 it says how many before it sends them: on 6 November one run for a change
 to the shell alone held every VM builder for 66 minutes. A named check
@@ -271,12 +282,16 @@ pass of its own, where a gate goes in the tree asked from or a run
 wasn't heard or named a VM test for a head
 behind main that the merge builds otherwise than the head does or
 that nix didn't answer for, where
-main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
-file among those that left it stale, where the
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
 change took a path away, which a file main moved may name, or where the
-run named a check nix can't be handed. A check main added since, or one
-renamed or first made to read the change's files in a nix file outside
-the crates the change shares with main, isn't built, and the net runs it
+run named a check nix can't be handed. Where a nix file is among those
+main moved that left the pass stale, `ready` asks nix for the names of
+the checks at the commit that passed and at what the head lands as, and
+builds each the merge has that the pass lacked too, wherever main made
+it, VM tests apart. A check main first made to read the change's files
+under the name it had isn't built, nor, where main moved no such nix
+file, one it added or renamed outside the crates the change shares with
+main, and the net runs it
 after the merge, as it does for a head whose files main left alone. A
 head that holds main is asked
 for a pass there of each VM test `needs` named, as any head is, and what

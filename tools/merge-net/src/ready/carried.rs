@@ -201,24 +201,7 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, U
             short(rev)
         )
     };
-    let ran = nix()
-        .args(drv_args(top, rev, tests))
-        .output()
-        .map_err(|error| Uncarried {
-            why: unsaid(&format!(
-                "it didn't run here ({error}), {AGAIN} once nix runs{OR}"
-            )),
-            again: true,
-        })?;
-    if !ran.status.success() {
-        let (why, again) = ended(&ran);
-        return Err(Uncarried {
-            why: unsaid(&why),
-            again,
-        });
-    }
-    let said: Vec<String> = serde_json::from_slice(&ran.stdout)
-        .map_err(|error| Uncarried::owed(unsaid(&format!("its answer doesn't read: {error}"))))?;
+    let said = listed(nix, &drv_args(top, rev, tests), (WITHIN, OR), &unsaid)?;
     let stored = |drv: &String| {
         let path = Path::new(drv);
         path.starts_with("/nix/store") && path.extension().is_some_and(|kind| kind == "drv")
@@ -231,6 +214,34 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, U
     Ok(said)
 }
 
+/// The list of words `nix` says, `given` what to evaluate under a
+/// limit of `bound.0` seconds, or why it said none, worded by
+/// `unsaid`. A nix that was stopped, killed or never ran says nothing,
+/// so the ask is made again, and `bound.1` names the other way out.
+pub(super) fn listed(
+    nix: Nix,
+    given: &[String],
+    bound: (&str, &str),
+    unsaid: &dyn Fn(&str) -> String,
+) -> Result<Vec<String>, Uncarried> {
+    let (within, or) = bound;
+    let ran = nix().args(given).output().map_err(|error| Uncarried {
+        why: unsaid(&format!(
+            "it didn't run here ({error}), {AGAIN} once nix runs{or}"
+        )),
+        again: true,
+    })?;
+    if !ran.status.success() {
+        let (why, again) = ended(&ran, within, or);
+        return Err(Uncarried {
+            why: unsaid(&why),
+            again,
+        });
+    }
+    serde_json::from_slice(&ran.stdout)
+        .map_err(|error| Uncarried::owed(unsaid(&format!("its answer doesn't read: {error}"))))
+}
+
 /// What a nix that said nothing of the tests leaves its writer to do.
 const AGAIN: &str = "which says nothing of them: ask merge-net ready again";
 
@@ -240,23 +251,24 @@ const AGAIN: &str = "which says nothing of them: ask merge-net ready again";
 const OR: &str = ", or take origin's main in and pass each VM test at that head, which asks \
                   nix nothing";
 
-/// How a nix that `ran` and failed ended, for whoever asked, and
-/// whether the ask is made again. One stopped at its limit, ended by a
-/// signal or never run says nothing of the tests, so each says to ask
-/// again rather than take main in. One that ended by itself gives its
-/// last line, each mark a terminal obeys a space, since the tree's own
-/// text can write what nix says.
-fn ended(ran: &Output) -> (String, bool) {
+/// How a nix that `ran` under a limit of `within` seconds and failed
+/// ended, for whoever asked, and whether the ask is made again. One
+/// stopped at its limit, ended by a signal or never run says nothing
+/// of what it was asked, so each says to ask again rather than take
+/// main in, and names `or`, the other way out. One that ended by
+/// itself gives its last line, each mark a terminal obeys a space,
+/// since the tree's own text can write what nix says.
+fn ended(ran: &Output, within: &str, or: &str) -> (String, bool) {
     match ran.status.code() {
         Some(code) if STOPPED.contains(&code) => (
-            format!("it was stopped, not done within {WITHIN} seconds, {AGAIN}{OR}"),
+            format!("it was stopped, not done within {within} seconds, {AGAIN}{or}"),
             true,
         ),
         Some(code) if UNRUN.contains(&code) => (
-            format!("it didn't run here, {AGAIN} once nix runs{OR}"),
+            format!("it didn't run here, {AGAIN} once nix runs{or}"),
             true,
         ),
-        None => (format!("it was ended by a signal, {AGAIN}{OR}"), true),
+        None => (format!("it was ended by a signal, {AGAIN}{or}"), true),
         Some(_) => {
             let words = String::from_utf8_lossy(&ran.stderr);
             let last = words.lines().rev().find(|line| !line.trim().is_empty());
