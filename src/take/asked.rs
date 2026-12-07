@@ -189,6 +189,7 @@ mod tests {
             kind,
             path: "/nix/store/qqq-mycelium".into(),
             onward: crate::take::Onward::No,
+            named: false,
         };
         let (tells, moved) = watch::channel(0_u64);
         let fact = std::sync::Mutex::new(before.clone());

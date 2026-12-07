@@ -4083,6 +4083,7 @@ mod tests {
             kind: crate::take::Kind::Mycelium,
             path: "/nix/store/abc-mycelium".into(),
             onward: crate::take::Onward::No,
+            named: false,
         };
         let why = Some("its health failed: no node answers".to_owned());
         let taken = crate::take::Taken::now(&take, crate::take::POINTED_BACK, why);

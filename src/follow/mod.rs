@@ -436,6 +436,7 @@ fn one(
         kind: record.kind,
         path: record.path.clone(),
         onward: crate::take::Onward::No,
+        named: false,
     };
     let now = jiff::Timestamp::from_second(given.now.as_second()).unwrap_or(given.now);
     // Kept before the node is asked: an ask that can't be kept would be

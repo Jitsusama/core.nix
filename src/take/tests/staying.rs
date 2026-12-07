@@ -4,8 +4,8 @@
 //! room that must not restart, one a person watches, can't be left to
 //! whoever asked. A mark beside its link says so: while it stands the
 //! room takes no build a room beside it passes on, and looks at none.
-//! What is asked of it by name, by the machine that made it or at its
-//! own socket, it takes as ever.
+//! What the machine that made it asks of it, or its own socket, it
+//! takes as ever.
 
 use super::*;
 
@@ -51,7 +51,7 @@ async fn a_room_marked_to_stay_takes_no_build_passed_to_it() {
         said,
         Err(format!(
             "{} is passed on and not taken: {} stands, and keeps this room on the build it \
-             runs until one is asked of it by name",
+             runs until its maker or its own socket asks one of it",
             path.display(),
             mark.display()
         ))
@@ -64,11 +64,11 @@ async fn a_room_marked_to_stay_takes_no_build_passed_to_it() {
     assert_eq!(tern.asked_of_nix(), asked, "nix is asked nothing of it");
     assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
 
-    // The same build, asked by name, is taken as ever: the mark holds
-    // only what a room beside passes on.
+    // The same build, asked at its own socket, is taken as ever: the
+    // mark holds only what a room beside passes on or asks.
     let taken = here(&tern.given, &mycelium_at(&path))
         .await
-        .expect("a take by name is taken");
+        .expect("a take at its own socket is taken");
     assert_eq!(taken["ended"], "restarting");
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 1);
 }
@@ -80,7 +80,7 @@ async fn a_room_marked_to_stay_still_says_the_build_it_has_on_trial() {
     marked(&tern.given);
     here(&tern.given, &mycelium_at(&path))
         .await
-        .expect("asked by name, it is taken");
+        .expect("asked at its own socket, it is taken");
 
     // Refused, the room that passed it would go on to the next while
     // this one's trial may yet fail; answered, it waits.
@@ -153,6 +153,7 @@ async fn a_room_marked_to_stay_takes_no_harness_passed_to_it() {
         kind: Kind::Harness,
         path: tern.path("ggg-harness"),
         onward: Onward::No,
+        named: false,
     };
     let mark = marked(&tern.given);
     let asked = tern.asked_of_nix();
@@ -162,7 +163,7 @@ async fn a_room_marked_to_stay_takes_no_harness_passed_to_it() {
         said,
         Err(format!(
             "{} is passed on and not taken: {} stands, and keeps this room on the build it \
-             runs until one is asked of it by name",
+             runs until its maker or its own socket asks one of it",
             take.path.display(),
             mark.display()
         ))
@@ -259,7 +260,7 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
             taking.await.expect("the take ends"),
             Err(format!(
                 "{} is passed on and not taken: {} stands, and keeps this room on the build \
-                 it runs until one is asked of it by name; nothing held the build before it \
+                 it runs until its maker or its own socket asks one of it; nothing held the build before it \
                  was fetched",
                 path.display(),
                 mark.display()
@@ -394,7 +395,7 @@ async fn a_mark_laid_while_nix_holds_a_rooms_first_passed_build_leaves_none_held
         taking.await.expect("the take ends"),
         Err(format!(
             "{} is passed on and not taken: {} stands, and keeps this room on the build it \
-             runs until one is asked of it by name; nothing held the build before nix was \
+             runs until its maker or its own socket asks one of it; nothing held the build before nix was \
              asked to keep it",
             path.display(),
             mark.display()
@@ -433,7 +434,7 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 1);
     let line = format!(
         "mycelium: took {}, and restarts on it, though {} stands, and keeps this room on the \
-         build it runs until one is asked of it by name; the read before the link was pointed \
+         build it runs until its maker or its own socket asks one of it; the read before the link was pointed \
          found none, so that holds the next build passed on and not this one",
         path.display(),
         mark.display()
@@ -444,7 +445,8 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
         crate::lines::said()
     );
 
-    // And a take by name says nothing of a mark it never reads.
+    // And a take at its own socket says nothing of a mark it never
+    // reads.
     let gull = stood();
     let other = gull.build("lll-mycelium", true);
     marked(&gull.given);
@@ -524,7 +526,7 @@ async fn a_room_marked_to_stay_took_the_build_it_runs_already() {
         said,
         Err(format!(
             "{} is passed on and not taken: {} stands, and keeps this room on the build it \
-             runs until one is asked of it by name",
+             runs until its maker or its own socket asks one of it",
             path.display(),
             mark.display()
         ))

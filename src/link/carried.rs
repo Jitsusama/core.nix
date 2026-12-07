@@ -320,6 +320,10 @@ pub enum Newer {
     /// That an ask of how a machine's take went is sent on only to
     /// an end something held to its name before it said one.
     Held,
+    /// A take of mycelium that names the link's machine among the
+    /// rooms it goes onward to, which the link's end holds to a room
+    /// beside this one ([`super::beside`]).
+    Beside,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -343,7 +347,15 @@ impl Carries {
     /// `carried` where the link can read it, or what its asker is told
     /// in place of handing the link reaching `machine` a line it can't.
     fn reads<T>(&self, carried: (Carried, T), machine: &str) -> Result<(Carried, T), String> {
-        let (kind, unread) = match carried.0 {
+        let (kind, unread) = match &carried.0 {
+            // A node that declares itself a worker lets by a take
+            // that names a machine beside it, and says so, for the
+            // end of its link to hold to a room beside it: an end
+            // from before that hold would send it on whatever the
+            // machine is.
+            Carried::Take { take, .. } if take.named => {
+                (Newer::Beside, "a build asked of it by name")
+            }
             Carried::Reopen(_) => (Newer::Reopening, "a reopening"),
             Carried::Hypha { .. } => (Newer::Hypha, "a quest's ask"),
             Carried::Senses { .. } => (Newer::Senses, "what a room senses"),
@@ -841,6 +853,7 @@ async fn carry(
         stood: true,
         stays: true,
         held: true,
+        beside: true,
     };
     write(&mut writing, &carry).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
@@ -1069,6 +1082,7 @@ mod tests {
             kind: crate::take::Kind::Mycelium,
             path: "/nix/store/abc-mycelium".into(),
             onward: crate::take::Onward::No,
+            named: false,
         };
         let asked = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium"});
         (take, json!({"ask": 0, "asked": {"Take": asked}}))
@@ -1246,6 +1260,14 @@ mod tests {
             said["Carry"]["held"],
             json!(true),
             "the link says its end holds that ask: {first}"
+        );
+        // Council 000167 (F10): and that its end holds a take its
+        // node says was asked by name to a room beside it, which a
+        // link must say to be handed one at all.
+        assert_eq!(
+            said["Carry"]["beside"],
+            json!(true),
+            "the link says its end holds a take asked by name: {first}"
         );
         write(&mut writing, &Reply::Ok(Response::Carrying))
             .await
@@ -1487,6 +1509,7 @@ mod tests {
             stood: true,
             stays: true,
             held: true,
+            beside: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2046,6 +2069,7 @@ mod tests {
             stood: true,
             stays: true,
             held: true,
+            beside: true,
         })
         .expect("a carry is said");
         assert!(
@@ -2525,6 +2549,7 @@ mod tests {
             stood: true,
             stays: true,
             held: true,
+            beside: true,
         })
         .expect("a carry is said");
         assert!(

@@ -63,6 +63,7 @@ async fn a_room_passed_the_build_it_has_on_trial_says_so_and_takes_nothing() {
         kind: Kind::Harness,
         path: first.clone(),
         onward: Onward::No,
+        named: false,
     };
     assert_eq!(
         passed_here(&tern.given, &harness).await,

@@ -60,8 +60,9 @@
 //! It holds a build from going out of its room and nothing from coming
 //! in: a marked room still takes what a room beside it passes it. What
 //! comes in is held by a mark of its own, [`STAYS`]: while it stands a
-//! room takes no build passed to it ([`stays`]), and still takes one
-//! asked of it by name.
+//! room takes no build passed to it ([`stays`]), nor one a room beside
+//! it asked at its own socket and named this room in, and still takes
+//! one the machine that made it asks, or its own socket.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -195,20 +196,22 @@ pub fn alone(links: &Path) -> Option<String> {
 }
 
 /// Why the mark beside the link in `links` has this room take no
-/// build a room beside it passes on, if one stands there ([`STAYS`]).
-/// It fails closed as [`alone`] does, and holds nothing asked of the
-/// room by name: the machine that made it, and whoever asks at its
-/// own socket, chose the room.
+/// build a room beside it passes on or asks by naming it, if one
+/// stands there ([`STAYS`]). It fails closed as [`alone`] does, and
+/// holds nothing the machine that made the room asks of it, nor what
+/// is asked at its own socket: each of those chose the room, and the
+/// first is who lays the mark.
 #[must_use]
 pub fn stays(links: &Path) -> Option<String> {
-    let keeps = "keeps this room on the build it runs until one is asked of it by name";
+    let keeps =
+        "keeps this room on the build it runs until its maker or its own socket asks one of it";
     marked(links, STAYS, keeps)
 }
 
 /// Why `take` isn't taken here where a room beside this one `passed`
-/// it on and the mark stands ([`stays`]), in the words that room and
-/// this one's log are given. A take asked by name is held by nothing
-/// here.
+/// it on, or asked it by naming this room, and the mark stands
+/// ([`stays`]), in the words that room and this one's log are given.
+/// A take its maker or its own socket asks is held by nothing here.
 #[must_use]
 pub fn held_here(links: &Path, take: &Take, passed: bool) -> Option<String> {
     let stays = passed.then(|| stays(links)).flatten()?;

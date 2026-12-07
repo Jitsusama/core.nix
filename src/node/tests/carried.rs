@@ -1,6 +1,10 @@
 //! The tests of what a node hands the link another machine dialled, on
 //! the `Carry` connection that link opens ([`crate::link::carried`]),
 //! by what the link said it carries as it connected.
+//!
+//! Long because each case stands up a node and connects the links it
+//! hands to, an older and a newer one side by side, by helpers the
+//! cases share.
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -227,6 +231,7 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
         kind: crate::take::Kind::Harness,
         path: PathBuf::from("/nix/store/harness"),
         onward: crate::take::Onward::No,
+        named: false,
     };
     assert_eq!(
         shared.asks.take("tern", take).await,
@@ -351,6 +356,7 @@ async fn a_take_is_handed_only_to_a_link_that_says_it_carries_it() {
         kind: crate::take::Kind::Mycelium,
         path: PathBuf::from("/nix/store/abc-mycelium"),
         onward: crate::take::Onward::No,
+        named: false,
     };
     let older = json!({"Carry": {
         "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
@@ -394,6 +400,73 @@ async fn a_take_is_handed_only_to_a_link_that_says_it_carries_it() {
         tokio::time::timeout(PATIENCE, asking).await,
         Ok(Ok(Ok(Response::Taken(taken)))),
         "what wren's link answers is the take's answer"
+    );
+}
+
+// HBZALA's read of the take a room asks by name (603a6b60), 7
+// December 2026: a room's node lets a take by that names a machine
+// beside it, and the end of its link is what holds one to a room
+// beside it. A link that runs apart from its node may be a build
+// from before that hold, which would send the take on to whatever
+// its far end is. So a take the node says it let by for its name
+// alone (`named`) is handed only to a link that says `beside` as it
+// connects, and is handed it with that word.
+#[tokio::test]
+async fn a_take_that_names_its_machine_is_handed_only_to_a_link_that_says_it_holds_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = node(dir.path());
+    let worded = |rooms: [&str; 2], named: bool| -> crate::take::Take {
+        let mut take = json!({"kind": "mycelium", "path": "/nix/store/abc-mycelium", "to": rooms});
+        if named {
+            take["named"] = json!(true);
+        }
+        serde_json::from_value(take).expect("a take reads")
+    };
+    let naming = |rooms: [&str; 2]| worded(rooms, true);
+    let older = json!({"Carry": {
+        "machine": "tern", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+        "takes": true, "stood": true, "stays": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &older).await;
+    let refused = tokio::select! {
+        biased;
+        handed = heard(&mut lines) => panic!("a link from before the hold was handed {handed}"),
+        refused = shared.asks.take("tern", naming(["tern", "wren"])) => refused,
+    };
+    assert_eq!(
+        refused,
+        Ok(Err(
+            "tern's link here is too old to carry a build asked of it by name".to_owned()
+        )),
+        "the node answers the take itself"
+    );
+    // A take the node says nothing of is no ask by name, whatever
+    // rooms it names, and the link is handed it as it always was.
+    let mut asking = std::pin::pin!(shared.asks.take("tern", worded(["tern", "wren"], false)));
+    let next = handed(&mut lines, &mut asking).await;
+    assert_eq!(
+        next,
+        json!({"ask": 0, "asked": {"Take": {
+            "kind": "mycelium", "path": "/nix/store/abc-mycelium", "to": ["tern", "wren"],
+        }}}),
+        "a take the node judged plain is handed on: {next}"
+    );
+    // Another machine's link says it holds one, and is handed it as
+    // it was asked.
+    let newer = json!({"Carry": {
+        "machine": "wren", "reopens": true, "hyphae": true, "senses": true, "runs": true,
+        "takes": true, "stood": true, "stays": true, "beside": true,
+    }});
+    let (mut lines, _writing) = carried(&shared, &newer).await;
+    let mut asking = std::pin::pin!(shared.asks.take("wren", naming(["tern", "wren"])));
+    let next = handed(&mut lines, &mut asking).await;
+    assert_eq!(
+        next,
+        json!({"ask": 0, "asked": {"Take": {
+            "kind": "mycelium", "path": "/nix/store/abc-mycelium", "to": ["tern", "wren"],
+            "named": true,
+        }}}),
+        "a link that says it holds a take by name is handed it, said so: {next}"
     );
 }
 

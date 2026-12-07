@@ -238,6 +238,7 @@ fn mycelium_at(path: &Path) -> Take {
         kind: Kind::Mycelium,
         path: path.to_owned(),
         onward: Onward::No,
+        named: false,
     }
 }
 
@@ -778,6 +779,7 @@ fn how_a_take_ended_is_kept_whole_and_read_as_the_fact() {
         kind: Kind::Harness,
         path: "/nix/store/ppp-harness".into(),
         onward: Onward::No,
+        named: false,
     };
     let taken = Taken::now(&take, TOOK, None);
     keep(&kept, &taken);
