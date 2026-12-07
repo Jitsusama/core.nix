@@ -13,6 +13,8 @@
 //! is ([`WORKER_UNREAD`]): on 7 December 2026 a room where nobody
 //! worked had 198 of its 460 presence files written whole in 24
 //! seconds, about 150 of them for a step, a clock and a usage alone.
+//! So a lease that moved may stand there beside an older step, until
+//! something else the session says moves.
 //!
 //! A presence is written each time anything in it moves, and most moves
 //! are of fields that tick as a session works. Each far reader of another
@@ -91,10 +93,16 @@ const WORKER_UNREAD: [&str; 2] = ["step", "stepDetail"];
 
 /// What a session waits on of its own, of which a worker's node reads
 /// only whether there is any, to tell no lane idle that waits: so
-/// that is what is read of it there. The last turn that node reads of
-/// a far session's usage moves as `state` and `busy` do, which go on
-/// the pace with the latest of the rest.
+/// that is what is read of it there.
 const WAITS: &str = "waits";
+
+/// Where a presence's usage says when its session's last model call
+/// ended, which a worker's node dates a far lane's idleness by. It
+/// moves at each call while a session works, and is read there only
+/// of one not at work: a turn that came and went inside one pace
+/// leaves a session idle as it was last said, and its end must still
+/// go, or a lane that just ran is told idle for hours.
+const LAST_TURN: &str = "/turns/last/at";
 
 /// The fields of a presence a far end routes messages by.
 const ROUTED: [&str; 3] = ["addresses", "groups", "stops"];
@@ -250,8 +258,9 @@ impl Going {
 /// What of a presence's `body` far readers read: all but its unread
 /// fields, and of its usage only what the launcher's lists show. Where
 /// the far end is told as a `worker` is, what its step and what only
-/// a launcher reads say is unread too, and of what it waits on only
-/// whether there is any.
+/// a launcher reads say is unread too, but for when the last turn of
+/// one not at work ended, and of what it waits on only whether there
+/// is any.
 #[must_use]
 pub fn read(body: &Value, worker: bool) -> Value {
     let mut read = body.clone();
@@ -260,10 +269,16 @@ pub fn read(body: &Value, worker: bool) -> Value {
             fields.remove(name);
         }
         if worker {
+            let ended = (fields.get("busy") != Some(&Value::Bool(true)))
+                .then(|| fields.get("usage")?.pointer(LAST_TURN).cloned())
+                .flatten();
             for name in WORKER_UNREAD.iter().chain(&LAUNCHER) {
                 if let Some(said) = fields.get_mut(*name) {
                     *said = Value::Null;
                 }
+            }
+            if let (Some(ended), Some(usage)) = (ended, fields.get_mut("usage")) {
+                *usage = ended;
             }
             if let Some(waits) = fields.get_mut(WAITS) {
                 *waits = Value::Bool(waits.as_array().is_some_and(|waits| !waits.is_empty()));
@@ -425,6 +440,33 @@ mod tests {
 
         assert_eq!(read(&before, false), read(&ticked, false));
         assert_ne!(read(&before, false), read(&turned, false));
+
+        // As a worker reads: what a step, a strip and the usage of a
+        // session at work say is nothing moved; that it waits or not,
+        // a field newly said, and when an idle one's last turn ended
+        // are.
+        let working = |step: &str, waits: Value, turn: &str| {
+            json!({
+                "session": "16V6F4", "busy": true, "step": step,
+                "stepDetail": {"name": step}, "strip": [step], "waits": waits,
+                "usage": {"turns": {"today": 3, "last": {"at": turn}}},
+            })
+        };
+        let idle = |turn: &str| {
+            json!({"session": "16V6F4", "busy": false,
+                   "usage": {"turns": {"last": {"at": turn}}}})
+        };
+        let one = working("a", json!([{"job": "j1"}]), "18:00:00");
+        let two = working("b", json!([{"job": "j1"}, {"job": "j2"}]), "18:00:09");
+        let none = working("a", json!([]), "18:00:00");
+        let unsaid = json!({"session": "16V6F4", "busy": true});
+        let stepping = json!({"session": "16V6F4", "busy": true, "step": "a"});
+        assert_eq!(read(&one, true), read(&two, true));
+        assert_ne!(read(&one, false), read(&two, false));
+        assert_ne!(read(&one, true), read(&none, true));
+        assert_ne!(read(&unsaid, true), read(&stepping, true));
+        assert_eq!(read(&idle("18:00:00"), true), read(&idle("18:00:00"), true));
+        assert_ne!(read(&idle("18:00:00"), true), read(&idle("18:00:09"), true));
     }
 
     #[test]
@@ -475,6 +517,17 @@ mod tests {
         assert_eq!(Going::Refresh.after(false), REFRESH);
         assert_eq!(Going::Refresh.after(true), WORKER_REFRESH);
         assert_eq!(Going::Paced.after(true), PACE);
+
+        // A read judged as one kind of end reads is not handed to the
+        // other of the same body.
+        let body = Arc::new(json!({"session": "16V6F4", "step": "b"}));
+        let plain = pacing.read("16V6F4", &body, false);
+        assert_ne!(plain, pacing.read("16V6F4", &body, true));
+        assert!(
+            Arc::ptr_eq(&plain, &pacing.read("16V6F4", &body, false)) || {
+                *plain == *pacing.read("16V6F4", &body, false)
+            }
+        );
     }
 
     #[test]
