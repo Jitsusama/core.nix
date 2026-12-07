@@ -9,10 +9,10 @@ use pineapple::pause::{self, Plan, Runs, Tended, Tending, Unheld};
 use serde_json::Value;
 
 use super::reach::joining;
-use super::{FORKS, Machine, asked_with, json, machine, plan, resumed, running, scratch};
+use super::{FORKS, Machine, asked_with, json, machine, plan, resumed, scratch};
 
 /// Tends `realms`' stop at `at`, as `pineapple serve` does each look.
-fn tended(realms: &Plan, state: &Path, at: u64, here: &mut Machine) -> Tended {
+pub(super) fn tended(realms: &Plan, state: &Path, at: u64, here: &mut Machine) -> Tended {
     let _held = FORKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -21,7 +21,7 @@ fn tended(realms: &Plan, state: &Path, at: u64, here: &mut Machine) -> Tended {
 }
 
 /// What Joel is told of each thing a tend couldn't hold.
-fn whys(tended: &Tended) -> Vec<&str> {
+pub(super) fn whys(tended: &Tended) -> Vec<&str> {
     tended.unheld.iter().map(|one| one.why.as_str()).collect()
 }
 
@@ -398,89 +398,6 @@ fn a_look_that_lists_starts_for_one_stop_says_so_though_another_cant_note_its_as
 }
 
 #[test]
-fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
-    let state = scratch("work-unwritable");
-    let mut here = machine();
-    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    let way = state.join("paused/stop-all-1.new");
-    fs::create_dir_all(&way).expect("a folder in the way");
-    here.units.push(running("work-9-9.scope", "jobs.slice"));
-    // A switch starts a timer the stop stopped, and one it never saw.
-    here.timers
-        .extend(["cadence.timer", "pain-hear.timer"].map(str::to_owned));
-    // The jobs sorter thaws one the stop froze.
-    here.unit("work-1-2.scope")
-        .expect("frozen at the stop")
-        .frozen = false;
-    let unwritten = tended(&plan(), &state, 60_001, &mut here);
-    let froze = asked_with(&here, "systemctl --user freeze").join(" ");
-    assert!(
-        froze.contains("work-1-2.scope") && !froze.contains("work-9-9.scope"),
-        "what the stop wrote down is frozen again, and work it couldn't write down runs \
-         on, since nothing would thaw it at the resume: {froze}"
-    );
-    assert_eq!(
-        (asked_with(&here, "systemctl --user stop"), &here.timers),
-        (
-            vec!["systemctl --user stop cadence.timer".to_owned()],
-            &vec!["pain-hear.timer".to_owned()]
-        ),
-        "so too of timers: the one the stop wrote down is stopped again, and the one it \
-         couldn't write down runs on"
-    );
-    let told = whys(&unwritten);
-    assert!(
-        unwritten.froze.is_empty()
-            && told.len() == 2
-            && unwritten.unheld[0].what == "work"
-            && told[0].starts_with(
-                "couldn't note agents' work or timers started since the stop, so they run \
-                 on, as a pause nothing wrote down is one no resume undoes: "
-            )
-            && told[0].ends_with("; the note is tried again at each look")
-            && told[1].starts_with("couldn't note that agents' starts are asked refused"),
-        "which is told, and the look goes on to agents' starts, told too: {told:?}"
-    );
-    fs::remove_dir(&way).expect("the way cleared");
-    here.timers.push("cadence.timer".to_owned());
-    let written = tended(&plan(), &state, 60_003, &mut here);
-    assert_eq!(
-        (
-            written.froze,
-            written.unheld.len(),
-            written.asked_starts,
-            asked_with(&here, "systemctl --user stop")
-        ),
-        (
-            ["work-9-9.scope", "pain-hear.timer", "cadence.timer"]
-                .map(str::to_owned)
-                .to_vec(),
-            0,
-            true,
-            vec!["systemctl --user stop pain-hear.timer cadence.timer".to_owned()]
-        ),
-        "once the record can be written the work is frozen, each timer stopped and the \
-         starts listed"
-    );
-    let record = json(&state.join("paused/stop-all-1.json"));
-    let times = |key: &str, name: &str| {
-        record[key]
-            .as_array()
-            .map(|all| all.iter().filter(|one| *one == name).count())
-    };
-    assert_eq!(
-        (
-            times("froze", "work-9-9.scope"),
-            times("timers", "pain-hear.timer"),
-            times("timers", "cadence.timer")
-        ),
-        (Some(1), Some(1), Some(1)),
-        "and each is written down once, for the resume to undo: {record}"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
 fn a_look_passed_over_while_the_pause_folder_is_held_says_so_and_asks_nothing() {
     let state = scratch("tend-passed-over");
     let mut here = machine();
@@ -565,6 +482,13 @@ fn starts_let_go_between_two_stops_asks_are_journalled_as_a_warning() {
         );
         looks.extend(tending.lines(&look, at));
     }
+    let record = json(&state.join("paused/stop-all-1.json"));
+    assert_eq!(
+        record["starts"],
+        serde_json::json!(["work"]),
+        "a realm the stop already keeps is kept once, however often it is refused again, \
+         so its resume asks its node once: {record}"
+    );
     let plain = "refused agents' starts again in work, open while a stop stands";
     assert_eq!(
         looks,

@@ -381,7 +381,9 @@ fn undo(
 /// starts found open, adding each to what it paused so its resume undoes
 /// them too; once its record is resumed, however that was, undoes what
 /// it paused, as [`settle`] does, but never while a newer stop-all
-/// stands, whose hold that undo would let go.
+/// stands, whose hold that undo would let go. It holds this machine
+/// alone: one the stop reached keeps nothing a look there reads, so
+/// its starts are asked refused at the stop and by nothing after.
 ///
 /// # Errors
 ///
@@ -755,9 +757,14 @@ fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
     file.sync_all()?;
     fs::rename(&written, &path)?;
     // And its folder, so a realm written down before it is asked is still
-    // written down after a power loss that its node's hold outlasts.
-    path.parent()
-        .map_or(Ok(()), |folder| File::open(folder)?.sync_all())
+    // written down after a power loss that its node's hold outlasts. A
+    // sync that fails isn't a record unwritten: it is in place, where each
+    // look reads it, so answering that it failed would have its caller
+    // act on the old one.
+    if let Some(folder) = path.parent().and_then(|folder| File::open(folder).ok()) {
+        let _ = folder.sync_all();
+    }
+    Ok(())
 }
 
 /// An id as the file its record is kept in, as [`record::keep`] names it.

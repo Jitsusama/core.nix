@@ -52,12 +52,15 @@ impl Tending {
     /// either is told as [`Hourly`] rations it, saying so, and so are
     /// starts refused again within [`LET_GO_MS`] of the last time, which
     /// something keeps letting go. A stop's resume starts over once it
-    /// finishes, starts let go once that long passes without them,
-    /// and what couldn't be held once starts are listed and it isn't
-    /// among what fails, or the stops standing aren't those of the last
-    /// look, so the same failure after any of those, a new stop's among
-    /// them, is told at once. A look passed over says nothing of what
-    /// stands, so it changes nothing here.
+    /// finishes, starts let go once that long passes without them, and
+    /// what couldn't be held once the stops standing aren't those of the
+    /// last look, so the same failure after any of those, a new stop's
+    /// among them, is told at once. What couldn't be held and isn't
+    /// among what fails once starts are listed has ended: the same words
+    /// are told if it comes back, but its lines of the last hour still
+    /// count, so a node that fails and answers by turns costs four lines
+    /// an hour, not one every other minute. A look passed over says
+    /// nothing of what stands, so it changes nothing here.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         let mut lines = Vec::new();
         if tended.skipped {
@@ -77,7 +80,8 @@ impl Tending {
         }
         if tended.asked_starts {
             let fails = |what: &String| tended.unheld.iter().any(|one| one.what == *what);
-            self.unheld.retain(|what, _| fails(what));
+            self.unheld
+                .retain(|what, told| fails(what) || told.ended(at));
         }
         self.refused
             .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
@@ -124,13 +128,22 @@ impl Tending {
 /// when, as the carrier holds a failing give (carry/look.rs).
 #[derive(Default)]
 struct Hourly {
-    said: Vec<(String, u64)>,
+    said: Vec<Said>,
+}
+
+/// One line told: when, and whether it still holds back the same words,
+/// as it does until what it tells of ends.
+struct Said {
+    line: String,
+    at: u64,
+    holds: bool,
 }
 
 impl Hourly {
     /// `line` as the journal is told it at `at`, or none while it is held
-    /// back: it is told when it wasn't within the hour and fewer than
-    /// [`TELLS_AN_HOUR`] lines were, so a failure that lasts is told
+    /// back: it is told when it wasn't within the hour, or since what it
+    /// tells of last ended, and fewer than [`TELLS_AN_HOUR`] lines were
+    /// within the hour, so a failure that lasts is told
     /// hourly, and words that change at every try cost a few lines an
     /// hour. Each line told says both ways it is rationed and where in
     /// the hour's lines it stands, so quiet after it doesn't read as the
@@ -138,12 +151,9 @@ impl Hourly {
     /// at `at`, so a clock stepped back holds a line back an hour from the
     /// step at most.
     fn tells(&mut self, line: String, at: u64) -> Option<String> {
-        for (_, when) in &mut self.said {
-            *when = (*when).min(at);
-        }
-        self.said
-            .retain(|(_, when)| at < when.saturating_add(TELL_AGAIN_MS));
-        if self.said.len() >= TELLS_AN_HOUR || self.said.iter().any(|(said, _)| *said == line) {
+        self.forgets(at);
+        let held = |said: &Said| said.holds && said.line == line;
+        if self.said.len() >= TELLS_AN_HOUR || self.said.iter().any(held) {
             return None;
         }
         let nth = self.said.len() + 1;
@@ -151,8 +161,33 @@ impl Hourly {
             "{line}; told again hourly while it fails the same way, line {nth} of at most \
              {TELLS_AN_HOUR} in the last hour"
         );
-        self.said.push((line, at));
+        self.said.push(Said {
+            line,
+            at,
+            holds: true,
+        });
         Some(told)
+    }
+
+    /// Forgets each line told an hour or more before `at`.
+    fn forgets(&mut self, at: u64) {
+        for said in &mut self.said {
+            said.at = said.at.min(at);
+        }
+        self.said
+            .retain(|said| at < said.at.saturating_add(TELL_AGAIN_MS));
+    }
+
+    /// Lets the same words be told again, as what they told of has
+    /// ended at `at`, and answers whether any line of the last hour
+    /// still counts against what comes back, as the carrier counts a
+    /// realm that fails and lists by turns (carry/look.rs).
+    fn ended(&mut self, at: u64) -> bool {
+        self.forgets(at);
+        for said in &mut self.said {
+            said.holds = false;
+        }
+        !self.said.is_empty()
     }
 }
 
@@ -449,9 +484,41 @@ mod tests {
         let late = open_in("stop-all-1", "late", "read-only");
         assert!(
             tending.lines(&late, 7 * MINUTE).is_empty()
-                && tending.lines(&both, 8 * MINUTE).len() == 1,
-            "a realm listed and no longer among those failing starts over, so its failing \
-             again is told: the other's line stays held back"
+                && tending.lines(&both, 8 * MINUTE).is_empty(),
+            "a realm listed and no longer among those failing keeps its four of the hour, \
+             so its failing again isn't a fifth: the other's line stays held back"
+        );
+        let told = tending.lines(&both, 61 * MINUTE);
+        assert!(
+            told.len() == 1 && told[0].contains("in work: try 6; asked again"),
+            "and is told once the hour has let the first of them go: {told:?}"
+        );
+    }
+
+    #[test]
+    fn a_node_that_fails_and_answers_by_turns_costs_four_lines_an_hour() {
+        let mut tending = Tending::default();
+        let line = "<4>couldn't refuse agents' starts in work: timed out; asked again";
+        let told: Vec<String> = (0..60)
+            .flat_map(|minute| {
+                let look = if minute % 2 == 0 {
+                    open_in("stop-all-1", "work", "timed out")
+                } else {
+                    asked("stop-all-1", &[])
+                };
+                tending.lines(&look, minute * MINUTE)
+            })
+            .collect();
+        assert_eq!(
+            told,
+            (1..=4).map(|nth| rationed(line, nth)).collect::<Vec<_>>(),
+            "each failure after an answer is told in the same words, saying where in the \
+             hour's four it stands, and the fifth waits the hour out"
+        );
+        assert_eq!(
+            tending.lines(&open_in("stop-all-1", "work", "timed out"), 60 * MINUTE),
+            vec![rationed(line, 4)],
+            "which is told once the first is an hour old"
         );
     }
 
