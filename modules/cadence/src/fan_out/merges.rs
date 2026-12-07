@@ -35,7 +35,9 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::copies::{Row, cell, copied, worded};
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, holdable, holds_all, lapse, let_go, stamped};
+use super::{
+    COSTS_THE_LEAD_AT, Line, Look, State, holdable, holds_all, lapse, let_go, not_ahead, stamped,
+};
 
 /// The first name of the table's header.
 const FIRST: &str = "change";
@@ -210,8 +212,9 @@ pub fn lines(
         .map(|row| worded(row, &STAYS));
     let (unnamed, ran_out) = holds_all(&mut state.merges_unnamed, rows_unnamed, look.now);
     state.noted.extend(let_go(ran_out, "merge requests"));
-    state.merges.retain(|kept, said| {
-        (unnamed && holdable(said, look.now))
+    state.merges.retain(|kept, at| {
+        not_ahead(at, look.now);
+        (unnamed && holdable(at, look.now))
             || held.contains(kept)
             || waits.iter().any(|wait| wait.key == *kept)
             || unasked
