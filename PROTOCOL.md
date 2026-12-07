@@ -1708,13 +1708,18 @@ The lines are:
    with, as above, or that names one of them, by its id or an
    address, as its `orchestratedBy` or `stewardedBy`, or that this
    node's book says one of them started; and every other as a
-   stub, with no `fence` of either. Of a session it is told whole
-   it is told two things no worker is sent:
-   `paused`, and of `usage` only `turns.last.at`, when the
-   session's last turn ended. A room's node counts a team's stuck
-   by the first and dates an idle lane by the second, and a hub on
-   one room starts lanes on those beside it, where no home stands
-   between them. No gift opens a session on a quest kept home to
+   stub, with no `fence` of either. Of each session it is told
+   of, whole or as a stub, it is told what a room's node acts on,
+   which no worker by its way in is sent: `paused`, of `usage`
+   only `turns.last.at`, when the session's last turn ended, and
+   with a stub its `waits`. A room's node counts a team's stuck
+   by the first, dates an idle lane by the second and tells none
+   idle that waits, each of a lane its own book says one of its
+   cells started or owns, which is more than the teller can know
+   works with that room; and a hub on one room starts lanes on
+   those beside it, where no home stands between them. A session
+   on a quest kept home goes as the stub above, with none of the
+   three. No gift opens a session on a quest kept home to
    it, as above. An end that has yet to say it is a worker is
    told whole until it does, since it may be a lasting one, and
    so is any end while this machine has yet to learn what it
@@ -1723,7 +1728,7 @@ The lines are:
    known for workers each session goes again at once as a room
    beside reads it, which is as a stub until that room's own
    sessions are heard, a frame or so on, when those it works with
-   go whole on no pace either. Like the cuts above, this one
+   go whole on the pace. Like the cuts above, this one
    saves what is said and keeps nothing from an end that says
    falsely what it is: one that never says it is a worker is told
    whole.

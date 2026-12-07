@@ -30,7 +30,10 @@
 //! of the lanes its hub started on the rooms beside it. And it works
 //! with one more kind of session: one that names a session of its own
 //! as what orchestrates or stewards it, or that this machine's node
-//! says one of its own started ([`Interest::works_with`]). The opening
+//! says one of its own started ([`Interest::works_with`]). What its
+//! node acts on goes with every session it is told of, a stub too
+//! ([`Reads::StubBeside`]): that node watches each lane its own book
+//! says one of its cells started or owns. The opening
 //! pass of a link still goes whole, since the other end has yet to say
 //! its machine and may be a lasting one.
 //!
@@ -70,6 +73,11 @@ pub const LAUNCHER: [&str; 9] = [
 /// stuck by: of the launcher's fields the one a room beside this one
 /// is told ([`Reads::Beside`]).
 const PAUSED: &str = "paused";
+
+/// What a session waits on of its own, which a room's node reads to
+/// tell no lane idle that waits: told a room beside this one with a
+/// stub as with a whole body ([`Reads::StubBeside`]).
+const WAITS: &str = "waits";
 
 /// Where a presence's usage says when its session's last model call
 /// ended, which a room's node dates a far lane's idleness by: all a
@@ -303,6 +311,14 @@ pub enum Reads {
     Beside,
     /// As who the session is: its [`STUB`] fields.
     Stub,
+    /// As who the session is, to a room beside the one that tells
+    /// it: its [`STUB`] fields and what a room's node acts on of a
+    /// far session, whoever works with it: whether it waits on
+    /// something of its own, whether it is paused and when its last
+    /// turn ended. That node tells a lane's starter and its owner it
+    /// is idle by its own book of the starts it relayed, which is
+    /// more than this machine can know works with that room.
+    StubBeside,
     /// As a stub of a session whose quest keeps its documents home on
     /// the machine that tells of it, where the quest's title may be
     /// the matter itself (the person's steward, 7 December 2026):
@@ -324,12 +340,13 @@ impl Reads {
     }
 
     /// This, as a room beside the one that tells it reads it: whole
-    /// as [`Self::Beside`] says, and a stub as any worker's.
+    /// as [`Self::Beside`] says, a stub as [`Self::StubBeside`]
+    /// says, and one of a quest kept home as any worker reads it.
     #[must_use]
     pub const fn beside(self) -> Self {
         match self {
             Self::Whole | Self::Beside => Self::Beside,
-            Self::Stub => Self::Stub,
+            Self::Stub | Self::StubBeside => Self::StubBeside,
             Self::Home => Self::Home,
         }
     }
@@ -340,6 +357,7 @@ impl Reads {
             Self::Whole => !LAUNCHER.contains(&name) && name != UNTOLD,
             Self::Beside => Self::Whole.takes(name) || name == PAUSED,
             Self::Stub => STUB.contains(&name),
+            Self::StubBeside => Self::Stub.takes(name) || name == PAUSED || name == WAITS,
             Self::Home => HOME.contains(&name),
         }
     }
@@ -363,7 +381,7 @@ pub fn cut(body: &Value, reads: Reads) -> Value {
     let ended = fields
         .get("usage")
         .and_then(|usage| usage.pointer(LAST_TURN));
-    if let (Reads::Beside, Some(ended)) = (reads, ended) {
+    if let (Reads::Beside | Reads::StubBeside, Some(ended)) = (reads, ended) {
         cut.insert(
             "usage".to_owned(),
             serde_json::json!({"turns": {"last": {"at": ended}}}),
@@ -559,7 +577,15 @@ mod tests {
             "usage that says no last turn says nothing to a room beside"
         );
         assert_eq!(Reads::Whole.beside(), Reads::Beside);
-        assert_eq!(Reads::Stub.beside(), Reads::Stub, "a stub is a stub");
+        // What a room's node acts on goes with a stub as well.
+        let mut waiting = said.clone();
+        waiting["waits"] = json!(["a build"]);
+        let mut stub = cut(&body(), Reads::Stub);
+        stub["paused"] = json!(true);
+        stub["waits"] = json!(["a build"]);
+        stub["usage"] = json!({"turns": {"last": {"at": "then"}}});
+        assert_eq!(cut(&waiting, Reads::StubBeside), stub);
+        assert_eq!(Reads::Stub.beside(), Reads::StubBeside);
         assert_eq!(Reads::Home.beside(), Reads::Home, "and names nothing");
     }
 
@@ -608,7 +634,8 @@ mod tests {
         // nothing a worker reads, whole or as a stub.
         let loose = Arc::new(json!({"session": "f", "fence": "none", "doing": "x"}));
         let strict = Arc::new(json!({"session": "f", "fence": "strict", "doing": "x"}));
-        for reads in [Reads::Whole, Reads::Beside, Reads::Stub, Reads::Home] {
+        let each = [Reads::Whole, Reads::Beside, Reads::Stub, Reads::StubBeside];
+        for reads in each.into_iter().chain([Reads::Home]) {
             let before = cuts.of("f", &loose, reads);
             let after = cuts.of("f", &strict, reads);
             assert!(

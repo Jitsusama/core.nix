@@ -11623,12 +11623,11 @@ impl<S: Store> End<S> {
         // The opening pass told an end yet to say its machine whole.
         // One heard since to be a room beside this one, or to be one
         // no longer, is told each session again now and on no pace:
-        // what it was told whole isn't its to hold as a room. Not so
-        // before a pass was made, when this end has yet to say its
-        // own machine, which goes ahead of its sessions.
-        let turned = !self.worker
-            && self.judging.anew.is_some()
-            && self.judging.interest.is_some() != self.homed.siblings();
+        // what it was told whole isn't its to hold as a room. A
+        // worker by its way in never turns: it is told by what its
+        // sessions work in from the first pass, before which this
+        // end's own machine goes.
+        let turned = !self.worker && self.judging.interest.is_some() != self.homed.siblings();
         if turned {
             self.pacing.unsent();
         }
@@ -11637,12 +11636,6 @@ impl<S: Store> End<S> {
             || ((moved || more) && (!self.untold.is_empty() || self.sent.len() > stubs::MOST_FROM))
         {
             self.send_presence(writing).await?;
-        }
-        if turned {
-            // What a room beside works with shows only as its own
-            // sessions are heard, a frame or so on: those it was
-            // just told as stubs go whole on no pace either.
-            self.pacing.unsent();
         }
         if self.homed.tells_few() && !self.homed.unheard() {
             for session in std::mem::take(&mut self.unended) {
