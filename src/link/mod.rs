@@ -49241,4 +49241,100 @@ mod tests {
             );
         }
     }
+
+    /// A node at `socket` that takes a link's asking of it, hands it
+    /// the one line `handed`, and tells of each line the link writes
+    /// back, as JSON. Whatever else asks it is held and never
+    /// answered.
+    fn handing_node(
+        socket: &std::path::Path,
+        handed: &'static str,
+    ) -> mpsc::UnboundedReceiver<Value> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, answers) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let mut lines = BufReader::new(reading).lines();
+                let Ok(Some(line)) = lines.next_line().await else {
+                    continue;
+                };
+                let asked: Value = serde_json::from_str(&line).expect("a request is JSON");
+                if asked.get("Carry").is_none() {
+                    held.push((lines, writing));
+                    continue;
+                }
+                let taken = format!("{{\"Ok\":\"Carrying\"}}\n{handed}\n");
+                let _ = writing.write_all(taken.as_bytes()).await;
+                let heard = heard.clone();
+                tokio::spawn(async move {
+                    let _writing = writing;
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let _ = heard.send(serde_json::from_str(&line).expect("a line is JSON"));
+                    }
+                });
+            }
+        });
+        answers
+    }
+
+    // Councils 000156 and 000160: the tests held each end of a
+    // brake's path and none of its middle. An end that runs apart
+    // from its node is handed the ask by that node as a line, and
+    // frames it for the other machine: read wrongly there, a lift
+    // would cross as a lay and the room would lay the mark it was
+    // asked to lift. So what crosses says to lift only where the
+    // node's line did, and what the room read back is its node's.
+    #[tokio::test]
+    async fn a_brake_crosses_with_the_lift_its_node_handed_it_and_no_other() {
+        let handed = [
+            ("{\"ask\":7,\"asked\":{\"Stays\":{}}}", false),
+            ("{\"ask\":7,\"asked\":{\"Stays\":{\"lift\":true}}}", true),
+        ];
+        for (handed, lift) in handed {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let kept = dir.path().join("room");
+            std::fs::create_dir_all(&kept).expect("its folder");
+            // As the end of a link the other machine dialled, which
+            // asks its node what it has to ask of that machine.
+            let starting = Starting {
+                asking: Some(Asking::Dialled),
+                ..steering(&kept)
+            };
+            let mut answers = handing_node(&starting.node, handed);
+            let (mut lines, mut far) = skiff_opened_by(Carrier::Maker, &kept, starting).await;
+            let crossed = tokio::time::timeout(PATIENCE, async {
+                loop {
+                    let line = lines.next_line().await.expect("the pipe reads");
+                    let frame: Value =
+                        serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                    if let Some(stays) = frame.get("Stays") {
+                        return stays.clone();
+                    }
+                }
+            })
+            .await
+            .expect("the other machine is asked");
+            assert_eq!(
+                crossed
+                    .get("lift")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                lift,
+                "the frame says to lift only where the node's line did: {crossed}"
+            );
+            let stands: Value = serde_json::from_str(BRAKED).expect("what a room answers");
+            let reply = json!({"Started": {"ask": crossed["ask"], "reply": stands}});
+            far.write_all(format!("{reply}\n").as_bytes())
+                .await
+                .expect("it answers");
+            let heard = tokio::time::timeout(PATIENCE, answers.recv()).await;
+            assert_eq!(
+                heard.expect("its node is answered"),
+                Some(json!({"ask": 7, "reply": stands})),
+                "lift {lift}: what the room read back is handed to its node"
+            );
+        }
+    }
 }
