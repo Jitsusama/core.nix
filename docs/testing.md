@@ -326,7 +326,8 @@ doesn't hold, and no `needs` there can name it. So a head whose files
 main's list has named more for since takes main in and is gated again,
 as does a lock change whose base holds another `lock-after.txt` than
 main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. `ready` refuses before any of this when
+running what it names is enough. `ready` refuses before any of this, but
+for saying that main holds a head already, when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by

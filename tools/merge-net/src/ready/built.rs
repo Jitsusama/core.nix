@@ -1,5 +1,6 @@
 //! Whether this merge-net is the one origin's main builds, asked by
-//! `ready` before anything else. A writer lands its own change by what
+//! `ready` before anything but whether main holds the head already,
+//! which git says and no rule. A writer lands its own change by what
 //! `ready` says on its own machine, and `ready` holds a head to main's
 //! rules only as far as the program asked knows them: on 4 December a
 //! merge-net from before the rule that a change to the desktop's shell
@@ -111,14 +112,27 @@ pub(super) fn expression(root: &str, main: &str, system: &str) -> String {
     )
 }
 
+/// Whether the path `root` holds what nix would read as its own
+/// language, written into an expression: a quote, a backslash, a
+/// dollar or a line's end.
+pub(super) fn unwritable(root: &str) -> bool {
+    root.contains(['"', '\\', '$', '\n'])
+}
+
 /// How a writer gets the merge-net `main` builds without moving its
 /// tree, given the repository's `root`: the build `handed.rs` makes
-/// itself where it can, for the machine asked on.
-fn step(root: &str, main: &str) -> String {
+/// itself where it can, for `system`. A root nix or a shell would read
+/// as its own is given no command to paste.
+fn step(root: &str, main: &str, system: &str) -> String {
+    if unwritable(root) || root.contains('\'') {
+        return "ask from a checkout whose path holds no quote, backslash, dollar or line's \
+                end, where merge-net ready builds main's itself"
+            .to_owned();
+    }
     format!(
         "build main's with nix build --expr '{}' and ask again with its \
          result/bin/merge-net, asking merge-net needs with it first",
-        expression(root, main, &system())
+        expression(root, main, system)
     )
 }
 
@@ -160,7 +174,7 @@ fn older_by(
         return None;
     }
     let root = git(&["rev-parse", "--show-toplevel"]).unwrap_or_else(|_| "REPOSITORY".to_owned());
-    let step = step(&root, main);
+    let step = step(&root, main, &system());
     let listed = git(&["ls-tree", "-r", "-z", "--full-tree", main, "--", folder]);
     match listed {
         Ok(mains) if mains.split('\0').any(|line| line.contains('\t')) => {
@@ -243,13 +257,13 @@ mod tests {
 
     #[test]
     fn the_step_builds_mains_package_from_the_repository_as_it_is() {
-        let said = step("/repo", "0123456789abcdef");
+        let said = step("/repo", "0123456789abcdef", "a-system");
         for part in [
             "git+file:///repo?rev=0123456789abcdef",
             "/tools/merge-net/package.nix",
             "result/bin/merge-net",
             "merge-net needs",
-            &format!("legacyPackages.{}.callPackage", system()),
+            "legacyPackages.a-system.callPackage",
         ] {
             assert!(said.contains(part), "the step lacks {part:?}: {said}");
         }
@@ -257,6 +271,13 @@ mod tests {
             !said.contains("--impure"),
             "the step builds impurely, where main's flake could read the asker's files: {said}"
         );
+        for root in ["/re'po", "/re\"po", "/re$po", "/re\\po", "/re\npo"] {
+            let said = step(root, "0123456789abcdef", "a-system");
+            assert!(
+                !said.contains("nix build") && !said.contains(root),
+                "a path a shell or nix reads as its own is in a command to paste: {said}"
+            );
+        }
     }
 
     /// A repository whose main holds a merge-net of one source file,

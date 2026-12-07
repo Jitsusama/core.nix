@@ -28,7 +28,7 @@
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-use super::built::{expression, system};
+use super::built::{expression, system, unwritable};
 use super::merged::{STOPPED, UNRUN, stopped_within};
 use crate::git;
 use crate::state::short;
@@ -95,7 +95,7 @@ fn program(printed: &str, store: &str) -> Result<PathBuf, String> {
 /// as it goes, and give its program.
 fn built(nix: &mut Command, root: &str, main: &str) -> Result<PathBuf, String> {
     // The path is written into what nix reads as its own language.
-    if root.contains(['"', '\\', '$', '\n']) {
+    if unwritable(root) {
         return Err(format!(
             "the checkout's path ({root:?}) holds a quote, a backslash, a dollar or a line's \
              end, which nix would read as its own"
@@ -748,13 +748,15 @@ mod tests {
 
     #[test]
     fn a_nix_that_never_ran_is_said_as_timeouts_and_not_as_nixs() {
-        let unrun = built(&mut stand_in("exit 127"), "/repo", "0123456789abcdef");
-        assert!(
-            unrun
-                .as_ref()
-                .is_err_and(|why| why.starts_with("timeout couldn't run nix (")),
-            "a timeout that found no nix is said as nix's own end: {unrun:?}"
-        );
+        for ended in ["exit 125", "exit 126", "exit 127"] {
+            let unrun = built(&mut stand_in(ended), "/repo", "0123456789abcdef");
+            assert!(
+                unrun
+                    .as_ref()
+                    .is_err_and(|why| why.starts_with("timeout couldn't run nix (")),
+                "a timeout that ran no nix ({ended}) is said as nix's own end: {unrun:?}"
+            );
+        }
         let mut nowhere = Command::new("/nowhere/merge-net-has-no-timeout");
         let unstarted = built(&mut nowhere, "/repo", "0123456789abcdef");
         assert!(
