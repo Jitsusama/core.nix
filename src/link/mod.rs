@@ -1553,6 +1553,7 @@ async fn run_paced(
         waiting::Waiting::default()
     };
     let sharing = shares.is_some();
+    let ledgers = shares.as_ref().map(Places::ledgers);
     let exchange = shares.map(|places| {
         let here = Hello {
             releases,
@@ -1813,6 +1814,12 @@ async fn run_paced(
     };
     end.keep_tally(&writing.tally);
     end.keep_held_back();
+    // What this process held back of the ledgers is written as the
+    // link ends: no look of this link's comes after, and a link that
+    // is a process of its own takes what it held back with it.
+    if let Some(ledgers) = &ledgers {
+        ledgers.write_as_a_link_ends();
+    }
     end.say_paths();
     let waited = end.leave_waiting();
     let held = end.leave_held();

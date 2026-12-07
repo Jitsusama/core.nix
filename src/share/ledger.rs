@@ -809,8 +809,9 @@ impl Held {
     /// forty rooms each asking for 900 files. It is written by the
     /// next keep of any kind, by whoever holds it once it has stood
     /// unwritten [`UNWRITTEN_FOR`] ([`write_held_back`]), by each
-    /// link's look from then on ([`Ledgers::write_due`]), and as a
-    /// node stops ([`Ledgers::write_unwritten`]). A process that dies
+    /// link's look from then on ([`Ledgers::write_due`]), as a link
+    /// ends ([`Ledgers::write_as_a_link_ends`]), and as a node stops
+    /// ([`Ledgers::write_unwritten`]). A process that dies
     /// between loses what a worker says again only once its link is
     /// made again, and the hash of a copy sent it, without which a
     /// worker's late word of that copy reads as the worker's own
@@ -913,9 +914,10 @@ fn unwritten_for() -> Duration {
 /// Writes the ledger at `path`, read as `ledger` by a caller that
 /// holds its lock, where this process held it back unwritten
 /// ([`Held::keep_soon`]) for as long as it may, or `whenever` it did.
-/// One another process wrote meanwhile isn't the one held back: what
-/// was held back is dropped and said, and a worker says what it
-/// holds again once its link is made again. One of a quest a person
+/// One another process wrote or took away meanwhile isn't the one
+/// held back: what was held back is dropped and said, and a worker
+/// says what it holds again once its link is made again. One of a
+/// quest a person
 /// stopped sharing since is left unwritten, as a keep of it is
 /// ([`Held::keep`]). One that can't be written stays held back, to
 /// be tried again once as long has passed again.
@@ -927,8 +929,8 @@ fn write_held_back(path: &Path, ledger: &Arc<Ledger>, whenever: bool) -> io::Res
         unwritten().remove(path);
         said!(
             "what a worker was sent and holds of {}, held back to be written once, was dropped: \
-             another process wrote the ledger meanwhile, and the worker says what it holds \
-             again once its link is made again",
+             another process wrote the ledger or took it away meanwhile, and the worker \
+             says what it holds again once its link is made again",
             path.display()
         );
         return Ok(());
@@ -940,11 +942,17 @@ fn write_held_back(path: &Path, ledger: &Arc<Ledger>, whenever: bool) -> io::Res
         unwritten().remove(path);
         return Ok(());
     }
-    write_whole(path, Arc::clone(ledger)).inspect_err(|_| {
-        if let Some((since, _)) = unwritten().get_mut(path) {
-            *since = Instant::now();
-        }
-    })
+    write_whole(path, Arc::clone(ledger)).inspect_err(|_| tried_later(path))
+}
+
+/// Counts how long the ledger at `path` may stay unwritten from now,
+/// as after a write of it that failed, so it is tried again no
+/// sooner than a change kept now would be written, and by no look
+/// before then.
+fn tried_later(path: &Path) {
+    if let Some((since, _)) = unwritten().get_mut(path) {
+        *since = Instant::now();
+    }
 }
 
 #[cfg(test)]
@@ -1059,22 +1067,40 @@ fn read_ledger(path: &Path) -> io::Result<Option<Arc<Ledger>>> {
     if let Some(ledger) = before {
         return Ok(Some(ledger));
     }
+    let ledger = parsed(&mut file)?;
+    Ok(Some(read_as(path, stamp, ledger)))
+}
+
+/// The ledger `file` holds, read whole.
+fn parsed(file: &mut fs::File) -> io::Result<Ledger> {
     let mut text = Vec::new();
     file.read_to_end(&mut text)?;
     let ledger: Ledger = serde_json::from_slice(&text)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     #[cfg(test)]
     PARSED.with(|parsed| parsed.set(parsed.get() + 1));
+    Ok(ledger)
+}
+
+/// Keeps `ledger`, parsed from the file at `path` as it stood at
+/// `stamp`, as read, and returns the ledger to read the file as.
+fn read_as(path: &Path, stamp: Stamp, ledger: Ledger) -> Arc<Ledger> {
     // One kept under this file's stamp while it was parsed here is
     // as new as the file or newer, as one kept soon is: this read
     // holds no lock, so its parse never stands over that.
     let mut read = read_before();
     if let Some((_, kept)) = read.get(path).filter(|(before, _)| *before == stamp) {
-        return Ok(Some(Arc::clone(kept)));
+        return Arc::clone(kept);
     }
     let ledger = Arc::new(ledger);
-    read.insert(path.to_owned(), (stamp, Arc::clone(&ledger)));
-    Ok(Some(ledger))
+    // A file written since this read opened it is older than what
+    // is kept as read by now, a change kept soon among it: its
+    // parse is handed back and kept as read by none. A reader that
+    // holds the ledger's lock finds the file as it opened it.
+    if fs::metadata(path).is_ok_and(|now| Stamp::of(&now) == stamp) {
+        read.insert(path.to_owned(), (stamp, Arc::clone(&ledger)));
+    }
+    ledger
 }
 
 impl Ledgers {
@@ -1549,7 +1575,17 @@ impl Ledgers {
     /// ([`Held::keep_soon`]), however lately it was changed, as a node
     /// does when it stops. One that can't be written is said and left.
     pub fn write_unwritten(&self) {
-        self.write_held(true);
+        self.write_held(true, true);
+    }
+
+    /// Writes each of these ledgers this process holds back unwritten
+    /// ([`Held::keep_soon`]), however lately it was changed, as a
+    /// link does as it ends: no look of its own comes after, and a
+    /// link that is a process of its own takes what it held back
+    /// with it. One another holds is left to a later look or to the
+    /// node's stop.
+    pub fn write_as_a_link_ends(&self) {
+        self.write_held(true, false);
     }
 
     /// Writes each of these ledgers this process has held back
@@ -1557,29 +1593,46 @@ impl Ledgers {
     /// link's look does: a look holds no ledger where nothing
     /// changed, so without it the last of what a worker holds would
     /// stay in this process's memory, where no other process reads.
-    /// One that can't be written is said, and tried again later.
+    /// One that can't be written is said, and tried again later. One
+    /// another holds is left to the next look: a look waits on no
+    /// ledger's lock, so a long hold of one quest stalls no link that
+    /// shares nothing of it.
     pub fn write_due(&self) {
-        self.write_held(false);
+        self.write_held(false, false);
     }
 
     /// Writes each of these ledgers this process holds back
     /// unwritten that is due ([`write_held_back`]), or each
-    /// `whenever` it was held back, holding it as any holder does.
-    fn write_held(&self, whenever: bool) {
+    /// `whenever` it was held back, holding it as any holder does:
+    /// it `waits` for one another holds, or leaves that one be.
+    fn write_held(&self, whenever: bool, waits: bool) {
         let due = |since: &Instant| whenever || since.elapsed() >= unwritten_for();
         let held_back: Vec<PathBuf> = (unwritten().iter())
             .filter(|(path, (since, _))| path.starts_with(&self.folder) && due(since))
             .map(|(path, _)| path.clone())
             .collect();
+        let (lock, left) = if waits {
+            (FlockOperation::LockExclusive, "is left unwritten")
+        } else {
+            let left = "isn't written yet, and is tried again";
+            (FlockOperation::NonBlockingLockExclusive, left)
+        };
         for path in held_back {
             let written = || -> io::Result<()> {
-                let lock = fs::File::open(path.with_extension("lock"))?;
-                rustix::fs::flock(&lock, FlockOperation::LockExclusive)?;
+                let file = fs::File::open(path.with_extension("lock"))?;
+                let held = rustix::fs::flock(&file, lock);
+                // Whoever holds it wrote it if it was due as they
+                // took it, and a later look writes it otherwise.
+                if held == Err(rustix::io::Errno::WOULDBLOCK) {
+                    return Ok(());
+                }
+                held?;
                 let ledger = read_ledger(&path)?.unwrap_or_default();
                 write_held_back(&path, &ledger, whenever)
             };
             if let Err(error) = written() {
-                said!("{} is left unwritten: {error}", path.display());
+                tried_later(&path);
+                said!("{} {left}: {error}", path.display());
             }
         }
     }
@@ -2070,6 +2123,95 @@ mod tests {
             on_disk(dir.path(), quest_id).scratch.len(),
             1,
             "it is written once it can be"
+        );
+    }
+
+    // Council 000053, 7 December 2026: a look waited on the lock of
+    // each ledger that was due, so one long hold of one quest stalled
+    // the look of every link, those sharing nothing of it among them.
+    #[test]
+    fn a_look_waits_on_no_ledger_another_holds_and_a_later_look_writes_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        let held = ledgers.hold_to_look(quest_id).expect("held");
+        // Another link's look, on a thread of its own as a link's is.
+        let (done, ended) = std::sync::mpsc::channel();
+        let state = dir.path().to_owned();
+        let looking = std::thread::spawn(move || {
+            unwritten_for_here(Duration::ZERO);
+            Ledgers::in_state(&state).write_due();
+            let _ = done.send(());
+        });
+        let came = ended.recv_timeout(Duration::from_secs(5));
+        let unwritten = on_disk(dir.path(), quest_id).scratch.is_empty();
+        drop(held);
+        looking.join().expect("the look ends");
+        assert!(came.is_ok(), "the look waited on a ledger another held");
+        assert!(unwritten, "which it left for a later look");
+        unwritten_for_here(Duration::ZERO);
+        ledgers.write_due();
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
+    }
+
+    // The same council: where a node's only link ended within the
+    // two seconds no look came after, so what it held back waited
+    // for the node's stop, and was lost with a link that was a
+    // process of its own.
+    #[test]
+    fn a_link_that_ends_writes_what_was_held_back_however_lately() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        ledgers.write_as_a_link_ends();
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
+    }
+
+    // The same council: an unlocked read that opened the file before
+    // a write put its older parse back as read once the write and a
+    // change kept soon had passed, so the next hold read the file
+    // anew and dropped the change as if another process had written.
+    #[test]
+    fn a_read_begun_before_a_write_stands_over_nothing_kept_since() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        // A read opens the file and parses it, holding no lock.
+        let path = dir.path().join("shared").join(format!("{quest_id}.json"));
+        let mut file = fs::File::open(&path).expect("opened");
+        let stamp = Stamp::of(&file.metadata().expect("its stamp"));
+        let older = parsed(&mut file).expect("parsed");
+        // Meanwhile the ledger is written, and then changed and kept
+        // soon.
+        let mut held = ledgers.hold(quest_id).expect("held");
+        held.ledger.scratch.insert("written".to_owned());
+        held.keep().expect("written");
+        drop(held);
+        kept_soon(&ledgers, quest_id, "one");
+        // Only now does the read keep what it parsed.
+        drop(read_as(&path, stamp, older));
+        let held = ledgers.hold_to_look(quest_id).expect("held");
+        assert!(
+            held.ledger.scratch.contains("one"),
+            "what was kept soon is still read"
+        );
+        assert!(
+            !(crate::lines::said().iter()).any(|line| line.contains("was dropped")),
+            "and nothing is said dropped"
         );
     }
 
