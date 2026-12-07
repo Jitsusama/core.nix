@@ -126,8 +126,9 @@ impl Stood {
 /// signed but one naming `unsigned`, each refusing in words of its
 /// own. Its `nix-store` fetches a path naming `slow`, held apart for
 /// its check, only once its fifo `held` has been written and let go,
-/// and roots it after without a wait; and it refuses to hold a path
-/// naming `unheld` as the build before another, and one naming
+/// and roots it after without a wait; one naming `tardy` it holds as
+/// the build taken only once that fifo has; and it refuses to hold a
+/// path naming `unheld` as the build before another, and one naming
 /// `unrooted` as the build taken. Its
 /// `nix` finds a path naming `stranger` signed by a key it trusts, and
 /// not by the one key it is asked of alone, the node's own. It
