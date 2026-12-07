@@ -30113,6 +30113,106 @@ esac
         );
     }
 
+    // A hub's carry of 7 December 2026: its session refused, holding
+    // two leases, and only this node's log said so, which the cell
+    // that ordered it can't read; it learned of it thirteen minutes on.
+    #[tokio::test]
+    async fn whoever_ordered_a_carry_the_node_carries_on_is_told_why_it_failed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let places = dir.path().join("places");
+        let sharing = Places {
+            quests: places.join("quests"),
+            scratch: places.join("scratch"),
+            home: places.join("home"),
+            state: places.join("state"),
+        };
+        let store = Memory::default();
+        let (_stop, _node, _client) = harbour_sharing(
+            &store,
+            &socket,
+            (&orchestrations(), &[]),
+            ("strict", STRICT),
+            Some(sharing),
+        )
+        .await;
+        asks_below(&socket, P7003);
+        let itself = json!({"act": "self-carry", "to": "tern",
+                            "why": "skiff is short of memory"});
+        let carried = ask(
+            socket.clone(),
+            Request::Steer {
+                address: "harbor".to_owned(),
+                steer: itself,
+                proven: false,
+            },
+        )
+        .await;
+        assert!(
+            matches!(
+                carried,
+                Ok(Response::Steered {
+                    carries_on: true,
+                    ..
+                })
+            ),
+            "this node carries it on: {carried:?}"
+        );
+
+        // Its session refuses, as the harness writes it: whole, beside
+        // its name, and renamed into place.
+        let host = rustix::system::uname()
+            .nodename()
+            .to_string_lossy()
+            .into_owned();
+        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
+        fs::create_dir_all(&handover).expect("its handover");
+        let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
+                             "at": jiff::Timestamp::now().to_string()});
+        let written = handover.join("s-harbour.refused.json.new");
+        fs::write(&written, refusal.to_string()).expect("its refusal");
+        fs::rename(&written, handover.join("s-harbour.refused.json")).expect("put in place");
+
+        let told = || -> Vec<_> {
+            store
+                .message_ids(0)
+                .iter()
+                .filter_map(|id| store.message(id))
+                .filter_map(|body| mesh::message(&body))
+                .collect()
+        };
+        tokio::time::timeout(PATIENCE, async {
+            while told().is_empty() {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("it is told in time");
+        let told = told();
+        assert_eq!(told.len(), 1, "one message: {told:?}");
+        let told = &told[0];
+        assert_eq!(
+            (&told.from, &told.groups, told.intent),
+            (
+                &"mycelium@skiff".to_owned(),
+                &vec![Group::new("peer.harbor").expect("a valid group")],
+                Some(Intent::Finding)
+            ),
+            "a finding from skiff's node to HARBOR, which ordered it: {told:?}"
+        );
+        for word in [
+            "QEST-20261115-HARBOR",
+            "tern",
+            "HARBOR refused its carry: it holds a lease",
+        ] {
+            assert!(
+                told.text.contains(word),
+                "saying {word:?}, the step's own words among them: {}",
+                told.text
+            );
+        }
+    }
+
     /// A dial to tern whose far end the test plays: each dial hands it
     /// the far half of its pipe.
     #[derive(Clone)]
@@ -53800,6 +53900,37 @@ exec sleep 30 >/dev/null 2>&1
                 &id
             ],
             "a start after its first resumes its session, its copy gone"
+        );
+    }
+
+    // A hub's carry of 7 December 2026: its session, a fork that hadn't
+    // parked since, named the carry's join as it closed. Its holder
+    // started the fork's resume instead, which had stood since the fork
+    // as the command chosen for it, and that wins over a session's own.
+    #[tokio::test]
+    async fn a_forks_resume_is_never_the_command_chosen_over_what_it_parks_with() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        logged(dir.path(), "s-here");
+        let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
+        let forking = skiff.forked(fork_of("s-here"), PATIENCE);
+        tokio::pin!(forking);
+        let given = holder_given(dir.path(), &mut forking).await;
+        let id = given_after(&given, "--session-id").to_owned();
+        let held = given_after(&given, "--id").to_owned();
+        let mut let_go = LetGo::default();
+        let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+        let_go.0.extend([holder, program]);
+        present(&skiff, &id, "FORK01");
+        let forked = tokio::time::timeout(PATIENCE, forking)
+            .await
+            .expect("it answers once present");
+        assert!(
+            matches!(forked, Ok(Response::Forked(_))),
+            "forked: {forked:?}"
+        );
+        assert!(
+            !hold::next(&dir.path().join("held"), &held).exists(),
+            "what its session names as it parks is what it starts with next"
         );
     }
 
