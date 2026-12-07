@@ -764,12 +764,13 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
     }
 }
 
-// The place of a fault was found by reading the text again, which
+// The place of a fault is found by reading the text again, which
 // stops at a key said twice, though a lend is read with the last of
-// them: so a key said twice before the fault was given as its place,
-// and whoever mended the file was sent to the wrong lend first.
+// them: so a key said twice before the fault was once given as the
+// fault's place. It is placed still, in words that say it is a key
+// said twice, and the fault's own place waits until it is said once.
 #[tokio::test]
-async fn a_fault_is_placed_only_where_the_text_stops_at_it() {
+async fn a_key_said_twice_before_a_fault_is_placed_in_the_faults_stead() {
     let lending = Lending::new();
     let file = lending.folder.path().join("lend.json");
     let unread = |text: &str| {
@@ -794,6 +795,39 @@ async fn a_fault_is_placed_only_where_the_text_stops_at_it() {
         )),
         "a key said twice before it is no fault of the lend's, so the fault's place isn't \
          said, and the key's is"
+    );
+    assert_eq!(
+        unread(
+            "{\"vms\": [{\"prefix\": \"a\", \"pre\\u0066ix\": \"b\", \"budget\": 3}], \
+             \"budgets\": {}}"
+        ),
+        Err(Unhanded::Unread(
+            "it isn't a lend, and a key is said twice at line 1, column 38".to_owned()
+        )),
+        "a key spelt the second time with an escape is the same key, as the lend reads it"
+    );
+}
+
+// Each place tested stood in a file whose every key was said once in
+// the whole text, so a reading that took a key of a second entry for
+// one said twice would have passed them all.
+#[tokio::test]
+async fn a_key_two_entries_each_say_once_is_not_one_said_twice() {
+    let lending = Lending::new();
+    let file = lending.folder.path().join("lend.json");
+    fs::write(
+        &file,
+        "{\"vms\": [{\"prefix\": \"a-\", \"budget\": \"m\", \"requests_a_day\": 3}, \
+         {\"prefix\": \"b-\", \"budget\": \"m\", \"requests_a_day\": \"3\"}], \
+         \"budgets\": {\"m\": {\"paths\": []}, \"n\": {\"paths\": []}}}",
+    )
+    .expect("the lend is written");
+    assert_eq!(
+        lending.lender.looks_at("agents-1").hand(),
+        Err(Unhanded::Unread(
+            "it isn't a lend at line 1, column 116".to_owned()
+        )),
+        "the fault of the second entry is placed, though both say the same keys"
     );
 }
 

@@ -336,6 +336,39 @@ mod tests {
         );
     }
 
+    // The order's last step had no test: a file that names a budget it
+    // doesn't keep and says a lend twice was written by none.
+    #[test]
+    fn a_budget_not_kept_is_said_before_a_lend_said_twice() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let mut lend = taken();
+        let mut entry = lend["vms"][0].clone();
+        lend["vms"] = json!([entry.clone(), entry.clone()]);
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let cuts = folder.path().join("state");
+        fs::create_dir(&cuts).expect("the cuts' folder");
+        let lender = Lender::new(
+            file.clone(),
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            cuts,
+            Some(folder.path().to_owned()),
+        );
+        let why = || lender.health()["why"].as_str().expect("why").to_owned();
+        assert!(
+            why().starts_with("2 lends here say the prefix "),
+            "with every budget kept, what is said twice is said"
+        );
+        entry["also"] = json!(["forge"]);
+        lend["vms"] = json!([entry.clone(), entry]);
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        assert_eq!(
+            why(),
+            "the machines agents-* name the budget forge, which it doesn't keep",
+            "a budget not kept is said before a lend said twice"
+        );
+    }
+
     #[test]
     fn a_lend_cut_off_from_every_machine_says_so() {
         let folder = tempfile::tempdir().expect("a folder");
