@@ -31162,6 +31162,122 @@ mod tests {
         );
     }
 
+    // What a worker may write of a README under the mark, and of one
+    // with none, stays as it was.
+    #[test]
+    fn a_workers_readme_that_keeps_the_home_mark_is_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let more = readme_marked("documents: home\n", "more\n");
+        kestrel.write("README.md", &more);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(more.as_str()),
+            "what the worker wrote under the mark is taken"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "kestrel")),
+            None,
+            "with no copy beside"
+        );
+    }
+
+    #[test]
+    fn a_workers_readme_that_says_the_home_mark_another_way_is_taken() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        let more = readme_marked("Documents: 'kept'\n", "more\n");
+        kestrel.write("README.md", &more);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(more.as_str()),
+            "a mark is a mark however it is said"
+        );
+    }
+
+    #[test]
+    fn a_workers_readme_of_a_quest_that_keeps_nothing_home_is_taken_as_it_was() {
+        let open = readme_marked("", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&open);
+        let more = readme_marked("", "more\n");
+        kestrel.write("README.md", &more);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(more.as_str()),
+            "no mark stood, so none is dropped"
+        );
+        assert_eq!(
+            skiff.read(&theirs_beside("README.md", "kestrel")),
+            None,
+            "with no copy beside"
+        );
+    }
+
+    // A worker may lay the mark where none was: that keeps more home.
+    #[test]
+    fn a_workers_readme_that_lays_the_home_mark_is_taken() {
+        let open = readme_marked("", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&open);
+        let marked = readme_marked("documents: home\n", "");
+        kestrel.write("README.md", &marked);
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the mark the worker laid is taken"
+        );
+    }
+
+    // A worker's README written apart from this end's is merged by
+    // session where nothing else differs, and else laid beside. One
+    // that differs by the mark too is never merged over this end's.
+    #[test]
+    fn a_workers_readme_written_apart_without_the_home_mark_leaves_it_standing() {
+        let front = |mark: &str, sessions: &[String]| {
+            let sessions = sessions.concat();
+            format!("---\nid: {QUEST}\n{mark}sessions:\n{sessions}---\n# A Quest\n")
+        };
+        let old = session_of("old", "skiff");
+        let (skiff, kestrel, mut near, mut far) =
+            lent_marked(&front("documents: home\n", std::slice::from_ref(&old)));
+        skiff.write(
+            "README.md",
+            &front(
+                "documents: home\n",
+                &[old.clone(), session_of("here", "skiff")],
+            ),
+        );
+        kestrel.write(
+            "README.md",
+            &front("", &[old, session_of("room", "kestrel")]),
+        );
+        talked_out(&mut near, &mut far);
+        let read = skiff.read("README.md").expect("a README");
+        assert!(
+            read.contains("documents: home"),
+            "the mark stands in this end's README: {read}"
+        );
+    }
+
+    // A worker deletes nothing of a quest's record, so it can't take
+    // the mark off by taking the README away.
+    #[test]
+    fn a_worker_that_deletes_a_readme_under_the_home_mark_takes_nothing_away() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        fs::remove_file(kestrel.places.quests.join(QUEST).join("README.md"))
+            .expect("its README removed");
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that keeps the quest's documents home stands"
+        );
+    }
+
     // WCJQSG f13e674f, 17:46Z Fri: 24 README copies came from rooms beside
     // their quests on this machine, a worker's README written apart going
     // beside though only each machine's sessions differed. A worker's
