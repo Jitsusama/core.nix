@@ -52,6 +52,9 @@ TOO_OLD = 600
 # A seat asked for, or an answer waited on, this many seconds costs its
 # asker: one look of this signal.
 WAITED = 600
+# The states of a seat asked for that wait on no room yet: 38 of 39 said
+# at 05:57Z waited on their own quest, which no room's owner can cure.
+NOT_YET_THE_ROOMS = ("waits-on-its-quest",)
 QUEUES = Path.home() / ".cache/pi/agentic-harness.pi/quest-workspace/QEST-20261201-PUR3W9/queues"
 SEATS = QUEUES / "seats-status.json"
 # Where the rooms' owner copies the records kept on rooms, each five
@@ -259,7 +262,7 @@ def seats(record: dict, cells: list, state: dict, now: float) -> list:
         a
         for a in asks
         if a["asked_at"] is not None
-        and a.get("state") != "seated"
+        and a.get("state") not in ("seated", *NOT_YET_THE_ROOMS)
         and not a.get("seated_at")
         and now - a["asked_at"] >= WAITED
     ]
@@ -577,15 +580,17 @@ def shares(rows: list, cells: list, state: dict, now: float) -> list:
         seen |= members
         if len(members) >= COSTS_THE_LEAD_AT:
             sets.append(sorted(members))
+    # A set is said again only when a change joins it: one landing out
+    # of it leaves the rest a set already said.
     said = state.setdefault("shares", {})
-    for key in [k for k in said if k not in {"+".join(members) for members in sets}]:
+    for key in [k for k in said if k not in {change for members in sets for change in members}]:
         del said[key]
     due = []
     for members in sets:
-        key = "+".join(members)
-        if key in said:
+        if all(change in said for change in members):
             continue
-        said[key] = now
+        for change in members:
+            said.setdefault(change, now)
         pairs = [
             f"{a} with {b} ({paths[frozenset((a, b))]} paths)"
             for i, a in enumerate(members)
