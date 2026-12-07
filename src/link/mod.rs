@@ -18971,6 +18971,105 @@ mod tests {
         );
     }
 
+    /// What tern, a sibling room, says as its link with skiff opens:
+    /// its machine, and a session of its own, `tern01`, as `terns`
+    /// says it.
+    fn sibling_opening(terns: Value) -> Vec<Frame> {
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        said.push(Frame::Presence {
+            session: "tern01".to_owned(),
+            body: terns,
+            leases: None,
+            held: None,
+            started_by: None,
+        });
+        said
+    }
+
+    /// What `lines` hears of skiff's sessions once `tern01` lives
+    /// there and two paces have passed, up to a marker said then.
+    async fn heard_once_terns_lives(
+        store: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+    ) -> Vec<Frame> {
+        until(store, |store| lives_on(store, "tern01", "tern")).await;
+        time_passes(paced::PACE * 2).await;
+        store.start_here("mark", json!({"session": "mark"}), true);
+        heard_until(lines, |frame| presence_of(frame, "mark")).await
+    }
+
+    /// The body `heard` last says of `session`.
+    fn last_said_of(heard: &[Frame], session: &str) -> Value {
+        let last = heard.iter().rev().find_map(|frame| match frame {
+            Frame::Presence {
+                session: said,
+                body,
+                ..
+            } if said == session => Some(body.clone()),
+            _ => None,
+        });
+        last.unwrap_or_else(|| panic!("{session} was never said: {heard:?}"))
+    }
+
+    // A room told each sibling it links up to 64 of its sessions
+    // whole, with what each has used, the lines it pins and its
+    // fence, whatever the sibling's own sessions work in. A home
+    // tells a room whole only a session that works with one of the
+    // room's, and rooms with no home between them should say no more
+    // of each other.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_whole_only_a_session_that_works_with_one_of_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let shared: &[&str] = &["#quest/shared"];
+        let lane = |session: &str, groups: &[&str]| {
+            let first = ("look", "2026-12-07T12:46:00Z", 1);
+            let mut body = at_work(session, groups, first, true);
+            body["doing"] = json!("building");
+            body["fence"] = json!("none");
+            body
+        };
+        store.start_here("with01", lane("with01", shared), true);
+        store.start_here("lane01", lane("lane01", &[]), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let terns = json!({"session": "tern01", "addresses": [], "groups": shared});
+        says(&mut far, &sibling_opening(terns)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let with = last_said_of(&heard, "with01");
+        assert!(
+            with["doing"] == "building" && with["step"] == "look",
+            "a session that works with one of a sibling's goes whole: {with}"
+        );
+        for field in ["usage", "strip", "fence"] {
+            assert!(
+                with.get(field).is_none(),
+                "a sibling was told {field} of a session that works with one of its own: {with}"
+            );
+        }
+        let lone = last_said_of(&heard, "lane01");
+        assert_eq!(
+            lone["state"], "busy",
+            "who it is and whether it works: {lone}"
+        );
+        for field in [
+            "doing",
+            "step",
+            "stepDetail",
+            "waits",
+            "usage",
+            "strip",
+            "fence",
+        ] {
+            assert!(
+                lone.get(field).is_none(),
+                "a sibling was told {field} of a session that works with none of its own: {lone}"
+            );
+        }
+    }
+
     // A home tells a room whole each of its own sessions that shares a
     // quest with one of the room's, less what only a launcher reads:
     // its step and what it waits on went with it, at each step.
