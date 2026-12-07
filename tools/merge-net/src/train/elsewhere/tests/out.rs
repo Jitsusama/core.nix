@@ -209,12 +209,13 @@ fn a_ride_that_fails_gives_back_what_it_held_and_isnt_ridden_again() {
         right_of_way::run_begins(&state, now, &state.join("run.log"));
         put_up(&state, &takes, &main, NOW).unwrap();
         // As git fails, over lines and with a word for a terminal.
-        Err("the \u{1b}ride\n failed".to_owned())
+        // It names a stop and doesn't end as one a bound stopped does.
+        Err("the \u{1b}ride stopped\nshort".to_owned())
     };
     let ridden = ride_out_by(&state, ride, &takes, unpaced());
     let words = heads.iter().zip(["abcd", "efgh"]).map(|(head, tell)| {
         let branch = format!("jitsusama/{head}");
-        let word = stopped_word(head, &branch, "the ride failed");
+        let word = stopped_word(head, &branch, "the ride stopped short");
         (tell.to_owned(), word)
     });
     let heard = told_of(&state);
@@ -233,7 +234,7 @@ fn a_ride_that_fails_gives_back_what_it_held_and_isnt_ridden_again() {
     let named = [
         "with jitsusama/aaaa",
         &format!(" at {} still aboard", &heads[0][..12]),
-        "the ride failed",
+        "the ride stopped short",
         "merge-net ready",
     ];
     assert!(
@@ -384,6 +385,60 @@ fn a_ride_that_ended_well_begins_the_count_of_stops_afresh() {
     );
     for folder in [&remote, &state] {
         fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+// A ride's end read who was aboard by a listing that dropped what it
+// couldn't read. A riders' folder that can't be listed read as
+// nobody aboard: the train forgot what it yielded to and the asks
+// it owed, and ended, while `ready` boards each change beside such
+// a folder since a rider may be in it. So a ride that ended well
+// rides on, for its next turn to wait the folder out, and one that
+// failed forgets nothing of riders it couldn't read.
+#[test]
+fn a_ride_that_ends_as_its_riders_cant_be_listed_forgets_nothing() {
+    for fails in [false, true] {
+        let (remote, state, _) = cloned(&format!("elsewhere-ride-unlisted-{fails}"));
+        let asked = RefCell::new(Vec::new());
+        let git = asking(&state, &asked, |_| false);
+        // A file where the riders' folder goes can't be listed.
+        let riders_in = folder(&state).join("riders");
+        let kept = [yields_file(&state), asks::owed_file(&state)];
+        for file in kept.iter().chain([&riders_in]) {
+            fs::write(file, "").unwrap();
+        }
+        let (rides, stood) = (Cell::new(0), Cell::new(false));
+        let ride = || {
+            assert!(rides.get() < 3, "the train rode on with nobody aboard");
+            if rides.replace(rides.get() + 1) == 1 {
+                // The folder lists again as the second ride begins,
+                // and nobody is in it.
+                stood.set(kept.iter().all(|file| file.exists()));
+                fs::remove_file(&riders_in).unwrap();
+            }
+            if fails {
+                return Err("the ride failed".to_owned());
+            }
+            Ok(ExitCode::SUCCESS)
+        };
+        let ridden = ride_out_by(&state, ride, &git, unpaced());
+        let left = kept.iter().filter(|file| file.exists()).count();
+        assert!(
+            if fails {
+                ridden.is_err() && rides.get() == 1 && left == 2
+            } else {
+                ridden.is_ok() && rides.get() == 2 && stood.get() && left == 0
+            },
+            "a ride that {} as its riders couldn't be listed was ridden {} times and \
+             ended as {ridden:?}, {left} of the two files its train kept left, each \
+             there as the second began: {}",
+            if fails { "failed" } else { "ended well" },
+            rides.get(),
+            stood.get()
+        );
+        for folder in [&remote, &state] {
+            fs::remove_dir_all(folder).unwrap();
+        }
     }
 }
 

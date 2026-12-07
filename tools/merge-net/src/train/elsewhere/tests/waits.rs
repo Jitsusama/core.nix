@@ -190,6 +190,31 @@ fn each_wait_of_the_ride_with_no_run_takes_its_ref_back() {
     }
 }
 
+// The ride read its riders by a listing that dropped what it
+// couldn't read, so a riders' folder that can't be listed was a
+// train no one waits on: the ride ended, well, beneath each change
+// `ready` had boarded since a rider may be in that folder. A train
+// that can't list its riders can't know that nobody waits: it says
+// what the listing said, takes its ref back, pauses and looks again.
+#[test]
+fn a_train_whose_riders_cant_be_listed_starts_no_run_and_looks_again() {
+    let (remote, state, main) = cloned("elsewhere-waits-unlisted");
+    let asked = RefCell::new(Vec::new());
+    let git = asking(&state, &asked, |_| false);
+    // A file where the riders' folder goes can't be listed.
+    fs::write(folder(&state).join("riders"), "").unwrap();
+    missed(&state, &git, &main);
+    assert_eq!(
+        stepped(&state, &remote, &git, 0),
+        ("looks again", vec![0], false),
+        "the ride of a train whose riders can't be listed ended, or waited with its \
+         ref up, or went on to a cut"
+    );
+    for folder in [&remote, &state] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
 // The ref goes up before the cut, so it is up before anything says
 // a run follows. Where the cut merges no rider none does: the ref
 // then said a run to every other checkout that this one's own state
