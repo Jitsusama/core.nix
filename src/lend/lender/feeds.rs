@@ -8,7 +8,7 @@
 //! for a time made up for it; one whose `exp` isn't whole seconds is
 //! refused. Tokens are held in memory alone, never logged, and written on
 //! a worker only by [`Folders::write`], which takes away each it wrote
-//! once the lend is taken back or its token runs out.
+//! once a take-back carries no token or its token runs out.
 //!
 //! Long because minting, holding and writing a token are one life: what
 //! is written on a worker is taken away by the same record that minted it,
@@ -602,7 +602,9 @@ type Record = BTreeMap<String, i64>;
 /// Why a feed written was taken away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ended {
-    /// The lend was taken back.
+    /// A take-back carried no token: the lender cut this machine
+    /// off, names it in no lend, or holds no token standing. One that
+    /// carries a token ends none.
     TakenBack,
     /// It goes into another folder now.
     Moved,
@@ -703,7 +705,7 @@ impl Wrote {
         });
         let removed = self.removed.iter().map(|(name, folder, ended)| {
             let why = match ended {
-                Ended::TakenBack => "the lend is taken back",
+                Ended::TakenBack => "a take-back fed this machine nothing",
                 Ended::Moved => "it goes into a folder of its own now",
                 Ended::RanOut => "its token ran out",
             };
