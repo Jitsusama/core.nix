@@ -579,7 +579,7 @@ impl Guard {
                         unvouched,
                         exhausted,
                         emptied,
-                        relisted: uncounted_after(told, uncounted, emptied && !relisting),
+                        relisted: uncounted_after(watched.rest, uncounted, emptied && !relisting),
                     }
                 });
                 keep_emptied(

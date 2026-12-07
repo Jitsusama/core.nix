@@ -294,13 +294,16 @@ or launchd, and [`home.nix`][2] the account's.
   any account can keep one asked for, and a nearly full disk surveys at
   every pass. They are counted rather than told by the last rest's
   length, which a disk just out of a six-hour rest had already spent.
-  The row begins again when a pass told of no listing empties the disk,
-  and with whatever drops its rest: a pass that reaches, is stopped or
-  is cut by its length, a healthy reading, a restart. A disk emptied
-  while told of a listing gets one pass a rest until then, as a row
-  begun again at every emptied rest would give a standing ask seven
-  surveys a rest. A pass that fell short otherwise neither adds to the
-  row nor begins it again. Its status
+  The row begins again when a pass told of no listing empties a disk
+  just out of an emptied rest, and with whatever drops its rest: a pass
+  that reaches, is stopped or is cut by its length, a healthy reading.
+  A restart forgets the count too, though it keeps an emptied rest. A
+  disk emptied while told of a listing, or by the pass that ends a row,
+  gets one pass a rest until then: a row begun again at every emptied
+  rest would give an ask that stands, or one let go as its row ends,
+  seven surveys a rest, where the most an account's asks now buy is
+  eight in two rests. A pass that fell short otherwise neither adds to
+  the row nor begins it again. Its status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the

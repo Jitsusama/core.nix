@@ -1,7 +1,7 @@
 //! Whether Nix's garbage is to be listed again, generations having
 //! expired or a batch having found its listing stale, and how soon.
 
-use super::Guard;
+use super::{Guard, Rest};
 use crate::band::Band;
 
 /// How soon another listing is asked for: the soonest last, so `max`
@@ -40,23 +40,28 @@ const UNRESTED_IN_A_ROW: u8 = 2;
 /// length, which a disk just out of a six-hour rest, or one whose
 /// passes waited a quarter hour, had already spent. Whatever drops a
 /// disk's rest begins the row again: a pass that reaches, is stopped
-/// or is cut by its length, a healthy reading, a restart.
+/// or is cut by its length, a healthy reading. A restart forgets the
+/// count too, though it keeps an emptied rest.
 pub(super) const UNCOUNTED_IN_A_ROW: u8 = 5;
 
-/// How many passes have run out uncounted in a row after one that had
-/// `told` before it and went `uncounted` or not. A pass that emptied
-/// the disk with no listing asked for, `renewed`, begins the row again.
-/// One that emptied it while told of a listing does not: a row begun
-/// again at every emptied rest gave an ask that stands, which any
-/// account can keep one doing, seven surveys a rest where it had one,
-/// and on 3 December ten in six hours read 104 GB. A pass that fell
-/// short otherwise neither adds to the row nor begins it again, or
-/// answers that alternate would keep a disk surveyed without end.
-pub(super) fn uncounted_after(told: u8, uncounted: bool, renewed: bool) -> u8 {
-    if renewed {
+/// How many passes have run out uncounted in a row after one that
+/// followed the rest `before` and went `uncounted` or not. The row
+/// begins again at a pass that, told of no listing, emptied a disk
+/// just out of an emptied rest, `emptied_untold`: a rest's one pass,
+/// which no listing spared. One that emptied the disk while told of a
+/// listing does not, nor one that ends a row, though told of none: a
+/// row begun again at every emptied rest gave an ask that stands, or
+/// one let go as its row ends, which any account can time, seven
+/// surveys a rest where it had one, and on 3 December ten in six hours
+/// read 104 GB. So the most an account's asks buy is eight surveys in
+/// two rests. A pass that fell short otherwise neither adds to the
+/// row nor begins it again, or answers that alternate would keep a
+/// disk surveyed without end.
+pub(super) fn uncounted_after(before: Option<Rest>, uncounted: bool, emptied_untold: bool) -> u8 {
+    if emptied_untold && before.is_some_and(|rest| rest.emptied) {
         0
     } else {
-        told + u8::from(uncounted)
+        before.map_or(0, |rest| rest.relisted) + u8::from(uncounted)
     }
 }
 
