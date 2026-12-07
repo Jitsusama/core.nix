@@ -682,6 +682,8 @@ let
       '';
       waiting = singleton "WaitingOnYou.qml" ''
         property var items: []
+        // Whether the items are a whole read, as a case says.
+        property bool heardNow: false
         property var now: []
         property var later: []
         property var foremost: null

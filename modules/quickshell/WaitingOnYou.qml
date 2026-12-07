@@ -91,6 +91,11 @@ Singleton {
     // Whether the node has answered for every kind, so all of it is known.
     readonly property bool heardAll: waitingKind?.answered === true
         && verdictKind?.answered === true && questKind?.answered === true
+    // Whether the items held (asked) are a whole answer of the watch now
+    // running, so one they lack has ended rather than not been read.
+    // What's held through a gap in the node's answering is the watch
+    // before's.
+    readonly property bool heardNow: waitingKind?.answeredThisWatch === true
 
     // What each of the node's kinds last said, kept while it's told again
     // saying the same (Waiting.js's kept), so nothing below is weighed
