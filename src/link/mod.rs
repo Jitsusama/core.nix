@@ -20480,6 +20480,75 @@ mod tests {
         assert_eq!(unsaid().len(), 3, "once, at its keep or its end");
     }
 
+    // A room rests its own dial only on a link that says a pinned key
+    // proved it (`node::resting_on_its_dial`), and the link is what
+    // says so: beside its claim, for as long as it holds it, where a
+    // key proved its far end, and never where a hello's word alone
+    // named it (round council-20261207T051611046-000064, F1, F7, F17).
+    #[tokio::test]
+    async fn a_link_says_a_key_proved_it_for_as_long_as_it_stands_and_only_where_one_did() {
+        let over = |store: Memory, keyed: bool| {
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            let end = tokio::spawn(async move {
+                let connection = connection(reading, writing);
+                if keyed {
+                    let proven = Proven {
+                        by: realm("skiff"),
+                        far: "tern".to_owned(),
+                    };
+                    run(store, &proven, connection, None, None).await
+                } else {
+                    run(store, &realm("skiff"), connection, None, None).await
+                }
+            });
+            (end, tokio::io::split(far))
+        };
+        let opening = [Frame::Hello(realm("tern").hello()), present("sak9fz")];
+        for keyed in [true, false] {
+            let skiff = Memory::default();
+            let (end, (far_reading, mut far_writing)) = over(skiff.clone(), keyed);
+            says(&mut far_writing, &opening).await;
+            until(&skiff, |store| !store.presences().is_empty()).await;
+            assert!(
+                skiff.claimed_here().contains("tern"),
+                "the link holds tern's claim"
+            );
+            assert_eq!(
+                skiff.claim_proved("tern").expect("a memory store says"),
+                keyed,
+                "said beside the claim where a key proved tern, and only there"
+            );
+            drop((far_reading, far_writing));
+            let _ = end.await;
+            assert!(
+                !skiff.claim_proved("tern").expect("a memory store says"),
+                "and unsaid as the link ends"
+            );
+        }
+
+        // Where it can't be kept the link stands all the same, and
+        // says in its log what a room beside may do about it.
+        let skiff = Memory::default();
+        skiff.fail_proofs(true);
+        let (_end, (_far_reading, mut far_writing)) = over(skiff.clone(), true);
+        says(&mut far_writing, &opening).await;
+        until(&skiff, |store| !store.presences().is_empty()).await;
+        skiff.fail_proofs(false);
+        assert!(
+            !skiff.claim_proved("tern").expect("a memory store says"),
+            "nothing says a key proved it"
+        );
+        assert!(
+            crate::lines::said()
+                .iter()
+                .any(|line| line
+                    .contains("that a key proved tern couldn't be kept beside its claim")),
+            "and the log says so: {:?}",
+            crate::lines::said()
+        );
+    }
+
     /// Ends a link as its far end goes, and waits until it has left.
     async fn gone<T, W, L>((end, writing, lines): (tokio::task::JoinHandle<T>, W, L)) {
         drop((writing, lines));

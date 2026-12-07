@@ -22015,8 +22015,12 @@ mod tests {
         /// The room's store.
         near: Memory,
         /// Wren's claim here, held as the end serving wren's own dial
-        /// holds it, for as long as that dial stands.
-        theirs: Option<store::Claim>,
+        /// holds it, for as long as that dial stands, and before it
+        /// what says a pinned key proved that end, where one did, so
+        /// that is unsaid first.
+        theirs: Option<(Option<store::Claim>, store::Claim)>,
+        /// The room's way to wren.
+        way: Arc<WayToWren>,
     }
 
     impl RoomBeside {
@@ -22025,10 +22029,19 @@ mod tests {
             dialled_within(&mut self.dials, within).await.len()
         }
 
-        /// Wren's own dial comes again: the end serving it asks for
-        /// wren's claim here and holds it once this room's link lets
-        /// it go.
+        /// Wren's own dial comes again, by its pinned key: the end
+        /// serving it asks for wren's claim here, holds it once this
+        /// room's link lets it go, and says what proved it.
         async fn theirs_comes_again(&mut self) {
+            self.theirs_comes_again_unproved().await;
+            self.proves();
+        }
+
+        /// An end saying it is wren comes again and holds wren's claim
+        /// here once this room's link lets it go, saying nothing of
+        /// what proved it: one that came in by no pinned key, or one
+        /// that did and is yet to say so.
+        async fn theirs_comes_again_unproved(&mut self) {
             self.near.supersede("wren").expect("a memory store asks");
             let near = self.near.clone();
             let taken = tokio::time::timeout(PATIENCE, async move {
@@ -22039,7 +22052,35 @@ mod tests {
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
             });
-            self.theirs = Some(taken.await.expect("this room's link lets wren's claim go"));
+            let claim = taken.await.expect("this room's link lets wren's claim go");
+            self.theirs = Some((None, claim));
+        }
+
+        /// The end holding wren's claim here says a pinned key proved it.
+        fn proves(&mut self) {
+            let (proof, _) = self.theirs.as_mut().expect("an end holds wren's claim");
+            *proof =
+                Some((self.near.prove_claim("wren")).expect("a memory store keeps what proved it"));
+        }
+
+        /// The end holding wren's claim here says nothing proved it,
+        /// and holds the claim still.
+        fn proves_no_more(&mut self) {
+            let (proof, _) = self.theirs.as_mut().expect("an end holds wren's claim");
+            *proof = None;
+        }
+
+        /// Waits until what proved wren's claim was looked at once
+        /// more than `looked` times.
+        async fn looked_past(&self, looked: usize) {
+            let near = self.near.clone();
+            let once_more = async move {
+                while near.proofs_looked() <= looked {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            };
+            (tokio::time::timeout(PATIENCE, once_more).await)
+                .expect("the room looks at what proved wren's claim");
         }
     }
 
@@ -22101,8 +22142,11 @@ mod tests {
         own.declared = Some(declares(wren != Wren::LastingHere));
         let mut starting = starting_in(dir);
         starting.measure = Some(Arc::new(move || own.clone()));
-        let theirs = near.claim("wren").expect("a memory store claims");
-        assert!(theirs.is_some(), "nothing held wren's claim before");
+        let theirs = (near.claim("wren").expect("a memory store claims"))
+            .expect("nothing held wren's claim before");
+        // Wren's own dial comes in by its pinned key, as a room's does.
+        let proved = near.prove_claim("wren").expect("a memory store keeps it");
+        let theirs = Some((Some(proved), theirs));
         let whose = if wren == Wren::Made {
             Whose::Made
         } else {
@@ -22112,13 +22156,14 @@ mod tests {
             name: "work".to_owned(),
             machine: here.to_owned(),
         };
+        let way = Arc::new(WayToWren::over(
+            dir,
+            &far,
+            ("the way", wren != Wren::Unnamed),
+            &dialled,
+        ));
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(WayToWren::over(
-                dir,
-                &far,
-                ("the way", wren != Wren::Unnamed),
-                &dialled,
-            )),
+            Arc::clone(&way),
             near.clone(),
             membership,
             (
@@ -22134,6 +22179,7 @@ mod tests {
             dials,
             near,
             theirs,
+            way,
         }
     }
 
@@ -22173,8 +22219,9 @@ mod tests {
         );
     }
 
-    // The rest is the greater name's alone: the room whose name sorts
-    // first dials whoever carries the other, so a pair has one rule.
+    // The rest by name is the greater name's alone: the room whose
+    // name sorts first dials whoever carries the other, until a newer
+    // link with that room has taken its own over.
     #[tokio::test(start_paused = true)]
     async fn a_room_whose_name_sorts_first_dials_the_room_beside_it_whoever_carries_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -22354,6 +22401,141 @@ mod tests {
         assert!(
             room.near.claimed_here().contains("wren"),
             "skiff's own link carries wren again"
+        );
+    }
+
+    // The security desk's ruling on round 000062's F10: a room rests
+    // only on a link a pinned key proved. An end that came in by no
+    // such key is the room beside by its hello's word alone, and a
+    // room that rested on it sent it what it sends that room for as
+    // long as it stood, its own pinned dial held off and nothing said.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_dials_over_a_link_that_came_in_by_no_key_pinned_to_the_room_beside_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        // An end that only said it was wren holds wren's claim here:
+        // nothing beside the claim says a key proved its far end.
+        room.proves_no_more();
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(900)).await,
+            0,
+            "one look that finds nothing proved it dials nothing, as its end may be yet to say"
+        );
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(600)).await,
+            1,
+            "wren is dialled at the second look, though a link here carries it"
+        );
+        assert!(
+            crate::lines::said().iter().any(|line| line
+                .contains("nothing beside its claim says a key pinned to wren proved that link")),
+            "and the log says why: {:?}",
+            crate::lines::said()
+        );
+        // That end lets wren's claim go as this room's link asks for it.
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "this room's own link took that one over, and stands"
+        );
+        assert!(
+            room.near.claimed_here().contains("wren"),
+            "this room's own link carries wren now"
+        );
+        // Wren's own dial takes that link over, and one look falls
+        // before its end says what proved it.
+        let looked = room.near.proofs_looked();
+        room.theirs_comes_again_unproved().await;
+        room.looked_past(looked).await;
+        room.proves();
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "the look after found it proved, so wren's dial is rested on"
+        );
+        // A look that finds nothing proved it long after that one is
+        // again the first of two.
+        let looked = room.near.proofs_looked();
+        room.proves_no_more();
+        room.looked_past(looked).await;
+        room.proves();
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "two looks that found nothing, with proved ones between, are not two running"
+        );
+    }
+
+    // Round 000064's F28: what proved a link is kept beside its claim,
+    // and a look that can't read it found nothing proved. It is no
+    // rest and no silence: the room dials, and says the error.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_dials_over_a_link_whose_proof_cant_be_looked_at_and_says_why() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::Beside);
+        room.near.fail_proofs(true);
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(900)).await,
+            0,
+            "one look that couldn't read it dials nothing"
+        );
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(600)).await,
+            1,
+            "wren is dialled at the second look that couldn't"
+        );
+        assert!(
+            crate::lines::said().iter().any(|line| {
+                line.contains("what proved that link can't be looked at (")
+                    && line.contains("only one a key pinned to wren proved is rested on")
+            }),
+            "and the log says what failed: {:?}",
+            crate::lines::said()
+        );
+        // This room's own link takes wren's claim, and wren's own dial
+        // takes it back, said as proved; then one look can't read it.
+        room.theirs = None;
+        room.dialled_within(Duration::from_secs(600)).await;
+        room.near.fail_proofs(false);
+        room.theirs_comes_again().await;
+        room.dialled_within(Duration::from_secs(600)).await;
+        let looked = room.near.proofs_looked();
+        room.near.fail_proofs(true);
+        room.looked_past(looked).await;
+        room.near.fail_proofs(false);
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "one look that couldn't read it, among ones that found it proved, dials nothing"
+        );
+    }
+
+    // Round 000062's F1, F5 and F9: a newer link takes the older over
+    // at both its ends, and the far end, taken over on its own
+    // machine, closes. A room that heard that close before its own
+    // look saw the newer ask read a link that left, and dialled again.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_rests_though_the_other_s_end_closed_before_it_saw_the_newer_link_ask() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "skiff", Wren::Beside);
+        room.theirs = None;
+        // Not a whole minute's count, so the ask and the close fall
+        // between two of the link's looks, and the close is heard first.
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(60_500)).await,
+            1,
+            "skiff sorts before wren, so it dials, and its link stands"
+        );
+        // Wren's own dial asks for wren's claim here, and wren's end of
+        // skiff's link, taken over there, closes before skiff's look.
+        room.near.supersede("wren").expect("a memory store asks");
+        room.way.drops();
+        room.theirs_comes_again().await;
+        assert_eq!(
+            room.dialled_within(Duration::from_secs(600)).await,
+            0,
+            "wren's own dial took skiff's link over, so skiff rests on it and dials no more"
         );
     }
 

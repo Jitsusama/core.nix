@@ -7081,6 +7081,65 @@ mod tests {
         assert!(again.is_some(), "a dropped claim is free again");
     }
 
+    /// What proved a claim's far end is its holder's to say, just
+    /// after taking it, and is said for as long as that holder keeps
+    /// what saying it gave: beside the claim and never in it, so it
+    /// goes with whatever held it and the next link starts with
+    /// nothing said. A room rests its dial only on a link that says a
+    /// pinned key proved it, so none may be read by another's word.
+    #[test]
+    fn what_proved_a_claim_is_said_only_while_the_link_that_said_it_keeps_it() {
+        let (_dir, store) = store();
+        let proved = |machine: &str| store.claim_proved(machine).expect("read");
+        assert!(!proved("kestrel"), "a claim never taken says nothing");
+        let first = store.claim("kestrel").expect("asked");
+        assert!(first.is_some(), "the claim is granted");
+        assert!(!proved("kestrel"), "taking a claim says nothing proved it");
+        let said = store.prove_claim("kestrel").expect("kept");
+        assert!(proved("kestrel"));
+        assert!(proved("kestrel"), "and a look takes nothing from it");
+        assert_eq!(
+            (store.prove_claim("kestrel").map(|_| ())).map_err(|error| error.kind()),
+            Err(io::ErrorKind::WouldBlock),
+            "one link says so at a time"
+        );
+        let _tern = store.claim("tern").expect("asked");
+        assert!(
+            !proved("tern"),
+            "another machine's claim says nothing of it"
+        );
+        assert!(
+            store.claim("kestrel").expect("asked").is_none(),
+            "the claim is held still"
+        );
+        assert!(
+            proved("kestrel"),
+            "and a take that was refused unsaid nothing"
+        );
+        // Unsaid as its holder lets it go, though the claim is held
+        // still. The lock can outlast the drop for an instant, as above.
+        drop(said);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while proved("kestrel") && Instant::now() < deadline {
+            std::thread::yield_now();
+        }
+        assert!(!proved("kestrel"), "what its holder let go says nothing");
+        assert!(first.is_some(), "kestrel's claim was held throughout");
+        let again = store.prove_claim("kestrel");
+        assert!(again.is_ok(), "and the next link can say what proved it");
+        assert!(proved("kestrel"));
+        // Something else in the file's place proves nothing, and says so.
+        fs::create_dir_all(store.claims.join("gull.proved")).expect("in its way");
+        assert!(
+            store.claim_proved("gull").is_err(),
+            "what can't be looked at is said"
+        );
+        assert!(
+            store.prove_claim("gull").is_err(),
+            "and nothing is said beside it"
+        );
+    }
+
     #[test]
     fn an_ask_writes_over_a_mark_that_is_no_mark() {
         let (_dir, store) = store();

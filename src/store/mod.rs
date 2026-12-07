@@ -587,6 +587,27 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// another machine dialled does.
     fn claimed_here(&self) -> BTreeSet<String>;
 
+    /// Says that the link holding `machine`'s claim came in by a key
+    /// pinned to that machine, for as long as what this gives back is
+    /// kept: whatever rests on that link then knows more than a
+    /// hello's word named its far end. Said by the link that holds
+    /// the claim, just after it took it, and held beside the claim,
+    /// so it goes when its holder does, however that ends, and no
+    /// link is read by what the one before it said. Refused where
+    /// another says so already.
+    fn prove_claim(&self, machine: &str) -> io::Result<Claim> {
+        let _ = machine;
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    /// Whether a link with `machine` says now that a key proved its
+    /// far end ([`Self::prove_claim`]): false where none does, as in
+    /// the moment after a link took the claim.
+    fn claim_proved(&self, machine: &str) -> io::Result<bool> {
+        let _ = machine;
+        Ok(false)
+    }
+
     /// Asks the link holding `machine`'s claim to let it go, for a newer
     /// link with it, as of now, or a millisecond past the last ask where
     /// that is as late, so each ask's mark is later than the one before.
