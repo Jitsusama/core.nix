@@ -573,20 +573,21 @@ mod tests {
     }
 
     // A name made in the tick the folder was listed in leaves its stamp
-    // as it was, so it is listed once more when that can't be so.
+    // as it was, so a folder listed while just changed is listed at
+    // each ask until it no longer is, as a row is read.
     #[test]
-    fn a_folder_just_changed_is_listed_once_more_when_it_has_settled() {
+    fn a_folder_just_changed_is_listed_at_each_ask_until_it_has_settled() {
         let (_dir, store, _claims) = store();
         store.put_machine(&machine("tern", 64)).expect("kept");
         for _ in 0..3 {
             assert_eq!(names(&store), ["tern"]);
         }
-        assert_eq!(store.rows_listed(), 1, "once while just changed");
+        assert_eq!(store.rows_listed(), 3, "at each ask while just changed");
         settled();
         for _ in 0..3 {
             assert_eq!(names(&store), ["tern"]);
         }
-        assert_eq!(store.rows_listed(), 2, "and once more when it no longer is");
+        assert_eq!(store.rows_listed(), 4, "and once when it no longer is");
     }
 
     #[test]
