@@ -7576,6 +7576,33 @@ mod tests {
         );
     }
 
+    // KP0L6A (877ba9e2), 7 December 2026: a record of what was held
+    // back that didn't read as one was taken as empty with nothing
+    // said, so the link after it judged none of it again and no log
+    // showed why. One never written says nothing, as ever.
+    #[test]
+    fn a_record_of_what_was_held_back_that_cant_be_read_is_said() {
+        let (dir, store) = store();
+        let held = dir.path().join("claims").join("kestrel.held");
+        fs::write(held, b"{no list").expect("it is written");
+        let before = crate::lines::said().len();
+        assert!(
+            store.held_back("kestrel", 0).is_empty(),
+            "a record that can't be read holds none"
+        );
+        assert!(
+            store.held_back("tern", 0).is_empty(),
+            "nor does one never written"
+        );
+        let said: Vec<String> = crate::lines::said().into_iter().skip(before).collect();
+        let wanted = "the record of what was held back from kestrel can't be read, so it is \
+                      taken as empty and none of it is judged again: ";
+        assert!(
+            said.len() == 1 && said[0].starts_with(wanted),
+            "the log says the one that can't be read, and nothing of the other: {said:?}"
+        );
+    }
+
     #[test]
     fn what_was_held_back_from_a_machine_is_kept_within_the_week() {
         // Proves the messages held back from a machine are kept for its

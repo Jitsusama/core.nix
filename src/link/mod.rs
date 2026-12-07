@@ -43477,6 +43477,19 @@ mod tests {
     fn end_shaped(
         (store, machine): (&Memory, &'static str),
         pipe: DuplexStream,
+        declaring: (&std::path::Path, bool),
+        shares: (
+            Places,
+            impl FnOnce(Connection) -> Connection + Send + 'static,
+        ),
+    ) -> tokio::task::JoinHandle<io::Result<Ending>> {
+        end_admitting((store, member(machine)), pipe, declaring, shares)
+    }
+
+    /// [`end_shaped`] of an end that admits `by`.
+    fn end_admitting(
+        (store, by): (&Memory, impl Membership + 'static),
+        pipe: DuplexStream,
         (dir, costs): (&std::path::Path, bool),
         (shares, shaped): (
             Places,
@@ -43493,7 +43506,7 @@ mod tests {
         let (reading, writing) = tokio::io::split(pipe);
         tokio::spawn(async move {
             let end = shaped(connection(reading, writing));
-            run(store, &member(machine), end, Some(shares), Some(starting)).await
+            run(store, &by, end, Some(shares), Some(starting)).await
         })
     }
 
@@ -51475,7 +51488,8 @@ mod tests {
 
     /// The far end of a link skiff runs: its machine, whether it made
     /// skiff, as its hello says, whether skiff reached it as a worker
-    /// by its way in, whether it declares that it costs money, as
+    /// by its way in, whether the key its link came in by `proved` it
+    /// that machine, whether it declares that it costs money, as
     /// a room does, or nothing through a silence, and whether it says
     /// a person works at it, or says neither.
     #[derive(Clone, Copy)]
@@ -51483,6 +51497,7 @@ mod tests {
         machine: &'static str,
         made: bool,
         reached_as_a_worker: bool,
+        proved: bool,
         costs: Option<bool>,
         attended: Option<bool>,
     }
@@ -51493,8 +51508,16 @@ mod tests {
         machine: "tern",
         made: true,
         reached_as_a_worker: false,
+        proved: false,
         costs: Some(false),
         attended: Some(true),
+    };
+
+    /// Tern as the key its link came in by proved it, as a room's
+    /// link with its home does.
+    const MAKER: Far = Far {
+        proved: true,
+        ..HOME
     };
 
     /// Osprey as a machine a person works at that made nobody here.
@@ -51510,6 +51533,7 @@ mod tests {
         machine: "wren",
         made: false,
         reached_as_a_worker: false,
+        proved: false,
         costs: Some(true),
         attended: Some(false),
     };
@@ -51567,7 +51591,15 @@ mod tests {
             ..connection
         };
         let shares = (places_in(kept), shaped);
-        let end = end_shaped((skiff, "skiff"), near, (kept, costs), shares);
+        let end = if far.proved {
+            let by = Proven {
+                by: member("skiff"),
+                far: far.machine.to_owned(),
+            };
+            end_admitting((skiff, by), near, (kept, costs), shares)
+        } else {
+            end_shaped((skiff, "skiff"), near, (kept, costs), shares)
+        };
         let (reading, mut writing) = tokio::io::split(pipe);
         let lines = BufReader::new(reading).lines();
         let mark = format!("link-{}", LINKS.fetch_add(1, Ordering::Relaxed));
@@ -51577,6 +51609,17 @@ mod tests {
         })
         .await;
         (end, lines, writing)
+    }
+
+    /// Says a session of the far end's own, `mark`, over `writing`,
+    /// and waits until skiff holds it: skiff has taken a frame of
+    /// that end's by then, whatever the link's loop was at.
+    async fn heard_saying(skiff: &Memory, writing: &mut WriteHalf<DuplexStream>, mark: &str) {
+        says(writing, &[reached_by(mark, &[])]).await;
+        until(skiff, |store| {
+            store.presences().iter().any(|one| one.session == mark)
+        })
+        .await;
     }
 
     /// What skiff says over `lines` through `minutes` of its keeps, each
@@ -51942,6 +51985,174 @@ mod tests {
                  beside it other than once: {heard:?}"
             );
         }
+    }
+
+    /// A line skiff's own session said to wren's `ms_ago`, the `n`th.
+    fn own_said_ago(skiff: &Memory, ms_ago: i64, n: usize) -> String {
+        let own = recent(ms_ago, "TIDE01", n);
+        said(skiff, &own, "@WREN09");
+        own
+    }
+
+    /// The lines skiff's log holds past its first `before` that say
+    /// what it read back of its own.
+    fn said_read_back(before: usize) -> Vec<String> {
+        (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.starts_with("skiff read back "))
+            .collect()
+    }
+
+    const HOUR: i64 = 60 * 60 * 1_000;
+
+    /// Lays the record that tern made the machine kept in `kept`, as
+    /// a machine's making does.
+    fn made_by_tern(kept: &std::path::Path) {
+        let state = places_in(kept).state;
+        std::fs::create_dir_all(&state).expect("its state");
+        std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
+    }
+
+    // KP0L6A's ruling (877ba9e2), 7 December 2026, on K205V7's read
+    // of a cured room (2637c125): a line a room's own session said
+    // that an earlier link held back from its home went by a later
+    // link only from the record the earlier one kept, which holds a
+    // line an hour from its sending, and a link reaches back ten
+    // minutes before the last word the last one heard. So a line
+    // held back more than an hour before that link ended reached
+    // home by no link after it, whatever the home then said. A room
+    // that comes to tell the machine that made it each line reads
+    // its own back a day, and once its link has stood, its home
+    // heard a keep past the reading, the link after reads back
+    // nothing the first one sent.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_reads_its_own_lines_a_day_back_once_for_the_machine_that_made_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let old = own_said_ago(&skiff, 3 * HOUR, 0);
+        let older = own_said_ago(&skiff, 25 * HOUR, 1);
+        let overheard = recent(3 * HOUR, "GU11ED", 2);
+        let body = json!({"id": overheard, "from": "GU11ED", "to": ["@WREN09"], "text": "a line"});
+        skiff.send_here(&overheard, said_on_worker(body, "gull"));
+        let before = crate::lines::said().len();
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        // A machine is said apart from a keep too, so no count of
+        // them says the keep that reads back has run: the log does.
+        let read = |_: &[Frame]| !said_read_back(before).is_empty();
+        let mut heard = keeps_until(&mut lines, read).await;
+        assert_eq!(
+            times(&heard, &older) + times(&heard, &overheard),
+            0,
+            "one over a day old went, or one it heard over a link: {heard:?}"
+        );
+        let wanted = "skiff read back 1 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 1 of them it isn't known to \
+                      hold";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says the reading once"
+        );
+        // A line written is no line arrived: a keep its home was
+        // heard before, then one it wasn't, marks nothing.
+        let marked = || {
+            let line = "skiff marks tern as sent each line its own sessions said until the \
+                        last word it heard: the link after this reads back no further";
+            (crate::lines::said().iter().skip(before)).any(|said| said == line)
+        };
+        heard_saying(&skiff, &mut writing, "heard-0").await;
+        heard.extend(through_keeps(&mut lines, 2).await);
+        assert!(
+            !marked(),
+            "a keep its home wasn't heard since the one before marked the reading"
+        );
+        // The link stands on, its home heard after each keep, until
+        // the room's log says the reading is marked.
+        for keep in 1..60 {
+            if marked() {
+                break;
+            }
+            heard_saying(&skiff, &mut writing, &format!("heard-{keep}")).await;
+            heard.extend(through_keeps(&mut lines, 1).await);
+        }
+        assert!(
+            marked(),
+            "the reading was never marked, its home heard after each of sixty keeps"
+        );
+        assert_eq!(
+            times(&heard, &old),
+            1,
+            "a line of its own from before the link's reach went to its maker other than \
+             once: {heard:?}"
+        );
+
+        end.abort();
+        let _ = end.await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let heard = through_keeps(&mut lines, 4).await;
+        assert_eq!(
+            times(&heard, &old),
+            0,
+            "the link after read back what the one before it had sent: {heard:?}"
+        );
+        assert_eq!(
+            said_read_back(before).len(),
+            1,
+            "and said a reading where it read nothing"
+        );
+    }
+
+    // Council 000106 (F1, F8, F16 and F20), the same day: a line
+    // written is no line arrived, and a reading goes out as a link
+    // opens, when a link that flaps is likeliest to drop. A reading
+    // whose link ended before its home was heard a keep past it is
+    // read again by the next, and what that sends twice is kept
+    // once.
+    #[tokio::test(start_paused = true)]
+    async fn a_reading_its_link_stood_no_keep_past_is_read_again_by_the_next() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let old = own_said_ago(&skiff, 3 * HOUR, 0);
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let went = |heard: &[Frame]| times(heard, &old) > 0;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
+
+        end.abort();
+        let _ = end.await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(
+            times(&heard, &old),
+            1,
+            "a reading its home was never heard after wasn't read again: {heard:?}"
+        );
+    }
+
+    // The same read: the cured room's log said it judged again the 0
+    // it held back as 32 of its lines went in that second. Where the
+    // hello already says the far end made this machine, the opening
+    // sent each line the last link kept as held before the log
+    // counted them, so the count was of what was left.
+    #[tokio::test(start_paused = true)]
+    async fn the_log_counts_what_the_last_link_held_back_from_the_machine_that_made_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, own) = skiff_said_to_wrens(0);
+        skiff
+            .keep_held_back("tern", &BTreeSet::from([own.clone()]), 0)
+            .expect("a memory store keeps");
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let said = said_of_its_own(&mut lines, "tern", before, 1).await;
+        let wanted = "skiff sends tern each line its own sessions say, since tern made this \
+                      machine, and judges again the 1 it held back";
+        assert_eq!(said, [wanted], "the count is of what the last link held");
+        let heard = keeps_until(&mut lines, |heard| times(heard, &own) > 0).await;
+        assert_eq!(times(&heard, &own), 1, "and it went once: {heard:?}");
     }
 
     // And the log says which rule such an end is sent by: one sent
