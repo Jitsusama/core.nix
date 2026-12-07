@@ -6,6 +6,7 @@
 # tests bound a run that may hang by the test pace (../../modules/test-pace),
 # so the source is cut from the folder holding them all.
 {
+  git,
   lib,
   rustPlatform,
   stdenv,
@@ -31,6 +32,8 @@ rustPlatform.buildRustPackage rec {
   };
   sourceRoot = "${src.name}/tools/changed-checks";
   cargoLock.lockFile = ./Cargo.lock;
+  # The folder probe's cases ask a repo of their own what git answers.
+  nativeCheckInputs = [ git ];
   env = lib.optionalAttrs stdenv.hostPlatform.isLinux {
     CHANGED_CHECKS_STRACE = "${strace}/bin/strace";
   };
