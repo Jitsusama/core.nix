@@ -54,3 +54,129 @@ async fn a_finding_under_the_nodes_name_that_answers_nothing_is_taken_unsaid() {
         "and it was held as refused all the same"
     );
 }
+
+#[tokio::test]
+async fn a_line_laid_under_the_nodes_name_is_never_taken() {
+    let shared = skiff();
+    let answered = "1796000000000-KESTRL-1-0000beef";
+    let each = [
+        ("mycelium@skiff", Intent::Question, None),
+        ("Mycelium@Skiff", Intent::Question, None),
+        ("my-celium_1@skiff", Intent::Question, None),
+        ("mycelium@skiff", Intent::Hold, None),
+        ("mycelium@skiff", Intent::Pivot, None),
+        ("mycelium@skiff", Intent::Fyi, None),
+        ("mycelium@skiff", Intent::Finding, Some(answered)),
+    ];
+
+    for (from, intent, re) in each {
+        let laid = laid(&shared, from, intent, re);
+        assert!(
+            !shared.takes(&laid),
+            "a line laid as {from}, a {intent:?} answering {re:?}, was taken"
+        );
+        assert!(
+            shared.refused_ids().contains(&laid.id),
+            "and {from}'s {intent:?} would be read again"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_finding_under_the_nodes_name_that_replaces_or_ends_is_never_taken() {
+    let shared = skiff();
+    let replaced = "1796000000000-mycelium@skiff-1-0000beef";
+
+    let mut replacing = laid(&shared, "mycelium@skiff", Intent::Finding, None);
+    replacing.supersedes = Some(replaced.to_owned());
+    let mut ending = laid(&shared, "mycelium@skiff", Intent::Finding, None);
+    ending.ends_hold = true;
+    let mut crossing = laid(&shared, "mycelium@skiff", Intent::Finding, None);
+    crossing.for_realm = Some("home".to_owned());
+    let mut inviting = laid(&shared, "mycelium@skiff", Intent::Finding, None);
+    inviting.invite = Some("harness".to_owned());
+
+    assert!(
+        !shared.takes(&replacing),
+        "a finding laid to replace a line was taken"
+    );
+    assert!(
+        !shared.takes(&ending),
+        "a finding laid to end a hold was taken"
+    );
+    assert!(
+        !shared.takes(&crossing),
+        "a finding laid to cross a realm was taken"
+    );
+    assert!(
+        !shared.takes(&inviting),
+        "a finding laid to have its hearers join a group was taken"
+    );
+}
+
+/// The one line the node's store keeps, as the node reads it.
+fn kept_alone(shared: &Shared<Memory>) -> Message {
+    let ids = shared.store.message_ids(0);
+    assert_eq!(ids.len(), 1, "one line is kept: {ids:?}");
+    let kept = shared.store.message(&ids[0]).expect("it is in the store");
+    mesh::message(&kept).expect("a message in shape")
+}
+
+#[tokio::test]
+async fn a_signal_the_node_said_is_refused_once_its_file_says_otherwise() {
+    let shared = skiff();
+    let signal = Draft {
+        from: "slack@skiff".to_owned(),
+        groups: vec![Group::new("outside.slack").expect("a valid group")],
+        intent: Some(Intent::Fyi),
+        text: "slack: 3 asked of you, up from 1; 5 today".to_owned(),
+        re: None,
+        realm: None,
+        proposes: false,
+    };
+    shared.speak(&signal).expect("the node says it");
+    let said = kept_alone(&shared);
+    assert!(shared.takes(&said), "the node's own signal wasn't taken");
+
+    let mut reworded = said.clone();
+    reworded.text = "slack: 90 asked of you, up from 1; 90 today".to_owned();
+    let mut readdressed = said.clone();
+    readdressed.groups = vec![Group::new("peer.skiff1").expect("a valid group")];
+    let mut asking = said.clone();
+    asking.intent = Some(Intent::Question);
+
+    assert!(
+        !shared.takes(&reworded),
+        "a signal reworded under the id the node said was taken"
+    );
+    assert!(
+        !shared.takes(&readdressed),
+        "a signal sent elsewhere under the id the node said was taken"
+    );
+    assert!(
+        !shared.takes(&asking),
+        "a signal made a question under the id the node said was taken"
+    );
+    assert!(shared.takes(&said), "and as the node said it, it still is");
+}
+
+#[tokio::test]
+async fn the_nodes_own_finding_made_a_question_in_its_file_is_refused() {
+    let shared = skiff();
+    shared.tell_settled("SKIFF1", "its trees stay on skiff".to_owned());
+    let said = kept_alone(&shared);
+    assert_eq!(
+        (said.from.as_str(), said.intent),
+        ("mycelium@skiff", Some(Intent::Finding)),
+        "the node tells a session where its trees stay as a finding of its own"
+    );
+    assert!(shared.takes(&said), "the node's own finding wasn't taken");
+
+    let mut asking = said;
+    asking.intent = Some(Intent::Question);
+
+    assert!(
+        !shared.takes(&asking),
+        "a finding made a question under the id the node said was taken"
+    );
+}
