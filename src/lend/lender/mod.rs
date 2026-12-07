@@ -484,7 +484,7 @@ enum Finds {
     ALend,
     /// A hand being taken that is none, a take-back or what is no
     /// lend: word of it, which leaves the machine holding none.
-    NoLend,
+    NoHand,
 }
 
 /// What the lender before this one kept through its node's start, held
@@ -824,7 +824,7 @@ impl Lender {
         let lend = handed.is_some();
         // Weighed first, so what is said of a lend past its time is
         // true of the hand that found it.
-        let finds = if lend { Finds::ALend } else { Finds::NoLend };
+        let finds = if lend { Finds::ALend } else { Finds::NoHand };
         let stood = self.stands_in_turn(now, finds).is_some();
         let (was, unkept) = {
             // Kept as it is held, so what is kept is never other than
@@ -924,7 +924,40 @@ impl Lender {
         self.noted
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .anew(machine, why)
+            .anew(machine, why, false)
+    }
+
+    /// Notes a key not had as [`Self::notes_anew`] notes a reason: one
+    /// no look at the lend sees, so a look that finds the budget
+    /// standing leaves it ([`Self::notes_none_a_look_sees`]) and only a
+    /// key had ends it.
+    pub fn notes_keyless(&self, machine: &str, why: &str) -> bool {
+        self.noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .anew(machine, why, true)
+    }
+
+    /// Counts a look at `machine` whose reason stands as its link last
+    /// said it, which says nothing and keeps the machine's place among
+    /// those noted: so past the most a machine whose link stands is
+    /// never forgotten before one no link looks at.
+    pub fn notes_still(&self, machine: &str) {
+        self.noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .still(machine);
+    }
+
+    /// Forgets why `machine` was last handed nothing where a look that
+    /// finds its budget standing sees that reason over, whichever link
+    /// noted it: a lend not read, more than one naming it, or none. A
+    /// key not had is kept, since such a look asks no key.
+    pub fn notes_none_a_look_sees(&self, machine: &str) {
+        self.noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .none_a_look_sees(machine);
     }
 
     /// Forgets why `machine` was last handed nothing, as it is handed a
@@ -1059,13 +1092,18 @@ impl Lender {
                 spelt(ago)
             ),
             // A hand that is a lend takes its place in the same turn,
-            // so the machine holds none for no moment and says none.
+            // and a node takes its hands and its looks on one thread,
+            // with no wait between this end and that lend being held:
+            // so no look finds the machine holding none, and the line
+            // says none. The turn alone wouldn't keep a look made on
+            // another thread out of that gap, which weighs what is
+            // held before it waits for the turn.
             (None, Finds::ALend) => said!(
                 "mycelium: what {from} handed this machine {} ago is past its time as \
                  {from}'s next word comes",
                 spelt(ago)
             ),
-            (None, Finds::NoLend) => said!(
+            (None, Finds::NoHand) => said!(
                 "mycelium: what {from} handed this machine {} ago is past its time as \
                  {from}'s next word comes, so it holds none and borrows each from {from}",
                 spelt(ago)

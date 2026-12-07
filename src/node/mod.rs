@@ -38829,6 +38829,17 @@ exec sleep 30 >/dev/null 2>&1
             Some("minted"),
             "what osprey feeds skiff is written"
         );
+        let mut no_lend = fed("minted-later");
+        no_lend.lend = json!({"vms": 3});
+        assert!(
+            shared.take_hands("osprey", no_lend).is_err(),
+            "a hand whose lend isn't one is refused"
+        );
+        assert_eq!(
+            written().as_deref(),
+            Some("minted-later"),
+            "and what it feeds is written all the same, though it ends the lend"
+        );
         assert_eq!(
             shared.take_hands("osprey", crate::lend::Hands::taken_back()),
             Ok(Response::Handed)

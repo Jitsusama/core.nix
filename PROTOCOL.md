@@ -11780,11 +11780,14 @@ lend: WHY`: that the
 machine is cut off, that no lend names it, or that its lend names no
 budget to hand it. The lender's node keeps the reason it last said of
 each machine, so one is said again only where it changed, the
-machine was handed a budget between, or a look of the link that said
-it found the budget the machine's own again, never at each look or
-each time its link comes up. It keeps them of 1,024 machines: past
+machine was handed a budget between, or a look of any link to it
+found the budget the machine's own again, never at each look or
+each time its link comes up. Such a look asks no key, so it ends
+every reason but a key not had, which only a key had ends. It
+keeps them of 1,024 machines: past
 those the one asked of longest ago is forgotten for each new one, a
-machine being asked of as its link comes up, so a machine that
+machine being asked of as its link comes up and at each look while
+its reason stands, so a machine that
 never links again holds no place, and one forgotten has its reason
 said once more when its link next comes up, never at each look. Each
 look reads the cuts and the file once, and whether the machine is
@@ -11849,10 +11852,16 @@ lapsed. Each word is of what one look at what it held found, and a
 hand taken and a look that ends a lend each have their turn, so the
 log's lines come in the order the changes did; the tokens fed with a
 hand are written within its turn, so the tokens written last and
-the lend held, or left as nothing, are of one hand. They are written
-whatever that hand's lend is, one refused as no lend among them, and
-stand until their own time. A node takes its hands on one thread, so
-the turn guards one that some day doesn't. Its counts and cuts are
+the lend held, or left as nothing, are of one hand. A hand refused
+as no lend has the tokens it carries written all the same, and
+takes none away, though it ends the lend: a token stands until its
+own time. A take-back writes none, whatever it carries, and takes
+away every token fed before it. A node takes its hands and its
+looks on one thread, and a hand's turn waits on nothing, so no
+look comes between a lend
+past its time ending and the lend that takes its place; the turn
+alone wouldn't keep one made on another thread out. Its counts and
+cuts are
 kept in `lend/handed/` under the
 account's state folder, and the cuts in `lend/cuts.json`, which
 `mycelium lend cut` writes, cut it off too. Once it holds one, each
