@@ -989,17 +989,28 @@ def test_keep_awake_is_one_row_beside_power_found_by_awake_and_sleep(shell: Shel
             lambda shown: shown["typed"] == typed and "Keep Awake" in shown["rows"]  # noqa: B023
         )
         shell.close_launcher()
-    # Found by words its name doesn't say, it shows them after its name, so he sees why
-    # it's there; found by its name, it shows none.
+
+
+def test_a_row_found_by_other_words_says_them_after_its_name(shell: Shell) -> None:
+    """A row found by words its name doesn't say is handed them to draw after its name.
+
+    So he sees why it's there. What's read is what the drawn row was given, so a row that
+    lost its word fails here. Found by its name, a row is given none: that pair holds only
+    that a find by name asks for no word. Which words a name says is the table's to hold
+    (tests/fuzzy.qml), and a plural typed over the reviews' rows is replayed where they are
+    served (found-from-a-terminal-on-niri-test.py).
+    """
+
+    def says(typed: str, also: str, shown: Json) -> bool:
+        return bool(
+            shown["typed"] == typed
+            and (shown["selected"] or {}).get("name") == "Keep Awake"
+            and shown["selected"]["also"] == also
+        )
+
     for typed, also in (("let it", "let it"), ("keep aw", "")):
         shell.answer(typed)
-        shell.launcher_until(
-            lambda shown: (
-                shown["typed"] == typed  # noqa: B023
-                and (shown["selected"] or {}).get("name") == "Keep Awake"
-                and shown["selected"]["also"] == also  # noqa: B023
-            )
-        )
+        shell.launcher_until(functools.partial(says, typed, also))
         shell.close_launcher()
 
 

@@ -358,33 +358,67 @@ function words(query) {
 
 // The word that found a thing by what else it's called ("sleep" for
 // Suspend the machine), shown after its name so he can see why it's there:
-// the run of its other words that each word typed starts, or the first
-// one, and "" when its name says every word typed. A name says a word that
-// starts one of its own, a hyphened one closed up or one without the marks
-// around it too, or that is one of its own in the plural: "reviews" over
-// "Review tern#12" told him nothing the name hadn't, on every row (WCJQSG,
-// 2026-12-07). Only a name's word of three letters or more has a plural
-// here, or "a" would say "as" and "in" "ins"; and the letter before an
-// "-es" is the name's unless it is a word of the row's own ("note" beside
-// Not now), so "boxe" on the way to "boxes" shows nothing for one key. A
+// the run of its other words that the words typed start, each of them one
+// its name doesn't say, or the first of those, and "" when there's none.
+// A name says a word that starts one of its own, which start where
+// the matcher above starts one (after a space or a mark, at a capital, at
+// a digit) and with its hyphens closed up too, or that is one of its own
+// in the plural: "reviews" over "Review tern#12" told him nothing the name
+// hadn't, on every row (WCJQSG, 2026-12-07). Only a name's word of three
+// letters or more has a plural here, or "a" would say "as" and "it" "its",
+// at the cost of "prs" shown over a PR; "-es" makes one only after a hiss
+// ("boxes", never "notes" from Not now); and a word of the row's own that
+// is its name's plural is the name's, so "boxe" on the way to "boxes"
+// shows nothing, unless another of the row's words starts so ("boxed"). A
 // plural that is another word ("news" over New window) is still taken as
-// the name's.
+// the name's. Only what a row can draw of a name is read, so a title
+// another program wrote costs no more than a name of ours.
+const NAME_READ = 200;
+const HISS = /(?:[sxz]|[cs]h)$/;
+
 function saidAs(typed, name, keywords) {
-    const bare = word => word.replace(/^[!-/:-@[-`{-~]+|[!-/:-@[-`{-~]+$/g, "");
-    const named = Array.from(new Set(words(name).reduce((all, word) =>
-        all.concat([word, word.replace(/-/g, ""), bare(word)]), []))).filter(one => one !== "");
-    const own = words(keywords).filter(word => !named.includes(word));
-    const inName = word => named.some(one => one.startsWith(word) || (one.length >= 3
-        && (word === `${one}s` || word === `${one}es`
-            || (word === `${one}e` && !own.includes(word)))));
-    const typedOwn = words(typed).filter(word => !inName(word));
-    if (typedOwn.length === 0 || own.length === 0)
+    const written = String(name).slice(0, NAME_READ);
+    const forms = [written, written.replace(/-/g, "")].map(source => {
+        const starts = new Set();
+        let before = white;
+        for (let j = 0; j < source.length; j++) {
+            const kind = kindOf(source[j]);
+            if (kind !== white
+                && (before === white || (kind >= lower && bonusFor(before, kind) > 0)))
+                starts.add(j);
+            before = kind;
+        }
+        const folded = source.split("").map(c => {
+            const small = c.toLowerCase();
+            return small.length === 1 ? small : c;
+        }).join("");
+        return { source, folded, starts };
+    });
+    // Whether a word of the name starts with these letters, or, whole, is them.
+    const has = (stem, whole) => forms.some(({ source, folded, starts }) => {
+        for (const at of starts) {
+            const end = at + stem.length;
+            if (folded.startsWith(stem, at) && (!whole || end === source.length
+                || starts.has(end) || kindOf(source[end]) < lower))
+                return true;
+        }
+        return false;
+    });
+    const ends = (word, ending) => word.length >= 3 + ending.length && word.endsWith(ending)
+        && has(word.slice(0, -ending.length), true);
+    const plural = word => ends(word, "s")
+        || (ends(word, "es") && HISS.test(word.slice(0, -2)));
+    const named = word => has(word, false) || plural(word);
+    const own = words(keywords).filter(word => !named(word));
+    const typedOwn = words(typed)
+        .filter(word => !named(word) && own.some(one => one.startsWith(word)));
+    if (typedOwn.length === 0)
         return "";
     for (let at = 0; at + typedOwn.length <= own.length; at++) {
         if (typedOwn.every((word, i) => own[at + i].startsWith(word)))
             return own.slice(at, at + typedOwn.length).join(" ");
     }
-    return own.find(word => word.startsWith(typedOwn[0])) ?? "";
+    return own.find(one => one.startsWith(typedOwn[0]));
 }
 
 // What match answers for an item that doesn't match, shared so a miss

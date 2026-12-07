@@ -208,6 +208,13 @@ def test_a_terminal_is_told_what_the_launcher_lists_for_the_same_words(shell: Sh
     assert [name for name in listed if name in told] == told, (
         f"a terminal was told {told} where typing lists {listed}"
     )
+    # A review's name says the word typed, in the plural, so its drawn row is handed no
+    # word to say after it: "reviews" stood in quotes on every one (WCJQSG, 2026-12-07).
+    shell.launcher_until(
+        lambda shown: (
+            (shown["selected"] or {}).get("name") in told and shown["selected"]["also"] == ""
+        )
+    )
     shell.close_launcher()
 
 
