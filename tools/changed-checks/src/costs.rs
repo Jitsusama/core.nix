@@ -15,8 +15,25 @@
 //! the next cuts where the cost is: a stretch of costly checks goes in
 //! small chunks, the rest by weight as before, and the costliest chunk
 //! begins first. A chunk that was cut smaller says more of its checks, so
-//! what a larger one would say of them later is passed over. Nothing kept
-//! is nothing known, and the chunks are then those weight alone makes.
+//! what a larger one would say of them later is passed over, unless its
+//! time is far from what its checks are kept as costing: a check grows
+//! costly, or cheap, after a small chunk spoke for it, and the round over
+//! this found such a figure would stand for good and hide the chunk it
+//! made slow. A chunk so belied gives each of its checks its share afresh.
+//! Nothing kept is nothing known, and the chunks are then those weight
+//! alone makes.
+//!
+//! The costs are a hint, kept by system and check name alone, so two
+//! repositories on a machine share them for checks of one name. They
+//! never change which checks are evaluated, only which go together, with
+//! two things that follows from. Where the base itself reads a built
+//! path, a change's own read is told from the base's chunk by chunk
+//! (`refusing.rs`), so which reads share a chunk now moves with the
+//! costs, as it did with the names. And a share is fair only where costs
+//! add: checks that share a costly evaluation cost that much apiece once
+//! apart, and nothing here puts them back together. On 7 December the
+//! tree showed none: cut in tens it cost 7 s more for each evaluation
+//! added and no more.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -42,6 +59,23 @@ const PARTS: u64 = 32;
 /// The least cost a chunk is cut down to, in milliseconds. Below this
 /// an evaluation's own cost is a tenth or more of what it does.
 const LEAST: u64 = 60_000;
+
+/// The most one check is kept as costing, in milliseconds: an hour, far
+/// past any, so that no figure a file holds can make the sums run over.
+const MOST_EACH: u64 = 3_600_000;
+
+/// How far a chunk's time may be from what its checks are kept as
+/// costing, past twice or half of it, before they are taken as wrong, in
+/// milliseconds: a busy machine doubles a chunk's time, and no chunk
+/// under half a minute is worth cutting otherwise.
+const SLACK: u64 = 30_000;
+
+/// Whether a chunk that took `measured` belies the `expected` its checks
+/// are kept as costing: one is more than twice the other and [`SLACK`].
+fn belies(measured: u64, expected: u64) -> bool {
+    let (less, more) = (measured.min(expected), measured.max(expected));
+    more > less.saturating_mul(2).saturating_add(SLACK)
+}
 
 /// What a check is taken to add to an evaluation, in milliseconds, and
 /// how many checks shared the evaluation that said so.
@@ -71,25 +105,33 @@ pub fn kept(at: &Path) -> Costs {
         .unwrap_or_default();
     read.into_iter()
         .filter_map(|(name, cost)| {
-            let each = cost.get(0)?.as_u64()?;
+            let each = cost.get(0)?.as_u64()?.min(MOST_EACH);
+            // A count of none says no chunk measured it.
             let of = usize::try_from(cost.get(1)?.as_u64()?).ok()?;
-            Some((name, Cost { each, of }))
+            (of > 0).then_some((name, Cost { each, of }))
         })
         .collect()
 }
 
 /// Take in what one chunk's evaluation `took`: its own cost apart, each
 /// of its checks is taken to have added an equal share. A check a
-/// smaller chunk has spoken for keeps what that said.
+/// smaller chunk has spoken for keeps what that said, unless this chunk's
+/// time belies what its checks are kept as costing together.
 pub fn learn(costs: &mut Costs, chunk: &[String], took: Duration) {
     let of = chunk.len();
     let Some(among) = u64::try_from(of).ok().filter(|among| *among > 0) else {
         return;
     };
     let took = u64::try_from(took.as_millis()).unwrap_or(u64::MAX);
-    let each = took.saturating_sub(OWN) / among;
+    let measured = took.saturating_sub(OWN).min(MOST_EACH);
+    let each = measured / among;
+    let expected: Option<u64> = chunk
+        .iter()
+        .map(|name| costs.get(name).map(|known| known.each))
+        .sum();
+    let belied = expected.is_some_and(|expected| belies(measured, expected));
     for name in chunk {
-        if costs.get(name).is_none_or(|known| known.of >= of) {
+        if belied || costs.get(name).is_none_or(|known| known.of >= of) {
             costs.insert(name.clone(), Cost { each, of });
         }
     }
@@ -297,21 +339,85 @@ mod tests {
         learn(&mut costs, &all[..2], Duration::from_secs(67));
         learn(&mut costs, &all[2..3], Duration::from_secs(3));
         // A larger chunk says less of each check, and the same size
-        // says it afresh.
-        learn(&mut costs, &all, Duration::from_secs(407));
+        // says it afresh. The four are kept as 70 s together, which 100 s
+        // doesn't belie.
+        learn(&mut costs, &all, Duration::from_secs(107));
         learn(&mut costs, &all[2..3], Duration::from_secs(9));
-        let each: Vec<(u64, usize)> = all
-            .iter()
-            .map(|name| (costs[name].each, costs[name].of))
-            .collect();
+        let each = |costs: &Costs| -> Vec<(u64, usize)> {
+            all.iter()
+                .map(|name| (costs[name].each, costs[name].of))
+                .collect()
+        };
         assert_eq!(
-            each,
-            [(30_000, 2), (30_000, 2), (2_000, 1), (100_000, 4)],
+            each(&costs),
+            [(30_000, 2), (30_000, 2), (2_000, 1), (25_000, 4)],
             "a smaller chunk wasn't believed over a larger, a larger was over a smaller, \
              or one of the same size wasn't taken afresh"
         );
         learn(&mut costs, &[], Duration::from_secs(9));
         assert_eq!(costs.len(), 4, "no checks at all were given a cost");
+    }
+
+    #[test]
+    fn a_chunk_far_from_what_its_checks_are_kept_as_costing_says_each_afresh() {
+        let all = named("check", 4);
+        let kept = |each: u64| -> Costs {
+            all.iter()
+                .map(|name| (name.clone(), Cost { each, of: 1 }))
+                .collect()
+        };
+        let shared = |each: u64| -> Costs {
+            all.iter()
+                .map(|name| (name.clone(), Cost { each, of: 4 }))
+                .collect()
+        };
+        // Kept as 40 s together by chunks of one. Twice that and half a
+        // minute is 110 s, so 110 s leaves them and 111 s doesn't.
+        let mut costs = kept(10_000);
+        learn(&mut costs, &all, Duration::from_secs(117));
+        assert_eq!(
+            costs,
+            kept(10_000),
+            "a chunk within twice and half a minute was believed"
+        );
+        learn(&mut costs, &all, Duration::from_secs(118));
+        assert_eq!(
+            costs,
+            shared(27_750),
+            "a check grown costly since a chunk of one spoke for it stays hidden"
+        );
+        // And the other way: kept as 400 s, they take 184 s and less.
+        let mut costs = kept(100_000);
+        learn(&mut costs, &all, Duration::from_secs(192));
+        assert_eq!(
+            costs,
+            kept(100_000),
+            "a chunk within half and half a minute was believed"
+        );
+        learn(&mut costs, &all, Duration::from_secs(191));
+        assert_eq!(
+            costs,
+            shared(46_000),
+            "checks grown cheap since chunks of one spoke for them stay cut apart"
+        );
+        // One of them unknown, nothing says what the rest should cost.
+        let mut costs = kept(10_000);
+        costs.remove(&all[3]);
+        learn(&mut costs, &all, Duration::from_secs(407));
+        assert_eq!(
+            (costs[&all[0]], costs[&all[3]]),
+            (
+                Cost {
+                    each: 10_000,
+                    of: 1
+                },
+                Cost {
+                    each: 100_000,
+                    of: 4
+                }
+            ),
+            "a chunk holding an unknown check was taken to belie the others"
+        );
     }
 
     #[test]
@@ -357,13 +463,19 @@ mod tests {
         );
         fs::write(
             &at,
-            "{\"check-000\": [5000, 1], \"odd\": \"x\", \"short\": [1]}",
+            "{\"check-000\": [5000, 1], \"odd\": \"x\", \"short\": [1], \"none\": [5000, 0]}",
         )
         .expect("written");
         assert_eq!(
             kept(&at),
             costing(&all[..1], 5_000),
-            "an entry that isn't a cost and a count wasn't passed over"
+            "an entry that isn't a cost and a count of one or more wasn't passed over"
+        );
+        fs::write(&at, "{\"check-000\": [18446744073709551615, 1]}").expect("written");
+        assert_eq!(
+            kept(&at),
+            costing(&all[..1], MOST_EACH),
+            "a cost past an hour wasn't held to one, so sums of them could run over"
         );
         fs::write(&at, "not json").expect("written");
         assert_eq!(

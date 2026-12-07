@@ -33,7 +33,8 @@
 //!
 //! The checks are evaluated a few dozen at a time, in a nix eval each, a VM
 //! test counting four, two evaluations at once, or up to eight on a builder
-//! with the cores and memory for them (`checks.rs` says why, and
+//! with the cores and memory for them (`checks.rs` says why, `costs.rs`
+//! cuts them smaller where this machine's last runs found them costly, and
 //! `evaluating.rs` evaluates them), rather than all in one, which held
 //! every check at once and reached 24 GB on a machine many sessions
 //! share; each evaluation's memory goes when it
