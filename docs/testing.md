@@ -392,23 +392,13 @@ Each pass `ready` reads there costs a diff of what main moved since its
 base, so it reads at most two of a change's passes that share files with
 main's moves; a clean pass past those goes unread, which costs a run at
 the head, and never lets a stale
-pass merge. Two changes sharing a file merge in the order their gates
-started, so the one nearly through isn't the one made to run again:
-`nix-offload there --changed` says each gate going in
-`nix-offload/running/<pid>.json` and keeps its start with its pass, and
-`ready` holds a head while a gate that started before its own, in
-another tree, still runs and changes one of its files other than the
-lists. `ready --wait` waits that out itself, asking again every 30
-seconds, so the head goes the moment the gate ends rather than when
-someone asks again; the merge gate asks without it, since its own clock
-would stop a long wait. A gate whose process is gone, or that started three hours ago, holds
-nothing back. A change run again after a merge left its pass stale keeps
-its tree's place, the start of the first gate `ready` saw there in the last
-six hours (`places.json` in the net's state), so it goes behind only the
-gates that started before that one. A change that passed waits so for at
-most 15 minutes from its pass, then goes first: waiting saves the other
-gate's run only by costing this change one of its own, and a tree that
-keeps running again keeps its early place for good. A machine switches only
+pass merge. `ready` holds no head for another's gate: a writer
+merges the minute its own checks pass at its head, and one whose pass a
+merge then left stale takes main in and runs again for what main moved.
+Until 2026-12-07 two changes sharing a file merged in the order their
+gates started: `ready` held the later one while the earlier gate ran and
+for ten minutes after, and `ready --wait` waited that out. It was a queue
+of heads, and it went with the train. A machine switches only
 to merged main, and a bad switch is undone by switching back to the
 generation before it.
 
