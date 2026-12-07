@@ -5181,4 +5181,34 @@ mod tests {
         assert!(made.success(), "a pipe");
         assert!(!left(dir.path(), "s-pipe", since), "a pipe is no done file");
     }
+
+    // What held before a done file said when it was written, and holds
+    // of one that says no time it can be held to: none, one that is no
+    // time, one ahead of this machine's clock, which only its writer's
+    // word puts there, and one in a file naming another session.
+    #[test]
+    fn a_done_file_saying_no_time_it_can_be_held_to_is_judged_by_when_it_changed() {
+        let dir = tempfile::tempdir().expect("a handover");
+        let (since, before, after) = a_start_and_around_it();
+        let ahead = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+        let within = since + jiff::SignedDuration::from_millis(1);
+        for (session, names, at) in [
+            ("s-none", "s-none", None),
+            ("s-word", "s-word", Some(json!("soon"))),
+            ("s-count", "s-count", Some(json!(7))),
+            ("s-ahead", "s-ahead", Some(json!(ahead.to_string()))),
+            ("s-misfiled", "s-other", Some(json!(within.to_string()))),
+        ] {
+            done_stamped(dir.path(), session, (names, at.clone()), before);
+            assert!(
+                !left(dir.path(), session, since),
+                "{session}: changed before the carry began, it is not its leaving"
+            );
+            done_stamped(dir.path(), session, (names, at), after);
+            assert!(
+                left(dir.path(), session, since),
+                "{session}: changed since the carry began, it is"
+            );
+        }
+    }
 }
