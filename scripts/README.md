@@ -103,7 +103,8 @@ Programs run beside the repository rather than built into the command:
   Tests added by a `test` commit whose subject says it pins
   (`test(scope): pin that ...`) and which touches tests alone are
   pins: each is run on main's code with the rest and must pass there,
-  named and counted apart, and one that fails there fails the check. A
+  named and counted apart, and one that fails there fails the check,
+  a change of tests alone apart, as said below. A
   pin a later commit rewrote, or one whose name another commit adds
   too, is judged as any test is, and so is every pin where any `test`
   commit in the range touches a Rust file other than as a test's
@@ -162,9 +163,12 @@ Programs run beside the repository rather than built into the command:
   touches any line a node runs is never one of these, and one that
   adds a Rust file, an `#[ignore` or a `#[cfg` other than
   `#[cfg(test)]` is built as before, the check saying why. Not said
-  of a change passed so: that a pin never ran, in a file the build
-  already left out or under an attribute that stood before, and that
-  tests of its name elsewhere disagree.
+  of a change passed so: that a pin fails, which the suite at HEAD
+  alone says, so its writer owes that run, rc 0, before the change
+  merges and names its rc and the minute it ended in the landing
+  line beside the `Nothing judged` line; that a pin never ran, in a
+  file the build already left out or under an attribute that stood
+  before; and that tests of its name elsewhere disagree.
   A writer may run it beside the suite rather than after it where a
   third build slot is free, asking the cores through the door
   (`pick-room --cores N`): its own gate's order, and no rule.

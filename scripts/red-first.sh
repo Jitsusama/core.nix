@@ -115,7 +115,9 @@
 # any line a node runs is never one of these. Nor is one that adds a
 # Rust file, or a line holding `#[ignore` or a `#[cfg` other than
 # `#[cfg(test)]`: those are built as before, the check saying why,
-# since the build alone says a pin was ignored or never named.
+# since the build alone says a pin was ignored or never named. A pin
+# that fails, in a change passed so, is not said here: the suite at
+# HEAD says it, and its writer owes that run before the change merges.
 #
 # It reads the repository from its top, wherever it is asked from: git
 # reads a path given it as from the folder it is run in.
@@ -1012,9 +1014,11 @@ done <<< "${pins}"
 # nothing may name to be built; and an added line holding `#[ignore`
 # or a `#[cfg` other than `#[cfg(test)]`, under which a pin may
 # never run. What is no longer
-# said of a change passed here: that a pin in a file the build
-# already left out, or under an attribute that stood before, never
-# ran, and that tests of its name elsewhere disagree.
+# said of a change passed here: that a pin fails, which the suite at
+# HEAD alone says and its writer owes before the change merges; that
+# a pin in a file the build already left out, or under an attribute
+# that stood before, never ran; and that tests of its name elsewhere
+# disagree.
 if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
   whole=$(git rev-parse --verify "${head}^{tree}")
   builds=""
