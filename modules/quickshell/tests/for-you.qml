@@ -1326,21 +1326,37 @@ QtObject {
             [Gone.windowsOwner(windowed, 7), Gone.windowsOwner(windowed, 9),
                 Gone.windowsOwner(windowed, 8), Gone.windowsOwner([], 7)], ["A", "", "", ""]);
         // He was at a window once the keys leave it for another having
-        // stayed; a layer taking them is no leaving, and as they come
-        // back to the same window its stay begins again.
+        // stayed. A layer taking them is no leaving and its time is none
+        // in the window: the stay goes on as they come back, and ended
+        // as the layer took them where they go on to another window.
         const keysIn = Gone.keysMoved(Gone.keysNowhere(), 7, 1000);
         const leaving = (keys, at) => Gone.keysMoved(keys, 5, at).left;
         expect("the first window seen is left by none, and one stayed in is the one left",
             [keysIn.left, keysIn.keys.window, leaving(keysIn.keys, 4000)], [null, 7, 7]);
         expect("a window the keys only crossed is none he was at",
             leaving(keysIn.keys, 3999), null);
-        const layered = Gone.keysMoved(keysIn.keys, null, 5000);
-        expect("a layer taking the keys is no leaving, and the window is left through it",
-            [layered.left, leaving(layered.keys, 6000)], [null, 7]);
+        const layered = Gone.keysMoved(keysIn.keys, null, 2000);
+        const onward = Gone.keysMoved(layered.keys, 5, 9000);
+        expect("gone on from a layer, the stay ended as the layer took the keys",
+            [layered.left, onward.left, onward.at], [null, null, 2000]);
+        const longer = Gone.keysMoved(Gone.keysMoved(keysIn.keys, null, 5000).keys, 5, 60000);
+        expect("and one stayed in till then is left as of then", [longer.left, longer.at],
+            [7, 5000]);
         const returned = Gone.keysMoved(layered.keys, 7, 8000);
-        expect("come back to the same window, its stay begins again",
-            [returned.left, leaving(returned.keys, 9000), leaving(returned.keys, 11000)],
+        expect("come back from a layer, the stay goes on from where it stood",
+            [returned.left, leaving(returned.keys, 9999), leaving(returned.keys, 10000)],
             [null, null, 7]);
+        // He took a row out: the stay in the window he pressed d from
+        // begins again, whether the launcher takes him on or shuts.
+        const cleared = Gone.keysCleared(Gone.keysMoved(keysIn.keys, null, 50000).keys, 51000);
+        const shutOver = Gone.keysMoved(cleared, 7, 52000).keys;
+        expect("a row taken out, the window he pressed d from counts only if he stays on",
+            [leaving(cleared, 90000), leaving(shutOver, 54999), leaving(shutOver, 55000),
+                leaving(Gone.keysCleared(keysIn.keys, 50000), 52999)], [null, null, 7, null]);
+        expect("an ask raised after the keys left its window is none he saw there",
+            Gone.stoodBy(["item:Sign In", "want:A:question:1", spells[0], spells[1]],
+                Date.parse("2026-12-07T15:30:00.000Z")),
+            ["item:Sign In", "want:A:question:1", spells[0]]);
         expect("nor holding nothing, nor one he never took out, nor a given row's words",
             [Gone.holdsOnly(folded, agents, []), Gone.holdsOnly(folded, toRead, ["look:x"]),
                 Gone.holdsOnly(out, breached.key, [breached.name, breached.side])],

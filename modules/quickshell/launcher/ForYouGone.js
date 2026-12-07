@@ -308,29 +308,47 @@ function windowsOwner(sessions, focused) {
 const STAYED = 3000;
 
 // Where the keys are, before any window is known to have had them:
-// which `window`, `since` when, and whether a layer has them for now.
+// which `window`, `since` when, and from when a layer has had them
+// (`awayAt`), null while none does.
 function keysNowhere() {
-    return { window: null, since: 0, away: false };
+    return { window: null, since: 0, awayAt: null };
 }
 
 // Where the keys are once niri says `focused` has them at `now`, none
-// while a layer does, and the window they `left` having stayed in it,
-// or null. He was at a window until the keys left it for another, so
-// it's as they leave that he has been, to all it asked while he was
-// there. A layer taking them is no leaving, the launcher's own among
-// those; as they come back to the same window its stay begins again,
-// so the window he pressed d from counts only if he stays on after.
+// while a layer does; the window they `left` having stayed in it, or
+// null; and `at` when they left it. He was at a window until the keys
+// left it for another, so it's as they leave that he has been, to all
+// it asked while he was there. A layer taking them is no leaving, the
+// launcher's own among those, and the time it has them is none in the
+// window: the stay goes on as they come back, and where they go on to
+// another window it ended as the layer took them.
 function keysMoved(keys, focused, now) {
     if (focused === null) {
-        return { keys: { window: keys.window, since: keys.since, away: true }, left: null };
+        const awayAt = keys.awayAt ?? now;
+        return { keys: { window: keys.window, since: keys.since, awayAt }, left: null, at: now };
     }
+    const until = keys.awayAt ?? now;
     if (keys.window !== null && String(keys.window) === String(focused)) {
-        const since = keys.away ? now : keys.since;
-        return { keys: { window: keys.window, since, away: false }, left: null };
+        const since = keys.since + (now - until);
+        return { keys: { window: keys.window, since, awayAt: null }, left: null, at: now };
     }
-    const stayed = keys.window !== null && now - keys.since >= STAYED;
+    const stayed = keys.window !== null && until - keys.since >= STAYED;
     const left = stayed ? keys.window : null;
-    return { keys: { window: focused, since: now, away: false }, left };
+    return { keys: { window: focused, since: now, awayAt: null }, left, at: until };
+}
+
+// Where the keys are once he took a row out at `now`: the stay in the
+// window he pressed d from begins again, so that window counts only if
+// he stays on after, whether the launcher shuts over it or takes him on.
+function keysCleared(keys, now) {
+    return { window: keys.window, since: now, awayAt: keys.awayAt === null ? null : now };
+}
+
+// Those of `names` that stood by `at`, in milliseconds: a session's ask
+// raised after the keys left its window is none he saw there. A since
+// that says no time stood always.
+function stoodBy(names, at) {
+    return names.filter(name => !(Date.parse(wantOf(name)?.since ?? "") > at));
 }
 
 // The addresses of the sessions whose asks the row `key` held as he took

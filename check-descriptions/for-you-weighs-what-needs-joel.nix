@@ -14,8 +14,9 @@
   one that wasn't there, a session's ask the same ask whenever it was raised until he has been
   to that session and from then only the one that stood as he went, a window with the keys
   being a session's only where no other is placed in it, and he having been at one only as
-  the keys leave it for another after staying, a layer taking them no leaving and their
-  coming back beginning the stay again, one of Lately's rows by its
+  the keys leave it for another after staying, a layer taking them no leaving and its time
+  none in the window, the stay beginning again as he takes a row out, and an ask raised
+  after the keys left none he saw, one of Lately's rows by its
   critical notices the same way, each
   named by its id, when it came and when it was last raised, never its words, Sessions
   to Reopen by its sessions, each named by its id and the offer it came in, and left out as
