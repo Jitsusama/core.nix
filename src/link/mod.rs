@@ -19070,6 +19070,33 @@ mod tests {
         }
     }
 
+    // A gift is to a machine by its name, which only a worker's way
+    // in holds an end to. So no gift opens a session on a quest kept
+    // home to a sibling, though a session of the sibling's own says
+    // it works on that quest.
+    #[tokio::test(start_paused = true)]
+    async fn a_gift_opens_no_session_on_a_quest_kept_home_to_a_sibling_that_works_on_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let places = places_keeping_home(dir.path());
+        places.give("tern", KEPT_HOME).expect("given to tern");
+        store.start_here("kept", row_on("kept", KEPT_HOME, "A Title Kept Home"), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let terns = json!({"session": "tern01", "addresses": [], "groups": [],
+                           "quest": KEPT_HOME});
+        says(&mut far, &sibling_opening(terns)).await;
+        let heard = heard_once_terns_lives(&store, &mut lines).await;
+
+        let kept = last_said_of(&heard, "kept");
+        assert_eq!(kept["quest"], KEPT_HOME, "the id is told: {kept}");
+        let crossed = crossed(&heard);
+        assert!(
+            !crossed.contains("Title Kept Home"),
+            "a gift opened a session on a quest kept home to a sibling: {crossed}"
+        );
+    }
+
     // A home tells a room whole each of its own sessions that shares a
     // quest with one of the room's, less what only a launcher reads:
     // its step and what it waits on went with it, at each step.
