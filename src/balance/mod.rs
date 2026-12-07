@@ -787,7 +787,7 @@ mod tests {
     // Council 000119: the why is a machine's own free text where it
     // says the taint of itself, so the row keeps a bounded part of it.
     #[test]
-    fn a_cordons_why_is_kept_at_a_hundred_and_twenty_characters_at_most() {
+    fn a_cordons_why_is_kept_at_a_hundred_and_twenty_characters_and_a_mark_at_most() {
         use crate::declared::{Effect, Taint};
         let kept = |why: String| {
             let mut one = machine("tern", 16, 64, 40, 4.6, 20);
@@ -820,6 +820,15 @@ mod tests {
         // One already kept comes back as it is, so a row is cut once.
         let once = kept("x".repeat(500)).expect("a why");
         assert_eq!(kept(once.clone()), Some(once));
+        // Council 000121: so does one whose cut was ended short of the
+        // bound, and a cut ends in no joiner left joining nothing.
+        let long = format!("{} {}", "a".repeat(119), "b".repeat(10));
+        let ended = kept(long).expect("a why");
+        assert_eq!(kept(ended.clone()), Some(ended));
+        let joined = format!("{}\u{200d}{}", "\u{e9}".repeat(119), "\u{e9}".repeat(10));
+        let unjoined = format!("{}\u{2026}", "\u{e9}".repeat(119));
+        assert_eq!(kept(joined), Some(unjoined.clone()), "a joiner at the cut");
+        assert_eq!(kept(unjoined.clone()), Some(unjoined));
     }
 
     // Council 000120: a machine that refuses by the cordon's key takes

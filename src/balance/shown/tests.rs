@@ -80,15 +80,23 @@ fn an_imbalanced_realm_says_who_carries_more_and_what_follows() {
         "{shown}"
     );
     assert!(shown.contains("new work leans to osprey"), "{shown}");
-    // Council 000120: the whole of what follows where nothing holds
-    // the lean, to its end.
-    assert!(
-        shown.contains(
-            "; place weighs\n            headroom, so new work leans to osprey until the two even out\n"
-        ),
-        "{shown}"
-    );
     assert!(!shown.contains('\x1b'), "{shown}");
+}
+
+// Council 000120: the whole of what follows where nothing holds the
+// lean, to its end; council 000121: unwrapped, so only its words are
+// held and not where a width breaks them.
+#[test]
+fn an_imbalanced_realm_with_no_cordon_says_the_plain_lean_to_its_end() {
+    let machines = vec![
+        machine("kestrel", 0.9, 28, 1.75),
+        machine("osprey", 0.4, 13, 1.08),
+    ];
+    let read = reading(machines, Some(0.25), vec![Flag::Imbalanced]);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let plain = "osprey 40% and 1.08; place weighs headroom, so new work leans to osprey until \
+                 the two even out\n";
+    assert!(shown.contains(plain), "{shown}");
 }
 
 #[test]
