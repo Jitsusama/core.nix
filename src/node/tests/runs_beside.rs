@@ -706,78 +706,92 @@ fn only_a_folder_of_this_accounts_and_the_shared_group_is_opened() {
     const GROUP: u32 = 1500;
     let alone = Mode::RWXU;
     let stood = |owner, group, kept| Stood { owner, group, kept };
+    let account = |acts_as, others: &[u32]| Account {
+        id: ACCOUNT,
+        acts_as,
+        others: others.to_vec(),
+    };
+    let of = account(ACCOUNT, &[GROUP]);
+    let outside = account(ACCOUNT, &[GROUP + 1]);
     let table = [
         (
             stood(ACCOUNT, GROUP, alone),
-            true,
+            &of,
             true,
             "its own, the group's, and of the group",
         ),
         (
-            stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o2700)),
+            stood(ACCOUNT, GROUP, alone),
+            &account(GROUP, &[]),
             true,
+            "of the group it acts as",
+        ),
+        (
+            stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o2700)),
+            &of,
             true,
             "made below a shared one",
         ),
         (
             stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o2777)),
-            true,
+            &of,
             true,
             "kept wider, so narrowed",
         ),
         (
             stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o770)),
-            true,
+            &of,
             true,
             "handing no group down",
         ),
         (
             stood(ACCOUNT + 1, GROUP, alone),
-            true,
+            &of,
             false,
             "another account's",
         ),
-        (stood(0, GROUP, alone), true, false, "root's"),
+        (stood(0, GROUP, alone), &of, false, "root's"),
         (
             stood(ACCOUNT, GROUP + 1, alone),
-            true,
+            &of,
             false,
             "of another group",
         ),
         (
             stood(ACCOUNT, ACCOUNT, alone),
-            true,
+            &of,
             false,
             "of the account's own group",
         ),
         (
             stood(ACCOUNT, GROUP, alone),
-            false,
+            &outside,
             false,
             "where the account isn't of the group",
         ),
         (
-            stood(ACCOUNT, GROUP, SHARED),
-            true,
+            stood(ACCOUNT, GROUP, alone),
+            &account(ACCOUNT, &[]),
             false,
-            "kept so already",
+            "where the account has no other group",
         ),
+        (stood(ACCOUNT, GROUP, SHARED), &of, false, "kept so already"),
         (
             stood(GROUP, ACCOUNT, alone),
-            true,
+            &of,
             false,
             "owner and group the wrong way round",
         ),
         (
             stood(ACCOUNT + 1, GROUP + 1, SHARED),
-            false,
+            &outside,
             false,
             "nothing of it holding",
         ),
     ];
-    for (stood, of, opened, which) in table {
+    for (stood, account, opened, which) in table {
         assert_eq!(
-            opens(stood, ACCOUNT, GROUP, of),
+            opens(stood, account, GROUP),
             opened,
             "a folder {which}: {stood:?}"
         );
@@ -805,6 +819,15 @@ fn a_folder_kept(mode: u32) -> (tempfile::TempDir, PathBuf, std::os::fd::OwnedFd
     (dir, below, folder, stood)
 }
 
+/// An account that owns what `stood` so and acts as its group.
+fn its_account(stood: Stood) -> Account {
+    Account {
+        id: stood.owner,
+        acts_as: stood.group,
+        others: Vec::new(),
+    }
+}
+
 // A mode the kernel didn't keep whole as it was set left a folder
 // half opened with no word: its group let in, and what is made in it
 // next shut to them, since the bit that hands the group down is the
@@ -817,17 +840,18 @@ fn a_folder_kept(mode: u32) -> (tempfile::TempDir, PathBuf, std::os::fd::OwnedFd
 fn a_folder_the_kernel_didnt_keep_as_set_is_put_back_and_refused() {
     use rustix::fs::Mode;
     let (_dir, below, folder, stood) = a_folder_kept(0o700);
-    let (account, group) = (stood.owner, stood.group);
+    let (account, group) = (its_account(stood), stood.group);
+    let look = || Stood::of(&folder);
     // As the kernel sets a mode for an account outside the group.
     let dropping = |mode: Mode| rustix::fs::fchmod(&folder, mode.difference(Mode::SGID));
-    let why = kept_shared(&folder, account, group, true, dropping).expect_err("refused");
+    let why = kept_shared(&account, group, look, dropping).expect_err("refused");
     assert_eq!(
         why, "set 2770, it was kept 0770, and is back at 0700",
         "it says how it was set, how it was kept and how it is left"
     );
     assert_eq!(open_to(&below), 0o700, "and it is as it stood");
     keep(&below, 0o770);
-    let why = kept_shared(&folder, account, group, true, dropping).expect_err("refused");
+    let why = kept_shared(&account, group, look, dropping).expect_err("refused");
     assert_eq!(
         why, "set 2770, it was kept 0770, and is back at 0770",
         "one found half opened is said as it is left, never as how it should stand"
@@ -845,7 +869,8 @@ fn a_put_back_the_kernel_didnt_keep_either_says_how_the_folder_is_left() {
     use rustix::fs::Mode;
     use rustix::io::Errno;
     let (_dir, below, folder, stood) = a_folder_kept(0o700);
-    let (account, group) = (stood.owner, stood.group);
+    let (account, group) = (its_account(stood), stood.group);
+    let look = || Stood::of(&folder);
     // A bit dropped from each mode set: the one that hands the group
     // down from the first, the owner's leave to write from the next.
     let halved = |mode: Mode| {
@@ -856,7 +881,7 @@ fn a_put_back_the_kernel_didnt_keep_either_says_how_the_folder_is_left() {
         };
         rustix::fs::fchmod(&folder, mode.difference(lost))
     };
-    let why = kept_shared(&folder, account, group, true, halved).expect_err("refused");
+    let why = kept_shared(&account, group, look, halved).expect_err("refused");
     assert_eq!(
         why,
         "set 2770, it was kept 0770, and is left 0500, since 0700 wasn't kept either"
@@ -871,7 +896,7 @@ fn a_put_back_the_kernel_didnt_keep_either_says_how_the_folder_is_left() {
             Err(Errno::PERM)
         }
     };
-    let why = kept_shared(&folder, account, group, true, stuck).expect_err("refused");
+    let why = kept_shared(&account, group, look, stuck).expect_err("refused");
     assert_eq!(
         why,
         format!(
@@ -883,68 +908,63 @@ fn a_put_back_the_kernel_didnt_keep_either_says_how_the_folder_is_left() {
     // A mode that can't be set at all is refused with the kernel's word.
     keep(&below, 0o700);
     let unset = |_: Mode| Err(Errno::PERM);
-    let why = kept_shared(&folder, account, group, true, unset).expect_err("refused");
+    let why = kept_shared(&account, group, look, unset).expect_err("refused");
     assert_eq!(why, Errno::PERM.to_string());
     assert_eq!(open_to(&below), 0o700, "and nothing of it changed");
 }
 
 // The table holds what the guards decide, and until 7 December 2026
-// nothing held that they are asked of the account and the membership
-// a caller names: either swapped for a constant passed every case,
-// each folder stood being this account's own, and whether the account
-// is of the group was the real answer for whatever group a temporary
-// folder got. So each is named here, and a folder one of them leaves
-// is never set at all.
+// nothing held that they are asked of the account a caller names: it
+// swapped for a constant passed every case, each folder stood being
+// this account's own, and whether the account is of the group was the
+// real answer for whatever group a temporary folder got. So each is
+// named here, and a folder one of them leaves is never set at all.
 #[test]
 fn a_folder_is_set_only_for_the_account_and_the_membership_named() {
     use rustix::fs::Mode;
     let (_dir, below, folder, stood) = a_folder_kept(0o700);
-    let (account, group) = (stood.owner, stood.group);
-    for (account, group, of, set, which) in [
-        (
-            account,
-            group,
-            true,
-            true,
-            "of this account's, of its group",
-        ),
-        (account + 1, group, true, false, "of another account's"),
-        (account, group + 1, true, false, "of another group"),
-        (
-            account,
-            group,
-            false,
-            false,
-            "whose group this account isn't of",
-        ),
+    let (owner, group) = (its_account(stood), stood.group);
+    let another = Account {
+        id: owner.id + 1,
+        ..owner.clone()
+    };
+    let outside = Account {
+        acts_as: group + 1,
+        ..owner.clone()
+    };
+    for (account, group, set, which) in [
+        (&owner, group, true, "of this account's, of its group"),
+        (&another, group, false, "of another account's"),
+        (&owner, group + 1, false, "of another group"),
+        (&outside, group, false, "whose group this account isn't of"),
     ] {
         let asked = std::cell::Cell::new(false);
         let noted = |_: Mode| {
             asked.set(true);
             Err(rustix::io::Errno::PERM)
         };
-        let kept = kept_shared(&folder, account, group, of, noted);
+        let kept = kept_shared(account, group, || Stood::of(&folder), noted);
         assert_eq!(asked.get(), set, "a folder {which}");
         assert_eq!(kept.is_ok(), !set, "a folder {which}: {kept:?}");
         assert_eq!(open_to(&below), 0o700, "a folder {which} is as it stood");
     }
 }
 
-// The same: whether this account is of a group is its own groups'
-// word, the one it acts as and its others, and no other group's.
+// The same: whether an account is of a group is its own groups' word,
+// the one it acts as and its others, and no other group's.
 #[test]
-fn this_account_is_of_its_own_groups_and_of_no_other() {
-    let acts_as = rustix::process::getegid().as_raw();
-    let others = rustix::process::getgroups().expect("its groups");
-    let mut own: Vec<u32> = others.iter().map(|group| group.as_raw()).collect();
-    own.push(acts_as);
-    for group in &own {
-        assert!(of_group(*group), "of {group}, one of its own");
+fn an_account_is_of_its_own_groups_and_of_no_other() {
+    let account = Account {
+        id: 1001,
+        acts_as: 1001,
+        others: vec![100, 1500],
+    };
+    for group in [1001, 100, 1500] {
+        assert!(account.of(group), "of {group}, one of its own");
     }
-    let none = (1..=u32::MAX)
-        .find(|group| !own.contains(group))
-        .expect("a group");
-    assert!(!of_group(none), "of {none}, none of its own");
+    for group in [0, 1, 1000, 1002, 1499, 1501, u32::MAX] {
+        assert!(!account.of(group), "of {group}, none of its own");
+    }
 }
 
 /// What skiff says in its own facts of the runs it takes for the
