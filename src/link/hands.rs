@@ -138,9 +138,9 @@ async fn to_say(
     let handing_now = |said: &Said| said.handed && said.at.elapsed() < every;
     if looked.hand() == Ok(Hand::Budget) && said_last.as_ref().is_some_and(handing_now) {
         // Its budget was handed within the pace and is its still, so no
-        // key is had and nothing is sent. The reason it last had none
+        // key is had and nothing is sent. A reason this handing noted
         // is over all the same, so one that comes back is said again.
-        noted.none();
+        noted.none_of_its_own();
         return None;
     }
     match looked.handing().await {
@@ -242,8 +242,8 @@ impl Noted {
     /// differs from what this handing said last and from what the
     /// lender last said of it. The lender notes only so many machines
     /// ([`crate::lend::lender::NOTED_MOST`]) and past them forgets the
-    /// one it noted longest ago, so what this handing said last is all
-    /// that keeps the reason of a machine forgotten from every look.
+    /// one it was asked of longest ago, so what this handing said last is
+    /// all that keeps the reason of a machine forgotten from every look.
     fn note(&mut self, why: &str) {
         if self.anew(why) {
             said!("mycelium: {} is handed no lend: {why}", self.machine);
@@ -292,6 +292,17 @@ impl Noted {
     fn none(&mut self) {
         self.why = None;
         self.lender.notes_none(&self.machine);
+    }
+
+    /// Forgets the reason this handing noted, here and at the lender,
+    /// where it noted one: as a look finds the budget the machine's
+    /// own with no key asked. A reason only another link noted may be
+    /// a key not had, which no look sees and only a key had ends, so
+    /// it is left for that link.
+    fn none_of_its_own(&mut self) {
+        if self.why.is_some() {
+            self.none();
+        }
     }
 }
 
@@ -585,7 +596,13 @@ mod tests {
         let keyless = to_say(lender.looks_at("tern"), &mut first.0, &mut first.1, due).await;
         assert!(keyless.is_none(), "a key not had sends nothing");
         assert_eq!(standing(), 1, "and why is said");
-        let stands = to_say(lender.looks_at("tern"), &mut second.0, &mut second.1, within).await;
+        let stands = to_say(
+            lender.looks_at("tern"),
+            &mut second.0,
+            &mut second.1,
+            within,
+        )
+        .await;
         assert!(stands.is_none(), "a budget standing sends nothing");
         let keyless = to_say(lender.looks_at("tern"), &mut second.0, &mut second.1, due).await;
         assert!(keyless.is_none());

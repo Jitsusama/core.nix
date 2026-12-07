@@ -11587,16 +11587,20 @@ lender's log too, once for each reason, as `MACHINE is handed no
 lend: WHY`: that the
 machine is cut off, that no lend names it, or that its lend names no
 budget to hand it. The lender's node keeps the reason it last said of
-each machine, so one is said again only where it changed or the
-machine was handed a budget between, never at each look or each time
-its link comes up. It keeps them of 1,024 machines: past those the
-one said longest ago is forgotten for each new one, so a machine that
+each machine, so one is said again only where it changed, the
+machine was handed a budget between, or a look of the link that said
+it found the budget the machine's own again, never at each look or
+each time its link comes up. It keeps them of 1,024 machines: past
+those the one asked of longest ago is forgotten for each new one, a
+machine being asked of as its link comes up, so a machine that
 never links again holds no place, and one forgotten has its reason
 said once more when its link next comes up, never at each look. Each
 look reads the cuts and the file once, and whether the machine is
 handed a budget, why where it isn't and whether it is fed all come of
 that one reading. The key is had after it, within its command's 30
-seconds, so a cut made while a key is had is seen by the next look,
+seconds, and then each token due is minted, within 30 seconds each
+and behind those another link mints, so a cut made between a look and
+its hand being sent, key and tokens both, is seen by the next look,
 for what is fed as for the hand. A lender that
 reads no lend file hands no machine anything, and says nothing of
 it.
@@ -11643,15 +11647,20 @@ asked or the next hand taken and may come long after the 25 minutes:
 a lend asked says it lapsed with no word since, and a hand says it
 is past its time as the lender's next word comes, and no more of the
 time before: a lend a link came back to stood, and was lent of,
-until that hand. One
+until that hand. A hand that is itself a lend takes its place in the
+same turn, so only a hand that is none says there that the machine
+holds none and borrows each. One
 that ended a day on with no link (below) leaves the log's last word
 that it holds none as well, so a take-back after it adds nothing
 either; one whose link came back just before that day is said as
 lapsed. Each word is of what one look at what it held found, and a
 hand taken and a look that ends a lend each have their turn, so the
 log's lines come in the order the changes did; the tokens fed with a
-hand are written within its turn, so they are the ones that came with
-the lend that stands. Its counts and cuts are
+hand are written within its turn, so the tokens written last and
+the lend held, or left as nothing, are of one hand. They are written
+whatever that hand's lend is, one refused as no lend among them, and
+stand until their own time. A node takes its hands on one thread, so
+the turn guards one that some day doesn't. Its counts and cuts are
 kept in `lend/handed/` under the
 account's state folder, and the cuts in `lend/cuts.json`, which
 `mycelium lend cut` writes, cut it off too. Once it holds one, each
