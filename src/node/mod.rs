@@ -2447,12 +2447,16 @@ pub const BUILDER: &str = "builder";
 /// and compare at every message heard.
 pub const MESSAGES_EACH: usize = 100;
 
-/// What a node whose runs are kept in `runs` told of idle lanes, as the
-/// file beside them keeps it (`idle-told.jsonl`), kept there from here
-/// on. One that can't be read is said, and none is taken as told, so
-/// each cell is told once more of what still sits idle.
-fn idle_told_beside(runs: &Path) -> idle::Told {
-    let file = runs.with_file_name("idle-told.jsonl");
+/// What `realm`'s node, whose runs are kept in `runs`, told of idle
+/// lanes, as its own file beside them keeps it
+/// (`idle-told-<realm>.jsonl`), kept there from here on: each realm's
+/// node keeps its state in the machine's one folder, and until 7
+/// December 2026 they shared one file, which each wrote whole from
+/// what it alone had told, undoing what the other kept. One that can't
+/// be read is said, and none is taken as told, so each cell is told
+/// once more of what still sits idle.
+fn idle_told_beside(runs: &Path, realm: &str) -> idle::Told {
+    let file = runs.with_file_name(format!("idle-told-{realm}.jsonl"));
     idle::Told::kept_in(file.clone()).unwrap_or_else(|error| {
         said!(
             "what this node told of idle lanes can't be read, so each is told once more: {error}"
@@ -6898,7 +6902,7 @@ impl<S: Store> Shared<S> {
         }));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
         let starts = Arc::new(starts::Starts::at(starts::beside(&runs.journal)));
-        let idle_told = Arc::new(idle_told_beside(&runs.journal));
+        let idle_told = Arc::new(idle_told_beside(&runs.journal, &hello.realm));
         let (judged, judgements) = mpsc::unbounded_channel();
         let to_read = sharing
             .as_ref()

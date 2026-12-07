@@ -75,3 +75,77 @@ async fn a_node_started_again_tells_no_cell_of_an_idle_stretch_it_told_before() 
     again.tell_idle();
     assert_eq!(told_idle(&store), 2, "which it is told of as ever");
 }
+
+/// Skiff's book in `dir` saying OAR001 started the lane, and a store
+/// where OAR001 runs here and the lane has sat idle 45 minutes.
+fn a_lane_to_tell_of(dir: &Path) -> Memory {
+    let at = jiff::Timestamp::now().as_millisecond();
+    let start = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "OAR001",
+                       "machine": "tern", "held": "5e551011"});
+    fs::write(dir.join("starts.jsonl"), format!("{start}\n")).expect("a book");
+    let store = Memory::default();
+    let oar = json!({"session": "s-oar", "addresses": ["OAR001"], "groups": [],
+                     "busy": false, "state": "listening",
+                     "at": jiff::Timestamp::now().to_string()});
+    store.start_here("s-oar", oar, true);
+    lane_idle(&store, 45);
+    store
+}
+
+// The round on what a node told being kept (7 December 2026): each
+// realm's node keeps its state in the machine's one folder, and each
+// wrote the one file whole from what it alone had told, so each undid
+// what the other kept.
+#[tokio::test]
+async fn each_realms_node_keeps_what_it_told_in_a_file_of_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    // Another realm's node keeps its own beside.
+    let plays = dir.path().join("idle-told-play.jsonl");
+    fs::write(&plays, "what play's node told\n").expect("written");
+
+    let _work = started(dir.path(), &store);
+    assert_eq!(told_idle(&store), 1, "its starter is told of it");
+    let kept = fs::read_to_string(dir.path().join("idle-told-work.jsonl")).unwrap_or_default();
+    assert!(
+        kept.contains("OAR001") && kept.contains("0e51"),
+        "the node of the realm work keeps what it told in work's file: {kept:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(&plays).expect("read"),
+        "what play's node told\n",
+        "and play's is as play's node left it"
+    );
+    assert!(
+        !dir.path().join("idle-told.jsonl").exists(),
+        "neither writes a file both would share"
+    );
+}
+
+// The same round: nothing held that a node whose file can't be read
+// takes none as told and keeps what it tells from there on.
+#[tokio::test]
+async fn a_file_that_cant_be_read_is_none_told_and_is_kept_afresh() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    let file = dir.path().join("idle-told-work.jsonl");
+    let another = dir.path().join("anothers");
+    fs::write(&another, "its own").expect("written");
+    std::os::unix::fs::symlink(&another, &file).expect("linked");
+
+    let _work = started(dir.path(), &store);
+    assert_eq!(told_idle(&store), 1, "none is taken as told, so it is told");
+    assert!(
+        fs::symlink_metadata(&file).expect("kept").is_file(),
+        "what it tells is kept in a file of its own, in the link's place"
+    );
+    assert_eq!(
+        fs::read_to_string(&another).expect("read"),
+        "its own",
+        "and what the link named is as it was"
+    );
+    assert!(
+        fs::read_to_string(&file).expect("read").contains("0e51"),
+        "which a node started again reads"
+    );
+}
