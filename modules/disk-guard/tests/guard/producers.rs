@@ -15,17 +15,17 @@ use std::fs;
 use std::path::Path;
 
 /// How many times a producer whose command is `echo_ran(marker)` ran.
-fn runs(marker: &Path) -> usize {
+pub(crate) fn runs(marker: &Path) -> usize {
     fs::read_to_string(marker).map_or(0, |ran| ran.lines().count())
 }
 
 /// Why a command a keep on `kept` holds off is said not to have run.
-fn held_by(kept: &Path) -> String {
+pub(crate) fn held_by(kept: &Path) -> String {
     format!("held by the keep on {}", kept.display())
 }
 
 /// What the status says of a command a keep held and none holds now.
-const NO_KEEP_NOW: &str = "no keep holds it now; it waits for its next survey";
+pub(crate) const NO_KEEP_NOW: &str = "no keep holds it now; it waits for its next survey";
 
 /// A producer whose command leaves its folder's files alone, as thinning
 /// a disk's snapshots does, runs whatever is kept there: held as any
@@ -78,7 +78,7 @@ fn a_producer_that_leaves_its_folders_files_runs_whatever_is_kept_there() {
 
 /// A producer run only from a nearly full band, on `path`, whose
 /// command notes its run in `marker`: one no producers' survey hears.
-fn band_run(marker: &Path, path: &Path, leaves_files: bool) -> Source {
+pub(crate) fn band_run(marker: &Path, path: &Path, leaves_files: bool) -> Source {
     Source::Producer {
         command: echo_ran(marker),
         path: path.to_owned(),
@@ -97,9 +97,12 @@ fn band_run(marker: &Path, path: &Path, leaves_files: bool) -> Source {
 /// a keep's folder never being named so. Two that leave their folders'
 /// files alone run, a keep inside the one's folder and around the
 /// other's: a Mac's snapshot thinning, on the whole disk from a nearly
-/// full band, is the first. The keep let go, the next survey offers the
-/// one held, it runs, and what was said goes. Rests count from when a
-/// pass really ended, so the step after one leaves ten seconds for it.
+/// full band, is the first. The keep let go, the next survey offers
+/// those held, they run, and what was said goes: the one named through
+/// a link too, which was offered and then failed at each pass, a pass
+/// opening the folder its command runs on as it does one it deletes
+/// from, where a link is refused. Rests count from when a pass really
+/// ended, so the step after one leaves ten seconds for it.
 #[test]
 fn a_whole_survey_says_which_keep_holds_a_command_off() {
     let home = Home::new();
@@ -146,8 +149,11 @@ fn a_whole_survey_says_which_keep_holds_a_command_off() {
     guard.step(&after(start, 70.0), &CALM).unwrap();
     let memory = home.memory();
     assert_eq!(
-        (runs(&marker("gc")), &memory["unrun_why"]["gc"]),
-        (1, &Value::Null),
+        (
+            ["gc", "linked"].map(|name| runs(&marker(name))),
+            ["gc", "linked"].map(|name| &memory["unrun_why"][name])
+        ),
+        ([1, 1], [&Value::Null, &Value::Null]),
         "a command whose keep was let go didn't run at the next survey, or is still said \
          to be held: {memory}"
     );
@@ -197,7 +203,10 @@ fn a_survey_that_offers_a_command_drops_what_was_said_though_it_isnt_run() {
 /// A script standing in for podman under `home`, noting each prune it
 /// is asked for in the file it answers with, and a nearly full
 /// configuration whose podman source runs it over `storage`.
-fn podman_noting(home: &Home, storage: &Path) -> (std::path::PathBuf, disk_guard::config::Config) {
+pub(crate) fn podman_noting(
+    home: &Home,
+    storage: &Path,
+) -> (std::path::PathBuf, disk_guard::config::Config) {
     let marker = home.root.join("ran");
     let podman = home.root.join("podman");
     // Waited for, since run while another test's fork still holds it
@@ -577,180 +586,5 @@ fn a_whole_survey_says_what_now_keeps_a_command_from_running() {
         (runs(&marker), said(&memory)),
         (1, [None, gone(), gone()]),
         "a command whose folder is back didn't run, or is still said not to: {memory}"
-    );
-}
-
-/// A command several keeps hold says the first by name and how many
-/// more, so letting one go isn't thought to free it; and a kept
-/// folder's name is said with what would break a line of the log
-/// escaped, since a person names it.
-#[test]
-fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
-    let home = Home::new();
-    let cache = home.root.join("cache");
-    fs::create_dir_all(cache.join("a\nb")).unwrap();
-    fs::create_dir_all(cache.join("inner")).unwrap();
-    let cache = cache.canonicalize().unwrap();
-    let mut config = nearly_full(&home);
-    let source = band_run(&home.root.join("ran"), &cache, false);
-    config.sources.insert("gc".to_owned(), source);
-    let state = home.root.join("state");
-    let start = wall().floor();
-    for kept in ["a\nb", "inner"] {
-        keep(&state, &cache.join(kept), "the only copies", start).unwrap();
-    }
-    let mut guard = home.guard(config);
-    guard.step(&after(start, 0.0), &CALM).unwrap();
-    let memory = home.memory();
-    let both = format!("held by the keep on {}/a\\nb and 1 more", cache.display());
-    assert_eq!(
-        memory["unrun_why"]["gc"].as_str(),
-        Some(both.as_str()),
-        "a command two keeps hold didn't say so on one line: {memory}"
-    );
-    // With the first let go the other holds it still, and the status
-    // names that one before any survey judges the command again.
-    assert!(
-        unkeep(&state, &cache.join("a\nb")).unwrap(),
-        "the keep wasn't there"
-    );
-    guard.step(&after(start, 10.0), &CALM).unwrap();
-    assert_eq!(
-        (
-            home.status()["wont_run"]["gc"].as_str(),
-            home.memory()["unrun_why"]["gc"].as_str()
-        ),
-        (
-            Some(held_by(&cache.join("inner")).as_str()),
-            Some(both.as_str())
-        ),
-        "the status didn't name the keep still holding, or a survey judged the command"
-    );
-    // Keeps that won't read say nothing of a keep let go.
-    fs::write(state.join("keeps.json"), "not keeps").unwrap();
-    guard.step(&after(start, 20.0), &CALM).unwrap();
-    assert_eq!(
-        home.status()["wont_run"]["gc"].as_str(),
-        Some(both.as_str()),
-        "with keeps that won't read the status didn't say what the memory has"
-    );
-}
-
-/// The status judges a keep's hold again only when the keeps or the
-/// memory's reasons change: it is made three times a step, and reading
-/// the keeps and resolving their folders each time stalled every step
-/// on a kept folder whose mount had stopped answering. So a command's
-/// folder that comes to lie elsewhere, the keeps as they were, changes
-/// nothing told. A command whose folder won't resolve is told as the
-/// memory has it, since keeps name their folders resolved and one
-/// unresolved would seem held by none.
-#[test]
-fn the_status_judges_a_keeps_hold_again_only_as_the_keeps_change() {
-    let home = Home::new();
-    let cache = home.root.join("cache");
-    fs::create_dir_all(cache.join("inner")).unwrap();
-    fs::create_dir_all(home.root.join("other")).unwrap();
-    let cache = cache.canonicalize().unwrap();
-    let link = home.root.join("link");
-    std::os::unix::fs::symlink(&cache, &link).unwrap();
-    let mut config = nearly_full(&home);
-    let marker = home.root.join("ran");
-    config
-        .sources
-        .insert("gc".to_owned(), band_run(&marker, &link, false));
-    let state = home.root.join("state");
-    let kept = cache.join("inner");
-    let start = wall().floor();
-    keep(&state, &kept, "the only copies", start).unwrap();
-    let mut guard = home.guard(config);
-    guard.step(&after(start, 0.0), &CALM).unwrap();
-    let held = held_by(&kept);
-    let told = |home: &Home| home.status()["wont_run"]["gc"].as_str().map(str::to_owned);
-    assert_eq!(
-        told(&home),
-        Some(held.clone()),
-        "the status didn't say which keep holds the command"
-    );
-    // The link turned to a folder no keep is in, the keeps untouched.
-    fs::remove_file(&link).unwrap();
-    std::os::unix::fs::symlink(home.root.join("other"), &link).unwrap();
-    guard.step(&after(start, 5.0), &CALM).unwrap();
-    assert_eq!(
-        told(&home),
-        Some(held.clone()),
-        "the keeps were judged again though neither they nor the memory changed"
-    );
-    // The folder goes and the keep with it, as a person clears both.
-    fs::remove_file(&link).unwrap();
-    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
-    guard.step(&after(start, 10.0), &CALM).unwrap();
-    assert_eq!(
-        told(&home),
-        Some(held),
-        "a command whose folder won't resolve was judged against the keeps"
-    );
-}
-
-/// What holds a command off is told in the status for as long as it
-/// holds: the log said it once, at the minute it was first held, and
-/// the status nothing, so a person asking days on why a command never
-/// ran had no word to read. A keep let go is read at the status's next
-/// writing, the next step's, and not hours on at the survey that
-/// offers the command again: the status went on naming a keep its own
-/// holders said was gone, as if letting it go had done nothing. It
-/// says instead that no keep holds the command and it waits for its
-/// survey, and names the keep again once it is made again. A keep on a
-/// volume, which holds neither prune, is never the one named. The first
-/// steps come inside the minute's rest a pass that took nothing leaves,
-/// so no survey judges the prunes between them however long a step
-/// takes; the later ones leave five minutes for a pass.
-#[test]
-fn the_status_says_why_a_command_wont_run_for_as_long_as_it_wont() {
-    let home = Home::new();
-    let storage = home.root.join("storage");
-    fs::create_dir_all(storage.join("overlay/layer")).unwrap();
-    fs::create_dir_all(storage.join("volumes/data")).unwrap();
-    let storage = storage.canonicalize().unwrap();
-    let (marker, config) = podman_noting(&home, &storage);
-    let state = home.root.join("state");
-    let kept = storage.join("overlay/layer");
-    let start = wall().floor();
-    keep(&state, &kept, "an image's layer", start).unwrap();
-    keep(&state, &storage.join("volumes/data"), "a database", start).unwrap();
-    let mut guard = home.guard(config);
-    guard.step(&after(start, 0.0), &CALM).unwrap();
-    let both = |why: &str| serde_json::json!({ "podman": why, "podman:unused": why });
-    let held = both(&held_by(&kept));
-    assert_eq!(
-        home.status()["wont_run"],
-        held,
-        "the status didn't say which keep holds podman's prunes"
-    );
-    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
-    guard.step(&after(start, 10.0), &CALM).unwrap();
-    assert_eq!(
-        (&home.status()["wont_run"], &home.memory()["unrun_why"]),
-        (&both(NO_KEEP_NOW), &held),
-        "the status still named a keep let go, or a survey judged the prunes"
-    );
-    keep(&state, &kept, "an image's layer", start).unwrap();
-    guard.step(&after(start, 20.0), &CALM).unwrap();
-    assert_eq!(
-        home.status()["wont_run"],
-        held,
-        "the status didn't name a keep made again"
-    );
-    guard.step(&after(start, 600.0), &CALM).unwrap();
-    assert_eq!(
-        home.status()["wont_run"],
-        held,
-        "the status stopped saying what holds podman's prunes while it held them"
-    );
-    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
-    guard.step(&after(start, 600.0 + 21_900.0), &CALM).unwrap();
-    assert_eq!(
-        (runs(&marker), &home.status()["wont_run"]),
-        (2, &Value::Null),
-        "the prunes didn't run with the keep let go, or the status still says they won't"
     );
 }
