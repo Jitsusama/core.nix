@@ -5057,8 +5057,12 @@ Only a remote over the network crosses (`https://`, `ssh://` or
 a transport such as `ext::` runs a command. A clone with no such
 `origin` is refused when named and stays home within a named folder.
 
-Once a second, each end looks at its shared quests and says what changed,
-as `Share` frames. A look walks a quest's record, or a named scratch
+Each end looks at its shared quests as its link opens, and again a
+second after each look ended, and says what changed, as `Share` frames.
+The second counts from a look's end so that a look which runs long
+still leaves the link that second to hear and to send in: until 7
+December 2026 it counted from a look's start, and an end whose looks
+ran past a second heard about one frame a look. A look walks a quest's record, or a named scratch
 folder, only when a watch heard it change, when it is first looked at or
 newly named, or when it can't be watched; a watch that fails or
 overflows has every record and folder walked.

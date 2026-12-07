@@ -1768,7 +1768,7 @@ async fn run_paced(
                     end.fared_answered(answer);
                     Ok(())
                 }
-                _ = looking.tick() => end.look(&mut writing).await,
+                () = looking.tick() => end.look(&mut writing).await,
                 () = paced::until(end.pacing.due()) => end.send_presence(&mut writing).await,
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
@@ -1869,13 +1869,46 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
 
 /// When a link keeps what it said, a minute on since the start has just
 /// said all of it, and when it looks at what it carries.
-fn paces() -> (tokio::time::Interval, tokio::time::Interval) {
+fn paces() -> (tokio::time::Interval, Looking) {
     let keeping = tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
-    // A look that ran long is followed a whole look later, never by the
-    // looks it missed back to back.
-    let mut looking = tokio::time::interval(LOOK_EVERY);
-    looking.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let looking = Looking {
+        due: Some(tokio::time::Instant::now()),
+    };
     (keeping, looking)
+}
+
+/// When a link next looks at what it carries: at once as it opens, and
+/// then [`LOOK_EVERY`] after each look ended.
+///
+/// Until 7 December 2026 this was an interval that delayed a missed
+/// look, and such a one counts from when a look began: a look that ran
+/// past [`LOOK_EVERY`] had the next due as it ended. The link's loop
+/// takes one of what is ready, by chance, so with a look always ready
+/// it heard about one frame a look and sent about one, however many
+/// waited. Counted from a look's end, every look leaves the rest of
+/// the loop a whole [`LOOK_EVERY`] to itself, whatever the look cost.
+struct Looking {
+    /// When the next look is due: none from the moment one is due
+    /// until the loop first comes back for the next, which is when the
+    /// look it then ran has ended.
+    due: Option<tokio::time::Instant>,
+}
+
+impl Looking {
+    /// Waits for the next look. Its time is set as this is called and
+    /// not as what it returns is first polled, since a `select!` polls
+    /// no further than the first branch it finds ready, and kept until
+    /// that time has come: so it is cancel safe, and a wait given up
+    /// for other work is due when it was.
+    fn tick(&mut self) -> impl Future<Output = ()> + '_ {
+        let due = *self
+            .due
+            .get_or_insert_with(|| tokio::time::Instant::now() + LOOK_EVERY);
+        async move {
+            tokio::time::sleep_until(due).await;
+            self.due = None;
+        }
+    }
 }
 
 /// The next of what `asked` holds, or never when there is none.
