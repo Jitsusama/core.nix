@@ -180,7 +180,9 @@ impl Tending {
     /// back keeps either within [`LET_GO_MS`] for that long from the
     /// first look after the step at most, where it would otherwise
     /// read as let go or started minutes before until the clock passed
-    /// when it was.
+    /// when it was. A clock put right after it reads as one stepped
+    /// forward, which forgets both, so what comes next is told plainly
+    /// where a clock that never stepped would have told the warning.
     fn stepped(&mut self, at: u64) {
         let timers = self.found_running.values_mut();
         for last in self.refused.values_mut().chain(timers) {
@@ -218,7 +220,9 @@ impl Tending {
     /// is their end, and where the warning is held back their end is
     /// said as any other's. A look passed over says nothing of what
     /// stands,
-    /// so it changes nothing of those; looks passed over for
+    /// so it changes nothing of those but a time held ahead of the
+    /// clock, read as [`Tending::stepped`] reads it at every look;
+    /// looks passed over for
     /// [`PASSED_OVER_MS`] on end are told, hourly while they are, counted
     /// from the step where the clock steps back past the first of
     /// them, and leaving out the
