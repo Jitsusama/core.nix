@@ -47,8 +47,16 @@ pub fn built_there(record: &str, on_main: &dyn Fn(&str) -> bool) -> bool {
         .filter_map(|line| line["run"].as_array().cloned())
         .any(|run| {
             let words: Vec<&str> = run.iter().filter_map(serde_json::Value::as_str).collect();
-            built_ours(&words) && given(&words, "--base").is_none_or(on_main)
+            counts(&words, on_main)
         })
+}
+
+/// Whether a run asked with `words` is one a pass stands on: it built
+/// what it named, for this system, against main or a base on it. What
+/// reads a pass's names (`overlap.rs`) asks it too, so a run that
+/// isn't the pass never names what the pass built.
+fn counts(words: &[&str], on_main: &dyn Fn(&str) -> bool) -> bool {
+    built_ours(words) && given(words, "--base").is_none_or(on_main)
 }
 
 /// The word after `flag` among a run's `words`.
@@ -58,8 +66,7 @@ fn given<'a>(words: &[&'a str], flag: &str) -> Option<&'a str> {
 }
 
 /// Whether a run asked with `words` built what it named, for this
-/// system. What reads a pass's names (`overlap.rs`) asks it too, so the
-/// two can't come to read a run differently.
+/// system.
 fn built_ours(words: &[&str]) -> bool {
     let built = !words
         .iter()

@@ -532,7 +532,16 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             // did, and is told why.
             let passes = [commit, checked.as_str()];
             let heard = needs_heard(commit, main, &passes, &files);
-            match ready::overlap::weighs_here(&checked, main, heard.as_ref(), behind) {
+            let here = ready::overlap::Here {
+                commit,
+                checked: &checked,
+                main,
+                shared: &shared,
+                heard: heard.as_ref(),
+                behind,
+                on_main,
+            };
+            match ready::overlap::weighs_here(&here) {
                 Ok(named) => {
                     let said = ready::overlap::said(&stands, &checked, &shared, named.len());
                     return Ok(may_merge_with(commit, main, &passes, &files, &named, &said));

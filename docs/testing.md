@@ -258,16 +258,20 @@ main has moved none of its files since. Where main has moved one, or one
 in a crate the change's crates read or are read by, `ready` builds again,
 at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
-taken in. A check main added since, or one its nix files renamed or first
-made read the change's files, isn't among them, and the net runs it after
-the merge, as it does for a head whose files main left alone. Such a head
-takes main in and is gated again, and is told why, where the machine
+taken in. A head whose pass went stale takes main in and is gated again
+instead, and is told why, where the machine
 doesn't build its own checks (`nix-offload/builds-itself`) or kept no
-pass of its own, where `needs` wasn't heard or named a VM test for a head
+pass of its own, where a run `ready` started at the head goes on or
+failed, where `needs` wasn't heard or named a VM test for a head
 behind main, where
-main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
+file among those that left it stale, where the
 change took a path away, which a file main moved may name, or where the
-run named a check nix can't be handed. A head that holds main is asked
+run named a check nix can't be handed. A check main added since, or one
+renamed or first made to read the change's files in a nix file outside
+the crates the change shares with main, isn't built, and the net runs it
+after the merge, as it does for a head whose files main left alone. A
+head that holds main is asked
 for a pass there of each VM test `needs` named, as any head is, and what
 the earlier pass named is built all the same. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
