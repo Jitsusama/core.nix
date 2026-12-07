@@ -425,3 +425,308 @@ fn a_record_that_doesnt_fit_keeps_none_after_it_from_resting() {
         "so it is taken up as it stood"
     );
 }
+
+/// The tray of a node that starts where [`told_twice`] rested, the
+/// file first changed by `planted`, once it holds the cells of
+/// `said`; and the count AAAAAA had read to as it started.
+fn started_saying(said: &BTreeMap<String, Cell>, planted: impl Fn(&mut Value)) -> (Tray, u64) {
+    let (dir, tray) = told_twice();
+    let count = tray.seq();
+    let again = started_again(&dir, &tray, planted);
+    again.stand(said, 61_000);
+    (again, count)
+}
+
+/// How many records `tray` tells the cell at `address`, kept by
+/// `session`, past `count`: one where its sense was newly taken and
+/// none where a record was taken up as it stood, whatever the node
+/// counted to.
+fn told_anew(tray: &Tray, session: &str, address: &str, count: u64) -> usize {
+    tray.of(session, address, count, Proof::Alone).len()
+}
+
+#[test]
+fn a_record_that_rested_is_taken_up_by_no_other_cell_or_sense() {
+    let other = cells(&[("aaaaaa", cell("BBBBBB", &[&sense()]))]);
+    let (again, count) = started_saying(&other, as_it_rests);
+    assert_eq!(
+        told_anew(&again, "aaaaaa", "BBBBBB", count),
+        1,
+        "another cell kept by that session, its want going by that id, is newly taken"
+    );
+    let narrowed = one(&[&format!("{TERN}/12 on=state")]);
+    let (again, count) = started_saying(&narrowed, as_it_rests);
+    assert_eq!(
+        told_anew(&again, "aaaaaa", "AAAAAA", count),
+        1,
+        "and so is another sense of that cell"
+    );
+    let kept_by_another = cells(&[("bbbbbb", cell("AAAAAA", &[&sense()]))]);
+    let (again, count) = started_saying(&kept_by_another, as_it_rests);
+    assert_eq!(
+        told_anew(&again, "bbbbbb", "AAAAAA", count),
+        1,
+        "and that cell kept by another session"
+    );
+}
+
+#[test]
+fn a_record_no_sense_takes_up_in_ten_minutes_is_let_go() {
+    let (dir, tray) = told_twice();
+    let count = tray.seq();
+    let again = started_again(&dir, &tray, as_it_rests);
+    again.stand(&BTreeMap::new(), 61_000);
+    again.stand(&one(&[&sense()]), 61_000 + RESTED_FOR);
+    assert_eq!(
+        read(&again, count).len(),
+        1,
+        "a sense said ten minutes after the node's first gathering is newly taken"
+    );
+}
+
+#[test]
+fn a_start_renews_no_records_ten_minutes() {
+    let (dir, tray) = told_twice();
+    let count = tray.seq();
+    let second = started_again(&dir, &tray, as_it_rests);
+    second.stand(&BTreeMap::new(), 61_000);
+    let third = started_again(&dir, &second, as_it_rests);
+    third.stand(&BTreeMap::new(), 400_000);
+    third.stand(&one(&[&sense()]), 61_000 + RESTED_FOR);
+    assert_eq!(
+        read(&third, count).len(),
+        1,
+        "ten minutes after the first node that left it untaken gathered, whichever node \
+         holds it then, the sense is newly taken"
+    );
+}
+
+#[test]
+fn a_record_left_untaken_after_now_is_let_go() {
+    let (dir, tray) = told_twice();
+    let count = tray.seq();
+    let again = started_again(&dir, &tray, as_it_rests);
+    again.stand(&BTreeMap::new(), 61_000);
+    // A clock set back says the record was first left after now,
+    // which keeps it no longer than being left now would.
+    again.stand(&one(&[&sense()]), 60_000);
+    assert_eq!(read(&again, count).len(), 1, "its sense is newly taken");
+}
+
+#[test]
+fn a_move_made_while_a_record_waited_its_turn_is_told_its_cell() {
+    let (dir, tray) = told_twice();
+    let count = tray.seq();
+    let again = started_again(&dir, &tray, as_it_rests);
+    // Another cell's sense of the change is taken first and holds
+    // it, so what a receptor says of it moves it before AAAAAA's
+    // turn comes.
+    let beside = other(&sense());
+    again.stand(&cells(std::slice::from_ref(&beside)), 61_000);
+    let merged = found(&again, &[line(12, json!({"state": "merged"}))], 62);
+    assert_eq!(merged.moved, 1);
+    again.stand(
+        &cells(&[beside, ("aaaaaa", cell("AAAAAA", &[&sense()]))]),
+        63_000,
+    );
+    let told = read(&again, count);
+    assert_eq!(
+        told.len(),
+        1,
+        "a cell that read all it was told is told again: {told:?}"
+    );
+    assert_eq!(
+        (&told[0]["state"], &told[0]["told"][0]["fields"]["state"]),
+        (&json!("ended"), &json!("merged")),
+        "how the change stands now, which its record was never told: {told:?}"
+    );
+}
+
+#[test]
+fn a_change_first_said_while_a_record_waited_its_turn_is_told_its_cell() {
+    let (dir, tray) = told_apart();
+    let count = tray.seq();
+    let again = started_again(&dir, &tray, as_it_rests);
+    let beside = other(&format!("{TERN}/14"));
+    again.stand(&cells(std::slice::from_ref(&beside)), 61_000);
+    let opened = found(&again, &[line(14, json!({"state": "open"}))], 62);
+    assert_eq!(opened.moved, 1);
+    again.stand(
+        &cells(&[beside, ("aaaaaa", cell("AAAAAA", &[&of_all()]))]),
+        63_000,
+    );
+    let told = read(&again, count);
+    let new = json!(format!("{TERN}/14"));
+    let tells = |record: &Value| {
+        let told = record["told"].as_array();
+        told.is_some_and(|told| told.iter().any(|one| one["unit"] == new))
+    };
+    assert!(
+        told.iter().any(tells),
+        "a change its sense holds that no record of it was told of: {told:?}"
+    );
+}
+
+/// AAAAAA refused its one sense, `why` and as any reader may be told.
+fn refusing(why: &str, named: Option<&str>) -> BTreeMap<String, Cell> {
+    let refused = Refused {
+        id: "sense@1".to_owned(),
+        why: why.to_owned(),
+        named: named.map(str::to_owned),
+    };
+    let cell = Cell {
+        address: "AAAAAA".to_owned(),
+        taken: Vec::new(),
+        refused: vec![refused],
+        unshown: Vec::new(),
+    };
+    cells(&[("aaaaaa", cell)])
+}
+
+#[test]
+fn a_refusal_that_rested_stands_for_no_other_refusal_and_no_sense() {
+    let shut = "no row of the table opens it";
+    let said_again = |first: &BTreeMap<String, Cell>, then: &BTreeMap<String, Cell>| {
+        let (dir, tray) = resting_tray();
+        tray.stand(first, 1_000);
+        let count = tray.seq();
+        let again = started_again(&dir, &tray, as_it_rests);
+        again.stand(then, 61_000);
+        (read(&again, count).len(), again.seq() - count)
+    };
+    let told_anew = (1, 1);
+    assert_eq!(
+        said_again(&refusing(shut, None), &refusing("it names no unit", None)),
+        told_anew,
+        "refused for another reason, its cell is told so"
+    );
+    assert_eq!(
+        said_again(
+            &refusing(shut, None),
+            &refusing(shut, Some("a row is shut"))
+        ),
+        told_anew,
+        "and where any reader is told another thing of it"
+    );
+    assert_eq!(
+        said_again(&refusing(shut, None), &one(&[&sense()])),
+        told_anew,
+        "a sense refused before the start and taken after it is newly taken"
+    );
+    assert_eq!(
+        said_again(&one(&[&sense()]), &refusing(shut, None)),
+        told_anew,
+        "and one taken before it and refused after is newly refused"
+    );
+}
+
+#[test]
+fn a_record_past_the_most_that_rest_is_newly_taken() {
+    let (dir, tray) = told_twice();
+    let count = tray.seq();
+    let again = started_again(&dir, &tray, |rested| {
+        let own = rested.get("records").and_then(Value::as_array);
+        let own = own.cloned().unwrap_or_default();
+        let before = (0..4096).map(|at| padded(&format!("w{at}"), 0));
+        rested["records"] = before.chain(own).collect();
+    });
+    again.stand(&one(&[&sense()]), 61_000);
+    assert_eq!(
+        read(&again, count).len(),
+        1,
+        "a node reads the first 4,096 records of a file and no more"
+    );
+}
+
+#[test]
+fn a_start_from_a_file_left_behind_gives_a_move_no_count_a_cell_read() {
+    let (dir, tray) = told_twice();
+    tray.rest().expect("it rests");
+    let file = dir.path().join("receptors/sensed.json");
+    let behind = fs::read(&file).expect("read");
+    // The node tells one more move, which its cell reads, and is
+    // stopped before that move rests.
+    found(&tray, &[line(12, json!({"checks": "failing"}))], 4);
+    let read_to = tray.seq();
+    assert_eq!(read(&tray, read_to - 1).len(), 1, "the cell read the move");
+    fs::write(&file, behind).expect("written");
+    let (again, why) = Tray::at(Some(&dir.path().join("receptors")));
+    assert_eq!(why, None, "what rested is a tray's");
+    again.stand(&one(&[&sense()]), 61_000);
+    let merged = found(&again, &[line(12, json!({"state": "merged"}))], 62);
+    assert_eq!(merged.moved, 1);
+    let told = read(&again, read_to);
+    assert_eq!(
+        told.len(),
+        1,
+        "the start counted on, so the next move is past the count its cell read to: {told:?}"
+    );
+}
+
+#[test]
+fn a_move_made_while_a_record_waited_through_a_second_start_is_told_its_cell() {
+    let (dir, tray) = told_twice();
+    let count = tray.seq();
+    let second = started_again(&dir, &tray, as_it_rests);
+    let beside = other(&sense());
+    second.stand(&cells(std::slice::from_ref(&beside)), 61_000);
+    let merged = found(&second, &[line(12, json!({"state": "merged"}))], 62);
+    assert_eq!(merged.moved, 1);
+    // The node starts once more before AAAAAA's turn comes, so its
+    // record rests a second time, by a node past the move.
+    let third = started_again(&dir, &second, as_it_rests);
+    third.stand(
+        &cells(&[beside, ("aaaaaa", cell("AAAAAA", &[&sense()]))]),
+        63_000,
+    );
+    let told = read(&third, count);
+    assert_eq!(
+        told.len(),
+        1,
+        "a record that waits keeps the count of the node that held it, so a move made \
+         past that is told whichever node takes the sense: {told:?}"
+    );
+    assert_eq!(
+        (&told[0]["state"], &told[0]["told"][0]["fields"]["state"]),
+        (&json!("ended"), &json!("merged")),
+        "{told:?}"
+    );
+}
+
+#[test]
+fn a_change_that_ended_before_a_start_reads_as_ended_after_it() {
+    let (dir, tray) = told_twice();
+    found(&tray, &[line(12, json!({"state": "merged"}))], 4);
+    assert_eq!(read(&tray, 0)[0]["state"], "ended");
+    let again = started_again(&dir, &tray, as_it_rests);
+    again.stand(&one(&[&sense()]), 61_000);
+    let told = read(&again, 0);
+    assert_eq!(
+        (&told[0]["state"], &told[0]["told"][0]["fields"]["state"]),
+        (&json!("ended"), &json!("merged")),
+        "a cell that reads from nought reads it as it ended: {told:?}"
+    );
+}
+
+#[test]
+fn a_move_of_a_field_a_sense_isnt_on_made_while_its_record_waited_tells_its_cell() {
+    let (dir, tray) = told_twice();
+    let count = tray.seq();
+    let again = started_again(&dir, &tray, as_it_rests);
+    let beside = other(&sense());
+    again.stand(&cells(std::slice::from_ref(&beside)), 61_000);
+    // Which unit moved is known and which field isn't, so a move
+    // the sense takes no word of errs toward telling.
+    let commented = found(&again, &[line(12, json!({"comments": 5}))], 62);
+    assert_eq!(commented.moved, 1);
+    again.stand(
+        &cells(&[beside, ("aaaaaa", cell("AAAAAA", &[&sense()]))]),
+        63_000,
+    );
+    let told = read(&again, count);
+    assert_eq!(
+        told.len(),
+        1,
+        "its sense is newly taken and its cell told how the change stands: {told:?}"
+    );
+}

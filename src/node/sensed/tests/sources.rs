@@ -430,3 +430,30 @@ fn a_unit_of_a_said_source_keeps_the_count_it_moved_at_while_it_rests_unjudged()
         "and one held apart with no count of its own takes the node's next"
     );
 }
+
+#[test]
+fn a_sense_that_may_hold_a_unit_yet_to_be_judged_is_newly_taken() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let folder = dir.path().join("receptors");
+    fs::create_dir(&folder).expect("made");
+    let reply = said(THREAD, json!({"latest": "1796497260.000300", "replies": 2}));
+    let (tray, _) = Tray::at(Some(&folder));
+    tray.opened(&table(Some(threads())));
+    tray.stand(&one(&[ROOM, TERN]), 1_000);
+    found_threads(&tray, std::slice::from_ref(&reply), 2);
+    tray.rest().expect("it rests");
+    let count = tray.seq();
+
+    // A node that has yet to read its table holds the thread apart,
+    // unjudged, so nothing says what the room's record was told of
+    // still stands.
+    let (unread, why) = Tray::at(Some(&folder));
+    assert_eq!(why, None, "what rested is read");
+    unread.stand(&one(&[ROOM, TERN]), 4_000);
+    let told = read(&unread, 0);
+    assert_eq!(told[0]["told"], json!([]), "the room's, told nothing");
+    assert!(
+        told[0]["seq"].as_u64() > Some(count),
+        "its sense is taken newly, at a count past any its cell read: {told:?}"
+    );
+}
