@@ -15406,7 +15406,14 @@ cell is judged as strictly fenced and a refusal says its
 fence can't be told, and which of the three couldn't: so it is for a
 cell the look leaves out, for every cell while two presences claim one
 session, and for every cell of a machine that can't say when a process
-started, as a Mac. Each of two presences that name one session is
+started, as a Mac. A look leaves a session out for a moment as it
+starts or loads again, so a sense that only the look's silence shuts,
+one the fence its cell claims and was seen in would open, isn't
+refused at once: it is lowered if it was taken, held by no cell and
+judged again each second, and refused in those words only once the
+look has left its cell out for half a minute. The log says once, as
+the wait begins, whose fence the look didn't tell and how many of its
+senses wait. Each of two presences that name one session is
 still a cell of its own, so each senses what is open to every cell and
 neither takes the other's place. No look is made where no cell says a
 sense, nor where no unit is open, when every sense is refused saying
