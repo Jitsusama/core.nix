@@ -2257,6 +2257,27 @@ mod tests {
     }
 
     #[test]
+    fn a_lacks_heard_in_a_shape_unread_says_none_and_keeps_the_rest() {
+        let room = said(&lacking("tool-gateway delta"), KEPT_AT + 30).expect("a room");
+        for odd in [
+            serde_json::json!("tool-gateway delta"),
+            serde_json::json!(7),
+            serde_json::json!({"names": ["delta"]}),
+            serde_json::json!(["delta", 7]),
+        ] {
+            let mut told = serde_json::to_value(&room).expect("a room says itself");
+            told["lacks"] = odd.clone();
+            let heard: Room = serde_json::from_value(told)
+                .unwrap_or_else(|why| panic!("{odd} cost the room's whole record: {why}"));
+            assert_eq!(
+                heard.lacks, None,
+                "{odd} is no list of names, so none is said"
+            );
+            assert_eq!(heard.in_hand, Some(COUNTED), "and its runs in hand stand");
+        }
+    }
+
+    #[test]
     fn a_record_another_account_keeps_says_what_a_session_there_would_lack_too() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let file = home.path().join("queue.json");
