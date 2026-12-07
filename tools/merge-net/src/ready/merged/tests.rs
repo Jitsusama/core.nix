@@ -67,7 +67,7 @@ fn weighed_with(
             ended: Ended::Itself,
         })
     });
-    (weighed, asked.into_inner())
+    (weighed.map(drop), asked.into_inner())
 }
 
 #[test]
@@ -355,33 +355,32 @@ fn a_failed_checks_own_words_arent_read_as_nixs_for_a_lack() {
 }
 
 #[test]
-fn a_merge_that_fails_where_main_does_too_says_the_fault_may_be_mains() {
-    // While main fails one of the checks every head behind it is
-    // refused, and each was told to mend it in its own branch.
+fn a_merge_that_fails_only_what_main_fails_too_merges_with_mains_red_named() {
+    // While main failed a check every head behind it was refused, for
+    // 25 minutes on 7 December, each for a fault that wasn't its.
     let (repo, main, head) = apart("main-red", ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(Vec::new());
-    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, _| {
-        asked.borrow_mut().push(lands.to_owned());
+    let weighed = weighed_by(&repo, &head, &main, &[], &|lands, checks| {
+        asked.borrow_mut().push((lands == main, checks.len()));
         Err(Unbuilt {
             said: "red".to_owned(),
             ended: Ended::Itself,
         })
     });
-    let said = weighed.expect_err("a merge whose checks fail passed");
-    let asked = asked.into_inner();
-    assert!(
-        asked.len() == 2 && asked.last() == Some(&main),
-        "main wasn't built, once, after the merge failed: {asked:?}"
+    let all = checks().len();
+    let mut alone = vec![(false, all), (true, all)];
+    alone.resize(2 + all, (true, 1));
+    assert_eq!(
+        asked.into_inner(),
+        alone,
+        "main wasn't built once after the merge failed, then each check alone there"
     );
-    let last = said.lines().last().unwrap_or_default();
+    let said = weighed
+        .expect("a head that fails only what main fails was refused")
+        .unwrap_or_default();
     assert!(
-        last.starts_with(&format!(
-            "{} can't merge as it stands, and not for a fault of its own alone: they \
-             don't build at origin's main, {}, either.",
-            short(&head),
-            short(&main)
-        )),
-        "the refusal doesn't say main fails them too: {said}"
+        said.starts_with("main's own red: ") && said.contains(short(&main)),
+        "the yes doesn't come with main's red named: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }
@@ -557,7 +556,9 @@ fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
     let asked = RefCell::new(Vec::new());
     let weighed = weighed_by(&repo, &head, &main, &[], &|lands, checks| {
         asked.borrow_mut().push(checks.join(" "));
-        let script = if lands == main {
+        let script = if lands == main && checks.len() == 1 {
+            "exit 0"
+        } else if lands == main {
             "echo \"main's own words\" >&2; exit 1"
         } else {
             "echo at the merge >&2; exit 1"
@@ -567,7 +568,7 @@ fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
     let said = weighed.expect_err("a merge whose checks fail passed");
     let asked = asked.into_inner();
     assert!(
-        asked.len() == 2 && asked[0] == asked[1] && !asked[0].is_empty(),
+        asked.len() > 2 && asked[0] == asked[1] && !asked[0].is_empty(),
         "main wasn't asked for the checks the merge was: {asked:?}"
     );
     assert!(
@@ -575,8 +576,9 @@ fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
             "lands as: exit status: 1, saying:\nat the merge\nand they weren't built at \
              origin's main, {}, either: exit status: 1, saying:\nmain's own words\n",
             short(&main)
-        )),
-        "the refusal doesn't say what main's build said, after the merge's: {said}"
+        )) && said.ends_with(red::UNFOUND),
+        "the refusal doesn't say what main's build said, after the merge's, and that \
+         which check fails alone there wasn't found: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }
@@ -593,6 +595,9 @@ fn what_an_earlier_pass_named_is_built_at_the_merge_beside_the_rest_once_each() 
     ];
     let asked = RefCell::new(Vec::new());
     let weighed = weighed_by(&repo, &head, &main, &also, &|lands, checks| {
+        if lands == main && checks.len() == 1 {
+            return Ok(());
+        }
         asked.borrow_mut().push((lands == main, checks.join(" ")));
         Err(Unbuilt {
             said: "a-crates-own failed".to_owned(),
@@ -619,7 +624,7 @@ fn what_an_earlier_pass_named_is_built_at_the_merge_beside_the_rest_once_each() 
     let plain = weighed_by(&repo, &head, &main, &[], &|_, _| {
         Err(Unbuilt {
             said: "one failed".to_owned(),
-            ended: Ended::Itself,
+            ended: Ended::Stopped,
         })
     });
     assert_eq!(
