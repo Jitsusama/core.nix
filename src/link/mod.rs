@@ -29489,6 +29489,60 @@ mod tests {
         );
     }
 
+    // A pin of why being the lender's to say once: with two links to
+    // one machine, a look of each finds its budget dropped, as the
+    // frame each sends shows, and the reason is said once each time it
+    // comes, never once a link.
+    #[tokio::test]
+    async fn a_reason_that_comes_back_is_said_once_more_whichever_links_look() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Arc::new(handing_tern(dir.path()));
+        let paces = (Duration::from_millis(5), Duration::from_secs(3600));
+        let (saying, mut said) = mpsc::unbounded_channel();
+        let _handing =
+            hands::Handing::start_paced(lender.clone(), "tern".to_owned(), saying, false, paces);
+        let (saying, mut said_again) = mpsc::unbounded_channel();
+        let _again = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
+        let file = dir.path().join("lends.json");
+        let written = std::fs::read_to_string(&file).expect("the lend reads");
+        let mut dropped: Value = serde_json::from_str(&written).expect("a lend");
+        dropped["vms"][0]
+            .as_object_mut()
+            .expect("a vm")
+            .remove("hands");
+        let noted = || {
+            crate::lines::said()
+                .iter()
+                .filter(|said| {
+                    **said
+                        == "mycelium: tern is handed no lend: its lend here names no budget to \
+                            hand it, so tern borrows each here"
+                })
+                .count()
+        };
+        for came in 1..=2 {
+            rewritten(&file, &written);
+            for said in [&mut said, &mut said_again] {
+                assert!(
+                    !handed_next(said).await.is_taken_back(),
+                    "its budget in the lend, it is handed over each link"
+                );
+            }
+            rewritten(&file, &dropped.to_string());
+            for said in [&mut said, &mut said_again] {
+                assert!(
+                    handed_next(said).await.is_taken_back(),
+                    "dropped, each link's look takes it back"
+                );
+            }
+            assert_eq!(
+                noted(),
+                came,
+                "said by the first look to find it, and by no other"
+            );
+        }
+    }
+
     /// Writes `text` to `file` whole, beside it and then in its place, so
     /// a look never reads it half written.
     fn rewritten(file: &std::path::Path, text: &str) {
@@ -29532,6 +29586,23 @@ mod tests {
         assert!(!working.exists(), "the failing key was asked first");
         assert!(started.elapsed() >= every, "it is handed again after every");
         assert_eq!(again.key, first.key, "with the key had again");
+        let said_of_tern = |opening: &str| {
+            crate::lines::said()
+                .iter()
+                .filter(|said| said.starts_with(opening))
+                .count()
+        };
+        assert_eq!(
+            (
+                said_of_tern(
+                    "mycelium: tern is handed nothing new, and what it holds stands until it \
+                     lapses: "
+                ),
+                said_of_tern("mycelium: tern is handed no lend: ")
+            ),
+            (1, 0),
+            "the log says once that what it holds stands, never that it is handed none"
+        );
         // Timed from before the cut for the same reason: the first
         // taking back is made no sooner than the cut and the second a
         // whole `every` after the first, however late either is read.

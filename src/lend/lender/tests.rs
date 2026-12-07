@@ -1900,12 +1900,14 @@ fn of_hands_taking_back_a_standing_lend_together_one_says_so() {
             Heard::Lend
         );
         let together = std::sync::Barrier::new(8);
-        let answers: Vec<Heard> = std::thread::scope(|scope| {
+        // Each hand with the lines its own thread said, which the log
+        // holds a thread apart: the lines are what a hand leaves.
+        let answers: Vec<(Heard, Vec<String>)> = std::thread::scope(|scope| {
             let taking: Vec<_> = (0..8)
                 .map(|_| {
                     scope.spawn(|| {
                         together.wait();
-                        handed.heard(Hands::taken_back())
+                        (handed.heard(Hands::taken_back()), crate::lines::said())
                     })
                 })
                 .collect();
@@ -1914,13 +1916,84 @@ fn of_hands_taking_back_a_standing_lend_together_one_says_so() {
                 .map(|taken| taken.join().expect("a hand is taken"))
                 .collect()
         });
-        let count = |heard: &Heard| answers.iter().filter(|answer| *answer == heard).count();
+        let count = |heard: &Heard| answers.iter().filter(|(answer, _)| answer == heard).count();
         assert_eq!(
             (count(&Heard::TakenBack), count(&Heard::NoneAgain)),
             (1, 7),
             "round {round}: {answers:?}"
         );
+        for (answer, said) in &answers {
+            let took_back = said
+                .iter()
+                .filter(|line| line.contains("took back the lend it handed this machine"))
+                .count();
+            assert_eq!(
+                (said.len(), took_back),
+                if *answer == Heard::TakenBack {
+                    (1, 1)
+                } else {
+                    (0, 0)
+                },
+                "round {round}: the one that found it standing says so, once, and the rest say \
+                 nothing: {said:?}"
+            );
+        }
     }
+}
+
+// Pins of which looks take the hands' turn: one that finds a lend
+// standing, or over, takes none, so no lend asked waits on a hand; the
+// one that finds it past its time weighs it again within the turn, and
+// so ends no lend a hand replaced while it waited.
+#[test]
+fn a_look_takes_the_hands_turn_only_to_end_a_lend() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Arc::new(
+        Lender::handed_in(
+            folder.path().join("handed"),
+            folder.path().to_owned(),
+            Some(folder.path().to_owned()),
+        )
+        .lasting(HOUR),
+    );
+    // Whether the turn was held each time it was asked how osprey is
+    // seen, which each weighing asks once.
+    let in_turn = Arc::new(Mutex::new(Vec::new()));
+    let (asked, lender) = (in_turn.clone(), Arc::downgrade(&handed));
+    handed.sees("osprey", move || {
+        if let Some(lender) = lender.upgrade() {
+            asked
+                .lock()
+                .expect("the turns noted")
+                .push(lender.hearing.try_lock().is_err());
+        }
+        true
+    });
+    let turns = || std::mem::take(&mut *in_turn.lock().expect("the turns noted"));
+    let before = Instant::now();
+    assert_eq!(
+        handed.heard(hands(&relay, "Bearer handed-key")),
+        Heard::Lend
+    );
+    assert_eq!(turns(), [true], "a hand weighs what stood in its turn");
+    let at = handed.handed_at().expect("it holds the lend");
+    assert!(handed.held_at(at + nearly(HOUR)).is_some());
+    assert_eq!(turns(), [false], "a look that finds it standing takes none");
+    assert!(
+        handed.stands_in_turn(before, Finds::ALook).is_some(),
+        "a look from before it was handed, as one that waited its turn while a hand replaced \
+         what it found, weighs it again and leaves it standing"
+    );
+    assert_eq!(turns(), [false], "asked here with no turn held");
+    assert!(handed.held_at(at + HOUR).is_none(), "past its time it ends");
+    assert_eq!(
+        turns(),
+        [false, true],
+        "found past its time with no turn, and weighed again within one, where it ends"
+    );
+    assert!(handed.held_at(at + HOUR + MINUTE).is_none());
+    assert_eq!(turns(), [false], "one over takes none either");
 }
 
 // A pin: what is no lend, where none stood, says nothing, so it doesn't

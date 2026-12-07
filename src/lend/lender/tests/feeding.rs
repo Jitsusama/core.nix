@@ -709,6 +709,13 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
     );
     cut(&lend, &Cut::Machine("tern-1".to_owned())).expect("cut");
     assert!(!lender.looks_at("tern-1").is_fed(), "nor one cut off");
+    // Cuts that can't be read cut every machine off, so none is fed:
+    // asked of a lender that feeds, and of a machine it fed until now.
+    fs::write(lend.join("cuts.json"), "{").expect("the cuts broken");
+    assert!(
+        !lender.looks_at("tern-2").is_fed(),
+        "nor any while its cuts can't be read"
+    );
 }
 
 // A feed follows being named, whatever the entry lends: a forge's
