@@ -444,6 +444,17 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 builds-less pin-left-out "Nothing judged" \
   "a pin in a file that stood before, which the build leaves out, is no longer said"
+# Nor is a pin that fails: with no commit to revert no cargo is run,
+# so nothing here can say it. The suite at HEAD says it, and that run
+# is its writer's to show before the change merges. Held here so that
+# the 0 is neither mended nor widened by accident.
+git checkout -q -b pin-alone-red main
+add_test holds '#[test]'
+commit 'test(src): pin that it holds'
+expect 0 main pin-alone-red "Nothing judged" \
+  "a pin that fails, in a change of pins alone, is no longer said"
+expect 0 main pin-alone-red "pin, not run here: holds" "and is named as not run"
+silent main pin-alone-red "pin nothing that held there" "and nothing is said of its failing"
 
 # A pin is the test its commit left: one a later commit rewrote is
 # judged as any test, whatever that commit is.
