@@ -148,6 +148,7 @@ impl Tending {
         match tended {
             Ok(tended) => self.lines(tended, at),
             Err(why) => {
+                self.stepped(at);
                 let why = one_line(&why.to_string(), "; ");
                 let over = self.looked(at);
                 let line = format!("<4>couldn't tend what a stop paused: {why}");
@@ -170,6 +171,25 @@ impl Tending {
     fn looked(&mut self, at: u64) -> Option<String> {
         self.passed = None;
         self.unlooked.ends(LOOKED, "looks passed over", at)
+    }
+
+    /// Reads when a realm's starts were last refused again, or a timer
+    /// last found running, as `at` where it is held as later, as
+    /// [`Hourly::forgets`] reads a line. It is done at every look,
+    /// one passed over or failing whole among them, so a clock stepped
+    /// back keeps either within [`LET_GO_MS`] for that long from the
+    /// first look after the step at most, where it would otherwise
+    /// read as let go or started minutes before until the clock passed
+    /// when it was. A clock put right after it reads as one stepped
+    /// forward, which forgets both where that puts it more than
+    /// [`LET_GO_MS`] past what is held, so what comes next is then
+    /// told plainly where a clock that never stepped would have told
+    /// the warning.
+    fn stepped(&mut self, at: u64) {
+        let timers = self.found_running.values_mut();
+        for last in self.refused.values_mut().chain(timers) {
+            *last = (*last).min(at);
+        }
     }
 
     /// The journal lines for what a tend at `at`, in milliseconds, did:
@@ -202,7 +222,9 @@ impl Tending {
     /// is their end, and where the warning is held back their end is
     /// said as any other's. A look passed over says nothing of what
     /// stands,
-    /// so it changes nothing of those; looks passed over for
+    /// so it changes nothing of those but a time held ahead of the
+    /// clock, read as [`Tending::stepped`] reads it at every look;
+    /// looks passed over for
     /// [`PASSED_OVER_MS`] on end are told, hourly while they are, counted
     /// from the step where the clock steps back past the first of
     /// them, and leaving out the
@@ -211,6 +233,7 @@ impl Tending {
     /// that looked, and looks passed over that were told at the first
     /// that wasn't, each as [`Lasting::ends`] words it.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
+        self.stepped(at);
         let mut lines = Vec::new();
         if tended.skipped {
             let since = match self.passed {
@@ -323,10 +346,12 @@ impl Tending {
     /// starts those looks over, as does more than [`PASSED_GAP_MS`]
     /// without one or a clock stepped back, since a timer started
     /// every few seconds is found stopped by most looks and one such
-    /// look after minutes unwatched shows nothing. A daemon looking
-    /// less often than that therefore never says the end, and one
-    /// looking less often than [`LET_GO_MS`] tells no warning either,
-    /// only the plain line at each look that finds one running.
+    /// look after minutes unwatched shows nothing. Looks that come
+    /// further apart than that therefore never say the end, and looks
+    /// further apart than [`LET_GO_MS`] tell no warning either, only
+    /// the plain line at each that finds one running; the daemon
+    /// looks early at each ask it answers, so its pace alone doesn't
+    /// set how far apart they come.
     fn tells_found(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         self.found_running
             .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);

@@ -223,7 +223,7 @@ pub fn stop(
     });
     let work: Vec<String> = units::agents_work(plan, runs).map_or_else(
         |why| {
-            failed.push(couldnt("list agents' work", &why));
+            failed.push(couldnt("list agents' work", why.why()));
             Vec::new()
         },
         |work| work.into_iter().map(|unit| unit.id).collect(),

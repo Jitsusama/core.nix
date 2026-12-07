@@ -704,8 +704,10 @@ let
       # Where an item is done names its session, and For You lists
       # the sessions wanting Joel and those to reopen.
       sessions = ../tests/stand-ins/now-sessions.qml;
-      # A look For You opens is opened through niri, which nothing here does.
+      # A look For You opens is opened through niri, which nothing here
+      # does; the window with the keys is the one the case names.
       niri = singleton "Niri.qml" ''
+        property var focused: null
         function spawn(command) {}
       '';
       # Now says a minute turned for the opening test, which these don't

@@ -378,7 +378,7 @@ fn a_show_of_all_that_runs_given_no_answer_still_has_the_records_work_frozen_aga
         ),
         (
             vec![
-                "couldn't list agents' work: systemd named 14 running units, and showing \
+                "couldn't list agents' work: systemd named the running units, and showing \
                  them all got no answer in 6 s, so any started since the stop runs on; it \
                  is listed again at each look"
             ],

@@ -6,6 +6,7 @@ use crate::pause::{Took, Unheld};
 
 mod held;
 mod named;
+mod stepped;
 mod timers;
 mod whole;
 

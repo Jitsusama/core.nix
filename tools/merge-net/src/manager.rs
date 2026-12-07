@@ -333,6 +333,13 @@ pub enum Door {
 }
 
 impl Door {
+    /// The command that stops `unit` through this door, for an asker
+    /// to run: a fenced shell's plain ask is refused.
+    #[must_use]
+    pub fn stop_of(&self, unit: &str) -> String {
+        format!("systemctl {} stop {unit}", self.words().join(" "))
+    }
+
     /// The words that send an ask through this door.
     fn words(&self) -> Vec<String> {
         match self {
