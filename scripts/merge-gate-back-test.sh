@@ -2,9 +2,10 @@
 # The merge gate's cases for a head that only takes back one merge of
 # main's, in a repository of its own made here: such a head owes no
 # tests where it leaves src/share as main held it before that merge
-# and as the remote's branch green holds it, which the gate proves by
-# git's trees, and any other head that changes the folder pays the
-# tests as a change does.
+# and as main came to hold it since the remote's branch green, the
+# tests having run on exactly that, and hasn't gone back from, which
+# the gate proves by git's trees, and any other head that changes
+# the folder pays the tests as a change does.
 #
 #   merge-gate-back-test.sh GATE COUNTS
 set -euo pipefail
@@ -288,9 +289,11 @@ if ! git diff --quiet "${broke}" "${forth_tip}" -- src/share; then
 fi
 expect refuses "${forth_tip}" "${owed}, ${forth:0:12}" \
   "a head that takes back a taking back, laying the break again, owes the tests"
-other="yet that leaves src/share other than green holds it, at ${first:0:12}"
-expect refuses "${forth_tip}" "${forth:0:12} says it takes back ${undo:0:12}, ${other}" \
-  "and is told that it leaves src/share other than green holds it"
+other="yet that leaves src/share as main held it only where it has gone back from"
+other+=" since, last at"
+expect refuses "${forth_tip}" \
+  "${forth:0:12} says it takes back ${undo:0:12}, ${other} ${broke:0:12}" \
+  "and is told that main has gone back from what it leaves"
 # As does taking back to an inner merge of a train, which nothing was
 # built at: two heads, the second undoing the first, land owing no
 # tests, their tip holding what main held, and the merge of the first
@@ -314,7 +317,8 @@ if ! git diff --quiet "${inner}" "${onto_tip}" -- src/share; then
 fi
 expect refuses "${onto_tip}" "${owed}, ${onto:0:12}" \
   "a head that takes back to an inner merge of a train owes the tests"
-expect refuses "${onto_tip}" "${onto:0:12} says it takes back ${outer:0:12}, ${other}" \
+expect refuses "${onto_tip}" \
+  "${onto:0:12} says it takes back ${outer:0:12}, ${other} ${inner:0:12}" \
   "and is told the same"
 git push -q -f origin "${broke}:main"
 # Nor is there a way back where green is no commit of main's own
@@ -365,6 +369,103 @@ fi
 expect refuses "${mend_tip}" \
   "${mend:0:12} says it takes back ${red:0:12}, yet green, at ${calmer:0:12}, isn't on main's" \
   "a green main holds only under a merge is off main's own line"
+git push -q -f origin "${broke}:main"
+git push -q -f origin "${first}:refs/heads/green"
+
+# Green trails main, and a change there since green shuts no way
+# back: a taking back may leave the folder as main came to hold it
+# on its own line since green, where a head brought exactly that for
+# the tests to run on, and main hasn't gone back from it.
+git push -q -f origin "${first}:main"
+whole=$(head_on "${first}" src/share/exchange.rs)
+stands=$(lands "${first}" "${whole}")
+harm=$(head_on "${stands}" src/share/ledger.rs)
+hurt=$(lands "${stands}" "${harm}")
+heal=$(taken_back "${hurt}" "${hurt}")
+heal_tip=$(laid "${hurt}" "${heal}")
+pass "${heal_tip}"
+came="which is as main came to hold it at"
+since="where the tests were asked of exactly that, and hasn't gone back from since"
+since+=" green, at"
+expect merges "${heal_tip}" "${came} ${stands:0:12}, ${since} ${first:0:12}" \
+  "a taking back to a folder a head brought whole since green owes no tests"
+# What main went back from isn't laid again as a way back: the break,
+# once taken back, comes again only with its tests.
+healed=$(lands "${hurt}" "${heal}")
+relapse=$(taken_back "${healed}" "${healed}")
+relapse_tip=$(laid "${healed}" "${relapse}")
+pass "${relapse_tip}"
+expect refuses "${relapse_tip}" "${owed}, ${relapse:0:12}" \
+  "a taking back of a taking back since green owes the tests"
+expect refuses "${relapse_tip}" \
+  "${relapse:0:12} says it takes back ${healed:0:12}, ${other} ${hurt:0:12}" \
+  "and is told where main last came to what it went back from"
+# A taking back is asked no tests, so the folder it leaves counts by
+# what it went back to, and by nothing where that lies under green.
+git push -q -f origin "${hurt}:refs/heads/green"
+onward=$(head_on "${healed}" src/share/exchange.rs)
+further=$(lands "${healed}" "${onward}")
+retreat=$(taken_back "${further}" "${further}")
+retreat_tip=$(laid "${further}" "${retreat}")
+pass "${retreat_tip}"
+unrun="yet that leaves src/share as main came to hold it at ${healed:0:12}, where"
+unrun+=" the merge joined its head to changes there the head didn't hold, or took"
+unrun+=" one back, so the tests have run on no such src/share since green, at"
+expect refuses "${retreat_tip}" \
+  "${retreat:0:12} says it takes back ${further:0:12}, ${unrun} ${hurt:0:12}" \
+  "a taking back to what an earlier taking back left, under green, owes the tests"
+git push -q -f origin "${first}:refs/heads/green"
+git push -q -f origin "${healed}:main"
+# Laid again with its tests, the folder counts from there.
+mended=$(head_on "${healed}" src/share/ledger.rs)
+relaid=$(lands "${healed}" "${mended}")
+if ! git diff --quiet "${hurt}" "${relaid}" -- src/share; then
+  echo "FAIL the main of the case below holds src/share as the break did" >&2
+  failed=1
+fi
+worse=$(head_on "${relaid}" src/share/exchange.rs)
+worst=$(lands "${relaid}" "${worse}")
+remedy=$(taken_back "${worst}" "${worst}")
+remedy_tip=$(laid "${worst}" "${remedy}")
+pass "${remedy_tip}"
+expect merges "${remedy_tip}" "${came} ${relaid:0:12}, ${since} ${first:0:12}" \
+  "a taking back to a folder laid again after main went back from it owes no tests"
+# A merge that joined its head to a change there the head didn't hold
+# left a folder the tests ran on at neither: it doesn't count.
+git push -q -f origin "${first}:main"
+early=$(head_on "${first}" src/share/ledger.rs)
+ahead=$(head_on "${first}" src/share/exchange.rs)
+moved=$(lands "${first}" "${ahead}")
+joined=$(lands "${moved}" "${early}")
+if git diff --quiet "${early}" "${joined}" -- src/share; then
+  echo "FAIL the merge of the case below holds another src/share than its head" >&2
+  failed=1
+fi
+after=$(head_on "${joined}" src/share/exchange.rs)
+fell=$(lands "${joined}" "${after}")
+rise=$(taken_back "${fell}" "${fell}")
+rise_tip=$(laid "${fell}" "${rise}")
+pass "${rise_tip}"
+unrun=${unrun/${healed:0:12}/${joined:0:12}}
+expect refuses "${rise_tip}" \
+  "${rise:0:12} says it takes back ${fell:0:12}, ${unrun} ${first:0:12}" \
+  "a taking back to a folder a merge joined, which no head brought whole, owes the tests"
+# Nor a folder main held only under green, though a head that main
+# holds off its own line since green holds the same.
+git push -q -f origin "${hurt}:main"
+git push -q -f origin "${hurt}:refs/heads/green"
+aside=$(head_on "${stands}" src/other.rs)
+beside=$(lands "${hurt}" "${aside}")
+under=$(taken_back "${beside}" "${hurt}")
+under_tip=$(laid "${beside}" "${under}")
+pass "${under_tip}"
+if ! git diff --quiet "${aside}" "${under_tip}" -- src/share; then
+  echo "FAIL the head off main's line below holds src/share as the tip does" >&2
+  failed=1
+fi
+expect refuses "${under_tip}" \
+  "${under:0:12} says it takes back ${hurt:0:12}, yet that leaves src/share other than main has held it since green, at ${hurt:0:12}" \
+  "a taking back to a folder main held only under green owes the tests"
 git push -q -f origin "${broke}:main"
 git push -q -f origin "${first}:refs/heads/green"
 # A git that fails reading green has said neither, so the gate judges

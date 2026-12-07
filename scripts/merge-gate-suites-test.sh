@@ -145,6 +145,25 @@ pass "${share_tip}"
 tested "${share_tip}"
 expect merges "${share_tip}" "${yes}" \
   "or once they passed at the tip itself"
+# Kept at a tip, they answer for the merges under it that hold the
+# folder as it does, the ones they ran on. The inner merge of a train
+# tested at its tip alone holds another, on main's own line once it
+# lands, so its head owes them as under any tip.
+second=$(head_that second writes src/share/exchange.rs "more")
+train_tip=$(laid "${share_tip}" "${second}")
+unkept "${share}" "${share_tip}"
+pass "${train_tip}"
+tested "${train_tip}"
+expect refuses "${train_tip}" "passed at the head that brings it, ${share:0:12}:" \
+  "a train tested at its tip alone owes the tests at the head its inner merge lays"
+ran="the tests kept at ${train_tip:0:12} ran on src/share as it holds it, and"
+ran+=" ${share_tip:0:12}, which lays ${share:0:12} on main under it, holds it otherwise"
+expect refuses "${train_tip}" "${ran}" \
+  "and is told which merge holds another folder than the tests ran on"
+tested "${share}"
+expect merges "${train_tip}" "${yes}" \
+  "and merges once they passed at that head too"
+unkept "${share}" "${train_tip}"
 # Of two heads a tip lays, only the one that changes the folder owes
 # them.
 both_tip=$(laid "${share_tip}" "${other}")
@@ -183,6 +202,13 @@ pass "${share_tip}"
 tested "${share_tip}"
 remade merges "${share_tip}" "${again}" "made again there" \
   "or on tests kept at the tip it was, with the rest of its pass"
+# Not where main changed the folder since: the tip made again holds
+# another than the tests ran on, and the head owes them.
+git push -q -f origin "${gained}:main"
+joined=$(laid "${gained}" "${share}")
+remade "ends 1" "${share_tip}" "${joined}" "passed at the head that brings it, ${share:0:12}:" \
+  "a tip made again on a main that changed src/share owes the tests at its head"
+git push -q -f origin "${onward}:main"
 # The checks asked for by name are as they were: the tests are named
 # among those left for main, and not among those every merge waits for.
 asked=$(bash "${gate}" --asks)
