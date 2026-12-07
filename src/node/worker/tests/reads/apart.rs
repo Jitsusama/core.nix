@@ -287,6 +287,55 @@ async fn what_a_reader_sends_as_its_ask_waits_is_kept_until_its_turn() {
     }
 }
 
+// Our council 000141: the place a reader waited in was given up as
+// anything of its was heard, and a new one taken behind every reader
+// that came after it, for doing what a reader may.
+#[tokio::test]
+async fn a_reader_heard_as_its_ask_waits_keeps_its_place_among_those_waiting() {
+    let builders: &[u8] = b"\"Builders\"\n";
+    for line in [Some(builders), None] {
+        let turns = Semaphore::new(0);
+        let (mut lines, writing, mut reader) = connection();
+        let (mut after, later_writing, _later) = connection();
+        let (mut next, mut later_next) = (Next::Unheard, Next::Unheard);
+        let mut first = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+        let mut second = std::pin::pin!(turn(&turns, &mut after, &later_writing, &mut later_next));
+        assert!(waits_on(first.as_mut()).await, "the first waits");
+        assert!(waits_on(second.as_mut()).await, "and one behind it");
+        sent(&mut reader, line, &writing).await;
+        assert!(waits_on(first.as_mut()).await, "heard, it waits on");
+        turns.add_permits(1);
+        assert!(
+            !waits_on(first.as_mut()).await,
+            "the turn given back is its own, which waited longest, having sent {line:?}"
+        );
+    }
+}
+
+// Our council 000141: a line that is no text, heard as an ask waited,
+// read as its reader having hung up, so the ask in hand lost the
+// answer it had when that line came a moment later.
+#[tokio::test]
+async fn a_line_that_is_no_text_heard_as_an_ask_waits_costs_it_no_turn() {
+    let turns = Semaphore::new(0);
+    let (mut lines, writing, mut reader) = connection();
+    let mut next = Next::Unheard;
+    {
+        let mut asked = std::pin::pin!(turn(&turns, &mut lines, &writing, &mut next));
+        assert!(
+            waits_on(asked.as_mut()).await,
+            "it waits while none is free"
+        );
+        sent(&mut reader, Some(b"\xff\n"), &writing).await;
+        turns.add_permits(1);
+        assert!(
+            in_time(asked).await.is_some(),
+            "its reader is still there, so the ask in hand keeps its turn"
+        );
+    }
+    assert_eq!(next, Next::Ended, "and nothing more of its is heard");
+}
+
 // The turns are the node's, one set for every connection: with three
 // of the four out, the one left is out too as an answer's line begins.
 #[test]
