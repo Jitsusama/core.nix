@@ -12824,9 +12824,11 @@ is lent again once its link comes by the way of a make that booked
 its name, or the entry is written as a `prefix`, which then lends
 to every name it starts. A room a make booked that a line of the
 links file or a `--via` reaches too is refused while that other way
-carries it, as that way booked nothing. It comes to carry the room
-when a dial of the make's way fails or goes unanswered, and carries
-it until its own dial fails or a hand takes the way away. The entry
+carries it, as that way booked nothing. Which of the two carries
+the room is settled as they dial and can change: as a node starts,
+where the other way dials before it knows its machine and its link
+may take the make's over until the make's way dials again, or when
+a dial of the make's way fails or goes unanswered. The entry
 written as a `prefix` lends to it with no gap; taking the line out
 of the file ends its link, and the room leaves the realm until the
 make's way links it again; a `--via` goes only as the node is
