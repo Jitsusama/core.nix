@@ -330,6 +330,8 @@ impl Lives {
     /// again.
     #[must_use]
     pub fn of(presences: &[Presence], there: &str, worker: bool, now: i64) -> Self {
+        #[cfg(test)]
+        super::built::one("lives");
         let mut lives = Self {
             worker,
             ..Self::default()
