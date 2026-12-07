@@ -3,13 +3,33 @@
 
 use std::fs;
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use pineapple::pause;
+use pineapple::pause::{self, Runs};
 
-use super::{json, machine, plan, resumed, scratch, tend};
+use super::{Machine, json, machine, plan, resumed, scratch, tend};
+
+/// A machine that counts what it is asked where a case can read it
+/// while another thread has the machine.
+struct Counted {
+    machine: Machine,
+    asks: Arc<AtomicUsize>,
+}
+
+impl Runs for Counted {
+    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
+        self.asks.fetch_add(1, Ordering::SeqCst);
+        self.machine.run(program, args)
+    }
+
+    fn run_all(&mut self, runs: &[(&Path, &[String])]) -> Vec<Result<String, String>> {
+        self.asks.fetch_add(runs.len(), Ordering::SeqCst);
+        self.machine.run_all(runs)
+    }
+}
 
 /// The pause folder's lock under `state`, held as by a stop or a resume
 /// that hangs.
@@ -90,23 +110,28 @@ fn a_resume_typed_at_a_terminal_waits_on_a_held_pause_folder_to_undo() {
     resumed(&state, 5);
     here.asked.clear();
     let paused = state.join("paused/stop-all-1.json");
+    let asks = Arc::new(AtomicUsize::new(0));
+    let mut here = Counted {
+        machine: here,
+        asks: Arc::clone(&asks),
+    };
     let (took, asked) = waited(
         &lock,
         {
             let state = state.clone();
             move || {
                 let took = pause::settle(&plan(), &state, "here", 6, &mut here);
-                (took.map(|took| took.len()), here.asked)
+                (took.map(|took| took.len()), here.machine.asked)
             }
         },
-        || json(&paused)["undone"].is_null(),
+        || asks.load(Ordering::SeqCst) == 0 && json(&paused)["undone"].is_null(),
     );
     assert!(
         took.as_ref().is_ok_and(|took| *took > 0)
             && asked.iter().any(|asked| asked.contains(" thaw "))
             && !json(&paused)["undone"].is_null(),
-        "the undo of a resume typed at a terminal waits on the lock, and is done once \
-         it is let go: {took:?} {asked:?}"
+        "the undo of a resume typed at a terminal waits on the lock, asking nothing \
+         of the machine while it does, and is done once it is let go: {took:?} {asked:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

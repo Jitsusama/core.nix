@@ -74,10 +74,10 @@ const UNLOOKED: &str = "<4>what a stop paused has gone unlooked at for five minu
                         its lock is held, paused/.lock in pineapple's state folder, as by a \
                         stop or a resume that hangs, so while a stop-all stands nothing \
                         agents start is paused and nothing it paused that has since come \
-                        loose is paused again, a resume ends it here but leaves what it \
-                        paused, and the stop on each machine it reached, as they are until \
-                        the lock is let go, and a new stop-all, where none stands, waits \
-                        on the same lock";
+                        loose is paused again, a resume said meanwhile ends it here but \
+                        leaves what it paused, and the stop on each machine it reached, as \
+                        they are until the lock is let go, and a new stop-all, where none \
+                        stands, waits on the same lock";
 
 /// What is said once looks are no longer passed over.
 const LOOKED: &str = "what a stop paused is no longer passed over";
