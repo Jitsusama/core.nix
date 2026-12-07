@@ -1,5 +1,5 @@
 //! Whether this merge-net is the one origin's main builds, asked by
-//! `ready` before anything else. A lane lands its own change by what
+//! `ready` before anything else. A writer lands its own change by what
 //! `ready` says on its own machine, and `ready` holds a head to main's
 //! rules only as far as the program asked knows them: on 4 December a
 //! merge-net from before the rule that a change to the desktop's shell
@@ -12,7 +12,7 @@
 //! Only this crate's own files are held: the rules, the lists and what
 //! `ready` refuses live here. The crates it reads (the terminal kit, the
 //! quarantine list's reader, which crates read which) aren't, so one of
-//! them moving on main sends no lane to build again, and what it changed
+//! them moving on main sends no writer to build again, and what it changed
 //! of an answer isn't held either.
 //!
 //! git is asked with `--full-tree`: the first round over this found that
@@ -22,8 +22,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::git;
 use crate::state::short;
-use crate::{SYSTEM, git};
 
 /// What this program was built from, as `build.rs` wrote it: a line for
 /// each file, `NAME PATH`, or nothing where git couldn't name them.
@@ -92,14 +92,33 @@ pub fn moved(built: &str, mains: &str) -> Vec<String> {
     moved
 }
 
-/// How a lane gets the merge-net `main` builds without moving its tree,
-/// given the repository's `root`.
+/// The system nix names this machine by. It is said here rather than
+/// read by nix from the machine, which takes an evaluation that isn't
+/// pure, one main's flake could read the asker's files in.
+pub(super) fn system() -> String {
+    use std::env::consts::{ARCH, OS};
+    let os = if OS == "macos" { "darwin" } else { OS };
+    format!("{ARCH}-{os}")
+}
+
+/// What nix evaluates to the merge-net `main` holds, from the
+/// repository at `root`, for `system`.
+pub(super) fn expression(root: &str, main: &str, system: &str) -> String {
+    format!(
+        "let f = builtins.getFlake \"git+file://{root}?rev={main}\"; in \
+         f.inputs.nixpkgs.legacyPackages.{system}.callPackage \
+         (f.outPath + \"/{FOLDER}package.nix\") {{ }}"
+    )
+}
+
+/// How a writer gets the merge-net `main` builds without moving its
+/// tree, given the repository's `root`: the build `handed.rs` makes
+/// itself where it can, for the machine asked on.
 fn step(root: &str, main: &str) -> String {
     format!(
-        "build main's with nix build --impure --expr 'let f = builtins.getFlake \
-         \"git+file://{root}?rev={main}\"; in f.inputs.nixpkgs.legacyPackages.{SYSTEM}.callPackage \
-         (f.outPath + \"/{FOLDER}package.nix\") {{ }}' and ask again with its \
-         result/bin/merge-net, asking merge-net needs with it first"
+        "build main's with nix build --expr '{}' and ask again with its \
+         result/bin/merge-net, asking merge-net needs with it first",
+        expression(root, main, &system())
     )
 }
 
@@ -230,9 +249,14 @@ mod tests {
             "/tools/merge-net/package.nix",
             "result/bin/merge-net",
             "merge-net needs",
+            &format!("legacyPackages.{}.callPackage", system()),
         ] {
             assert!(said.contains(part), "the step lacks {part:?}: {said}");
         }
+        assert!(
+            !said.contains("--impure"),
+            "the step builds impurely, where main's flake could read the asker's files: {said}"
+        );
     }
 
     /// A repository whose main holds a merge-net of one source file,

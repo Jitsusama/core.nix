@@ -280,19 +280,17 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
     git(&["fetch", "--quiet", "origin", "main"])?;
     let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
-    if let Some(said) = ready::built::older_than(&main) {
-        return Ok(ready::handed::on(&commit, &main, &said));
-    }
     let holds = |older: &str, newer: &str| {
         Command::new("git")
             .args(["merge-base", "--is-ancestor", older, newer])
             .status()
             .is_ok_and(|status| status.success())
     };
-    let on_main = |base: &str| holds(base, &main);
     if holds(&commit, &main) {
         // Asked of a head main already held, `ready` said no run had
-        // passed there, and how to bring one from another machine.
+        // passed there, and how to bring one from another machine. Git
+        // says this and no rule of main's, so an older merge-net says
+        // it too, with nothing built.
         let (main, commit) = (short(&main), short(&commit));
         eprintln!(
             "merge-net: origin's main ({main}) already holds {commit}, so nothing of it is \
@@ -300,6 +298,10 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
         );
         return Ok(ExitCode::FAILURE);
     }
+    if let Some(said) = ready::built::older_than(&main) {
+        return Ok(ready::handed::on(&commit, &main, &said));
+    }
+    let on_main = |base: &str| holds(base, &main);
     if !holds(&main, &commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
         // moved eight times, none of them in its files, and no rebase ran
