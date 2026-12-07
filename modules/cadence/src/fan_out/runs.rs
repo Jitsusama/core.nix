@@ -334,7 +334,8 @@ fn one_why(
     let said_for = &mut state.runs_refused_for;
     said_for.retain(|why, last| {
         not_ahead(last, look.now);
-        let lately = last.as_i64().is_some_and(|last| look.now - last < UNPROVEN);
+        let ago = last.as_i64().and_then(|last| look.now.checked_sub(last));
+        let lately = ago.is_some_and(|ago| ago < UNPROVEN);
         let held = blind
             .iter()
             .any(|own| own.as_ref().is_none_or(|own| own == why));

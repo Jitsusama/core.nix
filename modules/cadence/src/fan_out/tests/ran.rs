@@ -670,4 +670,13 @@ fn a_control_character_in_the_roads_words_is_told_as_a_space() {
             && due.iter().all(|line| !line.text.contains(char::is_control)),
         "a control character of the road's reached a line: {due:?}"
     );
+    // A row unjudged is matched to the why said by its own why as
+    // cleaned: its words as the road wrote them are not the key.
+    let unread = asked(&[ask("s", "WORK01", "-", 180, why)]);
+    let held = lines(&scene.look(NOW + 600), &unread, &mut state);
+    assert!(
+        held.is_empty() && state.runs_refused_for.contains_key("no [2Jbundle"),
+        "a row unjudged didn't hold the why said that its own cleans to: {held:?} {:?}",
+        state.runs_refused_for
+    );
 }
