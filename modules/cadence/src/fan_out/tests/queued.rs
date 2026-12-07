@@ -10,13 +10,6 @@ use crate::fan_out::merges::{lines, record};
 
 const HEADER: &str = "change\tbranch\tasked\tended\tcode\tasked_head\thead\tblockers";
 
-/// The time `ago` seconds before [`NOW`], as the table writes one.
-fn at(ago: i64) -> String {
-    jiff::Timestamp::from_second(NOW - ago)
-        .expect("a time")
-        .to_string()
-}
-
 /// A request of `change` still standing, asked `ago` seconds before
 /// [`NOW`], with `blockers` things barring its merge.
 fn standing(change: &str, ago: i64, blockers: &str) -> String {
@@ -172,6 +165,20 @@ fn a_request_refused_and_left_thirty_minutes_goes_to_its_hub_or_the_keeper_of_me
             due[0].text
         );
     }
+    // A read that leaves a said refusal's head unread says nothing
+    // either way: it stays said, and isn't said again once it reads.
+    let unread = rows(&[
+        ended("211", 2000, "admission_failed", "-"),
+        ended("215", 2000, "-", "aaa").replace("\taaa\taaa\t-", "\t-\taaa\t-"),
+        ended("216", 2000, "ci_failure", "aaa"),
+    ]);
+    let blind = lines(&scene.look(NOW + 660), &unread, &hubs, &mut state);
+    let seen = lines(&scene.look(NOW + 720), &asked, &hubs, &mut state);
+    assert_eq!(
+        (blind, seen),
+        (Vec::new(), Vec::new()),
+        "a refusal said before was said again once its heads read anew"
+    );
 }
 
 #[test]
@@ -201,6 +208,20 @@ fn three_requests_standing_at_once_are_said_to_the_lead_once_while_three_stand()
     );
     let again = lines(&scene.look(NOW + 600), &three, &hubs, &mut state);
     assert_eq!(again, Vec::new(), "the queue's spell was said twice");
+    // One's bars unread for a read: it may stand still, so the spell
+    // holds and isn't said again once they read anew.
+    let unread = rows(&[
+        standing("221", 2500, "0"),
+        standing("222", 3000, "0"),
+        standing("223", 9000, "-"),
+    ]);
+    let blind = lines(&scene.look(NOW + 660), &unread, &hubs, &mut state);
+    let seen = lines(&scene.look(NOW + 720), &three, &hubs, &mut state);
+    assert_eq!(
+        (blind, seen),
+        (Vec::new(), Vec::new()),
+        "a spell said was said again after a read that left one's bars unread"
+    );
     let two = rows(&[standing("221", 2500, "0"), standing("222", 3000, "0")]);
     let fewer = lines(&scene.look(NOW + 1200), &two, &hubs, &mut state);
     assert_eq!(fewer, Vec::new(), "two standing were said to the lead");

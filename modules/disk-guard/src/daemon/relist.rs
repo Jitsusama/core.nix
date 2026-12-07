@@ -1,6 +1,9 @@
 //! Whether Nix's garbage is to be listed again, generations having
 //! expired or a batch having found its listing stale, and how soon.
 
+use super::Guard;
+use crate::band::Band;
+
 /// How soon another listing is asked for: the soonest last, so `max`
 /// keeps the sooner of two asks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -22,10 +25,12 @@ enum Ask {
 /// generations in the step that begins that listing, and young ones,
 /// which only a filling store's pass takes, in the step that begins
 /// the next: each began before what those kept was garbage, so each
-/// brings the next unrested. No band brings a third, nearly full
-/// owing no rest anyway, and any account may ask for a pass that
-/// expires, a profile's owner dating its links, so without an end
-/// each listing could bring the next, a core held throughout.
+/// brings the next unrested. No change of band brings a third, nearly
+/// full owing no rest anyway, though a generation may age out or a
+/// switch push one past what's kept in any step, and any account may
+/// ask for a pass that expires, a profile's owner dating its links,
+/// so without an end each listing could bring the next, a core held
+/// throughout.
 const UNRESTED_IN_A_ROW: u8 = 2;
 
 /// The ask for another listing, and how many listings in a row went
@@ -34,7 +39,7 @@ const UNRESTED_IN_A_ROW: u8 = 2;
 pub(super) struct Relist {
     ask: Ask,
     /// How many listings in a row, the one last begun included,
-    /// skipped the last one's rest for an ask.
+    /// skipped for an ask a rest the last one was owed.
     unrested: u8,
 }
 
@@ -43,8 +48,11 @@ impl Relist {
     /// kept being garbage no listing holds, one under way perhaps
     /// included: `listing` says whether one is. One under way that
     /// was the last of `UNRESTED_IN_A_ROW` brings the next after its
-    /// rest, and this says so the first time it holds one to that.
-    pub(super) fn expired(&mut self, listing: bool) -> bool {
+    /// rest, and this says so the first time it holds one to that,
+    /// where the store `owes_rest` at all: nearly full the next begins
+    /// at once whatever is asked, so nothing is said, and an ask given
+    /// there skips no rest should the store be short of it by then.
+    pub(super) fn expired(&mut self, listing: bool, owes_rest: bool) -> bool {
         let held = listing && self.unrested >= UNRESTED_IN_A_ROW;
         let how = if listing && !held {
             Ask::Unrested
@@ -53,7 +61,7 @@ impl Relist {
         };
         let first = self.ask == Ask::No;
         self.ask = self.ask.max(how);
-        held && first
+        held && first && owes_rest
     }
 
     /// Has the store listed again once a batch found its listing stale,
@@ -76,12 +84,49 @@ impl Relist {
 
     /// Notes a listing beginning, which answers the ask, and says
     /// whether it skipped a rest for it: `waited` is whether the last
-    /// listing's rest was out anyway, which skips none.
-    pub(super) fn begun(&mut self, waited: bool) -> bool {
-        let unrested = self.ask == Ask::Unrested && !waited;
+    /// listing's rest was out anyway, which skips none. Nor does one
+    /// where the store `owes_rest` to none, nearly full, which ends
+    /// the row: counted, a store back short of nearly full would
+    /// have spent its two, and its next expiry would wait out a rest
+    /// while a pass reached with the listing before, as on 7 December.
+    pub(super) fn begun(&mut self, waited: bool, owes_rest: bool) -> bool {
+        let unrested = self.ask == Ask::Unrested && !waited && owes_rest;
         self.unrested = if unrested { self.unrested + 1 } else { 0 };
         self.ask = Ask::No;
         unrested
+    }
+}
+
+impl Guard {
+    /// Has the store listed again once generations expired, and says
+    /// when the listing under way, the last that may go unrested, holds
+    /// the next to its rest. Nearly full no listing owes one, so
+    /// nothing is said.
+    pub(super) fn relist_for_expired(&mut self) {
+        let owes_rest = self.store_band().is_none_or(|band| band < Band::NearlyFull);
+        if self.relist.expired(self.listing_out.is_some(), owes_rest) {
+            say!(
+                "disk-guard: generations expired while a second unrested listing of Nix's \
+                 garbage ran, so the next waits out its rest"
+            );
+        }
+    }
+
+    /// Has the store listed again once a batch found its listing stale.
+    pub(super) fn relist_for_stale(&mut self) {
+        self.relist.stale(self.listing_out.is_some());
+    }
+
+    /// Whether Nix's garbage is listed again or is to be, so a pass
+    /// that ran out may have left garbage only that listing names.
+    pub(super) fn relisting(&self) -> bool {
+        self.relist.asked() || self.listing_out.is_some()
+    }
+
+    /// Whether the store is on `device` and its garbage is listed again
+    /// or is to be.
+    pub(super) fn relisting_on(&self, device: u64) -> bool {
+        self.relisting() && self.store().is_some_and(|(_, store)| store == device)
     }
 }
 
@@ -95,9 +140,9 @@ mod tests {
     #[test]
     fn a_later_ask_for_less_leaves_an_unrested_ask_standing() {
         let mut relist = Relist::default();
-        relist.expired(true);
+        relist.expired(true, true);
         relist.stale(false);
-        relist.expired(false);
+        relist.expired(false, true);
         assert!(
             relist.owes_no_rest(),
             "an ask after the rest lowered an unrested one"
@@ -124,11 +169,15 @@ mod tests {
     #[test]
     fn two_listings_in_a_row_begin_unrested_and_the_next_is_held_to_its_rest() {
         let mut relist = Relist::default();
-        relist.expired(true);
-        let second = (relist.begun(false), relist.expired(true));
-        let third = (relist.begun(false), relist.expired(true));
-        let again = relist.expired(true);
-        let held = (relist.asked(), relist.owes_no_rest(), relist.begun(false));
+        relist.expired(true, true);
+        let second = (relist.begun(false, true), relist.expired(true, true));
+        let third = (relist.begun(false, true), relist.expired(true, true));
+        let again = relist.expired(true, true);
+        let held = (
+            relist.asked(),
+            relist.owes_no_rest(),
+            relist.begun(false, true),
+        );
         assert_eq!(
             (second, third, again, held),
             ((true, false), (true, true), false, (true, false, false)),
@@ -143,23 +192,52 @@ mod tests {
     #[test]
     fn a_listing_that_skipped_no_rest_begins_the_row_again() {
         let mut relist = Relist::default();
-        relist.expired(true);
-        relist.begun(false);
-        relist.expired(true);
+        relist.expired(true, true);
+        relist.begun(false, true);
+        relist.expired(true, true);
         // Its rest was out by the time the machine had room.
-        let waited = relist.begun(true);
-        relist.expired(true);
-        let after_waited = (relist.begun(false), relist.expired(true));
+        let waited = relist.begun(true, true);
+        relist.expired(true, true);
+        let after_waited = (relist.begun(false, true), relist.expired(true, true));
         // The row's last holds the next to its rest, which ends the row.
-        relist.begun(false);
-        relist.expired(true);
-        let rested = relist.begun(false);
-        relist.expired(true);
+        relist.begun(false, true);
+        relist.expired(true, true);
+        let rested = relist.begun(false, true);
+        relist.expired(true, true);
         assert_eq!(
             (waited, after_waited, rested, relist.owes_no_rest()),
             (false, (true, false), false, true),
             "a listing whose rest was out counted as unrested, or one that rested didn't \
              end the row"
+        );
+    }
+
+    /// Nearly full no listing owes a rest. One begun there skipped
+    /// none, so it ends the row, and a store back short of nearly full
+    /// has its two again rather than a rest to wait out at its first
+    /// expiry. Nothing is said of a rest there either: the guard said
+    /// the next waited one out, then began it at once. The ask given
+    /// there still skips no rest, since a store on the line between the
+    /// bands would otherwise list back to back short of nearly full.
+    #[test]
+    fn a_store_that_owes_no_rest_is_told_of_none_and_ends_the_row() {
+        let mut relist = Relist::default();
+        relist.expired(true, true);
+        relist.begun(false, true);
+        relist.expired(true, true);
+        // Nearly full as the row's second begins.
+        let began = relist.begun(false, false);
+        relist.expired(true, true);
+        relist.begun(false, true);
+        let second = (relist.expired(true, true), relist.owes_no_rest());
+        relist.begun(false, true);
+        // Nearly full at an expiry with the row spent.
+        let spent = (relist.expired(true, false), relist.owes_no_rest());
+        assert_eq!(
+            (began, second, spent),
+            (false, (false, true), (false, false)),
+            "a listing begun owing no rest was said to skip one or counted toward the \
+             row, or an expiry there was said to wait a rest or asked to skip one"
         );
     }
 }

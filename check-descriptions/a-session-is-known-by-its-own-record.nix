@@ -5,5 +5,8 @@
   put off, then those another machine carried here, newest first, never put off; and Reopen
   Them All's lists given before niri says its screens count what they find gone as one walk;
   and an ask Joel put off stays among those put off, rung for no more, while its session stands
-  on that ask, though the daemon no longer says so, and a new ask there never is
+  on that ask, though the daemon no longer says so, and a new ask there never is;
+  and Super+S's thread's key on one running on another machine with no window here opens the
+  Portal on it under an app id of its address, raises that window at a second press rather
+  than open another, and joins it as any Go To does where no Portal is installed
 ''

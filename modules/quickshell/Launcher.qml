@@ -4209,13 +4209,22 @@ Scope {
     // property read and written as they're fitted would fit them again.
     // Several tells an opening said give way a whole tell at a time first
     // (ToldShut.fitting), so one's why never stands beside another's what.
+    // What the foot says (say), still too wide then, is cut at a whole word
+    // behind an ellipsis, its name first (Standing.toldCut): keys give way
+    // whole, and a tell, which has nothing to give way, ran over the facts
+    // and past the card, loose or in Return's place as a refusal's is.
+    // Anything the foot says in place of the keys is cut so, a key's word
+    // ("not here") as a tell is, since each is words that would otherwise
+    // run over; a row's own keys, which say nothing, are never cut.
     readonly property var footFitted: ({ keys: 0, facts: 0 })
     function keysFittedIn(told, loose, room) {
         footFitted.keys += 1;
         const wide = keys => keysWide(keys, loose);
         const whole = toldSaid.tells.length > 1 && ToldShut.sameWords(told, toldSaid.said)
             ? ToldShut.fitting(toldSaid.tells, keys => wide(keys) <= room) : told;
-        return Standing.keysFitted(whole, wide, room, footYielding);
+        const fitted = Standing.keysFitted(whole, wide, room, footYielding);
+        const said = loose === true || (sayingNow && told === saying);
+        return said ? Standing.toldCut(fitted, wide, room) : fitted;
     }
 
     // How wide a row's keys are, Return in its place, or loose (say) at
@@ -11537,6 +11546,9 @@ Scope {
             keysRoom: { held: Math.round(Math.min(root.footKeysWidest, foot.keysRoom)),
                 said: Math.round(root.keysWide(foot.kept)), left: Math.round(foot.keysRoom),
                 told: Math.round(root.keysWide(foot.told, foot.loose)),
+                // What's drawn, measured as it's drawn: a tell at its own width,
+                // which `said` measures with Return's place held.
+                drawn: Math.round(root.keysWide(foot.kept, foot.loose)),
                 // Return's place beside what its hint says, wider only
                 // while the place is held for keys.
                 place: Math.round(foot.returnPlace),

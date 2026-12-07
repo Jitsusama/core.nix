@@ -216,7 +216,10 @@ fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, String> {
             "--merges" => asked.merges = Some(PathBuf::from(value)),
             "--runs" => asked.runs = Some(PathBuf::from(value)),
             "--keeper" => {
-                let Some((record, address)) = value.split_once('=') else {
+                let named = value.split_once('=').filter(|(record, address)| {
+                    !record.trim().is_empty() && !address.trim().is_empty()
+                });
+                let Some((record, address)) = named else {
                     return Err(format!("--keeper takes RECORD=ADDRESS, not {value}"));
                 };
                 asked
