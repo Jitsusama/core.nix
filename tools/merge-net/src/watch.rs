@@ -7880,6 +7880,73 @@ mod tests {
     }
 
     #[test]
+    fn a_hold_a_failure_owed_stood_before_is_asked_of_again_once_it_leaves() {
+        // A clear held back for a failure owed was answered as done, and
+        // nothing asked again once the failure left the list: the hold
+        // stood, on a test passing at main's head, until its derivation
+        // next moved.
+        let (state, world) = owed_unplaced("owed-leaves-asks");
+        // First owed long ago, so this build gives it up.
+        let kept = json!([{ "test": "vm-a", "head": "n", "at": 5 }]);
+        fs::write(state.root.join("unwritten.json"), kept.to_string()).unwrap();
+        let settler = Settler::new(&world, &state);
+        std::thread::scope(|scope| {
+            settler.start(scope);
+            settler.write(|| ());
+            settler.close();
+        });
+        assert!(
+            state.hold().is_none(),
+            "a hold whose owed failure left the list wasn't asked of again at main's head, \
+             where its test passes: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_time_filled_in_at_a_read_is_kept_in_the_file() {
+        // Filled in or brought back to now in memory alone, the time
+        // was read anew by each build, which counted its day again: a
+        // net replaced within the day never gave the failure up.
+        let state = state("owed-refilled");
+        let kept = json!([
+            { "test": "vm-a", "head": "n", "at": u64::MAX },
+            { "test": "vm-b", "head": "p" },
+        ]);
+        let file = state.root.join("unwritten.json");
+        fs::write(&file, kept.to_string()).unwrap();
+        let read: Vec<Option<u64>> = state.unwritten().iter().map(|owed| Some(owed.at)).collect();
+        let kept: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        let kept: Vec<Option<u64>> = kept
+            .as_array()
+            .map(|kept| kept.iter().map(|entry| entry["at"].as_u64()).collect())
+            .unwrap_or_default();
+        assert_eq!(
+            kept, read,
+            "a time to come, and no time, weren't kept as the times they were read as"
+        );
+    }
+
+    #[test]
+    fn a_test_main_lists_clears_its_hold_whatever_is_owed_to_it() {
+        // No head would ever pass a test main lists as quarantined, and
+        // a failure of it says nothing its listing doesn't.
+        let (state, world) = owed_unplaced("owed-listed-clears");
+        let world = Stand {
+            quarantined: names("vm-a"),
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        let holds = clear_what_mended(&world, &state, &settler, &changed("vm-a"), "k");
+        assert_eq!(
+            holds.map(|holds| holds.len()),
+            Ok(0),
+            "a failure owed to its hold kept a test main lists held: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
     fn a_failure_owed_again_keeps_when_it_was_first_owed() {
         // The day is counted from the first time: counted from the
         // last, a failure heard at every look would never come of age.
