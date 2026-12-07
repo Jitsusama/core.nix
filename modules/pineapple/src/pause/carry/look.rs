@@ -167,8 +167,10 @@ impl Unlisted {
     /// works: a failure that comes back, or meets a new stop, is told, while
     /// a node that fails and lists by turns costs four lines an hour, not
     /// one every other look. A fifth within the hour waits it out, untold
-    /// if it ends sooner, so each line says how it is rationed: four and
-    /// then quiet would otherwise read as a realm that came back.
+    /// if it ends sooner, so each line says both ways it is rationed and
+    /// where in its realm's four it stands: one line and then quiet, or the
+    /// fourth and then quiet, would otherwise read as a realm that came
+    /// back. The count is this run's, so a restart begins a fresh four.
     fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
         let failing: Vec<(String, String)> = listing
             .iter()
@@ -194,9 +196,11 @@ impl Unlisted {
         for (what, line) in failing {
             let said = self.said.entry(what).or_default();
             if said.len() < TELLS_AN_HOUR && !said.iter().any(|one| one.holds && one.line == line) {
+                let nth = said.len() + 1;
                 lines.push(format!(
-                    "<4>couldn't list every machine to give a stop, told up to {TELLS_AN_HOUR} \
-                     times an hour for each realm: {line}"
+                    "<4>couldn't list every machine to give a stop, told again hourly while it \
+                     fails the same way, line {nth} of at most {TELLS_AN_HOUR} this hour for its \
+                     realm: {line}"
                 ));
                 said.push(Said {
                     line,
@@ -660,15 +664,17 @@ mod tests {
     fn a_realm_failing_throughout_stays_held_while_another_comes_and_goes() {
         let mut unlisted = Unlisted::default();
         let both = [in_realm("a", "down"), in_realm("b", "down")];
-        let told = [
-            unlisted.tells(&both, 0).len(),
-            unlisted.tells(&both[1..], 1).len(),
-            unlisted.tells(&both, 2).len(),
-        ];
-        assert_eq!(
-            told,
-            [2, 0, 1],
-            "a look where only b fails lets a be told again, but not b, which failed throughout"
+        let first = unlisted.tells(&both, 0).len();
+        let only_b = unlisted.tells(&both[1..], 1).len();
+        let again = unlisted.tells(&both, 2);
+        assert!(
+            first == 2
+                && only_b == 0
+                && again.len() == 1
+                && again[0].contains("line 2 of at most 4")
+                && again[0].ends_with(&in_realm("a", "down")),
+            "a look where only b fails lets a be told again, as its second, but not b, which \
+             failed throughout: {first} {only_b} {again:?}"
         );
     }
 }
