@@ -943,6 +943,75 @@ mod tests {
         );
     }
 
+    /// A way in to `sandbox-1` through a provider's program running
+    /// `body`.
+    fn through(dir: &std::path::Path, body: &str) -> Way {
+        Way::Program(Program {
+            program: provider(dir, body),
+            place: "sandbox-1".to_owned(),
+            named: Arc::default(),
+            booked: false,
+            worker: true,
+        })
+    }
+
+    // K205V7 b2d96903, 7 December 2026: a home's links to its rooms
+    // ended about twelve times an hour, its log saying of each only
+    // that it ended, so nothing there told a far end that left from
+    // one ended from outside or a way in that failed.
+    #[tokio::test]
+    async fn a_way_in_whose_output_closed_says_how_its_process_ended() {
+        for (body, how) in [
+            ("exit 3\n", "ended with status 3"),
+            ("kill -TERM $$\n", "was ended by signal 15"),
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let way = through(dir.path(), body);
+            let mut connection = way.dial("work").await.expect("the program starts");
+            let mut heard = Vec::new();
+            connection
+                .reading
+                .read_to_end(&mut heard)
+                .await
+                .expect("its output closes");
+
+            drop(connection);
+
+            until_said(&format!(
+                "link to sandbox-1: the process carrying it closed its output and {how}"
+            ))
+            .await;
+        }
+    }
+
+    // One that closes its output and runs on is waited on a second and
+    // no longer, so no link's end leaves a process behind it.
+    #[tokio::test]
+    async fn a_way_in_that_runs_on_past_its_output_is_stopped_and_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let pid = dir.path().join("pid");
+        let body = format!("echo $$ > '{}'\nexec >&-\nexec sleep 600\n", pid.display());
+        let way = through(dir.path(), &body);
+        let mut connection = way.dial("work").await.expect("the program starts");
+        let mut heard = Vec::new();
+        connection
+            .reading
+            .read_to_end(&mut heard)
+            .await
+            .expect("its output closes");
+
+        drop(connection);
+
+        until_said(
+            "link to sandbox-1: the process carrying it closed its output and still ran 1 s \
+             later, so it is stopped",
+        )
+        .await;
+        let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
+        let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
+        assert!(stopped.await.is_ok(), "the program was left running");
+    }
+
     /// A provider program at `dir`/provider running `body`.
     fn provider(dir: &std::path::Path, body: &str) -> String {
         let program = dir.join("provider");
