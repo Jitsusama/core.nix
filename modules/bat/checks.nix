@@ -31,9 +31,10 @@ onLinux {
       touch $out
     '';
 
-  # Two builds of bat's cache are the same bytes, so two machines that each
-  # build it hold the same one. bat writes the moment it built a cache into
-  # it, which nothing reads, and the build puts back to none.
+  # Two builds of bat's cache on one machine are the same bytes, which two
+  # machines that each build it need before they can hold the same one. bat
+  # writes the moment it built a cache into it, which nothing reads, and
+  # the build puts back to none.
   bat-builds-its-cache-the-same-twice =
     let
       cache = (account workstation).xdg.cacheFile.bat.source;

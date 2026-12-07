@@ -336,10 +336,11 @@ onLinux {
       touch $out
     '';
 
-  # Two builds of the list of what each waiting plugin brings are the same
-  # bytes, so two machines that each build it hold the same one. Lua walks
-  # a table in an order that changes from run to run, and the list is
-  # written with its names in order instead.
+  # Two builds of the list of what each waiting plugin brings, on one
+  # machine, are the same bytes, which two machines that each build it need
+  # before they can hold the same one. Lua walks a table in an order that
+  # changes from run to run, and the list is written with its names in
+  # order instead.
   neovim-writes-its-waiting-list-the-same-twice =
     let
       list = (account workstation).xdg.configFile."nvim/lua/waiting.lua".source;
