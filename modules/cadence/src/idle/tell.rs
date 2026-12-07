@@ -438,7 +438,7 @@ pub fn tell_idle(
     };
     let presences = listed.presences;
     let mut unkept = Vec::new();
-    let read: Vec<(Quiet, &Presence)> = presences
+    let quiet: Vec<(Quiet, &Presence)> = presences
         .iter()
         .filter_map(|p| {
             let (jobs, left) = jobs(&mesh.root, p);
@@ -459,8 +459,8 @@ pub fn tell_idle(
             .map(|q| (q, p))
         })
         .collect();
-    let there = running(&read);
-    let each: Vec<Quiet> = read
+    let there = running(&quiet);
+    let each: Vec<Quiet> = quiet
         .into_iter()
         .map(|(q, p)| {
             let lead = p.helps().filter(|lead| there.contains(lead));
