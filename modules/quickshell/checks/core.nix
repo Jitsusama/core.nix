@@ -222,7 +222,8 @@ in
   # drawer says its desktop entry's id, never its name; pacing.qml holds the
   # ids said as program. Asked to say every arrow's move, or to hold open the
   # quiet Agents' wrapping gives a key, it refuses, the second in its journal,
-  # as it refuses to say how a source's search stands, its head saying none
+  # as it refuses to say how a source's search stands, its head saying none,
+  # and it names no row its sources made and gives no trace of his steps
   # (modules/quickshell/tests/lagging-keys-on-niri-test.py).
   the-launcher-says-a-lagging-keys-kind-on-niri = launcherOnNiri {
     name = "the-launcher-says-a-lagging-keys-kind-on-niri";

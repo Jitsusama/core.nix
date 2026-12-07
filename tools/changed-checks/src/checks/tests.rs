@@ -155,6 +155,21 @@ fn the_available_memory_is_read_from_meminfo() {
 }
 
 #[test]
+fn memory_is_said_in_gib_to_the_tenth_and_cut() {
+    assert_eq!(gib(24 << 30), "24.0");
+    assert_eq!(
+        gib((24 << 30) - 1),
+        "23.9",
+        "a figure is cut, never rounded up"
+    );
+    assert_eq!(
+        gib(u64::MAX),
+        "17179869183.9",
+        "a figure past any machine's overflowed"
+    );
+}
+
+#[test]
 fn work_done_at_once_is_answered_in_its_items_order() {
     let items: Vec<usize> = (0..7).collect();
     let answered = each_at_once(&items, AT_ONCE, || true, |item| Ok::<_, ()>(item * 10));

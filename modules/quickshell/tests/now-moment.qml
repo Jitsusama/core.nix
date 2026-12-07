@@ -1263,12 +1263,18 @@ ShellRoot {
             row.name === "What Moved" && row.side === "1 moved"
                 && row.note === "Bootstrap the laptop",
             JSON.stringify([row.name, row.side, row.note]));
+        // Told again with the same quests moved, as each opening finds
+        // them, it's the row it was rather than one made anew.
+        quests.movedRevision += 1;
+        expect("told again with the same quests moved, it's the row it was", moved() === row,
+            JSON.stringify(keys()));
         // Its drawer gives what the note can't: how many that moved
         // landed, and where most moved, which moved at least two.
         const facts = () => moved().drawer()?.facts ?? null;
         quests.movedRows = [quest, { key: "moved:quests:QEST-B", name: "Tune the dock",
             note: "a date moved: the dock", movedAsks: { landed: 0, moved: 1 } }];
         quests.movedRevision += 1;
+        expect("another quest moved makes it anew", moved() !== row, JSON.stringify(keys()));
         same("its drawer says how many that moved landed, and the busiest", facts(), [
             { label: "Asks Landed", value: "1", qualifier: "of 4 that moved" },
             { label: "Busiest", value: "Bootstrap the laptop", qualifier: "3 asks" }]);

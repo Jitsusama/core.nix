@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use super::measures::{
-    Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_FIXED, SAID_NONE, heavy, queues, rounds,
-    ruled, spent, wear, wifi,
+    BY_CLASS, Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_FIXED, SAID_NONE, heavy, queues,
+    rounds, ruled, spent, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -67,7 +67,9 @@ fn line(m: &Measure) -> String {
 /// class on, never judged, since which radio held it is what that measure
 /// is shown for; and the heavy runs started here, since a run left out
 /// as sent elsewhere, or one an hour couldn't judge, is shown for that
-/// to be read. So is what is behind his open pains once their count
+/// to be read. So is each class of the sessions' count, never judged,
+/// since the classes are what that count is shown for. So is what is
+/// behind his open pains once their count
 /// is judged, each on a line of its own and none counted away, since
 /// each is a thing of its own kind: the cells that left a pain
 /// unanswered are named there, and a pain said in the void isn't in the
@@ -79,7 +81,8 @@ fn behind(m: &Measure) -> Vec<String> {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let pains = m.key == PAINS_OPEN && m.target.is_some();
-    let named_within = pains || [rounds::KEY, wifi::KEY, heavy::KEY].contains(&m.key.as_str());
+    let named_within =
+        pains || [rounds::KEY, wifi::KEY, heavy::KEY, BY_CLASS].contains(&m.key.as_str());
     if matches!(m.class, Class::Miss | Class::Clean)
         || (m.past().is_none() && !named_within)
         || m.behind.is_empty()
@@ -306,6 +309,24 @@ mod tests {
                 "a heavy run left out, or one an hour couldn't judge, went off the card"
             );
         }
+    }
+
+    #[test]
+    fn the_sessions_count_names_each_class_in_its_order_though_never_judged() {
+        let classes = ["3 at work", "2 idle with a step: ORCH 2", "at work: 1 of 5"];
+        let mut count = measure(Class::Cells, 5.0, &classes);
+        count.key = BY_CLASS.to_owned();
+        count.target = None;
+        assert_eq!(
+            shown_lines(Class::Cells, &[&count]),
+            [
+                "· merges the net reverted: 5, unjudged",
+                "  3 at work",
+                "  2 idle with a step: ORCH 2",
+                "  at work: 1 of 5",
+            ],
+            "the classes of the sessions' count went off the card, or out of their order"
+        );
     }
 
     #[test]

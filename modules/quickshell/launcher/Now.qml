@@ -1045,6 +1045,11 @@ Provider {
         const rows = source("quests")?.moved() ?? [];
         if (rows.length === 0 && !provider.movedStepped)
             return null;
+        // Kept while the quests that moved are the same rows, so an
+        // opening that finds nothing moved again makes none.
+        return keptAlike(ownKept, "moved", rows, () => movedMade(rows));
+    })
+    function movedMade(rows) {
         const said = Words.of("on:moved").said ?? {};
         return member({
             key: "on:moved",
@@ -1069,7 +1074,7 @@ Provider {
             },
             run: () => provider.launcher?.enter(provider.movedRow)
         });
-    })
+    }
 
     // What Moved's drawer: how many of the asks that moved landed, and the
     // workstream where most moved, since its note already names each one

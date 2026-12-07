@@ -9790,10 +9790,14 @@ Scope {
         // source nobody sees makes none, the list refreshes no sooner than
         // its pace lets, and an arrow takes no change as its own, composes
         // nothing and draws no row afresh. The last rows each source made
-        // (lately) say which a count past its bar was.
+        // (lately) say which a count past its bar was, only where reports
+        // are read: a row is said by its key or its name, which may be what
+        // Joel searched for or opened, long after the launcher shut, and a
+        // shell that doesn't report tells no process of his that.
         function made(): string {
             return JSON.stringify({ rows: root.tallies(), looked: root.tallies("looked"),
-                sought: root.tallies("sought"), lately: root.tallies("lately"),
+                sought: root.tallies("sought"),
+                lately: Options.reports ? root.tallies("lately") : {},
                 refreshes: root.refreshesDone, paced: root.refreshesPaced,
                 keyed: root.refreshesKeyed, walked: root.livesMade, composed: root.rowsMade,
                 drawn: root.rowsDrawn, built: root.rowsBuilt });
@@ -9838,16 +9842,19 @@ Scope {
 
         // The spans of the last openings (Traces.qml), oldest first, as
         // JSON: each opening, and each step, back, act and search in it
-        // with where its list laid its first row.
+        // with where its list laid its first row. Each step and act names
+        // its row's key and they're kept long past the shut, so both calls
+        // say none but where reports are read, as made's lately does; the
+        // collector is still sent each opening whole (Traces.qml).
         function traced(): string {
-            return traces.traced();
+            return Options.reports ? traces.traced() : "[]";
         }
 
         // One opening's spans alone, as JSON: the one under way, or with
         // none, the last to close. Every span kept runs past 350 KB, which
         // came back cut short.
         function tracedLatest(): string {
-            return traces.tracedLatest();
+            return Options.reports ? traces.tracedLatest() : "[]";
         }
     }
 

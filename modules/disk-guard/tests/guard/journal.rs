@@ -205,6 +205,137 @@ fn what_was_begun_and_never_ended_is_found_across_both_files() {
     assert_eq!(begun["root"], "/u");
 }
 
+/// A path that isn't UTF-8, as a folder unpacked from an old archive is
+/// named in another encoding.
+fn odd(bytes: &[u8]) -> PathBuf {
+    use std::os::unix::ffi::OsStrExt;
+    PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
+}
+
+// Serde refuses a path that isn't UTF-8, and each line panicked on its
+// refusal, so a folder so named stopped the guard at every pass that came
+// to it, before it was moved.
+#[test]
+fn a_path_that_isnt_utf8_is_journalled_and_read_again_as_it_was() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut journal = Journal::new(&path, 1 << 20);
+    let (folder, root) = (odd(b"/t\xff/caf\xe9"), odd(b"/t\xff"));
+    journal
+        .write(&Line::Begin {
+            at: 1.0,
+            path: folder.clone(),
+            root: root.clone(),
+        })
+        .unwrap();
+    assert_eq!(
+        journal.unfinished().unwrap(),
+        [(folder.clone(), root.clone())],
+        "a folder begun by a name that isn't UTF-8 wasn't found again as it was"
+    );
+    // A sibling whose name reads the same as text stays apart from it.
+    let sibling = odd(b"/t\xff/caf\xe8");
+    journal
+        .write(&Line::Begin {
+            at: 1.5,
+            path: sibling.clone(),
+            root: root.clone(),
+        })
+        .unwrap();
+    journal
+        .write(&Line::Action {
+            at: 2.0,
+            band: Band::Filling,
+            path: folder.clone(),
+            kind: "trash".to_owned(),
+            size: 4096,
+            outcome: Outcome::Reclaimed,
+        })
+        .unwrap();
+    assert_eq!(
+        journal.unfinished().unwrap(),
+        [(sibling, root)],
+        "its action didn't end what it began alone, apart from a sibling read alike"
+    );
+    let cleared = journal.cleared();
+    assert!(
+        cleared.first().is_some_and(|one| one.path == folder),
+        "what was cleared isn't remembered by its own name: {cleared:?}"
+    );
+    let read = lines(&path);
+    assert_eq!(
+        (&read[0]["path"], &read[0]["root"], &read[2]["path"]),
+        (
+            &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
+            &serde_json::json!("/t\u{fffd}"),
+            &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
+        ),
+        "a path that isn't UTF-8 isn't told as the text every reader shows: {read:?}"
+    );
+}
+
+// The lines no pass's reclaim reads again take such a path too, told as
+// its text with its bytes beside it, and one that is UTF-8 carries no
+// bytes.
+#[test]
+fn every_line_naming_a_path_takes_one_that_isnt_utf8() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut journal = Journal::new(&path, 1 << 20);
+    let disk = odd(b"/mnt/d\xe9");
+    for line in [
+        Line::Start {
+            at: 1.0,
+            began: 1.0,
+            band: Band::Filling,
+            path: disk.clone(),
+            why: "reach",
+        },
+        Line::Rest {
+            at: 2.0,
+            band: Band::Filling,
+            path: disk.clone(),
+            seconds: 60.0,
+            ripens: false,
+        },
+        Line::Replaced {
+            at: 3.0,
+            band: Band::Filling,
+            target: disk.clone(),
+            count: 1,
+            bytes: 5,
+        },
+    ] {
+        journal.write(&line).unwrap();
+    }
+    journal.write(&reclaimed("/t/plain")).unwrap();
+    let read = lines(&path);
+    let bytes = serde_json::json!(b"/mnt/d\xe9".to_vec());
+    let told: Vec<_> = read
+        .iter()
+        .map(|line| {
+            let key = if line["event"] == "replaced" {
+                "target"
+            } else {
+                "path"
+            };
+            (line[key].clone(), line[format!("{key}_raw")].clone())
+        })
+        .collect();
+    let text = serde_json::json!("/mnt/d\u{fffd}");
+    assert_eq!(
+        told,
+        [
+            (text.clone(), bytes.clone()),
+            (text.clone(), bytes.clone()),
+            (text, bytes),
+            (serde_json::json!("/t/plain"), serde_json::Value::Null),
+        ],
+        "a line didn't tell its path as its text and, only where it isn't UTF-8, \
+         its bytes: {read:?}"
+    );
+}
+
 /// Reads the journal from inside each reclaim, as a guard dying there
 /// would leave it.
 struct Peeking {

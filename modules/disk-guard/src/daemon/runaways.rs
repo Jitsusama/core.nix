@@ -687,11 +687,11 @@ impl Guard {
             .sources
             .iter()
             .filter(|(name, source)| match source {
-                // One offered nothing an hour ago keeps what it heard, and
-                // is not walked for it again until then.
+                // One its news didn't run within the hour keeps what it
+                // heard, and is not walked for it again until the hour is up.
                 Source::Producer { watch, .. } => {
-                    let unoffered = self.memory.unoffered.get(*name).copied();
-                    crate::survey::rested(unoffered, tick.wall)
+                    let unrun = self.memory.unrun.get(*name).copied();
+                    crate::survey::rested(unrun, tick.wall)
                         && crate::survey::news(
                             watch,
                             self.memory.ran.get(*name).copied(),

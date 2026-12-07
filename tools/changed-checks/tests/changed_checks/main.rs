@@ -3,10 +3,11 @@
 //! names each side's checks and their derivations from files the test
 //! writes, and records what it's asked to build. The stand-ins and what
 //! the tests share are here; the tests are beside this, a file to each of
-//! building, evaluating, keeping a base, carrying one past a record, what
-//! each check read alone, and the command.
+//! building, evaluating, a base got beside its tree, keeping a base,
+//! carrying one past a record, what each check read alone, and the command.
 
 mod alone;
+mod beside;
 mod building;
 mod carrying;
 mod command;
@@ -110,6 +111,16 @@ esac
 /// evaluation of
 /// derivations waits for another to be under way beside it before
 /// answering, and fails if none comes within ten seconds. Once a test
+/// writes `apart`, an evaluation of derivations dwells a moment and fails
+/// if another is under way beside it then; once one writes `counted`, it
+/// dwells so and fails none, and either way how many were under way then
+/// is kept in `under-way`, a line an evaluation. Once a test writes
+/// `base-fails`, the base's names fail to evaluate, leaving `base-failed`,
+/// and an evaluation of derivations answers a second after that file is
+/// there; once one writes `slow-base`, the base's derivations take a
+/// second and a half longer; once one writes `base-names-first`, the
+/// tree's names answer only once the base's are asked, which take half a
+/// second. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
@@ -260,9 +271,39 @@ case "$3" in
   *'?rev='*|path:*) side=base ;;
 esac
 under_way() { find "$STAND_IN" -maxdepth 1 -name 'evaluating.*' | wc -l; }
+awaited() {
+  tries=0
+  until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
+}
 case "$5" in
-  builtins.attrNames) cat "$STAND_IN/$side-names.json" ;;
+  builtins.attrNames)
+    if [ -e "$STAND_IN/base-fails" ] && [ "$side" = base ]; then
+      echo "the base can't be evaluated" >&2; : > "$STAND_IN/base-failed"; exit 1
+    fi
+    if [ -e "$STAND_IN/base-names-first" ] && [ "$side" = base ]; then
+      : > "$STAND_IN/base-naming"; sleep 0.5
+    elif [ -e "$STAND_IN/base-names-first" ]; then
+      awaited base-naming
+    fi
+    cat "$STAND_IN/$side-names.json" ;;
   *)
+    echo "$side" >> "$STAND_IN/chunks"
+    if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = working ]; then
+      : > "$STAND_IN/tree-began"; awaited base-failed; sleep 0.3
+    elif [ -e "$STAND_IN/base-chunk-fails" ] && mkdir "$STAND_IN/base-chunk-began"; then
+      awaited base-second-began; sleep 0.2
+      echo "the base's chunk was killed" >&2; : > "$STAND_IN/base-failed"; exit 1
+    elif [ -e "$STAND_IN/base-chunk-fails" ]; then
+      : > "$STAND_IN/base-second-began"; awaited base-failed; sleep 1.5
+    fi
+    if [ -e "$STAND_IN/base-fails" ]; then
+      tries=0
+      until [ -e "$STAND_IN/base-failed" ] || [ "$tries" -ge 200 ]; do
+        tries=$((tries + 1)); sleep 0.05
+      done
+      sleep 1
+    fi
+    if [ -e "$STAND_IN/slow-base" ] && [ "$side" = base ]; then sleep 1.5; fi
     if [ -e "$STAND_IN/meet" ]; then
       mkdir "$STAND_IN/evaluating.$$"
       tries=0
@@ -273,6 +314,16 @@ case "$5" in
         sleep 0.05
       done
       rmdir "$STAND_IN/evaluating.$$"
+    fi
+    if [ -e "$STAND_IN/apart" ] || [ -e "$STAND_IN/counted" ]; then
+      mkdir "$STAND_IN/evaluating.$$"
+      sleep 0.3
+      beside=$(under_way)
+      echo "$beside" >> "$STAND_IN/under-way"
+      rmdir "$STAND_IN/evaluating.$$"
+      if [ -e "$STAND_IN/apart" ] && [ "$beside" -ge 2 ]; then
+        echo "evaluated beside another" >&2; exit 1
+      fi
     fi
     if [ -e "$STAND_IN/vm-beside-build" ] && [ "$side" = working ]; then
       case "$5" in

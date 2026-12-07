@@ -585,6 +585,8 @@ impl Guard {
             match offered.map(|offer| &offer.action) {
                 Some(Action::Run { source, .. }) => {
                     self.memory.ran.insert(source.clone(), wall);
+                    // A run by any pass ends a rest its news not running set.
+                    self.memory.unrun.remove(source);
                     if let Some(Source::Producer { watch, .. }) = self.config.sources.get(source)
                         && !watch.is_empty()
                     {

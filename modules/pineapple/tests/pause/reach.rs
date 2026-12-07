@@ -1,11 +1,12 @@
 //! What a stop says of another machine that refuses it, that mycelium
 //! never reached or whose link dropped part way, and which of them its
-//! resume goes on trying.
+//! resume goes on trying; and of mycelium refusing it here in words while
+//! it ends well.
 
 use std::fs;
 use std::path::PathBuf;
 
-use pineapple::pause::{self, Took};
+use pineapple::pause::{self, Plan, Took};
 use serde_json::Value;
 
 use super::{DROPPED, Machine, NEVER_RAN, asked_with, json, machine, plan, resumed, scratch, tend};
@@ -341,6 +342,51 @@ fn a_machine_kept_before_stops_said_they_asked_is_kept_while_its_resume_may_have
         1,
         "and it is tried after a minute: {:?}",
         here.asked
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+/// A plan joining `realms` and naming no other machine.
+fn joining(realms: &[&str]) -> Plan {
+    Plan {
+        machines: vec![],
+        realms: realms.iter().map(|realm| (*realm).to_owned()).collect(),
+        ..plan()
+    }
+}
+
+#[test]
+fn a_realm_whose_mycelium_answers_without_sessions_is_told_as_unlisted() {
+    let state = scratch("realm-refuses");
+    let mut here = machine();
+    let realms = joining(&["work", "refuses", "bare"]);
+    let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let sessions = pause::sessions(&realms, &pause::recorded(&took), &mut here);
+    let line = pause::said("stopping", &took, sessions);
+    let refused = "couldn't list the sessions in refuses: who asks couldn't be told: gone";
+    let bare = "couldn't list the sessions in bare: mycelium answered without a list of sessions";
+    assert!(
+        line.starts_with("stopping every session on ")
+            && line.contains(refused)
+            && line.contains(bare),
+        "a refusal mycelium prints, ending 0, and an answer with no list are each a realm \
+         that couldn't be listed, never one running nothing: {line}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_refusal_of_agents_starts_that_ends_well_is_still_told() {
+    let state = scratch("starts-refused");
+    let mut here = machine();
+    let realms = joining(&["work", "refuses"]);
+    let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let line = pause::said("stopping", &took, None);
+    assert!(
+        line.contains(
+            "couldn't refuse agents' starts: the starts' stop couldn't be changed: read-only"
+        ),
+        "mycelium printing its refusal of the starts' stop is told, not read as refused: {line}"
     );
     let _ = fs::remove_dir_all(&state);
 }
