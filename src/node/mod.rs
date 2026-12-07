@@ -2949,8 +2949,9 @@ async fn taking_a_turn(
 /// handover `kept` says keeps it, as a room made for agents while cells
 /// may still come, isn't released as it hands over but dialled again, so
 /// what keeps it lets it go once it has stood empty. A way to a room
-/// beside this one whose name sorts first isn't dialled while a link
-/// here carries that room ([`resting_on_its_dial`]). A way whose dial
+/// beside this one isn't dialled while a link here carries that room,
+/// where its name sorts first or a newer link with it took this way's
+/// last over ([`resting_on_its_dial`]). A way whose dial
 /// starts a provider's program is dialled in its turn
 /// ([`taking_a_turn`]).
 async fn linking(
@@ -2963,7 +2964,7 @@ async fn linking(
 ) -> Linked {
     let words = dial.there(&[]);
     turned_away_before(&*dial, &refusals, &words).await;
-    let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
+    let (mut wait, mut ever_up, mut carrying, mut taken) = (REDIAL_FIRST, false, None, false);
     let here = membership.hello().machine;
     loop {
         // Held from before the dial, so no other way of this node's to
@@ -2972,7 +2973,7 @@ async fn linking(
         // machine goes on carrying it across a drop.
         carrying = carrying_alone(&*dial, &refusals.carried, carrying).await;
         let beside = |room: &str| beside(room, &store, shares.as_ref(), &starting, whose);
-        resting_on_its_dial(&*dial, &store, &here, beside).await;
+        resting_on_its_dial(&*dial, &store, (&here, taken), beside).await;
         let turn = taking_a_turn(&dial, &store, &refusals.bringing).await;
         let started = tokio::time::Instant::now();
         // What names the machine as it is dialled, so one named afresh
@@ -2982,8 +2983,7 @@ async fn linking(
         let dialled = dialling.is_ok();
         let (ended, said) = match dialling {
             Ok(mut connection) => {
-                let said = connection.said.take();
-                let starting = Some(starting.clone());
+                let (said, starting) = (connection.said.take(), Some(starting.clone()));
                 let ended = link::run(
                     store.clone(),
                     &membership,
@@ -2997,6 +2997,9 @@ async fn linking(
             Err(error) => (Err(error), None),
         };
         drop(turn);
+        // Whether a newer link with its machine took this one over,
+        // which a room beside this one rests on before the next dial.
+        taken = ended.as_ref().is_err_and(link::taken_over);
         let noted = (said.as_ref(), refused_here(&ended));
         hold_noted(&*dial, &refusals.holds, &here, noted);
         // A dial that can't even start fails at once, here, so it keeps
@@ -3102,6 +3105,16 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 /// rule both hold, and the other rests on that link, looking each
 /// [`REDIAL_LOOKED_EVERY`] and dialling once the claim here is free.
 ///
+/// The name that sorts first rests the same way where this way's last
+/// link was `taken_over` by a newer one with the room: a room that
+/// dials whatever its name, as one whose build holds no such rule or
+/// whose node just started, took the link over at each dial of its
+/// own, and this room's next dial took it back: about 80 times in
+/// twelve minutes on each of three rooms, over the seven rooms beside
+/// them, on 7 December. Its dial has the link once it has taken it,
+/// and this room dials again as that link ends. A link that ended any other way is dialled again by the
+/// name that sorts first whoever carries the room, as before.
+///
 /// This node's other ways that keep the machine's name gave way
 /// before ([`carrying_alone`]), and a link of this way's that ended
 /// let its claim go, so one held is the far machine's own dial, which
@@ -3123,10 +3136,11 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 async fn resting_on_its_dial(
     dial: &impl Dial,
     store: &impl Store,
-    here: &str,
+    (here, taken_over): (&str, bool),
     beside: impl Fn(&str) -> bool,
 ) {
-    let Some(room) = dial.machine().filter(|room| here > room.as_str()) else {
+    let rests = |room: &String| taken_over || here > room.as_str();
+    let Some(room) = dial.machine().filter(rests) else {
         return;
     };
     if !beside(&room) {

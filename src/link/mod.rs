@@ -1769,7 +1769,7 @@ async fn run_paced(
         result = carrying => result,
         () = takeover::superseded(&store, &other_machine, asked_before) => Err(io::Error::new(
             io::ErrorKind::ConnectionAborted,
-            format!("a newer link with {other_machine} took over"),
+            TakenOver(format!("a newer link with {other_machine} took over")),
         )),
         // Admitted no longer, as a machine held off since is, it leaves
         // as any link that ends does, so its machine reads out of reach.
@@ -3546,6 +3546,19 @@ impl fmt::Display for TurnedAway {
 
 impl std::error::Error for TurnedAway {}
 
+/// A newer link with the same machine asked for its claim here, so this
+/// one let it go and ended, in the words that say which machine.
+#[derive(Debug)]
+struct TakenOver(String);
+
+impl fmt::Display for TakenOver {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for TakenOver {}
+
 /// `error`, which ended a link as it began, marked as ending it before
 /// it stood ([`never_stood`]); one that says no link came up at all
 /// ([`never_up`]) says so already and is left as it is.
@@ -3611,6 +3624,16 @@ pub fn never_stood(error: &io::Error) -> bool {
         || error
             .get_ref()
             .is_some_and(<dyn std::error::Error + Send + Sync>::is::<TurnedAway>)
+}
+
+/// Whether a link that stood ended in `error` because a newer link with
+/// its machine took its claim here over: that machine's own dial, served
+/// here, or another way of this node's to it.
+#[must_use]
+pub fn taken_over(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(<dyn std::error::Error + Send + Sync>::is::<TakenOver>)
 }
 
 /// A living session's presence as last sent, judged by what of it far

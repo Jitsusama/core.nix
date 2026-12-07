@@ -866,7 +866,15 @@ claim here is held: by that room's own dial, served here, or by a way
 of this node's that never keeps its machine's name. While it is held
 it doesn't dial; it looks again each second and dials once the claim
 is free, said in its log as it starts to rest and as it dials again.
-Such a pair holds one link, dialled by its lesser name. What a room
+The room whose name sorts first rests the same way once a newer link
+with the other took its own over, until that link ends: a room that
+dials whatever its name, as one whose build holds no such rule or
+whose node has just started, takes the pair's link over once and
+keeps it, where each dial of its own took it over and this room's
+next took it back, about once a minute. A link of its own that ended
+any other way it dials again, whoever carries the room.
+Such a pair holds one link, dialled by its lesser name unless the
+other's dial took that one over. What a room
 asks of the other is let by what proves the other's name at the end
 that hears it: the key the link came in by, at the end serving it,
 and the dial of a line of its SSH file, at the end that dialled. A take
@@ -10438,8 +10446,9 @@ proof does, which is a node whose take asked for the build to go onward.
 A node told of a proof passes the build on, to the room it dialled and
 to the room that dialled it alike: a take crosses a link from either
 end, and the end a room dialled is handed it by its node on the `Carry`
-connection (The Socket). Of two rooms each told of the other only the
-name that sorts first dials (The Store), and the pair holds that one
+connection (The Socket). Of two rooms each told of the other one
+dials (The Store), the name that sorts first unless the other's dial
+took its link over, and the pair holds that one
 link; a build crosses it either way, so a room there passes a build to
 the rooms whose names sort before its own as to those after. A room
 whose link here is older than a carried
