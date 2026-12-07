@@ -122,7 +122,8 @@ doesn't. Each run of that build is stopped at fifteen minutes, or at nine second
 for each check it builds where that is longer, up to an hour, and a head whose
 checks fail has main built the same way. On a Mac it builds none of them, says so,
 and the head passes unweighed. On any machine, a `merge-net` older than the one
-origin's main builds first builds main's and hands it the ask
+origin's main builds, asked of a head main doesn't hold yet, first builds main's and hands
+it the ask
 (`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
 holds it and minutes where it doesn't, stopped at fifteen, and only in a checkout
 whose origin is the repository merge-net watches. On a machine that builds its own checks it

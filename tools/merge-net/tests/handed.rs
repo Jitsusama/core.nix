@@ -114,6 +114,22 @@ fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
     // Nix never asked kept nothing, which reads as no lines.
     let builds = || fs::read_to_string(&asks).unwrap_or_default();
 
+    // The clone's head is main's: git says so, whatever main's rules.
+    let ran = ready(&folder, &tree, &origin, false);
+    let lines = said(&ran);
+    assert_eq!(
+        (ran.status.code(), builds().as_str()),
+        (Some(1), ""),
+        "an older merge-net built main's to say main holds the head: {lines:?}"
+    );
+    assert!(
+        lines.len() == 1 && lines[0].contains("already holds"),
+        "an older merge-net doesn't say main holds the head, and only that: {lines:?}"
+    );
+    fs::write(tree.join("w"), "the head's\n").expect("the head's file");
+    git(&tree, &["add", "."]);
+    git(&tree, &["commit", "-qm", "head"]);
+
     let ran = ready(&folder, &tree, &origin, false);
     let lines = said(&ran);
     assert_eq!(

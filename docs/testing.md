@@ -270,7 +270,12 @@ through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
 asked before a head merges, refuses one at which no `changed-checks` run
 that built what it named passed, from nix-offload's record of what passed
 at each commit. Asked of a head origin's main already holds, it says so and
-ends 1, nothing being left to merge. A head behind origin's main merges as it stands where
+ends 1, nothing being left to merge, before it asks whether it is main's own.
+A yes is said, printed and kept only where origin's main, read again, still
+stands where the head was weighed against it: where it moved, the head is
+weighed again at the main that is, three times at most, and then told to ask
+again (`tools/merge-net/src/ready/stands.rs`).
+A head behind origin's main merges as it stands where
 main has moved none of its files since. Where main has moved one, or one
 in a crate the change's crates read or are read by, `ready` builds again,
 at what the head lands as, each check the earlier pass's run named, VM
@@ -325,7 +330,8 @@ doesn't hold, and no `needs` there can name it. So a head whose files
 main's list has named more for since takes main in and is gated again,
 as does a lock change whose base holds another `lock-after.txt` than
 main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. `ready` refuses before any of this when
+running what it names is enough. `ready` refuses before any of this, but
+for saying that main holds a head already, when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
