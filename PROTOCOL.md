@@ -11474,7 +11474,14 @@ good for every room is read from the rooms themselves. Any machine a
 link proves may ask it: `{"Stood": {"machine"}}` at a node's socket,
 which `mycelium stood MACHINE` asks, answers for the node's own machine
 from what it kept, and for another as that machine's node answers over
-the link reaching it (`Stood`, A Link), whole or not at all. Whoever
+the link reaching it (`Stood`, A Link), whole or not at all. A session
+on a room, which has no node socket, asks the same line of its node's
+worker socket, and is answered the same where its hold reads the
+realm (The Worker Socket): whoever judges that a build is good for
+every room runs on any of them. A hold that reads its own machine's
+cells alone, the strict fence's among them, is refused it as it is
+the machines, of its own room too, since the answer names the room's
+build, its lender and how many sessions it holds. Whoever
 asks reads the answer at its own node, and the other machine's end chose
 each word of it, so the node passes on only an answer in the shape a
 room says one. One that says another machine's name is refused, `MACHINE
@@ -14100,11 +14107,35 @@ session's asks wait already. No such line holds a word of the ask.
 
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
-`"Sessions"`, `"Machines"`, `"Builders"` or `{"Place": {...}}`, each
-the line the node's own socket takes, is answered as that socket
-answers it, `{"Ok": {"Sessions": [...]}}` and so on, and takes those
-four again until it hangs up. Any other line on it is answered
-`{"Err": "not a read of the realm: ..."}`, which closes it. A placement
+`"Sessions"`, `"Machines"`, `"Builders"`, `{"Place": {...}}` or
+`{"Stood": {"machine"}}`, each the line the node's own socket takes,
+is answered as that socket answers it, `{"Ok": {"Sessions": [...]}}`
+and so on, and takes those five again until it hangs up. Any other
+line on it is answered `{"Err": "not a read of the realm: ..."}`,
+which closes it. How a take went (`Stood`, Taking a Build) is the one
+word of a build asked here: a take, a stay mark and an update are no
+ask of this socket, on a connection's first line or after a read. It
+is answered word for word as the node's own socket answers it, for
+the node's own machine from what it kept and for another over the
+link reaching it, whole or not at all, and it changes nothing on
+either. A refusal is passed on too, word for word: that no link
+reaches the machine now, how the link to it is held, or what that
+machine's node said, which is said under its name where it begins as
+this socket's words for a line it doesn't know. An ask of the node's
+own machine takes a turn as a read of the sessions does. One of
+another machine is with the node one at a time across every
+connection here, since the far end of a link hands its node two at
+once and refuses any past them: so every session of a room together
+leaves one of the two to whoever asks at the node's own socket,
+while that machine's node answers inside the link's wait. The ask is
+waited on that long, and as long again where the link dropped under
+it and it is asked once more. A session that hangs up while it
+waits gives up its place, as does one that sent a line more and
+hung up; one whose hold's session said strict as it waited is
+refused; neither has a link asked for it. One whose ask crossed a
+link keeps the turn until that is answered or the link's waits for
+it end. The node's log says which hold asked, never what it was
+answered. A placement
 asked there counts nothing, is kept in no placements log, and is held
 to the machines an agent in the hold's fence may run on. A connection
 opening with the daemon interface's `hello` speaks that interface for
@@ -14161,8 +14192,8 @@ held; where the fence's file isn't the node's word alone the log says
 which path and how, and the hold is told only that it isn't.
 
 `mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`,
-`health` and `cells` ask the worker socket `MYCELIUM_WORKER_SOCKET`
-names where
+`stood`, `health` and `cells` ask the worker socket
+`MYCELIUM_WORKER_SOCKET` names where
 no socket is named with `--socket` and no node's socket is there.
 `cells` reads this machine's first, which names the node's realm and
 says how far the hold reads, then the realm's where it reads it whole,

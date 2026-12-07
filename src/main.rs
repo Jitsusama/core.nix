@@ -540,7 +540,9 @@ enum Action {
     /// held before and holds now, and the build it went back from, if
     /// it did. What the machine can't vouch for is null. It changes
     /// nothing. Where the machine or a link refuses, or isn't
-    /// reached, this prints nothing and says why as it fails.
+    /// reached, this prints nothing and says why as it fails. A
+    /// session on a room asks its node's worker socket, which answers
+    /// one whose hold reads the realm, as `mycelium machines` is.
     #[command(after_help = "Example:\n  mycelium stood tern")]
     Stood {
         /// The machine, such as `tern`.
@@ -3837,7 +3839,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
         Action::Update { machine } => print_reply(&socket, &Request::Update { machine }),
-        Action::Stood { machine } => print_stood(&socket, machine),
+        Action::Stood { machine } => print_stood(reads, machine),
         Action::Stays { machine, lift } => {
             let from = None;
             print_stays(
@@ -6521,6 +6523,7 @@ fn read_roomed(action: &Action) -> bool {
             | Action::Sensed(_)
             | Action::Machines { .. }
             | Action::Machine { name: Some(_) }
+            | Action::Stood { .. }
             | Action::Health { .. }
             | Action::Hyphae(_)
             | Action::Receptors(ReceptorsAsked {
@@ -9300,14 +9303,31 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
 }
 
 /// Prints how the take of the build `machine` runs went, as the node
-/// at `socket` answers it: the answer alone, a line of JSON, or
+/// at `socket` answers it, its own socket or the worker socket a
+/// session on a room was told: the answer alone, a line of JSON, or
 /// nothing where it is refused or unreached, which fails saying why.
+/// A worker socket whose node is from before it answered this
+/// refuses in its words for a line that names no ask it knows, so
+/// what to do is said with them; a room's own refusal never reads as
+/// that, since the node says one that begins so under the room's
+/// name.
 fn print_stood(socket: &Path, machine: String) -> io::Result<()> {
     match Client::connect(socket)?.ask(&Request::Stood { machine })? {
         Ok(Response::Stood(stood)) => print_line(&stood),
         Ok(_) => Err(io::Error::other(
             "the node answered something other than how a take went",
         )),
+        Err(why)
+            if why
+                .strip_prefix(NO_SUCH_ASK)
+                .is_some_and(|rest| rest.starts_with(": unknown variant `Stood`")) =>
+        {
+            Err(io::Error::other(format!(
+                "the node here was started before its worker socket said how a take went: \
+                 a hand restarts it on this build, or the ask goes to a node's own socket \
+                 ({why})"
+            )))
+        }
         Err(why) => Err(io::Error::other(why)),
     }
 }
