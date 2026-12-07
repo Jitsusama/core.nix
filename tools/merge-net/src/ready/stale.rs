@@ -11,14 +11,17 @@
 //! draft are its writer's to settle beside the run's 13 minutes, not
 //! found out after them. Those steps say to run things at the head, and
 //! the run's line to start nothing in its tree, so where one stands the
-//! writer is told last where each is done. A line saying it was sent to
-//! run again is kept only where this ask sent it (`rerun::Offered`).
+//! writer is told where each is done, between the two: the run's line
+//! stays the last, which lock-follows keeps as why its pull request
+//! waits. A line saying it was sent to run again is kept only where
+//! this ask sent it (`rerun::Offered`).
 
-/// What a writer is told last where a step of the head's own stands
-/// beside its run: the steps said to run things, and the run's line to
-/// start nothing in its tree.
-const WHERE: &str = "what is said above of the head's own steps is no part of that run: where \
-    a run goes in this tree, do them in another tree at this head, or here once it has ended";
+/// What a writer is told where a step of the head's own stands beside
+/// its run, between the two: the steps said to run things, and the
+/// run's line to start nothing in its tree.
+const WHERE: &str = "the steps above are the head's own and no part of the run said next: \
+    where that run goes in this tree, do them in another tree at this head, or here once it \
+    has ended";
 
 /// What settling a stale head asks of `ready` and its machine.
 pub trait Asks {
@@ -50,15 +53,14 @@ pub fn settle(behind: bool, asks: &dyn Asks) {
         return;
     }
     // The run starts whatever they say.
-    let done = asks.own_steps();
+    if !asks.own_steps() {
+        asks.tell(WHERE);
+    }
     let (sent, said) = asks.run_again();
     if sent {
         asks.keep();
     }
     asks.tell(&said);
-    if !done {
-        asks.tell(WHERE);
-    }
 }
 
 #[cfg(test)]
