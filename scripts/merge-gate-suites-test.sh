@@ -265,6 +265,9 @@ printf '{"check":"checks.x86_64-linux.%s","dir":"beside"}\n' "${suite}" \
   >> "${MERGE_GATE_PASSED}/${share}"
 expect refuses "${share_tip}" "${owed}, ${share:0:12}" \
   "tests kept as built from a flake in a folder of the head are none"
+expect refuses "${share_tip}" \
+  "${share:0:12} (kept there only as built from a flake in a folder beside its root's" \
+  "and the refusal says they are kept there only as built from such a flake"
 unkept "${share}"
 # Nor is any other check, at a tip or at main once landed, nor a
 # Mac's build: a commit may bring a flake in a folder beside that
@@ -406,21 +409,22 @@ expect refuses "${strange}" \
 # A tip made again whose head lacks the tests carries no pass, and
 # ends 1: on 3 the train sends its writer to build the checks at the
 # tip, which answer nothing here. The gate names the head, and says
-# to make the train again once they pass: the tests outlast the
-# fifteen minutes a pass of the checks carries for, so the tip that
-# passed is too old to land again by then.
+# to land the tip that passed again once they pass, which lands where
+# its pass still carries by then: tests started at the head before
+# the tip was made end inside the fifteen minutes a pass carries for.
 git push -q origin "${onward}:main"
 unkept "${share}" "${share_tip}" "${main}"
 pass "${share_tip}"
 remade "ends 1" "${share_tip}" "${again}" "${owed}, ${share:0:12}" \
   "a tip made again whose head lacks the tests carries no pass"
-cure="once they pass there, make the train again, build the checks at its tip and"
-cure+=" land that"
+cure="once they pass there, land ${share_tip} again: it lands where its pass of"
+cure+=" the checks is kept and no older than fifteen minutes by then. Where it"
+cure+=" isn't, make the train again, build the checks at its tip and land that."
 remade "ends 1" "${share_tip}" "${again}" "${cure}" \
-  "and is told to make the train again once they do"
+  "and is told to land the tip that passed again, and what to do where it is too old"
 said=$(bash "${gate}" --remade "${share_tip}" "${again}" 2>&1) || true
-if [[ ${said} == *"land ${share_tip} again"* ]]; then
-  echo "FAIL and isn't told to land the tip that passed, too old by then: ${said}" >&2
+if [[ ${said} == *"carries one by then"* ]]; then
+  echo "FAIL and isn't told that no pass carries by then: ${said}" >&2
   failed=1
 fi
 # Where its pass doesn't carry either it ends the same, told of the
@@ -431,6 +435,20 @@ remade "ends 1" "${share_tip}" "${again}" "${cure}" \
 said=$(bash "${gate}" --remade "${share_tip}" "${again}" 2>&1) || true
 if [[ ${said} == *"Build the checks a merge waits for at the tip made again"* ]]; then
   echo "FAIL and isn't told to build the checks at the tip made again: ${said}" >&2
+  failed=1
+fi
+# A tip made again that is no line of merges names no head to build
+# them at, and isn't the tip that passed made again: it is told so,
+# and to make the train again, not to build the tests at itself.
+tree=$(git rev-parse "${again}^{tree}")
+odd=$(git commit-tree "${tree}" -p "${onward}" -p "${apart}" -m "a head from elsewhere")
+pass "${share_tip}"
+remade "ends 1" "${share_tip}" "${odd}" \
+  "So ${odd:0:12} isn't ${share_tip:0:12} made again, and names no head to build them at" \
+  "a tip made again that is no line of merges is told it isn't the passed tip made again"
+said=$(bash "${gate}" --remade "${share_tip}" "${odd}" 2>&1) || true
+if [[ ${said} == *"mycelium/${odd} checks"* || ${said} == *"once they pass there"* ]]; then
+  echo "FAIL and isn't told to build the tests at itself: ${said}" >&2
   failed=1
 fi
 git push -q -f origin "${main}:main"
@@ -508,5 +526,18 @@ for onto in "${main}" "${onward}"; do
   fi
 done
 git push -q -f origin "${main}:main"
+
+# A checkout cut short of its history can't say what main and a head
+# share, so the gate judges nothing in one, and says that no asking
+# again changes it.
+git push -q origin "${other_tip}:refs/heads/tip"
+git clone -q --depth 1 "file://${work}/origin.git" "${work}/short" 2> /dev/null
+cd "${work}/short"
+pass "${other_tip}"
+expect "ends 4" "${other_tip}" "this checkout holds only part of the history" \
+  "a checkout cut short of its history judges nothing"
+expect "ends 4" "${other_tip}" "No asking again changes that" \
+  "and says that no asking again changes it"
+cd "${work}/tree"
 
 finish
