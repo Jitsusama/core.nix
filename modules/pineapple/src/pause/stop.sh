@@ -23,11 +23,9 @@ kept="$d/${file:?}.starts-kept${mark?}"
 stopped="$d/$file.stopped$mark"
 noted="$d/$file.realms-noted"
 resumed="$d/$file.resumed$mark"
-# A line's end, and the start of the line that parts what mycelium said
-# on its error output from how it ended and what it answered.
+# A line's end, which parts how mycelium ended from what it said.
 nl='
 '
-ended='pineapple: mycelium ended'
 
 # A resume of a stop that never reached this machine has nothing to undo
 # here, and letting its starts go would undo Joel's own refusal. A stop
@@ -128,42 +126,45 @@ untold() {
 # on its error output is said only where it ends badly, when it is the
 # cause: Joel is told a failure's first line, and where mycelium ended
 # well that is the script's own, whatever mycelium said beside its
-# answer. Where it ends badly having said nothing, how it ended is said
-# for it. A failing mycelium ends the script with the script's own code,
+# answer. Where it ends badly having said nothing there but blanks, how
+# it ended is said for it. A failing mycelium ends the script with the script's own code,
 # never mycelium's for a command it never ran.
 #
-# Both are heard through one pipe and kept in no file, which a run
-# killed as it asks would leave behind: first what mycelium said on its
-# error output, then a line saying how it ended, then its answer and a
-# dot, so an answer of nothing still has its line. The last such line
-# parts them, so nothing said on the error output is read as the answer.
-# The answer of a mycelium that ended badly is dropped unheard, so that
-# line is the last whatever it answered, and none reads as one that
-# ended well; where it did end well, its answer is trusted not to hold
-# the line, as it is to be one answer. The line is looked for from the
-# end, by the shortest of what follows it, which costs each shell here
-# no more than the answer's length; the longest of what comes before
-# cost its square.
+# Both are heard as mycelium says them and kept in no file, which a run
+# killed as it asks would leave behind. Its answer is heard on its own,
+# and what it says on its error output apart from that, so nothing said
+# there is read as the answer. What is kept of the two opens with a line
+# of the script's own saying how mycelium ended, so nothing mycelium
+# says is read as how it ended either: after that line comes the answer
+# where it ended well, what it said on its error output dropped, and
+# what it said there where it ended badly, its answer dropped unheard.
+# A dot ends it, so the script's line keeps its end where nothing comes
+# after it, sh dropping the line ends that end what it hears. Reading
+# it costs each shell here no more than its length, however much
+# mycelium says on either.
 ask() {
 	heard=$(
-		if o=$("$m" starts "$@"); then s=0; else s=$?; fi 2>&1
-		[ "$s" = 0 ] || o=
-		printf '\n%s %s\n%s.' "$ended" "$s" "$o"
+		{
+			if e=$(
+				{
+					o=$("$m" starts "$@" 2>&3 3>&- 4>&-) || exit
+					printf '0\n%s' "$o" >&4
+				} 3>&1
+			); then s=0; else s=$?; fi
+			[ "$s" = 0 ] || printf '%s\n%s' "$s" "$e"
+			printf .
+		} 4>&1
 	)
 	heard=${heard%.}
-	cause=${heard%"$nl$ended "*}
-	rest=${heard#"$cause$nl$ended "}
-	a=${rest#*"$nl"}
-	s=${rest%%"$nl"*}
+	s=${heard%%"$nl"*}
+	a=${heard#*"$nl"}
 	if [ "$s" = 0 ]; then
 		return
 	fi
-	cause=${cause%"$nl"}
-	if [ -n "$cause" ]; then
-		printf '%s\n' "$cause" >&2
-	else
-		printf 'mycelium ended %s having said nothing\n' "$s" >&2
-	fi
+	case $a in
+	*[![:space:]]*) printf '%s\n' "$a" >&2 ;;
+	*) printf 'mycelium ended %s having said nothing on its error output\n' "$s" >&2 ;;
+	esac
 	exit "${own:?}"
 }
 

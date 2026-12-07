@@ -2,6 +2,7 @@
 //! output beside its answer, and of an answer it can't read.
 
 use std::fs;
+use std::time::{Duration, Instant};
 
 use pineapple::pause;
 
@@ -56,24 +57,38 @@ fn what_mycelium_says_beside_its_answer_is_told_only_where_it_ends_badly() {
     }
 }
 
+/// The answer that says agents' starts are refused.
+const TOOK: &str = r#"{"Ok":{"Starts":{"stopped":true}}}"#;
+
+/// A mycelium that lists agents' starts as open, and asked to stop them
+/// runs `says`, which is sh, and ends as `ends`.
+fn stopping(says: &str, ends: u8) -> String {
+    format!(
+        "#!/bin/sh\ncase \"$2\" in\n\
+         list) echo '{{\"Ok\":{{\"Starts\":{{\"stopped\":false}}}}}}';;\n\
+         *) {says}\nexit {ends};;\nesac\n"
+    )
+}
+
+/// How a stop ends and what it says where `mycelium` is the one found,
+/// in a home of its own under `name`.
+fn stop(name: &str, mycelium: &str) -> (Option<i32>, String) {
+    let home = scratch(name);
+    let said = pause::record("stop-all-1", "here", 1);
+    let stop = script_bare(&home, &said, "stop", Some(mycelium));
+    let _ = fs::remove_dir_all(&home);
+    (stop.ended, stop.said)
+}
+
 #[test]
 fn nothing_mycelium_says_on_its_error_output_is_read_as_its_answer() {
-    const TOOK: &str = r#"{"Ok":{"Starts":{"stopped":true}}}"#;
-    let said = pause::record("stop-all-1", "here", 1);
     // What it says there, what it answers and how it ends, with no quote
     // of sh's own in either.
     let fake = |says: &str, answers: &str, ends: u8| {
-        format!(
-            "#!/bin/sh\ncase \"$2\" in\n\
-             list) echo '{{\"Ok\":{{\"Starts\":{{\"stopped\":false}}}}}}';;\n\
-             *) printf %s '{says}' >&2\nprintf %s '{answers}'\nexit {ends};;\nesac\n"
+        stopping(
+            &format!("printf %s '{says}' >&2\nprintf %s '{answers}'"),
+            ends,
         )
-    };
-    let stop = |name: &str, mycelium: &str| {
-        let home = scratch(name);
-        let stop = script_bare(&home, &said, "stop", Some(mycelium));
-        let _ = fs::remove_dir_all(&home);
-        (stop.ended, stop.said)
     };
     // As the script's own line between the two reads, should mycelium
     // ever say it.
@@ -101,10 +116,23 @@ fn nothing_mycelium_says_on_its_error_output_is_read_as_its_answer() {
         stop("script-answered-badly", &fake("", &parted, 3)),
         (
             Some(70),
-            "pineapple: begun there\nmycelium ended 3 having said nothing\n".to_owned()
+            "pineapple: begun there\nmycelium ended 3 having said nothing on its error \
+             output\n"
+                .to_owned()
         ),
         "nor does it take where it says so in its answer: the answer of one that ends \
          badly goes unheard, and how it ended is said for one that said nothing"
+    );
+    assert_eq!(
+        stop("script-blank-badly", &fake(" \n\t\n\n", TOOK, 9)),
+        (
+            Some(70),
+            "pineapple: begun there\nmycelium ended 9 having said nothing on its error \
+             output\n"
+                .to_owned()
+        ),
+        "so too for one that said only blanks there, which would leave Joel no line of \
+         a cause at all"
     );
     assert_eq!(
         stop("script-silent-well", &fake("", "", 0)),
@@ -125,6 +153,64 @@ fn nothing_mycelium_says_on_its_error_output_is_read_as_its_answer() {
         (Some(0), "pineapple: begun there\n".to_owned()),
         "while an answer that says the starts are refused, on however many lines, is a \
          stop that took"
+    );
+    // What sh would read as a pattern, or as something to run.
+    let odd = "warn: [x] a\\b * ? $HOME `id` $(id)\n";
+    assert_eq!(
+        stop("script-odd-well", &fake(odd, TOOK, 0)),
+        (Some(0), "pineapple: begun there\n".to_owned()),
+        "whatever it says beside that answer"
+    );
+    assert_eq!(
+        stop("script-odd-badly", &fake(odd, TOOK, 3)),
+        (Some(70), format!("pineapple: begun there\n{odd}")),
+        "and what it says is told as it wrote it, none of it read as sh"
+    );
+}
+
+#[test]
+fn however_much_mycelium_says_is_heard_in_time() {
+    // Ten bytes doubled fourteen times over, with only what sh itself
+    // does: more than a run's few seconds allowed a script that looked
+    // through what it heard once for each byte of it.
+    const MUCH: usize = 10 << 14;
+    let much = "much=xxxxxxxxx:\nnth=0\nwhile [ \"$nth\" -lt 14 ]; do\n\
+                much=$much$much\nnth=$((nth + 1))\ndone\n";
+    let begun = Instant::now();
+    let (ended, said) = stop(
+        "script-much-badly",
+        &stopping(&format!("{much}printf %s \"$much\" >&2\necho '{TOOK}'"), 3),
+    );
+    assert_eq!(
+        (ended, said.len(), said.ends_with("xxx:\n")),
+        (Some(70), "pineapple: begun there\n".len() + MUCH + 1, true),
+        "what a mycelium that ends badly said is told whole, however much of it"
+    );
+    assert_eq!(
+        stop(
+            "script-much-beside",
+            &stopping(&format!("{much}printf %s \"$much\" >&2\necho '{TOOK}'"), 0)
+        ),
+        (Some(0), "pineapple: begun there\n".to_owned()),
+        "and where it ends well its answer is read past as much said beside it"
+    );
+    let (ended, said) = stop(
+        "script-much-answered",
+        &stopping(&format!("{much}printf %s \"$much\""), 0),
+    );
+    assert_eq!(
+        (
+            ended,
+            said.len() < 1024,
+            said.contains("mycelium answered xxxxxxxxx:xxx")
+        ),
+        (Some(70), true, true),
+        "as an answer of as much is read and told by its start: {said:?}"
+    );
+    assert!(
+        begun.elapsed() < Duration::from_secs(20),
+        "each within what its length costs, not its square: the three took {:?}",
+        begun.elapsed()
     );
 }
 
