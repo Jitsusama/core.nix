@@ -36700,10 +36700,15 @@ mod tests {
                     "{left:?}: and an end that says so after is another than the one kept"
                 );
             }
-            assert_eq!(
+            assert_ne!(
                 skiff.places.made_by("osprey", false).expect("read"),
                 Maker::ThatEnd,
-                "{left:?}: while the end kept is it by its name, as before a key was asked"
+                "{left:?}: while the name kept, said over a link no key proved, is no maker's"
+            );
+            assert_eq!(
+                skiff.places.made_by("osprey", true).expect("read"),
+                Maker::ThatEnd,
+                "{left:?}: and the end a key proved to be the one kept is it still"
             );
             let entries = fs::read_dir(state).expect("its state read");
             let names: Vec<String> = entries
@@ -36744,6 +36749,56 @@ mod tests {
             Maker::Another("kestrel".to_owned()),
             "a name with a newline after it is the machine kept"
         );
+    }
+
+    // HBZALA d147b3b5 and the council on ab633811 (F13), 7 December
+    // 2026: the record was read before the asking end's key was, so
+    // an end no pinned key proved, named by its hello's word alone,
+    // was the maker wherever the record held the name it said, and
+    // its word of the machines given was kept as the maker's. The
+    // name the record holds makes no end the maker without a key
+    // pinned to it, whether the record was laid or kept on a first
+    // word.
+    #[test]
+    fn an_end_no_key_proved_is_no_maker_by_the_name_the_record_holds() {
+        for marked in [false, true] {
+            let (skiff, osprey) = (Machine::new("skiff"), Machine::new("osprey"));
+            let state = &skiff.places.state;
+            fs::create_dir_all(state).expect("its state");
+            fs::write(state.join(MADE_BY), "osprey").expect("its record");
+            if marked {
+                fs::write(state.join("said-made-by"), "osprey").expect("its mark");
+            }
+            let before = crate::lines::said().len();
+            let unproven = skiff.exchange(&osprey).made(Made::ByTheOther, false);
+            assert!(
+                !unproven.made_by_the_other() && !unproven.made_by_another(),
+                "marked {marked}: the name is its hello's word, so it made nobody here, \
+                 and the record, which names no other, speaks against nothing"
+            );
+            let said = crate::lines::said();
+            let said = &said[before..];
+            assert!(
+                said.len() == 1
+                    && said[0].starts_with(
+                        "osprey says it made this machine, and the record of which machine \
+                         did names it, but no key pinned to its name let its link in"
+                    ),
+                "marked {marked}: and the log says why, once: {said:?}"
+            );
+            let before = crate::lines::said().len();
+            let proven = skiff.exchange(&osprey).made(Made::ByTheOther, true);
+            assert!(
+                proven.made_by_the_other() && crate::lines::said().len() == before,
+                "marked {marked}: over a link a key pinned to its name let in it is the \
+                 maker, and nothing is said of it"
+            );
+            assert_eq!(
+                fs::read_to_string(state.join(MADE_BY)).expect("its record"),
+                "osprey",
+                "marked {marked}: and the record stands as it was"
+            );
+        }
     }
 
     // Council 20261206T054319627-000037, 6 December 2026: an end
