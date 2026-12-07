@@ -469,6 +469,7 @@ async fn a_machine_the_lend_names_none_for_or_two_for_is_refused() {
         "vms": [
             {"prefix": "agents-", "budget": "models", "requests_a_day": 3},
             {"prefix": "agents-b", "budget": "models", "requests_a_day": 3},
+            {"prefix": "agents-b", "budget": "models", "requests_a_day": 3},
         ],
         "budgets": {"models": {
             "upstream": "relay/agents.sock",
@@ -477,13 +478,72 @@ async fn a_machine_the_lend_names_none_for_or_two_for_is_refused() {
             "auth_header": "authorization",
         }},
     }));
-    for machine in ["tern", "agents-b1"] {
+    for (machine, why) in [
+        ("tern", "this machine lends nothing to tern"),
+        // Its two longest say the same prefix, so neither is the one
+        // meant, and the shorter beside them lends it nothing either.
+        (
+            "agents-b1",
+            "agents-b1 is named by 2 lends, so it is lent by none",
+        ),
+    ] {
         let mut answers = answer(&lending.lender, machine, lend("/v1/messages"));
-        assert_eq!(refusal(&mut answers).await, 403, "{machine}");
+        assert_eq!(
+            refusal_and_why(&mut answers).await,
+            (403, why.to_owned()),
+            "{machine}"
+        );
     }
     assert!(
         !lending.relay.was_asked(),
         "nothing refused reaches the relay"
+    );
+}
+
+// A lend naming one machine whole stands beside the lend its provider's
+// machines share, as one handed a budget the rest aren't: both start
+// its name, and the machine was refused every lend for it.
+#[tokio::test]
+async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
+    let mut lending = Lending::with(&json!({
+        "vms": [
+            {"prefix": "agents-", "budget": "models", "requests_a_day": 0},
+            {"prefix": "agents-b1", "budget": "models", "requests_a_day": 3,
+             "hands": "models"},
+            {"prefix": "", "budget": "models", "requests_a_day": 0},
+        ],
+        "budgets": {"models": {
+            "upstream": "relay/agents.sock",
+            "host": "models.example",
+            "paths": ["/v1/messages"],
+            "auth_header": "authorization",
+            "key": ["/bin/sh", "-c", "printf 'Bearer lent-key\\n'"],
+        }},
+    }));
+    for machine in ["agents-b2", "tern"] {
+        let mut answers = answer(&lending.lender, machine, lend("/v1/messages"));
+        assert_eq!(
+            refusal(&mut answers).await,
+            429,
+            "{machine} is lent by the longest lend that starts its name, which lends none a day"
+        );
+    }
+    assert!(!lending.relay.was_asked(), "so neither reaches the relay");
+    let _answers = answer(&lending.lender, "agents-b1", lend("/v1/messages"));
+    lending.relay.asked().await;
+    assert_eq!(
+        lending.lender.hands_to("agents-b1"),
+        Ok(true),
+        "the machine named whole is lent, and handed, by its own lend"
+    );
+    assert_eq!(
+        lending.lender.hands_to("agents-b2"),
+        Ok(false),
+        "and one beside it by the lend they share, which hands nothing"
+    );
+    assert_eq!(
+        lending.lender.hands_nothing_why("agents-b2").as_deref(),
+        Some("its lend here names no budget to hand it, so agents-b2 borrows each here"),
     );
 }
 
@@ -1240,7 +1300,7 @@ async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_take
     let lend = json!({
         "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room", "requests_a_day": 3},
                  {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3},
-                 {"prefix": "kestrel-1", "budget": "room", "requests_a_day": 3}],
+                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3}],
         "budgets": {"room": {
             "upstream": "relay/room.sock",
             "host": "models.example",
@@ -1286,7 +1346,7 @@ async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
         "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room", "requests_a_day": 3},
                  {"prefix": "tern-", "budget": "room", "requests_a_day": 3},
                  {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3},
-                 {"prefix": "kestrel-1", "budget": "room", "requests_a_day": 3}],
+                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3}],
         "budgets": {"room": {
             "upstream": "relay/room.sock",
             "host": "models.example",
