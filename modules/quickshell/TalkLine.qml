@@ -414,7 +414,9 @@ Scope {
     // and folds the thread's nerdy bits.
     function stepped(act, count) {
         const by = (act === "next" ? 1 : -1) * Math.max(1, count);
-        if (act === "fold" && opened !== null)
+        if (act === "follow" && follows !== null)
+            goFollowed();
+        else if (act === "fold" && opened !== null)
             nerdy = !nerdy;
         else if (act !== "next" && act !== "previous")
             return;
@@ -422,6 +424,46 @@ Scope {
             threadView.scroll(by);
         else
             picked = Thread.picking(picked, by, talks.length);
+    }
+
+    // Where Ctrl+] goes from the open thread, `{ address, who, parked }`: whichever came last
+    // of the cell the void began for its line and whoever has the line now, where either is
+    // a session still here that isn't the void, named by its own title, as the thread's
+    // pinned step says (`drawn`); else null, and the foot offers no Ctrl+]
+    // (TalkThread.js's followed and reachedBy). Held by value (goingSaid), so a session's
+    // record moving remakes neither the thread nor the foot while it names the same.
+    // Joel: "things that spawn from the void that i can track and then dive into"
+    // (2026-12-05 16:11). With the line down it
+    // reads nothing else, and with no thread open or the launcher up, which Go To would
+    // wait behind, nothing of the sessions, so a session starting or parking remakes
+    // nothing here (0AC8C136 [804bd9fc]).
+    readonly property string followsSaid: {
+        const going = root.up && Thread.followable(root.thread, root.launcher)
+            ? Thread.followed(root.thread.key, root.events,
+                address => Thread.reachedBy(root.agents() ?? null, address))
+            : null;
+        return Thread.goingSaid(going,
+            going !== null && Sessions.parkedAs(going.address) !== null);
+    }
+    readonly property var follows: Thread.goingOf(root.followsSaid)
+    // The open thread as it's drawn, a step pinned under it naming the session Ctrl+] goes
+    // to and whether it's parked, so a press that wakes one says so first (onItOf).
+    readonly property var drawn: Thread.drawnOf(root.thread, root.follows, root.said)
+
+    // Ctrl+] in the thread: the line is put away, its words kept, and Agents goes to the cell
+    // as its Go To does (goToFor), raising its window or opening one on it, woken first where
+    // it's parked; one gone since would be said as a Go To's is (Launcher.qml's toldGone),
+    // a guard, since the key is offered over the sessions Go To asks (wentFor). Asked
+    // of Agents rather than goToCell, whose journal line counts asks from outside. The line
+    // goes first, since every Go To's telling waits while it's up (Launcher.qml's inUse).
+    function goFollowed() {
+        const address = follows.address;
+        putAway();
+        // Said once Go To answers, as TalkThread.js's wentFor words it.
+        const went = Thread.wentFor(root.agents()?.goToFor(address) ?? null, address);
+        console.info(went.said);
+        if (went.gone)
+            root.launcher.toldGone();
     }
 
     // :take, while the void can undo what it did with the line.
@@ -710,7 +752,7 @@ Scope {
                     visible: body.talking && root.thread !== null && !root.commanding
                     y: body.lineAt - body.pitch
                     width: parent.width
-                    shown: root.thread
+                    shown: root.drawn
                     textAt: body.textAt
                     gap: body.pitch
                     nerdy: root.nerdy
@@ -733,7 +775,9 @@ Scope {
 
                 // The foot, a group under the last line: who hears it and the window it's
                 // about, quiet, on the text's column; and, while the void can undo what it
-                // did, :take at its right.
+                // did, :take at its right. Who hears it shows whole or not at all, giving way
+                // to the keys where they leave it too little, as in a thread with Ctrl+] and
+                // :take offered (docs/design.md: a run gives way whole, never to an ellipsis).
                 Text {
                     id: foot
                     x: body.textAt
@@ -742,26 +786,29 @@ Scope {
                     y: Math.max((body.talking ? body.talksEnd : body.talksFrom) + body.pitch
                         + body.beat, body.framed) - baselineOffset
                     width: (offer.visible ? offer.x - Theme.space.rung.groups : parent.width) - x
+                    visible: implicitWidth <= width
                     // Who hears it alone: what goes with it is its own rows above.
                     text: root.hears === null ? "" : root.said.hearer ?? ""
                     textFormat: Text.PlainText
                     color: Theme.muted
-                    elide: Text.ElideRight
                     font.family: Theme.level.note.family
                     font.pointSize: Theme.level.note.pointSize
                 }
 
                 // At its right, the keys for what's shown: how to pick a line and open it, how
-                // to come back from its thread, and :take (TalkThread.js's footKeys).
+                // to come back from its thread, and :take (TalkThread.js's footKeys), as many
+                // whole as the card holds (fittedKeys).
                 KeyHints {
                     id: offer
                     visible: keys.length > 0
                     x: parent.width - width
                     anchors.baseline: foot.baseline
-                    keys: Thread.footKeys({ listed: root.talks.length > 0,
+                    keys: Thread.fittedKeys(Thread.footKeys({ listed: root.talks.length > 0,
                         opens: Thread.opening(root.picked, root.talks, root.opened) !== 0,
                         threadOpen: root.thread !== null, typing: prompt.mode === "insert",
-                        takes: (root.talk?.undo ?? "") !== "" ? root.takes : "" }, root.said)
+                        follows: root.follows !== null,
+                        takes: (root.talk?.undo ?? "") !== "" ? root.takes : "" }, root.said),
+                        parent.width, (key, word) => offer.advance(key, word), offer.spacing)
                 }
             }
         }
@@ -800,7 +847,10 @@ Scope {
             top: up ? surface.margins.top + card.reach : -1,
             bottom: up ? surface.margins.top + card.reach + card.height : -1,
             screen: surface.screen?.height ?? 0, scrolled: spoken.scrolled, picked,
-            thread: root.thread, nerdy, threadScrolled: threadView.scrolled,
+            thread: root.thread, follows: root.follows, nerdy,
+            onIt: threadView.pinned.map(step => step.text),
+            hintsInside: offer.x >= 0,
+            threadScrolled: threadView.scrolled,
             // Whether niri has given the surface the size it asks for, so a picture of it
             // isn't taken while it still stands at the last.
             sized: surface.height === surface.implicitHeight,

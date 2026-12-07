@@ -46,6 +46,7 @@ function stepOf(event, words) {
     const said = {
         routed: Said.worded(words, "has", who),
         taken: Said.worded(words, "tookUp", who),
+        spawned: Said.worded(words, "began", who),
         "let-go": Said.worded(words, "letGo", who),
         undone: String(words?.taken ?? "")
     }[event.event] ?? String(event.event ?? "");
@@ -144,14 +145,15 @@ function comingBack(picked, talks, openedSince) {
 }
 
 // The keys the foot offers, each a key and what it does as KeyHints takes them: in an open
-// thread, how to come back to the lines; where Return opens a line (`opens`, as opening
-// answers, so the two never disagree), that it does; with lines listed, how to pick one,
-// Tab while typing and j in normal; and :take while the void can undo the last line (Joel,
-// 2026-11-21 10:23: "I have no clue how to step into a thread").
-function footKeys({ listed, opens, threadOpen, typing, takes }, words) {
+// thread, how to come back to the lines and where Ctrl+] goes; where Return opens a line
+// (`opens`, as opening answers, so the two never disagree), that it does; with lines
+// listed, how to pick one, Tab while typing and j in normal; and :take while the void can
+// undo the last line (Joel, 2026-11-21 10:23: "I have no clue how to step into a thread").
+function footKeys({ listed, opens, threadOpen, typing, takes, follows }, words) {
     const keys = [];
     if (threadOpen) {
-        keys.push([typing ? "Esc -" : "-", String(words?.back ?? "")]);
+        keys.push([typing ? "Esc -" : "-", String(words?.back ?? "")],
+            ...followKeys(follows, typing, words));
     } else if (opens) {
         keys.push(["\u21b5", String(words?.opens ?? "")]);
     } else if (listed) {
@@ -161,6 +163,178 @@ function footKeys({ listed, opens, threadOpen, typing, takes }, words) {
         keys.push([":take", String(takes).toLowerCase()]);
     }
     return keys;
+}
+
+// Ctrl+] as the foot offers it where it goes somewhere, by a word of its own as every
+// key's is: the thread's last step names the session it goes to (onItOf), and a name
+// beside the foot's other keys is more than its 632 px hold (at 8.65 px a letter, "Esc -",
+// "Esc Ctrl+]" and ":take" with their words come to 565 px, round -000399's F66).
+function followKeys(follows, typing, words) {
+    return follows === true
+        ? [[typing ? "Esc Ctrl+]" : "Ctrl+]", String(words?.follows ?? "")]] : [];
+}
+
+// Whether the thread may offer Ctrl+] at all: a thread open, and the launcher neither open
+// nor opening, since Go To's telling waits while it's up (Launcher.qml's inUse).
+function followable(thread, launcher) {
+    return (thread ?? null) !== null && !(launcher.open || launcher.opening);
+}
+
+// The name Go To goes to `address` by, as Agents' goToFor asks it (TalkTo.goesTo): never
+// the void, which has no window to go to, and only a session still here, running or
+// parked, by its own title, else its address, a blank title too; null where there's
+// none, or no Agents. Whether that session has a window is Go To's to say as it goes, as
+// from its own rows.
+const LINE_ENDS = /[\n\r\u2028\u2029]/u;
+function reachedBy(agents, address) {
+    if ((agents ?? null) === null || agents.isVoid(address)) {
+        return null;
+    }
+    const session = agents.heldAt(address) ?? null;
+    // Its first line with words, as the step it names says it on one (round -000418's F103).
+    const title = String(session?.title ?? "").split(LINE_ENDS).map(line => line.trim())
+        .find(line => line !== "") ?? "";
+    return session === null ? null : title || address;
+}
+
+// What the journal says of a Ctrl+] once Go To answers (`going`, goToFor's answer, or
+// null where the session had gone by the press): by the address alone, a session's that
+// was here, since the void's words are outside's; "went" for a press Go To took, a wake
+// or a join asked included, which it may still refuse and say so as from its rows; and
+// whether the launcher says the session is gone, as Go To's own refusal does. Gone is a
+// guard: the key is offered over the same sessions Go To asks, remade as one leaves, so
+// a press meets one gone only where the two ever come to differ (round -000410's F76).
+function wentFor(going, address) {
+    const went = going?.went === true;
+    return { said: `talk line: ${went ? "went" : "couldn't go"} from a thread to ${address}`,
+        gone: (going ?? null) === null };
+}
+
+// Where Ctrl+] goes from the thread `key`, as Vim follows a tag (QueryKeys.js's follow):
+// to whichever came last of the newest cell the void began for the line that's still here
+// and whoever has the line now, where they're here, so it's the thread's last word of who
+// is on it that's still here; else nowhere. A cell begun is the line's work past a let-go
+// or a taking back, which end only who has it. A cell named may have ended since, and
+// the void writes no line saying so (8GYNJ6 [d7c2c7b0]), so the thread's last step says
+// which session the key goes to, by its own title (onItOf).
+// `reach` gives the name Go To would go to an address by, the session's own title, or null
+// where it can't (the void, or nobody still here; reachedBy), so the key is offered only
+// where it goes somewhere. With no thread, `key` "", nothing is read; with one,
+// `reach` is asked once an address, since each asking walks every session, however often
+// the line was routed (0AC8C136 [804bd9fc]). Gives `{ address, who }`, or null.
+function followed(key, events, reach) {
+    if (key === "") {
+        return null;
+    }
+    const own = (events ?? []).filter(event => event.line === key);
+    const asked = {};
+    const at = address => {
+        if (address === "") {
+            return null;
+        }
+        if (!Object.keys(asked).includes(address)) {
+            asked[address] = String(reach(address) ?? "");
+        }
+        return asked[address] === "" ? null : { address, who: asked[address] };
+    };
+    const cell = own.reduce((newest, event, index) => {
+        const to = event.event === "spawned" ? at(addressOf(event.cell)) : null;
+        return to === null ? newest : { index, to };
+    }, null);
+    const since = heldSince(own);
+    const holder = since > (cell?.index ?? -1) ? at(addressOf(own[since].owner)) : null;
+    return holder ?? cell?.to ?? null;
+}
+
+// Where Ctrl+] goes (`going`, as followed gives it) and whether that session is parked, as
+// text, which is the same while they are, so the view holding it by value is made again
+// only when it changes, never at each change of the sessions (round -000418's F92); and
+// that text read back as `{ address, who, parked }`, or null for "", nowhere.
+function goingSaid(going, parked) {
+    return (going ?? null) === null ? "" : JSON.stringify([going.address, going.who, parked]);
+}
+function goingOf(said) {
+    if (said === "") {
+        return null;
+    }
+    const [address, who, parked] = JSON.parse(said);
+    return { address, who, parked: parked === true };
+}
+
+// The thread's step naming where Ctrl+] goes (`follows`, as goingOf gives it), drawn pinned
+// under the others (TalkThread.qml): the session by its own title, and that it's parked,
+// where it is, so a press that wakes one says so first; the address under the fold. None
+// where it goes nowhere.
+function onItOf(follows, words) {
+    if ((follows ?? null) === null) {
+        return [];
+    }
+    const text = Said.worded(words, follows.parked ? "onItParked" : "onIt", follows.who);
+    return [{ text, answer: false, mine: false, by: "", side: "", nerd: `at ${follows.address}`,
+        follows: true }];
+}
+
+// The thread as it's drawn: its steps, then onItOf's.
+function drawnOf(thread, follows, words) {
+    return thread === null ? null
+        : Object.assign({}, thread, { steps: thread.steps.concat(onItOf(follows, words)) });
+}
+
+// An open thread's entries as TalkThread.qml draws them (`shown`, as drawnOf gives it, or
+// null): his words first, said as a step of his own is, then every step but the pinned,
+// scrolled; and the pinned, onItOf's, apart; nothing with none open.
+function splitOf(shown) {
+    if ((shown ?? null) === null) {
+        return { scrolled: [], pinned: [] };
+    }
+    const his = { text: shown.line, answer: false, mine: true, by: "", side: shown.side,
+        nerd: shown.nerd };
+    return { scrolled: [his].concat(shown.steps.filter(step => step.follows !== true)),
+        pinned: shown.steps.filter(step => step.follows === true) };
+}
+
+// How an open thread's room is shared (TalkThread.qml): the pinned step's `lines`, and its
+// fold's while `nerdy`, an empty line under the scrolled steps, each whole; the scrolled
+// steps the rest of `room` in whole lines, at least one and no more than they need
+// (`whole`); and how far they scroll, to their end under the clip. With under one line left
+// it stands taller than `room` by the pin, as the foot stands lower once what's typed
+// outgrows the frame. A thread with no pin is shared as before it had one.
+function roomsOf({ whole, room, pitch, gap, lines, nerdy }) {
+    const pinned = lines > 0 ? gap + (lines + (nerdy ? 1 : 0)) * pitch : 0;
+    const scrolled = Math.min(whole, Math.max(pitch, Math.floor((room - pinned) / pitch) * pitch));
+    return { pinned, scrolled, furthest: Math.max(0, whole - scrolled) };
+}
+
+// The foot's keys that fit `room` whole, by `advance`, KeyHints' own measure of a key and
+// its word, `gap` apart: a foot short of room gives way by whole hints from its end, never
+// a hint cut (docs/design.md), as on a screen under about 709 px with three offered.
+function fittedKeys(keys, room, advance, gap) {
+    const wide = hints => hints.reduce((sum, one) => sum + advance(one[0], one[1]), 0)
+        + Math.max(0, hints.length - 1) * gap;
+    let kept = keys;
+    while (kept.length > 0 && wide(kept) > room) {
+        kept = kept.slice(0, kept.length - 1);
+    }
+    return kept;
+}
+
+// An address as an event names one, in capitals, as Sessions keeps them; "" for none.
+function addressOf(named) {
+    return String(named ?? "").toUpperCase();
+}
+
+// Where among a line's events in the order written whoever has it now was named, as heldBy
+// names them: its last routing, taking up or reply, whose owner is their address; -1 for
+// none, as once it was let go or taken back, or answered or landed since, after which the
+// list says it waits on nobody (TalkLine.js's past), so the thread names nobody on it.
+const ENDING = ["let-go", "undone", "answered", "landed"];
+function heldSince(own) {
+    return own.reduce((since, event, index) => {
+        if (ENDING.includes(event.event)) {
+            return -1;
+        }
+        return HOLDING.includes(event.event) ? index : since;
+    }, -1);
 }
 
 // The line j and k pick, `count` down from `picked` or up where it's less than
