@@ -1380,7 +1380,7 @@ real_git=$(command -v git)
 mkdir "${work}/bin"
 printf '#!%s\n' "${BASH}" > "${work}/bin/git"
 cat >> "${work}/bin/git" << EOF
-if [[ " \$* " == *" grep -l "* ]]; then
+if [[ " \$* " == *" grep "*"-l "* ]]; then
   exit 128
 fi
 exec "${real_git}" "\$@"
@@ -2101,5 +2101,24 @@ GIT_EXTERNAL_DIFF="${work}/differ" expect 1 main pin-above \
   "one whose commit changes code above its tests is still judged"
 GIT_EXTERNAL_DIFF="${work}/differ" expect 1 main pin-rewritten "isn't as that commit left it" \
   "and one a fix rewrote is still said"
+
+# A file that copies another's tests adds them: the copy's tests
+# are new by name, and read as added.
+git checkout -q -b copied green
+cp src/tests.rs src/twin.rs
+echo '// and more' >> src/tests.rs
+commit 'test(src): the tests again, under another name'
+expect 1 green copied "prove nothing of HEAD's change: weak" \
+  "a file that copies another's tests adds them"
+# A git set to colour all it says changes no verdict.
+printf '%s\n' '[color]' '  ui = always' > "${work}/coloured"
+GIT_CONFIG_GLOBAL="${work}/coloured" expect 0 main red "red: holds" \
+  "a git set to colour all it says changes no verdict"
+# An attribute a head lays reaches every read, a pin's among them.
+git checkout -q -b untexted-pin unit-first
+echo '*.rs -diff' > .gitattributes
+commit 'chore: call Rust no text'
+expect 0 main untexted-pin "0 red first, 1 pin that passed before." \
+  "an attribute that calls Rust no text sets no pin among its file's tests aside"
 
 exit "${failed}"
