@@ -2447,6 +2447,20 @@ pub const BUILDER: &str = "builder";
 /// and compare at every message heard.
 pub const MESSAGES_EACH: usize = 100;
 
+/// What a node whose runs are kept in `runs` told of idle lanes, as the
+/// file beside them keeps it (`idle-told.jsonl`), kept there from here
+/// on. One that can't be read is said, and none is taken as told, so
+/// each cell is told once more of what still sits idle.
+fn idle_told_beside(runs: &Path) -> idle::Told {
+    let file = runs.with_file_name("idle-told.jsonl");
+    idle::Told::kept_in(file.clone()).unwrap_or_else(|error| {
+        said!(
+            "what this node told of idle lanes can't be read, so each is told once more: {error}"
+        );
+        idle::Told::keeping_in(file)
+    })
+}
+
 /// A presence as a session, with what holds it here and the window it is
 /// in. A hosted session is held too when a holder here joins it, as
 /// Joel's own window does once its pi handed it to a host.
@@ -6879,6 +6893,7 @@ impl<S: Store> Shared<S> {
         }));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
         let starts = Arc::new(starts::Starts::at(starts::beside(&runs.journal)));
+        let idle_told = Arc::new(idle_told_beside(&runs.journal));
         let (judged, judgements) = mpsc::unbounded_channel();
         let to_read = sharing
             .as_ref()
@@ -7000,7 +7015,7 @@ impl<S: Store> Shared<S> {
             launches_home: launches_as.and_then(enters::home_of),
             spoken: Arc::default(),
             refused: Arc::default(),
-            idle_told: Arc::default(),
+            idle_told,
             notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
@@ -7577,12 +7592,18 @@ impl<S: Store> Shared<S> {
             });
             match draft.and_then(|draft| self.say(&draft)) {
                 Ok(_) => {
-                    self.idle_told.sent(&notice, now);
                     said!(
                         "told {} of {} idle lanes",
                         notice.cell.escape_debug(),
                         notice.stretches.len()
                     );
+                    if let Err(error) = self.idle_told.sent(&notice, now) {
+                        said!(
+                            "what {} was told of its idle lanes can't be kept, so this node \
+                             started again tells it of them once more: {error}",
+                            notice.cell.escape_debug()
+                        );
+                    }
                 }
                 Err(error) => said!(
                     "{} can't be told of its idle lanes: {error}",
@@ -20298,6 +20319,8 @@ mod tests {
     mod from_demand;
     // And a room saying how the take of the build it runs went.
     mod stood_asked;
+    // And what a node told of idle lanes, kept past its own life.
+    mod told_idle;
     // And a machine that holds this one off for a while.
     mod held_off;
     // Kept apart for the same reason: a machine that keeps which one

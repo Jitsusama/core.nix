@@ -9928,8 +9928,14 @@ which ends a start for its starter only where its own book took it as
 relayed from there. Any other lane's line says it ends only itself, and
 the cell is told to ask it to run `mycelium holds self end`. A lane is told
 once per idle stretch, keyed by when its last turn ended: it is told
-again only once it has run a turn and gone idle afresh, a day after
-it was told while it stays idle, or once the node has started again.
+again only once it has run a turn and gone idle afresh, or a day after
+it was told while it stays idle. The node keeps what it told in
+`idle-told.jsonl` beside `starts.jsonl`, a line for each stretch and
+cell told, `{"cell", "session", "since", "told"}`, written whole and
+put in its place as each notice is sent, so a node started again, as
+each take of one starts it, tells no cell twice. Where that file
+can't be read as the node starts, or written as a notice is sent, the
+log says so and the cells are told once more.
 A notice that can't be sent is tried again the next minute.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held

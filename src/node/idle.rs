@@ -17,8 +17,10 @@
 //! this machine: one finding a cell, listing each such lane with its held
 //! id and the words that end it. A lane is told again only once it has
 //! run a turn and gone idle afresh, since its stretch is keyed by when
-//! its last turn ended, once a day while it stays idle, or once the node
-//! starts again.
+//! its last turn ended, or once a day while it stays idle. What was told
+//! is kept in a file beside the node's book of starts ([`Told`]), so a
+//! node started again, as each take of one starts it, tells nothing
+//! twice.
 //!
 //! A lane waiting on a command of its own isn't idle but at work: on
 //! 3 Dec 2026 a watch out for five hours was told as idle, its owner
@@ -157,17 +159,81 @@ fn unread_why(path: &Path) -> Option<String> {
 type Stretch = (String, jiff::Timestamp);
 
 /// The stretches already told, by the cell told, each with when it was
-/// told, kept for the node's life and let go a day after. A lane that
-/// drops out of sight for a while, as over a link's drop, is not told
-/// again when it comes back.
+/// told, let go a day after. A lane that drops out of sight for a
+/// while, as over a link's drop, is not told again when it comes back.
+/// Where it names a file ([`Self::kept_in`]) they are kept there past
+/// the node's life, so a node started again tells none of them twice;
+/// one that names none keeps them for its own life alone.
 #[derive(Debug, Default)]
 pub struct Told {
     stretches: Mutex<HashMap<(String, Stretch), jiff::Timestamp>>,
+    /// Where they are kept, a line each.
+    kept: Option<PathBuf>,
+}
+
+/// A stretch told, as its line in the file keeps it.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Kept {
+    /// The cell told, by its address.
+    cell: String,
+    /// The lane's session.
+    session: String,
+    /// When its last turn ended.
+    since: jiff::Timestamp,
+    /// When the cell was told.
+    told: jiff::Timestamp,
 }
 
 impl Told {
-    /// Marks `notice`'s lanes told to its cell at `now`, once it was sent.
-    pub fn sent(&self, notice: &Notice, now: jiff::Timestamp) {
+    /// The stretches `file` keeps as told, each a line, and kept there
+    /// from here on: those of a node that ran before this one, so a
+    /// start tells no cell twice. Until 7 December 2026 they were kept
+    /// for a node's life alone, and each start of one told every cell
+    /// again of every lane still idle, which started a turn in each.
+    /// A line that doesn't read as one is passed over, and a file that
+    /// isn't there is none told yet.
+    ///
+    /// # Errors
+    ///
+    /// Where the file is there and can't be read: its caller keeps
+    /// none as told, and says so.
+    pub fn kept_in(file: PathBuf) -> io::Result<Self> {
+        let lines = match fs::read_to_string(&file) {
+            Ok(lines) => lines,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(error) => return Err(error),
+        };
+        let stretches = lines
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Kept>(line).ok())
+            .map(|kept| ((kept.cell, (kept.session, kept.since)), kept.told))
+            .collect();
+        Ok(Self {
+            stretches: Mutex::new(stretches),
+            kept: Some(file),
+        })
+    }
+
+    /// None told yet, kept in `file` from here on.
+    #[must_use]
+    pub fn keeping_in(file: PathBuf) -> Self {
+        Self {
+            stretches: Mutex::default(),
+            kept: Some(file),
+        }
+    }
+
+    /// Marks `notice`'s lanes told to its cell at `now`, once it was
+    /// sent, and writes all it holds as told to its file, where it
+    /// names one: whole, beside it, and then in its place, so a reader
+    /// finds the file as it was or as it is. It holds a day's telling
+    /// at most ([`Self::trim`]), so the file never grows past that.
+    ///
+    /// # Errors
+    ///
+    /// Where the file can't be written: the stretch is told for this
+    /// node's life all the same.
+    pub fn sent(&self, notice: &Notice, now: jiff::Timestamp) -> io::Result<()> {
         let mut stretches = self
             .stretches
             .lock()
@@ -175,6 +241,24 @@ impl Told {
         for stretch in &notice.stretches {
             stretches.insert((notice.cell.clone(), stretch.clone()), now);
         }
+        let Some(file) = &self.kept else {
+            return Ok(());
+        };
+        let mut lines = String::new();
+        for ((cell, (session, since)), told) in stretches.iter() {
+            let kept = Kept {
+                cell: cell.clone(),
+                session: session.clone(),
+                since: *since,
+                told: *told,
+            };
+            let line = serde_json::to_string(&kept).map_err(io::Error::other)?;
+            lines.push_str(&line);
+            lines.push('\n');
+        }
+        let beside = file.with_extension("jsonl.tmp");
+        fs::write(&beside, lines)?;
+        fs::rename(&beside, file)
     }
 
     /// Whether `stretch` was told to `cell`.
@@ -1009,7 +1093,7 @@ mod tests {
     fn sent_at(sessions: &[Session], told: &Told, at: jiff::Timestamp) -> Vec<Notice> {
         let notices = notices(sessions, "kestrel", at, told);
         for notice in &notices {
-            told.sent(notice, at);
+            told.sent(notice, at).expect("what it told is kept");
         }
         notices
     }
@@ -1478,5 +1562,45 @@ mod tests {
         );
         assert!(told[0].text.contains("- and 5 more"), "{}", told[0].text);
         assert_eq!(told[0].stretches.len(), 25, "all 25 are marked once sent");
+    }
+
+    // Each start of a node told every cell again of every lane still
+    // idle (7 December 2026): what it told was kept for its life alone.
+    #[test]
+    fn what_was_told_is_read_back_from_its_file_and_let_go_a_day_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        let sessions = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)];
+        let told = Told::kept_in(file.clone()).expect("no file yet is none told");
+        assert_eq!(sent(&sessions, &told).len(), 1, "told by the first node");
+        drop(told);
+
+        // A line that doesn't read as one costs the others nothing.
+        let mut kept = fs::read_to_string(&file).expect("what it told is kept");
+        assert_eq!(kept.lines().count(), 1, "a line a stretch told: {kept}");
+        kept.insert_str(0, "not a line of it\n");
+        fs::write(&file, kept).expect("written");
+        let again = Told::kept_in(file.clone()).expect("read back");
+        assert!(
+            sent(&sessions, &again).is_empty(),
+            "a node started again tells it of no stretch told before"
+        );
+        // The day is counted from the telling, not from the turn's end
+        // 45 minutes before it.
+        let short = jiff::SignedDuration::from_mins(23 * 60 + 30);
+        assert!(
+            sent_at(&sessions, &again, now() + short).is_empty(),
+            "when it was told is kept as it was"
+        );
+        let day = jiff::SignedDuration::from_hours(24);
+        let later = sent_at(&sessions, &again, now() + day);
+        assert_eq!(later.len(), 1, "and once more a day on, as ever");
+        let kept = fs::read_to_string(&file).expect("kept still");
+        assert_eq!(kept.lines().count(), 1, "the file holds a day's: {kept}");
+
+        // A file there that can't be read is for its caller to say.
+        let folder = dir.path().join("a-folder");
+        fs::create_dir(&folder).expect("made");
+        assert!(Told::kept_in(folder).is_err(), "no file to read");
     }
 }
