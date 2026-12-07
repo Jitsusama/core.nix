@@ -35,16 +35,22 @@ fn runs(pid: &str) -> bool {
         .is_ok_and(|told| told.success())
 }
 
-/// Whether `pid` has ended, given a while to. The aside's group is
+/// How long a busy host is allowed for what takes an idle one a
+/// moment: a process to start and write a line, or one killed to be
+/// gone. A case waits it out only where it fails.
+fn a_while() -> Duration {
+    test_pace::Timed::start().allowed(Duration::from_secs(10))
+}
+
+/// Whether `pid`, killed, is gone within a while. The aside's group is
 /// killed and only the aside itself waited for, so what it started may
 /// still show as running for a moment after the next keep begins, and
 /// for longer on a loaded machine: on 7 December a look made at once
 /// failed a gate's whole run on a room building 470 checks and three
 /// VM tests beside it. On a Mac kill can't tell a zombie from a live
-/// process, so the while is also launchd's to reap what the aside
-/// left. 30 s is far past either, and is waited out only by a failure.
-fn ended(pid: &str) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(30);
+/// process, so the while is also launchd's to reap what the aside left.
+fn gone_soon(pid: &str) -> bool {
+    let deadline = Instant::now() + a_while();
     while runs(pid) {
         if Instant::now() > deadline {
             return false;
@@ -54,9 +60,9 @@ fn ended(pid: &str) -> bool {
     true
 }
 
-/// What `file` holds once something has written it, within 10 s.
+/// What `file` holds once something has written it, within a while.
 fn written(file: &Path) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + a_while();
     loop {
         match std::fs::read_to_string(file) {
             Ok(held) if held.ends_with('\n') => return held,
@@ -94,11 +100,16 @@ fn the_aside_starts_only_once_a_head_is_kept() {
 }
 
 #[test]
-fn the_aside_and_what_it_started_end_before_the_next_keep() {
+fn the_aside_ends_before_the_next_keep_and_what_it_started_is_killed() {
     let dir = std::env::temp_dir().join(format!("keep-aside-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let pids = dir.join("pids");
-    let script = format!("sleep 600 & echo $$ $! > {}; wait", pids.display());
+    // What the aside starts is deaf to being asked, so only the kill
+    // ends it.
+    let script = format!(
+        "(trap '' TERM; exec sleep 600) & echo $$ $! > {}; wait",
+        pids.display()
+    );
     let mut aside = None;
     keep_beside(&mut aside, || Ok(true), || shell(&script)).unwrap();
     let held = written(&pids);
@@ -111,8 +122,13 @@ fn the_aside_and_what_it_started_end_before_the_next_keep() {
         &mut aside,
         || {
             assert!(
-                ended(leader) && ended(started),
-                "the keep and the aside would share the one clone"
+                !runs(leader),
+                "the aside wasn't waited for, so it and the keep would share the one clone"
+            );
+            assert!(
+                gone_soon(started),
+                "what the aside started, deaf to being asked, wasn't killed with it: \
+                 {started} still runs a while into the next keep"
             );
             Ok(false)
         },
@@ -138,7 +154,7 @@ fn the_keep_stands_when_its_aside_cannot_start() {
 #[test]
 fn an_asides_end_is_heard_and_it_is_let_go() {
     let mut aside = Some(shell("exit 3").unwrap());
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + a_while();
     let ended = loop {
         if let Some(ended) = look_aside(&mut aside) {
             break ended;

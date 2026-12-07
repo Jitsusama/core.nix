@@ -3434,7 +3434,11 @@ error: Cannot build '/nix/store/lvq948h202w1y515cz4g89fjgynya8d5-system-0.1.0.dr
             .process_group(0)
             .spawn()
             .unwrap();
-        let written = (0..100).any(|_| {
+        // Each wait below is for what takes a moment on an idle host, and
+        // is given thirty seconds, waited out only by a failure: on 7
+        // December changed-checks' twin of this case, which looked at
+        // once, failed a gate's whole run on a loaded room.
+        let written = (0..1500).any(|_| {
             let there = fs::read_to_string(&pid).is_ok_and(|said| !said.trim().is_empty());
             if !there {
                 std::thread::sleep(Duration::from_millis(20));
@@ -3446,7 +3450,7 @@ error: Cannot build '/nix/store/lvq948h202w1y515cz4g89fjgynya8d5-system-0.1.0.dr
         assert_eq!(ended(child, &mut clock, "c", &log, &|| true), None);
         let sleep = fs::read_to_string(&pid).unwrap();
         let state = || fs::read_to_string(format!("/proc/{}/stat", sleep.trim())).ok();
-        let stopped = (0..100).any(|_| {
+        let stopped = (0..1500).any(|_| {
             let dead = state().is_none_or(|stat| stat.contains(") Z "));
             if !dead {
                 std::thread::sleep(Duration::from_millis(20));
