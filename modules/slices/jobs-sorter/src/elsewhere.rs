@@ -300,10 +300,10 @@ impl Twice {
                     format!("the {realm:?} realm's node lists one machine as {here:?} again{still}")
                 }
                 Change::Silent => format!(
-                    "the {realm:?} realm's node hasn't listed {here:?} in {rounds} rounds \
-                     running, {seconds} s at the least, so it is no longer said to list it \
-                     twice{unseen}; mycelium --realm REALM machines, with REALM the realm \
-                     let go, says what it answers"
+                    "the sorter hasn't heard the {realm:?} realm's node list {here:?} in \
+                     {rounds} rounds running, {seconds} s at the least, so it is no longer \
+                     said to list it twice{unseen}; mycelium --realm REALM machines, with \
+                     REALM the realm let go, says what it answers"
                 ),
             })
             .collect()
