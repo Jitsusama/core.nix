@@ -852,7 +852,7 @@ patch=""
 patch_of() {
   local diff
   if ! diff=$(git diff-tree -p "$1" "$2" -- "${suites_for[@]}") ||
-    ! patch=$(git patch-id --stable <<< "${diff}"); then
+    ! patch=$(git patch-id --verbatim <<< "${diff}"); then
     echo "merge-gate: git couldn't say what $3 changed in ${suites_for[*]}," \
       "failing as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
@@ -863,16 +863,24 @@ patch_of() {
 # `$1` holds them, left in `alone`: what a merge of three is made of
 # with nothing beside the folders to clash in it. It bears no seat's
 # name, clock or key, so it is the same commit on every seat. A git
-# that fails making it leaves none.
+# that fails making it leaves none, and so does one that lays the
+# folders out other than as `$1` holds them and ends 0: git passes
+# over a name it won't keep in an index, as `.git`, saying so and
+# no more, and a folder short of that name would be judged as the
+# commit's own.
 alone=""
 alone_of() {
-  local index=${scratch}/alone tree made
+  local index=${scratch}/alone tree made laid
   alone=""
   rm -f "${index}"
   git ls-tree -r -z "$1" -- "${suites_for[@]}" > "${scratch}/listed" || return 0
   GIT_INDEX_FILE="${index}" git update-index -z --index-info \
     < "${scratch}/listed" || return 0
   tree=$(GIT_INDEX_FILE="${index}" git write-tree) || return 0
+  folder_at "${tree}"
+  laid=${folder}
+  folder_at "$1"
+  [[ ${laid} == "${folder}" ]] || return 0
   made=$(GIT_AUTHOR_NAME=merge-gate GIT_AUTHOR_EMAIL=merge-gate@localhost \
     GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_NAME=merge-gate \
     GIT_COMMITTER_EMAIL=merge-gate@localhost \
@@ -888,11 +896,14 @@ alone_of() {
 # them, each alone. So a change comes out where the commit made it
 # and nowhere else, and one whose lines, or the lines beside them,
 # changed since clashes and leaves nothing of the kind. A file is
-# never paired with one it was renamed from, and no attribute of
-# the checkout's or of the seat's own file is read, so a seat's
-# settings change no answer; a `merge` attribute in the
-# repository's own `info/attributes` is still read. A git that
-# fails otherwise has said neither.
+# never paired with one it was renamed from, no attribute of the
+# checkout's or of the seat's own file is read, and every file is
+# merged by its lines whatever driver a seat names for files with
+# no attribute, so those change no answer; a `merge` attribute in
+# the repository's own `info/attributes` is still read, and so is
+# what a seat sets of how lines are paired or their ends read,
+# which changed no answer in any case tried. A git that fails
+# otherwise has said neither.
 #
 # Until the seventh change after 7 December 2026 that reads those
 # words the change was taken out as a patch, which git lays
@@ -918,8 +929,9 @@ undoes() {
     exit 4
   fi
   tree=$(GIT_ATTR_SOURCE="${empty_tree}" GIT_ATTR_NOSYSTEM=1 git \
-    -c core.attributesFile=/dev/null -c merge.renames=false \
-    -c merge.directoryRenames=false merge-tree --write-tree --no-messages \
+    -c core.attributesFile=/dev/null -c merge.default=text \
+    -c merge.renames=false -c merge.directoryRenames=false \
+    merge-tree --write-tree --no-messages \
     --merge-base="${base}" "${ours}" "${theirs}") || code=$?
   if ((code > 1)); then
     echo "merge-gate: git couldn't take what ${2:0:12} changed out of ${suites_for[*]}" \
@@ -1038,9 +1050,13 @@ takes_back() {
 # made on a commit that holds `$3`, the main they came to stand so
 # at: left in `spared`. The two changes are first held against each
 # other by git's id of a patch, which is of its lines and the three
-# kept either side of them, their spaces left out, and not of where
-# they lie; so a slip taken back after the lines beside it changed
-# isn't found, and counts.
+# kept either side of them as they stand, and not of where they
+# lie; so a slip taken back after the lines beside it changed, in
+# their letters or only in their spaces, isn't found, and counts.
+# The id left spaces out while the change was taken out as a
+# patch, which held the kept lines to their letters and spaces
+# itself; a merge of three holds only the lines it changes, and
+# would spare a slip whose line two or three off was spaced anew.
 #
 # That id is blind to place, which can spare as well as count: the
 # lines of a break laid a second time elsewhere, between the same
