@@ -104,6 +104,10 @@ pub struct Was {
     pub linked: bool,
     /// Whether the take of that build asked for it to go onward.
     pub onward: bool,
+    /// What stood where that take's word would and didn't name the
+    /// build, if anything did: another take's word, or one written by
+    /// a node from before the word named its build.
+    pub stray: Option<String>,
 }
 
 /// What the link in `links` names, or none where there is no link.
@@ -195,14 +199,29 @@ pub fn read(links: &Path) -> Option<Was> {
         let _ = proven(links);
         return None;
     };
-    // Said of this build, and not what another take left standing.
-    let onward = std::fs::read_link(links.join(ONWARD)).is_ok_and(|asked| asked == path);
+    // Said of this build, and not what another take left standing,
+    // which is read here, while it stands: the proof takes it away.
+    let word = links.join(ONWARD);
+    let said = std::fs::read_link(&word);
+    let onward = said.as_ref().is_ok_and(|asked| *asked == path);
+    let stray = match said {
+        Ok(_) if onward => None,
+        Ok(asked) => Some(format!(
+            "{} stood as a link to {}, which isn't it",
+            word.display(),
+            asked.display()
+        )),
+        Err(_) => std::fs::symlink_metadata(&word)
+            .is_ok()
+            .then(|| format!("{} stood as no link, naming no build", word.display())),
+    };
     Some(Was {
         was: (was != Path::new(NONE)).then_some(was),
         path,
         started: links.join(STARTED).exists(),
         linked: links.join(LINKED).exists(),
         onward,
+        stray,
     })
 }
 
@@ -216,8 +235,9 @@ pub fn read(links: &Path) -> Option<Was> {
 /// # Errors
 ///
 /// When the record can't be written or the link can't be moved; the
-/// link then names what it did, and nothing is left to say a take waits
-/// to be proved.
+/// link then names what it did, and nothing this laid is left: no
+/// word of a take that wasn't made, and nothing to say one waits to
+/// be proved, each taken away whatever becomes of the others.
 pub fn point(
     links: &Path,
     path: &Path,
@@ -227,32 +247,39 @@ pub fn point(
     std::fs::create_dir_all(links)?;
     let was = named(links);
     let was = was.as_deref().or(ran).unwrap_or_else(|| Path::new(NONE));
-    gone(&links.join(STARTED))?;
-    gone(&links.join(LINKED))?;
-    gone(&links.join(ONWARD))?;
-    if linked {
-        std::fs::File::create(links.join(LINKED))?.sync_all()?;
-    }
-    if onward {
-        std::os::unix::fs::symlink(path, links.join(ONWARD))?;
-    }
-    let pointed = link(links, WAS, was).and_then(|()| link(links, LINK, path));
-    pointed.inspect_err(|_| {
-        // Nothing was taken, so no word of a take outlives it, and
-        // nothing waits to be proved.
-        let _ = gone(&links.join(ONWARD));
-        let _ = proven(links);
+    let pointed = || {
+        gone(&links.join(STARTED))?;
+        gone(&links.join(LINKED))?;
+        gone(&links.join(ONWARD))?;
+        if linked {
+            std::fs::File::create(links.join(LINKED))?.sync_all()?;
+        }
+        if onward {
+            std::os::unix::fs::symlink(path, links.join(ONWARD))?;
+        }
+        link(links, WAS, was).and_then(|()| link(links, LINK, path))
+    };
+    pointed().inspect_err(|_| {
+        for laid in [ONWARD, LINKED, STARTED, NEXT, WAS] {
+            let _ = gone(&links.join(laid));
+        }
     })
 }
 
-/// What stands in `links` where a take's word would, if anything
-/// does: asked of a trial whose take the word doesn't name
-/// ([`Was::onward`]), it is another take's, or one written by a node
-/// from before the word named its build.
-#[must_use]
-pub fn stray(links: &Path) -> Option<PathBuf> {
+/// Takes away what stands in `links` where a take's word would, as a
+/// node starts with no build on trial: the word is then nobody's, left
+/// by a node from before the word or by a hand going back, and a later
+/// take of the build it names would be read as asking a passing it
+/// never asked. One that can't be taken away is said.
+pub fn unsaid(links: &Path) {
     let word = links.join(ONWARD);
-    std::fs::symlink_metadata(&word).is_ok().then_some(word)
+    if let Err(error) = gone(&word) {
+        said!(
+            "mycelium: {} isn't taken away, though no build is on trial for it to be said of; \
+             it counts only for a build on trial that it names: {error}",
+            word.display()
+        );
+    }
 }
 
 /// Counts a start on the build on trial in `links`.
@@ -403,9 +430,6 @@ pub fn pointed_back(links: &Path) -> Option<PathBuf> {
             left.display()
         );
     }
-    // What starts the node takes away what says a take waits, and
-    // not the word that take said, which is nobody's from then.
-    let _ = gone(&links.join(ONWARD));
     Some(trial)
 }
 

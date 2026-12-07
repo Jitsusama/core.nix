@@ -161,9 +161,9 @@ const UNASKED: &str =
 /// no mark holds it to this room; or says in its log that the build is
 /// passed to no room, and why: the mark beside its link holds it
 /// ([`alone`]), or its take asked for no passing ([`UNASKED`]), or
-/// something stood where its word would that doesn't name it
-/// (`stray`), so the take is read as asking none. The
-/// mark is read now, as the proof ends: one laid while the build was
+/// something stood where its word would that didn't name it
+/// (`stray`, which says what: [`super::pointed::Was::stray`]), so the
+/// take is read as asking none. The mark is read now, as the proof ends: one laid while the build was
 /// on trial is the reason said, and holds a build whatever its take
 /// asked.
 ///
@@ -173,15 +173,14 @@ const UNASKED: &str =
 /// passing is a take of the one machine, so its proof tells its node
 /// nothing. The node is told the take as it was said, the word with
 /// it, so the rooms it asks pass the build on as this one does.
-pub fn proved(given: &Given, take: &Take, stray: Option<&Path>) {
+pub fn proved(given: &Given, take: &Take, stray: Option<&str>) {
     let why = match (alone(&given.links), stray) {
         (Some(held), _) => held,
         (None, _) if take.onward => return given.proved.tell(take.clone()),
         (None, Some(stray)) => format!(
-            "{} stands and doesn't name it, so its take is read as asking for no passing; \
-             one that did ask was heard by a node from before the word named its build, and \
-             each room is then asked by name",
-            stray.display()
+            "{stray}, so its take is read as asking for no passing; one that did ask was \
+             heard by a node from before the word named its build, and each room is then \
+             asked by name"
         ),
         (None, None) => UNASKED.to_owned(),
     };
