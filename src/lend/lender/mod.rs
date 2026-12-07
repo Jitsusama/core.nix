@@ -480,8 +480,11 @@ enum Weighed {
 enum Finds {
     /// A look at what is held, as a lend asked makes.
     ALook,
-    /// A hand being taken, which is word of it.
-    AHand,
+    /// A hand being taken that is a lend, which stands in its place.
+    ALend,
+    /// A hand being taken that is none, a take-back or what is no
+    /// lend: word of it, which leaves the machine holding none.
+    NoLend,
 }
 
 /// What the lender before this one kept through its node's start, held
@@ -788,6 +791,12 @@ impl Lender {
     /// fed with it, is taken so in the order the hands are, and no
     /// hand's lend is kept beside another's feeds. A lender that reads
     /// its own file takes no turn, and does `first` all the same.
+    ///
+    /// `first` is done whatever the hand turns out to be, with the turn
+    /// held: it asks this lender nothing, since a look that finds the
+    /// lend past its time waits for the turn it is done in, and it is
+    /// kept as short as writing those tokens, since each such look
+    /// waits behind it.
     pub fn heard_after(&self, hands: Hands, first: impl FnOnce()) -> Heard {
         use std::sync::atomic::Ordering::Relaxed;
 
@@ -804,7 +813,6 @@ impl Lender {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         first();
         let now = Instant::now();
-        let stood = self.stands_in_turn(now, Finds::AHand).is_some();
         let (handed, refused) = if hands.is_taken_back() {
             (None, None)
         } else {
@@ -814,6 +822,10 @@ impl Lender {
             }
         };
         let lend = handed.is_some();
+        // Weighed first, so what is said of a lend past its time is
+        // true of the hand that found it.
+        let finds = if lend { Finds::ALend } else { Finds::NoLend };
+        let stood = self.stands_in_turn(now, finds).is_some();
         let (was, unkept) = {
             // Kept as it is held, so what is kept is never other than
             // what was handed last.
@@ -902,7 +914,7 @@ impl Lender {
     /// Whether `why` is another reason `machine` is handed nothing than
     /// the one last said of it here, which it notes: so the log says a
     /// reason once for this lender, whichever link asks, and not again
-    /// at each link-up. Past [`NOTED_MOST`] machines the one noted
+    /// at each link-up. Past [`NOTED_MOST`] machines the one asked of
     /// longest ago is forgotten for another, so the reasons kept never
     /// grow without end and a machine that never links again holds no
     /// place among them. One forgotten is said anew when next asked:
@@ -1046,7 +1058,14 @@ impl Lender {
                  of it from {from} since, so it holds none and borrows each from {from}",
                 spelt(ago)
             ),
-            (None, Finds::AHand) => said!(
+            // A hand that is a lend takes its place in the same turn,
+            // so the machine holds none for no moment and says none.
+            (None, Finds::ALend) => said!(
+                "mycelium: what {from} handed this machine {} ago is past its time as \
+                 {from}'s next word comes",
+                spelt(ago)
+            ),
+            (None, Finds::NoLend) => said!(
                 "mycelium: what {from} handed this machine {} ago is past its time as \
                  {from}'s next word comes, so it holds none and borrows each from {from}",
                 spelt(ago)

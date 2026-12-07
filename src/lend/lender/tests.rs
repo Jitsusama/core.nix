@@ -1813,12 +1813,17 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
         "handed this machine a lend of its own",
         "is past its time as",
     );
+    // How many say it is past its time, and of them how many that the
+    // machine holds none.
     let until_now = || {
-        said_of(
-            "is past its time as osprey's next word comes, so it holds none and borrows each \
-             from osprey",
+        (
+            said_of("is past its time as osprey's next word comes").len(),
+            said_of(
+                "is past its time as osprey's next word comes, so it holds none and borrows \
+                 each from osprey",
+            )
+            .len(),
         )
-        .len()
     };
     assert_eq!(handed.heard(lend()), Heard::Lend);
     assert_eq!(
@@ -1826,13 +1831,17 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
         Heard::Lend,
         "one that stands no time has lapsed as the next comes, which is a lend anew"
     );
-    assert_eq!(until_now(), 1, "said by the hand that found it");
+    assert_eq!(
+        until_now(),
+        (1, 0),
+        "said by the hand that found it, which says of no lend it hands that none is held"
+    );
     assert_eq!(
         handed.heard(Hands::taken_back()),
         Heard::NoneAgain,
         "a take-back that finds it lapsed says that, and no more"
     );
-    assert_eq!(until_now(), 2);
+    assert_eq!(until_now(), (2, 1), "and that the machine now holds none");
     assert!(
         said_of("has lapsed, with no word of it from osprey since").is_empty(),
         "no hand says there was no word since: it is the word"
@@ -1850,6 +1859,17 @@ fn a_hand_that_finds_its_lend_lapsed_says_so_as_the_word_it_is() {
         order,
         [anew, lapsed, anew, lapsed],
         "each said before the word of what the hand changed"
+    );
+    assert_eq!(handed.heard(lend()), Heard::Lend);
+    let no_lend = Hands {
+        key: Key(String::new()),
+        ..lend()
+    };
+    assert!(matches!(handed.heard(no_lend), Heard::NoLend { .. }));
+    assert_eq!(
+        until_now(),
+        (3, 2),
+        "what is no lend finds it lapsed as a take-back does, and leaves none held"
     );
 }
 
@@ -1886,8 +1906,12 @@ fn a_hand_as_a_link_comes_back_says_nothing_of_the_time_before_it() {
     );
     let (anew, past, again) = (
         "osprey handed this machine a lend of its own",
-        "is past its time as osprey's next word comes, so it holds none and borrows each",
+        "is past its time as osprey's next word comes",
         "this machine heard from osprey again",
+    );
+    assert!(
+        said_of("next word comes, so it holds none").is_empty(),
+        "a hand that is a lend says of no moment that the machine holds none"
     );
     let said = crate::lines::said();
     let order: Vec<&str> = said
