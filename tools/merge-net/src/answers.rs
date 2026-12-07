@@ -16,9 +16,10 @@
 //! file, a head off main or one never run, isn't kept, so a change
 //! edited after its pass is never counted here. A run again is kept only
 //! by the ask that sends a head on main to run: the one that starts its
-//! run, or leaves it to its author. An ask that finds that run going or
-//! failed, or hears nothing of it, keeps none (`rerun::Offered`), where
-//! until 7 December every ask kept one. A head
+//! run, or leaves it to its author. A start that got no answer keeps
+//! one too, since it may be taken yet. An ask that finds that run going
+//! or failed, or that hears nothing of whether one goes, keeps none
+//! (`rerun::Offered`), where until 7 December every ask kept one. A head
 //! behind main keeps none, since the head that takes main in keeps the
 //! one line its change counts. Until 7 December a head that boarded the
 //! merge train kept one too.
