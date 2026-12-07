@@ -413,6 +413,7 @@ fn a_hold_a_later_list_of_the_look_shows_landed_is_told_as_refused_again() {
             unlisted(realm),
             unkept(realm),
             forgot(realm),
+            stand(realm),
         ];
         for twice in between {
             let look = gathered(vec![held(realm, false), twice, stand(realm)]);
@@ -429,6 +430,16 @@ fn a_hold_a_later_list_of_the_look_shows_landed_is_told_as_refused_again() {
             [realm],
             "as it is where an ask between refused it"
         );
+        for after in [unkept(realm), forgot(realm)] {
+            let look = gathered(vec![held(realm, true), after, stand(realm)]);
+            let open = look.unheld.iter().any(|one| one.what == starts_of(realm));
+            assert!(
+                look.refused == [realm] && !open,
+                "one an ask of the look refused, which another then left open, is told \
+                 the same: the stop that refused it keeps it: {:?}",
+                look.refused
+            );
+        }
         assert_eq!(
             told(vec![unlisted(realm), stand(realm)]),
             Vec::<String>::new(),

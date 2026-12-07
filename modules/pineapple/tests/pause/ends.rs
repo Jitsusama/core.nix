@@ -159,7 +159,7 @@ fn an_ask_that_couldnt_keep_a_realm_says_nothing_of_starts_it_didnt_ask() {
 type Each = &'static [&'static str];
 
 #[test]
-fn two_stops_asking_in_one_look_tell_a_realm_once_as_refused_or_as_open() {
+fn two_stops_asking_in_one_look_never_tell_a_realm_as_refused_and_as_open() {
     const AGAIN: &str = "refused agents' starts again in reads, open while a stop stands";
     const UNREFUSED: &str = "<4>couldn't refuse agents' starts in reads: ";
     const UNLISTED: &str = "<4>couldn't list agents' starts in reads: ";
@@ -177,8 +177,14 @@ fn two_stops_asking_in_one_look_tell_a_realm_once_as_refused_or_as_open() {
         // still start, as the second stop's list shows.
         ("ends-listed-after", &[OPEN, HELD], &[OPEN], &[AGAIN]),
         // Neither hold lands that the look sees: the second list shows
-        // the realm open yet, which is no word that it stands refused.
-        ("ends-open-twice", &[OPEN], &[OPEN], &[UNREFUSED]),
+        // the realm open yet, which is no word that it stands refused,
+        // and each stop's ask says why its hold didn't land.
+        (
+            "ends-open-twice",
+            &[OPEN],
+            &[OPEN, REFUSAL],
+            &[UNREFUSED, UNREFUSED],
+        ),
         // Its node refuses the first hold and a hold lands after, as the
         // second stop's list shows: no ask of the look keeps the realm,
         // so it isn't told as refused by a stop.

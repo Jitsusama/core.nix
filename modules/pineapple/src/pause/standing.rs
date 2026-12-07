@@ -307,9 +307,9 @@ pub(super) fn hold_starts(
 /// than one stop asks in it.
 #[derive(Default)]
 pub(super) struct Gathered {
-    /// The realms an ask of this look asked refused and wasn't told
-    /// stand so, whose hold may land yet.
-    unrefused: Vec<String>,
+    /// The realms an ask of this look refused, or asked refused and
+    /// wasn't told stand so: its stop's record keeps each to let go.
+    kept: Vec<String>,
     /// The realms an ask of this look left open with no hold of its
     /// stop's that may land.
     open: Vec<String>,
@@ -317,26 +317,27 @@ pub(super) struct Gathered {
 
 impl Gathered {
     /// Adds what one stop's ask of agents' starts came to, `asked`, to
-    /// what the look `tended` so far, keeping each realm's last word
-    /// where two stops ask in one look: starts this ask refused or
-    /// listed as refused already, after an ask of them failed, are
-    /// told as they stand alone, since the failure told after would
-    /// leave the journal's last word that they are open, and starts
-    /// this ask listed open and left so after they were refused, as
-    /// where something let them go in between, are told as that alone.
-    /// A list that didn't answer says nothing of how they stand, so it
-    /// is told beside what came before.
+    /// what the look `tended` so far, so that no realm is told as both
+    /// refused and open where several stops ask in one look: starts
+    /// this ask refused or listed as refused already, after an ask of
+    /// them failed, are told as they stand alone, since the failure
+    /// told after would leave the journal's last word that they are
+    /// open, and starts this ask listed open and left so after they
+    /// were refused, as where something let them go in between, are
+    /// told as that alone. A list that didn't answer says nothing of
+    /// how they stand, so it is told beside what came before.
     ///
-    /// Starts an earlier ask of the look asked refused, and wasn't told
-    /// stand so, that this ask lists as refused are told as refused
-    /// again, as a hold refused that a second list shows landed is
-    /// (reach.rs): the look saw them open while a stop stood, which no
-    /// line would say otherwise, and the stop that asked keeps them to
-    /// let go. Starts an earlier ask left open with no hold that may
-    /// land, which no ask of the look keeps, stay told as that though
-    /// this ask lists them refused: the look knows of no stop whose
-    /// resume lets that hold go, so it doesn't tell it as one refused,
-    /// and the next ask says only that they stand refused.
+    /// Starts this ask lists as refused that an earlier ask of the
+    /// look keeps, and that aren't told as refused as it is, are told
+    /// as refused again, as a hold refused that a second list shows
+    /// landed is (reach.rs): the look saw them open while a stop
+    /// stood, which no line would say otherwise, and the stop that
+    /// asked keeps them to let go. Starts an earlier ask left open
+    /// with no hold that may land, which no ask of the look keeps,
+    /// stay told as that though this ask lists them refused: the look
+    /// knows of no stop whose resume lets that hold go, so it doesn't
+    /// tell it as one refused, and the next ask says only that they
+    /// stand refused.
     pub(super) fn gather(&mut self, tended: &mut Tended, asked: Asked) {
         let open = |realm: &String| {
             let each = [&asked.unrefused, &asked.open, &asked.refused];
@@ -344,23 +345,20 @@ impl Gathered {
         };
         tended.refused.retain(|realm| !open(realm));
         let shut = |what: &str| {
-            let kept =
-                |realm: &&String| self.unrefused.contains(realm) || !self.open.contains(realm);
+            let kept = |realm: &&String| self.kept.contains(realm) || !self.open.contains(realm);
             let stand = asked.stand.iter().filter(kept);
             let mut shut = asked.refused.iter().chain(stand);
             shut.any(|realm| starts_of(realm) == what)
         };
         tended.unheld.retain(|one| !shut(&one.what));
-        self.open.retain(|realm| !asked.refused.contains(realm));
+        for realm in asked.stand {
+            if self.kept.contains(&realm) && !tended.refused.contains(&realm) {
+                tended.refused.push(realm);
+            }
+        }
+        let kept = asked.refused.iter().chain(&asked.unrefused);
+        self.kept.extend(kept.cloned());
         self.open.extend(asked.open);
-        let (landed, left) = std::mem::take(&mut self.unrefused)
-            .into_iter()
-            .partition(|realm| asked.stand.contains(realm));
-        self.unrefused = left;
-        self.unrefused
-            .retain(|realm| !asked.refused.contains(realm) && !asked.unrefused.contains(realm));
-        self.unrefused.extend(asked.unrefused);
-        tended.refused.extend::<Vec<String>>(landed);
         tended.refused.extend(asked.refused);
         tended.unheld.extend(asked.failed);
         tended.asked_starts |= asked.listed;
