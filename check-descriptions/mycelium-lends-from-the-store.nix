@@ -27,15 +27,17 @@
   main file and the file that looks at what a machine is handed each name that function in
   one line and read the lends it holds in none, the first refusing the request, and the
   second handing the machine nothing or saying the file unread, where no one lend is the
-  machine's, by lines read whole, and the function's own file names it once and reads the
-  lends in five lines, each in a run read whole, and says the JSON's key for them in none,
-  and the second reads the file's JSON in
-  one line, for a budget, and says its key for the lends in one, writing what it hands; the
+  machine's, by lines read whole, and the function's own file names it once and says the
+  lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
+  in a run or a struct read, and the first says that word in one line, the field that holds
+  them, and the second in one, writing what it hands, and takes a part of the file's JSON
+  from the name it holds it under in one line, for a budget; the
   lender's folder holds nothing, file, folder or link, but those three, seven counted, and
   its tests' file and folder, which its main file takes only under test; the seven name the
-  function in no line and say the JSON's key for the lends in none but one's own tests,
-  which run to that file's last line, and that one reads the lends, in one function read
-  whole, to say a file unhealthy, what those seven do otherwise not being read; a reading shown to say which
+  function in no line and say the lends' word in none, but one, above its own tests, which
+  run to its last line and are not counted, in the one line that reads the lends, in a
+  function read whole, to say a file unhealthy; what those seven do otherwise, and a reading
+  of the file's JSON that neither says that word nor goes by that name, not being read; a reading shown to say which
   line is out of place, and what stands there, where one is added, moved or missing, and how
   many it found where a count is off; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds

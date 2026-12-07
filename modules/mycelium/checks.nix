@@ -5052,41 +5052,21 @@ onLinux {
             "}"
           ];
           # The lender's other files, the tests apart, and how many lines
-          # of each read the lends and say the JSON's key for them. None
-          # names the choosing function or reads a `raw`. health.rs alone
-          # reads the lends, in the one line of `unkept`, read whole, and
-          # says the key in seven lines, each in its tests, which
-          # `shippedScan` holds.
+          # of each say the lends' word, `vms`, in any spelling: the field
+          # that holds them, the JSON's key for them, a pointer to it.
+          # None names the choosing function or reads a `raw`. health.rs
+          # alone says the word, in the one line of `unkept`, read whole,
+          # that reads the lends; its tests say it freely, so it is
+          # counted above them, where `shippedScan` shows they begin.
           lenderFolder = "${self.inputs.mycelium}/src/lend/lender";
           besideCounts = {
-            "drain.rs" = [
-              0
-              0
-            ];
-            "feeds.rs" = [
-              0
-              0
-            ];
-            "health.rs" = [
-              1
-              7
-            ];
-            "kept.rs" = [
-              0
-              0
-            ];
-            "noted.rs" = [
-              0
-              0
-            ];
-            "plain_file.rs" = [
-              0
-              0
-            ];
-            "spend.rs" = [
-              0
-              0
-            ];
+            "drain.rs" = 0;
+            "feeds.rs" = 0;
+            "health.rs" = 1;
+            "kept.rs" = 0;
+            "noted.rs" = 0;
+            "plain_file.rs" = 0;
+            "spend.rs" = 0;
           };
           # Why a lend naming a budget its file doesn't keep is unhealthy:
           # health.rs's one reading of the lends, which chooses no
@@ -5154,11 +5134,9 @@ onLinux {
               {
                 failed = "lender's folder holds ${said found} where this check reads ${said wanted}";
               };
-          # Whether FILE's HELD lines say the JSON's key for the lends only
-          # in its tests: its one test module runs to the file's last
-          # line, so no line under it is shipped, and no line above it
-          # says the key, so none there reads the lends from the JSON
-          # under any name.
+          # FILE's HELD lines above its tests, where its one test module
+          # runs to the file's last line, so that no line under those
+          # read is shipped.
           shippedScan =
             file: held:
             let
@@ -5189,7 +5167,7 @@ onLinux {
                 }, more than the '}' that ends its tests' module, where this check reads that module end the file";
               }
             else
-              countScan "${file}, above its tests," shipped "\"vms\"" 0;
+              { read = shipped; };
           besides =
             reading folderScan
             # The tests' file and folder are the lender's only under test.
@@ -5202,13 +5180,14 @@ onLinux {
               file:
               let
                 held = lib.splitString "\n" (builtins.readFile "${lenderFolder}/${file}");
-                counts = besideCounts.${file};
+                above = file == "health.rs";
+                counted = if above then reading (shippedScan file held) else held;
+                label = if above then "${file}, above its tests," else file;
               in
-              reading (countScan file held "names(" 0)
-              && reading (countScan file held "raw[" 0)
-              && reading (countScan file held ".vms" (lib.head counts))
-              && reading (countScan file held "\"vms\"" (lib.last counts))
-              && (file != "health.rs" || runsIn file held unkeeps && reading (shippedScan file held))
+              reading (countScan label counted "names(" 0)
+              && reading (countScan label counted "raw[" 0)
+              && reading (countScan label counted "vms" besideCounts.${file})
+              && (!above || runsIn file held unkeeps)
             ) (lib.attrNames besideCounts);
           # How serde reads a lend's prefix and name: a string as said and
           # a null as neither; a key left out is left out by the attribute
@@ -5356,6 +5335,8 @@ onLinux {
               "/// prefix or a name ([`Written::of`])."
               "#[derive(Debug)]"
               "struct Written {"
+              "    /// The machines lent to."
+              "    vms: Vec<Vm>,"
             ]
             && runsIn "named.rs" saying stated
             && runsIn "named.rs" saying asked
@@ -5372,14 +5353,14 @@ onLinux {
             && reading (countScan "looked.rs" looking "names(" 1)
             && reading (countScan "looked.rs" looking ".vms" 0)
             && reading (countScan "mod.rs" lines "raw[" 0)
-            && reading (countScan "mod.rs" lines "\"vms\"" 0)
+            && reading (countScan "mod.rs" lines "vms" 1)
             && reading (countScan "looked.rs" looking "raw[" 1)
-            && reading (countScan "looked.rs" looking "\"vms\"" 1)
+            && reading (countScan "looked.rs" looking "vms" 1)
             && reading (countScan "mod.rs" lines "Written::of(" 1)
             && reading (countScan "named.rs" saying "names(" 1)
             && reading (countScan "named.rs" saying ".vms" 5)
             && reading (countScan "named.rs" saying "raw[" 0)
-            && reading (countScan "named.rs" saying "\"vms\"" 0)
+            && reading (countScan "named.rs" saying "vms" 9)
             && reading (countScan "named.rs" saying "Deserialize" 5)
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
@@ -5447,12 +5428,18 @@ onLinux {
               lines = trio ++ [ "more" ];
               why = "file has 'o' in 3 lines where this check reads 2";
             }
-            && shippedScan "file" tested == { read = true; }
-            && lib.all (refusedFor (shippedScan "file")) [
+            && shippedScan "file" tested == { read = [ "fn shipped() {}" ]; }
+            && lib.all (refusedFor (lines: countScan "file" (shippedScan "file" lines).read "vms" 0)) [
               {
-                lines = [ "let lends = lend[\"vms\"];" ] ++ tested;
-                why = "file, above its tests, has '\"vms\"' in 1 lines where this check reads 0";
+                lines = [ "let lends = lend.pointer(\"/vms\");" ] ++ tested;
+                why = "file has 'vms' in 1 lines where this check reads 0";
               }
+              {
+                lines = [ "let lends = lend[\"\\\"vms\\\"\"];" ] ++ tested;
+                why = "file has 'vms' in 1 lines where this check reads 0";
+              }
+            ]
+            && lib.all (refusedFor (shippedScan "file")) [
               {
                 lines = lib.init tested ++ [
                   "fn after() {}"
@@ -5475,7 +5462,8 @@ onLinux {
                 why = "file has no '#[cfg(test)]' line with 'mod tests {' under it";
               }
             ];
-          # A file whose tests say the key and whose shipped line doesn't.
+          # A file whose tests say the lends' word and whose shipped line
+          # doesn't.
           tested = [
             "fn shipped() {}"
             "#[cfg(test)]"
