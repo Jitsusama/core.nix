@@ -290,6 +290,19 @@ cd "${top}"
 # branch wherever it is asked for by that name.
 git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main
 main=$(git rev-parse refs/remotes/origin/main)
+# A checkout cut short of its history can't say what two commits
+# share: git ends 1 asked that of a head whose shared commit it
+# doesn't hold, as it does of one that shares none, and until the
+# third change after 7 December 2026 the gate there read an ordinary
+# tip as no line of merges. It judges nothing in one.
+shallow=$(git rev-parse --is-shallow-repository)
+if [[ ${shallow} != false ]]; then
+  echo "merge-gate: this checkout holds only part of the history, so git can't" \
+    "say here what main and a head share, and the gate judged nothing. No" \
+    "asking again changes that: ask in a whole checkout, or make this one" \
+    "whole with git fetch --unshallow origin." >&2
+  exit 4
+fi
 if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
   git fetch -q origin "${sha}"
 fi
@@ -299,7 +312,9 @@ fi
 # What the keeper kept as passed at the commit, and which of the checks
 # named aren't among it, left in missing. A check counts only as built
 # from the flake at the commit's root: the keeper's record says which
-# folder's flake a check was built from, and a commit may bring a
+# folder's flake a check was built from, a line for each check as
+# {"check":"checks.x86_64-linux.NAME","dir":null} on 7 December 2026,
+# read on a room, and a commit may bring a
 # flake in a folder beside that names a check as it likes and builds
 # nothing. Until the second change after the tests a change under
 # src/share waits for, 7 December 2026, only those tests were held to
@@ -991,36 +1006,62 @@ owes_tests() {
 # What is said of a tip that lacks them: each commit to build them
 # at, and the command that does, which a shell runs as it is said.
 # The tip itself is named where it is no line of merges, with why, so
-# nobody looks for a head whose pass would have answered. What to
-# land once they pass is said as it will then be: the tests outlast
-# the fifteen minutes a pass of the checks carries for, so a tip made
-# again, and the tip it was, are both too old to carry one by then,
-# and the train is made again. Until the second change after 7
-# December 2026 the tip that passed was named to land again, which
-# the gate then refused as too old.
+# nobody looks for a head whose pass would have answered. A commit
+# that holds them only as built from a flake in a folder beside its
+# root is told so, where until the third change after 7 December
+# 2026 it read as one where they were never built.
+#
+# What to land once they pass is said as it will then be. Of a tip
+# made again that is the tip that passed, if its pass of the checks
+# still carries by then: tests started at the head before the tip
+# was made end within the fifteen minutes a pass carries for, and
+# until that third change the gate said flatly that no pass would
+# carry by then and sent every such writer to build the checks once
+# more. Where the tip made again is no line of merges it names no
+# head, and isn't the passed tip made again: it is told so, and to
+# make the train again, where it was once told to build the tests at
+# itself, which answer nothing of the tip the train makes next.
 say_untested() {
-  local at each="" builds="" note
+  local at each="" builds="" note how
   for at in "${untested[@]}"; do
     each+="${each:+, nor at }${at:0:12}"
+    if [[ -r "${passed}/${at}" ]] &&
+      grep -qF "\"check\":\"checks.${system}.${suite}\",\"dir\":\"" "${passed}/${at}"; then
+      each+=" (kept there only as built from a flake in a folder beside its"
+      each+=" root's, which is no pass of them)"
+    fi
     builds+="${builds:+ && }nix-offload there github:Jitsusama/mycelium/${at}"
     builds+=" checks.${system}.${suite}"
   done
   if [[ -n ${no_line} ]]; then
     each+=", the tip itself, which ${not_merges} onto main"
   fi
+  how="Build them at a head, whose pass no move of main makes stale, as ${builds}"
+  if [[ -n ${passed_at} && -n ${no_line} ]]; then
+    how="So ${sha:0:12} isn't ${passed_at:0:12} made again, and names no head"
+    how+=" to build them at: make the train again, whose tip is such a line,"
+    how+=" and the gate asked of it names each."
+  fi
   echo "merge-gate: ${sha:0:12} changes ${suites_for[*]}, and nothing kept in ${passed}" \
     "says checks.${system}.${suite} passed at the head that brings it, ${each}:" \
     "a change there waits for the tests in a debug build, which ask a second" \
-    "process what the library's own tests don't. Build them at a head, whose" \
-    "pass no move of main makes stale, as ${builds}" >&2
-  for note in "${notes[@]}"; do
-    echo "merge-gate: ${note}: it owes the tests as any change does." >&2
-  done
+    "process what the library's own tests don't. ${how}" >&2
+  # Asked only where there is one: a bash older than 4.4, as a Mac's
+  # own is, ends on an array that holds nothing where unset names end
+  # it, and every refusal here would end 4 there.
+  if ((${#notes[@]} > 0)); then
+    for note in "${notes[@]}"; do
+      echo "merge-gate: ${note}: it owes the tests as any change does." >&2
+    done
+  fi
+  if [[ -n ${passed_at} && -n ${no_line} ]]; then
+    return 0
+  fi
   if [[ -n ${passed_at} ]]; then
-    echo "merge-gate: once they pass there, make the train again, build the checks" \
-      "at its tip and land that: a pass of the checks carries for fifteen" \
-      "minutes, which the tests outlast, so neither ${passed_at:0:12} nor" \
-      "${sha:0:12} carries one by then." >&2
+    echo "merge-gate: once they pass there, land ${passed_at} again: it lands where" \
+      "its pass of the checks is kept and no older than fifteen minutes by then." \
+      "Where it isn't, make the train again, build the checks at its tip and" \
+      "land that." >&2
   else
     echo "merge-gate: once they pass there, land ${sha} again; where main has moved" \
       "by then, make the train again and build the checks at its tip first." >&2
@@ -1036,10 +1077,10 @@ own=${kept}
 # for was kept at the tip, so a writer built those, was told of the
 # tests, and built those checks again at a tip made again once the
 # tests had passed. A tip made again that owes them ends here, 1:
-# whether its pass carries now says nothing of the tip its writer
-# lands once the tests pass, and until the second change after that
-# day one whose pass didn't carry went on to be told to build the
-# checks at a tip too old to carry them by then.
+# whether its pass carries now says nothing of whether it will once
+# the tests pass, and until the second change after that day one
+# whose pass didn't carry went on to be told to build the checks at
+# a tip that may be too old to carry them by then.
 owes_tests
 if ((${#untested[@]} > 0)); then
   say_untested

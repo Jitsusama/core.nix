@@ -599,8 +599,8 @@ land_train() {
         "then land that." >&2
     else
       echo "merge-train: so ${tip:0:12}, which is ${passed_at:0:12} made again," \
-        "doesn't land, and no build of its checks would change that: mend" \
-        "what is said above, then make the train again." >&2
+        "doesn't land, and no build of its checks would change that: what" \
+        "the gate says above is what would." >&2
     fi
     exit 1
   fi
