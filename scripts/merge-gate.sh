@@ -22,7 +22,9 @@
 # 2026 the trains ended, each writer merging its own change, and twelve
 # checks of 12 to 13 minutes at a tip that must hold main as it is let
 # one change land in that time and sent every other tip back to build
-# them again. The tests a change can break are its writer's to run
+# them again. The eleven left took 2 minutes 40 to 49 seconds that
+# night on four rooms, clippy the long one. The tests a change can
+# break are its writer's to run
 # before it merges; the debug build's run of them all is left for main
 # with the release builds, named as a head merges, and --after
 # says whether main at SHA may be taken, by a lock in core.nix or by a
@@ -254,7 +256,7 @@ fi
 # against main's but by the lines a sharper reader it brings sees on main,
 # as said below, so a head can neither loosen the rule it's judged by nor
 # list its own new entry; a looser rule it brings judges only the heads
-# after it, as a change to the rule, read by its review. The train lands
+# after it, as a change to the rule, read before it merges. The train lands
 # only as this lets its tip, so a train's merged tree is judged too. Main
 # must have the rule, since a head's own copy would judge the head by
 # whatever it brought, and a list main lacks is an empty one. The head
@@ -345,10 +347,11 @@ fi
 # A suppression line may rise only where a head brings a reader that sees
 # more than main's in a Rust file the head leaves as main has it, and only
 # by lines that reader counts there and main's doesn't. What that reader
-# counts is bounded by its review, as any change to the rule is: one
-# counting a line that turns no lint off is a looser rule, which its
-# review catches, so the gate doesn't read the lines itself. That review
-# reads the head's nix/counts.sh and the checks counts-name-their-lines
+# counts is bounded by the reading a change that loosens the rule waits
+# for before it merges (AGENTS.md): one counting a line that turns no
+# lint off is a looser rule, which that reading catches, so the gate
+# doesn't read the lines itself. That reading
+# covers the head's nix/counts.sh and the checks counts-name-their-lines
 # and counts-only-fall in its nix/checks.nix, and whatever its flake.nix
 # and flake.lock make of them, since those decide what it names. The
 # head's reader runs only as counts-name-their-lines, whose output names
@@ -517,7 +520,7 @@ if [[ -n ${rises} ]]; then
   # count they always are, since its kept counts-only-fall holds its count
   # to the head's list and main's reader counted the file at main's. So
   # this only checks that the lines it names beyond main's cover the rise;
-  # its review bounds the rise itself. Awk weighs the rise, as bash's sums
+  # that reading bounds the rise itself. Awk weighs the rise, as bash's sums
   # wrap past 64 bits and so would let a count that long rise unnamed.
   judged=$(awk '
     FNR == 1 { part++ }

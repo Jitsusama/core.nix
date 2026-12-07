@@ -4,11 +4,10 @@ Programs run beside the repository rather than built into the command:
 
 - `merge-gate.sh`: whether a head may merge into main. It must hold main as
   it is now, and nix-offload's keeper must have kept every check a merge
-  waits for as passed at that very commit: the Linux checks but those
-  that run the tests, which a change's writer runs for what it can
-  break. The tests in
-  a debug build and the release builds with theirs are left for main, and
-  `merge-gate.sh --after SHA` says
+  waits for as passed at that very commit: every Linux check but the
+  tests in a debug build and the release builds with theirs. Those are
+  left for main, a change's writer running the tests it can break
+  before it merges, and `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
   every Linux check passed at it. `merge-gate.sh --asks` names each check
   a merge waits for, and `--asks --after` each one left for main, so a
@@ -23,8 +22,8 @@ Programs run beside the repository rather than built into the command:
   As the head's kept `counts-only-fall` holds its reader's count to its
   list, that holds for any reader whose names agree with its count, so
   it only checks that the lines it names beyond main's cover the rise.
-  What that reader counts is bounded by its review, as any change to the
-  rule is: of its `nix/counts.sh`, of `counts-name-their-lines` and
+  What that reader counts is bounded by the reading a change that loosens
+  the rule waits for before it merges: of its `nix/counts.sh`, of `counts-name-their-lines` and
   `counts-only-fall` in its `nix/checks.nix`, and of whatever its
   `flake.nix` and `flake.lock` make of them. To judge a rise, the gate
   builds that check from the head's flake with the nix on the machine it

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The merge train: heads whose review said yes merge into main as one, on
-# one run of the checks a merge waits for over main and every rider
-# together. On 16
+# The merge train: a writer's head, or several ready together, merges
+# into main as one tip, on one run of the checks a merge waits for over
+# main and every rider together. On 16
 # November 2026 each merge sent every other open change back to rebase and
 # build its checks again, about 20 minutes each, so five changes ready at
 # once took over an hour and a half to land.
@@ -9,8 +9,10 @@
 #   merge-train.sh make SHA...
 #   merge-train.sh land TIP
 #
-# Each SHA is a reviewed head's full commit id, never a branch, so what
-# rides is what was reviewed even if its branch moves on.
+# Each SHA is a head's full commit id, never a branch, so what rides is
+# the commit its writer named even if its branch moves on. Since 7
+# December 2026 no review runs before a merge: each writer makes and
+# lands its own, and one review after it finds the next change.
 #
 # make lays each head, in the order named, onto main as GitHub's merge
 # button would: a merge commit, with main, then each rider before it, as
@@ -65,11 +67,11 @@ usage="merge-train.sh make SHA... | merge-train.sh land TIP"
 verb=${1:?${usage}}
 shift
 
-# A reviewed commit by its full id, fetched where this checkout hasn't
-# seen it. A branch or a short id could name what nobody reviewed.
+# A commit by its full id, fetched where this checkout hasn't seen it.
+# A branch or a short id could name a commit its writer never meant.
 known() {
   if [[ ! $1 =~ ^[0-9a-f]{40}$ ]]; then
-    echo "merge-train: ${1@Q} isn't a commit's full id; name the reviewed" \
+    echo "merge-train: ${1@Q} isn't a commit's full id; name the" \
       "head's sha whole." >&2
     exit 1
   fi
