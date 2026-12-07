@@ -5,7 +5,8 @@
 //! merge as it stands, as a merge commit, when main moved none of its
 //! files since its base, as a rebased head's earlier run is judged
 //! ([`speakers`]). Before any of it, the merge-net asked is the one
-//! main builds (`built.rs`), and after it, each VM test `needs` named
+//! main builds (`built.rs`), or builds that one and hands it the ask
+//! (`handed.rs`), and after it, each VM test `needs` named
 //! passed at the head (`passes.rs`) and the checks that judge the whole
 //! tree pass at what the head lands as (`merged.rs`).
 //!
@@ -20,6 +21,7 @@
 pub mod added;
 pub mod built;
 pub mod carried;
+pub mod handed;
 pub mod merged;
 pub mod overlap;
 pub mod own;
