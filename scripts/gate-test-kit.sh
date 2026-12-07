@@ -6,6 +6,15 @@
 # if any case failed.
 
 : "${gate:?Name the gate before sourcing gate-test-kit.sh}"
+# What a shell may hold of where a repository lies, as git gives a
+# hook, is set aside before any repository is made here: with it
+# held, each commit and checkout below would be made in the
+# repository the shell names, not in the one a test made.
+git_own=$(git rev-parse --local-env-vars)
+while IFS= read -r git_name; do
+  [[ -z ${git_name} ]] || unset "${git_name}"
+done <<< "${git_own}"
+unset git_own git_name
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1

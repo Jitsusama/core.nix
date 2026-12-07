@@ -27,6 +27,16 @@ trap 'rm -rf "${work}"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=red GIT_AUTHOR_EMAIL=red@example.org
 export GIT_COMMITTER_NAME=red GIT_COMMITTER_EMAIL=red@example.org
+
+# What a shell may hold of where a repository lies, as git gives a
+# hook, is set aside before the repository below is made: with it
+# held, each commit and checkout here would be made in the
+# repository the shell names.
+git_own=$(git rev-parse --local-env-vars)
+while IFS= read -r git_name; do
+  [[ -z ${git_name} ]] || unset "${git_name}"
+done <<< "${git_own}"
+unset git_own git_name
 unset CARGO_TARGET_DIR
 failed=0
 
@@ -2252,7 +2262,8 @@ git checkout -q red
 GIT_DIR="${work}/tree/.git" expect 0 main red "red: holds" \
   "a shell that names the repository changes no verdict"
 on=$(git symbolic-ref -q HEAD) || on=""
-if [[ ${on} != refs/heads/red ]] || ! git diff --quiet HEAD; then
+if [[ ${on} != refs/heads/red ]] || ! git diff --quiet HEAD ||
+  ! git diff --cached --quiet HEAD; then
   echo "FAIL a shell that names the repository leaves the writer's checkout as it was" >&2
   failed=1
 fi
@@ -2270,5 +2281,30 @@ GIT_OBJECT_DIRECTORY="${work}/no-objects" expect 0 main red "red: holds" \
   "nor one that names a folder of objects"
 GIT_COMMON_DIR="${work}/no-common" expect 0 main red "red: holds" \
   "nor one that names a folder repositories share"
+
+# Nor does one that names another repository have that one read or
+# moved, or one that names none: the check reads the repository it
+# is asked in.
+git init -q -b main "${work}/elsewhere"
+git -C "${work}/elsewhere" commit -q --allow-empty -m "another repository's own"
+elsewhere=$(git -C "${work}/elsewhere" rev-parse HEAD)
+GIT_DIR="${work}/elsewhere/.git" expect 0 main red "red: holds" \
+  "a shell that names another repository has this one judged"
+moved=$(git -C "${work}/elsewhere" rev-parse HEAD)
+strays=$(git -C "${work}/elsewhere" status --porcelain)
+if [[ ${moved} != "${elsewhere}" || -n ${strays} ]]; then
+  echo "FAIL a shell that names another repository leaves that one as it was" >&2
+  failed=1
+fi
+GIT_DIR="${work}/no-repository" expect 0 main red "red: holds" \
+  "nor one that names a repository that isn't there"
+GIT_IMPLICIT_WORK_TREE=0 expect 0 main red "red: holds" \
+  "nor one that says no folder is checked out"
+# A shell that names none is told nothing of one.
+told=$(bash "${check}" main red 2>&1) || true
+if [[ ${told} == *"names a repository"* ]]; then
+  echo "FAIL a shell that names no repository is told nothing of one" >&2
+  failed=1
+fi
 
 exit "${failed}"
