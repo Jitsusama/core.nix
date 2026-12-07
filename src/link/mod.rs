@@ -3735,7 +3735,9 @@ fn over_a_way(other: Hello, membership: &impl Membership) -> (Hello, bool) {
 /// lasting machine as any that made nobody here, and neither is told
 /// of a handover. A record that names none or can't be read, and a
 /// node that shares no quests and so keeps none, leave the word
-/// standing, which PROTOCOL.md says a machine's making closes. The
+/// standing for all but a take, which is weighed by the record as
+/// read at each ([`End::unread_at_a_take`]), which PROTOCOL.md says a
+/// machine's making closes. The
 /// last it gives back is whether the record spoke against the word.
 /// The log says how a record that is itself the wrong one is
 /// mended, and names `here` as the machine whose record it is: over
@@ -3753,9 +3755,9 @@ fn weighed(
         "{} says its way in releases this machine, whose record names another as the \
          machine that made it: that word is taken as unsaid, so it is weighed by what it \
          declares and told of no handover; a record that names the wrong machine is \
-         mended by writing its maker's name to `made-by` in {here}'s state and removing \
-         the mark `said-made-by` beside it, with its node stopped, for this link's next \
-         opening to be weighed by",
+         mended by writing its maker's name to `made-by` in {here}'s state and then \
+         removing the mark `said-made-by` beside it, with its node stopped, for this \
+         link's next opening to be weighed by",
         other.machine
     );
     let other = Hello {
@@ -43930,7 +43932,10 @@ mod tests {
         /// it bears no mark.
         Laid(&'static str),
         /// A record that can't be read: a folder where its file is.
-        Unread,
+        Unreadable,
+        /// No record, and no folder shared to keep one in: skiff's
+        /// node shares nothing.
+        Unshared,
     }
 
     impl Kept {
@@ -43938,13 +43943,21 @@ mod tests {
         fn laid_in(self, shares: &Places) {
             let record = shares.state.join("made-by");
             match self {
-                Self::Nothing => {}
+                Self::Nothing | Self::Unshared => {}
                 Self::Laid(maker) => {
                     std::fs::create_dir_all(&shares.state).expect("its state");
                     std::fs::write(record, format!("{maker}\n")).expect("its maker laid");
                 }
-                Self::Unread => std::fs::create_dir_all(record).expect("a folder in its place"),
+                Self::Unreadable => {
+                    std::fs::create_dir_all(record).expect("a folder in its place");
+                }
             }
+        }
+
+        /// What skiff's end is given to share by: `shares`, or
+        /// nothing where skiff shares nothing.
+        fn shared(self, shares: Places) -> Option<Places> {
+            (!matches!(self, Self::Unshared)).then_some(shares)
         }
     }
 
@@ -44028,17 +44041,12 @@ mod tests {
         let shares = places_in(&kept);
         kept_of_its_maker.laid_in(&shares);
         let state = shares.state.clone();
+        let shares = kept_of_its_maker.shared(shares);
         let skiff_end = tokio::spawn(async move {
             let end = shaped(connection(reading, writing));
-            run(
-                Memory::default(),
-                &membership,
-                end,
-                Some(shares),
-                Some(starting),
-            )
-            .await
-            .map(|_| ())
+            run(Memory::default(), &membership, end, shares, Some(starting))
+                .await
+                .map(|_| ())
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
         let mut lines = BufReader::new(far_reading).lines();
@@ -55951,17 +55959,20 @@ mod tests {
                               word of an end that said it did, not laid as skiff was made: a \
                               hand that knows its maker writes that machine's name to \
                               `made-by` in skiff's state where it isn't the name there, and \
-                              removes the mark `said-made-by` beside it, with the node stopped";
+                              then removes the mark `said-made-by` beside it, with the node \
+                              stopped";
 
     /// What the refusal of a take ends on where tern said its way in
     /// releases skiff and skiff doesn't read that for itself: that,
-    /// and how a record that is wrong is mended, and nothing of what
-    /// skiff's record holds.
+    /// whose log says why, and how a record that is wrong is
+    /// mended, and nothing of what skiff's record holds.
     const UNREAD: &str = ". tern says its way in releases skiff, which skiff doesn't read for \
-                          itself, as skiff's log says why: where its record of which machine \
-                          made it is wrong, a hand that knows its maker writes that machine's \
-                          name to `made-by` in skiff's state where it isn't the name there, and \
-                          removes the mark `said-made-by` beside it, with its node stopped";
+                          itself, as tern's own log says why behind this link's name: where \
+                          skiff's record of which machine made it is wrong, a hand that knows \
+                          its maker writes that machine's name to `made-by` in skiff's state \
+                          where it isn't the name there, and then removes the mark \
+                          `said-made-by` beside it, with its node stopped; a record that named \
+                          another as this link opened is read anew once the link opens again";
 
     // HBZALA aed9de5a, 7 December 2026: a take of the machine that
     // made this one is told to its node as a plain one, which no
@@ -55986,7 +55997,7 @@ mod tests {
             for (word, unsaid) in told_where_unsaid(room, costs) {
                 let row = format!("room {room}, tern a worker {costs}, {word}");
                 let skiff = (room, costs, true);
-                let unread = told_of_a_take_keeping(skiff, Kept::Unread, &word).await;
+                let unread = told_of_a_take_keeping(skiff, Kept::Unreadable, &word).await;
                 let unsaid = unsaid.map_err(|why| why + UNREAD);
                 assert_eq!(unread, unsaid, "its record can't be read: {row}");
             }
@@ -56151,6 +56162,229 @@ mod tests {
             reply.err(),
             Some("it starts nothing".to_owned() + UNREAD),
             "and its node's refusal is answered with that skiff doesn't read tern as its maker"
+        );
+    }
+
+    /// What skiff answers a take that says its node passes it on
+    /// and the update tern asks after it, whether its node was told
+    /// the take as one passed on, and whether the update reached
+    /// its node: tern a worker whose hello says its way in releases
+    /// skiff, a room keeping `kept` of which machine made it.
+    async fn a_take_then_an_update(kept: Kept) -> (Reply, Reply, Option<bool>, bool) {
+        let keyed = Proven {
+            by: member("skiff"),
+            far: "tern".to_owned(),
+        };
+        let mut opening = tern_opening(Some(declares(true)));
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = true;
+        }
+        let take = a_take_tern_was_asked(&json!({"passed": true}));
+        let after: After = (Box::new(|_| {}), vec![Frame::Update { ask: 3 }]);
+        let said = (vec![take], Some(after));
+        let (mut answers, heard) =
+            a_machine_heard_through((true, kept), keyed, |end| end, (opening, false), said).await;
+        let taken = heard.iter().find_map(|request| match request {
+            crate::wire::Request::Take { passed, .. } => Some(*passed),
+            _ => None,
+        });
+        let updated =
+            (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Update { .. }));
+        let take = answers.remove(&2).expect("its take is answered");
+        let update = answers.remove(&3).expect("its update is answered");
+        (take, update, taken, updated)
+    }
+
+    // Council 000197 (F9, F15), 7 December 2026: a take is weighed
+    // by the record as read, and what the end asks after it by its
+    // hello as before. Nothing held that the take's weighing ends
+    // with the take: that an update after one is answered with no
+    // word of the record, and reaches the node or not as the hello
+    // was weighed when the link opened.
+    #[tokio::test]
+    async fn what_is_asked_after_a_take_is_answered_with_no_word_of_the_record() {
+        let (take, update, taken, updated) = a_take_then_an_update(Kept::Nothing).await;
+        assert_eq!(taken, Some(true), "a record on its first word: held");
+        assert_eq!(take, Err("it starts nothing".to_owned() + UNREAD));
+        assert!(updated, "its update reaches skiff's node, by its hello");
+        assert_eq!(
+            update,
+            Err("it starts nothing".to_owned()),
+            "answered in the node's words and no more"
+        );
+        let (take, update, taken, updated) = a_take_then_an_update(Kept::Laid("wren")).await;
+        assert_eq!(taken, Some(true), "a record that names another: held");
+        assert_eq!(take, Err("it starts nothing".to_owned() + UNREAD));
+        assert!(!updated, "its word read as unsaid as the link opened");
+        assert_eq!(
+            update,
+            Err("skiff updates nothing for a worker".to_owned()),
+            "refused as a room beside is, and no more"
+        );
+    }
+
+    // Council 000197 (F11), 7 December 2026: an end no key proved
+    // is handed no take whatever its hello says, and nothing is
+    // read for it: its refusal is the one every such end reads,
+    // with no word of a record after it.
+    #[tokio::test]
+    async fn an_end_no_key_proved_reads_nothing_of_the_record_whatever_it_says() {
+        let mut opening = tern_opening(Some(declares(true)));
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.releases = true;
+        }
+        let take = a_take_tern_was_asked(&json!({}));
+        let skiff = (true, Kept::Nothing);
+        let (mut answers, heard) = a_machine_heard_keeping(
+            skiff,
+            member("skiff"),
+            |end| end,
+            (opening, false),
+            vec![take],
+        )
+        .await;
+        assert_eq!(
+            answers.remove(&2),
+            Some(Err(
+                "skiff takes a build only when asked over a link its key proved, which this \
+                 one isn't"
+                    .to_owned()
+            )),
+            "refused as any end no key proved"
+        );
+        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take { .. }));
+        assert!(!taken, "and skiff's node is asked no take");
+    }
+
+    // Council 000197 (F13), 7 December 2026: a take told as a plain
+    // one, of an end that declares itself no worker, is refused by
+    // the node in the node's words alone where the end isn't read
+    // as the maker: the word of the record follows a take the end
+    // held for that, and no other.
+    #[tokio::test]
+    async fn a_plain_take_its_node_refuses_is_answered_with_no_word_of_the_record() {
+        let lasting = (true, false, true);
+        let (reply, told) = a_take_answered_keeping(lasting, Kept::Nothing, &json!({})).await;
+        assert_eq!(
+            (reply, told),
+            (Err("it starts nothing".to_owned()), Some(false))
+        );
+    }
+
+    // Council 000197 (F3, F2, F1), 7 December 2026: three readings
+    // no test held. The mark alone decides a record that names the
+    // asker: removed with nothing else changed, the next take is
+    // its maker's. A record gone between two takes names none, and
+    // the take after is held. And an end whose word was read as
+    // unsaid as its link opened stays so weighed though the record
+    // names it by its next take.
+    #[tokio::test]
+    async fn the_mark_a_record_gone_and_a_record_mended_late_each_read_as_they_stand() {
+        let told = told_of_two_takes(Kept::Nothing, |state| {
+            std::fs::remove_file(state.join("said-made-by")).expect("its mark removed");
+        })
+        .await;
+        assert_eq!(
+            told,
+            [true, false],
+            "the mark removed, the record as it was"
+        );
+        let names_none = "that tern made it: skiff's record of which machine made it names none";
+        let before = said_times(names_none);
+        let told = told_of_two_takes(Kept::Laid("tern"), |state| {
+            std::fs::remove_file(state.join("made-by")).expect("its record removed");
+        })
+        .await;
+        assert_eq!(told, [false, true], "a record gone by the second take");
+        assert!(
+            said_times(names_none) > before,
+            "and skiff's log says its record names none"
+        );
+        let opened_so = "skiff's record of which machine made it named another as this link \
+                         opened, and its word is weighed by that until the link opens again";
+        let before = said_times(opened_so);
+        let told = told_of_two_takes(Kept::Laid("wren"), |state| {
+            std::fs::write(state.join("made-by"), "tern\n").expect("its maker's name written");
+        })
+        .await;
+        assert_eq!(
+            told,
+            [true, true],
+            "weighed as the link opened until it opens again"
+        );
+        assert!(
+            said_times(opened_so) > before,
+            "and skiff's log says it is weighed by that"
+        );
+    }
+
+    // Council 000197 (F10, F19), 7 December 2026: a node that shares
+    // nothing keeps no record, and an end that says its way in
+    // releases it is read as no maker at a take: held where it says
+    // it is passed on, refused where it says neither word, and the
+    // log says why.
+    #[tokio::test]
+    async fn a_take_of_a_node_that_shares_nothing_is_weighed_as_an_unsaid_ends() {
+        let shares_nothing = "skiff shares nothing, so it keeps no record of which machine \
+                              made it, and reads no end as that machine until its node shares";
+        let before = said_times(shares_nothing);
+        let skiff = (true, true, true);
+        let passed = json!({"passed": true});
+        let held = told_of_a_take_keeping(skiff, Kept::Unshared, &passed).await;
+        assert_eq!(held, Ok(true), "one passed on is held as any other end's");
+        let [(plain, refused), ..] = told_where_unsaid(true, true);
+        let refused = refused.expect_err("a room beside's plain take is refused");
+        let told = told_of_a_take_keeping(skiff, Kept::Unshared, &plain).await;
+        assert_eq!(
+            told,
+            Err(refused + UNREAD),
+            "and one that says neither refused"
+        );
+        assert!(
+            said_times(shares_nothing) > before,
+            "and skiff's log says it shares nothing"
+        );
+    }
+
+    // Council 000197 (F4, F22, F18, F3, F1), 7 December 2026: the
+    // sentence a refusal ends on sent its reader to the log of the
+    // machine that refused, where the line isn't: an end not read
+    // as the maker always dialled, and what the end it reached says
+    // is said on in the dialler's own log, behind the link's name.
+    // It gave the two acts of a mend in no order, where an end reads
+    // the mark at each take, so the name goes in first. And it said
+    // nothing of a record that named another as the link opened,
+    // which is read anew only once the link opens again.
+    #[tokio::test]
+    async fn a_refusal_says_whose_log_says_why_and_the_order_a_record_is_mended_in() {
+        let [(plain, refused), ..] = told_where_unsaid(true, true);
+        let refused = refused.expect_err("a room beside's plain take is refused");
+        let told = told_of_a_take_keeping((true, true, true), Kept::Unreadable, &plain).await;
+        let said = told.expect_err("refused as a room beside's");
+        assert_eq!(
+            said.strip_prefix(refused.as_str()),
+            Some(
+                ". tern says its way in releases skiff, which skiff doesn't read for itself, \
+                 as tern's own log says why behind this link's name: where skiff's record of \
+                 which machine made it is wrong, a hand that knows its maker writes that \
+                 machine's name to `made-by` in skiff's state where it isn't the name there, \
+                 and then removes the mark `said-made-by` beside it, with its node stopped; a \
+                 record that named another as this link opened is read anew once the link \
+                 opens again"
+            ),
+            "after why it was refused: {said}"
+        );
+        // And the log's own word of the mend, of a record kept on
+        // tern's first word, gives the order too.
+        let in_order = "where it isn't the name there, and then removes the mark \
+                        `said-made-by` beside it, with the node stopped; its take is weighed";
+        let before = said_times(in_order);
+        let passed = json!({"passed": true});
+        let first = told_of_a_take_keeping((true, false, true), Kept::Nothing, &passed).await;
+        assert_eq!(first, Ok(true), "a record kept on tern's first word");
+        assert!(
+            said_times(in_order) > before,
+            "skiff's log says the name is written, then the mark removed"
         );
     }
 

@@ -74,32 +74,44 @@ pub(super) struct Unread {
     pub(super) now: bool,
     /// The reason its log last said, so that take after take over
     /// one link says a reason once, and again once it changes.
-    said: Option<String>,
+    logged: Option<String>,
 }
 
 /// `why` a take is refused, and after it that `other` said its way
 /// in releases `here`, which `here` doesn't read for itself, and how
 /// a record that is wrong is mended: the machine that made a room
 /// whose record doesn't read so is weighed as any other end, and
-/// reads here what a hand does (council 000195, F15, F22). Why it
-/// isn't read is said in `here`'s log alone, as what a record holds
-/// is said to no end by any refusal beside this one: an end reads
-/// here that it isn't read so, never which machine the record
-/// names or how it stands (council 000196, F12).
+/// reads here what a hand does (council 000195, F15, F22). The
+/// answer names the two machines and nothing the record holds
+/// (council 000196, F12). Why it isn't read is said by this end
+/// ([`no_maker`]), and an end so weighed always dialled, so the
+/// line is said on in `other`'s own log behind the link's name
+/// ([`super::refused`]): the sentence sends its reader there, where
+/// it sent it to `here`'s log, which holds no such line (council
+/// 000197, F4, F22). The name is written before the mark goes,
+/// since an end reads the mark at each take and a name another end
+/// said first must never stand unmarked (F3); and a record that
+/// named another as the link opened is read anew only once the
+/// link opens again ([`End::unread_at_a_take`]; F1, F23).
 pub(super) fn unread_said(here: &str, other: &str, why: &str) -> String {
     format!(
         "{why}. {other} says its way in releases {here}, which {here} doesn't read for \
-         itself, as {here}'s log says why: where its record of which machine made it is \
-         wrong, a hand that knows its maker writes that machine's name to `made-by` in \
-         {here}'s state where it isn't the name there, and removes the mark \
-         `said-made-by` beside it, with its node stopped"
+         itself, as {other}'s own log says why behind this link's name: where {here}'s \
+         record of which machine made it is wrong, a hand that knows its maker writes \
+         that machine's name to `made-by` in {here}'s state where it isn't the name \
+         there, and then removes the mark `said-made-by` beside it, with its node \
+         stopped; a record that named another as this link opened is read anew once the \
+         link opens again"
     )
 }
 
-/// What `here`'s log says as `other` asks it a take, having said in
-/// its hello that its way in releases `here`, where `here` doesn't
-/// read for itself that `other` made it, for `why`
-/// ([`End::unread_at_a_take`]).
+/// What `here`'s end says on its log as `other` asks it a take,
+/// having said in its hello that its way in releases `here`, where
+/// `here` doesn't read for itself that `other` made it, for `why`
+/// ([`End::unread_at_a_take`]). Over a link `other` dialled, as
+/// every link of an end so weighed is, the line is kept in
+/// `other`'s log, behind the link's name, and `why` may name the
+/// machine `here`'s record names.
 fn no_maker(here: &str, other: &str, why: &str) -> String {
     format!(
         "take: {other} says its way in releases {here}, and {here} doesn't read for itself \
@@ -187,13 +199,13 @@ impl<S: Store> End<S> {
                 self.here
             ),
             None => {
-                self.unread.said = None;
+                self.unread.logged = None;
                 return false;
             }
         };
-        if self.unread.said.as_deref() != Some(why.as_str()) {
+        if self.unread.logged.as_deref() != Some(why.as_str()) {
             said!("{}", no_maker(&self.here, &self.other, &why));
-            self.unread.said = Some(why);
+            self.unread.logged = Some(why);
         }
         true
     }
@@ -212,7 +224,7 @@ impl<S: Store> End<S> {
         let record = format!("{here}'s record of which machine made it");
         let mend = format!(
             "a hand that knows its maker writes that machine's name to `made-by` in \
-             {here}'s state where it isn't the name there, and removes the mark \
+             {here}'s state where it isn't the name there, and then removes the mark \
              `said-made-by` beside it, with the node stopped"
         );
         let Some(exchange) = self.exchange.as_ref() else {
