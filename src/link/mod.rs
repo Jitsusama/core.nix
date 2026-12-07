@@ -40711,13 +40711,18 @@ mod tests {
     // Council 000201 (F25), 7 December 2026, the pin: a link that
     // opened against the record stands for as long as the record
     // reads no better for the end: it names another still, names
-    // the end under the mark of a first word, or can't be read.
+    // the end under the mark of a first word, can't be read or
+    // names none. Each over a link nothing proved and one a key
+    // did, which is the link a maker's is (council
+    // 20261207T221151961-000004, F4, F8, F13).
     #[tokio::test(start_paused = true)]
     async fn a_link_that_opened_against_the_record_stands_while_it_reads_no_better() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        for leg in ["another", "marked", "unread"] {
-            let kept = dir.path().join(leg);
-            let record = (Some("kestrel"), false);
+        let legs = ["another", "marked", "unread", "none"];
+        let opened = || said_times(AGAINST_ITS_RECORD);
+        for (leg, keyed) in legs.into_iter().flat_map(|leg| [(leg, false), (leg, true)]) {
+            let kept = dir.path().join(format!("{leg}-{keyed}"));
+            let (record, before) = ((Some("kestrel"), keyed), opened());
             let (mut lines, mut far, mut ended) =
                 skiff_kept_by(&Memory::default(), &kept, &declares(true), record);
             let opening = a_room_saying_it_made_skiff();
@@ -40729,20 +40734,23 @@ mod tests {
                     std::fs::write(state.join("said-made-by"), "").expect("its mark laid");
                     std::fs::write(state.join("made-by"), "tern").expect("tern named");
                 }
-                _ => {
+                "unread" => {
                     std::fs::remove_file(state.join("made-by")).expect("its record removed");
                     std::fs::create_dir(state.join("made-by")).expect("no record");
                 }
+                _ => std::fs::remove_file(state.join("made-by")).expect("its record removed"),
             }
             let within = KEEP_EVERY + Duration::from_secs(1);
             assert!(
                 tokio::time::timeout(within, &mut ended).await.is_err(),
-                "{leg}: its link stands through a keep"
+                "{leg}, keyed {keyed}: its link stands through a keep"
             );
-            let said = crate::lines::said();
-            assert!(
-                said.iter().any(|line| line.contains(AGAINST_ITS_RECORD)),
-                "{leg}: and it opened against the record: {said:?}"
+            // Each leg's own line: the first leg's would stand for
+            // every leg after it (F3, F7, F19).
+            assert_eq!(
+                opened(),
+                before + 1,
+                "{leg}, keyed {keyed}: and it opened against the record"
             );
         }
     }
@@ -40756,29 +40764,105 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_that_opened_against_the_record_ends_once_a_hand_mends_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let record = (Some("kestrel"), false);
+        // Over a link nothing proved, and over one a key did, which
+        // is the link a maker's is (council
+        // 20261207T221151961-000004, F4, F8).
+        for keyed in [false, true] {
+            let kept = dir.path().join(format!("keyed-{keyed}"));
+            let record = (Some("kestrel"), keyed);
+            let (mut lines, mut far, mut ended) =
+                skiff_kept_by(&Memory::default(), &kept, &declares(true), record);
+            let opening = a_room_saying_it_made_skiff();
+            let _ = heard_and_refused(&mut lines, &mut far, opening, Vec::new()).await;
+            let within = KEEP_EVERY + Duration::from_secs(1);
+            assert!(
+                tokio::time::timeout(within, &mut ended).await.is_err(),
+                "keyed {keyed}: the record names kestrel, so tern's link stands, its word unsaid"
+            );
+            std::fs::write(kept.join("state").join("made-by"), "tern\n").expect("mended");
+            let why = tokio::time::timeout(within, &mut ended)
+                .await
+                .expect("the link ends at its next keep")
+                .expect("skiff's end ran")
+                .expect_err("and says why")
+                .to_string();
+            assert!(
+                why.contains("named another as this link opened")
+                    && why.contains("this link ends, for the next to be weighed by it")
+                    && !why.contains("kestrel"),
+                "keyed {keyed}: it says the record reads as tern's now, naming no machine \
+                 it held: {why}"
+            );
+        }
+    }
+
+    // Council 20261207T221151961-000004 (F2, F9), 7 December 2026,
+    // the pin: the mend made as the refusal tells a hand to make
+    // it, the name written and then the mark removed, and what the
+    // maker meets after. A record kept on kestrel's first word
+    // holds tern's link against it; tern's name written under the
+    // mark ends nothing, since a name under the mark is a first
+    // word's still; the mark removed ends the link at its next
+    // keep; and the link that opens after is weighed as its
+    // maker's, so it isn't said to open against the record and
+    // stands through its keeps, where one judged against the
+    // record by one reading and mended by another would end each
+    // minute.
+    #[tokio::test(start_paused = true)]
+    async fn a_record_mended_as_the_refusal_says_ends_its_link_and_the_next_stands() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path().join("state");
+        std::fs::create_dir_all(&state).expect("its state");
+        std::fs::write(state.join("said-made-by"), "").expect("kept on a first word");
+        let opened = || said_times(AGAINST_ITS_RECORD);
+        let (record, before) = ((Some("kestrel"), true), opened());
         let (mut lines, mut far, mut ended) =
             skiff_kept_by(&Memory::default(), dir.path(), &declares(true), record);
         let opening = a_room_saying_it_made_skiff();
         let _ = heard_and_refused(&mut lines, &mut far, opening, Vec::new()).await;
+        assert_eq!(opened(), before + 1, "tern's link opens against the record");
         let within = KEEP_EVERY + Duration::from_secs(1);
+        std::fs::write(state.join("made-by"), "tern\n").expect("its maker's name written");
         assert!(
             tokio::time::timeout(within, &mut ended).await.is_err(),
-            "the record names kestrel, so tern's link stands, its word unsaid"
+            "a name under the mark is a first word's still, so the link stands"
         );
-        let mended = dir.path().join("state").join("made-by");
-        std::fs::write(mended, "tern\n").expect("the record mended");
+        std::fs::remove_file(state.join("said-made-by")).expect("its mark removed");
         let why = tokio::time::timeout(within, &mut ended)
             .await
             .expect("the link ends at its next keep")
             .expect("skiff's end ran")
-            .expect_err("and says why")
-            .to_string();
+            .expect_err("and says why");
         assert!(
-            why.contains("named another as this link opened")
-                && why.contains("this link ends, for the next to be weighed by it")
-                && !why.contains("kestrel"),
-            "it says the record reads as tern's now, naming no machine it held: {why}"
+            why.to_string()
+                .contains("this link ends, for the next to be weighed by it"),
+            "the mend ends the link: {why}"
+        );
+        drop((lines, far));
+
+        let (mut lines, mut far, mut ended) = skiff_kept_by(
+            &Memory::default(),
+            dir.path(),
+            &declares(true),
+            (None, true),
+        );
+        let opening = a_room_saying_it_made_skiff();
+        let asked = vec![want_readme(CHILD)];
+        let (heard, refused) = heard_and_refused(&mut lines, &mut far, opening, asked).await;
+        let as_a_workers = |why: &str| why.contains("takes no steers from");
+        assert!(
+            child_crosses(&heard) && !refused.as_deref().is_some_and(as_a_workers),
+            "the next link is its maker's: skiff shares with tern and takes its steer: \
+             {refused:?} {heard:?}"
+        );
+        assert!(
+            tokio::time::timeout(within, &mut ended).await.is_err(),
+            "and it stands through a keep, ended by no second weighing"
+        );
+        assert_eq!(
+            opened(),
+            before + 1,
+            "and it didn't open against the record"
         );
     }
 
@@ -56104,6 +56188,13 @@ mod tests {
     /// releases skiff and skiff doesn't read that for itself: that,
     /// whose log says why, and how a record that is wrong is
     /// mended, and nothing of what skiff's record holds.
+    /// What skiff's end says once a link of a take it weighs against
+    /// a record that names another machine, up to what mends it: it
+    /// names no machine the record holds, so it is one sentence
+    /// whichever that is.
+    const NAMES_ANOTHER: &str = "take: tern says its way in releases skiff, and skiff doesn't \
+                                 read for itself that tern made it: skiff's record of which \
+                                 machine made it names another machine: where that is wrong";
     const UNREAD: &str = ". tern says its way in releases skiff, which skiff doesn't read for \
                           itself, as tern's own log says why behind this link's name: where \
                           skiff's record of which machine made it is wrong, a hand that knows \
@@ -56212,10 +56303,7 @@ mod tests {
     // another, never which (HBZALA 0b73adf7).
     #[tokio::test]
     async fn the_record_of_which_machine_made_this_one_is_read_at_each_take() {
-        let names_heron = "take: tern says its way in releases skiff, and skiff doesn't read \
-                           for itself that tern made it: skiff's record of which machine made \
-                           it names another machine: where that is wrong";
-        let before = said_times(names_heron);
+        let before = said_times(NAMES_ANOTHER);
         let told = told_of_two_takes(Kept::Laid("tern"), |state| {
             std::fs::write(state.join("made-by"), "heron\n").expect("its record written over");
         })
@@ -56226,7 +56314,7 @@ mod tests {
             "the first as its maker's, the second held as any other end's"
         );
         assert_eq!(
-            said_times(names_heron),
+            said_times(NAMES_ANOTHER),
             before + 1,
             "and skiff's log says its record names another machine"
         );
@@ -56255,50 +56343,41 @@ mod tests {
     // line a take. A reason is said once for a link.
     #[tokio::test]
     async fn why_an_end_is_not_read_as_the_maker_is_said_once_a_link() {
-        let names_osprey = "take: tern says its way in releases skiff, and skiff doesn't read \
-                            for itself that tern made it: skiff's record of which machine made \
-                            it names another machine: where that is wrong";
-        let before = said_times(names_osprey);
+        let before = said_times(NAMES_ANOTHER);
         let told = told_of_two_takes(Kept::Laid("osprey"), |_| {}).await;
         assert_eq!(told, [true, true], "each held as any other end's");
         assert_eq!(
-            said_times(names_osprey),
+            said_times(NAMES_ANOTHER),
             before + 1,
             "and skiff's log says why once, with no word of which machine it names"
         );
     }
 
-    // HBZALA 0b73adf7, 7 December 2026: why an end isn't read as
-    // the maker is said on to that end, in its own log, and it
-    // named the machine the record holds: a refused claimant so
-    // told is told what to say next. It says that the record names
-    // another machine, and never which.
+    // Council 20261207T221151961-000004 (F5), 7 December 2026, the
+    // pin: the reason names no machine, so a record that goes from
+    // one wrong machine to another over one link is one reason
+    // still, said once, where a reason that named the machine was
+    // said again as the name changed.
     #[tokio::test]
-    async fn why_an_end_is_not_read_as_the_maker_names_no_machine_the_record_holds() {
-        let names_another = "that tern made it: skiff's record of which machine made it names \
-                             another machine: where that is wrong";
-        let before = said_times(names_another);
-        let told = told_of_two_takes(Kept::Laid("godwit"), |_| {}).await;
+    async fn a_record_that_comes_to_name_a_second_wrong_machine_is_one_reason_said_once() {
+        let before = said_times(NAMES_ANOTHER);
+        let told = told_of_two_takes(Kept::Laid("heron"), |state| {
+            std::fs::write(state.join("made-by"), "osprey\n").expect("its record written over");
+        })
+        .await;
         assert_eq!(told, [true, true], "each held as any other end's");
         assert_eq!(
-            said_times(names_another),
+            said_times(NAMES_ANOTHER),
             before + 1,
-            "skiff's end says once that its record names another machine"
-        );
-        // What the node's share says as the link opens is its own
-        // to mend: this holds the line of a take alone.
-        let said = crate::lines::said();
-        let named = |line: &&String| line.starts_with("take:") && line.contains("godwit");
-        assert_eq!(
-            said.iter().find(named),
-            None,
-            "and no line of a take names the machine the record holds"
+            "and skiff's log says once that its record names another machine"
         );
     }
 
-    // HBZALA 66ddb30f, 7 December 2026: one line of those said as
-    // a link opens and at its takes still told an end refused as
-    // the maker which machine the record names: the one the share
+    // HBZALA 0b73adf7 and 66ddb30f, 7 December 2026: why an end
+    // isn't read as the maker is said on to that end, in its own
+    // log, and it named the machine the record holds, so a refused
+    // claimant was told what to say next. A take's line was mended
+    // first; one line still told it: the one the share
     // says as such a link opens, which the same end says on to it
     // (G2E0EI c569c883). It says that the record keeps another
     // machine's word, and neither it nor a take's line says which.
