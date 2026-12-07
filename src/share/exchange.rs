@@ -40,6 +40,7 @@ use super::watch::Watch;
 use super::{journey, log, readme};
 use crate::gate::{self, Gates, Refused};
 use crate::group::Group;
+use crate::node::document::text_marked_home;
 use crate::record::Intent;
 use crate::wire::Draft;
 
@@ -2910,6 +2911,10 @@ pub struct Exchange {
     /// The quests the log said keep spent files from the other end
     /// ([`Self::withholds_spent`]), which it says once a quest.
     spent_told: BTreeSet<String>,
+    /// The quests the log said a worker's README of would have taken
+    /// the mark that keeps their documents home off
+    /// ([`Self::keeping_mark`]), which it says once a quest.
+    mark_kept: BTreeSet<String>,
     /// The files of each quest that stay home from the other end, a
     /// worker given the quest only to read ([`Self::leaves_home`]), so
     /// the log says once how many do for as long as this link says the
@@ -3997,6 +4002,7 @@ impl Exchange {
             handed: BTreeMap::new(),
             spent_owed: BTreeMap::new(),
             spent_told: BTreeSet::new(),
+            mark_kept: BTreeSet::new(),
             home: BTreeMap::new(),
             sent_here: BTreeMap::new(),
             by_name: BTreeMap::new(),
@@ -10713,6 +10719,74 @@ impl Exchange {
         ledger.journey = text;
     }
 
+    /// How the other end's copy of file `key` of quest `id`, `theirs`
+    /// holding `body`, settles on this end's, `ours`, once both are
+    /// read ([`Self::read_settled`]), a worker's README taking no mark
+    /// off ([`Self::keeping_mark`]).
+    fn whole_of(
+        &mut self,
+        (id, key): (&str, &str),
+        (quest, shared): (&Quest, &Shared),
+        (ours, theirs): (&State, &State),
+        ledger: &Ledger,
+        body: Option<&[u8]>,
+    ) -> io::Result<Whole> {
+        let settled = self.settled(shared, ours, theirs, (ledger, key));
+        let base = self.journey_base(id, ledger);
+        let whole = self.read_settled(settled, (quest, shared), body, base)?;
+        self.keeping_mark(id, (quest, shared), whole, body)
+    }
+
+    /// `whole`, how the file `shared` of quest `id` settles with `body`
+    /// sent, unless a worker's README would take off the mark that
+    /// keeps the quest's documents home: then beside this end's, which
+    /// stands with its mark, is said newer and is taken by the worker,
+    /// so both ends hold the mark and what the worker wrote is kept.
+    /// A worker wrote the README of nearly every live quest, and the
+    /// mark is a line of it, so a README taken as any is would let a
+    /// worker open to every room a quest the person kept home. The
+    /// mark is read in what would be written here, the worker's copy
+    /// or a merge of the two, and in this end's as it stands, each as
+    /// every answer reads it ([`text_marked_home`]); a README this
+    /// end doesn't hold has no mark to take off, and one here as a
+    /// link is never written over. The file alone is refused, the
+    /// quest's other files crossing as ever, and the log says so once
+    /// a link a quest. A worker beside this one is held to nothing
+    /// here: the mark that counts is a lasting machine's.
+    fn keeping_mark(
+        &mut self,
+        id: &str,
+        (quest, shared): (&Quest, &Shared),
+        whole: Whole,
+        body: Option<&[u8]>,
+    ) -> io::Result<Whole> {
+        let readme = shared.place == Place::Record && shared.path == "README.md";
+        let written = match &whole {
+            Whole::As(Settled::Take) => body,
+            Whole::Merged(_, merged) => Some(merged.as_bytes()),
+            Whole::As(_) | Whole::Stands => None,
+        };
+        let (true, true, Some(written)) = (self.worker, readme, written) else {
+            return Ok(whole);
+        };
+        if text_marked_home(written)
+            || !quest
+                .read(shared)?
+                .is_some_and(|ours| text_marked_home(&ours))
+        {
+            return Ok(whole);
+        }
+        if self.mark_kept.insert(id.to_owned()) {
+            said!(
+                "{}, a worker, sent a README of {} without the mark that keeps its documents \
+                 home, which this machine's holds, so it isn't taken and is put beside",
+                self.other,
+                crate::declared::controls_escaped(id),
+            );
+        }
+        Ok(Whole::As(Settled::Beside))
+    }
+
     /// Keeps that this end's copy of file `key` of quest `id`, at `ours`,
     /// stands over the other end's, `theirs`, a worker's that adds
     /// nothing to it or a node's that only begins it, and says so once:
@@ -10807,9 +10881,8 @@ impl Exchange {
         let ours = held.ledger.state_of(key);
         let joined = self.joined(&ours, theirs);
         let mut says = Vec::new();
-        let settled = self.settled(&shared, &ours, theirs, (&held.ledger, key));
-        let base = self.journey_base(id, &held.ledger);
-        let whole = self.read_settled(settled, (&quest, &shared), body, base)?;
+        let states = (&ours, theirs);
+        let whole = self.whole_of((id, key), (&quest, &shared), states, &held.ledger, body)?;
         // What this end's copy stands over, or stands beside, isn't taken.
         let stands = matches!(
             whole,

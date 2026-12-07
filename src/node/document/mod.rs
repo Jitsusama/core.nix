@@ -515,7 +515,16 @@ fn opened(store: &Path, quest: &str) -> Result<(fs::File, fs::File), Missing> {
 fn marked_home(readme: fs::File) -> Result<bool, Missing> {
     let mut front = Vec::new();
     readme.take(README_READ).read_to_end(&mut front)?;
-    Ok(keeps_home(&front))
+    Ok(text_marked_home(&front))
+}
+
+/// Whether a README holding `readme` keeps its quest's documents
+/// home, read as [`marked_home`] reads one opened and as far in. For
+/// the share, which weighs a README a worker sent, and the one it
+/// would go over, by the reading every answer takes.
+pub(crate) fn text_marked_home(readme: &[u8]) -> bool {
+    let most = usize::try_from(README_READ).unwrap_or(usize::MAX);
+    keeps_home(&readme[..readme.len().min(most)])
 }
 
 /// Whether the quest `quest` in `store` keeps its documents home, for

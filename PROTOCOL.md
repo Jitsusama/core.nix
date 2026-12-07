@@ -2569,7 +2569,9 @@ The lines are:
     is not caught for that one ask, whose record crosses. And the
     mark is a README's word as a parent is: where a worker's README
     is read as the person's, as above, one that worker wrote without
-    the mark has its quest answered.
+    the mark has its quest answered. A mark the README here holds is
+    one no worker's README takes off, though
+    ([A Shared Quest](#a-shared-quest)).
     Any other quest, held there or not, is refused in one line that
     names no quest, the same for one held and one not, and says to
     ask for a share of it, and the answering machine's node never
@@ -4851,7 +4853,18 @@ apart while no link stood, each end's entries are all kept, one taken
 out here since among them. A journey whose text above its first entry
 isn't this machine's, or that ends short of a line's end, isn't merged.
 Its README is merged as two nodes' is, where only sessions and trees
-differ and neither copy is past 256 KiB. Where a file isn't merged and
+differ and neither copy is past 256 KiB. A README of the worker's that
+would take off the mark that keeps a quest's documents home
+([One Document of a Quest](#one-document-of-a-quest)), taken whole or
+merged, isn't taken: it is put beside this machine's, which stands
+with its mark and is said again, newer than the worker's, so the
+worker takes it and both hold the mark. The mark is read in each
+copy as an answer reads it, so one said another way is a mark kept,
+and a README this machine doesn't hold has none to take off. The
+quest's other files cross as ever, and the node's log says it once a
+link a quest. A worker may lay the mark, and a worker beside this one
+is held to nothing here: the mark that counts is a lasting machine's.
+Where a file isn't merged and
 one copy only begins the other, both holding something, the longer
 stands, which reads a copy cut short as one not yet appended to. A
 merge that would make a file larger than 16 MiB isn't made. Where the
