@@ -52510,6 +52510,123 @@ mod tests {
         );
     }
 
+    /// `count` lines skiff's own session said to wren's, a second
+    /// apart and the oldest `ms_ago`, the oldest first.
+    fn own_said_since(skiff: &Memory, ms_ago: i64, count: usize) -> Vec<String> {
+        (0..count)
+            .map(|n| {
+                let later = 1_000 * i64::try_from(n).expect("a small count");
+                own_said_ago(skiff, ms_ago - later, n)
+            })
+            .collect()
+    }
+
+    /// Which of `own` each message among `heard` is, as heard.
+    fn own_among(heard: &[Frame], own: &[String]) -> Vec<usize> {
+        let which = |frame: &Frame| match frame {
+            Frame::Message { id, .. } => own.iter().position(|one| one == id),
+            _ => None,
+        };
+        heard.iter().filter_map(which).collect()
+    }
+
+    // KP0L6A (cbebc817, 2bbb2e8a), 7 December 2026: a busy room's
+    // own sessions said twelve thousand lines in a day, counted on
+    // one, and a reading sent its day as one burst at the machine
+    // every room's link ends at. So a reading goes two hundred
+    // lines a keep, the oldest first, and says so once it is whole.
+    #[tokio::test(start_paused = true)]
+    async fn a_days_reading_goes_two_hundred_lines_a_keep_the_oldest_first() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let own = own_said_since(&skiff, 3 * HOUR, 450);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        // The link's opening catches up as each keep after it does,
+        // and a machine is said apart from a keep too: so a minute
+        // of the link's clock sees a keep at most, and the opening
+        // before the first.
+        let mut went = Vec::new();
+        for minute in 1..=60 {
+            if went.len() >= own.len() {
+                break;
+            }
+            went.extend(own_among(&through_keeps(&mut lines, 1).await, &own));
+            assert!(
+                went.len() <= 200 * (minute + 1),
+                "{} of its day went within {minute} keeps of the link's opening",
+                went.len()
+            );
+        }
+        assert_eq!(
+            went,
+            (0..own.len()).collect::<Vec<_>>(),
+            "each line of its day went other than once, or not the oldest first"
+        );
+        let wanted = "skiff read back 450 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 450 of them it isn't known \
+                      to hold";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says the reading once, as its last line went"
+        );
+    }
+
+    // And a link that ends amid a day's reading costs no more than
+    // what its home wasn't heard past: each slice is marked as sent
+    // once the link stood two keeps past it, at the keep after with
+    // its home heard since the one before, and the next link reads
+    // on from there.
+    #[tokio::test(start_paused = true)]
+    async fn a_reading_cut_short_is_read_on_from_the_last_slice_its_home_was_heard_past() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let own = own_said_since(&skiff, 3 * HOUR, 450);
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        for keep in 0..2 {
+            heard_saying(&skiff, &mut writing, &format!("heard-{keep}")).await;
+            through_keeps(&mut lines, 1).await;
+        }
+        assert_eq!(
+            skiff.told_whole_until("tern"),
+            None,
+            "a slice was marked as sent before the link stood two keeps past it"
+        );
+        for keep in 2..60 {
+            if skiff.told_whole_until("tern").is_some() {
+                break;
+            }
+            heard_saying(&skiff, &mut writing, &format!("heard-{keep}")).await;
+            through_keeps(&mut lines, 1).await;
+        }
+        assert_eq!(
+            skiff.told_whole_until("tern"),
+            store::folders::sent_at(&own[199]),
+            "the first mark is of the first slice, where its last line was sent"
+        );
+
+        end.abort();
+        let _ = end.await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let mut went = Vec::new();
+        for _ in 0..60 {
+            if went.len() > 250 {
+                break;
+            }
+            went.extend(own_among(&through_keeps(&mut lines, 1).await, &own));
+        }
+        assert_eq!(
+            went,
+            (199..own.len()).collect::<Vec<_>>(),
+            "the link after read on from other than the mark, its line and each after it"
+        );
+    }
+
     // The same ruling bounds the reading: it is for the machine that
     // made this one, on a link after one with it. A machine this one
     // never linked is reached back to nothing, so no link with it
