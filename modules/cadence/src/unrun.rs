@@ -76,7 +76,12 @@ pub fn due(unrun: &[Unrun], landings: &str, told: &mut Told, now: i64) -> Vec<Te
         told.unrun.insert(key.clone(), now);
         let to = merge.owner_pr.and_then(|pr| reverted::owner(landings, pr));
         let text = said_to(merge, to.is_some());
-        out.push(Tell { to, key, text });
+        out.push(Tell {
+            to,
+            key,
+            text,
+            asks: false,
+        });
     }
     out
 }
