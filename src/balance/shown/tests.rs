@@ -983,6 +983,34 @@ fn one_more_short_of_cores_says_the_memory_and_no_figure_is_guessed() {
     );
 }
 
+// The same reading: one more for no room is drawn with the memory in
+// use, as a reading makes it; the memory alone is no figure to say
+// where the cores aren't held; and a part of a core taken is said to
+// the nearest whole.
+#[test]
+fn the_memory_follows_the_cores_or_isnt_said() {
+    use super::super::Verdict;
+    let mut roomless = three_packing();
+    roomless.verdict = Some(Verdict::OneMore);
+    roomless.roomy = 0;
+    roomless.cores_taken = Some(41.6);
+    roomless.memory = Some(300 << 30);
+    roomless.memory_used = Some(183 << 30);
+    let shown = packing(roomless.clone());
+    let said = format!(
+        "pack: this minute {THOSE} want one more, since none of them has room; \
+         42 of their 288 cores are taken, with 96 kept free, and 61% of their memory is in use"
+    );
+    assert!(shown.trim_end().ends_with(&said), "{shown}");
+    roomless.cores = None;
+    let shown = packing(roomless);
+    let bare = format!("pack: this minute {THOSE} want one more, since none of them has room");
+    assert!(
+        shown.trim_end().ends_with(&bare),
+        "no memory is said where the cores aren't:\n{shown}"
+    );
+}
+
 // The same reading: only what the pack holds is said. Until 7 December
 // 2026 one more wanted for neither reason read as none having room,
 // a free core short of the overhead by a part read as "96 of its 96
