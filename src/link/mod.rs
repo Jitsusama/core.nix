@@ -21923,6 +21923,51 @@ mod tests {
         a_keep_heard(skiff, lines, n).await;
     }
 
+    // Z3U3FS's 2e8a2e69, 7 December 2026: the test below this one
+    // failed once on a loaded machine, of what cause nothing shows.
+    // Read then in the code: a link kept from its keeps, as one
+    // behind an act of a share that took minutes or a frame the far
+    // end took minutes to hear, kept at once for every minute it
+    // missed, one after the other: ten keeps for ten minutes, each
+    // saying its machine and judging again what it holds. One keep
+    // says all that the ten would, and the next is a minute after
+    // it, not at the minute the missed ones would have come to.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_kept_from_its_keeps_ten_minutes_keeps_once_for_them() {
+        const NEAR: Duration = Duration::from_secs(10);
+        let (skiff, _skiff_end, _far_writing, mut lines) = skiff_knowing_osprey().await;
+        a_keep_heard(&skiff, &mut lines, 0).await;
+        tokio::time::advance(10 * KEEP_EVERY + KEEP_EVERY / 2).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let late = tokio::time::Instant::now();
+
+        // Three words said one after the other, each heard before
+        // the next: a second keep due at once says its machine
+        // among them, and one due a minute on says none.
+        let mut keeps = 0;
+        for n in 1..=3 {
+            let marker = recent(0, "16V6F4", 1_000 + n);
+            said(&skiff, &marker, "@CIJMZQ");
+            let heard = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+            keeps += (heard.iter())
+                .filter(|frame| matches!(frame, Frame::Machine(_)))
+                .count();
+        }
+        assert_eq!(keeps, 0, "a link ten minutes late kept once for them");
+
+        // Half a minute past the minute it was late to, its next
+        // keep is a minute after the late one: one made up at the
+        // next whole minute comes in half that, and is heard here
+        // as soon as it is waited for.
+        tokio::time::advance(KEEP_EVERY / 2 + NEAR).await;
+        heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let next = late.elapsed();
+        assert!(
+            next + NEAR >= KEEP_EVERY && next <= KEEP_EVERY + NEAR,
+            "the keep after a late one came {next:?} after it, not a minute"
+        );
+    }
+
     // Council 000080's F39, 7 December 2026: a worker's link holds
     // back nearly every message its machine keeps, so each minute's
     // keep set some aside and said a line of them, a line a minute a
