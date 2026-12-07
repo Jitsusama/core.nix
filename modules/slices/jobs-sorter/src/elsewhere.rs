@@ -57,10 +57,10 @@ const BRAKED_PAST_ITS_OWN: &str =
 const A_RESTART: &str = "restarting the sorter with systemctl --user restart jobs-sorter";
 
 /// How many rounds running a node held to list this machine twice may go
-/// without listing it before it is let go, on the round after: a brake its
-/// records set is gone by then, past [`HELD`], so nothing it lists brakes
-/// builds. A socket gone, or a sockets folder that can't be read, is such
-/// a round too, so neither is said as a mend.
+/// without listing it before it is let go, on the round after: a brake a
+/// record it listed as this machine set is gone by then, past [`HELD`]. A
+/// socket gone, or a sockets folder that can't be read, is such a round
+/// too, so neither is said as a mend.
 const UNHEARD_AT_MOST: u32 = 4;
 
 /// Whether a call was heard elsewhere lately, as the thread last heard.
@@ -182,7 +182,7 @@ struct Answered {
     /// A list held this machine at all, so what it says of how often
     /// stands: a node lists its own machine first, so a refusal, an empty
     /// answer, one that isn't JSON or a list without it says nothing.
-    listed: bool,
+    here_listed: bool,
 }
 
 /// What a node's answer to `mycelium machines` says: whether a call is on
@@ -206,7 +206,7 @@ fn answered(answer: &str, now: i64, here: &str) -> Answered {
         .filter_map(|document| document["Ok"]["Machines"].as_array().cloned())
     {
         let written_here = machines.iter().filter(|machine| as_here(machine)).count();
-        said.listed |= written_here > 0;
+        said.here_listed |= written_here > 0;
         said.here_twice |= written_here > 1;
         said.call |= machines.iter().any(|machine| {
             let measured = machine["measured_at"].as_str().and_then(seconds_of);
@@ -261,7 +261,7 @@ impl Twice {
         for realm in realms {
             let twice = answers
                 .iter()
-                .find(|(each, answered)| *each == realm && answered.listed)
+                .find(|(each, answered)| *each == realm && answered.here_listed)
                 .map(|(_, answered)| answered.here_twice);
             let change = match (twice, self.realms.get(&realm).copied()) {
                 (Some(true), held) => {
@@ -284,7 +284,8 @@ impl Twice {
             }
         }
         changed.sort_by_key(|(_, change)| !matches!(change, Change::Begun));
-        let still = self.still();
+        let still = self.still(", so this machine's own call record is passed over again");
+        let unseen = self.still(", and no record it listed as this machine brakes builds now");
         let rounds = UNHEARD_AT_MOST + 1;
         let seconds = EVERY.as_secs() * u64::from(rounds);
         changed
@@ -300,23 +301,25 @@ impl Twice {
                 Change::Silent => format!(
                     "the {realm:?} realm's node hasn't listed {here:?} in {rounds} rounds \
                      running, {seconds} s at the least, so it is no longer said to list it \
-                     twice{still}; mycelium --realm {realm:?} machines says what it answers"
+                     twice{unseen}; mycelium --realm REALM machines, for that realm, says \
+                     what it answers"
                 ),
             })
             .collect()
     }
 
-    /// What follows, said after a realm let go: that this machine's own
-    /// record is passed over again, or which realms last listed it twice,
-    /// some perhaps unheard since.
-    fn still(&self) -> String {
+    /// What follows, said after a realm let go: `none` when no realm is
+    /// held, or which realms last listed it twice, some perhaps unheard
+    /// since. A realm let go unheard says nothing was passed over, since
+    /// nothing of it was read.
+    fn still(&self, none: &str) -> String {
         let held: Vec<String> = self
             .realms
             .keys()
             .map(|realm| format!("{realm:?}"))
             .collect();
         match held.as_slice() {
-            [] => ", so this machine's own call record is passed over again".to_owned(),
+            [] => none.to_owned(),
             [realm] => format!(", while the {realm} realm's node last listed it more than once"),
             many => format!(
                 ", while the nodes of the {} realms last listed it more than once",
