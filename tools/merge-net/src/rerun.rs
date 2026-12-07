@@ -289,20 +289,32 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::going::Gate]) -> Offer
     offer_with(&asked, &Manager::of_the_user())
 }
 
-/// Whether a run `ready` started itself at `commit`, in the tree at
-/// `folder`, speaks for that head: one that goes on there, one that
-/// ended without passing, or one the user's manager didn't say of. A
-/// full run at a head says more than what an earlier pass named, so
-/// nothing narrower is weighed over it (`ready/overlap.rs`).
+/// Whether a run `ready` started itself at `commit`, in the tree asked
+/// from, speaks for that head: one that goes on there, one that ended
+/// without passing, or one that can't be asked after. A full run at a
+/// head says more than what an earlier pass named, so nothing narrower
+/// is weighed over it (`ready/overlap.rs`).
+///
+/// The tree is the folder asked from, given whole as `offer` is given
+/// it, since the unit is named after the folder's last part.
 #[must_use]
-pub fn speaks(folder: &Path, commit: &str) -> bool {
+pub fn speaks(commit: &str) -> bool {
     let root = crate::state::State::from_env().root;
-    speaks_with(&root, folder, commit, &Manager::of_the_user())
+    match std::env::current_dir() {
+        Ok(here) => speaks_with(&root, &here, commit, &Manager::of_the_user()),
+        // A folder that can't be named may hold a run going.
+        Err(_) => true,
+    }
 }
 
-/// As `speaks`, of the manager `manager` reaches, for an asker whose
-/// state folder is `root`.
+/// As `speaks`, of the tree at `folder` and the manager `manager`
+/// reaches, for an asker whose state folder is `root`.
 fn speaks_with(root: &Path, folder: &Path, commit: &str, manager: &Manager) -> bool {
+    // A folder that ends in no name, as `.` does, names no tree's unit,
+    // and a run that goes in it would be asked after as no run goes.
+    if folder.file_name().is_none() {
+        return true;
+    }
     let shown = match manager.reached(&["show", &unit(folder), SHOWN]) {
         Ok((_, shown)) => shown,
         Err(Failed::Silent(_)) => return true,
@@ -314,11 +326,13 @@ fn speaks_with(root: &Path, folder: &Path, commit: &str, manager: &Manager) -> b
         said.and_then(|said| said.strip_prefix('='))
     };
     let active = matches!(field("ActiveState"), Some("active" | "activating"));
-    match field("Description").and_then(running_at).filter(|_| active) {
-        Some(at) => at == commit,
-        // A log that isn't there is of no run ended here, so none failed.
-        None => std::fs::read_to_string(log(root, commit)).is_ok_and(|words| failed(&words)),
+    let going = field("Description").and_then(running_at).filter(|_| active);
+    if going == Some(commit) {
+        return true;
     }
+    // One that goes at another commit says nothing of what ended at this.
+    // A log that isn't there is of no run ended here, so none failed.
+    std::fs::read_to_string(log(root, commit)).is_ok_and(|words| failed(&words))
 }
 
 /// What `offer` is asked: the change at `commit` in the tree at
@@ -949,6 +963,12 @@ mod tests {
             let spoke =
                 stand_ins.with(nothing, |manager| speaks_with(&root, folder, "c1", manager));
             let _ = std::fs::remove_dir_all(&root);
+            let asked = stand_ins.asked();
+            let unit = "merge-net-rerun-a-tree.service";
+            assert!(
+                !asked.is_empty() && asked.iter().all(|ask| ask.contains(unit)),
+                "{name}: the manager wasn't asked after the tree's own unit: {asked:?}"
+            );
             spoke
         };
         let ended = |root: &Path, code: i32| {
@@ -978,6 +998,13 @@ mod tests {
                 spoke("speaks-another", &|stand_ins, root| {
                     stand_ins.shows(&elsewhere);
                     ended(root, 1);
+                }),
+                true,
+            ),
+            (
+                "speaks-elsewhere",
+                spoke("speaks-elsewhere", &|stand_ins, _| {
+                    stand_ins.shows(&elsewhere);
                 }),
                 false,
             ),
@@ -1014,6 +1041,26 @@ mod tests {
         assert!(
             silent,
             "a manager that gave no answer was read as holding no run"
+        );
+    }
+
+    #[test]
+    fn a_folder_that_ends_in_no_name_is_taken_as_holding_a_run() {
+        // Asked of `.`, the unit was named after nothing, so a run that
+        // went in the tree was never found and didn't speak for its head.
+        let root = state("speaks-nameless");
+        let stand_ins = StandIns::new("rerun-speaks-nameless", "machine");
+        let here = Path::new(".");
+        let spoke = stand_ins.with(nothing, |manager| speaks_with(&root, here, "c1", manager));
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            spoke,
+            "a folder that names no tree was read as holding no run"
+        );
+        assert_eq!(
+            stand_ins.asked(),
+            Vec::<String>::new(),
+            "a unit named after no tree was asked after"
         );
     }
 

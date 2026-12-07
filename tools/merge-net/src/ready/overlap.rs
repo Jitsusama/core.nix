@@ -314,8 +314,10 @@ pub fn weighs_here(asked: &Here) -> Result<Vec<String>, String> {
         owes_vm: owes_vm(heard, behind),
         builds: super::merged::builds_here() && builds_itself(),
         shared,
-        // Only a head on main has a run `ready` started at it.
-        full_run: !behind && crate::rerun::speaks(here, commit),
+        // Asked of a head behind main too: one a run was started at falls
+        // behind as soon as main moves again, and what the run ended as
+        // still stands.
+        full_run: crate::rerun::speaks(commit),
         on_main,
     })
 }
