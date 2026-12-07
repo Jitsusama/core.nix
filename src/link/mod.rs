@@ -19217,6 +19217,45 @@ mod tests {
         );
     }
 
+    // An end says its machine after its Have and before its sessions:
+    // what the machine declares decides how the other end weighs all
+    // it says after, so a session said ahead of it is weighed as a
+    // worker's by a room that never made the teller.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_by_its_way_in_hears_this_ends_machine_ahead_of_its_sessions() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let lane = json!({"session": "lane01", "addresses": [], "groups": []});
+        store.start_here("lane01", lane, true);
+        let (skiff, starting) = (
+            store.clone(),
+            starting_declaring(dir.path(), &declares(false)),
+        );
+        let (near, far) = tokio::io::duplex(1 << 20);
+        let (reading, writing) = tokio::io::split(near);
+        let _skiff_end = tokio::spawn(async move {
+            let to_a_worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(skiff, &realm("skiff"), to_a_worker, None, Some(starting)).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
+        says(&mut far_writing, &opening("tern")).await;
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        let machine = heard
+            .iter()
+            .position(|frame| matches!(frame, Frame::Machine(_)));
+        let session = heard
+            .iter()
+            .position(|frame| matches!(frame, Frame::Presence { .. }));
+        assert!(
+            machine.is_some() && machine < session,
+            "a session was said ahead of the machine that tells it: {heard:?}"
+        );
+    }
+
     // A room made by the machine that tells it runs no launcher and
     // its node watches no lane of that machine's, so of a session it
     // works with it is told neither whether it is paused nor when
