@@ -39,6 +39,7 @@ pub mod rounds;
 pub mod ruled;
 pub mod site;
 pub mod spent;
+pub mod to_see;
 pub mod unbilled;
 pub mod unresolved;
 pub mod way_out;

@@ -1,0 +1,190 @@
+//! `cadence landed`: what landed in the last day, what each change gave
+//! Joel to see, and each session's run of landings that gave him nothing,
+//! so he can see for himself whether plumbing comes mixed with things he
+//! can work with, as he asked on 6 December. A look: it keeps nothing.
+//! The hour holds the longest run to his rule (`hour/measures/to_see.rs`),
+//! and this reads the same landings by the same rule.
+
+use jiff::Timestamp;
+use serde_json::{Value, json};
+use terminal_kit::ink::Pen;
+use terminal_kit::layout::{self, Align, Room};
+use terminal_kit::{Context, Exit, Failure};
+
+use crate::hour::measures::to_see::{self, IN_A_ROW, Landing, Run};
+use crate::mesh::Mesh;
+use crate::{failed, folders, now_ms, wrongly};
+
+/// `cadence landed`: prints the last day's landings as text, or as JSON
+/// where the kit's `--format` asks.
+pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
+    if let Some(word) = args.next() {
+        return Err(wrongly(
+            "landed",
+            format!("{word} isn't something it takes"),
+        ));
+    }
+    let (_, state_home, _) = folders().map_err(failed)?;
+    let mesh = Mesh {
+        root: state_home.join("pi/agentic-harness.pi"),
+    };
+    let now = now_ms() / 1000;
+    // The mesh holds tens of thousands of messages a day and each is
+    // opened, so the wait is said, but for the JSON form, whose stderr
+    // carries only an error.
+    let reading = (!context.format().is_json())
+        .then(|| context.wait("reading two days of the mesh's messages"))
+        .and_then(Result::ok);
+    let landed = match to_see::read(&mesh, now) {
+        Ok(landed) => {
+            if let Some(reading) = reading {
+                let _ = reading.done(&format!("read {}", changes(landed.len())));
+            }
+            landed
+        }
+        Err(why) => {
+            if let Some(reading) = reading {
+                let _ = reading.failed("the mesh's messages weren't read");
+            }
+            return Err(
+                Failure::new(Exit::Failed, "the mesh's messages couldn't be read").because(why),
+            );
+        }
+    };
+    let answer = Answer {
+        runs: to_see::runs(&landed),
+        landed: &landed,
+        now,
+    };
+    if context.format().is_json() {
+        context.answer(&answer.json())
+    } else {
+        context.say(&answer.said(&context.out, context.room))
+    }
+    .map_err(|error| {
+        Failure::new(Exit::Failed, "the answer couldn't be said").because(error.to_string())
+    })
+}
+
+/// What the look answers with: the landings, oldest first, each
+/// session's run of one or more, longest first, and when it was read, in
+/// seconds.
+struct Answer<'a> {
+    landed: &'a [Landing],
+    runs: Vec<Run>,
+    now: i64,
+}
+
+/// A moment at so many milliseconds, as RFC 3339 says it, in UTC.
+fn stamp(at_ms: i64) -> String {
+    Timestamp::from_millisecond(at_ms).map_or_else(|_| String::new(), |at| at.to_string())
+}
+
+/// So many changes, as a person counts them.
+fn changes(count: usize) -> String {
+    if count == 1 {
+        "1 change".to_owned()
+    } else {
+        format!("{count} changes")
+    }
+}
+
+impl Answer<'_> {
+    /// The landings and runs for a script, as they were read: when, each
+    /// landing with when the note that landed it was sent, and each run.
+    fn json(&self) -> Value {
+        let landings: Vec<Value> = self
+            .landed
+            .iter()
+            .map(|one| {
+                json!({"change": one.change, "by": one.by, "at": stamp(one.at), "gave": one.gave})
+            })
+            .collect();
+        let runs: Vec<Value> = self
+            .runs
+            .iter()
+            .map(|run| json!({"by": run.by, "changes": run.changes}))
+            .collect();
+        json!({
+            "schema": "cadence.landed/1",
+            "at": stamp(self.now * 1000),
+            "since_s": to_see::SINCE,
+            "in_a_row_at_most": IN_A_ROW,
+            "landings": landings,
+            "runs": runs,
+        })
+    }
+
+    /// How long ago the note that landed a change was sent, at so many
+    /// milliseconds, or nothing for one stamped after the read, as by a
+    /// clock a little ahead.
+    fn ago(&self, at: i64) -> String {
+        u64::try_from(self.now - at / 1000)
+            .map(terminal_kit::time::span)
+            .unwrap_or_default()
+    }
+
+    /// The answer for a person: how many landed and how many gave him
+    /// something; those that did, newest first, each with what it gave;
+    /// then each run of one or more that gave him nothing.
+    fn said(&self, pen: &Pen, room: Room) -> String {
+        let title = pen.title("Landed in the last day");
+        if self.landed.is_empty() {
+            let none = pen.voice("nothing landed in the last day");
+            return layout::joined(vec![vec![title, none]]);
+        }
+        let gave: Vec<Vec<String>> = self
+            .landed
+            .iter()
+            .rev()
+            .filter_map(|one| {
+                let words = one.gave.clone()?;
+                Some(vec![
+                    one.change.clone(),
+                    self.ago(one.at),
+                    one.by.clone(),
+                    words,
+                ])
+            })
+            .collect();
+        let head = vec![
+            title,
+            format!(
+                "{}, {} with something for you to see; at most {IN_A_ROW} in a row may give \
+                 you none",
+                changes(self.landed.len()),
+                gave.len()
+            ),
+        ];
+        let seen = if gave.is_empty() {
+            vec![pen.voice("none of them gave you something to see")]
+        } else {
+            let columns = [
+                ("Change", Align::Left),
+                ("Ago", Align::Right),
+                ("By", Align::Left),
+                ("For you", Align::Left),
+            ];
+            layout::table_in(&columns, &gave, pen, room, &[2, 1])
+        };
+        let unseen: Vec<Vec<String>> = self
+            .runs
+            .iter()
+            .map(|run| vec![run.by.clone(), run.changes.len().to_string(), run.named()])
+            .collect();
+        let rows = if unseen.is_empty() {
+            Vec::new()
+        } else {
+            let columns = [
+                ("Session", Align::Left),
+                ("In a row", Align::Right),
+                ("Changes", Align::Left),
+            ];
+            layout::table_in(&columns, &unseen, pen, room, &[])
+        };
+        layout::joined(vec![head, seen, rows])
+    }
+}
+
+#[cfg(test)]
+mod tests;
