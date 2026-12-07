@@ -141,8 +141,10 @@ pub fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, Failure> 
 /// handed none while the settings keep some. The line `nones=ADDRESS`
 /// names who reads a `None` here, which a finding's ask then says. The
 /// file `--open-work` names holds its keeper's counts of open work and
-/// of Joel's asks that no live session carries, shown and never judged;
-/// an hour handed none shows neither.
+/// of Joel's asks that no live session carries, shown and never judged,
+/// with a third line, judged, saying whether the hour read them, whose
+/// owner is asked when it didn't; an hour handed none shows none of the
+/// three.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let asked = asking(args)?;
     hour(
@@ -560,7 +562,8 @@ impl Outcomes {
 /// though no realm is named: the landings that gave Joel nothing to see,
 /// and the counts of what was left open with nobody on it, another
 /// session's read kept in the file `open_work` names, shown and judged
-/// by its keeper. The landings are counted to `now`, the hour's start,
+/// by its keeper, with whether they were read, which is judged here.
+/// The landings are counted to `now`, the hour's start,
 /// and the counts' date is held to `read_at`, the clock at this read:
 /// an hour slowed past a minute read a sweep written since it began as
 /// dated ahead.

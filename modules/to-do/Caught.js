@@ -1,4 +1,4 @@
-// What the receptors caught and still keep, as For You's rows read it
+// What the receptors caught and still keep, as the launcher's rows read it
 // (Caught.qml): each change a review is asked of Joel on, on GitHub or
 // on the host the reviews receptor reads, or a Slack message waiting on
 // him links to, one row however many sources caught it, worded from its
@@ -107,7 +107,7 @@ function cellOf(one) {
 // change elsewhere is keyed by its place too, so one named as a change
 // of GitHub's is never the same row.
 // `reasons` are the items' kinds in the order CHANGES has them, `since`
-// the first catch's, since For You weighs a thing by how long it has
+// the first catch's, since they're listed by how long each has
 // waited, and `cell` the first named, or null. A record that isn't a
 // change is left out. Alike in time they go by key, so they keep their
 // places from one revision to the next.

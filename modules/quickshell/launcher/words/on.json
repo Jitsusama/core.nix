@@ -713,6 +713,7 @@
       "name": "Caught",
       "verb": "open",
       "glyph": "branch",
+      "words": ["reviews", "asked to review", "pull requests", "changes"],
       "tells": {
         "change": "A receptor caught this, and keeps it while it waits on you. Return opens it."
       },
@@ -728,7 +729,8 @@
         "review": "asked of you",
         "slack-link": "linked in Slack",
         "noCell": "no cell has this",
-        "cell": "{cell} has this"
+        "cell": "{cell} has this",
+        "what": "change"
       }
     },
     {

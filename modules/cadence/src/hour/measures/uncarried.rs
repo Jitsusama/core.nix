@@ -12,14 +12,20 @@
 //! saying unread asked no one. It is made read or not, and asked of its
 //! owner whole: made only while past its target, its ask never closed
 //! once the counts were read again, since no line was left to say so,
-//! and the next stop asked no one (its round, F1).
+//! and the next stop asked no one (its round, F1). Its ask closes the
+//! hour the counts are read again, the sweep running being the fix
+//! itself, and names the stop it tells of ([`stop`]), so the next stop
+//! is asked of though the last was answered within the day: held to a
+//! fix shown as other lines are, a sweep back was only marked back, and
+//! a second stop inside the week asked no one.
 
 use std::fs;
-use std::io::Read;
+use std::path::Path;
 
 use serde_json::Value;
 
 use super::{Class, Measure, count, unread};
+use crate::record::{self, Got};
 
 /// The key of the count of open plan items no live session carries.
 pub const OPEN_WORK: &str = "open-work-uncarried";
@@ -45,26 +51,46 @@ const STALE_AFTER: i64 = 2 * 3600;
 /// forever.
 const AHEAD_AT_MOST: i64 = 60;
 
+/// What opens the line behind the counts gone unread that says when
+/// counts stale or ahead were written.
+const WRITTEN: &str = "last written ";
+
+/// What opens the line behind the counts gone unread that names their
+/// file.
+const FROM: &str = "read from ";
+
+/// Why counts gone unread say nothing, and for counts stale or ahead,
+/// when they were written: their age grows by the hour, and that
+/// doesn't, so it names the stop for as long as it lasts.
+type Unsaid = (String, Option<String>);
+
 /// Why the counts `read` say nothing at `now`, if they don't.
-fn unsaid(read: &Value, now: i64) -> Option<String> {
-    let at = read
+fn unsaid(read: &Value, now: i64) -> Option<Unsaid> {
+    let dated = read
         .get("at")
         .and_then(Value::as_str)
-        .and_then(|at| at.parse::<jiff::Timestamp>().ok())
-        .map(jiff::Timestamp::as_second);
-    match at {
-        None => Some("the open-work counts aren't dated".to_owned()),
-        Some(at) if now - at > STALE_AFTER => Some(format!(
+        .and_then(|at| at.parse::<jiff::Timestamp>().ok());
+    let Some(dated) = dated else {
+        return Some(("the open-work counts aren't dated".to_owned(), None));
+    };
+    let written = Some(format!("{WRITTEN}{dated}"));
+    let at = dated.as_second();
+    if now - at > STALE_AFTER {
+        let why = format!(
             "the open-work counts are {} h {:02} min old",
             (now - at) / 3600,
             (now - at) % 3600 / 60
-        )),
-        Some(at) if at - now > AHEAD_AT_MOST => Some(format!(
+        );
+        return Some((why, written));
+    }
+    if at - now > AHEAD_AT_MOST {
+        let why = format!(
             "the open-work counts are dated {} min ahead",
             (at - now) / 60
-        )),
-        Some(_) => None,
+        );
+        return Some((why, written));
     }
+    None
 }
 
 /// What a line says where the counts name no figure for it.
@@ -84,25 +110,57 @@ fn figured(mut line: Measure, n: Option<usize>) -> Measure {
     }
 }
 
+/// What the line saying whether the counts were read says, before why.
+const SAYS: &str = "open-work counts the hour couldn't read";
+
 /// The line saying whether the hour read the open work's count, `why`
-/// saying what kept it unread where something did: judged, at one
-/// against a target of nought, so its owner is asked the hour the sweep
-/// stops, and at nought once the count is read again, which closes that
-/// ask as any measure back within its target does. It is no cell's
-/// line: a cell measure's ask is filed for each line's owner, so an
-/// owner line of the machine's couldn't lay this one to the sweep's
+/// saying what kept it unread where something did, and `written` when
+/// counts stale or ahead were written: judged, at one against a target
+/// of nought, so its owner is asked the hour the sweep stops, and at
+/// nought once the count is read again, which closes that ask. It is no
+/// cell's line: a cell measure's ask is filed for each line's owner, so
+/// an owner line of the machine's couldn't lay this one to the sweep's
 /// keeper (its round, F19).
-fn counts_read(why: Option<&str>, owner: &str) -> Measure {
-    let says = "open-work counts the hour couldn't read";
+fn counts_read(why: Option<&str>, written: Option<String>, owner: &str) -> Measure {
     Measure {
         key: UNREAD.to_owned(),
         class: Class::Functional,
-        says: why.map_or_else(|| says.to_owned(), |why| format!("{says} ({why})")),
+        says: why.map_or_else(|| SAYS.to_owned(), |why| format!("{SAYS} ({why})")),
         now: if why.is_some() { 1.0 } else { 0.0 },
         target: Some(0.0),
         owner: owner.to_owned(),
-        behind: Vec::new(),
+        behind: written.into_iter().collect(),
     }
+}
+
+/// Why the counts went unread, as `m`, the line saying whether they
+/// were read, says it; none where they were read.
+#[must_use]
+pub fn why(m: &Measure) -> Option<&str> {
+    m.past()?;
+    m.says
+        .strip_prefix(SAYS)?
+        .strip_prefix(" (")?
+        .strip_suffix(')')
+}
+
+/// What names the stop `m` tells of, the line saying whether the counts
+/// were read, for as long as that stop lasts: when counts stale or
+/// ahead were written, and else why they went unread. None where they
+/// were read. An ask naming its stop asks again of the next one, which
+/// one naming nothing would hold back for a day as already heard.
+#[must_use]
+pub fn stop(m: &Measure) -> Option<String> {
+    let why = why(m)?;
+    let written = m.behind.iter().find(|line| line.starts_with(WRITTEN));
+    Some(written.map_or_else(|| why.to_owned(), String::clone))
+}
+
+/// The file the counts `m` says went unread were to be read from, where
+/// the hour read them from one.
+#[must_use]
+pub fn file(m: &Measure) -> Option<&str> {
+    m.behind.iter().find_map(|line| line.strip_prefix(FROM))
 }
 
 /// Whether `m` is one of the two lines gone unread, which the card says
@@ -139,19 +197,18 @@ pub fn lines(counts: Result<&str, String>, now: i64, owner: &str) -> Vec<Measure
     let work = "open work no live session carries";
     let asks = "Joel's asks no live session carries";
     let line = |key: &str, says: String| Measure::unjudged(key, Class::Cells, says, owner);
+    let torn = || -> Unsaid { ("the open-work counts aren't whole JSON".to_owned(), None) };
     let read = counts
-        .and_then(|text| {
-            serde_json::from_str::<Value>(text)
-                .map_err(|_| "the open-work counts aren't whole JSON".to_owned())
-        })
+        .map_err(|why| (why, None))
+        .and_then(|text| serde_json::from_str::<Value>(text).map_err(|_| torn()))
         .and_then(|read| unsaid(&read, now).map_or(Ok(read), Err));
     let read = match read {
         Ok(read) => read,
-        Err(why) => {
+        Err((why, written)) => {
             return vec![
                 unread(line(OPEN_WORK, work.to_owned()), &why),
                 unread(line(ASKS, asks.to_owned()), &why),
-                counts_read(Some(&why), owner),
+                counts_read(Some(&why), written, owner),
             ];
         }
     };
@@ -167,7 +224,7 @@ pub fn lines(counts: Result<&str, String>, now: i64, owner: &str) -> Vec<Measure
         says = format!("{says}, {skipped} quests unread");
     }
     let open = number(open, "count");
-    let third = counts_read(open.is_none().then_some(COUNTLESS), owner);
+    let third = counts_read(open.is_none().then_some(COUNTLESS), None, owner);
     let work = figured(line(OPEN_WORK, says), open);
     let asked = &read["asks_no_live_owner"];
     let Some(n) = number(asked, "count") else {
@@ -188,46 +245,37 @@ pub fn lines(counts: Result<&str, String>, now: i64, owner: &str) -> Vec<Measure
 /// The text of the file at `path`, or why it couldn't be read: one that
 /// is no plain file, as a pipe with no writer is, or is far past what
 /// its keeper writes, would hold the whole hour's card while it read.
-/// The path is asked first, since opening a pipe waits on its writer;
-/// then what was opened is asked again, which the path may name no
-/// more, and read no further than the bound whatever its size said.
+/// It is read as a quest's record is ([`record::text`]): looked at,
+/// opened without waiting on a writer, held to what the look found, and
+/// read no further than the bound whatever its size said, where a
+/// reader of its own here opened a pipe put at the path since the look
+/// and waited on it (its round, F31).
 fn file_text(path: &str) -> Result<String, String> {
-    let cant =
-        |err: std::io::Error| format!("the open-work counts couldn't be read: {}", err.kind());
-    let past = || format!("the open-work counts are past {} KiB", READ_AT_MOST / 1024);
-    let plain = |about: &fs::Metadata| -> Result<(), String> {
-        if !about.is_file() {
-            return Err("the open-work counts aren't a plain file".to_owned());
-        }
-        if about.len() > READ_AT_MOST {
-            return Err(past());
-        }
-        Ok(())
-    };
-    plain(&fs::metadata(path).map_err(cant)?)?;
-    let file = fs::File::open(path).map_err(cant)?;
-    plain(&file.metadata().map_err(cant)?)?;
-    let mut text = String::new();
-    file.take(READ_AT_MOST + 1)
-        .read_to_string(&mut text)
-        .map_err(cant)?;
-    if u64::try_from(text.len()).is_ok_and(|read| read > READ_AT_MOST) {
-        return Err(past());
+    let at = Path::new(path);
+    let cant = |why: &str| format!("the open-work counts couldn't be read: {why}");
+    match record::text(at, || fs::metadata(at), READ_AT_MOST) {
+        Got::Text(text, _) => Ok(text),
+        Got::Absent => Err(cant("no file is there")),
+        Got::Left(why) => Err(cant(&why)),
     }
-    Ok(text)
 }
 
 /// The lines, read from the file at `path`, unread with the
 /// system's own reason where it can't be; none where the machine's
 /// settings name no file, as one with no keeper of the open work names
-/// none.
+/// none. Counts gone unread name the file behind their line, for its
+/// ask to name: only the machine's settings say where it is.
 #[must_use]
 pub fn read(path: Option<&str>, now: i64, owner: &str) -> Vec<Measure> {
     let Some(path) = path else {
         return Vec::new();
     };
     let read = file_text(path);
-    lines(read.as_deref().map_err(String::clone), now, owner)
+    let mut made = lines(read.as_deref().map_err(String::clone), now, owner);
+    for line in made.iter_mut().filter(|m| why(m).is_some()) {
+        line.behind.insert(0, format!("{FROM}{path}"));
+    }
+    made
 }
 
 #[cfg(test)]
@@ -433,18 +481,75 @@ mod tests {
         );
     }
 
+    /// A stop named by its counts' age was another each hour, and one
+    /// named by nothing was held back a day as already heard.
+    #[test]
+    fn a_stop_is_named_by_when_its_counts_were_written_or_else_by_why() {
+        // Written at 22:00, three hours before the hour, then four.
+        let stale = |now: i64| lines(Ok(&counts("2026-12-06T22:00:00Z")), now, "ORCH");
+        let (first, later) = (stale(NOW), stale(NOW + 3600));
+        assert!(
+            first[2].says != later[2].says
+                && stop(&first[2]) == stop(&later[2])
+                && stop(&first[2]).as_deref() == Some("last written 2026-12-06T22:00:00Z"),
+            "one stop took another name as its counts aged: {first:?} then {later:?}"
+        );
+        assert_eq!(
+            why(&later[2]),
+            Some("the open-work counts are 4 h 00 min old"),
+            "a stale stop's line didn't say why"
+        );
+        let next = lines(Ok(&counts("2026-12-06T22:30:00Z")), NOW + 3600, "ORCH");
+        assert_eq!(
+            stop(&next[2]).as_deref(),
+            Some("last written 2026-12-06T22:30:00Z"),
+            "a sweep that wrote once more and stopped took the last stop's name"
+        );
+        let ahead = lines(Ok(&counts("2026-12-07T01:05:00Z")), NOW, "ORCH");
+        assert_eq!(
+            stop(&ahead[2]).as_deref(),
+            Some("last written 2026-12-07T01:05:00Z"),
+            "counts dated ahead weren't named by when they say they were written"
+        );
+        let torn = lines(Ok("{"), NOW, "ORCH");
+        assert_eq!(
+            (stop(&torn[2]).as_deref(), torn[2].behind.len()),
+            (Some("the open-work counts aren't whole JSON"), 0),
+            "counts with no date to name them weren't named by why they went unread"
+        );
+        let read = lines(Ok(&counts("2026-12-07T00:59:00Z")), NOW, "ORCH");
+        assert!(
+            read.iter()
+                .chain(&torn[..2])
+                .all(|m| stop(m).is_none() && why(m).is_none() && file(m).is_none()),
+            "counts read, or a line never judged, named a stop: {read:?}"
+        );
+    }
+
     #[test]
     fn only_a_plain_file_of_the_keepers_size_is_read() {
         let scratch = tempfile::tempdir().expect("a scratch folder");
         let at = |name: &str| scratch.path().join(name).display().to_string();
         std::fs::write(at("counts.json"), counts("2026-12-07T00:59:00Z")).expect("the counts");
         std::fs::write(at("vast.json"), " ".repeat(64 * 1024 + 1)).expect("a vast file");
+        // The keeper's counts padded to the bound, to the byte.
+        let mut whole = counts("2026-12-07T00:59:00Z");
+        whole.push_str(&" ".repeat(64 * 1024 - whole.len()));
+        std::fs::write(at("bound.json"), &whole).expect("a file at the bound");
         let kept = super::read(Some(&at("counts.json")), NOW, "ORCH");
         assert!(
             kept.len() == 3
                 && (kept[0].now - 390.0).abs() < f64::EPSILON
-                && kept[2].past().is_none(),
+                && kept[2].past().is_none()
+                && kept.iter().all(|m| m.behind.is_empty()),
             "the keeper's file wasn't read from where it is kept: {kept:?}"
+        );
+        let bound = super::read(Some(&at("bound.json")), NOW, "ORCH");
+        assert!(
+            whole.len() == 64 * 1024
+                && (bound[0].now - 390.0).abs() < f64::EPSILON
+                && bound[2].past().is_none(),
+            "a file of the most its keeper may write, to the byte, went unread: {bound:?}"
         );
         // A pipe at the counts' path: opened, it would wait for a writer.
         let made = std::process::Command::new("mkfifo")
@@ -454,9 +559,18 @@ mod tests {
         assert!(made.success(), "the pipe wasn't made");
         let cases = [
             (at("none.json"), "the open-work counts couldn't be read: "),
-            (at(""), "the open-work counts aren't a plain file"),
-            (at("pipe.json"), "the open-work counts aren't a plain file"),
-            (at("vast.json"), "the open-work counts are past 64 KiB"),
+            (
+                at(""),
+                "the open-work counts couldn't be read: it isn't a plain file",
+            ),
+            (
+                at("pipe.json"),
+                "the open-work counts couldn't be read: it isn't a plain file",
+            ),
+            (
+                at("vast.json"),
+                "the open-work counts couldn't be read: it holds more than 65536 bytes",
+            ),
         ];
         for (path, why) in cases {
             let read = super::read(Some(&path), NOW, "ORCH");
@@ -469,6 +583,25 @@ mod tests {
                     && read[2].past().is_some(),
                 "{path} gave no unread lines saying {why}: {read:?}"
             );
+            // Its ask names the file, which only the settings say, and
+            // the two lines never judged name nothing.
+            assert!(
+                file(&read[2]) == Some(path.as_str())
+                    && read[2].behind == [format!("read from {path}")]
+                    && read[..2].iter().all(|m| m.behind.is_empty()),
+                "counts unread at {path} didn't name their file behind their line: {read:?}"
+            );
         }
+        // Stale counts name their file first, then when they were written.
+        std::fs::write(at("stale.json"), counts("2026-12-06T22:00:00Z")).expect("stale counts");
+        let stale = super::read(Some(&at("stale.json")), NOW, "ORCH");
+        assert_eq!(
+            stale[2].behind,
+            [
+                format!("read from {}", at("stale.json")),
+                "last written 2026-12-06T22:00:00Z".to_owned(),
+            ],
+            "stale counts didn't name their file and when they were written"
+        );
     }
 }

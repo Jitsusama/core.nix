@@ -168,7 +168,7 @@ fn hour() -> Help {
         )
         .option(
             "--open-work PATH",
-            "the counts of open work and asks no live session carries",
+            "the file of open work and asks no live session carries, asked of when unread",
         )
         .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")

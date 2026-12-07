@@ -242,9 +242,21 @@ mod tests {
             "asks_no_live_owner": {"count": 0, "as_of": "2026-12-06"},
         })
         .to_string();
+        // Each class's lines as the card lists them: the two counts with
+        // the sessions, and whether they were read with what works.
+        let shown = |lines: &[Measure]| -> Vec<String> {
+            [Class::Cells, Class::Functional]
+                .into_iter()
+                .flat_map(|class| {
+                    let of_class: Vec<&Measure> =
+                        lines.iter().filter(|m| m.class == class).collect();
+                    shown_lines(class, &of_class)
+                })
+                .collect()
+        };
         let read = uncarried::lines(Ok(&counts), now, "O");
         assert_eq!(
-            shown_lines(Class::Cells, &read.iter().collect::<Vec<_>>()),
+            shown(&read),
             [
                 "· open work no live session carries: 390, unjudged",
                 "· Joel's asks no live session carries, last checked 2026-12-06: 0, unjudged",
@@ -254,13 +266,25 @@ mod tests {
         );
         let unread = uncarried::lines(Err("the sweep stopped".to_owned()), now, "O");
         assert_eq!(
-            shown_lines(Class::Cells, &unread.iter().collect::<Vec<_>>()),
+            shown(&unread),
             [
                 "· open work no live session carries (unread: the sweep stopped)",
                 "· Joel's asks no live session carries (unread: the sweep stopped)",
                 "✕ open-work counts the hour couldn't read (the sweep stopped): 1, at most 0",
             ],
             "counts unread read as a measured 0, or showed no line past its target"
+        );
+        // Stale counts say under their line when they were last written.
+        let stale = counts.replace("2026-12-07T00:59:00Z", "2026-12-06T22:00:00Z");
+        let stale = uncarried::lines(Ok(&stale), now, "O");
+        assert_eq!(
+            shown(&stale)[2..],
+            [
+                "✕ open-work counts the hour couldn't read (the open-work counts are 3 h 00 \
+                 min old): 1, at most 0",
+                "  last written 2026-12-06T22:00:00Z",
+            ],
+            "stale counts didn't say when they were last written"
         );
     }
 

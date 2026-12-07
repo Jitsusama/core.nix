@@ -28,7 +28,7 @@
 # from mission/settled.json, which it keeps as he says it, each look the
 # agents left him in the harness's looks folder, and all of it counted,
 # for the bar's For You mark. What the receptors caught and still keep it
-# serves as well (--caught), which For You shows (Caught.qml) wherever
+# serves as well (--caught), which the launcher finds by typing (Caught.qml) wherever
 # the shell is: it reads the mycelium's receptors folder and never
 # writes there. A receptor's item names a change and never a host, so
 # where the reviews receptor's changes open is said here
@@ -61,15 +61,15 @@ in
     description = ''
       Where a change the reviews receptor keeps opens: `https://` and a
       host's name, and nothing after it. The receptor's item says an
-      owner, a name and a number and never a host, so For You opens
+      owner, a name and a number and never a host, so the launcher opens
       such a change at this, then `/owner/name/pull/number`. None by
-      default, and with none For You shows no change of that receptor's.
+      default, and with none it finds no change of that receptor's.
     '';
   };
 
   config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-    # What the receptors caught, as For You's rows (Caught.qml), beside the
-    # safe word's, since both only give For You what to do.
+    # What the receptors caught, as rows typing finds (Caught.qml), beside
+    # the safe word's.
     jitsusama.quickshell.launcher.providers.caught = {
       order = 47;
       source = ./Caught.qml;
