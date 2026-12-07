@@ -22,10 +22,10 @@ style and its implementation. Any other the step doesn't wait for is refused, wi
 that would name the wait in
 modules/quickshell/qtdeclarative-qml-compiled-after-what-it-imports.patch.
 
-A graph this can't read is refused as well, since the patch skips a target Qt no longer has
-without a word and only this would say so: one with no step, a step compiling other than one
-file, no module's type file or copied files found, a module with no qmldir written, or a module
-imported whose type file nothing found makes.
+A graph this can't read is refused as well, since one it found nothing in would otherwise pass
+as one in order: one with no step, a step compiling other than one file, a compiled file its
+own module's copy step doesn't name, no module's type file or copied files found, a module with
+no qmldir written, or a module imported whose type file nothing found makes.
 """
 
 from __future__ import annotations
@@ -94,7 +94,8 @@ def made(before: Graph) -> dict[tuple[str, str], tuple[str, str]]:
     """Give each module built in this tree and thing it makes: what to wait for, and its target.
 
     A type file is waited for itself, since a module linking another waits for the file and
-    never for the target that only names it.
+    never for the target that only names it. A target naming other than one type file is passed
+    by here, and refused once a step imports the module nothing was then found to make.
     """
     things = {}
     for target, inputs in before.items():
@@ -130,18 +131,38 @@ def named(source: Path) -> list[str]:
     return re.findall(r"^\s*import\s+([A-Za-z][\w.]*)", source.read_text("utf-8"), re.MULTILINE)
 
 
-def written(before: Graph, things: dict[tuple[str, str], tuple[str, str]]) -> dict[str, list[str]]:
-    """Give each module the modules its own QML files import by name.
-
-    Its files are the ones the step that copies them names as what it copies.
-    """
-    names = {}
+def copied(before: Graph, things: dict[tuple[str, str], tuple[str, str]]) -> dict[str, set[str]]:
+    """Give each module its own QML files, which the step that copies them names as its inputs."""
+    files = {}
     for (module, thing), (copies, _) in things.items():
         if thing == "QML files":
             near = {copies, *before.get(copies, ())}
-            files = {one for node in near for one in before.get(node, ()) if one.endswith(".qml")}
-            names[module] = sorted({name for one in files for name in named(Path(one))})
-    return names
+            files[module] = {
+                one for node in near for one in before.get(node, ()) if one.endswith(".qml")
+            }
+    return files
+
+
+def written(files: dict[str, set[str]]) -> dict[str, list[str]]:
+    """Give each module the modules its own QML files import by name."""
+    return {
+        module: sorted({name for one in found for name in named(Path(one))})
+        for module, found in files.items()
+    }
+
+
+def strays(steps: list[tuple[str, str, list[str]]], files: dict[str, set[str]]) -> list[str]:
+    """Say each compiled QML file that its own module's copy step doesn't name.
+
+    A module's files are known only by its copy step, so a graph that names them elsewhere would
+    give a module no files, and what those files import would go unfollowed without a word.
+    """
+    return [
+        f"{Path(source).name} isn't among the QML files {module} copies"
+        for _, source, own in steps
+        for module in map(module_of, own)
+        if source not in files.get(module, ())
+    ]
 
 
 def imported(build: Path, first: list[str], files: dict[str, list[str]]) -> set[str]:
@@ -201,7 +222,8 @@ def unwaited(build: Path) -> tuple[list[str], int, dict[tuple[str, str], list[st
         for module, _ in things
         if not (build / MODULES / module.replace(".", "/") / "qmldir").exists()
     ]
-    files = written(before, things)
+    kept = copied(before, things)
+    files = written(kept)
     odd, steps = compiles(before)
     lacking = defaultdict(list)
     for output, source, own in steps:
@@ -215,7 +237,7 @@ def unwaited(build: Path) -> tuple[list[str], int, dict[tuple[str, str], list[st
                 if read and output not in waiting[read] and output not in needs[read]:
                     wait = (modules.get(folder, folder), target)
                     lacking[wait].append(f"{Path(source).name} reads {module}'s {thing}")
-    return sorted({*unread, *odd}), len(steps), lacking
+    return sorted({*unread, *odd, *strays(steps, kept)}), len(steps), lacking
 
 
 def main() -> int:

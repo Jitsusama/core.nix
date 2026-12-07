@@ -170,6 +170,16 @@ def test_a_step_compiling_two_files_is_refused(tmp_path: Path) -> None:
     assert f"{COMPILED} compiles 2 QML files" in unread, f"of a step naming two it said {unread}"
 
 
+def test_a_compiled_file_its_modules_copy_step_does_not_name_is_refused(tmp_path: Path) -> None:
+    # The copy step names a list of its files, and only the step writing the list names them.
+    listed = "src/shown/files.rsp"
+    further = f"_qml.txt: CUSTOM_COMMAND {listed}\nbuild {listed}: CUSTOM_COMMAND"
+    moved = shown(tmp_path).replace("_qml.txt: CUSTOM_COMMAND", further)
+    unread, _ = read(tmp_path, moved, module(tmp_path, DRAWN), step(tmp_path, ON_DRAWN))
+    wanted = ["Main.qml isn't among the QML files Shown copies"]
+    assert unread == wanted, "a module whose files are named a step further from its copy step"
+
+
 def test_a_graph_with_no_step_is_refused(tmp_path: Path) -> None:
     unread, _ = read(tmp_path, shown(tmp_path), module(tmp_path, DRAWN))
     wanted = ["no ahead-of-time compile of one QML file found"]
