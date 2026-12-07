@@ -302,8 +302,13 @@ async fn a_room_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds
     // elsewhere, which would turn out what a session read by name.
     let mut read = asking(&room, view_of(OSPREY));
     let asked = handed(&mut lines, &mut read).await;
+    // As a node answers a view of a quest kept home: its id alone,
+    // with the key this node knows its lender's answer by.
+    let record = json!({
+        "id": OSPREY, "key": format!("hypha:{OSPREY}"), "kind": "hypha", "documents": [],
+    });
     let answer = json!({"Ok": {"Hypha": {
-        "record": record_of(OSPREY), "document": {"Open": {"home": true}},
+        "record": record, "document": {"Open": {"home": true}},
     }}});
     said(&mut writing, &json!({"ask": asked["ask"], "reply": answer})).await;
     assert!(read.await.expect("the reader's run")["Ok"].is_object());

@@ -1,7 +1,7 @@
 //! What crosses a link of its node's answer to a quest's ask: only a
 //! view's own answer for that view's word, and that whole, nothing
-//! of a kind this build doesn't know, and no line longer than a link
-//! writes.
+//! of a kind this build doesn't know, no line longer than a link
+//! writes, and of a quest a view says is kept home its id alone.
 
 use super::{MOST_WRITTEN, Went};
 use crate::wire::{Document, Hypha, Kept, Response, View};
@@ -17,9 +17,18 @@ fn unanswered(view: Option<View>, hypha: Option<&Hypha>) -> bool {
 /// went. `view` is the view whose word was asked, where one was.
 pub(super) fn crossing(
     here: &str,
-    response: Response,
+    mut response: Response,
     view: Option<View>,
 ) -> Result<Response, (String, Went)> {
+    // A view goes to any end, so one that says its quest is kept
+    // home says the id alone ([`crate::wire::Open::keeps_home`]),
+    // whatever this end's node said beside it: a node of a build
+    // from before that cut says the title and who works on it.
+    if let Response::Hypha(hypha) = &mut response
+        && let Some(Document::Open(open)) = &mut hypha.document
+    {
+        open.keeps_home(&mut hypha.record);
+    }
     let hypha = match &response {
         Response::Hypha(hypha) => Some(&**hypha),
         _ => None,

@@ -1151,7 +1151,7 @@ impl View {
 /// names but its journey, the stage and the first line of each item
 /// left unticked; its README's Summary; and the sessions working on
 /// it. Each is cut short and none shaped like a token is said, and a
-/// quest that keeps its documents home says only who holds it.
+/// quest that keeps its documents home says only that it does.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Open {
     /// The first paragraph of its README's Summary, cut; none where it
@@ -1170,6 +1170,36 @@ pub struct Open {
     /// Whether more stood open than one answer says.
     #[serde(default)]
     pub more: bool,
+}
+
+impl Open {
+    /// Cuts this view, where it says its quest keeps its documents
+    /// home, and `record`, the record beside it, to what is said of
+    /// such a quest to an end it wasn't given: that it is kept home,
+    /// and which quest it is, by its id and the key and kind that
+    /// say no more than the id does. No title, status, priority or
+    /// parent, each a word its README says and the title maybe the
+    /// matter itself; no document's name; and nobody who works on
+    /// it, since a session's own row says its quest's title. The
+    /// node that answers cuts it so, and so does each link's end it
+    /// crosses, whatever its node said.
+    pub fn keeps_home(&mut self, record: &mut serde_json::Value) {
+        if !self.home {
+            return;
+        }
+        *self = Self {
+            home: true,
+            ..Self::default()
+        };
+        let mut alone = serde_json::Map::new();
+        for field in ["id", "key", "kind"] {
+            if let Some(said) = record.get_mut(field) {
+                alone.insert(field.to_owned(), said.take());
+            }
+        }
+        alone.insert("documents".to_owned(), serde_json::Value::Array(Vec::new()));
+        *record = serde_json::Value::Object(alone);
+    }
 }
 
 /// What one document of a quest leaves open.
