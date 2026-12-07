@@ -400,6 +400,7 @@ pub fn tend(
     let standing = standing_ids(state);
     let held = stands(state).is_some();
     let mut tended = Tended::default();
+    let mut starts = standing::Gathered::default();
     for (_, mut paused) in pauses(state) {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {
@@ -414,7 +415,7 @@ pub fn tend(
             tended.froze.extend(again.paused);
             tended.unheld.extend(again.unheld);
             if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
-                standing::gather(&mut tended, asked);
+                starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {

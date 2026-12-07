@@ -175,7 +175,7 @@ fn two_stops_asking_in_one_look_tell_a_realm_as_the_later_ask_left_it() {
         ),
         // The first hold lands after its node answered that agents may
         // still start, as the second stop's list shows.
-        ("ends-listed-after", &[OPEN, HELD], &[OPEN], &[]),
+        ("ends-listed-after", &[OPEN, HELD], &[OPEN], &[AGAIN]),
         // The second stop's list isn't answered, after a hold the node
         // took or one it refused.
         (
@@ -247,35 +247,44 @@ impl Runs for Unwritten {
 }
 
 #[test]
-fn a_realm_a_later_stop_lists_open_and_cant_keep_isnt_told_as_refused() {
-    let state = scratch("ends-unkept-after");
-    let mut machine = machine();
-    let realms = joining(&["reads"]);
-    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut machine).expect("stops");
-    pause::stop(&realms, &state, "stop-all-2", "here", 2, &mut machine).expect("stops again");
-    // Something lets the realm's starts go before each stop's ask: the
-    // first refuses them, and the second's record takes nothing once it
-    // has listed them.
-    machine.says.insert("list", vec![OPEN.to_owned()]);
-    machine.says.insert("stop", vec![HELD.to_owned()]);
-    let mut here = Unwritten {
-        machine,
-        way: state.join("paused/stop-all-2.new"),
-        nth: 2,
-    };
-    let look = {
-        let _held = FORKS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        pause::tend(&realms, &state, "here", 60_003, &mut here).expect("tends")
-    };
-    let told = Tending::default().lines(&look, 60_003);
-    assert!(
-        look.stood.len() == 2
-            && told.len() == 1
-            && told[0].starts_with("<4>couldn't note that agents' starts are asked refused"),
-        "starts the later ask listed open and left unasked aren't told as refused again, \
-         which is no longer how they stand: {told:?}"
-    );
-    let _ = fs::remove_dir_all(&state);
+fn a_realm_a_stop_lists_open_and_cant_keep_isnt_told_as_refused() {
+    let cases: [(&str, &str, usize, Each); 2] = [
+        // Something lets the realm's starts go before each stop's ask:
+        // the first refuses them, and the second's record takes nothing
+        // once it has listed them.
+        ("ends-unkept-after", "stop-all-2", 2, &[OPEN]),
+        // The first's record takes nothing once it has listed them, and
+        // the second's list shows them refused, by another's hold.
+        ("ends-unkept-before", "stop-all-1", 1, &[OPEN, HELD]),
+    ];
+    for (name, unwritten, nth, lists) in cases {
+        let state = scratch(name);
+        let mut machine = machine();
+        let realms = joining(&["reads"]);
+        pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut machine).expect("stops");
+        pause::stop(&realms, &state, "stop-all-2", "here", 2, &mut machine).expect("stops again");
+        let lists = lists.iter().map(|one| (*one).to_owned()).collect();
+        machine.says.insert("list", lists);
+        machine.says.insert("stop", vec![HELD.to_owned()]);
+        let mut here = Unwritten {
+            machine,
+            way: state.join(format!("paused/{unwritten}.new")),
+            nth,
+        };
+        let look = {
+            let _held = FORKS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            pause::tend(&realms, &state, "here", 60_003, &mut here).expect("tends")
+        };
+        let told = Tending::default().lines(&look, 60_003);
+        assert!(
+            look.stood.len() == 2
+                && told.len() == 1
+                && told[0].starts_with("<4>couldn't note that agents' starts are asked refused"),
+            "starts an ask listed open and left unasked aren't told as refused again, \
+             which the look didn't do and may not be how they stand: {told:?}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
 }

@@ -2,7 +2,7 @@
 //! again, and the looks that say nothing of it.
 
 use super::*;
-use crate::pause::standing::{Asked, gather};
+use crate::pause::standing::{Asked, Gathered};
 
 /// What a tend couldn't hold of `what`.
 fn fails(what: &str) -> Unheld {
@@ -279,106 +279,148 @@ fn what_is_held_again_is_said_only_where_it_was_looked_at_and_told() {
     );
 }
 
-#[test]
-fn two_stops_asking_in_one_look_leave_each_realm_its_last_word() {
-    for realm in ["late", ""] {
-        let what = starts_of(realm);
-        let failed = || Asked {
-            listed: true,
-            open: vec![realm.to_owned(), "work".to_owned()],
-            failed: vec![fails(&what), fails("starts in work")],
-            ..Asked::default()
-        };
-        let refused = || Asked {
+/// A look where `stop-all-1` stood and each of `asks` of agents' starts
+/// was gathered in turn, as where several stops ask in it.
+fn gathered(asks: Vec<Asked>) -> Tended {
+    let mut look = waiting("stop-all-1");
+    let mut starts = Gathered::default();
+    for asked in asks {
+        starts.gather(&mut look, asked);
+    }
+    look
+}
+
+/// An ask that listed `realm`'s starts open and asked them refused: the
+/// hold `took`, or wasn't said to, as that of the realm `work` wasn't.
+fn held(realm: &str, took: bool) -> Asked {
+    if took {
+        return Asked {
             listed: true,
             refused: vec![realm.to_owned()],
             ..Asked::default()
         };
-        // The first stop's ask of the realm times out, and the second's
-        // is taken.
-        let mut look = waiting("stop-all-1");
-        gather(&mut look, failed());
-        gather(&mut look, refused());
-        let told = Tending::default().lines(&look, 0);
+    }
+    Asked {
+        listed: true,
+        unrefused: vec![realm.to_owned(), "work".to_owned()],
+        failed: vec![fails(&starts_of(realm)), fails("starts in work")],
+        ..Asked::default()
+    }
+}
+
+/// An ask whose list says `realm`'s starts stand refused already.
+fn stand(realm: &str) -> Asked {
+    Asked {
+        listed: true,
+        stand: vec![realm.to_owned()],
+        ..Asked::default()
+    }
+}
+
+/// An ask whose list of `realm`'s starts didn't answer.
+fn unlisted(realm: &str) -> Asked {
+    Asked {
+        listed: true,
+        failed: vec![fails(&starts_of(realm))],
+        ..Asked::default()
+    }
+}
+
+/// An ask that listed `realm`'s starts open and couldn't keep the realm
+/// to ask it.
+fn unkept(realm: &str) -> Asked {
+    Asked {
+        listed: true,
+        unasked: vec![realm.to_owned()],
+        failed: vec![fails("record")],
+        ..Asked::default()
+    }
+}
+
+#[test]
+fn two_stops_asking_in_one_look_leave_each_realm_its_last_word() {
+    for realm in ["late", ""] {
+        let what = starts_of(realm);
+        let told = |asks: Vec<Asked>| Tending::default().lines(&gathered(asks), 0);
+        let look = gathered(vec![held(realm, false), held(realm, true)]);
+        let said = Tending::default().lines(&look, 0);
         assert!(
             look.asked_starts
-                && told.len() == 2
-                && told[0].starts_with("refused agents' starts again")
-                && told[1] == told_of("starts in work", 1),
+                && said.len() == 2
+                && said[0].starts_with("refused agents' starts again")
+                && said[1] == told_of("starts in work", 1),
             "a realm refused after the look failed to refuse it is told as refused and \
              not as open, which would be the journal's last word on it; another realm's \
-             failure is still told: {told:?}"
+             failure is still told: {said:?}"
         );
-        // The first's is taken, something lets the starts go, and the
-        // second's fails.
-        let mut look = waiting("stop-all-1");
-        gather(&mut look, refused());
-        gather(&mut look, failed());
-        let told = Tending::default().lines(&look, 0);
+        let look = gathered(vec![held(realm, true), held(realm, false)]);
         assert_eq!(
-            (look.refused.len(), told),
+            (look.refused.len(), Tending::default().lines(&look, 0)),
             (0, vec![told_of(&what, 1), told_of("starts in work", 1)]),
-            "a realm whose ask fails after the look refused it is told as open, as it \
-             was left"
+            "a realm whose ask fails after the look refused it, as where something let \
+             its starts go in between, is told as open, as it was left"
         );
-        // Both are taken, the starts let go in between.
-        let mut look = waiting("stop-all-1");
-        gather(&mut look, refused());
-        gather(&mut look, refused());
         assert_eq!(
-            look.refused,
+            gathered(vec![held(realm, true), held(realm, true)]).refused,
             [realm],
             "and one refused twice in a look is told refused once"
         );
-        // The first's hold lands after its node failed to answer, and
-        // the second's list says so.
-        let mut look = waiting("stop-all-1");
-        gather(&mut look, failed());
-        let stand = Asked {
-            listed: true,
-            stand: vec![realm.to_owned()],
-            ..Asked::default()
-        };
-        gather(&mut look, stand);
-        assert_eq!(
-            Tending::default().lines(&look, 0),
-            vec![told_of("starts in work", 1)],
-            "a realm listed as refused after the look failed to refuse it isn't told as \
-             open, which the look's own later list showed it isn't"
-        );
-        // The first's is taken, and the second's list doesn't answer.
-        let mut look = waiting("stop-all-1");
-        gather(&mut look, refused());
-        let unlisted = Asked {
-            listed: true,
-            failed: vec![fails(&what)],
-            ..Asked::default()
-        };
-        gather(&mut look, unlisted);
-        let told = Tending::default().lines(&look, 0);
+        let said = told(vec![held(realm, true), unlisted(realm)]);
         assert!(
-            told.len() == 2
-                && told[0].starts_with("refused agents' starts again")
-                && told[1] == told_of(&what, 1),
+            said.len() == 2
+                && said[0].starts_with("refused agents' starts again")
+                && said[1] == told_of(&what, 1),
             "a list that didn't answer after the look refused a realm says nothing of how \
-             it stands, so both are told: {told:?}"
+             it stands, so both are told: {said:?}"
         );
-        // The first's is taken, something lets the starts go, and the
-        // second lists them open and can't keep the realm to ask it.
-        let mut look = waiting("stop-all-1");
-        gather(&mut look, refused());
-        let unkept = Asked {
-            listed: true,
-            open: vec![realm.to_owned()],
-            failed: vec![fails("record")],
-            ..Asked::default()
-        };
-        gather(&mut look, unkept);
         assert_eq!(
-            Tending::default().lines(&look, 0),
+            told(vec![held(realm, true), unkept(realm)]),
             vec![told_of("record", 1)],
             "a realm listed open and left unasked after the look refused it isn't told \
              as refused, which is no longer how it stands"
+        );
+    }
+}
+
+#[test]
+fn a_hold_a_later_list_of_the_look_shows_landed_is_told_as_refused_again() {
+    for realm in ["late", ""] {
+        let told = |asks: Vec<Asked>| Tending::default().lines(&gathered(asks), 0);
+        let look = gathered(vec![held(realm, false), stand(realm)]);
+        let said = Tending::default().lines(&look, 0);
+        assert!(
+            look.refused == [realm]
+                && said.len() == 2
+                && said[0].starts_with("refused agents' starts again")
+                && said[1] == told_of("starts in work", 1),
+            "a realm the look asked refused, wasn't told stands so and then lists as \
+             refused is told as refused again and not as open: the look saw its starts \
+             open while a stop stood, and its own later list showed them refused: {said:?}"
+        );
+        for twice in [held(realm, false), unlisted(realm), unkept(realm)] {
+            let look = gathered(vec![held(realm, false), twice, stand(realm)]);
+            assert_eq!(
+                look.refused,
+                [realm],
+                "whatever an ask between came to, it is told refused once"
+            );
+        }
+        assert_eq!(
+            gathered(vec![held(realm, false), held(realm, true), stand(realm)]).refused,
+            [realm],
+            "as it is where an ask between refused it"
+        );
+        assert_eq!(
+            told(vec![unlisted(realm), stand(realm)]),
+            Vec::<String>::new(),
+            "a realm whose list didn't answer and then says its starts stand refused was \
+             never seen open, so nothing is told of it"
+        );
+        assert_eq!(
+            told(vec![unkept(realm), stand(realm)]),
+            vec![told_of("record", 1)],
+            "nor is one listed open and never asked told as refused again, which the \
+             look didn't do"
         );
     }
 }
