@@ -647,6 +647,20 @@ mod tests {
         assert_eq!(cost(&store), (6, 6), "and an hour ahead");
     }
 
+    // A time that shows a part of a second is of a file system that
+    // ticks at a jiffy or finer, far inside a tenth of a second.
+    #[test]
+    fn what_changed_at_a_part_of_a_second_is_read_once_a_tenth_of_one_on() {
+        let (_dir, store, claims) = store();
+        store.put_machine(&machine("tern", 64)).expect("kept");
+        let tern = row(&claims, "tern");
+        asked(&[&tern, &claims], 150);
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(cost(&store), (1, 1));
+    }
+
     // A time with no part of a second may be all its file system
     // keeps, and such a one ticks once a second or two.
     #[test]
