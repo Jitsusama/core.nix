@@ -1,5 +1,12 @@
-//! Whether a gate runs on this builder, and how a keep's VM tests' traces
-//! give way to one. A gate holds a lock, shared, for as long as it runs;
+//! Whether a gate runs on this builder, and how a keep gives way to one.
+//! A gate holds a lock, shared, for as long as it runs. A keep beside it
+//! begins no further evaluation of the base's checks, so each kind goes
+//! one chunk at a time until the gates are through (`may_evaluate`): on
+//! 7 December a keep that evaluated as a gate does, beside two gates
+//! that each evaluated a base no keep held, made three trees at once,
+//! and the room sat at its memory limit for twenty minutes while each
+//! gate's evaluation took half an hour. The VM tests it traces alone
+//! after that have a pace of their own:
 //! a keep beside it traces its VM tests `AT_ONCE_BESIDE_A_GATE` at a time,
 //! as memory allows, and begins none after `BESIDE_A_GATE` but the first,
 //! so the next head's record isn't held back. On 13 November keeps that
@@ -90,7 +97,10 @@ pub fn keeping() {
 }
 
 /// Whether a run may begin a further evaluation beside the one it
-/// always has under way.
+/// always has under way: none while memory stalls, and a keep none
+/// while a gate runs here, whose turn it would share. The keep goes on
+/// one chunk at a time, a few gigabytes where eight held thirty, and
+/// takes the rest up again once no gate holds the lock.
 pub fn may_evaluate() -> bool {
     may_evaluate_at(
         KEEPING.load(Ordering::Relaxed),
@@ -103,7 +113,16 @@ pub fn may_evaluate() -> bool {
 /// the gates that hold `lock`, on a machine whose memory stalls as
 /// `memory_stalled` says.
 fn may_evaluate_at(keeping: bool, lock: &Path, memory_stalled: fn() -> bool) -> bool {
-    let _ = (keeping, lock);
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if keeping && a_gate_runs(lock) {
+        if !SAID.swap(true, Ordering::Relaxed) {
+            eprintln!(
+                "changed-checks: a gate runs here, so this keep evaluates one chunk at a \
+                 time while it does"
+            );
+        }
+        return false;
+    }
     !memory_stalled()
 }
 
@@ -255,7 +274,8 @@ mod tests {
         // limit, and each gate's evaluation took half an hour.
         let scratch = Scratch::new("gating-keep");
         let lock = scratch.join("changed-checks/gating.lock");
-        let (calm, stalled): (fn() -> bool, fn() -> bool) = (|| false, || true);
+        let calm: fn() -> bool = || false;
+        let stalled: fn() -> bool = || true;
         assert!(
             may_evaluate_at(true, &lock, calm),
             "with no gate here, a keep began no further evaluation"
