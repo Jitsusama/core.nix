@@ -5334,13 +5334,7 @@ A change found while hearing the other end is said at the next look:
   piece comes it asks the next few at once, one for each of the
   quest's eight turns that no asked file or piece holds, and the one
   that many past each piece after, so a lone large file keeps eight
-  pieces in flight rather than one. A later piece that finds turns
-  free asks that many more, so a file begun behind others crosses
-  faster once they land. A file of the quest's handover takes the
-  seven pieces a quest may ask ahead whatever files hold its turns,
-  and the README and then the handover's files are asked before the
-  rest of the quest's, which go by name, since a session carried
-  there waits on them. Asking ahead takes a file's
+  pieces in flight rather than one. Asking ahead takes a file's
   pieces to share the first one's length, so a first piece over
   64 KiB keeps one in flight. The pieces come back in the order asked.
   Once whole, it is taken as a `File`; a piece that doesn't follow
