@@ -688,4 +688,35 @@ commit 'test(src): it should panic'
 expect 1 main pin-panics "isn't as that commit left it" \
   "a pin a later commit put an attribute above is seen rewritten"
 
+# Three more of the fix, each written after it for a change to a line
+# of the check that no case failed on, and each failing on the check
+# as main had it. A raw string closes on its own count of `#`, and a
+# line may close one and open another:
+git checkout -q -b raw-twice main
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    const DEEP: &str = r##"say() {' '  echo "held"#' '}' 'say"##;' \
+  '    const PAIR: [&str; 2] = [r#"a"#, r#"say() {' '}' 'say"#];' '    #[test]' \
+  '    fn plain() {}' '}' > src/raw.rs
+commit 'test(raw): pin that the raw one is plain'
+expect 0 main raw-twice "0 red first, 1 pin that passed before." \
+  "a pin after raw strings of two marks, and two on a line, is a pin"
+# Every attribute straight above a pin's `#[test]` is its words, not
+# the nearest alone:
+git checkout -q -b pin-panics-above main
+add_test plain '#[allow(unused)]' '#[test]'
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[should_panic]' '#[allow(unused)]' '#[test]' 'fn plain() {}' \
+  > src/tests.rs
+commit 'test(src): it should panic'
+expect 1 main pin-panics-above "isn't as that commit left it" \
+  "a pin a later commit put an attribute above its attributes is seen rewritten"
+# And a `test` commit of no scope is left in main's code as any is:
+git checkout -q -b carried-unscoped main
+echo 'fn helper() {}' > src/other.rs
+commit 'test: a helper'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main carried-unscoped "prove nothing of HEAD's change: plain" \
+  "a pin beside a test commit of no scope that touches code is judged as any test"
+
 exit "${failed}"
