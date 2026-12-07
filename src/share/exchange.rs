@@ -2920,6 +2920,10 @@ struct MarkKept {
     /// ([`Exchange::put_beside`]), which takes it: the quest's
     /// sessions are told why that copy is beside.
     beside: Option<String>,
+    /// The quests the log said wait to move aside for a lasting
+    /// machine's copy, a worker's files of them kept until it comes
+    /// ([`Exchange::keep_waiting`]), which it says once a quest.
+    waited: BTreeSet<String>,
 }
 
 /// This end's part in the talk.
@@ -4910,14 +4914,17 @@ impl Exchange {
     /// for, and nor is a copy this end already put beside its own, nor
     /// the copy of this end's the worker last held ([`only_behind`]):
     /// those are outranked instead ([`Self::outrank`]). None is asked
-    /// of a quest whose record here waits to move aside.
+    /// of a quest whose record here waits to move aside: what the
+    /// worker holds of it is kept until then ([`Self::keep_waiting`]).
     fn written_by_worker(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
         let Ok(ledger) = self.places.ledgers().read(id) else {
             return Vec::new();
         };
         // A record that waits to move aside for a lasting machine's
-        // copy takes no file of a worker's ([`Self::moves_none_aside`]).
+        // copy takes no file of a worker's ([`Self::moves_none_aside`]):
+        // what the worker holds is kept, and asked once that has come.
         if ledger.aside {
+            self.keep_waiting(id, files, ledger.waits_for.as_deref());
             return Vec::new();
         }
         let quest = self.quest(id, &ledger);
@@ -5953,7 +5960,11 @@ impl Exchange {
         files.extend(long.map(|(quest, file)| (quest.as_str(), file.as_str())));
         // A ledger that can't be read counts every file kept of its quest,
         // so a fault here holds a machine rather than letting it go.
-        for (quest, kept) in self.refused_holds.iter().chain(&self.held_back) {
+        // What a worker holds of a record that waits to move aside
+        // counts too ([`Self::keep_waiting`]).
+        let waits = |(quest, _): &(&String, _)| self.places.waits_aside(quest);
+        let waiting = self.ungiven_holds.iter().filter(waits);
+        for (quest, kept) in (self.refused_holds.iter().chain(&self.held_back)).chain(waiting) {
             let ledger = self.places.ledgers().look(quest).ok();
             let carried = ledger
                 .as_deref()
@@ -6948,6 +6959,13 @@ impl Exchange {
                 self.other
             );
         }
+        self.keep_to_hear(id, files);
+    }
+
+    /// Keeps `files`, what a worker says it holds of quest `id`, to
+    /// hear at a later look ([`Exchange::ungiven_holds`]), up to
+    /// [`MOST_FILES`] files a quest.
+    fn keep_to_hear(&mut self, id: String, files: BTreeMap<String, State>) {
         let kept = self.ungiven_holds.entry(id).or_default();
         for (file, state) in files {
             let full = u64::try_from(kept.len()).map_or(true, |len| len >= MOST_FILES);
@@ -6956,6 +6974,30 @@ impl Exchange {
             }
             kept.insert(file, state);
         }
+    }
+
+    /// Keeps what a worker says it holds of quest `id`, given it to
+    /// write, while this machine's record of the quest waits to move
+    /// aside for the copy of `from`, a lasting machine. None of it is
+    /// asked or taken until that copy has come, since a record moved
+    /// aside for a worker's file would leave the worker's README
+    /// nothing to be weighed against ([`Self::moves_none_aside`]). It
+    /// is kept with what a worker holds of a quest not yet given it,
+    /// heard again at the look that finds the wait over
+    /// ([`Self::hear_ungiven_holds`]) and waited on until then
+    /// ([`Self::waiting`]), so a worker that leaves meanwhile isn't
+    /// let go holding the only copy. The log says so once a link a
+    /// quest.
+    fn keep_waiting(&mut self, id: &str, files: &BTreeMap<String, State>, from: Option<&str>) {
+        if self.untaken.mark.waited.insert(id.to_owned()) {
+            said!(
+                "{} holds {id}, whose record here waits to move aside for {}'s copy, so \
+                 what it holds of it is asked once that has come",
+                self.other,
+                from.unwrap_or("another machine"),
+            );
+        }
+        self.keep_to_hear(id.to_owned(), files.clone());
     }
 
     /// A worker's Holds of a quest given it, over what it said of the quest
@@ -6972,7 +7014,8 @@ impl Exchange {
         }
     }
 
-    /// Hears what a worker said it holds of each quest given it since
+    /// Hears what a worker said it holds of each quest given it since,
+    /// and of each whose record here waits to move aside no longer
     /// ([`Exchange::ungiven_holds`]), as a live Holds is, answering what
     /// this end asks for of them. One whose hearing fails is kept for the
     /// next look, since that Holds isn't said again until it changes.
@@ -6980,7 +7023,7 @@ impl Exchange {
         let given: Vec<String> = self
             .ungiven_holds
             .keys()
-            .filter(|id| self.serves(id))
+            .filter(|id| self.serves(id) && !self.places.waits_aside(id))
             .cloned()
             .collect();
         let mut wants = Vec::new();
@@ -9055,15 +9098,16 @@ impl Exchange {
         if !is_quest(id) {
             return Ok(true);
         }
-        if ledgers.shares(id) {
-            return self.takes_shared(id);
-        }
-        // No worker's word begins a share here, or sets a record to
-        // wait: what a worker says it holds of a quest given it is
-        // answered before this ([`Self::heard_of_gate`]), and asks
-        // nothing of a quest this machine doesn't share.
+        // No worker's word takes a quest up, shared here or not, so
+        // none begins a share, sets a record to wait, or is heard as
+        // a node's is: what a worker says it holds of a quest given
+        // it is answered before this ([`Self::heard_of_gate`]), and
+        // asks nothing of a quest this machine doesn't share.
         if self.worker {
             return Ok(false);
+        }
+        if ledgers.shares(id) {
+            return self.takes_shared(id);
         }
         if self.places.ended(id)
             && let Err(why) = self.brings_back(id, files)

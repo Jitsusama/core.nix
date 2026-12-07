@@ -5679,12 +5679,14 @@ A change found while hearing the other end is said at the next look:
   files comes to be written in its place; until then it stays where it
   was, neither read nor said, so a link that drops first leaves it
   there. It moves for no worker's copy, this machine's or one beside
-  it. No worker's word takes a quest up here, and of a record that
-  waits for a lasting machine's copy no file of a worker's is asked,
-  and one that comes is let be, until that copy has come: what a
-  worker writes is weighed against this machine's, file by file, and
-  a record moved aside first would leave it nothing to be weighed
-  against.
+  it. No worker's word takes a quest up here. Of a record that waits
+  for a lasting machine's copy no file of a worker's is asked, and one
+  that comes unasked is let be: what the worker says it holds is
+  kept, said once in the node's log, counted as waited on so a
+  worker leaving isn't let go with it, and heard again at the look
+  that finds the record moved. What a worker writes is weighed
+  against this machine's, file by file, and a record moved aside
+  first would leave it nothing to be weighed against.
   A scratch folder named moves aside as it is named. It is said
   before the files, so a folder's files are carried once heard of.
   An ended quest's record still crosses, so the README saying it ended
