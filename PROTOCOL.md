@@ -15689,9 +15689,12 @@ look has left its cell out for half a minute, and stays refused while
 it does, whatever the clock does. Its cell is told nothing of the
 wait: a sense that waits is in nothing the cell reads, until it is
 there taken or refused. The log says once whose fence the look didn't
-tell and how many of its senses wait: as the wait begins or, where a
-line has no room then or a cell waits on that room, once one has and
-none does, if the wait lasts so long. Each of two presences that
+tell, how many of its senses wait and how many seconds of the wait are
+left as it says so, counted up to a whole one: as the wait begins or,
+where a line has no room then or a cell waits on that room, once one
+has and none does, if the wait lasts so long. Those seconds are to
+when the senses are refused, which the log says in lines that wait on
+room as any do. Each of two presences that
 name one session is
 still a cell of its own, so each senses what is open to every cell and
 neither takes the other's place. No look is made where no cell says a
