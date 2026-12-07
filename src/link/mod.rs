@@ -4804,8 +4804,11 @@ impl HeldBack {
     }
 
     /// Sets aside each held back that wasn't sent since `held_since`,
-    /// to be judged no more, and forgets each let go that wasn't sent
-    /// since `since`. Counts each it set aside in `aside`, for the log.
+    /// to be judged no more until the link judges all it held again
+    /// ([`Self::judge_aged_again`]), and forgets each let go that
+    /// wasn't sent since `since`. Counts each it set aside in `aside`,
+    /// for the log: one judged again and set aside again is counted
+    /// again.
     fn age(&mut self, held_since: i64, since: i64, aside: &mut set_aside::Gathered) {
         let aged: Vec<String> = (self.held.keys())
             .filter(|id| !store::folders::sent_since(id, held_since))
@@ -5270,11 +5273,16 @@ enum Unseated {
 /// no word by then, so no later link finds one dropped, and it is said
 /// here or never. A link that leaves is dropped as it returns, so this
 /// is every end but a node killed outright, whose line is lost.
+///
+/// And it says what the link's log is still owed of the messages it
+/// kept late and of those its keeps set aside
+/// ([`End::say_what_is_left`]).
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
             store::unsaid_still(&self.store, &self.other);
         }
+        self.say_what_is_left();
         if self.waiting.is_empty() || tokio::runtime::Handle::try_current().is_err() {
             return;
         }
@@ -5284,6 +5292,24 @@ impl<S: Store> Drop for End<S> {
 }
 
 impl<S: Store> End<S> {
+    /// Says what the link's log is owed, as the link goes, of the
+    /// messages it kept late since its last keep ([`late`]) and of
+    /// those its keeps set aside since the last line of them
+    /// ([`set_aside`]), which is said once in ten minutes. A link
+    /// that leaves has said both by then and nothing is left to say.
+    /// One dropped where it stood, as each link a node serves is when
+    /// a newer build is installed and as the node stops, took them
+    /// with it: no line covered its last minutes, and the counts in
+    /// a log added up to less than was set aside.
+    fn say_what_is_left(&mut self) {
+        if let Some(line) = self.late.owed(&self.other) {
+            said!("{line}");
+        }
+        if let Some(line) = (self.aside).left(&self.other, HELD_FOR, now()) {
+            said!("{line}");
+        }
+    }
+
     /// Marks the link left as it ends, however it ended, and its machine
     /// out of reach, and gives back how it ended.
     fn leave(&mut self, result: io::Result<Ending>) -> io::Result<Ending> {
@@ -12205,8 +12231,13 @@ impl<S: Store> End<S> {
     fn keep_held_back(&mut self, ending: bool) {
         let since = now() - millis(REACH);
         (self.held_back).age(now() - millis(HELD_FOR), since, &mut self.aside);
-        let at = tokio::time::Instant::now();
-        if let Some(line) = (self.aside).owed(&self.other, HELD_FOR, now(), at, ending) {
+        let line = if ending {
+            (self.aside).left(&self.other, HELD_FOR, now())
+        } else {
+            let at = tokio::time::Instant::now();
+            (self.aside).owed(&self.other, HELD_FOR, now(), at)
+        };
+        if let Some(line) = line {
             said!("{line}");
         }
         let Some(ids) = self.held_back.to_keep() else {
@@ -22029,6 +22060,12 @@ mod tests {
             "ten minutes on, one line says the two set aside since: {said:?}"
         );
         a_keep_past_one_held(&skiff, &mut lines, 3).await;
+        assert_eq!(
+            aside().len(),
+            2,
+            "the keep after the ten-minute line says none, as the ten minutes run anew: {:?}",
+            aside()
+        );
         drop((far_writing, lines));
         let _ = skiff_end.await;
         let said = aside();
@@ -22036,6 +22073,41 @@ mod tests {
             said.len() == 3
                 && said[2].contains("set aside 1 of the messages held back from kestrel"),
             "the link's end says the one set aside since the last line: {said:?}"
+        );
+    }
+
+    // Council 000083's F16, 7 December 2026: a link says what its
+    // keeps set aside once in ten minutes, so it holds up to ten
+    // minutes of them unsaid, and only a link that left said them as
+    // it ended. A node drops each link it serves where it stands as a
+    // newer build is installed, and as it stops, and those took what
+    // they had gathered with them: the counts in a log added up to
+    // less than was set aside. A link dropped says what is left.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_dropped_where_it_stood_says_what_its_keeps_set_aside_since() {
+        let before = crate::lines::said().len();
+        let (skiff, skiff_end, _far_writing, mut lines) = skiff_knowing_osprey().await;
+        let aside = || said_past(before, "of the messages held back from kestrel");
+
+        a_keep_past_one_held(&skiff, &mut lines, 0).await;
+        a_keep_past_one_held(&skiff, &mut lines, 1).await;
+        assert_eq!(
+            aside().len(),
+            1,
+            "the second keep's is gathered, not said: {:?}",
+            aside()
+        );
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = aside();
+        assert!(
+            said.len() == 2
+                && said[1].contains("set aside 1 of the messages held back from kestrel"),
+            "the link dropped says the one set aside since the last line: {said:?}"
         );
     }
 
@@ -22183,6 +22255,46 @@ mod tests {
             1,
             "and the keep after says it no more: {:?}",
             said_past(before, words)
+        );
+    }
+
+    // Council 000083's F16, 7 December 2026: what a link kept late is
+    // said at its next keep and as it leaves, so a link dropped where
+    // it stood, as each a node serves is when a newer build is
+    // installed, took up to a minute of them with it unsaid. It says
+    // them as it is dropped.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_dropped_where_it_stood_says_what_it_kept_late_since_its_last_keep() {
+        let before = crate::lines::said().len();
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let (skiff_end, mut far_writing, _lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let late = recent(5 * 60_000, "2AF2DH", 0);
+        let message = Frame::Message {
+            id: late.clone(),
+            body: json!({"id": late, "from": "2AF2DH", "to": ["@16V6F4"], "text": "a word"}),
+            path: Vec::new(),
+        };
+        says(&mut far_writing, &[message]).await;
+        until(&skiff, |skiff| skiff.message(&late).is_some()).await;
+        let words = "more than a minute after their sending";
+        assert_eq!(
+            said_past(before, words).len(),
+            0,
+            "no keep has come to say it: {:?}",
+            said_past(before, words)
+        );
+
+        skiff_end.abort();
+        let ended = skiff_end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        let said = said_past(before, words);
+        assert!(
+            said.len() == 1 && said[0].contains("1 of the messages kestrel said"),
+            "the link dropped says the one it kept late: {said:?}"
         );
     }
 
