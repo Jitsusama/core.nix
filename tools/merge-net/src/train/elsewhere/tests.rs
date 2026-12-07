@@ -11,14 +11,16 @@ use super::super::tests::{aboard, based, change, git_in, merging, root};
 use super::super::{
     FETCH_WITHIN, OnMain, STOPPED, Splitting, Turn, UNTAKEN_FOR, UNTAKEN_PAUSE, Unsaid,
     after_unsent, begin, begin_by, checkout_in, cut_for_a_run, cut_on_main, fell, folder, ride_out,
-    rider_at, run_git_within, way, way_by, within,
+    rider_at, run_git_within, waits_unsaid, waits_while_held, way, way_by, within,
 };
 use super::*;
 
 mod fall;
 mod kept;
+mod others;
 mod out;
 mod untaken;
+mod waits;
 
 /// A stand-in remote holding main, the state folder of a train whose
 /// checkout is a clone of it, and main's head.
@@ -629,8 +631,9 @@ fn a_cut_the_train_could_say_gives_it_a_run_and_ends_its_wait() {
 // and no kept name is gone, as where the train's git has no leave
 // to write there. Nothing is cut, the push's own words are the
 // reason, and the name that never went up isn't kept, or each try
-// would add one. Asked once each: a second push would be refused
-// the same.
+// would add one. One push is asked, a second would be refused the
+// same, and a listing on each side of it: the train's reading of
+// the runs other trains say, and what is up after the refusal.
 #[test]
 fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_name() {
     let (remote, state, main) = cloned("elsewhere-refused");
@@ -641,13 +644,15 @@ fn a_push_the_remote_refuses_while_it_lists_its_refs_cuts_nothing_and_keeps_no_n
     let refuses = asking_as(&state, &asked, |arguments| arguments[0] == "push", DENIED);
     let cut = cut_on_main(&state, &refuses, &[], NOW);
     let asks = asked.borrow();
-    let count = |word: &str| asks.iter().filter(|ask| ask.starts_with(word)).count();
+    let verbs: Vec<&str> = asks
+        .iter()
+        .filter_map(|ask| ask.split(' ').next())
+        .collect();
     assert!(
         matches!(&cut, Ok(OnMain::Unsaid(why)) if why.contains(DENIED))
-            && count("checkout") == 0
-            && (count("push"), count("ls-remote")) == (1, 1),
+            && verbs == ["fetch", "rev-parse", "ls-remote", "push", "ls-remote"],
         "a train whose push the remote refused, its listing answering, cut a candidate, or \
-         didn't give the push's words, or asked more than one push and one listing: \
+         didn't give the push's words, or asked other than one push between two listings: \
          {cut:?}, {asks:?}"
     );
     assert!(

@@ -1613,7 +1613,11 @@ fn a_rider_that_clashes_only_with_a_rider_before_it_falls_saying_so() {
 
 #[test]
 fn a_train_nothing_holds_waits_for_nothing() {
-    assert!(!waits_while_held(|| None), "nothing held, no wait");
+    let (nowhere, git) = (Path::new("no state folder"), |_: &[&str]| Ok(String::new()));
+    assert!(
+        !waits_while_held(nowhere, &git, || None),
+        "nothing held, no wait"
+    );
 }
 
 #[test]
@@ -1626,7 +1630,11 @@ fn a_held_train_waits_until_the_hold_goes() {
             from: Some("16V6F4".to_owned()),
         })
     };
-    assert!(waits_while_held(held), "a hold is waited out");
+    let (nowhere, git) = (Path::new("no state folder"), |_: &[&str]| Ok(String::new()));
+    assert!(
+        waits_while_held(nowhere, &git, held),
+        "a hold is waited out"
+    );
     assert_eq!(asked.get(), 4, "the wait ends only once the hold has gone");
 }
 

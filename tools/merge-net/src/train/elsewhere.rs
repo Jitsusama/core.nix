@@ -26,13 +26,19 @@
 //! candidate, is taken back unless the train holds the right of way.
 //! A way out asks one push. Where git itself failed that, the
 //! remote has answered, so what is up is read and the names still
-//! there are taken away with one more. Where it was stopped at its
-//! bound the way out asks no more, as the next run waits on it: the
-//! names stay kept, and the next run's push, or the next ride's
-//! beginning, reads what is up and takes them away.
-//! A ref left up for the next run stays up while the train waits
-//! with no run, as where its net is held, though the right of way
-//! lapses meanwhile: the age its name gives is all that bounds it.
+//! there are taken away with one more: a link that stalls just
+//! after that answer still costs the way out each ask's bound, the
+//! price of reading where the remote answers. Where it was stopped
+//! at its bound the way out asks no more, as the next run waits on
+//! it: the names stay kept, and the next run's push, or the next
+//! ride's beginning, reads what is up and takes them away.
+//! A ref left up for the next run comes down where the train waits
+//! with no run: as its net is held, where a turn takes no rider, as
+//! while each waits on GitHub, and while a fall can't be kept. Every
+//! other train reads the ref as a run and yields to it, so a train
+//! that only waits says none, whatever right of way it holds, and
+//! says its run again at its next cut. That reverses what held
+//! while nothing read a ref, when one stayed up through a hold.
 //!
 //! Each name is kept in `runs-up` in the train's folder before it is
 //! pushed. A train that was killed leaves its ref up, and the next
@@ -44,12 +50,29 @@
 //! read is never written over: nothing is put up or taken back
 //! until it reads.
 //!
-//! Reading the refs, and holding one to its age by its name, is
-//! `ready`'s, in a change of its own: until then a ref holds nothing.
-//! A ref up proves nothing of who put it there, nor that a train
-//! goes: a train that was killed, or whose state folder was lost,
-//! leaves one nothing takes back. So a reader holds a ref only to
-//! the age its name gives, from its first version on.
+//! A train reads the refs too, before it cuts and again after its
+//! own push. While another train's says a run it cuts nothing and
+//! takes its own back; of two that went up at once the lesser name
+//! runs, each reaching that answer with no word from the other. A
+//! ref is held to its age, read from its name: as old as the longest
+//! a run is taken to last (`LONGEST_RUN`) it says no run, so one
+//! never taken back lets go, and one dated ahead of this machine's
+//! clock says a run only within a few minutes (`AHEAD`), so a name
+//! dated far ahead holds nothing. A train whose clock runs further
+//! ahead than that goes unheard by the others. A train whose
+//! second reading came before another's push, and whose name is
+//! the greater, runs beside that one: two machines' clocks and a
+//! slow push can still cross, which costs what two trains cost
+//! before. A train that yields keeps its riders aboard and reads
+//! again after a pause, for as long as another's run is said:
+//! nothing here gives it a turn, so a train elsewhere that runs
+//! without a break keeps this one waiting.
+//!
+//! Holding a change that would merge alone to the refs is `ready`'s,
+//! in a change of its own. A ref up proves nothing of who put it
+//! there, nor that a train goes: a train that was killed, or whose
+//! state folder was lost, leaves one nothing takes back. So a
+//! reader holds a ref only to the age its name gives.
 
 use std::collections::hash_map::RandomState;
 use std::fs;
@@ -58,7 +81,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::landing::one_line;
-use super::right_of_way::{self, Ended, Way};
+use super::right_of_way::{self, Ended, LONGEST_RUN, Way};
 
 /// Git in the train's checkout: what it says, or why it failed.
 type Git<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
@@ -181,9 +204,121 @@ fn push(git: Git, puts: Option<&str>, takes: &[String]) -> Result<(), String> {
     git(&words.collect::<Vec<_>>()).map(drop)
 }
 
+/// How far ahead of this machine's clock a name may be dated and
+/// still say a run. Two machines' clocks stand apart by seconds; a
+/// name dated further ahead would say a run for longer than one
+/// lasts, and one dated far ahead for good.
+const AHEAD: u64 = 5 * 60;
+
+/// The runs other trains say at `now`, among the refs `up` on
+/// the remote: each with when it began, that isn't one of `own`, is
+/// a name a train gives, and is dated neither as far back as a run
+/// lasts nor further ahead than two clocks stand apart (`AHEAD`).
+fn others<'a>(up: &'a [String], own: &[String], now: u64) -> Vec<(u64, &'a str)> {
+    let named = up.iter().filter(|name| !own.contains(name));
+    let runs = named.filter_map(|name| Some((began(name)?, name.as_str())));
+    let young = |began: u64| began.saturating_sub(now) <= AHEAD && now < began + LONGEST_RUN;
+    runs.filter(|(began, _)| young(*began)).collect()
+}
+
+/// What `other`, a run another train says, says at `now`: its ref,
+/// and how long ago its name says it went up, or how far ahead of
+/// this machine's clock it is dated.
+fn says((began, other): (u64, &str), now: u64) -> String {
+    let minutes = began.abs_diff(now) / 60;
+    let when = if began > now {
+        format!("dated {minutes} minutes ahead of this machine's clock")
+    } else {
+        format!("put up {minutes} minutes ago")
+    };
+    format!("{other} on the remote, {when}, says a merge train in another checkout runs")
+}
+
+/// How `other`, a run another train says, lets go, as said at `now`
+/// to whoever waits on it. A ref up proves no run and no train, so
+/// the wait is given its end, and what ends it sooner: the name
+/// says a run only to its age, a train that still runs replaces it,
+/// and the push that takes it away is for a ref whose train is
+/// gone, since against a live train's it opens main beside a run.
+fn lets_go((began, other): (u64, &str), now: u64) -> String {
+    let until = began.saturating_add(LONGEST_RUN);
+    let left = until.saturating_sub(now).div_ceil(60);
+    format!(
+        "that name says so for at most {left} more minutes, a train still running puts up \
+         a younger one, and where its train was killed or its state folder lost `git push \
+         origin :{other}` takes it away"
+    )
+}
+
+/// Why the train under `root` cuts nothing beside `other`, the run
+/// another train says at `now`, its own refs taken back
+/// through `git`: a ref of its own left up would say a run that
+/// isn't cut, and hold that train in turn.
+fn yields(root: &Path, git: Git, other: (u64, &str), now: u64) -> String {
+    let said = format!("{}: {}", says(other, now), lets_go(other, now));
+    and_what_stays(root, git, said)
+}
+
+/// `said`, and beside it what taking back the refs of the train
+/// under `root` through `git` left up: a ref of its own left there
+/// says a run that isn't cut, to every other train.
+fn and_what_stays(root: &Path, git: Git, said: String) -> String {
+    match take_back(root, git) {
+        Some(left) => format!("{said}; and {left}"),
+        None => said,
+    }
+}
+
+/// What saying a run came to, where the remote answered.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Said {
+    /// The run's ref is up, by this name.
+    Up(String),
+    /// Another train says a run, so this one cuts nothing: why.
+    Yields(String),
+}
+
 /// Say on the remote, through `git`, that the train under `root`
-/// runs from `now` on the main at `base`: the name of the ref it put
-/// up, every name kept from before taken away in the same push.
+/// runs from `now` on the main at `base`, where no other train says
+/// it does (`put_up`). The runs said are read before the push and
+/// again after it, where another's of a lesser name runs in this
+/// one's place. Of several it yields to, the youngest is the one
+/// named, as it lets go last.
+///
+/// # Errors
+///
+/// Why the train couldn't say so, for its log: nothing tells
+/// whether another train runs, and its ref isn't up, or the reason
+/// names the ref that couldn't be taken back.
+pub(super) fn say(root: &Path, git: Git, base: &str, now: u64) -> Result<Said, String> {
+    let read = || {
+        up(git).map_err(|why| {
+            let why = heard(&why);
+            format!("whether another checkout's train runs couldn't be read from the remote: {why}")
+        })
+    };
+    let said = read()?;
+    if let Some(other) = others(&said, &kept(root)?, now).into_iter().max() {
+        return Ok(Said::Yields(yields(root, git, other, now)));
+    }
+    let name = put_up(root, git, base, now)?;
+    // A listing that fails after the push leaves a ref that says a
+    // run nothing cuts, so it comes back down: over a link that just
+    // dropped the listing that push likely fails too, and is said.
+    let said = read().map_err(|why| and_what_stays(root, git, why))?;
+    let ours = (now, name.as_str());
+    let lesser = others(&said, &kept(root)?, now)
+        .into_iter()
+        .filter(|other| *other < ours);
+    Ok(match lesser.max() {
+        Some(other) => Said::Yields(yields(root, git, other, now)),
+        None => Said::Up(name),
+    })
+}
+
+/// Put up through `git` the ref of the run the train under `root`
+/// begins at `now` on the main at `base`: its name, every name kept
+/// from before taken away in the same push.
 ///
 /// # Errors
 ///
