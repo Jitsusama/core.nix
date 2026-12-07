@@ -181,8 +181,10 @@ impl Tending {
     /// first look after the step at most, where it would otherwise
     /// read as let go or started minutes before until the clock passed
     /// when it was. A clock put right after it reads as one stepped
-    /// forward, which forgets both, so what comes next is told plainly
-    /// where a clock that never stepped would have told the warning.
+    /// forward, which forgets both where that puts it more than
+    /// [`LET_GO_MS`] past what is held, so what comes next is then
+    /// told plainly where a clock that never stepped would have told
+    /// the warning.
     fn stepped(&mut self, at: u64) {
         let timers = self.found_running.values_mut();
         for last in self.refused.values_mut().chain(timers) {
