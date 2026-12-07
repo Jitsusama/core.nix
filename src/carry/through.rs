@@ -1014,7 +1014,11 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
 /// each whole, beside it and renamed into place. Any other that names
 /// another session than its file stops the carry, since it can't be
 /// told whose it is, and so does one too long to read; what stands at
-/// a refusal's name and is no file is passed over ([`changed`]).
+/// a refusal's name and is no file is passed over ([`changed`]), and
+/// so is one filed under what could be no session's id
+/// ([`names_a_mark`]), as a done file so named starts nothing: until
+/// the change after 7 December 2026's any name ending as a refusal's
+/// does was read, and opened the carry's failure as it stood.
 fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
@@ -1028,6 +1032,9 @@ fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, Str
         let Some(session) = named.strip_suffix(REFUSED) else {
             continue;
         };
+        if !names_a_mark(session) {
+            continue;
+        }
         if let Some(why) = refusal(&path, session, since)? {
             refused.push(Refused {
                 session: session.to_owned(),
@@ -1100,7 +1107,7 @@ fn changed(path: &Path, since: jiff::Timestamp) -> Option<(Plain, Changed)> {
 /// What a carry makes of the refusal at its session's name, as both
 /// its readers weigh it ([`weighed`]).
 enum Weighed {
-    /// Not there, or not whole yet.
+    /// Not there, not whole yet, or not read this time.
     Unread,
     /// Its session's own, whatever time it says.
     Own(Refusal),
@@ -1153,18 +1160,44 @@ fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
 }
 
 /// What the refusal that `stands` at `path` says, or nothing while it
-/// isn't whole. One longer than is read of a done file
-/// ([`DONE_LARGEST`]), or that can't be read once opened, is an error:
-/// a session meant something by it that can't be told, so it stops
-/// the carry as one naming another session does, and nothing of it is
-/// kept or quoted.
+/// isn't whole or its reading fails, which says nothing of what its
+/// session meant, so it is read again at the next look, as the done
+/// file beside it is. One longer than is read of a done file
+/// ([`DONE_LARGEST`]) is an error: a session meant something by it
+/// that can't be told, so it stops the carry as one naming another
+/// session does, and nothing of it is kept or quoted. It stops each
+/// carry of its session until it is moved, so the error says to.
+///
+/// Why it refused is its writer's words, as the session it names is,
+/// and both readers say it on, so it is escaped and cut here
+/// ([`escaped_and_cut`], [`WHY_SAID`]): until the change after 7
+/// December 2026's it went on whole and as it stood.
 fn said(stands: Plain, path: &Path) -> Result<Option<Refusal>, String> {
     match stands.whole() {
-        Ok(read) => Ok(serde_json::from_slice::<Refusal>(&read).ok()),
-        Err(why) => Err(format!(
-            "{} is read as no session's refusal, since {why}",
-            path.display()
+        Ok(read) => Ok(serde_json::from_slice::<Refusal>(&read)
+            .ok()
+            .map(|one| Refusal {
+                why: escaped_and_cut(&one.why, WHY_SAID),
+                ..one
+            })),
+        Err(Unwhole::Unread(_)) => Ok(None),
+        Err(long @ Unwhole::Long) => Err(format!(
+            "{} is read as no session's refusal, since {}: move it out of the handover",
+            named(path),
+            long.why()
         )),
+    }
+}
+
+/// `path`, a refusal's, as an error of it names it: its folder as it
+/// is, and its file's name, a session's words, escaped and cut as a
+/// stray done file's is ([`escaped_and_cut`]).
+fn named(path: &Path) -> String {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let name = escaped_and_cut(&name, STRAY_NAMED);
+    match path.parent() {
+        Some(folder) => folder.join(&name).display().to_string(),
+        None => name,
     }
 }
 
@@ -1176,7 +1209,7 @@ fn own(one: Refusal, path: &Path, session: &str) -> Result<Refusal, String> {
     if one.session != session {
         return Err(format!(
             "{} names {}, not its own session, so whose refusal it is can't be told",
-            path.display(),
+            named(path),
             escaped_and_cut(&one.session, STRAY_NAMED)
         ));
     }
@@ -1199,9 +1232,11 @@ pub const UNREADABLE_REFUSAL: &str = "its refusal couldn't be read";
 /// did: [`UNREADABLE_REFUSAL`] when its refusal there can't be told as
 /// its own, since its session meant one, handing `say` the reader's
 /// error, path and all, so it can still be found, once until it reads
-/// again, as `unreadable` keeps it. What is kept is the error's words,
-/// so a refusal written again naming the same other session is the
-/// outage already said, and is said no more while that is held.
+/// again, as `unreadable` keeps it. What is kept is one error a file
+/// ([`Unreadable::first_of`]), so a refusal written again naming
+/// another session, the same or a new one each time, or grown too
+/// long, is the outage already said, and is said no more while that
+/// is held.
 pub fn refused(
     handover: &Path,
     session: &str,
@@ -1211,7 +1246,7 @@ pub fn refused(
 ) -> Option<String> {
     let path = handover.join(format!("{session}{REFUSED}"));
     // Each error names the file first.
-    let about = path.display().to_string();
+    let about = named(&path);
     let Some((stands, changed)) = changed(&path, since) else {
         // Passed over, it's read only while an outage of it is held, to
         // learn whether that outage ended, whoever asks: it has once the
@@ -1238,7 +1273,7 @@ pub fn refused(
         // say it again at every judgement (7 December 2026).
         Weighed::Earlier => None,
         Weighed::Anothers(error) => {
-            if unreadable.first(&error) {
+            if unreadable.first_of(&about, &error) {
                 say(&error);
             }
             Some(UNREADABLE_REFUSAL.to_owned())
@@ -1259,6 +1294,19 @@ impl Unreadable {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(error.to_owned())
+    }
+
+    /// Whether `error`, which begins with `about`, is the first said
+    /// of what it is about since that read again: one error is held
+    /// of each, so what can't be read in a new way each time it is
+    /// asked for, as a file its writer changes may, is said once and
+    /// kept once.
+    pub fn first_of(&self, about: &str, error: &str) -> bool {
+        let mut said = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        !said.iter().any(|one| one.starts_with(about)) && said.insert(error.to_owned())
     }
 
     /// Whether an error said that begins with `about` is held.
@@ -1432,7 +1480,7 @@ const DONE_LARGEST: u64 = 1 << 20;
 /// file's name, a pipe or a link to what never ends included, holds a
 /// carry or floods it.
 fn done_read(path: &Path) -> Result<String, String> {
-    let read = plain(path)?.whole()?;
+    let read = plain(path)?.whole().map_err(|unwhole| unwhole.why())?;
     String::from_utf8(read).map_err(|_| "it holds no carry's done file".to_owned())
 }
 
@@ -1463,23 +1511,40 @@ fn plain(path: &Path) -> Result<Plain, String> {
     Ok(Plain { file, kind })
 }
 
+/// Why a file opened in a handover isn't read whole ([`Plain::whole`]).
+enum Unwhole {
+    /// It holds more than [`DONE_LARGEST`] bytes.
+    Long,
+    /// Reading it failed, as this says.
+    Unread(io::Error),
+}
+
+impl Unwhole {
+    /// Why, as it is said of the file.
+    fn why(&self) -> String {
+        match self {
+            Self::Long => format!("it is longer than the {DONE_LARGEST} bytes read of one"),
+            Self::Unread(error) => format!("it can't be read ({error})"),
+        }
+    }
+}
+
 impl Plain {
     /// All it holds, or why that isn't read: more than
     /// [`DONE_LARGEST`] bytes, as it stood when opened or as it grew
-    /// while it was read.
-    fn whole(self) -> Result<Vec<u8>, String> {
+    /// while it was read, or a read that failed.
+    fn whole(self) -> Result<Vec<u8>, Unwhole> {
         use io::Read;
-        let long = || format!("it is longer than the {DONE_LARGEST} bytes read of one");
         if self.kind.len() > DONE_LARGEST {
-            return Err(long());
+            return Err(Unwhole::Long);
         }
         let mut read = Vec::new();
         self.file
             .take(DONE_LARGEST + 1)
             .read_to_end(&mut read)
-            .map_err(|error| format!("it can't be read ({error})"))?;
+            .map_err(Unwhole::Unread)?;
         if u64::try_from(read.len()).is_ok_and(|length| length > DONE_LARGEST) {
-            return Err(long());
+            return Err(Unwhole::Long);
         }
         Ok(read)
     }
@@ -4258,7 +4323,9 @@ mod tests {
     fn a_pipe_at_a_refusals_name_holds_no_carry() {
         let handover = tempfile::tempdir().expect("a handover");
         let at = handover.path().to_path_buf();
-        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        // The pipe is stamped by the clock as it is made, so it reads
+        // as changed since whatever that clock says.
+        let began = jiff::Timestamp::UNIX_EPOCH;
         let pipe = at.join("s-pipe.refused.json");
         let made = std::process::Command::new("mkfifo")
             .arg(&pipe)
@@ -4272,8 +4339,8 @@ mod tests {
             let _ = saying.send((hands, node));
         });
         let read = said.recv_timeout(Duration::from_secs(20));
-        // A reader held opening the pipe is let go, so a failure here
-        // leaves no thread waiting behind it.
+        // The first reader held opening the pipe is let go; the second,
+        // held too where both wait, ends with the tests' process.
         let flags = rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::NONBLOCK;
         drop(rustix::fs::open(&pipe, flags, rustix::fs::Mode::empty()));
         assert_eq!(
@@ -4362,10 +4429,13 @@ mod tests {
             stopped.contains("names s") && !stopped.contains('\u{1b}'),
             "it says whom it names, with no character a terminal obeys: {stopped:?}"
         );
+        let quoted = stopped
+            .split_once("names ")
+            .and_then(|(_, after)| after.split_once(", not its own session"))
+            .map_or(usize::MAX, |(name, _)| name.chars().count());
         assert!(
-            stopped.len() < 400,
-            "and no more of the name than a session's id is long: {}",
-            stopped.len()
+            quoted <= super::STRAY_NAMED + 3,
+            "and no more of the name than a session's id is long: {quoted}"
         );
     }
 
