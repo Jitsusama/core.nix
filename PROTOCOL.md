@@ -5365,15 +5365,16 @@ in order and says each step:
    doesn't declare it takes carries, so nothing is carried there (a
    worker is lent by a provider's link, reaches aquifer, or leaves
    within 30 days)`.
-   For now, so is every carry to a machine a provider's link lent, a
-   room for agents and a worker that takes carries included, since a
-   session carried to one ended where it ran and started nowhere: the
-   node answers `"Takes"` for any arrival there, and refuses a carry
-   of its own, with `tern is a room or a worker, where a carried
-   session doesn't start yet, so nothing is carried there and each
-   session stays where it runs; start a new session there instead`.
-   What is said below of a carry to a room or a worker holds again
-   once one is shown to start there.
+   So is every carry to a machine a provider's link lent, a room for
+   agents and a worker that takes carries included, whose `declared`
+   doesn't say `starts_carried`, since a session carried to one
+   ended where it ran and started nowhere: the node answers
+   `"Takes"` for any arrival there, and refuses a carry of its own,
+   with `tern is a room or a worker, where a carried session doesn't
+   start yet, so nothing is carried there and each session stays
+   where it runs; start a new session there instead`. What is said
+   below of a carry to a room or a worker holds for one that says
+   it.
    So is a carry whose sessions' starts the
    machine wouldn't take: the node is asked `"Takes"` once, with each
    session's arrival and the quest's own, and its refusal is said, as
@@ -7726,6 +7727,14 @@ machine in the cloud as one of the person's own, though it declares
 `costs_money`, where no provider's link lent it, it reaches no
 `aquifer`, and its `leaves_at`, or its make's end, is more than 30 days
 out (Carrying a Quest).
+Where true, `starts_carried` says a carried session starts on a
+machine a provider's link lent, a room included: its launcher makes
+a carry's arrival a session, so whoever sets what the machine
+declares says it only together with a launcher that does. A carry to
+a lent machine that doesn't say so is refused (Carrying a Quest); a
+build before the word reads none and says none, and one of the
+person's own machines needs none. Said in any shape but `true`, it
+is read as not said, with all else the machine declares.
 Where true, `kept` says a machine is never software's to drain or
 stop, as the machine a realm's builds are signed on, or one holding
 work no other machine can take: what weighs whether the machines that
