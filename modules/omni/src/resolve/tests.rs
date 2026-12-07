@@ -351,6 +351,23 @@ fn holding_a_machines_link_off_runs_myceliums_hold_off() {
 }
 
 #[test]
+fn going_to_a_session_runs_the_portal_with_no_word_of_omnis_own() {
+    // The portal is the one window into a session, and nothing omni
+    // routed reached it. The help test reads the table back, so only
+    // this pins the command itself, and that the route adds no word to
+    // it: no session named leaves the choice to the portal, which goes
+    // to the first that needs Joel or opens its finder. What the portal
+    // makes of the words after it is the portal's to say.
+    for (line, command) in [
+        ("session go", "portal"),
+        ("mycelium sessions go ABC", "portal ABC"),
+        ("cell go gate room", "portal gate room"),
+    ] {
+        assert_eq!(planned(line), runs(command, "go"), "{line}");
+    }
+}
+
+#[test]
 fn the_shared_flags_before_the_action_are_passed_on() {
     assert_eq!(
         planned("--json cell --color never list ABC"),

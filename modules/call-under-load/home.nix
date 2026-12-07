@@ -20,6 +20,9 @@ let
   # The camera the camera program takes (modules/camera/home.nix), where
   # it's imported, and otherwise the machine's.
   device = config.jitsusama.camera.device or osConfig.jitsusama.camera.device or null;
+  # The minute past each hour, UTC, that the test call's timer ticks at.
+  # The run is told it, and skips a tick stamped off it (src/gate.rs).
+  minute = 35;
 in
 {
   imports = [ ../subvolumes/home.nix ];
@@ -45,6 +48,12 @@ in
     Service = {
       Type = "oneshot";
       ExecStart = "${lib.getExe package} run";
+      # systemd counts a started timer's next tick from its last, so one
+      # stopped over its minute ticks the moment it starts, and a switch
+      # starts a timer it finds stopped: on 7 December two switches each
+      # began a test call in their own minute. The run knows its minute
+      # and skips such a tick; one started by hand still runs.
+      Environment = [ "CALL_UNDER_LOAD_MINUTE=${toString minute}" ];
       # It exits 69 when what it needs isn't there: the calendar unread (an
       # account signed out of Google, a VM test), Chrome missing, or no word
       # on whether Joel is in a call. That hour is skipped, not failed, and
@@ -144,7 +153,9 @@ in
   systemd.user.timers.call-under-load = {
     Unit.Description = "Measures Joel's calls and apps under load, each hour";
     Timer = {
-      OnCalendar = "*:35";
+      # In UTC, as the run reads the minute its tick was stamped in,
+      # so a zone half an hour off the hour leaves the two agreeing.
+      OnCalendar = "*:${toString minute} UTC";
       Persistent = false;
     };
     Install.WantedBy = [ "timers.target" ];

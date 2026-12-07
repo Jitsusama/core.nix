@@ -23,6 +23,19 @@
 //! Nothing kept is nothing known, and the chunks are then those weight
 //! alone makes.
 //!
+//! Each chunk's time is kept as the chunk ends. They were kept together
+//! once a whole side had evaluated, so a run that was stopped, or that
+//! one chunk failed, kept nothing, and the slow first runs of a machine
+//! are the ones most often stopped: on 7 December a room's start ended
+//! every gate that would have been its first to learn. A keep takes its
+//! turn behind a lock beside the file, since a run's two sides end
+//! chunks together and each keep reads what is kept before it writes.
+//! It waits a second for the turn and no longer: a hint isn't worth a
+//! gate standing still behind a run that was stopped mid-keep. And as a
+//! stopped run keeps the chunks that ended, which are the quick ones,
+//! a chunk holding a check of no known cost begins before any whose
+//! checks are all known.
+//!
 //! The costs are a hint, kept by system and check name alone, so two
 //! repositories on a machine share them for checks of one name. They
 //! never change which checks are evaluated, only which go together, with
@@ -38,7 +51,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -95,22 +108,64 @@ pub fn keeping(cache: &Path, system: &str) -> PathBuf {
         .join(format!("costs-{system}.json"))
 }
 
+/// How often a keep asks for its turn before it gives its chunk's cost
+/// up, and how long it waits between: a second in all. A turn lasts one
+/// read and one write, a few milliseconds, so a longer wait is for a
+/// run stopped mid-keep.
+const ASKS: u32 = 100;
+const BETWEEN: Duration = Duration::from_millis(10);
+
 /// The costs kept at `at`.
 pub fn kept(at: &Path) -> Costs {
-    // No file, or one that doesn't read, is nothing known: the chunks are
-    // then cut by weight alone, as they are on a machine's first run.
-    let text = fs::read_to_string(at).ok();
-    let read: BTreeMap<String, Value> = text
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-    read.into_iter()
+    // A file that can't be read is nothing known: the chunks are then
+    // cut by weight alone, as they are on a machine's first run.
+    read(at).unwrap_or_default()
+}
+
+/// The costs kept at `at`, none where no file is or it holds no costs,
+/// text that isn't text included, so a keep mends such a file; or why
+/// the file couldn't be read: a keep writes over what it read, so one
+/// that couldn't read keeps nothing.
+fn read(at: &Path) -> std::io::Result<Costs> {
+    use std::io::ErrorKind::{InvalidData, NotFound};
+    let text = match fs::read_to_string(at) {
+        Ok(text) => text,
+        Err(error) if matches!(error.kind(), NotFound | InvalidData) => String::new(),
+        Err(error) => return Err(error),
+    };
+    let read: BTreeMap<String, Value> = serde_json::from_str(&text).unwrap_or_default();
+    Ok(read
+        .into_iter()
         .filter_map(|(name, cost)| {
             let each = cost.get(0)?.as_u64()?.min(MOST_EACH);
             // A count of none says no chunk measured it.
             let of = usize::try_from(cost.get(1)?.as_u64()?).ok()?;
             (of > 0).then_some((name, Cost { each, of }))
         })
-        .collect()
+        .collect())
+}
+
+/// The turn the lock at `lock` gives, asked for `asks` times.
+fn turn(lock: &Path, asks: u32) -> Result<fs::File, String> {
+    let unreadable = |error: &dyn std::fmt::Display| format!("{}: {error}", lock.display());
+    if let Some(folder) = lock.parent() {
+        fs::create_dir_all(folder).map_err(|error| unreadable(&error))?;
+    }
+    let file = fs::File::create(lock).map_err(|error| unreadable(&error))?;
+    for ask in 1..=asks {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(fs::TryLockError::WouldBlock) if ask < asks => {
+                // Polls: the loop asks again each ten milliseconds.
+                std::thread::sleep(BETWEEN);
+            }
+            Err(fs::TryLockError::WouldBlock) => {}
+            Err(fs::TryLockError::Error(error)) => return Err(unreadable(&error)),
+        }
+    }
+    Err(unreadable(
+        &"another run held it for as long as a keep waits",
+    ))
 }
 
 /// Take in what one chunk's evaluation `took`: its own cost apart, each
@@ -137,31 +192,51 @@ pub fn learn(costs: &mut Costs, chunk: &[String], took: Duration) {
     }
 }
 
-/// Keep at `at` what these chunks' evaluations took, with what is kept
-/// there already. Costs only shape the next run's chunks, so one that
-/// can't be kept is said and the run goes on.
-pub fn take_in(at: &Path, measured: &[(&[String], Duration)]) {
-    static WRITES: AtomicU64 = AtomicU64::new(0);
-    let mut costs = kept(at);
-    for (chunk, took) in measured {
-        learn(&mut costs, chunk, *took);
-    }
-    let text: BTreeMap<&String, Value> = costs
-        .iter()
-        .map(|(name, cost)| (name, json!([cost.each, cost.of])))
-        .collect();
-    let write = WRITES.fetch_add(1, Ordering::Relaxed);
-    let writing = at.with_extension(format!("{}-{write}.writing", std::process::id()));
-    let written = at
-        .parent()
-        .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| crate::whole::written(at, &writing, &(json!(text).to_string() + "\n")));
-    if let Err(error) = written {
-        let _ = fs::remove_file(&writing);
+/// Keep at `at` what one chunk's evaluation took, with what is kept
+/// there already, behind the lock beside it: of two keeps at once, the
+/// second reads what the first wrote. Costs only shape the next run's
+/// chunks, so a cost that can't be kept is given up, the first said,
+/// once a run, and the run goes on. `unkept` is the evaluation's own
+/// word that one was: its keeps after that ask for their turn once
+/// and don't wait, as whatever held the turn likely holds it still.
+pub fn take_in(at: &Path, unkept: &AtomicBool, chunk: &[String], took: Duration) {
+    static SAID: AtomicBool = AtomicBool::new(false);
+    // One name serves every keep, as each has its turn: what a keep
+    // killed before its rename left there, the next writes over.
+    let writing = at.with_extension("writing");
+    let asks = if unkept.load(Ordering::Relaxed) {
+        1
+    } else {
+        ASKS
+    };
+    let written = turn(&at.with_extension("lock"), asks).and_then(|turn| {
+        let written = read(at)
+            .and_then(|mut costs| {
+                learn(&mut costs, chunk, took);
+                let text: BTreeMap<&String, Value> = costs
+                    .iter()
+                    .map(|(name, cost)| (name, json!([cost.each, cost.of])))
+                    .collect();
+                crate::whole::written(at, &writing, &(json!(text).to_string() + "\n"))
+            })
+            .map_err(|error| {
+                let _ = fs::remove_file(&writing);
+                format!("{}: {error}", at.display())
+            });
+        // Let go of before the file closes: a program another thread
+        // starts holds a copy of the file until it runs, and the turn
+        // with it, which closing leaves held (`gating.rs`).
+        let _ = turn.unlock();
+        written
+    });
+    let Err(error) = written else {
+        return;
+    };
+    unkept.store(true, Ordering::Relaxed);
+    if !SAID.swap(true, Ordering::Relaxed) {
         eprintln!(
-            "changed-checks: what the checks cost to evaluate couldn't be kept at {}, so the \
-             next run cuts its chunks as this one did: {error}",
-            at.display()
+            "changed-checks: what a chunk cost to evaluate couldn't be kept, so the next run \
+             may cut its chunks as this one did; said once a run: {error}"
         );
     }
 }
@@ -202,13 +277,18 @@ pub fn cut<'a>(names: &'a [String], costs: &Costs) -> Vec<&'a [String]> {
     chunks
 }
 
-/// The order to begin these chunks in: the costliest first, by whole
-/// seconds, so the longest never begins late and ends the evaluation
-/// alone; and among those costing the same, as all do where nothing is
-/// known, as [`checks::begin_order`] has them.
+/// The order to begin these chunks in. First each that holds a check
+/// of no known cost: a run stopped part-way keeps the chunks that
+/// ended, so the ones it didn't reach are the slow ones as likely as
+/// new ones, and one begun early that proves quick costs a place for
+/// a moment. Then the costliest first, by whole seconds, so the
+/// longest never begins late and ends the evaluation alone. Among
+/// those alike in both, as all are where nothing is known, as
+/// [`checks::begin_order`] has them.
 pub fn order(chunks: &[&[String]], costs: &Costs) -> Vec<usize> {
+    let all_known = |at: usize| chunks[at].iter().all(|name| costs.contains_key(name));
     let mut order = checks::begin_order(chunks);
-    order.sort_by_key(|&at| std::cmp::Reverse(of(costs, chunks[at])));
+    order.sort_by_key(|&at| (all_known(at), std::cmp::Reverse(of(costs, chunks[at]))));
     order
 }
 
@@ -307,14 +387,28 @@ mod tests {
         let mut costs = costing(&all[40..80], 5_000);
         assert_eq!(
             order(&chunks, &costs),
-            [1, 2, 0],
-            "200 s of checks didn't begin before VM tests and checks of no known cost"
+            [2, 0, 1],
+            "VM tests and checks of no known cost, which a run stopped part-way never \
+             reached, didn't begin before 200 s of checks"
         );
         costs.extend(costing(&all[80..], 30_000));
         assert_eq!(
             order(&chunks, &costs),
+            [0, 2, 1],
+            "checks of no known cost didn't begin first, or 300 s of VM tests before 200 s \
+             of checks"
+        );
+        costs.extend(costing(&all[1..40], 1_000));
+        assert_eq!(
+            order(&chunks, &costs),
+            [0, 2, 1],
+            "a chunk with one check of no known cost didn't begin first"
+        );
+        costs.extend(costing(&all[..1], 1_000));
+        assert_eq!(
+            order(&chunks, &costs),
             [2, 1, 0],
-            "300 s of VM tests didn't begin before 200 s of checks"
+            "with every cost known the costliest didn't begin first"
         );
     }
 
@@ -420,6 +514,91 @@ mod tests {
         );
     }
 
+    // Each keep read the file, added its own and renamed a copy into
+    // place, so of two at once the later rename dropped what the earlier
+    // had learnt.
+    #[test]
+    fn keeps_made_at_once_each_stay() {
+        let cache = Scratch::new("costs-at-once");
+        let at = keeping(&cache, "x86_64-linux");
+        let all = named("check", 96);
+        let unkept = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            for mine in all.chunks(12) {
+                let (at, unkept) = (&at, &unkept);
+                scope.spawn(move || {
+                    for one in mine.chunks(1) {
+                        take_in(at, unkept, one, Duration::from_secs(8));
+                    }
+                });
+            }
+        });
+        assert_eq!(
+            (kept(&at).len(), unkept.load(Ordering::Relaxed)),
+            (all.len(), false),
+            "a keep made beside another dropped what the other kept, or gave its own up"
+        );
+    }
+
+    // The turn was waited for with no bound and no word, by a worker
+    // holding its evaluation's place: a run stopped mid-keep would have
+    // stood every gate on the machine still, for a hint.
+    #[test]
+    fn a_keep_whose_turn_another_holds_gives_its_cost_up_and_the_run_goes_on() {
+        let cache = Scratch::new("costs-held");
+        let at = keeping(&cache, "x86_64-linux");
+        let all = named("check", 3);
+        let unkept = AtomicBool::new(false);
+        take_in(&at, &unkept, &all[..1], Duration::from_secs(8));
+        let held = fs::File::create(at.with_extension("lock")).expect("the lock opened");
+        held.try_lock()
+            .expect("the turn, let go once a keep is made");
+        take_in(&at, &unkept, &all[1..2], Duration::from_secs(8));
+        assert_eq!(
+            (kept(&at).len(), unkept.load(Ordering::Relaxed)),
+            (1, true),
+            "a keep wrote without its turn, or the evaluation isn't told one was given up"
+        );
+        assert!(
+            turn(&at.with_extension("lock"), 1).is_err(),
+            "a turn another holds was given"
+        );
+        held.unlock().expect("the turn let go");
+        take_in(&at, &unkept, &all[2..], Duration::from_secs(8));
+        assert_eq!(
+            kept(&at).len(),
+            2,
+            "a keep after one given up, asking once for a turn now free, kept nothing"
+        );
+    }
+
+    #[test]
+    fn a_keep_that_cant_read_what_is_kept_writes_over_nothing() {
+        let cache = Scratch::new("costs-unread");
+        let at = keeping(&cache, "x86_64-linux");
+        let all = named("check", 1);
+        // A link to itself in the file's place fails to read, and not
+        // as a file's absence does; a rename onto it would replace it.
+        fs::create_dir_all(cache.join("changed-checks")).expect("the folder made");
+        std::os::unix::fs::symlink("costs-x86_64-linux.json", &at).expect("a link to itself");
+        let unkept = AtomicBool::new(false);
+        take_in(&at, &unkept, &all, Duration::from_secs(8));
+        // A link that is gone reads as none, which fails the case.
+        let still = fs::symlink_metadata(&at).is_ok_and(|found| found.file_type().is_symlink());
+        assert!(
+            unkept.load(Ordering::Relaxed) && still && !at.with_extension("writing").exists(),
+            "a keep that couldn't read what is kept went on to write, or isn't said as given up"
+        );
+        fs::write(at.with_extension("mended"), [0xff, 0xfe]).expect("written");
+        fs::rename(at.with_extension("mended"), &at).expect("text that isn't text in its place");
+        take_in(&at, &unkept, &all, Duration::from_secs(8));
+        assert_eq!(
+            kept(&at).len(),
+            1,
+            "a file that isn't text wasn't taken as nothing known and written over"
+        );
+    }
+
     #[test]
     fn costs_are_kept_beside_those_kept_before_and_a_file_that_doesnt_read_is_nothing_known() {
         let cache = Scratch::new("costs-kept");
@@ -431,8 +610,12 @@ mod tests {
         );
         assert_eq!(kept(&at), Costs::new(), "no file held costs");
         let all = named("check", 3);
-        take_in(&at, &[(&all[..2], Duration::from_secs(27))]);
-        take_in(&at, &[(&all[2..], Duration::from_secs(8))]);
+        // What a keep killed before its rename left behind.
+        fs::create_dir_all(cache.join("changed-checks")).expect("the folder made");
+        fs::write(at.with_extension("writing"), "{\"half\": [1").expect("written");
+        let unkept = AtomicBool::new(false);
+        take_in(&at, &unkept, &all[..2], Duration::from_secs(27));
+        take_in(&at, &unkept, &all[2..], Duration::from_secs(8));
         let known = kept(&at);
         assert_eq!(
             (
@@ -453,13 +636,15 @@ mod tests {
             "what a second evaluation took wasn't kept beside the first's, or the whole \
              isn't 21 s"
         );
-        let left: Vec<_> = fs::read_dir(cache.join("changed-checks"))
+        let mut left: Vec<String> = fs::read_dir(cache.join("changed-checks"))
             .expect("the folder")
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
             .collect();
+        left.sort();
         assert_eq!(
-            left.len(),
-            1,
-            "a keep left a file beside the costs: {left:?}"
+            left,
+            ["costs-x86_64-linux.json", "costs-x86_64-linux.lock"],
+            "a keep left more beside the costs than its lock, or a killed keep's file stayed"
         );
         fs::write(
             &at,
