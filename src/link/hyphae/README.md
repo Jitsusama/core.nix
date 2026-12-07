@@ -16,4 +16,7 @@ each once.
 
 `reads.rs` holds what that walk reads of this machine's quests, a
 quest's ledger, the quests named above it and whether it keeps its
-documents home: the same whichever machine is asked of.
+documents home: the same whichever machine is asked of, so one look
+reads each once for every machine it judges, and keeps none of it
+past the look. What differs by machine, and each judgement, is asked
+every time.
