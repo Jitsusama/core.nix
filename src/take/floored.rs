@@ -27,7 +27,7 @@ use std::time::Duration;
 
 /// How far past this machine's clock a build's revision may be: a
 /// builder's clock may run ahead of a node's, by far less than a day.
-const AHEAD: Duration = Duration::from_secs(24 * 60 * 60);
+pub const AHEAD: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// What a kind of build is held to the floor by.
 pub struct Floor {

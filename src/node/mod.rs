@@ -4812,6 +4812,11 @@ struct Shared<S> {
     gates: Option<Arc<crate::gate::Gates>>,
     /// What it takes a signed build with when asked.
     builds: crate::take::Given,
+    /// The revision of the build this node is, as that build says it
+    /// ([`crate::take::revision_run_by`]), read once as it starts: a
+    /// program runs the build it started as, and its link may name a
+    /// newer one before it restarts.
+    revision: Option<u64>,
     /// What it runs for each secret a session on another machine asks
     /// for, and the asks it ran, if it runs any (`secret_asks`).
     secret_asks: Option<Arc<secret_asks::Asking>>,
@@ -6945,6 +6950,7 @@ impl<S: Store> Shared<S> {
             handed: Arc::new(crate::lend::lender::Lender::handed(unattended, apart)),
             relays,
             gates,
+            revision: crate::take::revision_run_by(&builds),
             builds,
             secret_asks: secret_asks::Asking::new(secret_asks).map(Arc::new),
             launches_as,
@@ -8846,9 +8852,10 @@ impl<S: Store> Shared<S> {
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
         here.holds = Some(hold::running(&self.held));
-        // Which build this node is, by what that build says of itself,
-        // so a person's view of the machines shows which run which.
-        here.revision = crate::take::revision_run_by(&self.builds);
+        // Which build this node is, by what that build said of itself
+        // as the node started, so a person's view of the machines shows
+        // which run which.
+        here.revision = self.revision;
         // What it runs for the rooms beside it, so the machine the
         // person works on can say where a build a door turned away
         // went.

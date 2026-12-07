@@ -7407,12 +7407,19 @@ build it took ended, as its node keeps it in `taken.json` in its state
 folder, and absent where it has taken none (`"Take"`, in The Socket).
 Its `revision` is which build of mycelium its node runs, by what that
 build says of itself in `share/mycelium/revision`: the time of the
-commit it was built from, in whole seconds, which a take holds a build
-against. It names a commit's time and no commit. Only a node says it,
-of the program it is: a link's end that measures the machine in its
-node's place leaves it out, since that end may be another build. It is
-absent where the node runs no build of its store or one that says no
-revision, and from a node too old to say.
+commit it was built from, in whole seconds since 1970 began, which a
+take holds a build against. It names a commit's time and no commit. A
+node reads it once, as it starts, of the program it is, so a link
+pointed at another build since changes nothing it says. Only a node
+says it. A link's end that asks its node says on what the node
+answers; where the node gives no answer, as while it restarts, the end
+says what that node last said, for ten minutes and no longer. An end
+built before the word reads past it and says the machine with none,
+whatever its node runs. So it is absent where the node runs no build
+of its store or one that says no revision, from a node too old to say,
+and through an end too old to carry it. A reader takes 0 as none, and
+believes a time more than a day after its own clock in nothing: no
+take lets such a build in.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the

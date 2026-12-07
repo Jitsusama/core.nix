@@ -82,7 +82,7 @@ pub mod started;
 mod tests;
 pub mod told;
 
-pub use floored::revision_run_by;
+pub use floored::{AHEAD, revision_run_by};
 pub use kept::{keep, last};
 
 /// How a take that restarts its node is answered: the node goes on to

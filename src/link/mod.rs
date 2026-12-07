@@ -47,6 +47,7 @@
 //! How an end is reached is [`dial`]'s, and which ends to reach is
 //! [`discovery`]'s.
 
+mod build_said;
 pub mod carried;
 mod declared_heard;
 pub mod dial;
@@ -1606,6 +1607,7 @@ async fn run_paced(
         health: health_of(starting.as_ref()),
         declared: declared_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
+        build_said: build_said::BuildSaid::default(),
         unsaid,
         homed: Homed::new(
             sharing,
@@ -3984,6 +3986,9 @@ struct End<S: Store> {
     /// What the other machine last declared, kept through a short silence
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
+    /// The build this machine's node last said it runs, kept through a
+    /// short silence of that node.
+    build_said: build_said::BuildSaid,
     /// Whether the other machine's record was put back as ready with a
     /// word of its node's dropped ([`store::reached`]), until the first
     /// keep, which logs it where that node has said neither since, as
@@ -9359,6 +9364,8 @@ impl<S: Store> End<S> {
                 // does, and the far end mustn't keep what it declared.
                 Some(mut machine) => {
                     machine.declares_nothing = machine.declared.is_none();
+                    self.build_said
+                        .said(machine.revision, tokio::time::Instant::now());
                     return self.say_machine(machine, writing).await;
                 }
                 // Nothing the account's files declare is said for it:
@@ -9373,9 +9380,14 @@ impl<S: Store> End<S> {
         // nothing, or can't be read, truly declares nothing; only a node too
         // slow to answer leaves the far end keeping what it last declared.
         let read_its_file = sources.declared.is_some();
+        // Nor does measuring say which build the node is: what the node
+        // last said stands for a while, since a node restarting, or too
+        // slow to answer, runs what it ran.
+        let built = self.build_said.stands(tokio::time::Instant::now());
         let machine = tokio::task::spawn_blocking(move || {
             let mut machine = facts::measure_in(&here, &realm, &sources);
             machine.declares_nothing = read_its_file && machine.declared.is_none();
+            machine.revision = built;
             machine
         })
         .await
@@ -18719,6 +18731,163 @@ mod tests {
         );
     }
 
+    // An end that measures in its node's place said no build, so a room
+    // whose node restarted on a take, or took over five seconds to
+    // answer, read as saying none at the moment a person looked to see
+    // whom the take had reached.
+    #[tokio::test]
+    async fn a_dialled_end_goes_on_saying_the_build_its_node_said_while_that_node_is_gone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("node.sock");
+        let answering = building_node(&node, Some(1_796_605_410));
+        let skiff = Memory::default();
+        let slot = own_health::Slot::new(None);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _near = end(&skiff, "skiff", near);
+        let starting = Starting {
+            health: Some(slot.subscribe()),
+            ..dialled_starting(dir.path(), node)
+        };
+        let (reading, writing) = tokio::io::split(far);
+        let _far = tokio::spawn(async move {
+            run(
+                Memory::default(),
+                &realm("kestrel"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+            .map(|_| ())
+        });
+        let built = |store: &Memory| store.machines().first().and_then(|said| said.revision);
+        until(&skiff, |store| built(store) == Some(1_796_605_410)).await;
+
+        // The node goes, as one restarting does, and the end says its
+        // machine again, measuring in the node's place.
+        answering.abort();
+        let _gone = answering.await;
+        let health = own_health::Health {
+            health: "watch".to_owned(),
+            parts: BTreeMap::new(),
+        };
+        slot.send_replace(Some(health.clone()));
+        until(&skiff, |store| {
+            store.machines()[0].health.as_ref() == Some(&health)
+        })
+        .await;
+        assert_eq!(
+            built(&skiff),
+            Some(1_796_605_410),
+            "what its node last said of its build stands while the node says nothing"
+        );
+    }
+
+    /// Kestrel's end of a link skiff dialled, run apart from kestrel's
+    /// node on `node`: what skiff holds, the slot kestrel's health is
+    /// put in, a change of which has the end say its machine again, and
+    /// the two ends, which run while they are kept.
+    fn a_dialled_end_with_its_health(
+        dir: &std::path::Path,
+        node: PathBuf,
+    ) -> (Memory, own_health::Slot, impl Sized) {
+        let skiff = Memory::default();
+        let slot = own_health::Slot::new(None);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let near = end(&skiff, "skiff", near);
+        let starting = Starting {
+            health: Some(slot.subscribe()),
+            ..dialled_starting(dir, node)
+        };
+        let (reading, writing) = tokio::io::split(far);
+        let far = tokio::spawn(async move {
+            run(
+                Memory::default(),
+                &realm("kestrel"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+            .map(|_| ())
+        });
+        (skiff, slot, (near, far))
+    }
+
+    /// Has the end whose health is put in `slot` say its machine again
+    /// with a health of `health`, and waits until `skiff` holds it: what
+    /// the end says of its build then.
+    async fn said_again(skiff: &Memory, slot: &own_health::Slot, health: &str) -> Option<u64> {
+        let health = own_health::Health {
+            health: health.to_owned(),
+            parts: BTreeMap::new(),
+        };
+        slot.send_replace(Some(health.clone()));
+        until(skiff, |store| {
+            store.machines()[0].health.as_ref() == Some(&health)
+        })
+        .await;
+        skiff.machines()[0].revision
+    }
+
+    // A node silent for longer than a restart takes may be gone for
+    // good, or back as another build that can't answer: the end vouches
+    // for none then, as it did for a node silent at all.
+    #[tokio::test]
+    async fn a_dialled_end_says_no_build_for_a_node_silent_past_ten_minutes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("node.sock");
+        let answering = building_node(&node, Some(1_796_605_410));
+        let (skiff, slot, _ends) = a_dialled_end_with_its_health(dir.path(), node);
+        let built = |store: &Memory| store.machines().first().and_then(|said| said.revision);
+        until(&skiff, |store| built(store) == Some(1_796_605_410)).await;
+
+        answering.abort();
+        let _gone = answering.await;
+        tokio::time::pause();
+        tokio::time::advance(declared_heard::KEPT_FOR + Duration::from_secs(1)).await;
+        tokio::time::resume();
+        assert_eq!(
+            said_again(&skiff, &slot, "watch").await,
+            None,
+            "a node that said its build over ten minutes ago and nothing since is vouched for \
+             no more"
+        );
+    }
+
+    // What the node answers is the newest word of it: one back on a
+    // build that says no revision is said with none, and stays so when
+    // it goes silent after.
+    #[tokio::test]
+    async fn a_dialled_end_says_none_once_its_node_answers_that_its_build_says_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("node.sock");
+        let answering = building_node(&node, Some(1_796_605_410));
+        let (skiff, slot, _ends) = a_dialled_end_with_its_health(dir.path(), node.clone());
+        let built = |store: &Memory| store.machines().first().and_then(|said| said.revision);
+        until(&skiff, |store| built(store) == Some(1_796_605_410)).await;
+
+        // It restarts as a build that says none, and answers so.
+        answering.abort();
+        let _gone = answering.await;
+        std::fs::remove_file(&node).expect("its old socket goes");
+        let answering = building_node(&node, None);
+        assert_eq!(
+            said_again(&skiff, &slot, "watch").await,
+            None,
+            "the node answered that its build says none"
+        );
+
+        // And goes: nothing it said before that answer comes back.
+        answering.abort();
+        let _gone = answering.await;
+        assert_eq!(
+            said_again(&skiff, &slot, "bad").await,
+            None,
+            "what it said before it answered none stands for nothing"
+        );
+    }
+
     /// A link skiff dialled takes kestrel's node's asks of skiff only once
     /// the node says it carries them, and `run` says kestrel's facts only
     /// after, so the node never reads skiff ready, and places a start
@@ -18939,6 +19108,35 @@ mod tests {
             .map(|_| ())
         });
         skiff
+    }
+
+    /// A node on `socket` that answers only what it measures its machine
+    /// to be, as a node running the build of `revision` does, or one
+    /// whose build says none, and hangs up on any other ask.
+    fn building_node(
+        socket: &std::path::Path,
+        revision: Option<u64>,
+    ) -> tokio::task::JoinHandle<()> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    continue;
+                };
+                if serde_json::from_str::<crate::wire::Request>(&line).ok()
+                    != Some(crate::wire::Request::Machine)
+                {
+                    continue;
+                }
+                let mut measured = facts::measure_in("kestrel", "work", &facts::Sources::nowhere());
+                measured.revision = revision;
+                let reply: Reply = Ok(Response::Machine(Box::new(measured)));
+                let mut said = serde_json::to_vec(&reply).expect("a reply");
+                said.push(b'\n');
+                writing.write_all(&said).await.expect("the node answers");
+            }
+        })
     }
 
     /// A node on `socket` that answers only what it measures its machine
