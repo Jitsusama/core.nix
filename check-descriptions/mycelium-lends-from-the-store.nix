@@ -28,23 +28,33 @@
   one line, asking it of the name the function that line stands in is given, and read the
   lends it holds in none and no lend's prefix or name in any, the first refusing the request,
   and the second handing the machine nothing or saying the file unread, where no one lend is
-  the machine's, by lines read whole from that function's first, and the function's own file names it once and says the
+  the machine's, by lines read whole from that function's first, each before that refusing, or
+  handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
+  and the first taking the lends it asks from the lender's own file, or from what it was handed
+  where it has none, by two functions read whole from first line to last, the function that
+  reads a lend's file named only where it stands, in those lines and in the look's, and the one
+  that reads its text only where it stands and in that function; the function's own file names it once and says the
   lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
   in a run or a struct read, and the first says that word in one line, the field that holds
   them, and the second in one, writing what it hands, and takes a part of the file's JSON
   from the name it holds it under in one line, for a budget; the
   lender's folder holds nothing, file, folder or link, but those three, seven counted, and
-  its tests' file and folder, which its main file takes only under test, and none of the ten takes a file by a path or
-  includes one; the seven name the
-  function in no line and say the lends' word and a lend's prefix or name in none, but one,
+  its tests' file and folder, which its main file takes only under test, and none of the ten says
+  path before an equals sign, as an attribute that takes a file by one does alone or within
+  another, or says include; the seven name the
+  function in no line, nor either function that reads a lend's file or its text, and say the
+  lends' word and a lend's prefix or name in none, but one,
   above its own tests, which run to its last line and are not counted, in the one line that
   reads the lends and the lines that read each one's prefix or name, in a function read
   whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
-  look do otherwise with the one lend chosen, where their callers have the name they ask by, what lies
+  look do otherwise with the one lend chosen, where their callers have the name they ask by, how
+  a cut is read, what a lender with no file is handed and how it is checked, what any function
+  these lines call does past the lines read here, what lies
   in the tests' folder, and a reading of the file's JSON that neither says that word nor goes
   by that name, not being read; a reading shown to say which
-  line is out of place, and what stands there, where one is added, moved or missing, and how
-  many it found where a count is off; and the lender joins a relative upstream
+  line is out of place, and what stands there, where one is added, moved or missing, how
+  many it found where a count is off, and the first line that takes a file by a path or
+  includes one, in four spellings; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
   the lend takes, and the one it writes where none is said, are the lowercased variants of
   the lender's Kind and the one marked default, read from an enum that derives Deserialize

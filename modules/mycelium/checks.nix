@@ -4931,11 +4931,61 @@ onLinux {
             "        })"
             "    }"
           ];
+          # What a request's lends are taken from: the lender's own file,
+          # by the one function that reads it, or what it was handed where
+          # it has no file. Both functions are read whole, each from its
+          # first line to its last, so neither takes another file nor
+          # falls back on another lend. What `handed_written` and `held`
+          # do for a lender with no file is not read.
+          sourced = [
+            "    fn written(&self) -> Result<Written, Refusal> {"
+            "        let Source::File(file, _) = &self.source else {"
+            "            let Some(hands) = self.held() else {"
+            "                return Err(refused_elsewhere("
+            "                    503,"
+            "                    \"this machine holds no lend handed it now\","
+            "                ));"
+            "            };"
+            "            // Checked as it was handed, so this fails only as no lend."
+            "            return handed_written(&hands, self.runtime.as_deref())"
+            "                .map_err(|why| refused(503, why));"
+            "        };"
+            "        self.read().map_err(|why| {"
+            "            said!("
+            "                \"mycelium: this machine's lend, {}, isn't taken: {why}\","
+            "                file.display()"
+            "            );"
+            "            refused("
+            "                503,"
+            "                \"this machine's lend isn't taken; its node's log says why\".to_owned(),"
+            "            )"
+            "        })"
+            "    }"
+            ""
+            "    /// What may be lent, as the file says now, or why it isn't taken: where"
+            "    /// it doesn't parse, only what kind of fault and where, never what it"
+            "    /// found, so it may be said beyond the log. Only a plain file is"
+            "    /// read, so a pipe put in its place can't hold the node's health. A"
+            "    /// lender handed its lend reads no file, and says so."
+            "    fn read(&self) -> Result<Written, String> {"
+            "        let Source::File(file, declarers) = &self.source else {"
+            "            return Err(\"this machine lends what it is handed, and reads no file\".to_owned());"
+            "        };"
+            "        lend_of(file, declarers).map(|(_, written)| written)"
+            "    }"
+          ];
+          # A machine the lender's cuts cut off is refused, and handed
+          # nothing, before its lend is asked: the function both ask,
+          # read whole. How a folder's cuts are read is not read.
+          cuts = [
+            "    fn cut_off_why(&self, machine: &str) -> Option<String> {"
+            "        std::iter::once(&self.folder)"
+            "            .chain(&self.cut_beside)"
+            "            .find_map(|folder| cut_off_in(folder, machine))"
+            "    }"
+          ];
           parses =
-            reads 5 [
-              "    fn read(&self) -> Result<Written, String> {"
-              "        lend_of(file, declarers).map(|(_, written)| written)"
-            ]
+            runsIn "mod.rs" lines sourced
             && runsIn "mod.rs" lines [
               "fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {"
               "    crate::declared::sealed(file, declarers)"
@@ -4945,12 +4995,16 @@ onLinux {
             ]
             && runsIn "named.rs" saying unfolds
             && runsIn "named.rs" saying gathers
-            # A lender handed its lend, with no file, takes it from what
-            # was handed before it reaches read.
-            && reads 12 [
-              "    fn written(&self) -> Result<Written, Refusal> {"
-              "        self.read().map_err(|why| {"
-            ];
+            # The function that reads a lend's file is named where it
+            # stands, in `read` and in the look's run, and the one that
+            # reads its text where it stands and in that function, each
+            # line in a run read here.
+            && reading (countScan "mod.rs" lines "lend_of(" 2)
+            && reading (countScan "looked.rs" looking "lend_of(" 1)
+            && reading (countScan "named.rs" saying "lend_of(" 0)
+            && reading (countScan "mod.rs" lines "of_text(" 1)
+            && reading (countScan "looked.rs" looking "of_text(" 0)
+            && reading (countScan "named.rs" saying "of_text(" 1);
           # Whether FILE's LINES hold WANTED as one run from the first line
           # that is its first, no line between; and where they don't, the
           # first wanted line not in its place and what stands there, so
@@ -5199,6 +5253,9 @@ onLinux {
               # `unkept` and the line that takes its type.
               && reading (countScan label counted "whom" (if above then 1 else 0))
               && reading (countScan label counted "Whom" (if above then 3 else 0))
+              # None reads a lend's file or its text.
+              && reading (countScan label counted "lend_of(" 0)
+              && reading (countScan label counted "of_text(" 0)
               && unmounted file held
               && (!above || runsIn file held unkeeps)
             ) (lib.attrNames besideCounts);
@@ -5386,6 +5443,7 @@ onLinux {
             && runsIn "named.rs" saying converts
             && runsIn "named.rs" saying chooses
             && runsIn "mod.rs" lines lends
+            && runsIn "mod.rs" lines cuts
             && runsIn "looked.rs" looking hands
             && runsIn "looked.rs" looking budgeted
             && runsIn "looked.rs" looking handing
@@ -5417,9 +5475,24 @@ onLinux {
             && unmounted "named.rs" saying
             && besides;
           # No file of the lender's takes another by a path or includes
-          # one, so the folder's entries are the files its modules are.
-          unmounted =
-            file: held: reading (countScan file held "#[path" 0) && reading (countScan file held "include" 0);
+          # one, so the folder's entries are the files its modules are:
+          # no line says `path` before an `=`, as an attribute of its own
+          # or within another's, nor `include`. The scan says how many
+          # lines do and the first of them.
+          mountScan =
+            file: held:
+            let
+              found = lib.filter (
+                line: lib.hasInfix "include" line || builtins.match ".*path[[:space:]]*=.*" line != null
+              ) held;
+            in
+            if found == [ ] then
+              { read = true; }
+            else
+              {
+                failed = "lender's ${file} has ${toString (lib.length found)} lines that say 'path' before '=' or 'include', the first '${lib.head found}', where this check reads none";
+              };
+          unmounted = file: held: reading (mountScan file held);
           # Lines read in order within their reach, and refused past it,
           # out of order or with no first; a run read whole where it
           # first stands, and refused, saying which line and what stands
@@ -5482,6 +5555,35 @@ onLinux {
               lines = trio ++ [ "more" ];
               why = "file has 'o' in 3 lines where this check reads 2";
             }
+            && mountScan "file" trio == { read = true; }
+            && lib.all (refusedFor (mountScan "file")) [
+              {
+                lines = [
+                  "#[path = \"../elsewhere.rs\"]"
+                  "mod elsewhere;"
+                ];
+                why = "file has 1 lines that say 'path' before '=' or 'include', the first '#[path = ";
+              }
+              {
+                lines = [
+                  "#[cfg_attr(target_os = \"linux\", path = \"../elsewhere.rs\")]"
+                  "mod elsewhere;"
+                ];
+                why = "file has 1 lines that say 'path' before '=' or 'include', the first '#[cfg_attr(";
+              }
+              {
+                lines = [
+                  "one"
+                  "#[cfg_attr(unix, path=\"../elsewhere.rs\")]"
+                  "    path\t= \"../other.rs\""
+                ];
+                why = "file has 2 lines that say 'path' before '=' or 'include', the first '#[cfg_attr(unix, path=";
+              }
+              {
+                lines = [ "include!(\"../elsewhere.rs\");" ];
+                why = "file has 1 lines that say 'path' before '=' or 'include', the first 'include!(";
+              }
+            ]
             && folderScan folderWanted == { read = true; }
             && lib.all (refusedFor folderScan) [
               {
