@@ -322,8 +322,9 @@ async fn an_address_withheld_from_an_orderer_is_said_with_whose_it_is_too() {
 
 // A session elsewhere is known by the id its own machine says of it,
 // a linked node's word, and the address a claim was made by may be a
-// session's word of itself: said plainly, a line break in either
-// began a line of its own in the node's log.
+// session's word of itself: said plainly, nothing bounded either
+// in the line, so words inside one read as the node's own. The log
+// escapes a line break in any line it says, so none began a line.
 #[tokio::test]
 async fn a_session_named_where_an_address_is_withheld_is_quoted_in_the_log() {
     let dir = tempfile::tempdir().expect("a temporary folder");

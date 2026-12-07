@@ -12637,6 +12637,22 @@ impl<S: Store> Shared<S> {
             .collect()
     }
 
+    /// The presences of this machine's sessions a pi host here woke
+    /// whose own pi hasn't named itself yet, as the store judges one
+    /// ([`store::folders::woken`]): owned by nobody, so none lives
+    /// and none is among [`Self::standing`], though each reads what
+    /// waits for it as soon as its pi starts.
+    fn woken(&self) -> Vec<store::Presence> {
+        let boot = store::folders::boot_id();
+        let began = store::folders::boot_began();
+        self.store
+            .presences()
+            .into_iter()
+            .filter(|presence| presence.elsewhere.is_none() && !presence.lives)
+            .filter(|presence| store::folders::woken(&presence.body, boot.as_deref(), began))
+            .collect()
+    }
+
     /// Changes the record of orchestrations as `change` says and keeps it,
     /// holding it so two changes at once never undo each other; refused,
     /// changing nothing, where `change` refuses. What became of each
@@ -12700,18 +12716,21 @@ impl<S: Store> Shared<S> {
     /// nowhere, so the session left the address it claimed by, and no
     /// other session the node knows, here or elsewhere, goes by it or
     /// lists it while it may read what is sent there: one that runs,
-    /// waits parked or is out of reach, never one that ended. A
+    /// waits parked, was woken here and hasn't named itself yet
+    /// ([`Self::woken`]) or is out of reach, never one that ended. A
     /// session names nobody else's address for the node to speak at,
     /// and one withheld so is said in the node's log with whose it is
     /// too, or nothing would say why a session never heard: each
     /// session's id and the claim's address quoted there, as a
-    /// session's or a linked node's word. Until the change after
+    /// session's or a linked node's word, so the quotes say where
+    /// each ends. Until the change after
     /// 7 December 2026's it was read as a carry was ordered, from
     /// whichever presence said the id, and held to nothing; until
     /// the one after that, a session elsewhere was
     /// held to the first address it lists alone, an ended session's
     /// record withheld its address for as long as it was kept, and an
-    /// orderer listing `by` second was told twice.
+    /// orderer listing `by` second was told twice; that change left
+    /// out a session woken here, which the next counts again.
     fn asked_as(&self, asker: &str, by: &str) -> Option<String> {
         let standing = self.standing();
         let own = standing.iter().find(|presence| presence.session == asker)?;
@@ -12724,8 +12743,10 @@ impl<S: Store> Shared<S> {
         {
             return None;
         }
+        let woken = self.woken();
         let listed = standing
             .iter()
+            .chain(&woken)
             .filter(|presence| presence.session != asker)
             .find(|presence| {
                 (presence.body.get("addresses"))
