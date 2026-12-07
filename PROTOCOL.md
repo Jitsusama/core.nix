@@ -2064,7 +2064,10 @@ The lines are:
     own dial of a line of its SSH file proves it too, for the machine
     that line's far end first said it is: of two rooms only one dials,
     and the room that dialled is passed a build over the line it
-    dialled, which proves a place and no name. A line proves less than a
+    dialled, which proves a place and no name, where the key its link
+    came in by proved to the room it dialled which room it is: an end
+    passes a build on only to an end something proved. A line proves
+    less than a
     key, and the end it proves gains this much: it has the room fetch a
     path its nix's caches serve before nix is asked who signed it, one
     take at a time, which a take from the machine that made the room
@@ -9770,9 +9773,10 @@ something proved this machine asked. Any process of the node's account
 can
 ask through its socket, so each node says in its log who did: a line as
 it is asked and a line as the take ends, with the machine, the kind, the
-path, that it is to go onward where it asked that, and the asker's
-process, account and control group as
-the kernel says them. A link's end handing a take to its node adds
+path, and the asker's process, account and control group as the kernel
+says them; the line as it is asked says too that the take is to go
+onward, where it asked that. A link's end handing a take to its node
+adds
 `from`, the machine whose node asked, which is logged with it and
 decides nothing; a client asking for itself leaves it out. The end adds
 `passed` too, as `true`, where it heard a room beside this machine say
@@ -9975,9 +9979,10 @@ build the link named, or to the build the node runs where there was
 no link, or to `none` where that is no build of the store. Where a
 link of its own with another machine has stood within the three
 minutes a silent link is kept, it leaves the empty file
-`links/mycelium.linked`, and removes it where none has. It leaves the
-empty file `links/mycelium.onward` where the take asked for the build to
-go onward, and removes it where it didn't. Then it
+`links/mycelium.linked`, and removes it where none has. It leaves
+`links/mycelium.onward`, a link to the path, where the take asked for
+the build to go onward, and removes what stands there where it didn't.
+Then it
 points the link at the path, by a sibling link moved over it,
 answers `restarting` and stops as its service manager's stop does.
 What starts the node must start it again however it ended. While
@@ -10125,10 +10130,14 @@ with the word `onward`**, which `mycelium take --onward` says: a
 `"Take"` request and a link's `Take` frame carry `"onward": true` where
 it was asked and leave the word out where it wasn't, and each end that
 hands a take on hands on the word as it heard it. A node that takes such
-a build leaves the empty file `links/mycelium.onward` beside its link as
-it points it, having taken away any an earlier take left, so the word
-outlasts the restart; the node that proves the build reads it as the
-proof ends, is told of the proof, and passes the build on as below, each
+a build leaves `links/mycelium.onward` beside its link as it points it,
+a link that names the build, having taken away any an earlier take left,
+so the word outlasts the restart. The node that starts as the build
+reads it as it starts, and it counts only where it names the build on
+trial: a build older than the word neither lays it nor takes it away, so
+one such a node left standing through a take of its own names another
+build and says nothing of the one taken after. As its proof ends that
+node is told of it, and passes the build on as below, each
 room asked a take that says `onward` too, so each passes it on in its
 turn. Of a build whose take said nothing the node is told nothing, asks
 no room, and says once in its log `take passed on no further: mycelium

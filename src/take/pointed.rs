@@ -18,10 +18,12 @@
 //! - `mycelium.linked` is there where the node stood linked with
 //!   another machine as it took the build on trial, which then proves
 //!   itself only once a link stands again.
-//! - `mycelium.onward` is there where the take of the build on trial
+//! - `mycelium.onward` is a link to the build on trial where its take
 //!   asked for it to go onward, which the node that proves it reads as
-//!   its proof ends. A node older than the word lays none, so a build
-//!   it took goes no further.
+//!   it starts. It counts for the build it names and no other: a node
+//!   older than the word lays none and takes none away, so one it
+//!   left standing through a take of its own names a build that isn't
+//!   the one on trial, and sends that one no further.
 //! - `mycelium.pointed-back` names a build on trial that what starts the
 //!   node pointed back from, left for the node it then starts to say
 //!   ([`super::started`]).
@@ -192,20 +194,23 @@ pub fn read(links: &Path) -> Option<Was> {
         let _ = proven(links);
         return None;
     };
+    // Said of this build, and not what another take left standing.
+    let onward = std::fs::read_link(links.join(ONWARD)).is_ok_and(|asked| asked == path);
     Some(Was {
         was: (was != Path::new(NONE)).then_some(was),
         path,
         started: links.join(STARTED).exists(),
         linked: links.join(LINKED).exists(),
-        onward: links.join(ONWARD).exists(),
+        onward,
     })
 }
 
 /// Points the link in `links` at `path`, recording what it named before,
 /// or the build the node `ran` where it named nothing, whether the
 /// node stood `linked` with another machine, and whether its take asked
-/// for it to go `onward`. What an earlier take left that says onward is
-/// taken away first, so a take says so only for itself.
+/// for it to go `onward`, which is kept as a link that names `path`.
+/// What an earlier take left that says onward is taken away first, so
+/// a take says so only for itself.
 ///
 /// # Errors
 ///
@@ -228,7 +233,7 @@ pub fn point(
         std::fs::File::create(links.join(LINKED))?.sync_all()?;
     }
     if onward {
-        std::fs::File::create(links.join(ONWARD))?.sync_all()?;
+        std::os::unix::fs::symlink(path, links.join(ONWARD))?;
     }
     link(links, WAS, was)?;
     link(links, LINK, path).inspect_err(|_| {
