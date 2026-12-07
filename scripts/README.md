@@ -94,5 +94,7 @@ Programs run beside the repository rather than built into the command:
   run beside them
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
-- `gate-test-kit.sh`: what the three share, sourced by each: their folder,
+- `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
+  whatever asked reads the end as its answer, run beside them
+- `gate-test-kit.sh`: what the four share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`

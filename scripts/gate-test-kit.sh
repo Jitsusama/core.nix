@@ -80,6 +80,9 @@ expect() {
   said=$(bash "${gate}" ${gate_flag:+"${gate_flag}"} "${sha}" 2>&1) || code=$?
   local did=merges
   ((code == 0)) || did=refuses
+  # A refusal is the gate's own only where it ends 1 or 3: any other
+  # end is of something that failed under it, which judged nothing.
+  ((code == 0 || code == 1 || code == 3)) || did="ends ${code}"
   if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
     echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
     failed=1
