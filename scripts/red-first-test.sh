@@ -605,6 +605,28 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 main script-cases "0 red first, 1 pin that passed before." \
   "a script's cases in a test commit of their own leave a pin a pin"
+silent main script-cases "says it pins" "and a commit that doesn't say it pins isn't said to"
+# A pin's words are its own: an attribute a later commit puts further
+# up the file, over something else, is none of them.
+git checkout -q -b pin-below main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[allow(unused)]' 'fn helper() {}' '#[test]' 'fn plain() {}' \
+  > src/tests.rs
+commit 'test(src): a helper above it'
+expect 0 main pin-below "0 red first, 1 pin that passed before." \
+  "a pin stays a pin where a later commit puts an attribute over something above it"
+# A test commit that touches code stands in a pin's way and in no
+# other test's, so where nothing pins nothing is said of it.
+git checkout -q -b carried-past-none main
+echo 'fn helper() {}' > src/other.rs
+add_test holds '#[test]'
+commit 'test(src): hold it, with a helper'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 0 main carried-past-none "1 red first, 0 pins that passed before." \
+  "a test commit that touches code beside no pin is judged as it was"
+silent main carried-past-none "so every pin is judged" "and nothing is said of pins"
 
 # Where a tests module closes, read from src/node/mod.rs as it stood on
 # 7 December 2026: its tests hold a script in a raw string with a `}`
