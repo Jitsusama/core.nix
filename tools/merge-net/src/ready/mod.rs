@@ -6,7 +6,8 @@
 //! files since its base, as a rebased head's earlier run is judged
 //! ([`speakers`]). Before any of it, the merge-net asked is the one
 //! main builds (`built.rs`), and after it, each VM test `needs` named
-//! passed at the head (`passes.rs`).
+//! passed at the head (`passes.rs`) and the checks that judge the whole
+//! tree pass at what the head lands as (`merged.rs`).
 //!
 //! On 8 November four checks were red on main by 11:00. changed-checks
 //! named each at its merge, but one branch was built before main gained
@@ -17,6 +18,7 @@
 //! for each changed-checks run sent that passed, with its arguments.
 
 pub mod built;
+pub mod merged;
 pub mod own;
 pub mod passes;
 pub mod stale;

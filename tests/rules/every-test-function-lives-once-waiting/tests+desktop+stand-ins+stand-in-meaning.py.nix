@@ -1,1 +1,1 @@
-{ "tests/desktop/stand-ins/stand-in-meaning.py" = 3; }
+{ "tests/desktop/stand-ins/stand-in-meaning.py" = 2; }

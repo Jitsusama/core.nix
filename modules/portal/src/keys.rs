@@ -241,6 +241,27 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn only_a_terminal_known_to_tell_shift_escape_apart_is_taken_to() {
+        for told in [
+            "xterm-kitty",
+            "xterm-ghostty",
+            "foot",
+            "foot-extra",
+            "alacritty",
+        ] {
+            assert!(tells_shift_escape(Some(told)), "{told} tells it apart");
+        }
+        for untold in [
+            None,
+            Some(""),
+            Some("xterm-256color"),
+            Some("tmux-256color"),
+        ] {
+            assert!(!tells_shift_escape(untold), "{untold:?} isn't known to");
+        }
+    }
+
     /// The modes pi asks its terminal for: kitty's protocol with a key's
     /// release and its other spellings, and a paste between its marks.
     fn pi() -> TermMode {

@@ -399,11 +399,53 @@ QtObject {
                 return !source.includes("ready.search(")
                     || !source.includes("\n    id: provider\n    searchedThrough: ready\n");
             }), []);
+        awaitedCases(view);
         if (failed > 0) {
             console.warn(`${failed} failed`);
             Qt.exit(1);
         } else {
             Qt.exit(0);
         }
+    }
+
+    // Which collections a terminal's find is told it still awaits, and by
+    // what name (Showing.awaited; council 000009 over #8548: only the
+    // notices' were held, and only on niri). A source here says whether
+    // its answer is coming and counts each asking, since asking one is
+    // what sends its search.
+    function awaitedCases(view) {
+        const asked = [];
+        const source = (name, fields, still) => Object.assign({
+            settings: { name },
+            findingStill: letters => {
+                asked.push(`${name} ${letters}`);
+                return still ?? true;
+            }
+        }, fields);
+        const sources = [
+            source("notices", { collection: { title: "Notices" } }),
+            source("emoji", { collection: { title: "Emoji", searched: false } }),
+            source("capture", { collection: { title: "Capture", searched: false },
+                gathers: () => [] }),
+            source("screen-text", { findingFor: "Capture" }),
+            source("quests", { collection: { title: "Quests" } }, false),
+            source("people", {}),
+            { settings: { name: "clocks" }, collection: { title: "Clocks" } },
+            source("late", { collection: { title: "Late" } }, "yes")
+        ];
+        expect("a find awaits those gathering asks, each once by the name the launcher shows",
+            Showing.awaited(sources, "tada"), ["Notices", "Capture", "people"]);
+        expect("and one found only in its own place is never asked, which would send its search",
+            asked, ["notices tada", "capture tada", "screen-text tada", "quests tada",
+                "people tada", "late tada"]);
+        asked.length = 0;
+        expect("under two letters, blanks aside, none is awaited or asked",
+            [Showing.awaited(sources, "t"), Showing.awaited(sources, " t "), asked],
+            [[], [], []]);
+        expect("two letters apart are two", Showing.awaited(sources.slice(0, 1), "t a"),
+            ["Notices"]);
+        expect("and the launcher tells a terminal those and no others",
+            view.includes("        const coming = Showing.awaited(sources, letters);\n")
+                && !view.includes("findingStill"), true);
     }
 }

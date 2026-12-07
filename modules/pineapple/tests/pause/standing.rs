@@ -128,7 +128,7 @@ fn starts_let_go_while_a_stop_stands_are_refused_again_and_let_go_by_its_resume(
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     let kept = tended(&plan(), &state, 60_001, &mut here);
     assert!(
-        kept.refused.is_empty() && asked_with(&here, "starts stop").is_empty(),
+        kept.refused.is_empty() && asked_with(&here, "mycelium starts stop").is_empty(),
         "starts Joel refused before the stop are left as they stand: {:?}",
         here.asked
     );
@@ -136,7 +136,10 @@ fn starts_let_go_while_a_stop_stands_are_refused_again_and_let_go_by_its_resume(
     here.starts_stopped = false;
     let again = tended(&plan(), &state, 120_001, &mut here);
     assert_eq!(
-        (again.refused, asked_with(&here, "starts stop").len()),
+        (
+            again.refused,
+            asked_with(&here, "mycelium starts stop").len()
+        ),
         (vec![String::new()], 1),
         "starts open while the stop stands are refused, whoever let them go"
     );
@@ -271,7 +274,7 @@ fn starts_whose_list_doesnt_say_while_a_stop_stands_are_told_and_left_as_they_ar
         ..machine()
     };
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    here.refusing = Some("starts list");
+    here.refusing = Some("mycelium starts list");
     let unsaid = tended(&plan(), &state, 60_001, &mut here);
     assert_eq!(
         (
@@ -351,7 +354,7 @@ fn a_record_that_cant_be_written_still_has_agents_work_frozen_and_asks_nothing_o
         assert!(
             !asked_with(&here, "systemctl --user freeze").is_empty()
                 && asked_with(&here, "systemctl --user stop")
-                    == ["systemctl --user stop cadence.timer"],
+                    == ["systemctl --user stop -- cadence.timer"],
             "agents' work is frozen again and a timer the stop wrote down stopped again, \
              whatever becomes of the starts, as neither needs anything written: {:?}",
             here.asked

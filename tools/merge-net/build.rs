@@ -16,9 +16,10 @@ use std::process::Command;
 
 /// The files beside `src` the program is built from, as `ready/built.rs`
 /// names them too.
-const BESIDE: [&str; 5] = [
+const BESIDE: [&str; 6] = [
     "Cargo.lock",
     "Cargo.toml",
+    "at-the-merge.txt",
     "build.rs",
     "lock-after.txt",
     "must-run.txt",
