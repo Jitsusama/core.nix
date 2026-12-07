@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::{Line, State};
 use crate::hour::measures::ruled::clean;
 use crate::mesh::Mesh;
-use crate::message;
+use crate::{KEEPER, message};
 
 /// A line that went unsent where another of its read went, and the
 /// read it was first due at.
@@ -58,7 +58,10 @@ fn addressed(to: &str) -> bool {
 /// or the note of why it is left out: it is kept in an earlier form
 /// or torn, or it is for nothing an address could be. The note says
 /// whom it was for where that much reads, so a line lost can be
-/// traced, and is [`brief`] with what it quotes.
+/// traced, and is [`brief`] with what it quotes. One kept as asking
+/// asks only where it is for cadence's keeper, the one session the
+/// signal asks: the file is whatever the disk holds, and a question
+/// starts the turn of whoever it names.
 pub(super) fn as_owed(kept: Value) -> Result<Owed, String> {
     let named = kept.pointer("/line/to").or_else(|| kept.get("to"));
     let to = named
@@ -73,7 +76,7 @@ pub(super) fn as_owed(kept: Value) -> Result<Owed, String> {
     Ok(Owed {
         since,
         line: Line {
-            asks: line.asks,
+            asks: line.asks && line.to == KEEPER,
             ..Line::new(&line.to, line.text)
         },
     })
