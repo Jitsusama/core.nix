@@ -366,6 +366,39 @@ impl State {
         )
     }
 
+    /// Each failure of a held test not yet written to its hold, a test
+    /// and the head it failed at (`Settler::owe`).
+    pub fn unwritten(&self) -> Vec<(String, String)> {
+        read_json(&self.root.join("unwritten.json"))
+            .and_then(|kept| kept.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|owed| {
+                let (test, head) = (owed["test"].as_str()?, owed["head"].as_str()?);
+                Some((test.to_owned(), head.to_owned()))
+            })
+            .collect()
+    }
+
+    /// Keep the failures not yet written to their holds for the build
+    /// after this one, or no file once there are none.
+    pub fn set_unwritten(&self, owed: &[(String, String)]) -> Result<(), String> {
+        let path = self.root.join("unwritten.json");
+        if owed.is_empty() {
+            return match fs::remove_file(&path) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    Err(format!("removing {}: {error}", path.display()))
+                }
+                _ => Ok(()),
+            };
+        }
+        let owed: Vec<Value> = owed
+            .iter()
+            .map(|(test, head)| json!({ "test": test, "head": head }))
+            .collect();
+        write_json(&path, &json!(owed))
+    }
+
     /// Each run of `check` at `commit` so far, oldest first.
     pub fn runs(&self, commit: &str, check: &str) -> Vec<Ran> {
         let mut lines = self.results_naming(commit);

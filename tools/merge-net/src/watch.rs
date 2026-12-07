@@ -1620,7 +1620,11 @@ pub fn quick_beside(
                 settler.write_unless_busy(|| clear_hold_of(world, state, check, &head, &how))
             }
             Outcome::Failed => {
-                settler.write_unless_busy(|| failed_again(world, state, check, &head))
+                let wrote = settler.write_unless_busy(|| failed_again(world, state, check, &head));
+                if wrote.is_none() {
+                    settler.owe(check, &head);
+                }
+                wrote
             }
             _ => continue,
         };
@@ -1917,15 +1921,18 @@ fn clear_what_mended(
             match attempt(world, state, head, &test) {
                 Outcome::Passed => "passes again at",
                 Outcome::Failed => {
-                    // Only the run at main's newest head reads this, so
-                    // the round waits on no settle's write for it, half
-                    // an hour or more at most heads a hold stands at.
+                    // The round waits on no settle's write for this, half
+                    // an hour or more at most heads a hold stands at. It
+                    // guards every clear of the hold, so it is owed, and
+                    // whatever writes the hold next writes it first.
                     let wrote =
                         settler.write_unless_busy(|| failed_again(world, state, &test, head));
                     if wrote.is_none() {
+                        settler.owe(&test, head);
                         state.say(&format!(
                             "the hold can't be written now, as a settle writes it or the net \
-                             leaves, so that {test} failed again at {} isn't written to its hold",
+                             leaves, so that {test} failed again at {} is kept, and written \
+                             with the hold's next write",
                             short(head)
                         ));
                     }
@@ -6937,6 +6944,39 @@ mod tests {
     }
 
     #[test]
+    fn a_failure_a_look_left_unwritten_is_written_by_the_next_that_may_write() {
+        let state = state("quick-busy-owed");
+        state.set_heads("h", "h").unwrap();
+        state.set_quick("q").unwrap();
+        state
+            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
+            .unwrap();
+        let world = Stand {
+            head: "r".into(),
+            merges: names("m q r"),
+            changed: changed("check-c"),
+            ..Stand::default()
+        }
+        .exits("r", "check-c", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        let looked = while_a_settle_writes(&settler, || quick_beside(&world, &state, &settler));
+        assert_eq!(looked, Ok(None), "a look that couldn't write kept its head");
+        assert_eq!(
+            state.hold().map(|hold| hold["fails_at"].clone()),
+            Some(Value::Null),
+            "a look wrote the hold while a settle did, or waited to"
+        );
+        // A write that waits on none writes what is owed first, as one
+        // that waits does.
+        assert_eq!(settler.write_unless_busy(|| ()), Some(()));
+        assert_eq!(
+            state.hold().map(|hold| hold["fails_at"].clone()),
+            Some(json!("r")),
+            "the next write that found the hold free left a look's failure unwritten"
+        );
+    }
+
+    #[test]
     fn a_held_test_that_fails_at_mains_newest_head_has_that_written_to_its_hold() {
         let state = state("fails-at-newest");
         state.set_heads("s", "s").unwrap();
@@ -6995,6 +7035,11 @@ mod tests {
             (state.hold(), world.built()),
             (Some(hold.clone()), Vec::new()),
             "a run handed at an older head ran, or moved where the test last failed back"
+        );
+        let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
+        assert!(
+            log.contains("vm-z's run at m is let go unrun, as its hold says it failed at n since"),
+            "a run let go unrun, which kept any other from being handed, said nothing: {log}"
         );
         failed_again(&world, &state, "vm-z", "m").unwrap();
         assert_eq!(
@@ -7058,7 +7103,7 @@ mod tests {
         );
         let log = fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
         assert!(
-            log.contains("that vm-a failed again at n isn't written to its hold"),
+            log.contains("that vm-a failed again at n is kept, and written with the hold's next"),
             "a round that left a failure unwritten said nothing of it: {log}"
         );
     }
