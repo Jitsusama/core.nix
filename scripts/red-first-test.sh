@@ -2010,4 +2010,46 @@ commit 'test(src): pin that it is plain'
 expect 1 main quoted-code 'li\"b.rs", which isn'"'"'t a test'"'"'s alone' \
   "code under a name git quotes sets every pin aside"
 
+# Nor does a tool a writer has git hand its patches to, by a setting
+# or by the shell's, nor one that reads a file its own way, nor an
+# attribute that calls Rust no text, as a head itself can lay: each
+# hid every test a change adds, and the check said there were none.
+printf '#!%s\nexit 0\n' "${BASH}" > "${work}/differ"
+chmod +x "${work}/differ"
+GIT_EXTERNAL_DIFF="${work}/differ" expect 1 main green "prove nothing of HEAD's change: weak" \
+  "a tool the shell has git hand patches to hides no test"
+printf '%s\n' '[diff]' "  external = ${work}/differ" > "${work}/differs"
+GIT_CONFIG_GLOBAL="${work}/differs" expect 1 main green \
+  "prove nothing of HEAD's change: weak" \
+  "nor one a writer's settings name"
+echo '*.rs diff=hush' > "${work}/attributes"
+printf '%s\n' '[core]' "  attributesFile = ${work}/attributes" '[diff "hush"]' \
+  "  textconv = ${work}/differ" > "${work}/reads"
+GIT_CONFIG_GLOBAL="${work}/reads" expect 1 main green \
+  "prove nothing of HEAD's change: weak" \
+  "nor one that reads a file of Rust its own way"
+git checkout -q -b untexted green
+echo '*.rs -diff' > .gitattributes
+commit 'chore: call Rust no text'
+expect 1 main untexted "prove nothing of HEAD's change: weak" \
+  "an attribute a head lays that calls Rust no text hides no test"
+# A git that fails listing what a commit touched has not said it
+# touched tests alone.
+git checkout -q -b listed main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main listed "pin: plain" "a pin alone is a pin"
+mkdir "${work}/bin-list"
+cat > "${work}/bin-list/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" diff --no-renames --name-only "* && " \$* " != *" -- "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-list/git"
+PATH="${work}/bin-list:${PATH}" expect 1 main listed "git couldn't list what changed" \
+  "a git that fails listing what a commit touched counts no pin"
+
 exit "${failed}"
