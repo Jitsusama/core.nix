@@ -2128,9 +2128,14 @@ mod tests {
         let until = Instant::now() + Duration::from_secs(10);
         loop {
             write();
-            if on_disk(dir, quest).scratch.len() == folders || Instant::now() >= until {
+            if on_disk(dir, quest).scratch.len() == folders {
                 return;
             }
+            assert!(
+                Instant::now() < until,
+                "{quest}'s ledger wasn't written in ten seconds: either its lock \
+                 read as held all that while, or what was held back is lost"
+            );
             std::thread::yield_now();
         }
     }
@@ -2339,6 +2344,7 @@ mod tests {
         kept_soon(&ledgers, quest_id, "one");
         // Only now does the read keep what it parsed.
         drop(read_as(&path, stamp, older));
+        let before = kept_here();
         let held = ledgers.hold_to_look(quest_id).expect("held");
         assert!(
             held.ledger.scratch.contains("one"),
@@ -2348,6 +2354,10 @@ mod tests {
             !(crate::lines::said().iter()).any(|line| line.contains("is let go")),
             "and nothing is said let go"
         );
+        // An older parse kept as read would have the hold take the
+        // file for another's, and write what was held back at once.
+        drop(held);
+        assert_eq!(kept_here(), before, "nor is anything written for it");
     }
 
     // The same council: a quest ended with a change held back kept
@@ -2490,6 +2500,164 @@ mod tests {
         kept_soon(&ledgers, quest_id, "one-more");
         assert_eq!(kept_here() - before, 1, "and one more writes them all");
         assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1025);
+    }
+
+    // Council 000061, 7 December 2026: with that many held back and
+    // a write that failed, each change after failed its caller, so
+    // a worker's ask of a file was refused for as long as the disk
+    // took no write, where before the bound it was answered.
+    #[test]
+    fn a_change_past_the_most_held_back_fails_no_caller_where_the_write_fails() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        for nth in 0..1024 {
+            kept_soon(&ledgers, quest_id, &format!("folder-{nth}"));
+        }
+        // Nothing can be written where the write is staged.
+        let path = dir.path().join("shared").join(format!("{quest_id}.json"));
+        let staged = path.with_extension("json.mycelium.tmp");
+        fs::create_dir(&staged).expect("a folder in its way");
+
+        kept_soon(&ledgers, quest_id, "one-more");
+        kept_soon(&ledgers, quest_id, "and-another");
+        kept_soon(&ledgers, quest_id, "and-a-third");
+        let held = ledgers.hold_to_look(quest_id).expect("held");
+        assert_eq!(held.ledger.scratch.len(), 1027, "each is read as kept");
+        drop(held);
+        let kept = unwritten().get(&path).map(|(_, _, changes)| changes.len());
+        assert_eq!(
+            kept,
+            Some(1025),
+            "one past the most is kept to be made again, and none after it"
+        );
+        let said = crate::lines::said();
+        let tried = said
+            .iter()
+            .filter(|line| line.contains("isn't written yet"));
+        assert_eq!(
+            tried.count(),
+            1,
+            "the write is tried once, which the log says"
+        );
+        assert!(on_disk(dir.path(), quest_id).scratch.is_empty());
+        fs::remove_dir(&staged).expect("out of its way");
+        ledgers.write_unwritten();
+        assert_eq!(
+            on_disk(dir.path(), quest_id).scratch.len(),
+            1027,
+            "all of it is written once it can be"
+        );
+    }
+
+    // The same council: where another process had written the ledger
+    // and this one's write of what it made again in it failed, the
+    // next hold read the other's anew and tried the write whole
+    // again, at every hold and not two seconds on.
+    #[test]
+    fn a_write_over_anothers_that_fails_is_tried_again_later_and_at_no_hold_before() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        let theirs = Ledger {
+            journey: Some("# Theirs\n".to_owned()),
+            ..on_disk(dir.path(), quest_id)
+        };
+        let path = dir.path().join("shared").join(format!("{quest_id}.json"));
+        let put = path.with_extension("json.theirs");
+        fs::write(&put, serde_json::to_vec(&theirs).expect("a ledger")).expect("written");
+        fs::rename(put, &path).expect("put in its place");
+        // Nothing can be written where the write is staged.
+        let staged = path.with_extension("json.mycelium.tmp");
+        fs::create_dir(&staged).expect("a folder in its way");
+        let tries = || {
+            let said = crate::lines::said();
+            let tried = said
+                .iter()
+                .filter(|line| line.contains("isn't written yet"));
+            tried.count()
+        };
+
+        for _ in 0..4 {
+            let held = ledgers.hold_to_look(quest_id).expect("held");
+            assert_eq!(
+                (held.ledger.journey.as_deref(), held.ledger.scratch.len()),
+                (Some("# Theirs\n"), 1),
+                "theirs is read, with what was held back made again in it"
+            );
+        }
+        assert_eq!(
+            tries(),
+            1,
+            "the write is tried by the hold that found it alone"
+        );
+        // The other process writes once more before this one can.
+        let theirs = Ledger {
+            journey: Some("# Theirs, again\n".to_owned()),
+            ..on_disk(dir.path(), quest_id)
+        };
+        let put = path.with_extension("json.theirs");
+        fs::write(&put, serde_json::to_vec(&theirs).expect("a ledger")).expect("written");
+        fs::rename(put, &path).expect("put in its place");
+        let held = ledgers.hold_to_look(quest_id).expect("held");
+        assert_eq!(
+            (held.ledger.journey.as_deref(), held.ledger.scratch.len()),
+            (Some("# Theirs, again\n"), 1),
+            "what was held back is made again in that one too"
+        );
+        drop(held);
+        fs::remove_dir(&staged).expect("out of its way");
+        unwritten_for_here(Duration::ZERO);
+        drop(ledgers.hold_to_look(quest_id).expect("held again"));
+        let kept = on_disk(dir.path(), quest_id);
+        assert_eq!(
+            (kept.journey.as_deref(), kept.scratch.len()),
+            (Some("# Theirs, again\n"), 1),
+            "and it is written once it can be"
+        );
+    }
+
+    // The same council: a copy sent was made again in whatever
+    // ledger another process left, one that held its file no longer
+    // among them, where a copy sent is kept of none but a file held.
+    #[test]
+    fn a_copy_sent_is_made_again_only_in_a_ledger_that_holds_its_file() {
+        const KEY: &str = "record/attachments/notes.md";
+        let holding = |hash: Option<&str>| {
+            let mut ledger = Ledger::default();
+            let entry = Entry {
+                hash: hash.map(str::to_owned),
+                ..Entry::default()
+            };
+            ledger.files.insert(KEY.to_owned(), entry);
+            ledger
+        };
+        let mut ours = holding(Some("first"));
+        assert!(ours.sends("tern", KEY), "tern is sent this machine's copy");
+        let again = ours.sent_again("tern", KEY);
+
+        let mut without = Ledger::default();
+        again(&mut without);
+        assert!(without.sent.is_empty(), "none of a file it never held");
+        let mut deleted = holding(None);
+        again(&mut deleted);
+        assert!(deleted.sent.is_empty(), "none of a file it holds deleted");
+        let mut newer = holding(Some("second"));
+        again(&mut newer);
+        assert_eq!(
+            newer.sent["tern"][KEY],
+            ["first"],
+            "the copy tern was sent, where the file is held as a newer one"
+        );
     }
 
     #[test]
