@@ -1,8 +1,8 @@
 //! The merge requests of the lead's changes, from a table a reader on
 //! this machine lays: tab-separated with a header row opening
 //! `change`, and beside it a stamp file as the copied records have
-//! (copies.rs). A row is a change's newest request: `change`,
-//! `branch`, `asked` and `ended` (times, `ended` empty or `-` while it
+//! (copies.rs). A row is a change's newest request: `change` (its
+//! number alone, since a row opening `#` is a note), `branch`, `asked` and `ended` (times, `ended` empty or `-` while it
 //! stands), `code` (why it ended, or `-`), `asked_head` and `head`
 //! (the head it was asked at and the change's head now) and `blockers`
 //! (how many things still bar the merge, `-` where that went unread).

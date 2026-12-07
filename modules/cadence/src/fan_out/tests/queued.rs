@@ -28,10 +28,11 @@ fn standing(change: &str, ago: i64, blockers: &str) -> String {
 
 /// A request of `change` asked an hour before [`NOW`] at head `aaa`
 /// and ended `ago` seconds before it for `code`, its change now at
-/// `head`.
+/// `head`. Its number stands alone, as the table's reader writes it: a
+/// row opening `#` is a note of its keeper's, and read as none.
 fn ended(change: &str, ago: i64, code: &str, head: &str) -> String {
     format!(
-        "#{change}\tb-{change}\t{}\t{}\t{code}\taaa\t{head}\t-",
+        "{change}\tb-{change}\t{}\t{}\t{code}\taaa\t{head}\t-",
         at(3600),
         at(ago)
     )
