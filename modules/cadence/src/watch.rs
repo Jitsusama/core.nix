@@ -3,7 +3,7 @@
 
 use crate::elsewhere::Failing;
 use crate::net::{Round, lag};
-use crate::records::{Follower, Look, Merge, NetHold, Run};
+use crate::records::{Follower, Look, Merge, NetHold, Revert, Run};
 use crate::stats::spread;
 
 pub mod asleep;
@@ -170,17 +170,24 @@ pub fn breaches(s: &Snapshot) -> Vec<Breach> {
     out.extend(budgets::standing(s));
     out.extend(s.net_hung.as_ref().map(crate::net::hang));
     if let Some(hold) = s.net_hold.as_ref().filter(|h| {
-        let patience = if h.landing {
+        let patience = if h.revert == Revert::Landing {
             REVERT_LANDING_MIN
         } else {
             HELD_UNREVERTED_MIN
         };
-        !h.reverting && s.now - h.at >= patience * 60
+        h.revert != Revert::Merged && s.now - h.at >= patience * 60
     }) {
-        let culprit = match (hold.bad_pr, hold.landing) {
+        let culprit = match (hold.bad_pr, hold.revert) {
             (None, _) => "it couldn't tell which merge broke it".to_owned(),
-            (Some(pr), true) => format!("it blames #{pr}, and its revert hasn't landed"),
-            (Some(pr), false) => format!("it blames #{pr} and couldn't revert it"),
+            (Some(pr), Revert::Landing) => {
+                format!("it blames #{pr}, and its revert hasn't landed")
+            }
+            // A net that reverts nothing: the break is its mergers' to
+            // mend, and no revert is named that was never tried.
+            (Some(pr), Revert::Nothing) => format!("it blames #{pr}, which nothing has mended"),
+            (Some(pr), Revert::Unmerged | Revert::Merged) => {
+                format!("it blames #{pr} and couldn't revert it")
+            }
         };
         out.push(Breach {
             key: format!("hold:{}", hold.at),
@@ -618,8 +625,7 @@ pub mod tests {
             at: 100_000 - 12 * 60,
             test: "vm-a".into(),
             bad_pr: Some(3613),
-            reverting: false,
-            landing: true,
+            revert: Revert::Landing,
         };
         s.net_hold = Some(hold.clone());
         assert!(
@@ -645,8 +651,7 @@ pub mod tests {
             at: 100_000 - 5 * 60,
             test: "vm-a".into(),
             bad_pr: Some(2059),
-            reverting: false,
-            landing: false,
+            revert: Revert::Unmerged,
         };
         s.net_hold = Some(hold.clone());
         assert_eq!(breaches(&s), [] as [crate::watch::Breach; 0]);
@@ -657,16 +662,53 @@ pub mod tests {
         let said = breaches(&s);
         assert_eq!(said[0].key, format!("hold:{}", 100_000 - 12 * 60));
         assert!(
-            said[0].text.contains("12 min on vm-a: it blames #2059"),
+            said[0]
+                .text
+                .contains("12 min on vm-a: it blames #2059 and couldn't revert it"),
             "{}",
             said[0].text
         );
         s.net_hold = Some(NetHold {
             at: 100_000 - 12 * 60,
-            reverting: true,
+            revert: Revert::Merged,
             ..hold
         });
         assert_eq!(breaches(&s), [] as [crate::watch::Breach; 0]);
+    }
+
+    /// The net that reverts nothing writes no word of a revert in its
+    /// hold: read as a revert still landing, its break waited 40 minutes
+    /// to be said, and was said to have a revert that hadn't landed.
+    #[test]
+    fn a_hold_of_a_net_that_reverts_nothing_is_said_at_ten_minutes_naming_no_revert() {
+        let mut s = calm(100_000);
+        let hold = NetHold {
+            at: 100_000 - 9 * 60,
+            test: "vm-a".into(),
+            bad_pr: Some(85061),
+            revert: Revert::Nothing,
+        };
+        s.net_hold = Some(hold.clone());
+        assert!(
+            breaches(&s).is_empty(),
+            "a break nine minutes old was said before its mergers had ten"
+        );
+        s.net_hold = Some(NetHold {
+            at: 100_000 - 12 * 60,
+            ..hold
+        });
+        let said = breaches(&s);
+        assert!(
+            said.len() == 1
+                && said[0].text.contains(
+                    "12 min on vm-a: it blames #85061, which nothing has mended, so every \
+                     merge waits"
+                )
+                && !said[0].text.contains("revert it")
+                && !said[0].text.contains("its revert"),
+            "a hold with no revert word waited as a landing revert does, or named a \
+             revert no one tried: {said:?}"
+        );
     }
 
     #[test]

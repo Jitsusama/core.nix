@@ -201,8 +201,6 @@ mod tests {
         let read = queues::Records {
             outcomes: Some(""),
             sends: None,
-            landed: Some(""),
-            aboard: Some(&[]),
         };
         let measures = queues::queues(&read, 1_795_262_400, &mut queues::Sent::default());
         let shown = shown_lines(Class::Queues, &measures.iter().collect::<Vec<_>>());
@@ -212,7 +210,6 @@ mod tests {
                 "· seconds waiting for a World git turn: none through in a day",
                 "· seconds waiting for a build on this machine: none through in a day",
                 "· p90 seconds waiting for a VM run's builder (its record unread)",
-                "· seconds waiting for core's merge train, aboard: none through in a day",
             ],
             "a queue with no figure read as a measured 0"
         );

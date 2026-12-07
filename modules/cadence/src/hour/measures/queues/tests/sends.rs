@@ -27,8 +27,6 @@ fn sends_row(record: &str, now: i64, kept: &mut Sent) -> (String, bool) {
     let records = Records {
         outcomes: None,
         sends: Some((record, now)),
-        landed: None,
-        aboard: None,
     };
     let measures = queues(&records, now, kept);
     let row = found(&measures, "sends");
@@ -377,8 +375,6 @@ fn the_hour_keeps_when_the_sends_were_last_used_past_what_it_reads() {
     let unread = Records {
         outcomes: None,
         sends: None,
-        landed: None,
-        aboard: None,
     };
     let _ = queues(&unread, NOW, &mut kept);
     assert_eq!(
@@ -475,8 +471,6 @@ fn the_sends_are_judged_at_the_moment_their_record_was_read() {
     let records = Records {
         outcomes: None,
         sends: Some((&record, NOW + 300)),
-        landed: None,
-        aboard: None,
     };
     let mut kept = Sent::default();
     let measures = queues(&records, NOW, &mut kept);
