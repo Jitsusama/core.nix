@@ -7,8 +7,8 @@
 use std::fmt::Write as _;
 
 use super::{
-    Flag, HELD_FROM, IMBALANCE, Lacks, Load, MOST_WHY_CHARS, Pack, Paid, Reading, Verdict,
-    VerdictHeld, WINDOW,
+    Flag, HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, VerdictHeld, WINDOW,
+    why_kept,
 };
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
@@ -231,14 +231,11 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
     // A machine the node asked cordons is named with why, or its row,
     // idle and with room, reads as one that should be taking the work.
     sentences.extend(reading.machines.iter().filter_map(|one| {
-        let why: String = unmarked(one.cordoned.as_deref()?)
-            .chars()
-            .take(MOST_WHY_CHARS)
-            .collect();
+        let why = why_kept(one.cordoned.as_deref()?);
         let off = named(&one.machine);
         let mut said = format!("new work is kept off {off} while another machine fits as well");
-        if !why.trim().is_empty() {
-            let _ = write!(said, ", since {}", why.trim());
+        if !why.is_empty() {
+            let _ = write!(said, ", since {why}");
         }
         Some(("cordoned", said))
     }));
@@ -526,6 +523,20 @@ fn lively_only(one: &Load) -> bool {
 fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
     let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
     match flag {
+        // A cool machine that is cordoned is kept off by the cordon,
+        // which is no fault of place's weights.
+        Flag::HotWhileCool { hot, cool }
+            if load(cool).is_some_and(|one| one.cordoned.is_some()) =>
+        {
+            (
+                "hot while cool",
+                format!(
+                    "{hot} is over while {cool} has room, but {cool} is cordoned, so {ONLY_WHERE}",
+                    hot = unmarked(hot),
+                    cool = unmarked(cool),
+                ),
+            )
+        }
         Flag::HotWhileCool { hot, cool } => (
             "hot while cool",
             format!(
@@ -568,6 +579,10 @@ fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
     }
 }
 
+/// What placement keeps of a cordoned machine, as the sentences of a
+/// machine it would otherwise send new work to end.
+const ONLY_WHERE: &str = "new work goes there only where no other machine fits as well";
+
 /// What an imbalanced realm means: which machine carries most, which
 /// least, and where new work leans, or would but for a cordon.
 fn imbalanced(reading: &Reading) -> String {
@@ -585,11 +600,13 @@ fn imbalanced(reading: &Reading) -> String {
         (Some(each), false) => format!(" and {each:.2}"),
         (None, _) => String::new(),
     };
-    // The machine a packer cordons is the emptiest, so the lean is
-    // said as held where new work is kept off the least loaded.
+    // The machine a packer cordons is the emptiest, so where new work
+    // is kept off the least loaded the lean is said as a cordon keeps
+    // it, whatever the others are: one over, saturated or unheard
+    // doesn't fit as well, and the work still goes to the cordoned.
     let leans = if least.cordoned.is_some() {
         format!(
-            "which would lean new work to {}, but it is cordoned",
+            "which would lean new work to {}, but it is cordoned, so {ONLY_WHERE}",
             unmarked(&least.machine)
         )
     } else {

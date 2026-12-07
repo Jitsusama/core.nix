@@ -80,6 +80,14 @@ fn an_imbalanced_realm_says_who_carries_more_and_what_follows() {
         "{shown}"
     );
     assert!(shown.contains("new work leans to osprey"), "{shown}");
+    // Council 000120: the whole of what follows where nothing holds
+    // the lean, to its end.
+    assert!(
+        shown.contains(
+            "; place weighs\n            headroom, so new work leans to osprey until the two even out\n"
+        ),
+        "{shown}"
+    );
     assert!(!shown.contains('\x1b'), "{shown}");
 }
 
@@ -662,12 +670,13 @@ fn a_cordons_why_is_drawn_bounded_and_an_empty_one_isnt_said() {
         said(&read, "work", crate::swarm::WHOLE, false)
     };
     let long = shown(&"x".repeat(500));
-    let drawn = format!("fits as well, since {}\n", "x".repeat(120));
+    let drawn = format!("fits as well, since {}\u{2026}\n", "x".repeat(120));
     assert!(
         long.contains(&drawn),
-        "120 characters of the why are drawn and no more:\n{long}"
+        "120 characters of the why are drawn, and that it was cut:\n{long}"
     );
-    for none in ["", "  "] {
+    // Council 000120: a why that draws nothing is no reason either.
+    for none in ["", "  ", "\u{fdd0}\u{fdd1}"] {
         let shown = shown(none);
         let plain = "cordoned: new work is kept off tern while another machine fits as well\n";
         assert!(
@@ -689,11 +698,38 @@ fn an_imbalanced_realm_whose_least_loaded_is_cordoned_says_no_lean_to_it() {
     ];
     let read = reading(machines, Some(0.25), vec![Flag::Imbalanced]);
     let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    // Council 000120: "held" was more than placement keeps where the
+    // other machine is over or unheard, so it says what a cordon is.
     let held = "osprey 40% and 1.08; place weighs headroom, which would lean new work to \
-                osprey, but it is cordoned\n";
+                osprey, but it is cordoned, so new work goes there only where no other \
+                machine fits as well\n";
     assert!(
         shown.contains(held) && !shown.contains("new work leans to osprey"),
-        "the lean is said as held by the cordon:\n{shown}"
+        "the lean is said as a cordon keeps it:\n{shown}"
+    );
+}
+
+// Council 000120: a machine over while a cordoned one has room was
+// told new work should go to the cordoned one, and that each minute
+// counts against place's weights, where the cordon is why.
+#[test]
+fn a_hot_machine_beside_a_cool_one_that_is_cordoned_says_what_the_cordon_keeps() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let mut cool = machine("osprey", 0.2, 1, 0.1);
+    cool.room = true;
+    let flags = vec![Flag::HotWhileCool {
+        hot: "kestrel".to_owned(),
+        cool: "osprey".to_owned(),
+    }];
+    let machines = vec![hot, cordoned(&cool, "the cordon file names it")];
+    let read = reading(machines, Some(0.4), flags);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let kept = "hot while cool: kestrel is over while osprey has room, but osprey is cordoned, \
+                so new work goes there only where no other machine fits as well\n";
+    assert!(
+        shown.contains(kept) && !shown.contains("should go to osprey"),
+        "the cordon, not place's weights, is why:\n{shown}"
     );
 }
 

@@ -62,6 +62,23 @@ pub const MEASURES: &str = "balance/2";
 /// itself, so it is free text.
 pub const MOST_WHY_CHARS: usize = 120;
 
+/// `why` as a row keeps it and its sentence draws it: cleaned as any
+/// word drawn is, then its first [`MOST_WHY_CHARS`] characters, and
+/// where that cut it, ended as a cut is, in no space and no joiner
+/// left joining nothing, with `\u{2026}` after it. Cleaned first, so
+/// what draws nothing spends none of the bound and the row and the
+/// sentence cut the same text; one already kept comes back as it is,
+/// so the sentence bounds a row another build kept and cuts none twice.
+pub(crate) fn why_kept(why: &str) -> String {
+    let clean = crate::swarm::unmarked(why);
+    let mut kept: String = clean.chars().take(MOST_WHY_CHARS).collect();
+    if kept.len() < clean.len() {
+        kept = crate::swarm::unmarked_and_ended(&kept);
+        kept.push('\u{2026}');
+    }
+    kept
+}
+
 /// Processor pressure, in percent, at which a machine is over: the
 /// harness queue's own line, past which it starts no build beside a VM
 /// test.
@@ -188,12 +205,14 @@ pub struct Load {
     pub lively: Option<String>,
     /// Why new work is kept off it while another machine fits as
     /// well: what its first taint by the cordon's key
-    /// ([`placement::CORDONED`]) that only prefers not says, cut at
-    /// [`MOST_WHY_CHARS`] characters. The node asked gives that taint
-    /// to the machine its cordon file names, and only a node given
-    /// such a file does; a machine may also say it of itself, which
-    /// placement orders alike, so it is said alike and the why tells
-    /// the two apart. One that refuses by that key isn't said here.
+    /// ([`placement::CORDONED`]) that only prefers not says, as
+    /// [`why_kept`] keeps it. The node asked gives that taint to the
+    /// machine its cordon file names, and only a node given such a
+    /// file does; a machine may also say it of itself, which placement
+    /// orders alike, so it is said alike. The row can't tell the two
+    /// apart: the why is the machine's own free text there, and may be
+    /// the node's very words. One that refuses by that key, whatever
+    /// else it says by it, takes no new work and isn't said here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,
     /// Whether it has room for more: not over, stalling under
@@ -325,11 +344,17 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .and_then(|(lively, room)| placement::past_lively(lively, room));
     let over = !past.is_empty() || lively.is_some();
     let cordoned = machine.declared.as_ref().and_then(|declared| {
-        let cordons = |taint: &&crate::declared::Taint| {
-            taint.key == placement::CORDONED && taint.effect == crate::declared::Effect::PreferNot
-        };
-        let taint = declared.taints.iter().find(cordons);
-        taint.map(|taint| taint.why.chars().take(MOST_WHY_CHARS).collect())
+        use crate::declared::Effect;
+        let mut by_key = declared
+            .taints
+            .iter()
+            .filter(|taint| taint.key == placement::CORDONED);
+        // One that refuses by the key takes no new work at all.
+        if by_key.clone().any(|taint| taint.effect == Effect::Never) {
+            return None;
+        }
+        let taint = by_key.find(|taint| taint.effect == Effect::PreferNot);
+        taint.map(|taint| why_kept(&taint.why))
     });
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
@@ -744,7 +769,6 @@ mod tests {
         let mut own = machine("tern", 16, 64, 40, 4.6, 20);
         own.declared.get_or_insert_with(Default::default).taints = vec![
             taint("fleets", Effect::Never, "no fleets here"),
-            taint(placement::CORDONED, Effect::Never, "never by the key"),
             taint(
                 placement::CORDONED,
                 Effect::PreferNot,
@@ -779,10 +803,51 @@ mod tests {
         let most = "\u{e9}".repeat(120);
         assert_eq!(
             kept("\u{e9}".repeat(121)),
-            Some(most.clone()),
-            "one past is cut"
+            Some(format!("{most}\u{2026}")),
+            "one past is cut, and says so"
         );
         assert_eq!(kept(most.clone()), Some(most), "one at the bound is whole");
+        // Council 000120: cleaned before it is counted, so what draws
+        // nothing spends none of the bound, and a cut ends in no space.
+        let unseen = format!("{}its person is at it", "\u{fdd0}".repeat(200));
+        assert_eq!(kept(unseen), Some("its person is at it".to_owned()));
+        let long = format!("{} {}", "a".repeat(119), "b".repeat(10));
+        assert_eq!(
+            kept(long),
+            Some(format!("{}\u{2026}", "a".repeat(119))),
+            "a cut that falls after a space ends before it"
+        );
+        // One already kept comes back as it is, so a row is cut once.
+        let once = kept("x".repeat(500)).expect("a why");
+        assert_eq!(kept(once.clone()), Some(once));
+    }
+
+    // Council 000120: a machine that refuses by the cordon's key takes
+    // no new work at all, whatever else it says by the key, so saying
+    // it merely kept off while another fits would understate it.
+    #[test]
+    fn a_machine_that_refuses_by_the_cordons_key_isnt_said_as_kept_off() {
+        use crate::declared::{Effect, Taint};
+        let taint = |effect: Effect, why: &str| Taint {
+            key: placement::CORDONED.to_owned(),
+            effect,
+            why: why.to_owned(),
+        };
+        for taints in [
+            vec![
+                taint(Effect::PreferNot, "its person is at it"),
+                taint(Effect::Never, "never by the key"),
+            ],
+            vec![
+                taint(Effect::Never, "never by the key"),
+                taint(Effect::PreferNot, "its person is at it"),
+            ],
+        ] {
+            let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+            own.declared.get_or_insert_with(Default::default).taints = taints;
+            let reading = read(&[own], &[], now());
+            assert_eq!(of(&reading, "tern").cordoned, None);
+        }
     }
 
     #[test]
