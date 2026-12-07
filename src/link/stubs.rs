@@ -285,7 +285,9 @@ fn made(
 /// went by is the stub in `before`, with nothing worked out again but
 /// its quest's mark each [`MADE_STANDS`]; one that says what the stub
 /// of its session in `before` says is that stub too, and `before` then
-/// holds each made. When a link was last let in with a machine is asked of
+/// holds each made. Of one session held on two machines `before` holds
+/// the stub last made, so one of the two is made anew at each making,
+/// as one was before any was kept. When a link was last let in with a machine is asked of
 /// `linked` once a machine, and only of one whose own hold is spent.
 /// Whether a quest is kept home from a room is asked of `home`, by
 /// the id a session says it works on ([`quest_of`]) and the machine
@@ -303,6 +305,7 @@ fn make(
     let linked = asked_once(linked);
     let mut made: Made = Vec::with_capacity(presences.len());
     let mut anew: Vec<(&str, Was)> = Vec::new();
+    let mut stood: Vec<&str> = Vec::new();
     for presence in presences {
         let told = living(presence, now, &linked) && presence.body.get(RELAYED_FROM).is_none();
         let Some(machine) = presence.elsewhere.as_deref().filter(|_| told) else {
@@ -339,12 +342,17 @@ fn make(
                 stub,
             };
             anew.push((&presence.session, was));
+        } else {
+            stood.push(&presence.session);
         }
     }
     let making = before.making;
     before.names.retain(|_, named| named.making == making);
     if before.stubs.len() + anew.len() > KEPT_MOST {
-        before.stubs.clear();
+        // Past the most, only this making's are kept: those that
+        // stood, and those made anew, which follow.
+        let stood: HashSet<&str> = stood.into_iter().collect();
+        (before.stubs).retain(|session, _| stood.contains(session.as_str()));
     }
     for (session, was) in anew {
         before.stubs.insert(session.to_owned(), was);
