@@ -110,3 +110,91 @@ function read(text) {
 function endsItself(row, actions) {
     return row?.act === "ending" || (actions ?? []).some(one => one?.act === "ending");
 }
+
+// A row that holds rows, as For You's Agents, To Look At, To Try and To
+// Read do, is taken out as a row too, nothing it holds ended: kept by its
+// key with the names of what it held then, it stays out while it holds
+// nothing that wasn't there, and is back whole once a row arrives inside
+// that was not (Joel, 2026-12-06: every row at the top goes on one key
+// "and stays gone"). A session's ask is named by its session and the ask
+// itself, so a new ask from the same session is one that wasn't there.
+const HELD = "on:waitingOnYou:kind:";
+
+// The names a row held when Joel took it out, or null where he didn't.
+function heldThen(gone, key) {
+    let names = null;
+    try {
+        names = JSON.parse(gone?.[key] ?? "null");
+    } catch (_unread) {
+        names = null;
+    }
+    return Array.isArray(names) ? names.map(String) : null;
+}
+
+// Whether a row holding `names` is out: it holds something, and nothing
+// that wasn't there when he took it out.
+function holdsOnly(gone, key, names) {
+    const then = heldThen(gone, key);
+    return then !== null && names.length > 0 && names.every(name => then.includes(name));
+}
+
+// Those taken out with the row `key`, holding `names`, taken out too.
+function heldTaken(gone, key, names) {
+    return taken(gone, { key, forYou: { says: JSON.stringify(names) } });
+}
+
+// Those that still stand, given what each row that holds rows holds now,
+// `held` the names by its key: one holding something that wasn't there is
+// let go, so the row can't go out again as that leaves; one holding
+// nothing now is kept, since the same rows may come back.
+function heldStanding(gone, held) {
+    const next = {};
+    for (const key of Object.keys(gone ?? {})) {
+        const names = held?.[key] ?? [];
+        if (!key.startsWith(HELD) || names.length === 0 || holdsOnly(gone, key, names)) {
+            next[key] = gone[key];
+        }
+    }
+    return next;
+}
+
+// Whether he took any row that holds rows out, so nothing is asked of
+// what each holds while he took none.
+function anyHeld(gone) {
+    return Object.keys(gone ?? {}).some(key => key.startsWith(HELD));
+}
+
+// The names of everything inside the rows taken out, each true, given
+// what each holds now (`held`): what For You and its counts leave out.
+function hiddenBy(gone, held) {
+    const hidden = {};
+    for (const key of Object.keys(held ?? {})) {
+        if (holdsOnly(gone, key, held[key])) {
+            for (const name of held[key]) {
+                hidden[name] = true;
+            }
+        }
+    }
+    return hidden;
+}
+
+// For You's bands (ForYou.js's banded) without the items `hidden` names,
+// each by its `is`, in the order they had; the same bands with none.
+function shown(bands, hidden) {
+    if (Object.keys(hidden).length === 0) {
+        return bands;
+    }
+    const left = band => band.filter(item => hidden[item.is] !== true);
+    const now = left(bands.now);
+    const agent = left(bands.agent);
+    const lighter = now.findIndex(item => item.weight < (agent[0]?.weight ?? 0));
+    return {
+        now,
+        agent,
+        agentAt: lighter < 0 ? now.length : lighter,
+        all: left(bands.all),
+        look: left(bands.look),
+        try: left(bands.try),
+        read: left(bands.read)
+    };
+}

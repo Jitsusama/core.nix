@@ -347,6 +347,12 @@ ShellRoot {
         id: noticesWaiting
     }
 
+    // The margin's in-tray, the shell's own, which says For You's count
+    // and lights while it holds any.
+    Pieces.ForYou {
+        id: inTray
+    }
+
     // The notices' own rows, which Now's Desktop and History hold.
     Launcher.PastNotices {
         id: pastNotices
@@ -3032,6 +3038,7 @@ ShellRoot {
         ownToDoLeads(forYou);
         answersInPlace(forYou);
         everyAskHasAWayOut(forYou, toDo);
+        rowsHoldingRowsGoOut(forYou, toDo, lookAt);
         doneKept(toDo);
         historyAddsUp(toDo);
         shut(piece, toDo);
@@ -3833,6 +3840,120 @@ ShellRoot {
         Sessions.wanting = [];
     }
 
+    // A row of For You's that holds rows goes on d as any row there does
+    // (Joel, 2026-12-06: every row at the top is removable in one key and
+    // stays gone): Agents and To Look At say Clear It alone among what d
+    // reads, which takes the row out with nothing it holds ended, and what
+    // it holds off every count, since a count he can't clear demands him
+    // as the row did (Y2YBTS, 2026-12-06). At each step For You's rows,
+    // its own counts, its row's side and the tray's count say one number.
+    // It's out while it holds nothing that wasn't there, an ask answered
+    // meanwhile taken off once, and back whole on a new ask, on u, or as a
+    // link leads through it.
+    function rowsHoldingRowsGoOut(forYou, toDo, lookAt) {
+        const asks = (address, since) => ({ address: address, title: `Session ${address}`,
+            presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",
+                since: since, said: "Which?" } } });
+        const three = [asks("OUTA", "2026-12-06T07:00:00Z"), asks("OUTB", "2026-12-06T07:01:00Z"),
+            asks("OUTC", "2026-12-06T07:02:00Z")];
+        const anew = asks("OUTA", "2026-12-06T09:00:00Z");
+        WaitingOnYou.now = [toDo("Sign In")];
+        Sessions.wanting = three;
+        now.lookTexts = { "a.json": lookAt("a", "Read A"), "b.json": lookAt("b", "Read B") };
+        const top = key => now.waiting.verbs().find(row => row.key === key) ?? null;
+        const agentsRow = () => top("on:waitingOnYou:kind:agent");
+        const looksRow = () => top("on:waitingOnYou:kind:look");
+        // How many need him now by For You's rows, by its own count and by
+        // the tray's without what waits to be looked at; then those
+        // to look at by the row, by the count; and the side of its row.
+        const says = () => {
+            const rows = forYou().filter(row => ["do", "agent"].includes(row.forYou?.kind));
+            return [rows.length, now.toDoCount, ForYouHolds.count - now.toLookAtCount,
+                looksRow()?.verbs().length ?? 0, now.toLookAtCount, now.waiting.side];
+        };
+        const steps = [says()];
+        // The margin's in-tray beside them: its count and whether it's lit.
+        const trayAt = () => [inTray.value, inTray.active, inTray.wants];
+        const tray = [trayAt()];
+        // What d reads of Agents is Clear It alone, made with none of the
+        // rows it holds: the foot reads a nested row's operands at every
+        // move onto it, so they stay plain fields.
+        const madeBefore = now.tally.rows;
+        agentsRow().operands();
+        const madeFor = now.tally.rows - madeBefore;
+        expect("d's foot reads Agents' Clear It, making none of the rows it holds",
+            madeFor <= 1, madeFor);
+        const clear = row => row.operands().find(act => act.act === "ending");
+        const cleared = clear(agentsRow());
+        const dReads = JSON.stringify([agentsRow(), looksRow()].map(row => row.operands().map(act =>
+            `${act.name} ${typeof act.undo}`)));
+        expect("Agents and To Look At say Clear It alone for d, with a way back for u",
+            dReads === '[["Clear It function"],["Clear It function"]]', dReads);
+        cleared.run();
+        steps.push(says());
+        tray.push(trayAt());
+        // Out of For You, what it holds is still found by a filter he types.
+        const filtered = Array.from(now.filterable())
+            .filter(row => row.forYou?.also === "agent").length;
+        expect("a filter still finds what a row taken out holds", filtered === 3, filtered);
+        // One of the three is answered while the row is out: taken off once.
+        Sessions.wanting = three.slice(1);
+        steps.push(says());
+        // It asks the same again: still out. Then something new: back whole.
+        Sessions.wanting = three;
+        steps.push(says());
+        Sessions.wanting = [anew, three[1], three[2]];
+        steps.push(says());
+        // The new ask answered, the row stays, let go when it came back.
+        Sessions.wanting = three.slice(1);
+        steps.push(says());
+        clear(agentsRow()).run();
+        steps.push(says());
+        // With the to-do done and the looks seen too, all that's left sits in
+        // the row he took out, so the tray says none and goes dark.
+        const signIn = WaitingOnYou.now;
+        const looked = now.lookTexts;
+        WaitingOnYou.now = [];
+        now.lookTexts = {};
+        tray.push(trayAt());
+        WaitingOnYou.now = signIn;
+        now.lookTexts = looked;
+        cleared.undo();
+        steps.push(says());
+        tray.push(trayAt());
+        clear(looksRow()).run();
+        steps.push(says());
+        // A link to a look it holds leads through it, so puts it back.
+        const linked = now.lookPlace("a")?.trail ?? [];
+        steps.push(says().concat([linked[linked.length - 1]]));
+        clear(looksRow()).run();
+        now.lookTexts = Object.assign({}, now.lookTexts, { "c.json": lookAt("c", "Read C") });
+        steps.push(says());
+        const wanted = [[4, 4, 4, 2, 2, "4 to do \u00b7 2 to look at"],
+            [1, 1, 1, 2, 2, "1 to do \u00b7 2 to look at"],
+            [1, 1, 1, 2, 2, "1 to do \u00b7 2 to look at"],
+            [1, 1, 1, 2, 2, "1 to do \u00b7 2 to look at"],
+            [4, 4, 4, 2, 2, "4 to do \u00b7 2 to look at"],
+            [3, 3, 3, 2, 2, "3 to do \u00b7 2 to look at"],
+            [1, 1, 1, 2, 2, "1 to do \u00b7 2 to look at"],
+            [3, 3, 3, 2, 2, "3 to do \u00b7 2 to look at"],
+            [3, 3, 3, 0, 0, "3 to do"],
+            [3, 3, 3, 2, 2, "3 to do \u00b7 2 to look at", "on:waitingOnYou:kind:look"],
+            [3, 3, 3, 3, 3, "3 to do \u00b7 3 to look at"]];
+        expect("a row holding rows taken out with d leaves every count, an ask answered "
+            + "meanwhile off once, and is back whole on a new one or on u",
+            JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
+        // The tray counts looks too: all six, the to-do and the looks with
+        // Agents out, none, then the to-do, two asks and the looks.
+        expect("the margin's in-tray says the same count and lights only while it holds any",
+            JSON.stringify(tray) === JSON.stringify([["6", true, true], ["3", true, true],
+                ["0", false, false], ["5", true, true]]), JSON.stringify(tray));
+        now.givenLeaves({});
+        now.lookTexts = {};
+        WaitingOnYou.now = [];
+        Sessions.wanting = [];
+    }
+
     // Every row Now makes for For You as Joel's to do offers inside a way to
     // do it and Put It Off: a to-do, a session's plain ask, one with its
     // answers, a yes. Joel found a session's yes he could neither answer nor
@@ -3941,10 +4062,21 @@ ShellRoot {
         // One with an ending of its own is left as its source made it.
         const leaves = { key: "given:ends", name: "The Safe Word", forYou: { kind: "do" },
             verbs: () => [{ key: "leave", name: "Leave It", act: "ending", run: () => {} }] };
-        agents.forYou = [{ row: leaves, thing: { kind: "todo", ready: true } }];
+        // So is one whose ending d alone reads, as Sound's offer says No
+        // Thanks plainly in its step and as an ending only for d: its own
+        // ending is d's, never Clear It in its place, which would hide the
+        // row and leave the offer standing.
+        const apart = { key: "given:apart", name: "Choose by Ear", forYou: { kind: "do" },
+            verbs: () => [{ key: "no", name: "No Thanks", run: () => {} }],
+            operands: () => [{ key: "no", name: "No Thanks", act: "ending", run: () => {} }] };
+        agents.forYou = [{ row: leaves, thing: { kind: "todo", ready: true } },
+            { row: apart, thing: { kind: "todo", ready: true } }];
         expect("a given row with an ending of its own is the row its source made",
             forYou().find(row => row.key === "given:ends") === leaves,
             JSON.stringify(Object.keys(forYou().find(row => row.key === "given:ends") ?? {})));
+        expect("and so is one whose ending is among what d reads alone",
+            forYou().find(row => row.key === "given:apart") === apart,
+            JSON.stringify(Object.keys(forYou().find(row => row.key === "given:apart") ?? {})));
         agents.forYou = [];
         now.givenLeaves({});
         WaitingOnYou.now = [];
