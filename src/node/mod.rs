@@ -8601,6 +8601,10 @@ impl<S: Store> Shared<S> {
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
         here.holds = Some(hold::running(&self.held));
+        // What it runs for the rooms beside it, so the machine the
+        // person works on can say where a build a door turned away
+        // went.
+        here.beside = self.lock().beside.said();
         here
     }
 
@@ -16980,17 +16984,25 @@ impl<S: Store> Shared<S> {
     /// The launcher a run `by` asks goes through here, standing on
     /// `ground` where it was judged, from machine `from`; it keeps in
     /// `started` the folder a judged run entered and what it was spared.
+    /// One a room `beside` asked goes through the words this machine
+    /// declares for such a run, so its launcher is told every one.
     fn launcher(
         &self,
         by: By,
         ground: Option<&spares::Ground>,
         from: &str,
+        beside: bool,
         started: &mut serde_json::Value,
     ) -> Result<Vec<String>, String> {
         let launcher = match by {
             By::Person => Vec::new(),
             By::Agent(kind) => {
-                crate::declared::launcher(&self.declared, kind, &self.runs.declarers)
+                let declared = if beside {
+                    crate::declared::launcher_beside
+                } else {
+                    crate::declared::launcher
+                };
+                declared(&self.declared, kind, &self.runs.declarers)
                     .map_err(|why| {
                         let here = self.here_to(Some(from));
                         format!("this asks as {by}, so it runs {here} only in that fence: {why}")
@@ -17194,11 +17206,14 @@ impl<S: Store> Shared<S> {
                 let other = "the folder it would enter isn't the scratch of its quest itself";
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let launcher = self.launcher(by, ground.as_ref(), &from, &mut started)?;
+            let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
             let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
             let (ran, said) = mpsc::channel(run::BACKLOG);
+            if let Some(beside) = &beside {
+                beside.began();
+            }
             // It signs as who asks, not as the session proved: an agent's
             // run gets the agents' proxy whether or not one is. A room
             // beside's leaves nothing going in its group as it ends, and
@@ -18822,6 +18837,18 @@ impl Drop for Counted {
 struct GoingBeside {
     inner: Arc<Mutex<Inner>>,
     room: String,
+}
+
+impl GoingBeside {
+    /// Counts it among those this machine has taken, as it begins.
+    fn began(&self) {
+        // As [`Shared::lock`] takes it.
+        let mut inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        inner.beside.began();
+    }
 }
 
 impl Drop for GoingBeside {
@@ -24162,6 +24189,7 @@ esac
                 "/nix/store/0000-fence/bin/fence".to_owned(),
                 "--".to_owned(),
             ],
+            runs_beside: None,
             accepts: BTreeMap::new(),
             holds_no_agent: false,
         };

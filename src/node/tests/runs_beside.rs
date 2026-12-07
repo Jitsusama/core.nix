@@ -519,6 +519,106 @@ async fn a_room_besides_run_begins_in_no_work_tree() {
     );
 }
 
+/// What skiff says in its own facts of the runs it takes for the
+/// rooms beside it.
+fn says_beside(link: &Shared<Memory>) -> Value {
+    let facts = serde_json::to_value(link.measure()).expect("its facts write");
+    facts["beside"].clone()
+}
+
+/// Waits until skiff says `wanted` of the runs it takes for the rooms
+/// beside it: a place is given back a moment after a run's asker
+/// hears how it ended.
+async fn says_beside_in_time(link: &Shared<Memory>, wanted: &Value) {
+    let saying = async {
+        while says_beside(link) != *wanted {
+            tokio::task::yield_now().await;
+        }
+    };
+    let said = tokio::time::timeout(PATIENCE, saying).await;
+    assert!(
+        said.is_ok(),
+        "it says {wanted} in time, not {}",
+        says_beside(link)
+    );
+}
+
+// The person's words, 6 December 2026, passed on by WCJQSG (a4abfcb4):
+// "i go days and sometimes a week without seeing anything actually
+// wired through". A build a full room's door turns away runs on the
+// room beside it, and until now only that room's record of runs said
+// so. A room says in its own facts, which every machine of the realm
+// hears, how many runs go on it for each room beside and how many it
+// has taken since its node started, so the machine the person works
+// on can say where such a build went. One that has taken none says
+// nothing of it, as every node before this one does.
+#[tokio::test]
+async fn a_room_says_what_it_runs_for_the_rooms_beside_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    assert_eq!(says_beside(&link), Value::Null, "none taken, none said");
+    let facts = serde_json::to_value(link.measure()).expect("its facts write");
+    assert!(facts.get("beside").is_none(), "nor said as null: {facts}");
+    // One refused once its place was counted never began, so it is
+    // none taken: a quest this room doesn't share begins nowhere.
+    let unshared = Run {
+        quest: Some("QEST-20261206-UNSHRD".to_owned()),
+        ..handed_on(BESIDE, GOES_ON)
+    };
+    let why = refused(&link, unshared.clone()).await;
+    assert!(
+        why.contains("begins nowhere"),
+        "it is refused where it would begin, its place counted: {why}"
+    );
+    assert_eq!(
+        says_beside(&link),
+        Value::Null,
+        "one refused as it would begin is none taken"
+    );
+    let (_, going) = (link.run(handed_on(BESIDE, GOES_ON)).await).expect("it is taken");
+    assert_eq!(
+        says_beside(&link),
+        json!({"going": {BESIDE: 1}, "ran": 1}),
+        "one goes for the room that asked"
+    );
+    // Each room's are counted as its own, two rooms at once.
+    let (_, second) = (link.run(handed_on(BESIDE, GOES_ON)).await).expect("it is taken");
+    let (_, third) = (link.run(handed_on(OTHERS[1], GOES_ON)).await).expect("it is taken");
+    assert_eq!(
+        says_beside(&link),
+        json!({"going": {BESIDE: 2, OTHERS[1]: 1}, "ran": 3}),
+        "two go for one room and one for another"
+    );
+    let (_, quick) = (link.run(handed_on(OTHERS[0], "true")).await).expect("it is taken");
+    let (_, ended) = heard(quick).await;
+    assert_eq!(ended, Ran::Exited(0), "another room's ran to its end");
+    says_beside_in_time(
+        &link,
+        &json!({"going": {BESIDE: 2, OTHERS[1]: 1}, "ran": 4}),
+    )
+    .await;
+    drop(second);
+    says_beside_in_time(
+        &link,
+        &json!({"going": {BESIDE: 1, OTHERS[1]: 1}, "ran": 4}),
+    )
+    .await;
+    drop((going, third));
+    says_beside_in_time(&link, &json!({"ran": 4})).await;
+    // One refused is none taken, before its place is counted or after.
+    let unlet = Run {
+        quest: None,
+        ..handed_on(BESIDE, "true")
+    };
+    refused(&link, unlet).await;
+    refused(&link, unshared).await;
+    assert_eq!(
+        says_beside(&link),
+        json!({"ran": 4}),
+        "one refused isn't counted"
+    );
+}
+
 // The same row: a room beside's runs are counted apart from what this
 // room's own seats ask, four at once for one room and eight for all of
 // them, so no sibling fills a room its own seats work on, and a place
@@ -827,5 +927,150 @@ async fn a_room_a_person_works_on_holds_a_room_besides_run_to_the_same() {
     assert!(
         why.contains("only a link to another machine says a run was asked from there"),
         "an agent here saying a link proved its run runs nothing, as before: {why}"
+    );
+}
+
+/// What `link`'s machine declares, as it is written.
+fn declared(link: &Shared<Memory>) -> Value {
+    let said = fs::read(&link.declared).expect("it declares");
+    serde_json::from_slice(&said).expect("it is JSON")
+}
+
+/// The words every strictly fenced run goes through on `link`'s
+/// machine: its launcher's stand-in, a shell and its script.
+fn strict_runs(link: &Shared<Memory>) -> Vec<String> {
+    let runs = declared(link)["fence"]["strict"]["runs"].clone();
+    serde_json::from_value(runs).expect("its strict fence's words")
+}
+
+/// Declares on `link` the words a strictly fenced run a room beside
+/// asks goes through; none of them where `beside` is null.
+fn declares_beside(link: &Shared<Memory>, beside: &Value) {
+    let mut said = declared(link);
+    said["fence"]["strict"]["runs_beside"] = beside.clone();
+    fs::write(
+        &link.declared,
+        serde_json::to_vec(&said).expect("it is JSON"),
+    )
+    .expect("this machine's declaration is written");
+}
+
+// KP0L6A, 6 December 2026 (6ed7477d), on a room beside's run whose
+// first word is the realm's agent: it would start a session no cell
+// counts, and only the launcher can refuse it, which until now was
+// never told a run was a room beside's. A machine declares the words
+// such a run goes through, and its node puts every one through them,
+// whatever the run says, so its launcher knows.
+#[tokio::test]
+async fn a_room_besides_run_goes_through_the_words_declared_for_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing(dir.path());
+    let runs = strict_runs(&link);
+    // The stand-in's script tells what it starts, as a launcher told
+    // a run is a room beside's knows it.
+    let mut told = runs.clone();
+    told[2].insert_str(0, "export BESIDE=told; ");
+    declares_beside(&link, &json!(told));
+    let says = "echo ${FENCED:-unfenced} ${BESIDE:-untold}";
+    let strict = By::Agent(crate::declared::Kind::Strict);
+    for by in [Some(strict), None, Some(By::Person)] {
+        let asked = Run {
+            by,
+            ..handed_on(BESIDE, says)
+        };
+        let (_, said) = link.run(asked).await.expect("it is taken");
+        let (out, _) = heard(said).await;
+        assert_eq!(
+            String::from_utf8_lossy(&out),
+            "strict told\n",
+            "one saying {by:?} goes through the words declared for a room beside's run"
+        );
+    }
+    let makers = Run {
+        from: Some("tern".to_owned()),
+        by: Some(strict),
+        made: true,
+        ..run_of("skiff", says)
+    };
+    let (_, said) = link.run(makers).await.expect("its maker's is taken");
+    let (out, _) = heard(said).await;
+    assert_eq!(
+        String::from_utf8_lossy(&out),
+        "strict untold\n",
+        "a run no room beside asked goes through the words every other does"
+    );
+    // Words declared for one are held to all the others are: where
+    // they are unfit the run is refused, never put through the others,
+    // which would start what its launcher was to refuse.
+    let outside = dir.path().join("fence");
+    fs::write(&outside, "#!/bin/sh\nexec \"$@\"\n").expect("a program is written");
+    let outside = outside.display().to_string();
+    let (ended, unended) = runs.split_last().expect("they end");
+    let spares = [unended, &["--shared-tree".to_owned(), ended.clone()]].concat();
+    // Words declared as none at all are unfit as any are. Each
+    // refusal names the words that were read, which aren't the ones
+    // every other run goes through.
+    let unfit = [
+        (unended.to_vec(), "doesn't end with --"),
+        (vec![outside, ended.clone()], "isn't in the Nix store"),
+        (spares, "spares a tree"),
+        (Vec::new(), "declares no way to run"),
+    ];
+    for (words, why) in unfit {
+        declares_beside(&link, &json!(words));
+        let refused = refused(&link, handed_on(BESIDE, says)).await;
+        assert!(
+            refused.contains(why) && refused.contains("`runs_beside`"),
+            "{why}: {refused}"
+        );
+    }
+    // Words that aren't a list of words spoil the fence they stand
+    // in, as the others do misshapen, so such a run is refused too,
+    // as by a machine that declares no fence.
+    for misshapen in [json!("fence --"), json!(false), json!([ended, 1])] {
+        declares_beside(&link, &misshapen);
+        let refused = refused(&link, handed_on(BESIDE, says)).await;
+        assert!(
+            refused.contains("declares no way to run") && !refused.contains("`runs_beside`"),
+            "{misshapen}: {refused}"
+        );
+    }
+    // A machine is weighed for such a run by the words every other
+    // goes through: fit words for a room beside's don't stand in for
+    // unfit ones there, and the refusal names what is unfit.
+    let mut said = declared(&link);
+    said["fence"]["strict"]["runs"] = json!(unended);
+    said["fence"]["strict"]["runs_beside"] = json!(told);
+    let written = serde_json::to_vec(&said).expect("it is JSON");
+    fs::write(&link.declared, written).expect("this machine's declaration is written");
+    let weighed = refused(&link, handed_on(BESIDE, says)).await;
+    assert!(
+        weighed.contains("doesn't end with --") && !weighed.contains("`runs_beside`"),
+        "unfit words every other run goes through: {weighed}"
+    );
+    said["fence"]["strict"]["runs"] = json!(runs);
+    let written = serde_json::to_vec(&said).expect("it is JSON");
+    fs::write(&link.declared, written).expect("this machine's declaration is written");
+    // One that declares none for it runs it as before.
+    declares_beside(&link, &Value::Null);
+    let (_, said) = (link.run(handed_on(BESIDE, says)).await).expect("it is taken");
+    let (out, _) = heard(said).await;
+    assert_eq!(
+        String::from_utf8_lossy(&out),
+        "strict untold\n",
+        "through the words every strictly fenced run goes through"
+    );
+    // A room a person works on puts one through the same words.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_room_sharing_where(dir.path(), true);
+    let mut told = strict_runs(&link);
+    told[2].insert_str(0, "export BESIDE=told; ");
+    declares_beside(&link, &json!(told));
+    let (_, said) = (link.run(handed_on(BESIDE, says)).await).expect("it is taken");
+    let (out, _) = heard(said).await;
+    assert_eq!(
+        String::from_utf8_lossy(&out),
+        "strict told\n",
+        "where a person works too"
     );
 }

@@ -1322,6 +1322,9 @@ pub fn reached(store: &impl Store, machine: &str) -> Revived {
     said.state = Readiness::Ready;
     said.attended = Attended::Untold;
     said.arrival_fence = ArrivalFence::Strict;
+    // What it ran for the rooms beside it is its node's word alone
+    // too, and counted from that node's start.
+    said.beside = None;
     match store.put_machine(&said) {
         Ok(()) if told => Revived::Unsaid,
         Ok(()) => Revived::Whole,

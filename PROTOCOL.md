@@ -7141,6 +7141,28 @@ sessions known there, rather than their sum, since a held session that
 says it is one is in both. It is absent from a node too old to say,
 which counts only the sessions known.
 
+Its `beside` is what it runs for the rooms beside it, each a run a
+room beside asked of it, as its node counts them: `going`, how
+many go on it now for each room that asked, a room with none left
+out and `going` itself left out where none goes, and `ran`, how many
+it has taken since its node started, each counted as it began, so
+one it refused is left out whenever it was refused. It is the
+machine's own word of itself, the rooms in it named as its links'
+ends said them, and nothing is placed or refused by it: it is said
+so that a person's view of the machines shows where a run a full
+room turned away went, and that view says it only of a machine a
+link reaches now, since one out of reach or stopped keeps what it
+last said; one put back in reach over a new link says none of it
+until its node says the machine again. A machine that reads it of
+another bounds it: a room with none going, one not named as a
+machine is (letters, digits, `-`, `_` and `@`, 64 bytes at most)
+and any past sixteen rooms are left out, and one that doesn't read
+is taken as absent, never as a frame that can't be read. It is
+absent where the machine has taken none since its node started,
+from a node too old to say, and for the minute a link's end measured
+the machine by itself because its node didn't answer in time, and
+the three read alike.
+
 Its `heard_this_run` is `true`, in a node's answer to `"Machines"`
 alone, where a link was let in with the machine, or stood linked with
 it, since that node began, a link it keeps or one the machine dialled;
@@ -7611,6 +7633,17 @@ kind (`none`, `fence` or `strict`), each with the doors it opens:
 each door by the name the machine's configuration gives it, and with
 `runs`, the words that start a command as that fence runs its
 sessions, such as its launcher and the fence's rules. With
+`runs_beside`, it says the words a command a room beside asked goes
+through in that fence, held to all `runs` is, so its launcher is told
+of every such run and refuses what no room beside starts, a session
+of the realm's agent among them. Such a run is always strictly
+fenced, so only the strict fence's `runs_beside` is read. A machine
+saying none puts such a run through `runs`; one whose `runs_beside`
+is unfit, an empty list among them, refuses the run, naming those
+words, and never puts it through `runs`; one whose `runs_beside`
+isn't a list of words spoils its fences as misshapen `runs` do, and
+so refuses it as well. A machine is still weighed for such a run by
+its `runs`, so those are to be fit as well. With
 `accepts`, `{"<machine>": {"secrets": [...]}}`, it names the doors
 another machine may open beyond these for a session in that fence
 carried from here, or run or started there by an agent here, each

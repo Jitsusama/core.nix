@@ -42,7 +42,8 @@ module of its `tests` that shares its helpers:
   the quest it names and nowhere else, counted apart from what is
   asked here until nothing it started is left, and stopped once it
   says too much or runs too long. Its quest counts on the word of the link's
-  end, where the room shares it itself.
+  end, where the room shares it itself. The room says in its own facts
+  how many go for each room beside and how many it has taken.
 - `treeless.rs`: a start that names a zone on a machine whose cut of a
   tree fails. An agent's at home for want of its folder runs nothing
   and says why last, its maker's relay begins where it would have, and
