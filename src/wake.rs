@@ -472,6 +472,110 @@ mod tests {
         assert!(!worker("hold"), "nor news answering a hold it sent");
     }
 
+    // A room's seat can say no pivot, and the words here said a worker
+    // wakes by none; yet one answering any line the session had sent
+    // was let through as an answer and then given a turn as a pivot
+    // (our council 000123, 7 December 2026). It is an answer as any
+    // other is: a turn only where what it answers is a question the
+    // session asked.
+    #[test]
+    fn a_worker_wakes_a_session_by_a_pivot_only_as_an_answer_to_its_question() {
+        let parked = Parked {
+            session: "s1".to_owned(),
+            addresses: vec!["SAK9FZ".to_owned()],
+            wake: PathBuf::from("/nowhere/s1.wake"),
+        };
+        let pivot = json!({"from": "KESTREL", "to": ["@SAK9FZ"], "intent": "pivot", "re": "m1"});
+        let worker = |sent: &str| {
+            let sent = json!({"from": "SAK9FZ", "intent": sent});
+            worker_gives_turn(&pivot, &parked, &[], |_| Some(sent.clone()))
+        };
+        assert!(!worker("fyi"), "never a pivot answering news it sent");
+        assert!(!worker("hold"), "nor one answering a hold it sent");
+        assert!(worker("question"), "an answer to a question it asked");
+    }
+
+    /// The presence of the session answering to `address` on skiff,
+    /// saying `leader` leads it where one does.
+    fn presence_of(address: &str, leader: Option<&str>) -> Presence {
+        let session = format!("s-{address}");
+        let mut body = json!({"session": session, "addresses": [address]});
+        if let Some(leader) = leader {
+            body["orchestratedBy"] = json!(leader);
+        }
+        Presence {
+            session,
+            body: std::sync::Arc::new(body),
+            elsewhere: Some("skiff".to_owned()),
+            lives: true,
+            unreachable_since: None,
+        }
+    }
+
+    // KP0L6A, 7 December 2026 (68ecf181): a parked session that leads
+    // others has no next turn coming to read their news at, so its
+    // harness wakes it for news or a finding a session it leads puts
+    // to its address. A link that carried such a line in woke it only
+    // where the line answered one it had sent, and since that day only
+    // where it answered a question: an orchestrator parked on one
+    // machine slept on what its sessions on another landed.
+    #[test]
+    fn a_parked_session_is_woken_for_news_a_session_it_leads_puts_to_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (park, wakes) = (dir.path().join("park"), dir.path().join("held"));
+        let wake = park_one(&park, &wakes, "s1", "SAK9FZ");
+        let presences = [
+            presence_of("TERN01", Some("SAK9FZ")),
+            presence_of("WREN01", Some("OSPREY")),
+            presence_of("GULL01", None),
+        ];
+        let now = jiff::Timestamp::now();
+        let line = |from: &str, to: &str, intent: &str, at: jiff::Timestamp| json!({"id": "m2", "from": from, "to": [to], "intent": intent, "at": at.to_string()});
+        let woken = |message: &Value, worker: Option<usize>| {
+            let (woken, left) = wake_for(&park, None, "m2", message, &presences, |_| None, worker);
+            assert_eq!(left, 0, "none is left for want of a wake: {message}");
+            let written = wake.exists();
+            if written {
+                fs::remove_file(&wake).expect("the wake is taken away");
+            }
+            assert_eq!(written, woken == ["s1"], "its file says what was woken");
+            written
+        };
+        let old = now - jiff::SignedDuration::from_mins(61);
+        for worker in [None, Some(WORKER_WAKES)] {
+            for intent in ["fyi", "finding"] {
+                assert!(
+                    woken(&line("TERN01", "@SAK9FZ", intent, now), worker),
+                    "a {intent} a session it leads puts to it, from a worker's link or not"
+                );
+                assert!(
+                    !woken(&line("WREN01", "@SAK9FZ", intent, now), worker),
+                    "never a {intent} of a session another leads"
+                );
+                assert!(
+                    !woken(&line("GULL01", "@SAK9FZ", intent, now), worker),
+                    "nor of one that says none leads it"
+                );
+                assert!(
+                    !woken(&line("HERON1", "@SAK9FZ", intent, now), worker),
+                    "nor of one whose presence isn't held here"
+                );
+                assert!(
+                    !woken(&line("TERN01", "#all", intent, now), worker),
+                    "nor a {intent} it wasn't put to by its address"
+                );
+            }
+            assert!(
+                !woken(&line("TERN01", "@SAK9FZ", "fyi", old), worker),
+                "news past its hour has moved on, as its harness reads it"
+            );
+            assert!(
+                woken(&line("TERN01", "@SAK9FZ", "finding", old), worker),
+                "a finding keeps"
+            );
+        }
+    }
+
     #[test]
     fn a_parked_session_given_a_turn_is_woken_through_its_own_file() {
         let dir = tempfile::tempdir().expect("a temporary folder");

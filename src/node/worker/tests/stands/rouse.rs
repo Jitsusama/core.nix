@@ -242,6 +242,68 @@ async fn a_line_that_lands_wakes_the_parked_seat_it_gives_a_turn_and_no_other() 
     assert!(!wake.exists(), "a seat is woken twice for one line");
 }
 
+// KP0L6A, 7 December 2026 (68ecf181): a seat that leads others has no
+// next turn coming to read their news at, and parked on a room it
+// slept on what its sessions on other rooms landed. Its node wakes it
+// for news or a finding a session puts to its address where that
+// session's presence says the seat leads it, as its harness would,
+// and for no other session's: news an hour old has moved on, and a
+// finding keeps.
+#[tokio::test]
+async fn a_parked_seat_is_woken_for_news_a_session_it_leads_puts_to_it() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = parked_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    // 7WRKR1, on tern, as its presence says who leads it.
+    let led_by = |leader: Option<&str>| {
+        let mut said = presence("0a11", "7WRKR1");
+        if let Some(leader) = leader {
+            said["orchestratedBy"] = json!(leader);
+        }
+        shared.store.start_elsewhere("0a11", "tern", said);
+        shared.read_sessions();
+    };
+    let now = jiff::Timestamp::now().as_millisecond();
+    let mut sent = now - 60_000;
+    let mut said = |to: &str, intent: &str| {
+        sent += 1;
+        message(sent, &[to], intent)
+    };
+    for leader in [Some("OTHER1"), None] {
+        led_by(leader);
+        for intent in ["fyi", "finding"] {
+            lands(&shared, &said("@3WRKR5", intent)).await;
+            shared.read_sessions();
+            assert!(
+                !wake.exists(),
+                "a {intent} of a session {leader:?} leads woke the seat"
+            );
+        }
+    }
+    led_by(Some("3WRKR5"));
+    lands(&shared, &said("#all", "fyi")).await;
+    lands(&shared, &line(20, "@3WRKR5", "fyi")).await;
+    shared.read_sessions();
+    assert!(
+        !wake.exists(),
+        "news it wasn't put to by its address, or news weeks old, woke the seat"
+    );
+    for told in [
+        said("@3WRKR5", "fyi"),
+        said("@3WRKR5", "finding"),
+        line(21, "@3WRKR5", "finding"),
+    ] {
+        let id = lands(&shared, &told).await;
+        assert_eq!(
+            woken_for(&wake),
+            Some(id),
+            "word of a session it leads: {told}"
+        );
+        fs::remove_file(&wake).expect("the wake is taken");
+        parks_again(&shared, &holdings).await;
+    }
+}
+
 /// Has the holder of hold 5e551011 start its program, which the node
 /// reads, and the hold park again with nothing presenting from it.
 pub(super) fn starts_and_parks(shared: &Shared<Memory>) {
