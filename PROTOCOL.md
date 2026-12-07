@@ -1339,7 +1339,11 @@ The lines are:
    minute after keeping it, where every target is a peer's address
    or a peer's own group (`#peer/ADDR`, counted as `@ADDR`), the
    sender is no node and the line was stamped within five minutes
-   of the node's clock, before or after.
+   of the node's clock, before or after. A line for a session on a
+   machine whose way in still waits its first turn to be dialled
+   since the node started, or holds it, or gave it back under a
+   minute ago, is looked at again a minute on: the node tells
+   nobody that a machine it has yet to dial is out of reach.
    Where no link of this node sent it on, no far end is known to
    hold it, and no session standing here, living or parked,
    answers to an address it
