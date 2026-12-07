@@ -1,6 +1,7 @@
 //! The command line on a folder whose name isn't UTF-8, as one unpacked
 //! from an old archive is named: `cli`'s keeps and clears reach it by the
-//! name it has, and mark it in the status by its bytes.
+//! name it has, and mark it in the status by its bytes. And on a journal
+//! holding a byte that isn't, which costs `journal` that line alone.
 
 use crate::cli::{Machine, write_file};
 use std::ffi::{OsStr, OsString};
@@ -12,12 +13,16 @@ use terminal_kit::Room;
 /// Runs the words a shell would hand the guard, put as `main` puts them
 /// for the kit, which takes only text.
 fn run(machine: &Machine, words: &[&OsStr]) -> (i32, String, String) {
+    machine.run_words(given(words), Room::Unbounded)
+}
+
+/// The words a shell would hand the guard as `main` hands them on.
+fn given(words: &[&OsStr]) -> Vec<String> {
     let given = words.iter().map(|word| OsString::from(*word));
-    let words = disk_guard::cli::arguments(given)
+    disk_guard::cli::arguments(given)
         .into_iter()
         .map(|word| word.into_string().expect("a word the kit would refuse"))
-        .collect();
-    machine.run_words(words, Room::Unbounded)
+        .collect()
 }
 
 /// A status file whose holders are `folders`, each told as the account's
@@ -109,6 +114,21 @@ fn a_folder_whose_name_isnt_utf8_is_kept_cleared_and_let_go_by_its_name() {
     let (code, _, err) = run(&machine, &[word("clear"), folder]);
     assert_eq!(code, 1, "{err}");
     assert!(err.contains("you keep it: the only"), "{err}");
+    // What it says to try lets go of the folder kept, by its bytes, as
+    // bash and zsh read them: said by its text, it named the folder
+    // beside it, kept by nobody. And the kit draws it, as it does only
+    // a line it can draw just as written.
+    let (refused, ..) = machine.ended(given(&[word("clear"), folder]), Room::Unbounded);
+    let then = refused.unwrap_err().then.unwrap_or_default();
+    let typed = format!(
+        "disk-guard keeps $'{}/caf\\xe9' remove",
+        machine.root.display()
+    );
+    assert_eq!(
+        (then.as_str(), terminal_kit::layout::typed(&then)),
+        (typed.as_str(), Some(typed.as_str())),
+        "a refused clear didn't say how to let go of the folder kept"
+    );
 
     let let_go = run(
         &machine,
@@ -140,6 +160,53 @@ fn a_folder_whose_name_isnt_utf8_is_kept_cleared_and_let_go_by_its_name() {
         (&told[0]["clearing"], &told[1]["clearing"]),
         (&true.into(), &false.into()),
         "the status didn't mark the folder clearing, and it alone: {told:?}"
+    );
+}
+
+// A journal's line torn inside a character, as a power cut or a full
+// disk leaves one, costs that line alone: read as text or not at all,
+// one such byte had `journal` refuse the account's whole journal, and
+// say of the machine's only that it couldn't be read.
+#[test]
+fn a_journal_line_torn_inside_a_character_costs_that_line_alone() {
+    let machine = Machine::new();
+    let now = crate::daemon::wall();
+    let line = |at: f64, path: &str| {
+        format!(
+            r#"{{"event":"action","at":{at},"band":"filling","path":"{path}","kind":"trash","size":4096,"outcome":"reclaimed"}}"#
+        )
+    };
+    let torn = |whole: String| {
+        let mut bytes = br#"{"event":"action","at":1.0,"path":"/caf"#.to_vec();
+        bytes.extend_from_slice(b"\xc3\n");
+        bytes.extend_from_slice(whole.as_bytes());
+        bytes.push(b'\n');
+        bytes
+    };
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        torn(line(now - 120.0, "/home/u/after")),
+    )
+    .unwrap();
+    fs::create_dir_all(&machine.env.system_state).unwrap();
+    fs::write(
+        machine.env.system_state.join("journal.jsonl"),
+        torn(line(now - 60.0, "/tmp/after")),
+    )
+    .unwrap();
+    let words = [OsStr::new("journal"), OsStr::new("--json")];
+    let (code, out, err) = run(&machine, &words);
+    let answer: serde_json::Value = serde_json::from_str(out.trim()).unwrap_or_default();
+    let paths: Vec<&str> = answer["entries"]
+        .as_array()
+        .map(|entries| entries.iter().filter_map(|entry| entry["path"].as_str()))
+        .into_iter()
+        .flatten()
+        .collect();
+    assert_eq!(
+        (code, paths, err.as_str()),
+        (0, vec!["/home/u/after", "/tmp/after"], ""),
+        "a torn line cost more of the journals than itself: {out}"
     );
 }
 

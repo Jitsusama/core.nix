@@ -18,6 +18,28 @@ fn now() -> f64 {
     super::wall()
 }
 
+/// A path as a shell reads it back to the byte: as the kit's
+/// `shell_word` gives one that is UTF-8, and one that isn't in `$'…'`,
+/// which bash and zsh read, each byte that isn't plain ASCII as its
+/// `\xNN`. Said by its text, a folder named in another encoding read
+/// back as the folder beside it, a replacement character for the byte.
+fn shell_path(path: &Path) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    if let Some(text) = path.to_str() {
+        return terminal_kit::failure::shell_word(text).into_owned();
+    }
+    let digit = |nibble: u8| char::from_digit(u32::from(nibble), 16).unwrap_or('0');
+    let mut word = String::from("$'");
+    for byte in path.as_os_str().as_bytes() {
+        match byte {
+            b'\'' | b'\\' => word.extend(['\\', char::from(*byte)]),
+            b' '..=b'~' => word.push(char::from(*byte)),
+            byte => word.extend(['\\', 'x', digit(byte >> 4), digit(byte & 15)]),
+        }
+    }
+    word + "'"
+}
+
 /// A folder named that isn't there.
 fn not_there(path: &Path, to: &str) -> Failure {
     Failure::new(
@@ -106,10 +128,7 @@ pub(super) fn clear(
         return Err(
             Failure::new(Exit::Failed, format!("{} stays", path.display()))
                 .because(format!("you keep it: {}", keep.reason))
-                .try_this(format!(
-                    "disk-guard keeps {} remove",
-                    terminal_kit::failure::shell_word(&kept.display().to_string())
-                )),
+                .try_this(format!("disk-guard keeps {} remove", shell_path(kept))),
         );
     }
     crate::clears::ask(&env.state, &path, now()).map_err(|error| {
