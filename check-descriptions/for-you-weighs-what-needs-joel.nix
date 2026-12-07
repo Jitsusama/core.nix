@@ -12,7 +12,8 @@
   it says what it did and lets it back once it says something new, keeps a row that holds
   rows out by the names of what it held, what it holds left out of the bands, until it holds
   one that wasn't there, one of Lately's rows by its critical notices the same way, Sessions
-  to Reopen by its sessions and left out as the one item it is, and has
+  to Reopen by its sessions, each named by its id and the offer it came in, and left out as
+  the one item it is, and has
   Later's drawer say
   what each waits for and how long, and History's how many each source keeps
 ''

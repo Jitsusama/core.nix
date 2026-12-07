@@ -1328,9 +1328,13 @@ QtObject {
                 Gone.hiddenBy(reopenOut, { [reopening]: ["s-carried"] }),
                 Gone.hiddenBy(reopenOut, { [reopening]: ["s-new"] })],
             [true, true, false, { [Gone.reopenItem()]: true }, {}]);
-        expect("and is let go once it holds one that wasn't, kept while it holds none",
-            [Gone.heldStanding(reopenOut, { [reopening]: ["s-new"] }),
-                Gone.heldStanding(reopenOut, { [reopening]: [] })], [{}, reopenOut]);
+        const ferry = at => ({ id: "s-a", carried: { from: "far", at: at } });
+        expect("a session to reopen is named by its id and the offer it came in: the boot "
+            + "that left it, or when it was carried here or given back",
+            [Gone.reopenNamed({ id: "s-a" }, "b1"), Gone.reopenNamed({ id: "s-a" }, "b2"),
+                Gone.reopenNamed(ferry("1"), "b1"), Gone.reopenNamed(ferry("2"), "b1"),
+                Gone.reopenNamed({ id: "s-a", released: { from: "host", at: "3" } }, "b1")],
+            ["s-a boot b1", "s-a boot b2", "s-a apart 1", "s-a apart 2", "s-a apart 3"]);
         const heldItem = (is, weight) => ({ is: is, weight: weight });
         const heldBands = { now: [heldItem("item:Sign In", 5), heldItem("item:Say Yes", 1)],
             agent: [heldItem("want:A:question:1", 3)], agentAt: 1,

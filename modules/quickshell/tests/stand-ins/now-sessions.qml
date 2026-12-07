@@ -1,10 +1,10 @@
 // pi's sessions, for the launcher's Now (tests/now-moment.qml): where an
 // item is done names its session, and For You lists the sessions wanting
-// Joel, those parked, and those to reopen, each as the case gives;
+// Joel, those parked, and those to reopen, each as the case gives, the
+// last boot's and those apart, with the boot they're restored from, the
+// last boot's gone once put off, as the agents daemon then offers;
 // Go To says the session it went to, as it was handed it, and each steer
 // is kept as it was sent, and said put or not as the case sets (puts),
-// those to reopen as the case sets them, the last boot's and those apart,
-// the last boot's gone once put off, as the agents daemon then offers,
 // a node's answer given with it, a refusal where not put, and sent or
 // not as the case sets (reaches), as Sessions.qml's steer says them,
 // or, while the case holds them (holds), kept unanswered (held) for it
@@ -22,6 +22,7 @@ Singleton {
     property var toReopen: []
     property var lastBoot: []
     property var apart: []
+    property var restoring: ({ boot: "the-last" })
     property int lastBootPutOff: 0
     property var wentTo: null
     // Whether Go To goes, false as the real one says where it told why it couldn't.

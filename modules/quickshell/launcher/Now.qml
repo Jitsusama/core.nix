@@ -2423,13 +2423,15 @@ Provider {
     // said yes to For You as the one place for what wants him, 2026-11-08),
     // and the tray counts as one (ForYouHolds.qml's reopen).
     readonly property var toReopen: source("agents")?.toReopen ?? null
-    // The sessions it holds, each by its id, which it's kept out of For
-    // You by (ForYouGone.js's reopenKey).
+    // The sessions it holds, each by its id and the offer it came in
+    // (ForYouGone.js's reopenNamed), which it's kept out of For You by.
     function reopenNames() {
-        return Sessions.toReopen.map(one => String(one.id));
+        const boot = Sessions.restoring.boot;
+        return Sessions.toReopen.map(one => ForYouGone.reopenNamed(one, boot));
     }
     // Whether he took it out of For You and it holds no session that
-    // wasn't there then, so home's row leads with something else.
+    // wasn't there then. Read from the sessions themselves, so it holds
+    // while Agents hasn't made its row, as in a shell not yet opened.
     readonly property bool reopenOut: ForYouGone.holdsOnly(givenGone, ForYouGone.reopenKey(),
         reopenNames())
     // Sessions to Reopen as For You lists it. Its own ending, Not Now,
@@ -2456,7 +2458,7 @@ Provider {
                 Sessions.putOffLastBoot();
         })]);
     }
-    readonly property string first: toReopen !== null && !reopenOut ? toReopen.name
+    readonly property string first: toReopen !== null ? toReopen.name
         : sessions.length > 0
         ? `${sessions[0].title} ${Sessions.wanted(sessions[0].presence?.wants?.kind)}`
         : WaitingOnYou.foremost ? WaitingOnYou.titled(WaitingOnYou.foremost)
@@ -2943,13 +2945,16 @@ Provider {
     // it takes off its count (ForYouHolds.qml's out), so the tray, For
     // You's row and its rows say one number. What To Read holds is never
     // counted. The critical notices in a row of Lately's he took out are
-    // among them.
+    // among them, and so is Sessions to Reopen while Agents hasn't made
+    // its row: the tray counts the sessions themselves, and no band holds
+    // the row then to be the fewer for it.
     readonly property int takenOut: {
         const shown = forYouBands;
         const whole = bandsWhole(Math.max(liftedAt, Date.now()));
         const fewer = band => whole[band].length - shown[band].length;
         return (shown === whole ? 0 : fewer("all") + fewer("look") + fewer("try"))
-            + criticalNotices.length - criticalShown.length;
+            + criticalNotices.length - criticalShown.length
+            + (toReopen === null && reopenOut ? 1 : 0);
     }
     Binding {
         target: ForYouHolds

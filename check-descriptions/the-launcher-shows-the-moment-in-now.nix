@@ -45,6 +45,7 @@
   Clear It, out of For You at once and back among Now's own rows with nothing read, off For
   You's count and the in-tray's, back on a critical notice that wasn't there or on u; and
   Sessions to Reopen holding a session another machine carried here goes on d by Clear It,
-  the last boot's put off, out of For You and off every count, back on a session that wasn't
-  there or on u
+  the last boot's put off, out of For You, home's row and every count, Agents' row made or
+  not, back on a session that wasn't there, the same one left by a later boot or carried
+  here again, or on u
 ''
