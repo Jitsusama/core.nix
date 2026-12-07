@@ -1639,7 +1639,8 @@ expect 1 named-beside-base named-beside-touched \
 # What only looks like a comment hides no name: a `//` in a string,
 # one in a string that wraps onto the name's line, and a block
 # comment that closes before the name or opens after it, closed on
-# that line or not. Each file lies under tests, where only code's
+# that line or not; nor does a `//` after the name, or a string
+# after it that wraps on. Each file lies under tests, where only code's
 # reading it makes it more than a test's.
 git checkout -q -b named-past-base main
 printf '%s\n' \
@@ -1647,13 +1648,15 @@ printf '%s\n' \
   'const WRAPS: &str = "one' '// two"; const B: &str = include_str!("../tests/b.txt");' \
   '/* three */ const C: &str = include_str!("../tests/c.txt");' \
   'const D: &str = include_str!("../tests/d.txt"); /* four */' \
-  'const E: &str = include_str!("../tests/e.txt"); /* five' '   six */' >> src/bare.rs
+  'const E: &str = include_str!("../tests/e.txt"); /* five' '   six */' \
+  'const F: &str = include_str!("../tests/f.txt"); // seven' \
+  'const G: &str = concat!(include_str!("../tests/g.txt"), "eight' '   nine");' >> src/bare.rs
 mkdir -p tests
-for past in a b c d e; do
+for past in a b c d e f g; do
   echo 'words' > "tests/${past}.txt"
 done
-commit 'feat(bare): read five past what looks like a comment'
-for past in a b c d e; do
+commit 'feat(bare): read seven past what looks like a comment'
+for past in a b c d e f g; do
   git checkout -q -b "named-past-${past}" named-past-base
   echo 'more words' > "tests/${past}.txt"
   commit "test(${past}): more words"
@@ -1942,5 +1945,69 @@ expect 1 main pin-red-located \
 expect 1 main pin-red-located "  thread 'tests::holds' panicked at src/tests.rs:1:1:" \
   "the first panic first"
 silent main pin-red-located "again as it fell" "and nothing of the second"
+# What a council of 7 December 2026 found the check passed by, again.
+# A file a reverted commit moved onto a name a `test` commit had laid
+# and a reverted one dropped is in main's code here under both names:
+# the test's file as first laid, and the code's as a later `test`
+# commit rewrote it, which no commit's own reading finds.
+git checkout -q -b laid-anew main
+mkdir -p tests
+echo '// cases' > tests/lib.rs
+commit 'test(lib): cases of their own'
+git rm -q tests/lib.rs
+commit 'refactor(lib): they go'
+mkdir -p tests
+git mv src/lib.rs tests/lib.rs
+commit 'refactor(lib): the root moves'
+echo 'plain weak calm still carried' > tests/lib.rs
+commit 'test(lib): it says more'
+add_test carried '#[test]'
+commit 'test(src): pin that it is carried'
+expect 1 main laid-anew \
+  "commit reverted, holds src/lib.rs other than BASE does and other than as a test's alone" \
+  "code a reverted move carried a test commit's work into, under a name a test laid, is no pin's"
+# So where BASE held the test's file a reverted commit dropped:
+git checkout -q -b held-anew kit-base
+git rm -q tests/uses.rs
+commit 'refactor(kit): nothing uses it that way'
+git mv src/lib.rs tests/uses.rs
+commit 'refactor(lib): the root moves'
+echo 'plain weak calm still carried' > tests/uses.rs
+commit 'test(lib): it says more'
+add_test carried '#[test]'
+commit 'test(src): pin that it is carried'
+expect 1 kit-base held-anew \
+  "commit reverted, holds src/lib.rs other than BASE does and other than as a test's alone" \
+  "nor under a name BASE held"
+silent main code-gone "every commit that is no \`test\` commit reverted, holds" \
+  "and where a commit is named for touching code, main's code here is asked no more"
+# A writer's own settings change no answer. A commit reverted here
+# that renamed a test's file laid the path it has since, and a git
+# set to follow a lone path through its moves reads that as no
+# laying, and finds only the `test` commit that laid the old name.
+git checkout -q -b cases-moved main
+mkdir -p tests
+echo '// cases' > tests/first.rs
+commit 'test(first): cases of their own'
+git mv tests/first.rs tests/second.rs
+commit 'refactor(first): under a truer name'
+echo '// more' >> tests/second.rs
+commit 'test(first): more of them'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main cases-moved "touches tests/second.rs, which isn't a test's alone" \
+  "a test's file a reverted commit renamed sets every pin aside"
+printf '%s\n' '[log]' '  follow = true' > "${work}/follows"
+GIT_CONFIG_GLOBAL="${work}/follows" expect 1 main cases-moved \
+  "touches tests/second.rs, which isn't a test's alone" \
+  "and under a git set to follow a path's moves"
+# A path git quotes whatever it is told is no file to pass over:
+git checkout -q -b quoted-code main
+echo 'fn code() {}' > 'src/li"b.rs'
+commit 'test(lib): code under a name git quotes'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main quoted-code 'li\"b.rs", which isn'"'"'t a test'"'"'s alone' \
+  "code under a name git quotes sets every pin aside"
 
 exit "${failed}"
