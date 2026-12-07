@@ -5591,6 +5591,72 @@ mod tests {
     }
 
     #[test]
+    fn a_hold_an_older_build_left_mid_revert_is_settled_and_told_again() {
+        // A build from before 7 December held a break while its revert
+        // landed and told it only after. Installed over one, this build
+        // dropped the kept search as already held, and the break was
+        // never told.
+        let state = state("left-mid-revert");
+        state.set_heads("h", "h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "h", "reverting": true }))
+            .unwrap();
+        state
+            .keep_settling(
+                "vm-a",
+                &json!({"kind": "search", "base": "s", "head": "h", "test": "vm-a"}),
+            )
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1]);
+        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
+        assert_eq!(
+            blamed(&state),
+            names("h"),
+            "a break held mid-revert by an older build was never told"
+        );
+        let hold = state.hold().unwrap();
+        assert!(
+            hold["test"] == "vm-a" && hold["reverting"].is_null(),
+            "the hold still says a revert is landing: {hold}"
+        );
+    }
+
+    #[test]
+    fn a_search_kept_for_a_test_held_since_is_let_go_unrun() {
+        let state = state("held-since");
+        state.set_heads("h", "h").unwrap();
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "h", "since": "s" }))
+            .unwrap();
+        state
+            .keep_settling(
+                "vm-a",
+                &json!({"kind": "search", "base": "s", "head": "h", "test": "vm-a"}),
+            )
+            .unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1]);
+        assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
+        assert_eq!(
+            (world.built(), findings(&state)),
+            (Vec::new(), Vec::new()),
+            "a test held already was searched or told again"
+        );
+        assert!(state.settling().is_empty(), "a job let go is still kept");
+    }
+
+    #[test]
     fn a_search_cut_short_by_a_restart_is_taken_up_again() {
         let state = state("search-taken-up");
         state.set_heads("h", "h").unwrap();
@@ -6594,6 +6660,39 @@ mod tests {
             mended.len() == 1 && mended[0]["head"] == "n",
             "a test mended at main's newest head was told as mended elsewhere: {mended:?}"
         );
+    }
+
+    #[test]
+    fn each_held_test_is_run_at_main_s_newest_head_while_a_round_runs() {
+        // Only the first held test was run there in a draft of this: the
+        // one behind it, mended first, kept its hold until the next round.
+        let state = state("forward-each");
+        state.set_heads("s", "s").unwrap();
+        state.begin("h").unwrap();
+        state
+            .set_hold(&json!({
+                "test": "vm-y", "bad": "b", "since": "s",
+                "behind": { "test": "vm-z", "bad": "b", "since": "s" },
+            }))
+            .unwrap();
+        let world = Stand {
+            head: "n".into(),
+            merges: names("b h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        };
+        assert_eq!(
+            round(&world, &state, "s").unwrap(),
+            Round::Passed("h".into())
+        );
+        let built = world.built();
+        assert!(
+            built.contains(&("n".into(), "vm-y".into()))
+                && built.contains(&("n".into(), "vm-z".into())),
+            "a held test wasn't run at main's newest head: {built:?}"
+        );
+        assert_eq!(held(&state), Vec::<String>::new());
+        assert_eq!(told(&state, "mended").len(), 2);
     }
 
     #[test]
