@@ -137,3 +137,15 @@ here" in place of the match count, where before the line stayed as it
 was. Two screens from the head, the same two from main in `before`,
 and the four lines stacked in `lines.png`; its own README has the
 key-by-key table.
+
+## miss-said-1
+
+Core's branch `jitsusama/portal-miss-is-said` at e8254fca329e (pull
+request 8731), against its main at 12048f0562cc, in a window some 72
+columns wide and then some 31: a search that finds nothing, a command
+the portal doesn't have and words after `:q`, each making a note
+longer than the window, are said on the line cut at a whole word to
+the room it has, where before the line said nothing of them. Five
+screens from the head, the same five from main in `before`, and the
+ten lines stacked in `lines.png`; its own README has the key-by-key
+table.
