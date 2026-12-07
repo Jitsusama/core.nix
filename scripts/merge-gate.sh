@@ -687,7 +687,17 @@ tested_at() {
 #   to its first parent, and so holds nothing else;
 # - each folder named above is, at the head and in its merge, as the
 #   main before the merge taken back held it, so nothing changed
-#   there since that the taking back is mixed with.
+#   there since that the taking back is mixed with;
+# - and each is, in its merge, as the remote's branch green holds
+#   it, green being a commit of main's own line: the main every
+#   check last passed at, the tests among them.
+# The last is what says the tests passed on what it goes back to.
+# Until the change after this rule, 7 December 2026, the first
+# parent of the merge taken back stood for that, a commit that need
+# never have been a main or had the tests asked of it: the inner
+# merge of a train whose second head undid its first, which landed
+# owing none; or the break itself, where the merge taken back had
+# taken it back. Each then merged as a way back, untested.
 # Any other head pays the tests, and one whose message names what it
 # takes back is told in `notes` which of these it fails. Whether a
 # head is such a way back is left in `plain`. The checks every merge
@@ -696,8 +706,28 @@ tested_at() {
 # nothing, so the gate judges nothing.
 plain=0
 notes=()
+# What the remote's branch green names, left in `green`, and nothing
+# where it names no such branch: git lists every branch whose name
+# ends in the words asked for, and only the one named so in full is
+# green. A git that can't read the remote has said neither, so the
+# gate judges nothing.
+green=""
+green_at() {
+  local listed ended=0 at name
+  green=""
+  listed=$(git ls-remote --exit-code origin refs/heads/green) || ended=$?
+  ((ended != 2)) || return 0
+  if ((ended != 0)); then
+    echo "merge-gate: git couldn't read origin's branch green, ending ${ended} as it" \
+      "says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  while read -r at name; do
+    [[ ${name} != refs/heads/green ]] || green=${at}
+  done <<< "${listed}"
+}
 way_back() {
-  local merge=$1 before=$2 head=$3 said taken line beyond made=0 tree held
+  local merge=$1 before=$2 head=$3 said taken line on_line beyond made=0 tree held
   local -a parents its
   plain=0
   said=$(git log -1 --format=%B "${head}")
@@ -705,6 +735,7 @@ way_back() {
   taken=${BASH_REMATCH[1]}
   said="${head:0:12} says it takes back ${taken:0:12},"
   line=$'\n'$(git rev-list --first-parent --parents "${main}")
+  on_line="${line}"$'\n'
   line=${line#*$'\n'"${taken} "}
   read -ra parents <<< "${line%%$'\n'*}"
   if ((${#parents[@]} != 2)); then
@@ -738,9 +769,25 @@ way_back() {
     notes+=("${said} yet ${suites_for[*]} has changed since ${taken:0:12} landed, so taking it back doesn't leave what main held before it, at ${parents[0]:0:12}")
     return 0
   fi
+  green_at
+  if [[ -z ${green} ]]; then
+    notes+=("${said} yet origin names no branch green, the main the tests last passed at, for it to go back to")
+    return 0
+  fi
+  if [[ ${on_line} != *$'\n'"${green}"[[:space:]]* ]]; then
+    notes+=("${said} yet green, at ${green:0:12}, isn't on main's own line")
+    return 0
+  fi
+  changes_suites "${green}" "${merge}"
+  if ((changed)); then
+    notes+=("${said} yet that leaves ${suites_for[*]} other than green holds it, at ${green:0:12}, the main the tests last passed at")
+    return 0
+  fi
   echo "merge-gate: ${head:0:12} only takes back ${taken:0:12}, a merge on main's" \
     "own line, and leaves ${suites_for[*]} as main held it before that, at" \
-    "${parents[0]:0:12}, so it owes no tests there." >&2
+    "${parents[0]:0:12}, which is as green holds it, at ${green:0:12}, the" \
+    "main that branch says the tests last passed at: so it owes no tests" \
+    "there." >&2
   plain=1
 }
 # Each commit the tests are owed at and not kept at, left in
