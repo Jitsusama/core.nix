@@ -2963,7 +2963,8 @@ async fn linking(
             Err(error) => (Err(error), None),
         };
         drop(turn);
-        hold_kept(&*dial, &store, &here, said.as_ref());
+        let noted = (said.as_ref(), refused_here(&ended));
+        hold_noted(&*dial, &refusals.holds, &here, noted);
         // A dial that can't even start fails at once, here, so it keeps
         // to a minute's waits rather than being taken as never up.
         let up = !matches!(&ended, Err(error) if link::never_up(error));
@@ -3539,41 +3540,68 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
     }
 }
 
-/// Keeps, where `said`, a way in's word of the machine `dial` reaches,
-/// is that machine's own that it holds `here`, this machine, off, those
-/// words as why its link was refused ([`Store::refuse_link`]), so the
-/// node reads it held off on purpose while the time they name stands
-/// ([`Shared::held_off`]) and health gives them as the link's why. Its
-/// way in's line already said them to the log, so nothing more is said
-/// where they are kept. Only a hold of this machine that stands now is
-/// kept, so no other word of the far end's writes over a refusal. The
-/// machine goes by the name a link said over the way this run, or the
-/// one the way kept ([`Store::named_over`]), as one said stopped does
-/// ([`stood_aside`]). Kept again at each dial, since the far end says
-/// its hello before it hears this one's, which is taken for a link
-/// admitted and forgets what was kept.
-fn hold_kept(dial: &impl Dial, store: &impl Store, here: &str, said: Option<&refused::Said>) {
-    let Some(refused::Said::HeldOff(line)) = said else {
-        return;
+/// Whether a link `ended` because this end refused the other's hello,
+/// or its machine as not the one its way in reaches: it never stood,
+/// though the other end answered.
+fn refused_here(ended: &io::Result<link::Ending>) -> bool {
+    matches!(ended, Err(error) if link::never_stood(error) && !link::never_up(error))
+}
+
+/// Notes in `holds` what `said`, a way in's word of the machine `dial`
+/// reaches as a dial of it ended, says of a hold on `here`, this
+/// machine, so the node reads that machine held off on purpose while
+/// the time said stands ([`Shared::held_off`]). A hold is taken only
+/// where a link over the way named its machine this run, the words
+/// name this machine, that machine and a time that stands now
+/// ([`link::membership::held_off_until`]), and this end didn't refuse
+/// the link itself, as `refused` says: a refusal of this node's own
+/// is the one a person must act on. A dial that ends any other way
+/// forgets a hold noted before, so one ended early reads so by the
+/// next dial. It is noted apart from the refusals the store keeps,
+/// which an admitted hello forgets: the far end says its hello before
+/// it hears this one's, at every dial. The way in's line already said
+/// the words to the log; a hold said and not taken is said once a
+/// machine, or once a way that names none.
+fn hold_noted(
+    dial: &impl Dial,
+    holds: &refused::Holds,
+    here: &str,
+    (said, refused): (Option<&refused::Said>, bool),
+) {
+    let line = match said {
+        Some(refused::Said::HeldOff(line)) => Some(line),
+        _ => None,
     };
-    let said = refused::held_off_by(line);
-    let kept = || dial.lasting().and_then(|way| store.named_over(&way));
-    let Some(machine) = dial.machine().or_else(kept) else {
-        said!(
-            "{} says its machine holds this one off, but no link over it has named its \
-             machine, so it reads as it did",
-            dial.describe()
-        );
+    let Some(machine) = dial.machine() else {
+        if line.is_some() && holds.first(&dial.describe()) {
+            said!(
+                "{} says its machine holds this one off, but no link over it named its \
+                 machine this run, so it reads as it did",
+                dial.describe()
+            );
+        }
         return;
     };
     let now = jiff::Timestamp::now();
-    if link::membership::held_off_until(said, here, &machine, now).is_none() {
+    let held = line.filter(|_| !refused).and_then(|line| {
+        let said = refused::held_off_by(line);
+        let until = link::membership::held_off_until(said, here, &machine, now)?;
+        Some((said, until))
+    });
+    if let Some((said, until)) = held {
+        holds.keep(&machine, said, until, now);
         return;
     }
-    if let Err(error) = store.refuse_link(&machine, said) {
+    holds.forget(&machine);
+    if line.is_some() && holds.first(&machine) {
+        let why = if refused {
+            "this node refused its link itself"
+        } else {
+            "its words name no hold of this machine by it that stands now"
+        };
         said!(
-            "that {machine} holds this machine off isn't kept, so it reads out of reach: \
-             {error}"
+            "{machine} said it holds this machine off, which isn't taken, so it reads as it \
+             did: {why}"
         );
     }
 }
@@ -4537,6 +4565,9 @@ struct Shared<S> {
     /// standing since then spoke of its machine this run
     /// ([`Shared::as_heard`]), and the ways in it keeps.
     run: given::Run,
+    /// The machines that hold this one off now, as its ways in note
+    /// them as each dial ends ([`hold_noted`]).
+    holds: refused::Holds,
     machine: String,
     realm: String,
     /// The realm's folder of held sessions on this machine.
@@ -6781,6 +6812,7 @@ impl<S: Store> Shared<S> {
         let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
         let shared = Self {
             run: given::Run::now(),
+            holds: refusals.holds.clone(),
             processes: processes.into(),
             // Beside the carries it judges, so it needs no place of its own.
             fences: Arc::new(fences::Seen::at(carries.with_file_name("fences.json"))),
@@ -9147,7 +9179,7 @@ impl<S: Store> Shared<S> {
             // Held off on purpose, for minutes, nothing is wrong either:
             // it is said as one stopped is, in the words it refused by.
             Readiness::Stopped | Readiness::Unreachable => match self.held_off(&machine.name) {
-                Some(why) => {
+                Some((why, _)) => {
                     serde_json::json!({"name": machine.name, "state": "stopped", "why": why})
                 }
                 None => serde_json::json!({
@@ -9164,41 +9196,35 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// The words `machine` holds this one off by, where it does now: why
-    /// its link was last refused, as its way in's output said it and the
-    /// node kept it ([`hold_kept`]), while the time they name stands, no
-    /// further off than a hold can be set. The words lie beside the
-    /// claims, where a session of this machine could write them too, so
-    /// the bound keeps out a stale hold, not a session set on faking
-    /// one, which reads a machine out of reach as stopped for half an
-    /// hour a word and no more.
-    fn held_off(&self, machine: &str) -> Option<String> {
-        let said = self.store.link_refused(machine)?;
-        let now = jiff::Timestamp::now();
-        link::membership::held_off_until(&said, &self.machine, machine, now).map(|_| said)
+    /// The words `machine` holds this one off by, where it does now,
+    /// and since when: as its way in's output said them when this
+    /// node's last dial of it ended ([`hold_noted`]), while the time
+    /// they name stands, no further off than a hold can be set. A
+    /// machine that says its hold again at each dial reads so for as
+    /// long as it says it, as one whose hold is set again does.
+    fn held_off(&self, machine: &str) -> Option<(String, i64)> {
+        self.holds.of(machine, jiff::Timestamp::now())
     }
 
     /// `one`, a machine out of reach, said stopped where it holds this
     /// machine off now ([`Shared::held_off`]), on the words it refused
-    /// by and since its link last stood: to a person's lists alone, so
-    /// a hold of minutes isn't read as a machine lost. Its record isn't
-    /// touched, its sessions read as they did, and work is placed as
-    /// with any machine out of reach, which waits on its link.
+    /// by and since they were first noted, so a hold of minutes isn't
+    /// read as a machine lost. Every reader of the machines this node
+    /// answers reads it so; what counts machines stopped tells such a
+    /// one by its words ([`facts::Stopped::holds_off`]). The node's own
+    /// readers don't: its record isn't touched, its sessions read as
+    /// they did, and work is placed as with any machine out of reach,
+    /// which waits on its link.
     fn as_held_off(&self, one: &mut facts::Machine) {
         if one.state != Readiness::Unreachable {
             return;
         }
-        let Some(by) = self.held_off(&one.name) else {
+        let Some((by, since)) = self.held_off(&one.name) else {
             return;
         };
-        let now = jiff::Timestamp::now().as_second();
-        let since = store::last_linked(&self.store, &one.name).map_or(now, |at| at / 1_000);
+        let said = jiff::Timestamp::now().as_second();
         one.state = Readiness::Stopped;
-        one.stopped = Some(facts::Stopped {
-            since,
-            said: now,
-            by,
-        });
+        one.stopped = Some(facts::Stopped { since, said, by });
     }
 
     /// `machines`, each other one said to be heard this run where a link

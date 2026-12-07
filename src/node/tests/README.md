@@ -38,9 +38,10 @@ module of its `tests` that shares its helpers:
   to a budget, starts pack onto a room before any make, and a machine's
   world marks come from its maker, never from the machine.
 - `held_off.rs`: a machine that holds this one off for a while. Its
-  word, said in its way in's output, is kept as why its link was
-  refused, and it reads stopped on that word, to health and among the
-  machines, while the time it names stands.
+  word, said in its way in's output, is noted as each dial ends, apart
+  from any refusal, and it reads stopped on that word to whoever asks
+  the node, and out of reach to the node itself, while the time it
+  names stands.
 - `makers.rs`: a machine that keeps which one made it. What its link's
   end says that maker relayed or asked is the person's, whatever its
   node says of who works there; any other machine's relay is an

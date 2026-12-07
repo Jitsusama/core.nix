@@ -16,7 +16,7 @@
 //! end writes its lines: whole, in pieces, past the most, not in UTF-8,
 //! or cut short by a broken pipe.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
@@ -323,6 +323,80 @@ impl Bringing {
     }
 }
 
+/// The machines that hold this one off now, each by its own word as
+/// this node's last dial of it ended ([`Said::HeldOff`]): one record
+/// for the node, as every copy of its [`Refusals`] shares it, kept
+/// while the node runs and no longer, since a hold ends in minutes
+/// and is said again at the next dial.
+#[derive(Debug, Clone, Default)]
+pub struct Holds(Arc<Mutex<HoldsKept>>);
+
+#[derive(Debug, Default)]
+struct HoldsKept {
+    /// Each machine that holds this one off.
+    by: BTreeMap<String, Hold>,
+    /// What was said once of a hold not taken, so it isn't said at
+    /// every dial.
+    said: BTreeSet<String>,
+}
+
+/// A machine's hold of this one, as kept.
+#[derive(Debug)]
+struct Hold {
+    /// The words it refused this machine's hello by.
+    said: String,
+    /// When they say the hold ends.
+    until: jiff::Timestamp,
+    /// When the hold was first kept, in whole seconds since the epoch,
+    /// kept while each later dial says a hold that still stands.
+    since: i64,
+}
+
+/// The most that is remembered as said once of holds not taken.
+const HOLDS_SAID_MOST: usize = 256;
+
+impl Holds {
+    /// Keeps that `machine` holds this one off until `until`, in the
+    /// words `said`, as of `now`. One it held off already, in a hold
+    /// that still stood, keeps since when.
+    pub fn keep(&self, machine: &str, said: &str, until: jiff::Timestamp, now: jiff::Timestamp) {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let standing = kept.by.get(machine).filter(|hold| now < hold.until);
+        let since = standing.map_or_else(|| now.as_second(), |hold| hold.since);
+        let hold = Hold {
+            said: said.to_owned(),
+            until,
+            since,
+        };
+        kept.by.insert(machine.to_owned(), hold);
+    }
+
+    /// Forgets that `machine` holds this one off, as a dial of it
+    /// that ended without its word of a hold does.
+    pub fn forget(&self, machine: &str) {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.by.remove(machine);
+    }
+
+    /// The words `machine` holds this one off by and since when, in
+    /// whole seconds since the epoch, while the time they name is
+    /// ahead of `now`.
+    #[must_use]
+    pub fn of(&self, machine: &str, now: jiff::Timestamp) -> Option<(String, i64)> {
+        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let hold = kept.by.get(machine).filter(|hold| now < hold.until)?;
+        Some((hold.said.clone(), hold.since))
+    }
+
+    /// Whether `what` is said of a hold not taken for the first time
+    /// this run, among the first [`HOLDS_SAID_MOST`] such.
+    #[must_use]
+    pub fn first(&self, what: &str) -> bool {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.said.len() < HOLDS_SAID_MOST && kept.said.insert(what.to_owned())
+    }
+}
+
 /// How a node keeps the refusals of its links, and which of its ways in
 /// carries each machine.
 #[derive(Debug, Clone)]
@@ -344,6 +418,9 @@ pub struct Refusals {
     /// The turns its ways in take to be dialled, one for the node as
     /// what is carried is.
     pub bringing: Bringing,
+    /// The machines that hold this one off now, one for the node as
+    /// what is carried is.
+    pub holds: Holds,
 }
 
 impl Default for Refusals {
@@ -354,6 +431,7 @@ impl Default for Refusals {
             again_after: None,
             carried: Carried::default(),
             bringing: Bringing::default(),
+            holds: Holds::default(),
         }
     }
 }
@@ -1098,6 +1176,38 @@ mod tests {
             turned_away(&b"a session said: mycelium-stopped: wren-1\n"[..], from()).await,
             None,
             "a line that only quotes the words isn't a provider saying them"
+        );
+    }
+
+    // The council on the first mend, 7 December 2026 (000042): every
+    // test wrote the far end's line by hand, so nothing joined the
+    // words a hold refuses by to what reads them here.
+    #[tokio::test]
+    async fn the_words_a_hold_refuses_by_are_read_as_a_hold_behind_the_programs_mark() {
+        use super::super::membership::{HeldOff, Holding, Membership, Realm, held_off_until};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let holds = || HeldOff(dir.path().to_owned());
+        let realm = |machine: &str| Realm {
+            name: "work".to_owned(),
+            machine: machine.to_owned(),
+        };
+        let now = jiff::Timestamp::now();
+        holds().hold("skiff", 10, now).expect("skiff is held off");
+        let said = Holding::new(realm("wren"), holds())
+            .admit(&realm("skiff").hello())
+            .expect_err("skiff is refused while it is held off");
+        let output = format!("{ITS_OWN}{said}\n");
+        let Some(Said::HeldOff(line)) = turned_away(output.as_bytes(), from()).await else {
+            panic!("the words a hold refuses by, behind the program's mark, say a hold: {said}");
+        };
+        assert_eq!(
+            held_off_by(&line),
+            said,
+            "without the mark they are the words refused by"
+        );
+        assert!(
+            held_off_until(held_off_by(&line), "skiff", "wren", now).is_some(),
+            "and they read as wren's hold of skiff standing now"
         );
     }
 

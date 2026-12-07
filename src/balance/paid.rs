@@ -37,7 +37,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::STALE_SECONDS;
-use crate::facts::{Machine, Readiness};
+use crate::facts::{Machine, Readiness, Stopped};
 use crate::record::{Session, State};
 
 /// What the machines that cost money carry between them. Each part
@@ -91,10 +91,17 @@ pub(super) fn read(
         return None;
     }
     let standing = |state: Readiness| paid.iter().filter(|one| one.state == state).count();
+    // One that holds this machine off for a while reads stopped in
+    // what a node answers, and runs still, so it is counted as it was
+    // before it read so: among those out of reach.
+    let holding_off = |one: &&&Machine| {
+        let stopped = one.stopped.as_ref();
+        one.state == Readiness::Stopped && stopped.is_some_and(Stopped::holds_off)
+    };
     let mut carried = Paid {
         machines: paid.len(),
         ready: standing(Readiness::Ready),
-        stopped: standing(Readiness::Stopped),
+        stopped: standing(Readiness::Stopped) - paid.iter().filter(holding_off).count(),
         ..Paid::default()
     };
     for machine in paid.iter().filter(|one| one.state == Readiness::Ready) {
@@ -199,6 +206,38 @@ mod tests {
 
     fn line(machines: &[Machine], sessions: &[Session]) -> Value {
         serde_json::to_value(read(machines, sessions, now())).expect("a reading")
+    }
+
+    // The council on reading a machine that holds off as stopped, 7
+    // December 2026 (000042): a paid room that held its home off read
+    // stopped, which is counted here as renting no cores.
+    #[test]
+    fn a_paid_machine_that_holds_this_one_off_isnt_counted_stopped() {
+        let (mut machines, sessions) = realm();
+        let stopped_by = |by: &str| {
+            Some(facts::Stopped {
+                since: 0,
+                said: 0,
+                by: by.to_owned(),
+            })
+        };
+        let wren = machines.last_mut().expect("wren, the one stopped");
+        wren.stopped = stopped_by(
+            "skiff is held off until 2026-12-07T00:22:00Z by a word said on wren (mycelium \
+             hold-off)",
+        );
+        assert_eq!(
+            line(&machines, &sessions)["paid"]["stopped"],
+            json!(0),
+            "one that holds this machine off runs still, so it isn't among those stopped"
+        );
+        let wren = machines.last_mut().expect("wren, the one stopped");
+        wren.stopped = stopped_by("wren is TERMINATED");
+        assert_eq!(
+            line(&machines, &sessions)["paid"]["stopped"],
+            json!(1),
+            "one its provider says is stopped is"
+        );
     }
 
     #[test]

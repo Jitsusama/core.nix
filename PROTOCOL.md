@@ -3770,19 +3770,27 @@ Three seams shape a link:
   end says them on its error output, though, which the way in that
   reached it carries back, so the node that dialled reads there, in
   a line that opens `mycelium:` and ends `(mycelium hold-off)`, that
-  it is held off, by which machine and until when. It keeps those
-  words as why that machine's link was refused, as it keeps a
-  refusal it heard, where they name this machine, the machine its
-  way in reaches and a time ahead of now by no more than 30
-  minutes; and while that time stands it says the machine stopped
-  on those words where it would say it out of reach, among the
-  machines it lists and in its `health`, so a hold of minutes
-  isn't read as a machine lost. Nothing else reads it so: the
-  machine's record and its sessions read out of reach as before,
-  and work is placed as with any machine out of reach. Where the
-  way in carries no error output back, or the machine that holds
-  is the one that dialled, the machine held off reads the link
-  down. An end
+  it is held off, by which machine and until when. It notes those
+  words while it runs, apart from any refusal it keeps, where a
+  link over that way named its machine this run, the words name
+  this machine, that machine and a time ahead of this machine's
+  clock by no more than 30 minutes, and it didn't refuse that link
+  itself; a dial of the machine that ends any other way forgets
+  them, and one said and not taken is said in the log once. While
+  the time they name stands it says the machine stopped on those
+  words where it would say it out of reach, in its `"Machines"`
+  answer and in its `health`, since it first noted them, so a
+  hold of minutes isn't read as a machine lost; one said again at
+  each dial reads so for as long as it is said. Each reader of
+  that answer reads it stopped, but what counts the machines that
+  cost money counts it out of reach still, telling it by the
+  words. The node's own judgement is unchanged: the machine's
+  record and its sessions read out of reach as before, and work
+  is placed as with any machine out of reach. Where the way in
+  carries no error output back, names no machine, as the node's
+  own `--ssh` way names none, or the machine that holds is the
+  one that dialled, the machine held off reads the link down. An
+  end
   says its own hello before it hears
   the other's, so the machine held off hears a hello at each dial and
   takes each for a link that stood and dropped at once. The word
@@ -7318,7 +7326,11 @@ lost; a reader too old to know `stopped` fails to read the answer),
 `stopped` beside a `stopped` state (`since`, when it was first said
 stopped, `said`, when its way in last said so, each in whole seconds
 since the epoch, and `by`, its provider's own words; never said by the
-machine itself, nor cleared by a timer, but cleared once a link to it
+machine itself but where it holds the node off for a while, which
+the node says of one out of reach in the words that machine refused
+it by, ending `(mycelium hold-off)`, and stops saying as the hold's
+time comes (see Membership); nor cleared by a timer, but cleared once
+a link to it
 comes up or its way in says anything else of it, as turning this
 machine away; a node reads it only where its own way in said so since
 it began, and reads any other out of reach; a way in knows which
