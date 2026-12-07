@@ -2873,12 +2873,16 @@ async fn unquiet<T>(reading: impl Future<Output = T>) -> Result<T, Ended> {
         })
 }
 
-/// What the sealed `file` lends, beside the JSON it says it as. Only a
-/// plain file is read, so a pipe put in its place can't hold the node.
+/// What the sealed `file` lends, beside the JSON it says it as.
 fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {
+    text_of(file, declarers).and_then(|text| Written::of_text(&text))
+}
+
+/// The sealed `file`'s text. Only a plain file is read, so a pipe put
+/// in its place can't hold the node.
+fn text_of(file: &Path, declarers: &[u32]) -> Result<Vec<u8>, String> {
     crate::declared::sealed(file, declarers)
         .and_then(|()| plain_file::read(file).map_err(|error| error.to_string()))
-        .and_then(|text| Written::of_text(&text))
 }
 
 /// What `hands` lends, its key in each budget, where it is a lend whose

@@ -13326,17 +13326,25 @@ what that entry says wrong, never the words found (a lend is read
 with the last of a key one object says twice, so a file that is no
 lend and says one twice says that key's place in the fault's stead,
 as `it isn't a lend, and a key is said twice at line L, column C`,
-and the fault's own once the key is said once; a file that can't be
+the end of the key's second saying wherever its colon stands, and
+the fault's own once the key is said once; a file that can't be
 opened says no place), or an
 upstream not answering is 503. The node reads the file once as it
 starts too, so a lend not taken is in the log before any lend is
 asked, and its `health` names a source `lend`, read afresh at each
 ask: `refused` with that why while the file isn't taken or isn't a
 plain file, its cuts can't be read, every machine is cut off, a
-machine it lends to names a budget it doesn't keep, or more than
-one entry names one machine whole or says one `prefix`, the first
-of those that holds, so what stops every machine is said before
-what stops some; and `answering`
+machine it lends to names a budget it doesn't keep, more than
+one entry names one machine whole or says one `prefix`, or the
+file is a lend and says a key twice in one object (`its file says
+a key twice at line L, column C, and it is read with only the last
+saying of it`), the first of those that holds, so what stops every
+machine is said before what stops some, and that before what may
+stop none, though a budget not kept or an entry said twice has the
+key's place said after it, `WHY; its file says a key twice at ...`,
+since the last saying is all either is judged by and the key may
+be why; `refused` so said of a key alone is of a file that lends
+what its last sayings hold; and `answering`
 otherwise. The lend file, its cuts, the day's tally and spend-watch's
 word are each read only as a plain file, opened without waiting, so
 a pipe or a device at one's name never holds the lender. A key that

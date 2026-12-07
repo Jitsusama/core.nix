@@ -4,22 +4,30 @@
 
 use serde_json::json;
 
-use super::{EVERY, Lender, Source, Whom, Written, cuts};
+use super::{EVERY, Lender, Source, Whom, Written, cuts, named, text_of};
 
 impl Lender {
     /// How the lend stands, as the daemon interface's `health` names a
     /// source: `refused` with why while its file isn't taken, its cuts
     /// can't be read, every machine is cut off, a machine it lends to
-    /// names a budget it doesn't keep, or more than one of its lends
-    /// names one machine whole or says one prefix, the first of them
-    /// that holds, and `answering` otherwise. What stops every machine
-    /// is so said before what stops some, and whoever mends it mends
-    /// the wider fault first. Read
-    /// afresh at each ask and said nowhere else, since health is asked
-    /// often and the log already has each lend's why.
+    /// names a budget it doesn't keep, more than one of its lends
+    /// names one machine whole or says one prefix, or the file says a
+    /// key twice in one object, the first of them that holds, and
+    /// `answering` otherwise. What stops every machine is so said
+    /// before what stops some, and that before what may stop none: a
+    /// lend is read with the last saying of a key, so one said twice
+    /// drops what the first said and refuses nobody by itself. It may
+    /// be why a budget isn't kept or a lend is said twice, though, the
+    /// last saying being all those are judged by: so its place is said
+    /// beside either. Read afresh at each ask and said nowhere else,
+    /// since health is asked often and the log already has each
+    /// lend's why; a key said twice in a file that reads is in no log,
+    /// and is said here alone. So `refused` doesn't say nothing is
+    /// lent: a file whose only fault is a key said twice lends what
+    /// its last sayings hold, and whoever acts on `refused` reads why.
     #[must_use]
     pub fn health(&self) -> serde_json::Value {
-        let why = match (self.read(), cuts(&self.folder)) {
+        let why = match (self.read_placed(), cuts(&self.folder)) {
             (Err(why), _) => Some(format!("its file isn't taken: {why}")),
             (Ok(_), Err(error)) => Some(format!(
                 "its cuts can't be read, so it lends nothing: {error}"
@@ -27,7 +35,18 @@ impl Lender {
             (Ok(_), Ok(cut)) if cut.iter().any(|cut| cut == EVERY) => {
                 Some("every machine is cut off from it".to_owned())
             }
-            (Ok(written), Ok(_)) => unkept(&written).or_else(|| written.doubled()),
+            (Ok((written, twice)), Ok(_)) => {
+                let twice = twice.map(|(line, column)| {
+                    format!(
+                        "its file says a key twice at line {line}, column {column}, and it is \
+                         read with only the last saying of it"
+                    )
+                });
+                match (unkept(&written).or_else(|| written.doubled()), twice) {
+                    (Some(why), Some(twice)) => Some(format!("{why}; {twice}")),
+                    (why, twice) => why.or(twice),
+                }
+            }
         };
         // The node asks health only of a lender reading its file; one
         // handed its lend reads none, and names what it holds instead.
@@ -39,6 +58,20 @@ impl Lender {
             Some(why) => json!({"name": "lend", "file": file, "state": "refused", "why": why}),
             None => json!({"name": "lend", "file": file, "state": "answering"}),
         }
+    }
+
+    /// What may be lent as [`Self::read`] says it, beside where the
+    /// file's text first says a key twice in one object, for whoever
+    /// mends it. One read, held to the file's seal, serves both, so
+    /// the place is of the text the lend was read from; it is looked
+    /// for here alone and never at an ask.
+    fn read_placed(&self) -> Result<(Written, Option<(usize, usize)>), String> {
+        let Source::File(file, declarers) = &self.source else {
+            return self.read().map(|written| (written, None));
+        };
+        let text = text_of(file, declarers)?;
+        let (_, written) = Written::of_text(&text)?;
+        Ok((written, named::said_twice(&text)))
     }
 }
 
