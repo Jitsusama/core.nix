@@ -478,6 +478,26 @@ mod tests {
         assert_eq!(store.machines(), [tern], "as its row says once let go");
     }
 
+    // What was read of a row stands for nothing once its file says
+    // otherwise: half a row, or no plain file, under the same name.
+    #[test]
+    fn a_row_read_whole_that_no_longer_is_one_is_no_machine() {
+        let (_dir, store, claims) = store();
+        for name in ["tern", "wren"] {
+            write_in_place(&row(&claims, name), &machine(name, 64));
+            aged(&row(&claims, name));
+        }
+        aged(&claims);
+        settled();
+        assert_eq!(names(&store), ["tern", "wren"]);
+        fs::write(row(&claims, "tern"), "{\"name\": \"tern\"").expect("half a row");
+        assert_eq!(names(&store), ["wren"], "half a row since");
+        fs::remove_file(row(&claims, "wren")).expect("taken away");
+        fs::create_dir(row(&claims, "wren")).expect("a folder in its place");
+        assert_eq!(names(&store), [""; 0], "and a folder since");
+        assert_eq!(names(&store), [""; 0], "nor at the ask after");
+    }
+
     /// How often `store` and its clones listed the claims folder and
     /// opened a row there.
     fn cost(store: &Folders) -> (u64, u64) {
