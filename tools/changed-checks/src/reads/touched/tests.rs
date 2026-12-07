@@ -284,6 +284,16 @@ fn only_what_git_diff_says_of_a_file_is_read_as_its_change() {
         None,
         "a list whose names end with no NUL, which git may have quoted, was read"
     );
+    assert_eq!(
+        (touched("M\0a"), touched("M\0a\0A\0b")),
+        (None, None),
+        "a last name no NUL ends, as a list cut short leaves one, was read as a file"
+    );
+    assert_eq!(
+        touched("M\0\0"),
+        None,
+        "a name of nothing was read as a file"
+    );
 }
 
 #[test]
