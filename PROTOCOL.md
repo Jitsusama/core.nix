@@ -5484,6 +5484,20 @@ this, a link's end raises its own limit on open files to all its hard
 limit and the system allow as it starts, as a node does, its log
 saying from what to what.
 
+Whether a quest has ended here is its README's word. A look asks
+it of each quest it serves, and for that ask reads the README only
+where something was heard of the quest's record since a look of
+that link last read it. The README is read at every look where
+its word can't be kept so: where the record isn't watched, as
+before a look first names the quest, once its record is heard gone
+or made anew, and while the watcher's stream isn't running; where
+the README couldn't be read; and where it is a link, or a file of
+more names than one, written where no watch of the record hears.
+What a look then does by the answer, stopping a quest that ended
+at both ends or walking its files, reads the README afresh. So a
+README written with nothing heard of it has the quest said as it
+was until something is heard of its record.
+
 A look passes over a file it may not read and a folder it may not
 list, as one a session made for its own account alone is to a node
 that runs as another, and shares the rest of that quest, and every

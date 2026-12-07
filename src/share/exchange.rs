@@ -99,9 +99,25 @@ impl Places {
     /// time this is asked; one that isn't there, or can't be read,
     /// says nothing.
     fn says_ended(&self, id: &str) -> bool {
+        self.ended_by_readme(id).0
+    }
+
+    /// Whether quest `id`'s README says it has ended
+    /// ([`Self::says_ended`]), and whether that word lasts while
+    /// nothing is heard of the quest's record: only that of a README
+    /// that was read, a plain file of one name. One that couldn't be
+    /// read may be read at the next ask with nothing heard between,
+    /// as one shut and opened is; and a link, or a file of another
+    /// name too, is written where no watch of the record hears.
+    fn ended_by_readme(&self, id: &str) -> (bool, bool) {
+        use std::os::unix::fs::MetadataExt;
         #[cfg(test)]
         ENDED_READ.with_borrow_mut(|read| read.push(id.to_owned()));
-        fs::read_to_string(self.record(id).join("README.md")).is_ok_and(|readme| has_ended(&readme))
+        let readme = self.record(id).join("README.md");
+        let says = fs::read_to_string(&readme).map(|readme| has_ended(&readme));
+        let plain = |at: fs::Metadata| at.is_file() && at.nlink() == 1;
+        let lasts = says.is_ok() && fs::symlink_metadata(&readme).is_ok_and(plain);
+        (says.unwrap_or(false), lasts)
     }
 
     /// Whether quest `id`'s record waits to move aside for the other
@@ -3032,6 +3048,13 @@ pub struct Exchange {
     /// the other end holds is behind what this machine last held of a
     /// file it holds no longer, so it is told once a quest.
     unseen_said: BTreeSet<String>,
+    /// What the README of each quest this link's looks asked of said
+    /// of the quest having ended, and when its record had last been
+    /// heard of as the README was read ([`Watch::record_heard_at`]):
+    /// kept only of a README read while its record was watched, and
+    /// good only while the record reads as heard then
+    /// ([`Self::ended_as_looked`]).
+    readme_ended: BTreeMap<String, (u64, bool)>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, or of a node's that only began it, and of this end's copy
     /// that stands over it, by quest and
@@ -3996,7 +4019,6 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        let deleted_whole = SentDeleted::at_the_word_of(&other);
         // Boxed, so the talk a link holds is no larger for it.
         let no_body = Box::new(SentNoBody::by(&other));
         // Unread, none is known to be staged, so each is asked from its
@@ -4009,6 +4031,7 @@ impl Exchange {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
             machine,
+            deleted_whole: SentDeleted::at_the_word_of(&other),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
@@ -4041,6 +4064,7 @@ impl Exchange {
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
             unseen_said: BTreeSet::new(),
+            readme_ended: BTreeMap::new(),
             stands_over: BTreeMap::new(),
             full: BTreeMap::new(),
             long: BTreeMap::new(),
@@ -4061,7 +4085,6 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
-            deleted_whole,
             no_body,
             living_there: BTreeSet::new(),
             above_again: true,
@@ -4194,12 +4217,52 @@ impl Exchange {
     /// Where this machine keeps quest `id`, carrying what this link carries
     /// of it ([`Self::whole`]).
     fn quest(&self, id: &str, ledger: &Ledger) -> Quest {
-        let quest = self.places.quest(id, ledger);
+        self.quest_as(id, ledger, self.places.ended(id))
+    }
+
+    /// Where this machine keeps quest `id` ([`Self::quest`]), for a
+    /// look that has asked already whether it has `ended` here.
+    fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
+        let quest = self.places.quest_as(id, ledger, ended);
         if self.whole(id, ledger) {
             quest
         } else {
             quest.readme_alone()
         }
+    }
+
+    /// Whether quest `id` has ended here ([`Places::ended`]), for the
+    /// ask a look makes of every quest it serves at every look. For
+    /// that ask its README is read only where something was heard of
+    /// the quest's record since a look last read it, or its word
+    /// can't be kept: the record isn't watched, as before a look
+    /// first names it, once it is heard gone or made anew, and while
+    /// the watch hears nothing; or the README couldn't be read, or is
+    /// a link or a file of more names than one, written where no
+    /// watch of the record hears ([`Places::ended_by_readme`]). What
+    /// it said is kept with when the record had last been heard of,
+    /// asked before the README was read, so a change the read may
+    /// have missed is heard after and read again. What a look then
+    /// does by the answer, stopping a quest ended at both ends or
+    /// scanning its files with its ledger held, reads the README
+    /// afresh as it did. On 7 December 2026 a node read the README of
+    /// every quest it served, whole, at each look of each link, a
+    /// second apart, and again to name where the quest is kept.
+    fn ended_as_looked(&mut self, id: &str) -> bool {
+        let heard = self.watch.record_heard_at(id);
+        let kept = self.readme_ended.get(id).copied();
+        let says = match (heard, kept) {
+            (Some(heard), Some((at, says))) if heard == at => says,
+            (heard, _) => {
+                let (says, lasts) = self.places.ended_by_readme(id);
+                match heard.filter(|_| lasts) {
+                    Some(heard) => self.readme_ended.insert(id.to_owned(), (heard, says)),
+                    None => self.readme_ended.remove(id),
+                };
+                says
+            }
+        };
+        says && !self.places.waits_aside(id)
     }
 
     /// Where this machine keeps the quests it shares.
@@ -7006,7 +7069,7 @@ impl Exchange {
             || quests.iter().any(|id| !looked.contains(id));
         let mut passed_over = BTreeSet::new();
         for id in quests {
-            let ended = self.places.ended(&id);
+            let ended = self.ended_as_looked(&id);
             if ended && self.has_ended_there(&id) && self.stops_ended(&ledgers, &id)? {
                 continue;
             }
@@ -7036,7 +7099,7 @@ impl Exchange {
             // walked and said whole. So is one said ended and live again:
             // the other end may have stopped sharing it meanwhile, and
             // takes it up again only from what this Holds names.
-            let carried = self.quest(&id, &looked);
+            let carried = self.quest_as(&id, &looked, ended);
             let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
             let anew = !self.told.contains_key(&id)
                 || reopened
@@ -7950,6 +8013,7 @@ impl Exchange {
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
         self.unseen_said.remove(id);
+        self.readme_ended.remove(id);
         self.stands_over.retain(|(quest, _), _| quest != id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
