@@ -181,9 +181,19 @@ pub(super) fn replaced_taken(
 /// keep inside that holds it.
 fn why_held(keeps: &crate::keeps::Keeps, path: &Path, podman: bool) -> Option<String> {
     let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    held_at(keeps, &resolved, podman)
+}
+
+/// The same of the folder `resolved`, named with its links resolved, as
+/// keeps name theirs.
+pub(super) fn held_at(
+    keeps: &crate::keeps::Keeps,
+    resolved: &Path,
+    podman: bool,
+) -> Option<String> {
     let volumes = podman.then(|| resolved.join("volumes"));
     let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
-    let mut holding = crate::keeps::touching(keeps, &resolved).filter(|kept| !left(kept));
+    let mut holding = crate::keeps::touching(keeps, resolved).filter(|kept| !left(kept));
     let kept = holding.next()?;
     Some(crate::survey::held_by(kept, holding.count()))
 }
@@ -464,32 +474,6 @@ impl Guard {
         });
         self.unoffered.extend(held);
         Ok(())
-    }
-
-    /// What the status tells of each command that won't run: what the
-    /// memory last said of it, which only a survey changes, but for a
-    /// command a keep held, whose keeps are read as they are now. A
-    /// person lets a keep go between surveys, hours apart on a disk at
-    /// rest, and the status went on naming it; so one held no longer
-    /// isn't told, and one another keep holds still names that one.
-    /// Keeps that won't read leave what the memory said.
-    pub(super) fn wont_run(&self) -> BTreeMap<String, String> {
-        let keeps = crate::keeps::load(self.state())
-            .map(|keeps| crate::keeps::with_declared(keeps, &self.config.keep, 0.0));
-        let now = |(name, why): (&String, &String)| {
-            let said = || Some((name.clone(), why.clone()));
-            let (Ok(keeps), true) = (&keeps, crate::survey::says_a_keep(why)) else {
-                return said();
-            };
-            let Some((path, podman)) = self.config.runs_on(name) else {
-                return said();
-            };
-            // One that leaves its files alone now is held by no keep.
-            let held = !self.config.leaves_files(name);
-            let why = held.then(|| why_held(keeps, path, podman)).flatten();
-            why.map(|why| (name.clone(), why))
-        };
-        self.memory.unrun_why.iter().filter_map(now).collect()
     }
 
     /// Drops what was said of each command among `offers`, and its rest

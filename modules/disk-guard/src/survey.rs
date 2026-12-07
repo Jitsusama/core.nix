@@ -628,6 +628,10 @@ fn command_device(path: &Path, names: &[&str], world: &World) -> Option<u64> {
 /// How the reason of a command a keep holds off begins.
 const HELD_BY: &str = "held by the keep on ";
 
+/// What the status says of a command a keep held and none holds now,
+/// until the survey that offers it again.
+pub(crate) const NO_KEEP_NOW: &str = "no keep holds it now; it waits for its next survey";
+
 /// Whether `why`, as a command's reason was last said, is that a keep
 /// holds it: the one reason that changes between surveys, as a person
 /// lets the keep go.

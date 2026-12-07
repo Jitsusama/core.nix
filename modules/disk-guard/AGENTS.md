@@ -501,11 +501,16 @@ or launchd, and [`home.nix`][2] the account's.
   says nothing. The status tells `unrun_why` as `wont_run`, and
   `disk-guard status` says it under `won't run`, for as long as the
   memory holds it: the log says it once, and a person asking why a
-  command never runs reads the status. A keep's hold is read again
-  at each writing of the status, since a keep is let go between
-  surveys hours apart: a command no keep holds any more isn't told,
-  and one another holds names that one, though only the survey that
-  offers it runs it. A kept folder's name is said
+  command never runs reads the status. A keep's hold is judged again
+  for the status whenever the keeps file or the memory's reasons
+  change, since a keep is let go between surveys hours apart: a
+  command no keep holds any more says so, and that it waits for its
+  next survey, which alone runs it, and one another holds names that
+  one. The keeps are read and resolved only then, a status being made
+  three times a step and a kept folder's mount able to hang, and not
+  at all while no keep is said to hold a command; keeps that won't
+  read, or a command's folder that won't resolve, leave the memory's
+  word. A kept folder's name is said
   on one line that names it alone, since a person names it and the
   log and a terminal show it: a backslash doubled, and escaped each
   control, each mark that turns text about or breaks its line, and
@@ -1090,6 +1095,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
+| `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
 | `src/garbage/`            | running Nix's commands, its refused nix.conf lines left out |

@@ -154,15 +154,15 @@ pub(super) fn said_status(
     if !cleared.is_empty() {
         blocks.push(set(&cleared));
     }
-    let unrun: Vec<(String, String)> = status["wont_run"]
+    let wont_run: Vec<(String, String)> = status["wont_run"]
         .as_object()
         .into_iter()
         .flatten()
         .map(|(name, why)| (name.clone(), why.as_str().unwrap_or("?").to_owned()))
         .collect();
-    if !unrun.is_empty() {
+    if !wont_run.is_empty() {
         let mut block = vec![format!("{}{}", " ".repeat(INSET), pen.label("won't run"))];
-        block.extend(set(&unrun));
+        block.extend(set(&wont_run));
         blocks.push(block);
     }
     let holders: Vec<&str> = status["holders"]
