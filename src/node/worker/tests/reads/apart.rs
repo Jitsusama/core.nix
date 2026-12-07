@@ -3,11 +3,14 @@
 //! shares, as the node's own socket answers them, and the builders on
 //! it.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use serde_json::json;
 
 use super::{client_of, room};
+use crate::declared::Kind;
 use crate::node::{ANSWERED_HERE, AS_A_LINE_BEGINS};
 
 /// How long a case waits for an answer that may never come.
@@ -86,4 +89,92 @@ async fn asks_sent_together_are_each_answered_in_the_order_sent() {
     assert!(sessions["Ok"]["Sessions"].is_array(), "{sessions}");
     assert!(builders["Ok"]["Builders"].is_array(), "{builders}");
     assert!(machines["Ok"]["Machines"].is_array(), "{machines}");
+}
+
+/// A runtime of the one thread a node runs on and one thread more for
+/// what is made apart, kept for as long as a case runs, so what that
+/// thread is told to run as a line begins ([`as_a_line_begins_apart`])
+/// is run at every line made apart.
+fn one_thread_apart() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .thread_keep_alive(Duration::from_secs(600))
+        .build()
+        .expect("a runtime")
+}
+
+/// Has the one thread answers are made apart on run `begins` as each
+/// line it writes begins.
+async fn as_a_line_begins_apart(begins: impl Fn() + Send + 'static) {
+    tokio::task::spawn_blocking(move || AS_A_LINE_BEGINS.set(Some(Box::new(begins))))
+        .await
+        .expect("the thread is told");
+}
+
+/// What `asks` comes to on a thread of its own, which is none of the
+/// runtime's: the one thread answers are made apart on is left to them.
+async fn on_a_thread<T: Send + 'static>(asks: impl FnOnce() -> T + Send + 'static) -> T {
+    let (saying, said) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || saying.send(asks()));
+    said.await.expect("the thread's run")
+}
+
+// The council on #1483: an answer was made for every ask, on threads
+// the node's other blocking work shares, whether or not its reader was
+// still there to hear it.
+#[test]
+fn a_reader_gone_before_its_answer_is_begun_has_none_made() {
+    let begun = Arc::new(AtomicU32::new(0));
+    one_thread_apart().block_on(async {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), Some("\"fence\""));
+        as_a_line_begins_apart({
+            let begun = begun.clone();
+            move || {
+                begun.fetch_add(1, Ordering::SeqCst);
+            }
+        })
+        .await;
+        // Each asks and hangs up before the node has run.
+        for ask in ["Sessions", "Machines", "Sessions"] {
+            client_of(&room).say(&json!(ask));
+        }
+        let stays = client_of(&room);
+        let read = on_a_thread(move || stays.patient(PATIENCE).ask(&json!("Sessions"))).await;
+        assert!(read["Ok"]["Sessions"].is_array(), "{read}");
+    });
+    assert_eq!(
+        begun.load(Ordering::SeqCst),
+        1,
+        "the one answer made is the one a reader is still there to hear"
+    );
+}
+
+// The council on #1483: whether a hold still reads was asked before
+// its answer was made, apart, and not again, so one made as its
+// session said strict was sent all the same.
+#[test]
+fn an_answer_made_as_its_hold_says_strict_is_not_sent() {
+    one_thread_apart().block_on(async {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), Some("\"fence\""));
+        // Said as the answer's line begins: after the hold was last
+        // asked of, and before anything is sent.
+        as_a_line_begins_apart({
+            let held = room.held.clone();
+            move || {
+                crate::hold::say_fenced(&held, "5e551011", Kind::Strict).expect("strict is said");
+            }
+        })
+        .await;
+        let reader = client_of(&room);
+        let read = on_a_thread(move || reader.patient(PATIENCE).ask(&json!("Sessions"))).await;
+        assert!(
+            read["Err"]
+                .as_str()
+                .is_some_and(|why| why.contains("runs in the strict fence")),
+            "what was made is kept from a hold that has said strict since: {read}"
+        );
+    });
 }
