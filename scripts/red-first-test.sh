@@ -2102,23 +2102,101 @@ GIT_EXTERNAL_DIFF="${work}/differ" expect 1 main pin-above \
 GIT_EXTERNAL_DIFF="${work}/differ" expect 1 main pin-rewritten "isn't as that commit left it" \
   "and one a fix rewrote is still said"
 
-# A file that copies another's tests adds them: the copy's tests
-# are new by name, and read as added.
+# Nor does what a writer's shell holds for git bend what is read: a
+# path asked for matched by its letters alone, or a star stopped at a
+# folder's edge, left no file of Rust to read, and lines kept either
+# side of a change set a pin among its file's tests aside.
+GIT_LITERAL_PATHSPECS=1 expect 1 main green "prove nothing of HEAD's change: weak" \
+  "a shell that has git match a path by its letters alone hides no test"
+GIT_GLOB_PATHSPECS=1 expect 1 main green "prove nothing of HEAD's change: weak" \
+  "nor one that has it stop a star at a folder's edge"
+GIT_NOGLOB_PATHSPECS=1 expect 1 main green "prove nothing of HEAD's change: weak" \
+  "nor one that has it read no pattern"
+GIT_DIFF_OPTS=--unified=5 expect 0 main unit-first \
+  "0 red first, 1 pin that passed before." \
+  "lines the shell has git keep either side of a change set no pin aside"
+# Nor a git set to pair a new file with one it copies: the copy's
+# tests are new by name, and read as added.
 git checkout -q -b copied green
 cp src/tests.rs src/twin.rs
 echo '// and more' >> src/tests.rs
 commit 'test(src): the tests again, under another name'
 expect 1 green copied "prove nothing of HEAD's change: weak" \
   "a file that copies another's tests adds them"
-# A git set to colour all it says changes no verdict.
+printf '%s\n' '[diff]' '  renames = copies' > "${work}/copies"
+GIT_CONFIG_GLOBAL="${work}/copies" expect 1 green copied \
+  "prove nothing of HEAD's change: weak" \
+  "and under a git set to pair a file with its copy"
+# Nor one set to colour all it says, which named no file as it is.
 printf '%s\n' '[color]' '  ui = always' > "${work}/coloured"
 GIT_CONFIG_GLOBAL="${work}/coloured" expect 0 main red "red: holds" \
   "a git set to colour all it says changes no verdict"
+GIT_CONFIG_GLOBAL="${work}/coloured" expect 1 main climbed-beside \
+  "touches PROTOCOL.md, which isn't a test's alone" \
+  "nor what file Rust names for the compiler to read"
 # An attribute a head lays reaches every read, a pin's among them.
 git checkout -q -b untexted-pin unit-first
 echo '*.rs -diff' > .gitattributes
 commit 'chore: call Rust no text'
 expect 0 main untexted-pin "0 red first, 1 pin that passed before." \
   "an attribute that calls Rust no text sets no pin among its file's tests aside"
+# A name is read whole, a space at its end with it: one that is the
+# tests' own file's but for that space is code as any under `src`.
+git checkout -q -b spaced main
+echo 'fn code() {}' > 'src/tests.rs '
+commit 'test(lib): a file named as the tests are, but for a space'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main spaced "touches src/tests.rs , which isn't a test's alone" \
+  "a name that ends in a space is read whole"
+# A pin whose own commit brings a file under a name git quotes is
+# told the way out as well.
+git checkout -q -b quoted-own main
+mkdir -p tests
+echo 'rows' > 'tests/ro"ws.txt'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain, rows beside'
+expect 1 main quoted-own "give the file a name that holds no quote, no backslash" \
+  "a pin whose own commit brings a file git quotes is told the way out"
+# A git that fails showing what a commit changed in one file has not
+# said the commit touched code there, and one that fails showing
+# what a change or a commit adds has named no test: nothing is
+# judged, and the run says so.
+mkdir "${work}/bin-hunks"
+cat > "${work}/bin-hunks/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" diff "*" --no-renames "*" :(literal)"* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-hunks/git"
+PATH="${work}/bin-hunks:${PATH}" expect 2 main unit-first "git couldn't list what changed" \
+  "a git that fails showing what a commit changed in a file blames no pin"
+mkdir "${work}/bin-found"
+cat > "${work}/bin-found/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" diff "*" -- *.rs "* && " \$* " != *" --name-only "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-found/git"
+PATH="${work}/bin-found:${PATH}" expect 2 main listed "git couldn't list what changed" \
+  "nor one that fails showing what the change adds"
+mkdir "${work}/bin-adds"
+cat > "${work}/bin-adds/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" diff "*"^ "*" -- *.rs "* && " \$* " != *" --name-only "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-adds/git"
+PATH="${work}/bin-adds:${PATH}" expect 2 main listed "git couldn't list what changed" \
+  "nor one that fails showing what a commit adds"
 
 exit "${failed}"
