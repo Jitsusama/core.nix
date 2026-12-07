@@ -167,7 +167,8 @@ impl Unlisted {
     /// works: a failure that comes back, or meets a new stop, is told, while
     /// a node that fails and lists by turns costs four lines an hour, not
     /// one every other look. A fifth within the hour waits it out, untold
-    /// if it ends sooner.
+    /// if it ends sooner, so each line says how it is rationed: four and
+    /// then quiet would otherwise read as a realm that came back.
     fn tells(&mut self, listing: &[String], at: u64) -> Vec<String> {
         let failing: Vec<(String, String)> = listing
             .iter()
@@ -194,7 +195,8 @@ impl Unlisted {
             let said = self.said.entry(what).or_default();
             if said.len() < TELLS_AN_HOUR && !said.iter().any(|one| one.holds && one.line == line) {
                 lines.push(format!(
-                    "<4>couldn't list every machine to give a stop: {line}"
+                    "<4>couldn't list every machine to give a stop, told up to {TELLS_AN_HOUR} \
+                     times an hour for each realm: {line}"
                 ));
                 said.push(Said {
                     line,
@@ -615,8 +617,8 @@ mod tests {
     #[test]
     fn a_look_a_realm_doesnt_fail_in_lets_its_words_be_told_again_within_its_four() {
         let mut unlisted = Unlisted::default();
-        let a = |why: &str| format!("couldn't list the sessions in a: {why}");
-        let b = |why: &str| format!("couldn't list the sessions in b: {why}");
+        let a = |why: &str| in_realm("a", why);
+        let b = |why: &str| in_realm("b", why);
         let mut told = |listing: &[String], at: u64| unlisted.tells(listing, at).len();
         assert_eq!(
             [
@@ -646,6 +648,27 @@ mod tests {
             ],
             [0, 1, 0, 0],
             "but a realm failing and listing by turns is told four times within the hour"
+        );
+    }
+
+    /// Why the sessions in `realm` couldn't be listed, as reach words it.
+    fn in_realm(realm: &str, why: &str) -> String {
+        format!("couldn't list the sessions in {realm}: {why}")
+    }
+
+    #[test]
+    fn a_realm_failing_throughout_stays_held_while_another_comes_and_goes() {
+        let mut unlisted = Unlisted::default();
+        let both = [in_realm("a", "down"), in_realm("b", "down")];
+        let told = [
+            unlisted.tells(&both, 0).len(),
+            unlisted.tells(&both[1..], 1).len(),
+            unlisted.tells(&both, 2).len(),
+        ];
+        assert_eq!(
+            told,
+            [2, 0, 1],
+            "a look where only b fails lets a be told again, but not b, which failed throughout"
         );
     }
 }
