@@ -1879,4 +1879,99 @@ mod tests {
         let kept = fs::read_to_string(&file).expect("kept still");
         assert_eq!(kept.lines().count(), 1, "and its line stands: {kept}");
     }
+
+    // The round on the earlier file being read (7 December 2026): what
+    // two realms' nodes over one earlier file do was reasoned, and no
+    // case held it.
+    #[test]
+    fn two_realms_nodes_each_take_the_earlier_file_as_told_until_each_keeps_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let earlier = dir.path().join("idle-told.jsonl");
+        let work = dir.path().join("idle-told-work.jsonl");
+        let play = dir.path().join("idle-told-play.jsonl");
+        // As an earlier node left it: a line work's node would have
+        // told, and one play's would.
+        let others = [hub("OAR001"), lane("LANE01", "0e1f2a3b", "OAR001", 50)];
+        let first = Told::kept_in(earlier.clone()).expect("no file yet is none told");
+        assert_eq!(
+            sent(&one_lane(), &first).len(),
+            1,
+            "told by the earlier node"
+        );
+        assert_eq!(sent(&others, &first).len(), 1, "as was the other's");
+        drop(first);
+        let shared = fs::read(&earlier).expect("what it told is kept");
+
+        let works = Told::kept_in_after(work.clone(), &earlier).expect("read");
+        let plays = Told::kept_in_after(play.clone(), &earlier).expect("read");
+        assert!(
+            sent(&one_lane(), &works).is_empty(),
+            "work's tells none again"
+        );
+        assert!(sent(&others, &plays).is_empty(), "nor does play's");
+        assert!(
+            !work.exists() && !play.exists(),
+            "and neither keeps a file of its own before it sends a notice"
+        );
+
+        // Work's lane runs a turn and sits idle afresh: another stretch.
+        let afresh = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 31)];
+        assert_eq!(sent(&afresh, &works).len(), 1, "which work's node tells");
+        let kept = fs::read_to_string(&work).expect("kept");
+        assert_eq!(
+            kept.lines().count(),
+            3,
+            "its own file holds all it took as told, the other realm's line too: {kept}"
+        );
+        assert_eq!(
+            fs::read(&earlier).expect("read"),
+            shared,
+            "the earlier file is never written"
+        );
+        assert!(!play.exists(), "nor is play's file made by work's node");
+        drop(plays);
+        let plays = Told::kept_in_after(play, &earlier).expect("read");
+        assert!(
+            sent(&others, &plays).is_empty(),
+            "play's node, started after work's keeps its own, still takes the earlier file's word"
+        );
+
+        // What was carried goes a day after it was told, not a day
+        // after it was carried.
+        drop(works);
+        let works = Told::kept_in_after(work.clone(), &earlier).expect("read back");
+        let day = now() + jiff::SignedDuration::from_hours(24);
+        assert_eq!(sent_at(&afresh, &works, day).len(), 1, "told a day on");
+        let kept = fs::read_to_string(&work).expect("kept still");
+        assert_eq!(
+            kept.lines().count(),
+            1,
+            "with the day's lines let go: {kept}"
+        );
+    }
+
+    // The same round: only nothing standing at the realm's own name
+    // lets the earlier file stand for it, and a hand mutant taking any
+    // failed look at that name as nothing there lived.
+    #[test]
+    fn an_own_name_that_cant_be_looked_at_is_not_none_told_yet() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let earlier = dir.path().join("idle-told.jsonl");
+        let first = Told::kept_in(earlier.clone()).expect("no file yet is none told");
+        assert_eq!(
+            sent(&one_lane(), &first).len(),
+            1,
+            "told by the earlier node"
+        );
+        drop(first);
+        // The own name lies under a file, so the look at it fails, and
+        // not as one at nothing there does.
+        let under = dir.path().join("a-file");
+        fs::write(&under, "").expect("written");
+        let own = under.join("idle-told-work.jsonl");
+        assert!(
+            Told::kept_in_after(own, &earlier).is_err(),
+            "it is for its reader to say, and the earlier file's word isn't taken"
+        );
+    }
 }
