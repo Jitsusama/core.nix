@@ -58,11 +58,12 @@
 //! judged whenever it was sent, since no node judged it.
 
 mod record;
+mod wakes;
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
@@ -658,126 +659,6 @@ impl<S: Store> Shared<S> {
                 }
             }
         }
-    }
-
-    /// Wakes each seat owed a line whose presence this node keeps
-    /// for a parked hold, by its own mark, the one owed longest
-    /// first: the wake file of that hold, written whole as a link
-    /// writes one, in the node's own folder. Answers how many were
-    /// left past the minute's count.
-    fn wake_owed(&self, kept: &mut Kept, now: Instant) -> usize {
-        (kept.woken).retain(|_, woken| now.duration_since(woken.at) < WOKEN_FOR);
-        if kept.owed.is_empty() && kept.woken.is_empty() {
-            return 0;
-        }
-        let (_, parked) = stands::wakes(&self.held);
-        // A hold whose record says parked no more has started its seat.
-        kept.woken.retain(|_, woken| parked.contains(&woken.wake));
-        let mut waiting: Vec<(Instant, String, String)> = (parked.into_iter())
-            .filter_map(|wake| {
-                let mark = crate::hold::read_small(&stands::kept_for(&wake))?;
-                let session = mark.trim().to_owned();
-                let since = kept.owed.get(&session)?.since;
-                Some((since, session, wake))
-            })
-            .collect();
-        waiting.sort();
-        let mut reading = None;
-        let mut left = 0;
-        for (_, session, wake) in waiting {
-            let reading = reading.get_or_insert_with(|| self.store.reading_away());
-            let own = (reading.presences.iter())
-                .find(|one| one.elsewhere.is_none() && one.session == session)
-                .filter(|one| {
-                    stands::says_parked(&one.body, &wake) && stands::this_boots(&one.body)
-                });
-            if own.is_none() {
-                continue;
-            }
-            match Self::wake_one(kept, now, &session, &wake) {
-                Woke::Now => kept.settle(&self.held, &session),
-                Woke::Left => left += 1,
-                Woke::Unwritten => {}
-            }
-        }
-        left
-    }
-
-    /// Wakes `session`, parked in the hold `wake` wakes, for the
-    /// line it is owed longest. One whose wake file stands already
-    /// is its holder's to take, and one woken within [`WOKEN_FOR`]
-    /// whose park is the one it was woken from is being started:
-    /// neither is written or counted again. A wake that can't be
-    /// written is said once a seat, hands its place in the count
-    /// back and is tried at the next look.
-    fn wake_one(kept: &mut Kept, now: Instant, session: &str, wake: &str) -> Woke {
-        let owed = kept.owed.get(session);
-        let Some(line) = owed.and_then(|owing| owing.lines.front()) else {
-            return Woke::Unwritten;
-        };
-        let line = line.id.clone();
-        let file = Path::new(wake);
-        let starting = kept.woken.contains_key(session);
-        if !starting && file.symlink_metadata().is_err() {
-            if !kept.allows(now) {
-                return Woke::Left;
-            }
-            let seat = Parked {
-                session: session.to_owned(),
-                addresses: Vec::new(),
-                wake: file.to_owned(),
-            };
-            if let Err(error) = crate::wake::wake(&seat, &line, now_ms()) {
-                kept.woke.pop_back();
-                if kept.told.unwoken.insert(session.to_owned()) {
-                    said!("couldn't wake {session}, parked here, for {line}: {error}");
-                }
-                return Woke::Unwritten;
-            }
-            said!("woke {session}, parked here, for {line}, which landed here for it");
-        }
-        kept.told.unwoken.remove(session);
-        if !starting {
-            let woken = Woken {
-                wake: wake.to_owned(),
-                at: now,
-                noted: Instant::now(),
-            };
-            kept.woken.insert(session.to_owned(), woken);
-        }
-        Woke::Now
-    }
-
-    /// Says once that `left` seats wait on the minute's count, and
-    /// looks again as it next allows one, so none waits on a line.
-    fn say_left(&self, kept: &mut Kept, left: usize) {
-        if left == 0 {
-            kept.told.left = false;
-            return;
-        }
-        if !std::mem::replace(&mut kept.told.left, true) {
-            said!(
-                "left {left} parked past the {WAKES_A_MINUTE} seats this node wakes a \
-                 minute for lines that land; each is woken as the count allows, with no \
-                 new line"
-            );
-        }
-        let Some(first) = kept.woke.front() else {
-            return;
-        };
-        let allowed = *first + COUNTED_FOR;
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
-        if self.rousing.timed.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let shared = self.clone();
-        runtime.spawn(async move {
-            tokio::time::sleep_until(allowed).await;
-            shared.rousing.timed.store(false, Ordering::SeqCst);
-            shared.look_apart();
-        });
     }
 
     /// Keeps beside the holds what this look settled and its floor,
