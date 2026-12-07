@@ -273,6 +273,72 @@ async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_sea
     );
 }
 
+// Round council-20261207T004705505-000074 (F5, F18, F24): a line
+// kept for the five minutes after a start held the floor back as
+// one owed does, though no seat is owed it. So a node started twice
+// inside five minutes read ten minutes further back each time, and
+// woke a seat for a line the node before the first had judged. A
+// line kept only for those five minutes holds no floor: the node
+// started next reads it again all the same, since it was sent within
+// ten minutes of the floor.
+#[tokio::test]
+async fn a_line_kept_for_a_seat_yet_to_present_holds_no_floor_back() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_room(room.path()).await;
+    let (_, wake, _) = hold_of(&shared);
+    // Both landed long since and were judged by the node that ran
+    // then: one sent nine minutes back to a seat that isn't here,
+    // and one eighteen minutes back to the seat parked here.
+    kept(&shared, &sent(540_000, &["@9WRKR9"]));
+    kept(&shared, &sent(1_080_000, &["@3WRKR5"]));
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    let again = started_again(apart.path(), &shared).await;
+    again.read_sessions();
+    let now = jiff::Timestamp::now().as_millisecond();
+    assert!(
+        floor_kept(&again) > now - 60_000,
+        "a line no seat is owed holds the floor back {} ms",
+        now - floor_kept(&again)
+    );
+
+    let later = tempfile::tempdir().expect("a temporary folder");
+    let third = started_again(later.path(), &again).await;
+    third.read_sessions();
+    assert!(
+        !wake.exists(),
+        "a node started a second time read ten minutes further back"
+    );
+}
+
+// Only for those five minutes: past them a line that waits to be
+// judged again, as one does while the readings of the presences
+// come up short, holds the floor back as it did, so the node
+// started after judges it.
+#[tokio::test(start_paused = true)]
+async fn a_line_yet_to_be_judged_holds_the_floor_back_once_a_nodes_first_minutes_are_past() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_room(room.path()).await;
+    shared.read_messages();
+    looked(&shared).await;
+    shared.store.refuse_presences(&["05f6"]);
+    shared.read_sessions();
+    let waits = lands(&shared, &sent(120_000, &["@9WRKR9"])).await;
+    let now = jiff::Timestamp::now().as_millisecond();
+    assert!(
+        floor_kept(&shared) > now - 60_000,
+        "in a node's first five minutes a line no seat is owed holds the floor back"
+    );
+    for (later, held_back) in [(299_999, false), (1, true)] {
+        tokio::time::advance(Duration::from_millis(later)).await;
+        shared.read_sessions();
+        assert_eq!(
+            floor_kept(&shared) == sent_at(&waits),
+            held_back,
+            "{later} ms on, a line yet to be judged against a seat left out"
+        );
+    }
+}
+
 // What is settled is a seat's line, not a line: one that gave two
 // seats a turn and woke the first is still owed the second, here
 // and in the node started after, which wakes the second for it and

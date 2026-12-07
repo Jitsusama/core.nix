@@ -76,6 +76,70 @@ async fn a_look_goes_by_the_word_of_the_judgement_whose_sessions_it_reads() {
     looking.join().expect("the look ends");
 }
 
+/// Whether session 05f6, which ran across its node's start, is
+/// woken for a line it can't have taken, where it parks as soon as
+/// it presents to the node started after. The line is one the store
+/// held as that node started, or one that lands `live` milliseconds
+/// after it started, a judgement of the sessions following it. The
+/// seat presents `later` milliseconds on, a judgement of the
+/// sessions ending just before it where `judged`.
+async fn woken_across_a_start(live: Option<u64>, later: u64, judged: bool) -> bool {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = parked_room(room.path()).await;
+    let (hold, wake, _) = hold_of(&shared);
+    // The seat is woken and runs on, so its node settles a line
+    // and keeps a floor beside its holds.
+    let first = lands(&shared, &sent(3_000, &["@3WRKR5"])).await;
+    assert_eq!(woken_for(&wake), Some(first));
+    fs::remove_file(&wake).expect("the wake is taken");
+    rests(&hold, false);
+    let seat = connects(&shared, &holdings, Some(500));
+    said_as(&seat, "listening").expect("it is present, idle");
+    shared.read_sessions();
+
+    // Its node ends. The node started after judges its sessions and
+    // reads its store, which holds the line where it landed while
+    // none ran.
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    let again = made_again(apart.path(), &shared);
+    let asked = sent(1_000, &["@3WRKR5"]);
+    let before = live.is_none().then(|| kept(&again, &asked));
+    again.read_sessions();
+    again.read_messages();
+    looked(&again).await;
+    let missed = match (before, live) {
+        (Some(missed), _) => missed,
+        (None, after) => {
+            let after = Duration::from_millis(after.unwrap_or_default());
+            tokio::time::advance(after).await;
+            let missed = lands(&again, &asked).await;
+            again.read_sessions();
+            missed
+        }
+    };
+    tokio::time::advance(Duration::from_millis(later)).await;
+    if judged {
+        again.read_sessions();
+    }
+    let holdings = Holdings::default();
+    let seat = connects(&again, &holdings, Some(500));
+    said_as(&seat, "listening").expect("it is present again, idle");
+    again.read_sessions();
+    assert!(!wake.exists(), "a seat that runs is woken");
+
+    // It parks at once, before it can have taken the line.
+    said_as(&seat, "parked").expect("it is present, parked");
+    rests(&hold, true);
+    seat.leave();
+    looked(&again).await;
+    let woken = woken_for(&wake);
+    assert!(
+        woken.as_ref().is_none_or(|line| *line == missed),
+        "it is woken for the line it missed and no other: {woken:?}"
+    );
+    woken.is_some()
+}
+
 // F22: a seat's presence is its node's process's, so a seat that
 // runs across its node's start reads as ended until it presents to
 // the node started after. A line that landed while no node ran was
@@ -88,45 +152,60 @@ async fn a_look_goes_by_the_word_of_the_judgement_whose_sessions_it_reads() {
 #[tokio::test(start_paused = true)]
 async fn a_line_read_as_a_node_starts_is_owed_a_seat_that_ran_across_the_start() {
     for (later, woken) in [(299_999, true), (300_000, false)] {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let (shared, holdings) = parked_room(room.path()).await;
-        let (hold, wake, _) = hold_of(&shared);
-        // The seat is woken and runs on, so its node settles a line
-        // and keeps a floor beside its holds.
-        let first = lands(&shared, &sent(3_000, &["@3WRKR5"])).await;
-        assert_eq!(woken_for(&wake), Some(first));
-        fs::remove_file(&wake).expect("the wake is taken");
-        rests(&hold, false);
-        let seat = connects(&shared, &holdings, Some(500));
-        said_as(&seat, "listening").expect("it is present, idle");
-        shared.read_sessions();
-
-        // Its node ends and a line lands while none runs. The node
-        // started after judges its sessions, reads its store, and
-        // judges its sessions once more before the seat presents.
-        let apart = tempfile::tempdir().expect("a temporary folder");
-        let again = made_again(apart.path(), &shared);
-        let missed = kept(&again, &sent(1_000, &["@3WRKR5"]));
-        again.read_sessions();
-        again.read_messages();
-        looked(&again).await;
-        tokio::time::advance(Duration::from_millis(later)).await;
-        again.read_sessions();
-        let holdings = Holdings::default();
-        let seat = connects(&again, &holdings, Some(500));
-        said_as(&seat, "listening").expect("it is present again, idle");
-        again.read_sessions();
-        assert!(!wake.exists(), "a seat that runs is woken");
-
-        // It parks at once, before it can have taken the line.
-        said_as(&seat, "parked").expect("it is present, parked");
-        rests(&hold, true);
-        seat.leave();
-        looked(&again).await;
         assert_eq!(
-            woken_for(&wake),
-            woken.then_some(missed),
+            woken_across_a_start(None, later, true).await,
+            woken,
             "a seat that presents {later} ms after its node read the line"
+        );
+    }
+}
+
+// Round council-20261207T004705505-000074 (F1): only a line the
+// node read from its store as it started stayed to be judged. One
+// that landed after, while the seat that ran across the start still
+// read as ended, was let go at the next judgement of the sessions
+// as any line is, and the seat slept on it all the same. Every line
+// that lands within five minutes of a node's first look stays to
+// the end of those five minutes, and no longer: one that lands as
+// they end is a line as any other.
+#[tokio::test(start_paused = true)]
+async fn a_line_that_lands_soon_after_a_node_starts_is_owed_a_seat_that_ran_across_the_start() {
+    for (live, later, woken) in [
+        (0, 299_999, true),
+        (299_998, 1, true),
+        (0, 300_000, false),
+        (300_000, 0, false),
+    ] {
+        assert_eq!(
+            woken_across_a_start(Some(live), later, true).await,
+            woken,
+            "a line that lands {live} ms after its node started, and a seat that \
+             presents {later} ms after that"
+        );
+    }
+}
+
+// Round council-20261207T004705505-000074 (F2, F9, F21): the five
+// minutes held only where a judgement of the sessions ended between
+// them and the seat presenting, since a look owed the line before
+// it let it go. On a room that quiet a seat that presented an hour
+// after its node started was owed the line as from then. Past the
+// five minutes a line kept for them is a line as any other: owed
+// from when it landed, so a seat read running long after holds it
+// as taken.
+#[tokio::test(start_paused = true)]
+async fn a_line_kept_as_a_node_starts_is_a_line_as_any_other_five_minutes_on() {
+    for (live, later, woken) in [
+        (None, 299_999, true),
+        (None, 300_000, false),
+        (None, 3_600_000, false),
+        (Some(0), 300_000, false),
+    ] {
+        assert_eq!(
+            woken_across_a_start(live, later, false).await,
+            woken,
+            "a seat that presents {later} ms on, no judgement of the sessions \
+             between: {live:?}"
         );
     }
 }
