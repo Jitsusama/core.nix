@@ -30,7 +30,8 @@
 # three, and a newer one starts itself again with each as its flag.
 #
 # A count left with no trial, by a trial ended before it was cleared, is
-# taken away, so the next take's first start isn't pointed back. What
+# taken away, so the next take's first start isn't pointed back, and so
+# is a word left with none, which a node lays only with its trial. What
 # keeps the trial's files is done as well as it can be and the node
 # starts all the same, since a node kept down could be mended by no
 # take: a start it couldn't count isn't said to be counted, so the node
@@ -52,10 +53,11 @@ starts-its-link  start a node as the build its link names
   node's unit runs it. To go back from a take by hand
   and stay back, unset the take key and switch, stop
   the node, remove links/mycelium, links/mycelium.was,
-  links/mycelium.started and links/mycelium.pointed-back,
-  start it, and only then remove links/mycelium.taken
-  and links/mycelium.before, the roots of the taken
-  build and the one before it.
+  links/mycelium.started, links/mycelium.onward and
+  links/mycelium.pointed-back, start it, and only then
+  remove links/mycelium.taken and
+  links/mycelium.before, the roots of the taken build
+  and the one before it.
 
 USAGE
   starts-its-link STATE OWN KEY -- WORDS...
@@ -180,13 +182,16 @@ if [ -L "$links/mycelium.was" ]; then
 			couldnt "point the link back from ${from:-no link}, so its trial stands and this start runs $run_back"
 		else
 			run_back=
-			rm -f -- "$links/mycelium.was" "$links/mycelium.started" ||
-				couldnt "end the trial's files"
 			# The word that the build on trial was to go onward ends with
-			# its trial, whatever it names: no build is on trial now, and
-			# the node gone back to may be from before the word.
+			# its trial, whatever it names: a node takes it away as a
+			# trial ends either way, so none is live once the link is
+			# back, and the node gone back to may be from before the
+			# word. It goes while the trial's files stand, so a start cut
+			# short after it comes here again as a point-back cut short.
 			rm -f -- "$links/mycelium.onward" ||
 				couldnt "take away the word that the build was to go onward"
+			rm -f -- "$links/mycelium.was" "$links/mycelium.started" ||
+				couldnt "end the trial's files"
 			if [ -n "$from" ] && [ "$from" != "$was" ]; then
 				echo "starts-its-link: a build on trial started twice, so the link points back from $from" >&2
 			elif [ -n "$from" ]; then
@@ -201,8 +206,15 @@ if [ -L "$links/mycelium.was" ]; then
 			couldnt "count a start on trial, so the node counts it itself"
 		}
 	fi
-elif [ -e "$links/mycelium.started" ]; then
+else
+	# No build is on trial, so what one left is nobody's. A count, left
+	# by a trial ended before it was cleared, would have the next take's
+	# first start pointed back. A word that a build was to go onward,
+	# left by a node from before the word or by a hand going back, would
+	# have a later take of the build it names read as asking a passing
+	# it never asked; a node lays the word only with its trial.
 	rm -f -- "$links/mycelium.started" || couldnt "take away a count left with no trial"
+	rm -f -- "$links/mycelium.onward" || couldnt "take away a word left with no trial"
 fi
 
 program=$own/bin/mycelium
