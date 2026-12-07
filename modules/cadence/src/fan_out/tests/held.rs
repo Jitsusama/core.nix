@@ -443,6 +443,42 @@ fn a_why_said_is_held_a_day_by_a_row_that_may_be_a_refused_ask_under_the_lead() 
     );
 }
 
+// A kept time is whatever the state's file holds. One too far off to
+// count from is no fault of the run's: it is the longest ago there
+// is, and holds nothing.
+#[test]
+fn a_kept_time_too_far_off_to_count_from_holds_nothing() {
+    let far = Value::from(i64::MIN);
+    assert!(
+        !holdable(&far, NOW) && elapsed(NOW, i64::MIN) == i64::MAX,
+        "a key said at a time past counting from was one a nameless row may hold"
+    );
+    let (mut spell, mut unproven) = (Some(Value::from(NOW - 60)), Some(far.clone()));
+    assert_eq!(
+        lapse(&mut spell, &mut unproven, (2, 1), NOW),
+        Some(Unproven::Outlasted),
+        "a hold kept since a time past counting from didn't end"
+    );
+    let first_met = Value::from(vec![i64::MIN, NOW]);
+    let mut found = BTreeMap::from([("words".to_owned(), first_met)]);
+    let nameless = std::iter::once("words".to_owned());
+    assert_eq!(
+        holds_all(&mut found, nameless, NOW),
+        (false, 0),
+        "words first found at a time past counting from held what was said"
+    );
+    let scene = Scene::new();
+    let why = "no room takes 96 cores";
+    let mut state = State::default();
+    state.runs_refused_for.insert(why.to_owned(), far);
+    let unjudged = asked(&[ask("q", "WORK01", "-", 120, "-")]);
+    let due = runs::lines(&scene.look(NOW), &unjudged, &mut state);
+    assert!(
+        due.is_empty() && state.runs_refused_for.is_empty(),
+        "a why last found at a time past counting from was held: {due:?}"
+    );
+}
+
 // A key kept as said at a time yet to come, as a clock set back leaves
 // one, is said at this read: a row naming nothing would else hold it
 // for as long past the week as the clock had been ahead.
