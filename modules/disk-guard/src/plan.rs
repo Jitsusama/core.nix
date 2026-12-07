@@ -133,6 +133,7 @@ impl Class {
 /// used, or since it was kept for what it was kept for; `size` is logical.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Candidate {
+    #[serde(with = "crate::state::paths::one")]
     pub path: PathBuf,
     pub class: Class,
     #[serde(deserialize_with = "forever_when_null")]
@@ -146,6 +147,7 @@ pub struct Candidate {
     /// its source's budget, counting the most recently used first.
     pub spent: bool,
     /// The checkout it was built for, when known.
+    #[serde(default, with = "crate::state::paths::maybe")]
     pub checkout: Option<PathBuf>,
 }
 
