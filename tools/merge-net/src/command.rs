@@ -162,13 +162,6 @@ pub fn asked(words: &[String]) -> Result<Asked, Failure> {
             ["--base"] => Err(short_of("--base needs a ref", "needs")),
             [word, ..] => Err(unknown(word, &["--base"], "needs")),
         },
-        // Until 7 December `--wait` waited out a hold for an earlier gate's
-        // turn; a caller that still asks so is told what to ask instead.
-        "ready" if rest.contains(&"--wait") => {
-            Err(Failure::new(Exit::Usage, "ready takes no --wait")
-                .because("no head is held for another's gate, so there is no turn to wait out")
-                .try_this("merge-net ready COMMIT"))
-        }
         "ready" => commit(&rest, "ready").map(|commit| Asked::Ready { commit }),
         "run-again" => commit(&rest, "run-again").map(|commit| Asked::RunAgain { commit }),
         // The kit refuses a word a subcommand with no arguments doesn't
@@ -283,25 +276,6 @@ mod tests {
         assert!(
             matches!(asking(&["status"]), Asked::Status),
             "status wasn't taken"
-        );
-    }
-
-    /// Until 7 December `ready --wait` waited out a hold for an earlier
-    /// gate's turn. Nothing holds a head so now, and a flag that waited on
-    /// nothing would read as though something still did.
-    #[test]
-    fn ready_takes_no_word_to_wait_out_a_turn() {
-        let words: Vec<String> = ["ready", "--wait", "abc123"]
-            .iter()
-            .map(|word| (*word).to_owned())
-            .collect();
-        let Err(refused) = asked(&words) else {
-            panic!("ready --wait was taken, though no head is held for a turn");
-        };
-        let said = format!("{refused:?}");
-        assert!(
-            said.contains("ready takes no --wait") && said.contains("merge-net ready COMMIT"),
-            "a caller asking ready --wait wasn't told what to ask instead: {said}"
         );
     }
 }

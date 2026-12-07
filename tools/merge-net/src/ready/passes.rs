@@ -311,7 +311,8 @@ pub fn ungated(root: &Path, commit: &str) -> String {
 /// run again at a head behind main would check it against the same old
 /// base, so its writer takes main in first: on the head that makes,
 /// `ready` starts the run again itself, which builds only what main
-/// moved. Nothing else takes it there: until 7 December such a head
+/// moved, and a pass of a VM test kept at this head speaks for none at
+/// that one. Nothing else takes it there: until 7 December such a head
 /// boarded a merge train as it stood, and each waited on every other
 /// aboard. No answer is kept here, since the head that takes main in
 /// keeps the one line its change counts (`answers.rs`).
@@ -320,7 +321,8 @@ pub fn behind(commit: &str, main: &str, checked: &str, shared: &[String]) -> Str
         "the same change passed at {}, but origin's main, {}, has since moved {}, which its \
          run didn't see; take origin/main in at {}, by a merge or a rebase, push, and ask \
          merge-net ready of that head, which runs changed-checks again there for what main \
-         moved",
+         moved; a VM test merge-net needs names passes only at the head merged, so each \
+         runs at that head too",
         short(checked),
         short(main),
         shared.join(", "),
@@ -386,6 +388,7 @@ mod tests {
             "origin's main, bbbbbbbbbbbb, has since moved docs/testing.md, flake.nix,",
             "take origin/main in at aaaaaaaaaaaa, by a merge or a rebase, push, and ask \
              merge-net ready of that head",
+            "a VM test merge-net needs names passes only at the head merged",
         ] {
             assert!(
                 said.contains(holds),
