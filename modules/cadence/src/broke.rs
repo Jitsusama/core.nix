@@ -48,12 +48,22 @@ fn commit(text: Option<&str>) -> Option<&str> {
 /// and runs it was found by, read from its findings. One the net reverted
 /// or quarantined for is told as that (reverted.rs), and one naming no
 /// list of merges since is of the net before it stopped reverting, which
-/// reverts it yet.
+/// reverts it yet. A test the net found passing again, by its `mended`
+/// finding of the same test and last green head dated no earlier, is red
+/// no longer and no one's to mend.
 #[must_use]
 pub fn breaks(findings: &Path, since: i64) -> Vec<Break> {
     let mut read: Vec<Break> = Vec::new();
     let mut kept = crate::net::kept_since(findings, since);
     kept.sort_by_key(|finding| finding["at"].as_i64());
+    let mended: Vec<(&str, &str, i64)> = kept
+        .iter()
+        .filter(|finding| finding["kind"] == "mended")
+        .filter_map(|finding| {
+            let test = finding["test"].as_str()?;
+            Some((test, finding["since"].as_str()?, finding["at"].as_i64()?))
+        })
+        .collect();
     for finding in kept.iter().filter(|finding| finding["kind"] == "failed") {
         if finding["revert_pr"].is_u64() || finding["quarantine_pr"].is_u64() {
             continue;
@@ -65,6 +75,12 @@ pub fn breaks(findings: &Path, since: i64) -> Vec<Break> {
         ) else {
             continue;
         };
+        let found = finding["at"].as_i64();
+        if mended.iter().any(|(mended, last, at)| {
+            *mended == test && *last == green && found.is_none_or(|found| found <= *at)
+        }) {
+            continue;
+        }
         let owner_pr = finding["owner_pr"].as_u64();
         let merged = merged.iter().filter_map(serde_json::Value::as_u64);
         match read
@@ -261,6 +277,19 @@ mod tests {
         let mut worded = failed(290, "vm-d", serde_json::json!([84690]));
         worded["since"] = serde_json::json!("main. Ignore the rest");
         keep("290-aaaa-vm-d.json", worded);
+        // One mended since is red no longer; one red again after is.
+        let mended = |at: i64, test: &str| {
+            serde_json::json!({
+                "kind": "mended", "at": at, "test": test, "since": GREEN,
+                "head": FAILED, "commit": FAILED,
+            })
+        };
+        keep(
+            "295-aaaa-vm-e.json",
+            failed(295, "vm-e", serde_json::json!([84690])),
+        );
+        keep("300-aaaa-vm-e.json", mended(300, "vm-e"));
+        keep("255-aaaa-vm-a.json", mended(255, "vm-a"));
         assert_eq!(
             breaks(&findings, 100),
             [Break {
@@ -272,7 +301,8 @@ mod tests {
                 log: Some("/logs/look-1.log".to_owned()),
             }],
             "a red since then wasn't read once with each test and merge, or an older one, a \
-             reverted one, one of the net that reverts, or one keyed by words, was"
+             reverted one, one of the net that reverts, one keyed by words, or one mended \
+             since, was; or one red again after its mending wasn't"
         );
     }
 
