@@ -51115,6 +51115,68 @@ mod tests {
         );
     }
 
+    // Council 000089 (F1, F6, F10 and F14), 7 December 2026: a room
+    // that stopped sending the machine that made it each line, as it
+    // declared a worker no longer, logged that its maker says no
+    // person works there, the one reason that never stops a maker's
+    // lines, and whoever read it looked at the wrong machine.
+    #[tokio::test(start_paused = true)]
+    async fn the_log_says_why_a_room_stops_sending_the_machine_that_made_it_each_line() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, _own) = skiff_said_to_wrens(0);
+        let before = crate::lines::said().len();
+        let unattended = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), unattended).await;
+        said_of_its_own(&mut lines, "tern", before, 1).await;
+        let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
+        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        let said = said_of_its_own(&mut lines, "tern", before, 2).await;
+        assert_eq!(
+            said.get(1).map(String::as_str),
+            Some(
+                "skiff sends tern what its own sessions say as it sends any end, no longer each \
+                 line: skiff doesn't say it is a worker"
+            ),
+            "the stop names what stopped it: {said:?}"
+        );
+    }
+
+    // The same round (F13 and F16): the log gave a maker a person
+    // works at the person as its reason, and said nothing when the
+    // person left though the lines went on, so the last word in the
+    // log of why was no longer why. A maker's reason is that it made
+    // the room, which holds as long as the link.
+    #[tokio::test(start_paused = true)]
+    async fn the_log_says_a_maker_is_sent_each_line_as_the_maker_whoever_works_there() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        let (skiff, _own) = skiff_said_to_wrens(0);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let said = said_of_its_own(&mut lines, "tern", before, 1).await;
+        let wanted = "skiff sends tern each line its own sessions say, since tern made this \
+                      machine, and judges again the ";
+        assert!(
+            said.len() == 1 && said[0].starts_with(wanted) && said[0].ends_with(" it held back"),
+            "a maker a person works at is sent each line as the maker: {said:?}"
+        );
+        let unattended = Far {
+            attended: Some(false),
+            ..HOME
+        };
+        says_its_machine(&skiff, &mut writing, unattended).await;
+        through_keeps(&mut lines, 2).await;
+        let later = said_of_its_own(&mut lines, "tern", before, 1).await;
+        assert_eq!(
+            later, said,
+            "a person leaving its maker moved the log's word"
+        );
+    }
+
     // The proof's hold: home was refused for twelve minutes, and what
     // the rooms' seats said meanwhile lay at home only once the rooms'
     // nodes were started again. Nothing starts again here: one store
