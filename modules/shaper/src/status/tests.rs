@@ -180,6 +180,7 @@ fn held() -> LinkStatus {
         live_typed: false,
         straight: false,
         capped: Some(true),
+        cap_switched_off: false,
         heard: Some(crate::live::Heard {
             why: Some(
                 "Upload 10.8 Mb/s: the VPN waited 89 ms inside its tunnel, so its own \
@@ -229,24 +230,37 @@ fn a_download_held_for_a_call_says_so() {
 
 #[test]
 fn agents_download_cap_is_said_as_it_stands() {
-    let said_of = |capped| {
-        said(&LinkStatus { capped, ..held() }, Room::Unbounded)
+    let said_of = |capped, cap_switched_off| {
+        let link = LinkStatus {
+            capped,
+            cap_switched_off,
+            ..held()
+        };
+        said(&link, Room::Unbounded)
             .into_iter()
             .filter(|line| line.contains("agents' downloads"))
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        said_of(Some(true)),
-        ["  agents' downloads are held to 13.3 Mb/s together, on every link and VPN"],
+        said_of(Some(true), false),
+        ["  agents' downloads here are held to 13.3 Mb/s, a cap shared with any link holding it"],
         "the cap holding"
     );
     assert_eq!(
-        said_of(Some(false)),
+        said_of(Some(false), true),
         ["  agents' downloads go uncapped: the cap is switched off"],
         "the cap switched off"
     );
+    assert_eq!(
+        said_of(Some(false), false),
+        [
+            "  agents' downloads go uncapped: the cap couldn't be put on here, and is tried again \
+             each second"
+        ],
+        "a cap that wouldn't go on was said to be switched off"
+    );
     assert!(
-        said_of(None).is_empty(),
+        said_of(None, false).is_empty(),
         "a shaper from before the cap was said to hold one or not"
     );
 }

@@ -3,8 +3,9 @@
 # as CAKE numbers them: 1 bulk, 2 best effort, 3 video, 4 voice. Bit
 # 0x08000000 marks what a link reaches without the router, which isn't
 # slowed at all. Bit 0x10000000 marks a mycelium node's tunnel sent
-# straight, which goes to the nodes' class of its own; ctinfo copies
-# only the class bits, so on the download it is bulk like any other.
+# straight, which goes to the nodes' class of its own going up; ctinfo
+# copies it with the class bits, so coming down it is kept out of agents'
+# capped class and goes to CAKE's bulk tin (src/qdisc/ says why).
 # The shaper fills the sets every few seconds (src/classes/
 # says why) and its tc filters copy the mark to what arrives.
 #

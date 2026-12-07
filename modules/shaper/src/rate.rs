@@ -27,7 +27,7 @@ pub fn whole(kbit: f64) -> u64 {
 }
 
 /// Follows the bytes a counter has counted, for its rate over the last
-/// second or more, as src/qdisc.rs's `TinRates` does for CAKE's tins, read
+/// second or more, as src/qdisc/'s `TinRates` does for CAKE's tins, read
 /// at the same steps so the two rates span the same seconds.
 #[derive(Debug, Default)]
 pub struct Counted {

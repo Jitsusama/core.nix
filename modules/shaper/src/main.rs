@@ -13,7 +13,7 @@
 //! round trip (src/trips.rs). Which tin a connection
 //! goes to, nftables decides from the cgroup of the socket that opened it
 //! (the table in nixos.nix): the shaper keeps that table's sets of cgroups
-//! current (src/classes/), and its queues on each uplink (src/qdisc.rs).
+//! current (src/classes/), and its queues on each uplink (src/qdisc/).
 //!
 //! `shaper --help`, and each command's, say what each takes
 //! (src/commands.rs); `SHAPER_HOSTS` stands for `--hosts`, and
@@ -741,15 +741,13 @@ fn start(
     let split = lanes.at(float(up));
     // A read that failed leaves the link as it is, to be taken up once one
     // answers.
-    let Some(way) = install(
+    let way = install(
         &uplink.name,
         &ifb,
         (up, &split),
         down,
         qdisc::Way::of(false, capped()),
-    ) else {
-        return None;
-    };
+    )?;
     eprintln!(
         "shaping {} on {network} at {up} kbit/s up, {down} down",
         uplink.name
@@ -850,8 +848,7 @@ fn install(
         false
     };
     // Taking the IFB back took its filters off with the rest.
-    let was = qdisc::Way::installed(turned);
-    Some(if steer(link, ifb, was, way) { way } else { was })
+    Some(steer(link, ifb, qdisc::Way::installed(turned), way))
 }
 
 /// Where an administrator switches agents' download cap off until it's
@@ -876,22 +873,36 @@ fn capped() -> bool {
 /// way it goes `now`, stopping at the first move that fails, since each is
 /// put in an order that keeps what nothing limits out of the CAKE only if
 /// every one before it took. A filter or a turn to take away that's
-/// already gone is nothing to tell. Gives whether every move took; moves
-/// that took are taken again harmlessly on the next try, but for a turn,
-/// which always comes last.
-fn steer(dev: &str, ifb: &str, was: qdisc::Way, now: qdisc::Way) -> bool {
-    for command in qdisc::moves(dev, ifb, was, now) {
-        let taking_away = command.get(2).is_some_and(|verb| verb == "del");
-        match sh(&command) {
-            Err(e) if taking_away && gone_already(&e) => {}
-            Err(e) => {
-                eprintln!("{e}");
-                return false;
-            }
-            Ok(_) => {}
-        }
+/// already gone is nothing to tell. When agents' cap won't go on, what
+/// arrives goes the way it would with the cap off, so a cap that fails
+/// never keeps a limit's CAKE from Joel's download nor lets what passes
+/// stand alone. Gives the way it reached, `now` when every move took.
+fn steer(dev: &str, ifb: &str, was: qdisc::Way, now: qdisc::Way) -> qdisc::Way {
+    let reached = steer_to(dev, ifb, was, now);
+    if reached == now || !now.capped || reached.capped {
+        return reached;
     }
-    true
+    steer_to(dev, ifb, reached, now.uncapped())
+}
+
+/// `steer`'s moves alone, giving where the last whole step left it.
+fn steer_to(dev: &str, ifb: &str, was: qdisc::Way, now: qdisc::Way) -> qdisc::Way {
+    let mut reached = was;
+    for (way, commands) in qdisc::steps(dev, ifb, was, now) {
+        for command in commands {
+            let taking_away = command.get(2).is_some_and(|verb| verb == "del");
+            match sh(&command) {
+                Err(e) if taking_away && gone_already(&e) => {}
+                Err(e) => {
+                    eprintln!("{e}");
+                    return reached;
+                }
+                Ok(_) => {}
+            }
+        }
+        reached = way;
+    }
+    reached
 }
 
 /// Gives each link the round trips its probes heard since the last step.
@@ -2070,40 +2081,57 @@ fn follow_vpns(
                 Err(e) => eprintln!("{e}"),
             }
         }
-        let way = qdisc::Way::of(straight, capped());
-        let mut built = qdisc::vpn_back_ours(&back);
-        if !built && way.turned {
-            // HTB can't take the place of a root from before agents'
-            // class, whose filters go with it.
-            let _ = sh(&words(&format!("tc qdisc del dev {ifb} root")));
-            kept.way = qdisc::Way::installed(turned);
-            built = run_all(qdisc::vpn_ingress(&ifb, down));
-            if built {
-                kept.down = down;
-            }
-        } else if built && was.is_none_or(|_| !same_ifb) {
-            // A restart says nothing of the filters it left.
-            for clear in qdisc::unfiltered(&ifb) {
-                let _ = sh(&clear);
-            }
-            kept.way = qdisc::Way::installed(turned);
-        }
-        if built
-            && moved(Some(kept.down).filter(|k| *k != 0), down)
-            && run_all(qdisc::vpn_ingress_change(&ifb, down))
-        {
-            kept.down = down;
-        }
-        // An IFB that couldn't be made is no place to turn to.
-        if (built || !way.turned) && steer(name, &ifb, kept.way, way) {
-            kept.way = way;
-        }
+        let fresh = was.is_none_or(|_| !same_ifb);
+        follow_vpn_back(name, (&back, turned, fresh), straight, down, &mut kept);
         if was.is_none() {
             eprintln!("shaping VPN {name} at {up} kbit/s up and {down} down");
         }
         applied.insert(name.clone(), kept);
     }
     every_read
+}
+
+/// Keeps what VPN `name` receives on its way, `kept`: its IFB, read as
+/// `back` and made again when it's from before agents' class, held at
+/// `down` kbit/s, and the link turned to it or let straight in. `turned`
+/// is whether the link is turned now, and `fresh` whether this shaper
+/// hasn't kept this IFB before, so the filters it holds say nothing.
+fn follow_vpn_back(
+    name: &str,
+    (back, turned, fresh): (&str, bool, bool),
+    straight: bool,
+    down: u64,
+    kept: &mut Vpn,
+) {
+    let ifb = kept.ifb.clone();
+    let way = qdisc::Way::of(straight, capped());
+    let mut built = qdisc::vpn_back_ours(back);
+    if !built && way.turned {
+        // HTB can't take the place of a root from before agents' class,
+        // whose filters go with it.
+        let _ = sh(&words(&format!("tc qdisc del dev {ifb} root")));
+        kept.way = qdisc::Way::installed(turned);
+        built = run_all(qdisc::vpn_ingress(&ifb, down));
+        if built {
+            kept.down = down;
+        }
+    } else if built && fresh {
+        // A restart says nothing of the filters it left.
+        for clear in qdisc::unfiltered(&ifb) {
+            let _ = sh(&clear);
+        }
+        kept.way = qdisc::Way::installed(turned);
+    }
+    if built
+        && moved(Some(kept.down).filter(|k| *k != 0), down)
+        && run_all(qdisc::vpn_ingress_change(&ifb, down))
+    {
+        kept.down = down;
+    }
+    // An IFB that couldn't be made is no place to turn to.
+    if built || !way.turned {
+        kept.way = steer(name, &ifb, kept.way, way);
+    }
 }
 
 /// Follows the uplinks: shapes a new one, lets a gone one go, and puts back
@@ -2912,13 +2940,16 @@ fn go_straight(s: &mut Shaped, straight: bool) {
         return;
     }
     let name = s.uplink.name.clone();
-    if !steer(&name, &s.ifb, s.way, way) {
+    let reached = steer(&name, &s.ifb, s.way, way);
+    if reached.capped != s.way.capped {
+        eprintln!("{name}: {}", said_of_the_cap(reached.capped, way.capped));
+    }
+    s.way = reached;
+    // A turn that failed leaves the download as it was, tried again next
+    // step.
+    if straight != (reached.passing || !reached.turned) {
         return;
     }
-    if way.capped != s.way.capped {
-        eprintln!("{name}: {}", said_of_the_cap(way.capped));
-    }
-    s.way = way;
     if straight != s.download.straight() {
         if straight {
             eprintln!("{name}: nothing limits the download, so it passes CAKE by");
@@ -2935,13 +2966,18 @@ fn go_straight(s: &mut Shaped, straight: bool) {
     }
 }
 
-/// What the journal says as agents' download cap is switched on or off.
-fn said_of_the_cap(capped: bool) -> String {
+/// What the journal says as agents' download cap goes on or off, as it
+/// was `asked`.
+fn said_of_the_cap(capped: bool, asked: bool) -> String {
     if capped {
         format!(
             "agents' downloads are held to {} kbit/s together",
             qdisc::AGENTS_DOWN
         )
+    } else if asked {
+        "agents' downloads go uncapped: the cap couldn't be put on, and is tried again each \
+         second"
+            .to_owned()
     } else {
         format!("agents' downloads go uncapped while {UNCAPPED} is there")
     }
@@ -3008,6 +3044,10 @@ struct LinkStatus {
     /// shaper before it.
     #[serde(default)]
     capped: Option<bool>,
+    /// Whether the cap is switched off (`UNCAPPED`), so one that isn't
+    /// held is told from one that couldn't be put on.
+    #[serde(default)]
+    cap_switched_off: bool,
     /// What the one-way controller last heard of the link it holds, and
     /// made of it, so a trace can say why its rate held where it did.
     #[serde(default)]
@@ -3052,6 +3092,7 @@ fn write_status(
             live_typed: s.real_time.flowing() == realtime::Flowing::Typed,
             straight: !s.way.turned || s.way.passing,
             capped: Some(s.way.capped),
+            cap_switched_off: !capped(),
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),

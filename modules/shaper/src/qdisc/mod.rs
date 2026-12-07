@@ -80,9 +80,9 @@ const PASSING: &str = "1:40";
 const CAP_PRIO: u32 = 2;
 const PASS_PRIO: u32 = 3;
 
-/// What agents' class is assured under a limit, as a share of what it may
-/// take: a sixteenth, what CAKE's bulk tin kept of a limited download
-/// before the cap, so a limit holds agents no lower than it did.
+/// What agents' class is assured under a limit, as a share of the line: a
+/// sixteenth, what CAKE's bulk tin kept of a limited download before the
+/// cap, so a limit holds agents no lower than it did, short of the cap.
 const AGENTS_ASSURED_SHARE: u64 = 16;
 
 /// The least any download class is given, in kbit/s, so HTB never holds
@@ -153,7 +153,7 @@ pub fn install(
 fn down_classes(verb: &str, ifb: &str, kbit: u64) -> Vec<Vec<String>> {
     let line = kbit.max(LEAST_DOWN);
     let most = AGENTS_DOWN.min(line);
-    let assured = (most / AGENTS_ASSURED_SHARE).max(LEAST_DOWN);
+    let assured = (line / AGENTS_ASSURED_SHARE).clamp(LEAST_DOWN, most);
     let joel = line.saturating_sub(assured).max(LEAST_DOWN);
     let class = |parent: &str, id: &str, (rate, ceil): (u64, u64), prio: u8| {
         cmd(&format!(
@@ -234,6 +234,12 @@ impl Way {
             capped: false,
         }
     }
+
+    /// This way with agents' cap off: what goes straight in while nothing
+    /// limits it does again, and the rest goes through the CAKE alone.
+    pub fn uncapped(self) -> Self {
+        Self::of(self.passing || !self.turned, false)
+    }
 }
 
 /// What takes what `dev` receives through `ifb` from the way it `was` to
@@ -244,27 +250,45 @@ impl Way {
 /// the passing one is `basic` rather than matchall, which refuses to
 /// replace its one filter. The turn comes last of all that's put on.
 pub fn moves(dev: &str, ifb: &str, was: Way, now: Way) -> Vec<Vec<String>> {
-    let mut all = Vec::new();
+    steps(dev, ifb, was, now)
+        .into_iter()
+        .flat_map(|(_, commands)| commands)
+        .collect()
+}
+
+/// `moves`, a step at a time, each with the way it leaves once all of its
+/// commands took, so a move that fails part way is known to have left
+/// what arrives where the last whole step put it.
+pub fn steps(dev: &str, ifb: &str, was: Way, now: Way) -> Vec<(Way, Vec<Vec<String>>)> {
+    let mut all: Vec<(Way, Vec<Vec<String>>)> = Vec::new();
+    let mut at = was;
     if now.passing && !was.passing {
-        all.push(cmd(&format!(
+        at.passing = true;
+        let pass = cmd(&format!(
             "tc filter replace dev {ifb} parent 1: protocol all prio {PASS_PRIO} handle 1 \
              basic classid {PASSING}"
-        )));
+        ));
+        all.push((at, vec![pass]));
     }
     if now.capped && !was.capped {
-        all.extend(cap(ifb));
+        at.capped = true;
+        all.push((at, cap(ifb)));
     }
     if now.turned && !was.turned {
-        all.extend(turn(dev, ifb));
+        at.turned = true;
+        all.push((at, turn(dev, ifb)));
     }
     if !now.turned && was.turned {
-        all.push(unturn(dev));
+        at.turned = false;
+        all.push((at, vec![unturn(dev)]));
     }
     if !now.capped && was.capped {
-        all.push(unfilter(ifb, CAP_PRIO));
+        at.capped = false;
+        all.push((at, vec![unfilter(ifb, CAP_PRIO)]));
     }
     if !now.passing && was.passing {
-        all.push(unfilter(ifb, PASS_PRIO));
+        at.passing = false;
+        all.push((at, vec![unfilter(ifb, PASS_PRIO)]));
     }
     all
 }

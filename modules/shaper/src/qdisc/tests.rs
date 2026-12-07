@@ -162,9 +162,10 @@ fn a_turn_copies_the_class_and_sends_what_arrives_to_the_ifb() {
     );
 }
 
-// Under a limit, Joel's class is assured all but agents' sixteenth and
-// agents' may take no more than the cap; on a line under the cap,
-// agents' may take the line, as CAKE's bulk tin could.
+// Under a limit, agents' class is assured a sixteenth of the line, as
+// CAKE's bulk tin kept, Joel's the rest, and agents' may take no more
+// than the cap; on a line under the cap, agents' may take the line, as
+// CAKE's bulk tin could.
 #[test]
 fn agents_download_class_is_held_to_the_cap_and_lent_what_joel_leaves() {
     let at = |kbit: u64| -> Vec<String> {
@@ -179,9 +180,9 @@ fn agents_download_class_is_held_to_the_cap_and_lent_what_joel_leaves() {
             "tc class change dev shaper3 parent 1: classid 1:2 htb \
              rate 80000kbit ceil 80000kbit prio 0 quantum 60000",
             "tc class change dev shaper3 parent 1:2 classid 1:20 htb \
-             rate 79167kbit ceil 80000kbit prio 0 quantum 60000",
+             rate 75000kbit ceil 80000kbit prio 0 quantum 60000",
             "tc class change dev shaper3 parent 1:2 classid 1:30 htb \
-             rate 833kbit ceil 13333kbit prio 1 quantum 60000",
+             rate 5000kbit ceil 13333kbit prio 1 quantum 60000",
         ],
         "a line over the cap"
     );
@@ -214,6 +215,9 @@ fn the_way_a_download_goes_moves_without_sending_the_unlimited_through_the_cake(
     let cap = "tc filter replace dev shaper3 parent 1: protocol all prio 2 \
                handle 0x1000000/0x1f000000 fw classid 1:30 action police index 1300";
     let turn_at = "tc qdisc replace dev enp1 handle ffff: ingress";
+    let redirect = "tc filter replace dev enp1 parent ffff: protocol all prio 1 matchall \
+                    action ctinfo cpmark 0x1f000000 pipe action mirred egress redirect \
+                    dev shaper3";
     let unturn_at = "tc qdisc del dev enp1 ingress";
     let uncap = "tc filter del dev shaper3 parent 1: prio 2";
     let unpass = "tc filter del dev shaper3 parent 1: prio 3";
@@ -246,16 +250,10 @@ fn the_way_a_download_goes_moves_without_sending_the_unlimited_through_the_cake(
         Way::installed(true),
         "switched off and limited goes through the CAKE alone, as before the cap"
     );
-    let from_off = joined(&moves("enp1", "shaper3", off, unlimited));
     assert_eq!(
-        from_off.iter().position(|c| c == pass),
-        Some(0),
-        "what passes was let pass after something else: {from_off:#?}"
-    );
-    let at = |c: &str| from_off.iter().position(|x| x == c);
-    assert!(
-        at(police) < at(cap) && at(cap) < at(turn_at),
-        "the cap went up after the turn, or before its policer: {from_off:#?}"
+        joined(&moves("enp1", "shaper3", off, unlimited)),
+        [pass, police, cap, turn_at, redirect],
+        "what passes is let pass first, and the cap goes up on its policer before the turn"
     );
     let back_off = joined(&moves("enp1", "shaper3", unlimited, off));
     assert_eq!(
@@ -284,6 +282,47 @@ fn the_way_a_download_goes_moves_without_sending_the_unlimited_through_the_cake(
             "{way:?} to itself moved"
         );
     }
+}
+
+// A move that fails part way is known to have left what arrives where
+// its last whole step put it, and with the cap off it goes as it did
+// before the cap.
+#[test]
+fn each_step_says_the_way_it_leaves() {
+    let off = Way::installed(false);
+    let reached: Vec<Way> = steps("enp1", "shaper3", off, Way::of(true, true))
+        .into_iter()
+        .map(|(way, _)| way)
+        .collect();
+    let way = |turned, passing, capped| Way {
+        turned,
+        passing,
+        capped,
+    };
+    assert_eq!(
+        reached,
+        [
+            way(false, true, false),
+            way(false, true, true),
+            way(true, true, true)
+        ],
+        "the ways an unlimited download passes on its way to the cap"
+    );
+    assert_eq!(
+        steps("enp1", "shaper3", Way::of(true, true), off)
+            .last()
+            .map(|(way, _)| *way),
+        Some(off),
+        "the last step didn't reach where it was going"
+    );
+    assert_eq!(
+        (
+            Way::of(true, true).uncapped(),
+            Way::of(false, true).uncapped()
+        ),
+        (off, Way::installed(true)),
+        "the cap's ways without it"
+    );
 }
 
 #[test]
