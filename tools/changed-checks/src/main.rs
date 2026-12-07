@@ -95,6 +95,7 @@ mod keep;
 mod pressure;
 mod quarantine;
 mod reads;
+mod refusing;
 mod runs;
 #[cfg(test)]
 mod scratch;
@@ -111,7 +112,7 @@ use std::thread;
 
 use building::{built, clean_commit, passed_at, unpassed};
 use checks::Derivations;
-use evaluating::{derivations, evaluated, names, pure};
+use evaluating::{derivations, evaluated, evaluated_refusing, names, pure};
 use quarantine::Held;
 use runs::Run;
 use sent::Went;
@@ -347,7 +348,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     if let Err(why) = noted.record(&log) {
         eprintln!("changed-checks: couldn't log the run: {why}");
     }
-    match compared.map_err(broke)? {
+    match compared.map_err(refusing::stopped)? {
         Compared::Passed => Ok(()),
         Compared::Broken => Err(Failure::new(
             Exit::Failed,
@@ -451,7 +452,10 @@ fn compare(
     // nothing.
     let commit = clean_commit()?;
     let compared = commit.as_deref();
-    let tree = &Working::of(flake, root, compared);
+    // Only a run that builds refuses a check's read of a built path, and
+    // asks the base of one it meets (`refusing.rs`).
+    let refusing = options.build.then(|| format!("{flake}?rev={base}"));
+    let tree = &Working::of(flake, root, compared, refusing);
     // What each check read at the newest head of main recorded, the base or
     // one it came after, spares evaluating at the base and in the tree each
     // check neither change reaches (`alone.rs`).
@@ -511,8 +515,10 @@ fn compare(
             noted.evaluated(evaluation);
             Ok(after)
         };
+        // A run that builds evaluates again a commit kept by one that
+        // refused no read of a built path (`refusing::kept`).
         let after = match &commit {
-            Some(commit) => by_tree::kept(root, commit, system, evaluate),
+            Some(commit) => refusing::kept(root, (commit, base), system, options.build, evaluate),
             None => evaluate(),
         };
         // The tree's phase ends here, before the build beside it is waited
@@ -579,11 +585,16 @@ struct Working<'a> {
     root: &'a str,
     commit: Option<&'a str>,
     flake: String,
+    /// The base's flake, where the tree's checks are evaluated with each
+    /// read of a built path refused (`refusing.rs`).
+    refusing: Option<String>,
 }
 
 impl<'a> Working<'a> {
-    /// The tree at `root`, which `flake` names as it stands, at `commit`.
-    fn of(flake: &str, root: &'a str, commit: Option<&'a str>) -> Self {
+    /// The tree at `root`, which `flake` names as it stands, at `commit`,
+    /// its checks' reads of built paths refused where `refusing` names
+    /// the base's flake.
+    fn of(flake: &str, root: &'a str, commit: Option<&'a str>, refusing: Option<String>) -> Self {
         let flake = commit.map_or_else(
             || flake.to_owned(),
             |commit| {
@@ -600,6 +611,20 @@ impl<'a> Working<'a> {
             root,
             commit,
             flake,
+            refusing,
+        }
+    }
+
+    /// Evaluate these of the tree's checks to their derivations.
+    fn evaluated(
+        &self,
+        system: &str,
+        names: &[String],
+        evaluation: &mut runs::Evaluation,
+    ) -> Result<Derivations, String> {
+        match &self.refusing {
+            Some(base) => evaluated_refusing((&self.flake, base), system, names, evaluation),
+            None => evaluated(&self.flake, system, names, evaluation),
         }
     }
 }
@@ -629,7 +654,7 @@ fn ordinarily(
     let mut after = if ordinary.is_empty() {
         Derivations::new()
     } else {
-        evaluated(flake, system, &ordinary, evaluation)?
+        tree.evaluated(system, &ordinary, evaluation)?
     };
     let asked: std::collections::BTreeSet<&String> = ordinary.iter().collect();
     after.retain(|name, _| asked.contains(name));
@@ -647,13 +672,13 @@ fn vm_tests(
     vm: Vec<String>,
     evaluation: &mut runs::Evaluation,
 ) -> Result<Derivations, String> {
-    let (flake, root) = (tree.flake.as_str(), tree.root);
+    let root = tree.root;
     if let Some(unread) = unread(tree, base, system, judged, &vm) {
         return Ok(unread);
     }
     let (mut after, left) = alone::unreached(root, judged.1, tree.commit, system, (vm, "VM tests"));
     if !left.is_empty() {
-        let mut tree = evaluated(flake, system, &left, evaluation)?;
+        let mut tree = tree.evaluated(system, &left, evaluation)?;
         let asked: std::collections::BTreeSet<&String> = left.iter().collect();
         tree.retain(|name, _| asked.contains(name));
         after.extend(tree);
