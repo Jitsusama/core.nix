@@ -209,6 +209,8 @@ class Turns:
         self.composed: dict[bool, int] = {True: 0, False: 0}
         self.refreshed: dict[bool, int] = {True: 0, False: 0}
         self.afresh: dict[bool, int] = {True: 0, False: 0}
+        # How each turn went, said with a frozen turn's rows drawn afresh (went).
+        self.turned: list[str] = []
 
     def freeze(self, *, frozen: bool) -> None:
         """Freeze the stand-ins where they stand, or let them change again."""
@@ -245,6 +247,35 @@ class Turns:
             pressed.append(down if self.step > 0 else up)
             self.at += self.step
         return pressed
+
+    def went(self, began: Json, afresh: int) -> str:
+        """Say where a turn's selection began and ended, and which rows the list then held.
+
+        With nothing changing a row is drawn afresh only as the list scrolls to it, so why one
+        was is in where the selection stood against the band the keys keep to, and in how many
+        rows stood whole in view. Agents at 1.5 drew 12 in a frozen turn with the list composed
+        0 times in 0 refreshes (net, c35db312, 2026-12-07), and the run said neither.
+        """
+        ended = self.desktop.showing()
+        laid = cast("Json", json.loads(self.desktop.as_account("qs ipc call launcher laidOut")))
+        top = laid["inside"]["y"]
+        foot = top + laid["inside"]["height"]
+        built = [row["at"] for row in laid["rows"]]
+        # A pixel's leeway each end, the rounding of where Qt lays a row.
+        whole = [
+            row["at"]
+            for row in laid["rows"]
+            if row["band"] >= top - 1 and row["band"] + laid["rowTall"] <= foot + 1
+        ]
+
+        def span(rows: list[int]) -> str:
+            return f"{min(rows)} to {max(rows)}" if rows else "none"
+
+        return (
+            f"{'frozen' if self.frozen else 'changing'} from row {began['current']} of "
+            f"{began['count']} to row {ended['current']} of {ended['count']}, {afresh} drawn "
+            f"afresh, leaving rows {span(whole)} whole in view of {span(built)} built"
+        )
 
     def turn(self) -> None:
         """Hold the arrow through one turn, and keep what it made and how soon it drew."""
@@ -308,6 +339,7 @@ class Turns:
         self.composed[self.frozen] += after["composed"] - before["composed"]
         self.refreshed[self.frozen] += after["refreshes"] - before["refreshes"]
         self.afresh[self.frozen] += after["drawn"] - before["drawn"]
+        self.turned.append(self.went(shown, after["drawn"] - before["drawn"]))
         if self.frozen:
             for name in ("agents", "people"):
                 self.keys_made[name] = self.keys_made.get(name, 0) + rows_of(name)
@@ -341,7 +373,8 @@ class Turns:
             f"against {ranked(self.drawn[True], TAIL):.0f} ms; the list composed "
             f"{self.composed[False]} times in {self.refreshed[False]} refreshes changing and "
             f"{self.composed[True]} in {self.refreshed[True]} frozen, drawing "
-            f"{self.afresh[False]} and {self.afresh[True]} rows afresh"
+            f"{self.afresh[False]} and {self.afresh[True]} rows afresh; the turns went "
+            f"{'; '.join(self.turned)}"
         )
         assert not any(self.unseen_made.values()), f"{at}, unseen, {self.unseen_made} rows made"
         assert not any(self.keys_made.values()), (
@@ -371,7 +404,8 @@ class Turns:
                 f"{self.refreshed[frozen]} refreshes, {'frozen' if frozen else 'changing'}"
             )
         assert self.afresh[True] == 0, (
-            f"{at}, arrows with nothing changing drew {self.afresh[True]} rows afresh"
+            f"{at}, arrows with nothing changing drew {self.afresh[True]} rows afresh: the keys "
+            f"keep to the first {BAND} rows, and the turns went {'; '.join(self.turned)}"
         )
 
 
