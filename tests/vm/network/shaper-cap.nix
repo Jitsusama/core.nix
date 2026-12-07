@@ -1,7 +1,8 @@
 # Runs the shaper on a client whose router shares a 90 Mbit/s download
 # flow by flow under fq_codel, as the eero does, and holds agents'
-# downloads to their cap together: a call coming down an empty line loses
-# nothing and waits no longer than with the cap switched off, a fetch of a
+# downloads to their cap together, from its start and after a restart: a
+# call coming down an empty line passes the CAKE by, loses nothing and
+# waits no longer than with the cap switched off, a fetch of a
 # git repository from the account's background slice, as World's prefetch
 # makes, is held near the cap while the call comes down beside it, and
 # with the cap's switch file there the account's jobs download past it.
@@ -47,6 +48,8 @@ let
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "shaper-cap";
+  # What the shaper's VM tests share of their rigs, imported by name.
+  extraPythonPackages = python: [ (pkgs.callPackage ./shaper-rig.nix { } python) ];
 
   nodes.client = {
     imports = [

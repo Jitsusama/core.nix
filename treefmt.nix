@@ -167,7 +167,8 @@ in
   # them in beside them. And what the sites' VM tests share, which each
   # imports as its driver's plugin, and what the desktop test's areas share,
   # with how they wait on what's reported, which those in its launcher and
-  # looks folders import from the folder above.
+  # looks folders import from the folder above. And what the shaper's VM
+  # tests share of their rigs, which each imports from its driver.
   # Each is named alone, so an edit to a file beside them rebuilds no mypy.
   jitsusama.mypy.paths = [
     ./modules/local-sites/tests
@@ -178,6 +179,7 @@ in
     ./tests/desktop/heard.py
     ./tests/repository/glossary.py
     ./tests/repository/names.py
+    ./tests/vm/network/shaper_rig.py
     ./tests/vm/sites/sites_session.py
   ];
 

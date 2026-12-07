@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import shaper_rig
+from shaper_rig import said
 from test_driver.machine import retry
 
 if TYPE_CHECKING:
@@ -41,7 +43,7 @@ CALLS = {"media": 5301, "page": 443}
 # CAKE's diffserv4 tins, in the order its counts list them.
 TINS = ["bulk", "best effort", "video", "voice"]
 # The class on an IFB agents' downloads are held to their cap in, beside Joel's CAKE, as
-# src/qdisc.rs's AGENTS_DOWN_CLASS has it.
+# src/qdisc/'s AGENTS_DOWN_CLASS has it.
 AGENTS_DOWN_CLASS = "1:30"
 # What fills the connection: the jobs' downloads and uploads, as agents' clones and pushes do,
 # and an app's downloads, as a page's do.
@@ -228,8 +230,7 @@ class Rig:
 
     def ifb(self) -> str:
         """Give the name of the IFB that carries eth1's downloads."""
-        index = int(self.client.succeed("cat /sys/class/net/eth1/ifindex"))
-        return f"shaper{index:x}"
+        return shaper_rig.ifb(self.client)
 
     def room(self) -> int | None:
         """Give the rate the shaper says a call's room holds eth1's download to, in kbit/s.
@@ -602,16 +603,6 @@ def counted(machine: BaseMachine, table: str, name: str) -> int:
     """Give how many packets one of a machine's nft counters has counted."""
     listed: Json = json.loads(machine.succeed(f"nft -j list counter inet {table} {name}"))
     return next(int(item["counter"]["packets"]) for item in listed["nftables"] if "counter" in item)
-
-
-def said(machine: BaseMachine, command: str) -> str:
-    """Give what a command printed, or that it failed and what it said, for a trace.
-
-    Each opens with the machine's name, since every machine's links print alike.
-    """
-    status, output = machine.execute(f"( {command} ) 2>&1")
-    said = output if status == 0 else f"failed ({status}): {output.strip()}"
-    return f"{machine.name}: {command}\n{said}"
 
 
 @pytest.fixture(scope="module")

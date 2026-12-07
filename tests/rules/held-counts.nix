@@ -62,7 +62,12 @@
 # then raised by 27 on 7 December for the disk guard's store test saying
 # why when its wait fails: it twice waited out five minutes on a loaded
 # machine with nothing in the log to tell a slow listing from a held path,
-# and what tells is read from the machine only then.
+# and what tells is read from the machine only then, then both raised that
+# day for the agents' download cap's VM test, the only proof a call stays
+# whole beside agents held to their cap: VM tests' lines by 310 for its
+# own, and duplicated lines by 18 for its machines' opening lines, router
+# and server, the same as the call's test's: folding them into a shared
+# file would change the call's test while a case of it is quarantined.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -77,12 +82,12 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10750;
+    duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46020;
+    vm-test-lines = 46330;
   };
   setOn = {
-    duplicated-lines = "2026-12-06";
+    duplicated-lines = "2026-12-07";
     suppressions = "2026-11-30";
     vm-test-lines = "2026-12-07";
   };

@@ -16,6 +16,8 @@ from statistics import median
 from typing import TYPE_CHECKING, Any
 
 import pytest
+import shaper_rig
+from shaper_rig import said
 from test_driver.machine import retry
 
 if TYPE_CHECKING:
@@ -29,11 +31,15 @@ FAR = "203.0.113.3"
 SOURCE_PORT = 5202
 CALL_PORT = 5301
 HOME = "/home/alice"
-# agents' downloads together, in kbit/s, as src/qdisc.rs's AGENTS_DOWN holds them, and the
+# agents' downloads together, in kbit/s, as src/qdisc/'s AGENTS_DOWN holds them, and the
 # class and queue on an IFB they're held in, its AGENTS_DOWN_CLASS.
 CAP_KBIT = 13_333
 AGENTS_CLASS = "1:30"
 AGENTS_QUEUE = "30:"
+# The queue on an IFB what nothing limits passes the CAKE by through while the cap holds, its
+# PASSING class's, and Joel's CAKE.
+PASSING_QUEUE = "40:"
+JOEL_CAKE = "2:"
 # The policer that holds them there while nothing limits the download, its AGENTS_POLICER.
 POLICER = 1300
 # The switch that lets them go uncapped, as src/main.rs's UNCAPPED names it.
@@ -72,6 +78,10 @@ LOST_MOST = 0.01
 # stays empty, and goes in a class of its own on the IFB.
 ADDED_MOST = 1.0
 BESIDE_MOST = 2.0
+# The least share of a call's bytes on an empty line that passes the CAKE by, and the most
+# that goes through it, so it's known the passing class carried the call.
+PASSED_LEAST = 0.9
+CAKED_MOST = 0.1
 # How many seconds of the recorder's samples a median is taken over.
 QUIET_SECONDS = 15
 # How long the client may take to boot to its first queues, the shaper to take a switch's
@@ -97,14 +107,13 @@ class Rig:
 
     def ifb(self) -> str:
         """Give the name of the IFB that carries eth1's downloads."""
-        index = int(self.client.succeed("cat /sys/class/net/eth1/ifindex"))
-        return f"shaper{index:x}"
+        return shaper_rig.ifb(self.client)
 
-    def queued(self) -> int:
-        """Give the bytes the agents' queue on eth1's IFB has sent, none before it's there."""
+    def queued(self, handle: str = AGENTS_QUEUE) -> int:
+        """Give the bytes a queue on eth1's IFB has sent, agents' unless named, none before."""
         text = self.client.succeed(f"tc -s -j qdisc show dev {self.ifb()}")
         queues: list[Json] = json.loads(text)
-        queue = next((q for q in queues if q["handle"] == AGENTS_QUEUE), None)
+        queue = next((q for q in queues if q["handle"] == handle), None)
         return int(queue["bytes"]) if queue else 0
 
     def filters(self) -> str:
@@ -233,13 +242,6 @@ class Rig:
         return self.way_back(since, self.now_ms())
 
 
-def said(machine: BaseMachine, command: str) -> str:
-    """Give what a command printed, or that it failed and what it said, for a trace."""
-    status, output = machine.execute(f"( {command} ) 2>&1")
-    said = output if status == 0 else f"failed ({status}): {output.strip()}"
-    return f"{machine.name}: {command}\n{said}"
-
-
 def lost(result: Json) -> tuple[int, int]:
     """Give how many of a call's datagrams coming down were lost, and how many were sent."""
     summary: Json = result.get("end", {}).get("sum", {})
@@ -280,19 +282,28 @@ def test_a_call_on_the_empty_line_is_whole_and_unslowed(rig: Rig) -> None:
     """With the cap on and nothing downloading, a call loses nothing and waits no longer.
 
     The way back is read with the cap on and with its switch off, so what the cap's path adds
-    to Joel's traffic is read beside what straight in gives, on the same machines.
+    to Joel's traffic is read beside what straight in gives, on the same machines. With
+    nothing limiting the download the call passes the CAKE by, which drops what a full line
+    sends it at a rate the line never reaches (src/qdisc/'s `unturn` says when).
     """
+    assert rig.link().get("straight") is True, f"something limits the download:\n{rig.trace()}"
     capped = rig.quiet_way_back()
+    passed, caked = rig.queued(PASSING_QUEUE), rig.queued(JOEL_CAKE)
     result = rig.call()
+    passed, caked = rig.queued(PASSING_QUEUE) - passed, rig.queued(JOEL_CAKE) - caked
     count, sent = lost(result)
+    came = (sent - count) * CALL_LENGTH
     rig.uncapped()
     try:
         straight = rig.quiet_way_back()
     finally:
         rig.capped()
     print(f"way back: {capped:.2f} ms with the cap, {straight:.2f} without")
-    print(f"the call lost {count} of {sent}")
+    print(f"the call lost {count} of {sent}; {passed} bytes passed the CAKE by, {caked} in it")
     assert count <= sent * LOST_MOST, f"the call lost {count} of {sent}:\n{rig.trace()}"
+    split = f"of the call's {came} bytes {passed} passed the CAKE by, {caked} in it"
+    assert passed >= came * PASSED_LEAST, f"{split}:\n{rig.trace()}"
+    assert caked <= came * CAKED_MOST, f"{split}:\n{rig.trace()}"
     assert capped <= straight + ADDED_MOST, (
         f"the cap's path took the way back from {straight:.2f} ms to {capped:.2f}:\n{rig.trace()}"
     )
@@ -352,3 +363,21 @@ def test_the_switch_lets_agents_past_the_cap(rig: Rig) -> None:
         f"agents' downloads are held to {CAP_KBIT} kbit/s together",
     ]:
         assert line in said_then, f"the journal never said {line!r}:\n{said_then}"
+
+
+def test_the_cap_holds_again_after_a_restart(rig: Rig) -> None:
+    """A restart, as a switch makes, takes the queues back and holds agents to the cap again.
+
+    Taking an IFB back takes its filters off, so the cap is put on again rather than kept.
+    """
+    rig.client.succeed("systemctl restart shaper")
+    rig.client.wait_until_succeeds(
+        "journalctl -u shaper -o cat --no-pager | grep -q 'taking back the queues eth1'",
+        timeout=COMING_UP,
+    )
+    rig.switched(capped=True)
+    capped = rig.jobs_download()
+    print(f"after a restart the jobs carried {capped} kbit/s")
+    assert capped <= CAP_KBIT * CAP_MOST, (
+        f"after a restart the jobs carried {capped} kbit/s:\n{rig.trace()}"
+    )
