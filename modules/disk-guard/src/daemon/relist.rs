@@ -17,32 +17,44 @@ enum Ask {
     Unrested,
 }
 
-/// The ask for another listing, and whether the listing last begun went
+/// How many listings in a row may begin unrested. A store that goes
+/// from healthy to filling while its listing runs expires routine
+/// generations in the step that begins that listing, and young ones,
+/// which only a filling store's pass takes, in the step that begins
+/// the next: each began before what those kept was garbage, so each
+/// brings the next unrested. No band brings a third, nearly full
+/// owing no rest anyway, and any account may ask for a pass that
+/// expires, a profile's owner dating its links, so without an end
+/// each listing could bring the next, a core and Nix's lock held
+/// throughout.
+const UNRESTED_IN_A_ROW: u8 = 2;
+
+/// The ask for another listing, and how many listings in a row went
 /// unrested for one.
 #[derive(Default)]
 pub(super) struct Relist {
     ask: Ask,
-    /// Whether the listing last begun skipped the last one's rest for
-    /// an ask. Generations that expire while it runs wait out its rest,
-    /// so unrested listings never follow one another: any account may
-    /// ask for a pass that expires, and a profile's owner dates its
-    /// links, so each listing could otherwise bring the next with no
-    /// rest between, a core and Nix's lock held throughout.
-    unrested: bool,
+    /// How many listings in a row, the one last begun included,
+    /// skipped the last one's rest for an ask.
+    unrested: u8,
 }
 
 impl Relist {
     /// Has the store listed again once generations expired, what they
     /// kept being garbage no listing holds, one under way perhaps
     /// included: `listing` says whether one is. One under way that
-    /// itself went unrested brings the next after its rest.
-    pub(super) fn expired(&mut self, listing: bool) {
-        let how = if listing && !self.unrested {
+    /// was the last of `UNRESTED_IN_A_ROW` brings the next after its
+    /// rest, and this says so the first time it holds one to that.
+    pub(super) fn expired(&mut self, listing: bool) -> bool {
+        let held = listing && self.unrested >= UNRESTED_IN_A_ROW;
+        let how = if listing && !held {
             Ask::Unrested
         } else {
             Ask::AfterRest
         };
+        let first = self.ask == Ask::No;
         self.ask = self.ask.max(how);
+        held && first
     }
 
     /// Has the store listed again once a batch found its listing stale,
@@ -64,18 +76,19 @@ impl Relist {
     }
 
     /// Notes a listing beginning, which answers the ask, and says
-    /// whether it skipped a rest for it: `rested` is whether the last
-    /// listing's rest was out anyway.
-    pub(super) fn begun(&mut self, rested: bool) -> bool {
-        self.unrested = self.ask == Ask::Unrested && !rested;
+    /// whether it skipped a rest for it: `waited` is whether the last
+    /// listing's rest was out anyway, which skips none.
+    pub(super) fn begun(&mut self, waited: bool) -> bool {
+        let unrested = self.ask == Ask::Unrested && !waited;
+        self.unrested = if unrested { self.unrested + 1 } else { 0 };
         self.ask = Ask::No;
-        self.unrested
+        unrested
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Ask, Relist};
+    use super::Relist;
 
     /// An unrested ask waits where a listing can't begin yet, the
     /// machine having no room: a batch found stale or generations
@@ -86,9 +99,8 @@ mod tests {
         relist.expired(true);
         relist.stale(false);
         relist.expired(false);
-        assert_eq!(
-            relist.ask,
-            Ask::Unrested,
+        assert!(
+            relist.owes_no_rest(),
             "an ask after the rest lowered an unrested one"
         );
     }
@@ -99,12 +111,56 @@ mod tests {
     fn a_stale_batch_asks_after_the_rest_and_only_with_no_listing_out() {
         let mut relist = Relist::default();
         relist.stale(true);
-        let under_way = relist.ask;
+        let under_way = relist.asked();
         relist.stale(false);
         assert_eq!(
-            (under_way, relist.ask),
-            (Ask::No, Ask::AfterRest),
+            (under_way, relist.asked(), relist.owes_no_rest()),
+            (false, true, false),
             "a stale batch asked while a listing ran, or asked for other than after the rest"
+        );
+    }
+
+    /// Generations that expire while each listing runs bring two
+    /// unrested and hold the third to its rest, saying so once.
+    #[test]
+    fn two_listings_in_a_row_begin_unrested_and_the_next_is_held_to_its_rest() {
+        let mut relist = Relist::default();
+        relist.expired(true);
+        let second = (relist.begun(false), relist.expired(true));
+        let third = (relist.begun(false), relist.expired(true));
+        let again = relist.expired(true);
+        let held = (relist.asked(), relist.owes_no_rest(), relist.begun(false));
+        assert_eq!(
+            (second, third, again, held),
+            ((true, false), (true, true), false, (true, false, false)),
+            "a second listing rested or held the third to a rest, a third didn't go unrested \
+             or didn't hold the fourth, it said so twice, or the fourth was asked unrested"
+        );
+    }
+
+    /// A listing that began once the last one's rest was out anyway
+    /// skipped none, and one that rested ends the row: either may be
+    /// followed by two unrested again.
+    #[test]
+    fn a_listing_that_skipped_no_rest_begins_the_row_again() {
+        let mut relist = Relist::default();
+        relist.expired(true);
+        relist.begun(false);
+        relist.expired(true);
+        // Its rest was out by the time the machine had room.
+        let waited = relist.begun(true);
+        relist.expired(true);
+        let after_waited = (relist.begun(false), relist.expired(true));
+        // The row's last holds the next to its rest, which ends the row.
+        relist.begun(false);
+        relist.expired(true);
+        let rested = relist.begun(false);
+        relist.expired(true);
+        assert_eq!(
+            (waited, after_waited, rested, relist.owes_no_rest()),
+            (false, (true, false), false, true),
+            "a listing whose rest was out counted as unrested, or one that rested didn't \
+             end the row"
         );
     }
 }
