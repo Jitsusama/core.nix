@@ -31658,26 +31658,48 @@ mod tests {
         );
     }
 
-    // The same of a worker's: one it cut short after the mark is
-    // taken, as it says the mark, and then holds the worker's next
-    // to it, so the mark comes off in no two steps.
+    // A worker's README counts as keeping the mark only where its
+    // front matter closes with the mark inside it. One cut short
+    // after the mark says nothing certain of what would land, so it
+    // isn't taken over a README that says the mark, nor is the
+    // worker's next, whole and without it.
     #[test]
-    fn a_workers_readme_cut_short_after_the_home_mark_holds_its_next_to_the_mark() {
+    fn a_workers_readme_cut_short_after_the_home_mark_is_not_taken_over_it() {
         let marked = readme_marked("documents: home\n", "");
         let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
-        let cut = format!("---\nid: {QUEST}\ndocuments: home\n");
-        kestrel.write("README.md", &cut);
+        kestrel.write("README.md", &format!("---\nid: {QUEST}\ndocuments: home\n"));
         talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that closes on its mark stands over one cut short after it"
+        );
         kestrel.write("README.md", &readme_marked("", "more\n"));
         talked_out(&mut near, &mut far);
-        let read = skiff.read("README.md").expect("a README");
-        assert!(
-            read == cut || read == marked,
-            "a README that says the mark stands: {read:?}"
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "and over the worker's next, whole and without the mark"
         );
-        assert!(
-            crate::node::document::kept_home(&skiff.places.quests, QUEST),
-            "and the quest's documents are kept home"
+    }
+
+    // A front matter left open takes every line after it as its own,
+    // so a line of the README's text that reads as a word for the
+    // documents would stand in for the mark, until whoever closes
+    // the front matter leaves none.
+    #[test]
+    fn a_workers_readme_with_its_front_matter_left_open_is_not_taken_over_the_mark() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+        kestrel.write(
+            "README.md",
+            &format!("---\nid: {QUEST}\n# A Quest\nDocuments: see the plans\n"),
+        );
+        talked_out(&mut near, &mut far);
+        assert_eq!(
+            skiff.read("README.md").as_deref(),
+            Some(marked.as_str()),
+            "the README that says the mark in a front matter that closes stands"
         );
     }
 
