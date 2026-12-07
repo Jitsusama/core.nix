@@ -174,9 +174,10 @@ lacks "started pi"
 
 # With no pi named and none beside it, it says so and starts nothing.
 : > "$said"
-if env -i PATH="$work/none" SAID="$said" "$on_pi" 2> "$work/refused"; then
-  fail "it started with no pi to start"
-fi
+refused=0
+env -i PATH="$work/none" SAID="$said" "$on_pi" 2> "$work/refused" || refused=$?
+[ "$refused" = 78 ] ||
+  fail "with no pi to start it exited $refused, not 78 as a setting left wrong does"
 grep -q 'no pi is named (jitsusama.pi.program)' "$work/refused" ||
   fail "it didn't say it had no pi, or which setting names one"
 only_ours

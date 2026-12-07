@@ -66,7 +66,7 @@ EXAMPLES
   pi-ask  waits for the launcher's questions on stdin
 
 EXIT
-  pi's own
+  78 no pi to start, naming the setting · else pi's own
 EOF
   exit 0
   ;;
@@ -138,7 +138,7 @@ case $PLAN in
   *)
     if [ -z "$ours" ]; then
       echo "pi-ask: no pi is named (jitsusama.pi.program) and none is on its PATH" >&2
-      exit 127
+      exit 78
     fi
     if "$ours" --no-extensions --version > /dev/null 2>&1; then
       arguments=(--no-extensions "${arguments[@]}")
