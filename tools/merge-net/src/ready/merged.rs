@@ -82,8 +82,9 @@ const AT_LEAST: u64 = 900;
 
 /// The seconds a build is allowed for each check it is asked for: on
 /// 7 December a gate's builds of 27 checks took 185 and 235 s, each
-/// with its crate compiled first.
-const EACH: u64 = 6;
+/// with its crate compiled first, so under seven and under nine
+/// seconds a check.
+const EACH: u64 = 9;
 
 /// How long a build may take at the most, in seconds: past an hour a
 /// gate at a head that took main in is done sooner.
@@ -151,12 +152,10 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
     let top = git(&["rev-parse", "--show-toplevel"])?;
     weighed_by(Path::new("."), commit, main, also, &|lands, checks| {
         eprintln!(
-            "merge-net: building {}, {} in all, at {}, here, stopped where it isn't done \
-             within {} seconds",
+            "merge-net: building {}, {} in all, at {}, here",
             which(also).trim_end_matches(','),
             checks.len(),
-            short(lands),
-            within(checks.len())
+            short(lands)
         );
         built(&bounded, &top, lands, checks)
     })
@@ -417,7 +416,14 @@ type Bounded<'a> = &'a dyn Fn(u64) -> Command;
 fn built(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
     let mut checks = checks.to_vec();
     while !checks.is_empty() {
+        // Said here, where the limit is handed over, so the line and
+        // the stop can't name two limits.
         let seconds = within(checks.len());
+        eprintln!(
+            "merge-net: nix builds {} of them, stopped where it isn't done within {seconds} \
+             seconds",
+            checks.len()
+        );
         let mut nix = nix(seconds);
         let ran = nix
             .args(build_args(top, lands, &checks))

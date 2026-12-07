@@ -668,24 +668,28 @@ fn the_check_that_holds_the_list_is_on_it() {
 fn a_build_is_allowed_what_its_count_of_checks_needs() {
     // 7 December: 387 checks named by a change to the terminal kit
     // weren't built in the fifteen minutes six are given.
-    let allowed: Vec<u64> = [0, 6, 150, 151, 387, 600, 601, usize::MAX]
+    let allowed: Vec<u64> = [0, 6, 100, 101, 387, 400, 401, usize::MAX]
         .into_iter()
         .map(within)
         .collect();
     assert_eq!(
         allowed,
-        [900, 900, 900, 906, 2322, 3600, 3600, 3600],
-        "a build's limit isn't fifteen minutes at the least, six seconds a check, and an \
+        [900, 900, 900, 909, 3483, 3600, 3600, 3600],
+        "a build's limit isn't fifteen minutes at the least, nine seconds a check, and an \
          hour at the most"
     );
     let kept = std::env::temp_dir().join(format!("merge-net-limit-{}", std::process::id()));
     let script = format!(
-        "echo \"$*\" > {}; echo waiting >&2; exit 124",
-        kept.display()
+        "echo \"$1\" >> {}; case \"$*\" in *linux.gone*) echo \"{}\" >&2; exit 1;; esac; \
+         echo waiting >&2; exit 124",
+        kept.display(),
+        lacking("gone")
     );
     let _ = fs::remove_file(&kept);
-    let checks: Vec<String> = (0..387).map(|n| format!("check-{n}")).collect();
-    let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
+    // The merge lacks the first, so the rest are built again, one fewer.
+    let checks: Vec<String> = (1..387).map(|n| format!("check-{n}")).collect();
+    let mut checks: Vec<&str> = checks.iter().map(String::as_str).collect();
+    checks.insert(0, "gone");
     let nix = |seconds: u64| {
         let mut nix = stand_in(&script);
         nix.arg(seconds.to_string());
@@ -698,12 +702,13 @@ fn a_build_is_allowed_what_its_count_of_checks_needs() {
     let given = fs::read_to_string(&kept).unwrap_or_default();
     let _ = fs::remove_file(&kept);
     assert_eq!(
-        (given.split(' ').next(), said.as_str()),
+        (given.as_str(), said.as_str()),
         (
-            Some("2322"),
-            "stopped, not done within 2322 seconds, saying:\nwaiting"
+            "3483\n3474\n",
+            "stopped, not done within 3474 seconds, saying:\nwaiting"
         ),
-        "a build of 387 checks wasn't given, or didn't say, the limit its count needs"
+        "a build of 387 checks, then of the 386 the merge has, wasn't given the limit \
+         each count needs, or a stop didn't say the one it was held to"
     );
 }
 
