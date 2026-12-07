@@ -34,7 +34,8 @@
 //! messages at once never wait on each other.
 //!
 //! Where a machine shares quests, its end also carries their files
-//! ([`crate::share::exchange`]), looking for changes every second. An end
+//! ([`crate::share::exchange`]), looking for changes a second after it
+//! last looked. An end
 //! that shares none says nothing of them, so it links with an end too old
 //! to know of sharing.
 //!
@@ -280,7 +281,7 @@ impl Unfollowed {
 /// session's presence to the next link. And a session that truly
 /// ended reads as living that much longer. It is the least an end is
 /// held: one is carried out at the first look after, up to
-/// [`LOOK_EVERY`] on.
+/// [`LOOK_EVERY`] and that look's length on.
 const ENDS_AFTER: Duration = Duration::from_secs(20);
 
 /// How long a worker's presence of a session that stands through
@@ -1887,6 +1888,9 @@ fn paces() -> (tokio::time::Interval, Looking) {
 /// it heard about one frame a look and sent about one, however many
 /// waited. Counted from a look's end, every look leaves the rest of
 /// the loop a whole [`LOOK_EVERY`] to itself, whatever the look cost.
+/// That is time and no measure of work: one frame whose hearing takes
+/// as long, as a share's act on a slow disk may, spends it, and the
+/// look is ready beside whatever waits next.
 struct Looking {
     /// When the next look is due: none from the moment one is due
     /// until the loop first comes back for the next, which is when the

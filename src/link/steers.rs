@@ -27,7 +27,8 @@ pub(super) struct Following {
 }
 
 /// How many looks in a row a talk's read fails between two lines that
-/// say so: a look comes each second, so an hour of them. A talk whose
+/// say so: a look comes a second after the last ended, so an hour of
+/// them or more. A talk whose
 /// bytes are no text fails every look for as long as it is written to,
 /// each look reading the same bytes again, so it is said 24 times a
 /// day and not 86,400.
@@ -101,8 +102,8 @@ impl Carried {
             if let Some(looks) = failed {
                 said!(
                     "reading the talk {id} for {address}: {error}; that is failed look {looks} \
-                     in a row, one a second, so nothing it wrote since is carried, and it is \
-                     said again only after an hour more of them or as it fails another way"
+                     in a row, so nothing it wrote since is carried, and it is said \
+                     again only after 3,600 more of them or as it fails another way"
                 );
             }
             return true;
@@ -796,7 +797,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let path = talk_of(dir.path(), b"\xff\n");
         let mut following = following_from(dir.path(), 0);
-        // A look comes each second, so an hour of them.
+        // A look comes a second after the last, so an hour of them.
         for _ in 0..3_600 {
             assert!(following.look().is_empty(), "it can't be read");
         }
