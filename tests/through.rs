@@ -390,6 +390,142 @@ fn a_room_asked_from_a_terminal_holds_it_raw_for_the_join_and_as_found_where_non
     );
 }
 
+// Round council-20261207T055706156-000066 (F1, F2, F7, F16, F19):
+// the terminal a plain command is given was held raw by nothing a
+// test read, and was left raw once the join ended, since the room
+// became the join: a person's own shell, or a provider's program
+// that lends its terminal and keeps it, then heard no Ctrl+C. Read
+// on Linux alone, as the key's is above.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_room_asked_plainly_from_a_terminal_holds_it_raw_while_the_join_runs_and_leaves_it_as_found() {
+    use rustix::termios::{InputModes, LocalModes, tcgetattr};
+    use std::os::fd::AsFd as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, _) = stood(dir.path(), SKIFF);
+    // An SSH that keeps the modes it finds its terminal in.
+    let modes = dir.path().join("modes");
+    let ssh = format!("stty -a > '{}'\nexit 7\n", modes.display());
+    program(dir.path(), "ssh", &ssh);
+    let cooked = LocalModes::ICANON | LocalModes::ECHO | LocalModes::ISIG | LocalModes::IEXTEN;
+    let steered = InputModes::IXON | InputModes::ICRNL;
+    // What the room ended with, asked plainly for the hold `id` from a
+    // terminal found cooked, and the modes it left that terminal in.
+    let from_a_terminal = |id: &str| {
+        let (_terminal, pts) = pty_process::blocking::open().expect("a terminal");
+        let kept = pts
+            .as_fd()
+            .try_clone_to_owned()
+            .expect("the terminal, kept open");
+        let found = tcgetattr(&kept).expect("its modes");
+        assert!(
+            found.local_modes.contains(cooked) && found.input_modes.contains(steered),
+            "a terminal is found cooked"
+        );
+        let mut room = mycelium(dir.path(), &socket);
+        room.args(["attach", "--on", "tern", id, "--through-here"]);
+        let ended = pty_process::blocking::Command::from(room)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn(pts)
+            .expect("mycelium runs")
+            .wait()
+            .expect("it ends");
+        let left = tcgetattr(&kept).expect("its modes");
+        (ended.code(), left.local_modes, left.input_modes)
+    };
+
+    let (code, left, input) = from_a_terminal("5e55aaaa");
+    assert_eq!(code, Some(7), "it ended as the join did");
+    let during = fs::read_to_string(&modes).expect("the modes the join found");
+    let unset = |mode: &str| during.split_whitespace().any(|word| word == mode);
+    assert!(
+        ["-icanon", "-echo", "-isig", "-ixon", "-icrnl"]
+            .into_iter()
+            .all(unset),
+        "which found the terminal raw, so each key typed is passed on as typed: {during}"
+    );
+    assert!(
+        left.contains(cooked) && input.contains(steered),
+        "and once the join ended the terminal is as it was found: {left:?} {input:?}"
+    );
+
+    let (code, left, input) = from_a_terminal("5e55cccc");
+    assert_eq!(code, Some(1), "nothing ran");
+    assert!(
+        left.contains(cooked) && input.contains(steered),
+        "and the terminal is left as it was found: {left:?} {input:?}"
+    );
+}
+
+// Round council-20261207T055706156-000066 (F12, F22): what answers at
+// the socket chooses the words a plain ask runs, and a provider's
+// program may name the command no runtime folder, so it looks in the
+// temporary one, where any account could stand a socket. A key's ask
+// refused such a folder; the plain one asked whatever answered.
+#[test]
+fn a_room_asked_plainly_asks_only_what_answers_in_a_folder_its_logins_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, asked) = stood(dir.path(), SKIFF);
+    let run = dir.path().join("run");
+    fs::set_permissions(&run, fs::Permissions::from_mode(0o755)).expect("open to others");
+
+    let (code, said) = asked_plainly(dir.path(), &socket, "5e55aaaa");
+
+    assert_eq!(code, Some(1), "nothing is opened: {said}");
+    assert!(
+        said.contains(" is open to others, so what answers there isn't asked")
+            && said.ends_with(", so no session on tern is opened through this machine now\n"),
+        "it says the folder, and what that keeps back: {said}"
+    );
+    assert_eq!(
+        asked.lock().expect("what it was asked").len(),
+        0,
+        "what answers there is asked nothing"
+    );
+    assert_eq!(ssh_runs(dir.path()), [""; 0], "and nothing is run");
+
+    // A node that isn't there is said with the socket asked, since the
+    // login a program gives may look where its node doesn't serve.
+    fs::set_permissions(&run, fs::Permissions::from_mode(0o700)).expect("its alone");
+    let nowhere = run.join("none.sock");
+    let (code, said) = asked_plainly(dir.path(), &nowhere, "5e55aaaa");
+    assert_eq!(code, Some(1), "nothing is opened: {said}");
+    let asked_at = format!(
+        "mycelium: this machine's node, asked at {}, didn't say ",
+        nowhere.display()
+    );
+    assert!(
+        said.starts_with(&asked_at)
+            && said.ends_with(", so no session on tern is opened through this machine now\n"),
+        "it says where it asked: {said}"
+    );
+}
+
+// Round council-20261207T055706156-000066 (F21): a room of a build
+// from before `--through-here` ends 64 on its own usage error, for a
+// word the person never typed, and nothing here said it was the
+// room's build.
+#[test]
+fn a_room_that_ends_as_one_asked_wrongly_is_said_to_be_of_a_build_from_before_the_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let by_a_program = Node {
+        sessions: ON_KESTREL_BY_A_PROGRAM,
+        ..KESTREL
+    };
+    let (socket, _) = stood(dir.path(), by_a_program);
+    program(dir.path(), "skiff-link", "exit 64\n");
+
+    let (ran, said) = attach(dir.path(), &socket, &["--through", "skiff", "FAR001"]);
+
+    assert_eq!(ran.status.code(), Some(64), "it ends as skiff did: {said}");
+    assert!(
+        said.contains("mycelium: skiff ended as one asked wrongly")
+            && said.contains("`--through-here`, its build is from before that word"),
+        "and says whose build that may be: {said}"
+    );
+}
+
 // Round council-20261206T224446246-000069 (F3, F11, F24): a room whose
 // node says none of its folders read no record, so it refused no key
 // for what it is, and kept that it had among the keys it refused.

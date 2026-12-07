@@ -11461,6 +11461,53 @@ mod tests {
             );
         }
 
+        // Round council-20261207T055706156-000066 (F3, F8, F15): the
+        // refusal of every way that wasn't SSH also stopped a wrap
+        // round a join that this build doesn't take off, as its
+        // node's may be until it is started again. Read as a
+        // provider's program, it ran from here with the ask after it.
+        #[test]
+        fn a_way_that_opens_as_this_programs_own_is_asked_nothing_through() {
+            let wrapped = words(
+                "mycelium --realm work attach --on skiff 11111111 --first-wait 5 -- ssh -t -- \
+                 worker@192.0.2.7 mycelium --realm work attach 11111111",
+            );
+
+            let opened = through(&stands(Some(wrapped)), "s-tern");
+
+            assert!(
+                opened
+                    .as_ref()
+                    .is_err_and(|why| why.contains("is no way to it as this build reads one")),
+                "nothing is asked through it: {opened:?}"
+            );
+            // And SSH named by its whole path is SSH still.
+            let by_its_path =
+                words("/usr/bin/ssh -t -- worker@192.0.2.7 mycelium --realm work attach 11111111");
+            let opened = through(&stands(Some(by_its_path)), "s-tern");
+            assert_eq!(
+                opened.map(|opened| opened.words.last().cloned()),
+                Ok(Some("7bf12940".to_owned())),
+                "asked as a pinned key's ask is, the hold its last word"
+            );
+        }
+
+        // Round council-20261207T055706156-000066 (F2, F16): the word
+        // a room is asked in is no person's, and typed at a shell it
+        // took that shell's terminal, so no help lists it.
+        #[test]
+        fn the_word_a_room_is_asked_in_is_listed_by_no_help() {
+            let mut command = <Command as clap::CommandFactory>::command();
+            let attach = command
+                .find_subcommand_mut("attach")
+                .expect("attach is a command");
+            let help = attach.render_long_help().to_string();
+            assert!(
+                help.contains("--through") && !help.contains("--through-here"),
+                "{help}"
+            );
+        }
+
         /// The words kestrel's node says join skiff's held session over
         /// `way`.
         fn joins_over(way: &impl mycelium::link::dial::Dial) -> Vec<String> {
