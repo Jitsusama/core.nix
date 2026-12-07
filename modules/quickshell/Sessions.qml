@@ -3709,9 +3709,10 @@ Singleton {
             .map(each => String(each.charCodeAt(0)).padStart(5, "0")).join("");
         return `pi-session.0${coded}`;
     }
-    // Whether `named` is a portal's window's, as portalNamed writes them.
+    // Whether `named` is a portal's window's, as portalNamed writes them
+    // and no other: untaken is asked by a handler any program may call.
     function aPortalsName(named) {
-        return String(named ?? "").startsWith("pi-session.0");
+        return /^pi-session\.0(\d{5})+$/.test(String(named ?? ""));
     }
     // The void's line's Ctrl+] on a session that runs on another machine,
     // with no window here: the portal on it, in a new window of the
@@ -3761,10 +3762,20 @@ Singleton {
     // Nor is one the script says no kitty took (untaken), asked for no
     // later than the script began: his next press asks afresh, as a
     // viewer's does, rather than going nowhere for the rest of the wait.
-    function portalUntaken(named, asked) {
+    // One whose kitty only didn't answer (`why`, "unanswered") may yet
+    // open its window, as a viewer's may, so it stays coming for the wait:
+    // let go, a press would open a second beside the one on its way. The
+    // press is told nothing either way, as a join no kitty took tells
+    // none; the journal says which it was.
+    function portalUntaken(named, asked, why) {
         if (attaching[named] === undefined || attaching[named] > Number(asked))
             return;
-        console.info(`sessions: the portal asked for as ${named} found no kitty to open in, `
+        if (why === "unanswered") {
+            console.info(`sessions: the sessions kitty didn't answer for the portal asked for as `
+                + `${named}; its window may yet come, so it's still coming`);
+            return;
+        }
+        console.info(`sessions: no sessions kitty took the portal asked for as ${named}, `
             + "so a press asks for it afresh");
         portalSettled(named);
     }
@@ -4183,17 +4194,15 @@ Singleton {
     // A give-up heard with its cause and then again without, as the
     // script's fallback sends when qs loses the shell's answer to the
     // first (ipc-replies-whole.patch), is taken once: the second would end
-    // a refusal the first kept. A portal's is coming no longer, whatever
-    // the cause, its next press asking afresh (portalUntaken). One naming
-    // neither, as viewerNamed and portalNamed name them, is no ask of the
-    // shell's, so it's let be, its words unsaid.
+    // a refusal the first kept. A portal's is heard the same way and is
+    // coming no longer, unless its kitty only didn't answer
+    // (portalUntaken). One naming neither, as viewerNamed and portalNamed
+    // name them, is no ask of the shell's, so it's let be, its words
+    // unsaid.
     function untaken(named, asked, cause) {
         const given = cause === undefined ? "" : String(cause);
-        if (aPortalsName(named) && /^\d+$/.test(String(asked))) {
-            portalUntaken(named, asked);
-            return;
-        }
-        if (!Viewers.aViewersName(named) || !/^\d+$/.test(String(asked)))
+        const portal = aPortalsName(named);
+        if ((!portal && !Viewers.aViewersName(named)) || !/^\d+$/.test(String(asked)))
             return;
         const why = ["", "none", "refused", "unanswered"].includes(given) ? given : "";
         if (why !== given)
@@ -4204,6 +4213,10 @@ Singleton {
         }
         if (given !== "")
             causedAsks = causedKept(named, String(asked));
+        if (portal) {
+            portalUntaken(named, asked, why);
+            return;
+        }
         if (attaching[named] === undefined) {
             refusedUntaken(named, Number(asked), why);
             return;

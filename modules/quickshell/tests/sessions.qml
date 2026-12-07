@@ -432,15 +432,26 @@ ShellRoot {
             && asked(Niri.spawned.join(" "))?.classed === named,
             Niri.spawns.slice(before).join("\n"));
         // No kitty took it, as the script says with when it began: an ask
-        // made since is left coming, and one made before is let go, so the
-        // next press opens it afresh rather than going nowhere for the wait.
+        // made since is left coming, as is one whose time doesn't read, one
+        // whose kitty only didn't answer, its window maybe on its way, and
+        // that give-up's repeat without its cause; one made no later than
+        // the script began is let go, so the next press opens it afresh
+        // rather than going nowhere for the wait.
         const askedAt = Sessions.attaching[named];
-        Sessions.untaken(named, String(askedAt - 1), "none");
-        const kept = Sessions.attaching[named] === askedAt;
-        Sessions.untaken(named, String(askedAt + 1), "none");
+        const kept = [];
+        for (const [began, cause] of [[String(askedAt - 1), "none"], ["soon", "none"],
+            [String(askedAt), "unanswered"], [String(askedAt), ""],
+            [String(askedAt), "none"]]) {
+            Sessions.untaken(named, began, cause);
+            kept.push(Sessions.attaching[named] === askedAt);
+        }
         const afresh = Sessions.wakeToGo(null, far, true);
+        expect("only a name a portal is given is a portal's", Sessions.aPortalsName(named)
+            && !Sessions.aPortalsName(`${named}1`) && !Sessions.aPortalsName("pi-session.0")
+            && !Sessions.aPortalsName("pi-session.12"), named);
         expect("a portal no kitty took is coming no longer, and the next press asks afresh",
-            kept && afresh === true && Niri.spawns.length === before + 3
+            kept.join() === "true,true,true,true,false" && afresh === true
+            && Niri.spawns.length === before + 3
             && asked(Niri.spawned.join(" "))?.classed === named,
             `${kept} ${JSON.stringify(Sessions.attaching)} ${Niri.spawns.length - before}`);
         root.unjoined = "";

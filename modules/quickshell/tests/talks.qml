@@ -87,7 +87,7 @@ ShellRoot {
                     orchestrators.talksOf("A117")[0].side);
                 // Each is a step and no act, so a closed orchestrator's drawer
                 // names its own acts and never runs on into its talks.
-                expect("a talk's row is no act of its orchestrator's drawer",
+                expect("each of an orchestrator's talks is marked a step and no act",
                     orchestrators.talksOf("A003").every(talk => talk.stepOnly === true)
                     && orchestrators.talksOf("A003").length === 2,
                     JSON.stringify(orchestrators.talksOf("A003").map(talk => talk.stepOnly)));
