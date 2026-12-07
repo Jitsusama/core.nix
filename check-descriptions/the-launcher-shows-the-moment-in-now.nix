@@ -37,5 +37,16 @@
   is the row it was, made anew once another moves; and every row For You holds as Joel's to do
   says an ending for d, a to-do's and a session's ask's being Put It Off, and a row another
   source gives with none being Clear It, which keeps it out while it says the same, u putting
-  it back
+  it back; and Agents and To Look At there go on d too, by Clear It alone, read with none of
+  the rows inside made, what each holds off For You's rows, its counts and the tray's alike at
+  every step, an ask answered meanwhile taken off once, the row back whole on a new ask or on
+  u, a filter finding what it holds all the while, and the margin's in-tray saying that count
+  and dark at none; and Desktop standing there for a critical notice unread goes on d by
+  Clear It, out of For You at once and back among Now's own rows with nothing read, off For
+  You's count, home's row and the in-tray's, out still as the notice it went out for is said
+  again in place, back on a critical notice that wasn't there or one raised again, or on u,
+  which puts it back though its notice was read since, but not from under him inside it;
+  cleared while its notice's card is up it is back once the card rests; Slack's row goes
+  the same way among its own acts; and with the launcher shut a new critical notice lets
+  the row go, so that one read leaves the first counted
 ''

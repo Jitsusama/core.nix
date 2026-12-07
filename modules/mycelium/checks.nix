@@ -2219,6 +2219,26 @@ onLinux {
       keyed =
         toString
           (linux (links // { takeKey = "cache-1:key="; })).systemd.user.services.mycelium.Service.ExecStart;
+      # The keys beside the first follow it in the one word, a space
+      # between them; with no first they are refused, since a node with
+      # no first key takes no build.
+      startOf = given: toString (linux (links // given)).systemd.user.services.mycelium.Service.ExecStart;
+      alsoKeyed = startOf {
+        takeKey = "cache-1:key=";
+        takeKeysAlso = [
+          "cache-2:key="
+          "cache-3:key="
+        ];
+      };
+      refusesAlso =
+        given:
+        lib.any (check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKeysAlso" check.message)
+          (linux (links // given)).assertions;
+      alsoAlone = refusesAlso { takeKeysAlso = [ "cache-2:key=" ]; };
+      alsoBeside = refusesAlso {
+        takeKey = "cache-1:key=";
+        takeKeysAlso = [ "cache-2:key=" ];
+      };
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       # Each start opens with the script, then the node's state folder,
       # its own build and its key, and roots that build: its string
@@ -2236,13 +2256,16 @@ onLinux {
         && builtins.getContext node ? ${builtins.unsafeDiscardStringContext locked.drvPath};
     in
     holds "mycelium-unit-gives-its-node-its-link-and-key"
-      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, or no longer roots its own build."
+      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, no longer roots its own build, or took keys beside no first key."
       (
         lib.elem "STARTS_ITS_LINK_STORE=${builtins.storeDir}" (linux links)
         .systemd.user.services.mycelium.Service.Environment
         && opens linuxNode "%S/mycelium" "''"
         && opens otherNode "${home}/.local/state/mycelium/other" "''"
         && opens keyed "%S/mycelium" "'cache-1:key='"
+        && lib.hasInfix " 'cache-1:key= cache-2:key= cache-3:key=' -- " alsoKeyed
+        && alsoAlone
+        && !alsoBeside
       );
 
   # A take key is one key as nix writes it, NAME:KEY, so a key with a
@@ -2258,6 +2281,29 @@ onLinux {
             (linux (links // { takeKey = key; })).systemd.user.services.mycelium.Service.ExecStart
           ) true
         )).success;
+      startsAlso =
+        key:
+        (builtins.tryEval (
+          builtins.deepSeq (toString
+            (linux (
+              links
+              // {
+                takeKey = "cache-1:key=";
+                takeKeysAlso = [ key ];
+              }
+            )).systemd.user.services.mycelium.Service.ExecStart
+          ) true
+        )).success;
+      # A key beside the first is held to the same shape, since a word
+      # with a space among them would read as one key more.
+      alsoLetIn = lib.filter startsAlso [
+        "cache-2:key= "
+        "cache-2:key= cache-3:key="
+        "cache%2:key="
+        "cache-2:$key="
+        "cache-2"
+        ""
+      ];
       letIn = lib.filter starts [
         "cache-1:key= "
         "cache-1:key= cache-2:key="
@@ -2268,11 +2314,15 @@ onLinux {
       ];
     in
     holds "mycelium-takes-one-key-as-nix-writes-it"
-      "A take key not one key as nix writes it was let into the node's unit, or the one it takes was refused: ${lib.concatStringsSep ", " letIn}"
+      "A take key not one key as nix writes it was let into the node's unit, first or beside the first, or the one it takes was refused: ${
+        lib.concatStringsSep ", " (letIn ++ map (key: "beside the first, ${key}") alsoLetIn)
+      }"
       (
         letIn == [ ]
+        && alsoLetIn == [ ]
         && starts "cache-1:key="
         && starts "cache.example.org-1:6NCHdD59X431o0gWypbM+rAU/bJ16ZPMQFGspcDShjY="
+        && startsAlso "cache.example.org-2:6NCHdD59X431o0gWypbM+rAU/bJ16ZPMQFGspcDShjY="
       );
 
   # Every act Joel takes on his cells is on all four of his surfaces, the
@@ -4934,14 +4984,28 @@ onLinux {
             "        // A lend is read of the JSON, as it always was, so what is"
             "        // taken is unchanged; what is read so has no place in the text,"
             "        // so a fault is found again in the text for where it is. The"
-            "        // text is read in its own order and stops at a key said twice,"
-            "        // which the JSON keeps the last of, so its place is said only"
-            "        // where it stops at a fault that reads as this one does."
+            "        // JSON keeps the last of a key said twice, where the text is"
+            "        // read with each as it comes: so the text holds what the lend"
+            "        // was read of only where no object in it says a key twice."
+            "        // There the first fault the text's reading meets is one of the"
+            "        // lend's, whichever the JSON's reading met first, and its"
+            "        // place is said; past a key said twice it may be a fault of"
+            "        // what the lend was never read with, so that key's place is"
+            "        // said in its stead."
             "        let said = Said::deserialize(&raw).map_err(|unplaced| {"
-            "            let placed = serde_json::from_slice::<Said>(text)"
-            "                .err()"
-            "                .filter(|placed| reads_alike(placed, &unplaced));"
-            "            unparsed(placed.as_ref().unwrap_or(&unplaced))"
+            "            let fault = unparsed(&unplaced);"
+            "            let (also, at) = match serde_json::from_slice::<SaidOnce>(text) {"
+            "                Err(twice) => (\", and a key is said twice\", Some(twice)),"
+            "                Ok(SaidOnce) => (\"\", serde_json::from_slice::<Said>(text).err()),"
+            "            };"
+            "            match at.filter(|at| at.line() > 0) {"
+            "                Some(at) => format!("
+            "                    \"{fault}{also} at line {}, column {}\","
+            "                    at.line(),"
+            "                    at.column()"
+            "                ),"
+            "                None => fault,"
+            "            }"
             "        })?;"
             "        Self::held(said).map(|written| (raw, written))"
             "    }"
@@ -5259,9 +5323,11 @@ onLinux {
             "                .filter(|other| other.whom == vm.whom)"
             "                .count();"
             "            (lends > 1).then(|| match &vm.whom {"
-            "                Whom::Name(name) => {"
-            "                    format!(\"{lends} lends here name {name:?} whole{LENT_BY_NONE}\")"
+            "                Whom::Name(name) => Doubled {"
+            "                    lends,"
+            "                    prefix: None,"
             "                }"
+            "                .why(name),"
             "                Whom::Prefix(prefix) => format!("
             "                    \"{lends} lends here say the prefix {prefix:?}, so a machine it is the \\"
             "                     longest for is lent by none\""
@@ -5269,6 +5335,75 @@ onLinux {
             "            })"
             "        })"
             "    }"
+          ];
+          # The one other thing of the function's file serde reads: a
+          # struct that holds nothing, read whole with both its impls,
+          # the one serde's reader calls and the one that visits what is
+          # read, which fails at a key an object says twice and keeps
+          # nothing of the rest. The text is read as it only where its
+          # JSON was no lend, for where that key stands. What is lent is
+          # read of the JSON alone, in the run named unfolds above,
+          # whose closure holds both lines that name it: the one that
+          # reads the text as it and the one that, where no key is said
+          # twice, reads the text as Said for its fault's place alone.
+          # That run read whole is what holds the text to a refusal's
+          # words.
+          onces = [
+            "struct SaidOnce;"
+            ""
+            "impl<'de> Deserialize<'de> for SaidOnce {"
+            "    fn deserialize<D: Deserializer<'de>>(reading: D) -> Result<Self, D::Error> {"
+            "        reading.deserialize_any(Self)"
+            "    }"
+            "}"
+            ""
+            "impl<'de> Visitor<'de> for SaidOnce {"
+            "    type Value = Self;"
+            ""
+            "    fn expecting(&self, saying: &mut fmt::Formatter<'_>) -> fmt::Result {"
+            "        saying.write_str(\"JSON\")"
+            "    }"
+            ""
+            "    fn visit_bool<E>(self, _: bool) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_i64<E>(self, _: i64) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_u64<E>(self, _: u64) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_f64<E>(self, _: f64) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_str<E>(self, _: &str) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_unit<E>(self) -> Result<Self, E> {"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_seq<A: SeqAccess<'de>>(self, mut each: A) -> Result<Self, A::Error> {"
+            "        while each.next_element::<Self>()?.is_some() {}"
+            "        Ok(self)"
+            "    }"
+            ""
+            "    fn visit_map<A: MapAccess<'de>>(self, mut each: A) -> Result<Self, A::Error> {"
+            "        let mut keys = HashSet::new();"
+            "        while let Some(key) = each.next_key::<String>()? {"
+            "            if !keys.insert(key) {"
+            "                return Err(serde::de::Error::custom(\"a key said twice\"));"
+            "            }"
+            "            each.next_value::<Self>()?;"
+            "        }"
+            "        Ok(self)"
+            "    }"
+            "}"
           ];
           # The struct serde reads each lend as, whole: the attribute over
           # its prefix and its name is all that reads a key left out as
@@ -5327,7 +5462,7 @@ onLinux {
               "    /// names a source, the file read afresh: `refused` with why while the"
             ];
             "health.rs" = [
-              "    /// source: `refused` with why while its file isn't taken, a machine"
+              "    /// source: `refused` with why while its file isn't taken, its cuts"
               "        let file = match &self.source {"
             ];
           };
@@ -5639,11 +5774,15 @@ onLinux {
           # the lends but the look, once, where it writes a hand. The
           # function's own file names it once, where it stands, reads the
           # lends in five lines, each in a run read here, and holds one
-          # impl of each and no other thing serde reads. The lender's
-          # other files are counted, not read: none names the function
-          # and health.rs reads the lends in one line. The rule lend.nix's
-          # words and home.nix's assertion say is the one these lines
-          # hold. Each clause says what it missed.
+          # impl of each and one other thing serde reads, which holds
+          # nothing and is read whole, each line that names it in a run
+          # read here or in unfolds; the file says Visitor in two lines,
+          # where it takes the trait and where SaidOnce's impl of it
+          # begins, each read, so it holds no visitor but that one. The
+          # lender's other files are counted, not read: none names the
+          # function and health.rs reads the lends in one line. The rule
+          # lend.nix's words and home.nix's assertion say is the one
+          # these lines hold. Each clause says what it missed.
           says =
             runsIn "mod.rs" lines [ "use named::{Named, Vm, Whom};" ]
             && runsIn "mod.rs" lines [
@@ -5657,6 +5796,8 @@ onLinux {
             && runsIn "named.rs" saying asked
             && runsIn "named.rs" saying handedOf
             && runsIn "named.rs" saying doubles
+            && runsIn "named.rs" saying onces
+            && runsIn "named.rs" saying [ "use serde::de::{MapAccess, SeqAccess, Visitor};" ]
             && runsIn "named.rs" saying converts
             && runsIn "named.rs" saying chooses
             && runsIn "mod.rs" lines lends
@@ -5677,7 +5818,9 @@ onLinux {
             && reading (countScan "named.rs" saying ".vms" 5)
             && reading (countScan "named.rs" saying "raw[" 0)
             && reading (countScan "named.rs" saying "vms" 9)
-            && reading (countScan "named.rs" saying "Deserialize" 5)
+            && reading (countScan "named.rs" saying "Deserialize" 7)
+            && reading (countScan "named.rs" saying "SaidOnce" 5)
+            && reading (countScan "named.rs" saying "Visitor" 2)
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
             && reading (countScan "named.rs" saying "impl Vm {" 1)
@@ -7278,9 +7421,8 @@ onLinux {
   # whoever merged the lock the round laid a red to: since 7 December
   # 2026 the net reverts nothing. It is worth landing only where it fails
   # nothing new, this check among the rest (tools/merge-net/lock-after.txt
-  # says the like of omni's routes, in the words of the days the net
-  # reverted by itself). So an act read and named ahead of the
-  # lock that first brings it is coming, let be at each of those locks
+  # says the like of omni's routes). So an act read and named ahead of
+  # the lock that first brings it is coming, let be at each of those locks
   # that doesn't reach it: its letBeAt. There alone its absence isn't
   # straying, so its name lands on main before the lock-follows lock that
   # brings it, and no hand touches the lock. At any other lock it's held
@@ -7370,6 +7512,53 @@ onLinux {
         "frame Start"
         "frame Steer"
         "frame Update"
+        # Another machine asking how the take of the build this machine
+        # runs went, answered as this machine's node says it. Whoever
+        # judges a build good for every room reads each room's own word,
+        # from a room beside it as readily as from its maker: so this
+        # machine's end of a link asks its node on either of two grounds,
+        # whatever the other machine is to this one, and refuses the ask
+        # where neither holds. One is the key the link came in by, which
+        # proves the other machine's name. The other is this node's own
+        # dial, where that dial pins the name of the machine it reaches,
+        # goes over no way a provider's program keeps and reaches no
+        # machine the node can give back. One dial is so, a line of a
+        # file `--ssh-file` names: it pins the name its link first says,
+        # and behind that name is no key's proof but the word of the
+        # line's writer, with a host key only as far as the options the
+        # node dials with hold the far end to one, which it neither sets
+        # nor checks. No module of core passes `--ssh-file`. The dials
+        # core does make are not so. That of an `--ssh` word, one for
+        # each machine `links` names, pins no name. That through a
+        # provider's program does pin a name: of a machine the node made,
+        # the one its provider said as it made it, or else, as of a
+        # machine a line of the `--vias-file` names, the one its link
+        # first says. But it goes over a way the program keeps, to a
+        # machine the node can give back. So on a machine core builds the
+        # ask is answered only over a link that came in by a key, and
+        # over a link this node dialled it is refused. Whether a room's
+        # end so answers its maker rests on how the provider's program
+        # brings the link in there, which this list doesn't read. An
+        # asker sends the frame only to a link end whose hello says
+        # `stood`, since one older would skip a frame it can't read: that
+        # word is the link end's own and no condition on who is answered,
+        # and a link end whose node is older than the word hands the
+        # asker that node's refusal of an ask it can't read. The answer
+        # holds this machine's name and clock; the build its node runs,
+        # by store path, commit and the commit's time; when the node
+        # began; when the take pointed its link and whether a room beside
+        # passed it on; when its health passed; the starts since; the
+        # build it last went back from, with when and why, a health
+        # check's own words cut to 600 characters with none that controls
+        # a terminal; how many sessions it held then and holds now, and
+        # whether all were kept; and the machine it borrows model calls
+        # from. It holds no session's id and nothing the asker chose, and
+        # the ask changes nothing here. Each end of a link has at most
+        # two such asks with its node at once and refuses one past them.
+        # Read at mycelium e8658844, where it came in, and named with the
+        # lock at 9069eb1c; read again at 3397dfbf, the lock after it,
+        # which these words are from.
+        "frame Stood"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
         "frame Take"

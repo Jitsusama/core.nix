@@ -234,6 +234,12 @@ QtObject {
         expect("its count is every kind's", Holding.count(Holding.held({ wanting: [session],
             toDo: [{}], looks: [{}], given: [{}], toReopen: [{}], notices: [critical],
             joined: [{ id: 8 }] })), 7);
+        // What sits inside rows Joel took out of For You is off the count,
+        // which is never under none.
+        const two = Holding.held({ wanting: [session], toDo: [{}] });
+        expect("its count leaves out what sits in rows taken out, never under none",
+            [Holding.count(two, 1), Holding.count(two, 2), Holding.count(two, 3),
+                Holding.count(two, undefined)], [1, 0, 0, 2]);
 
         // The to-do daemon's records, as its stream holds them: a look's file
         // whole, beside a to-do and the summary, which are no looks.

@@ -73,6 +73,69 @@ pub fn skipped_at(root: &Path, head: &str) -> bool {
     !head.is_empty() && root.join("macs").join(head).is_file()
 }
 
+/// Whether a Mac's checks read the file at `path`, from the top of the
+/// repository, going by its name alone: what a module gives a Mac or
+/// both systems, the checks themselves, what builds a package, a
+/// module's own `default.nix`, and the flake and its lock. It is the
+/// half by name of nix-offload's rule for which changes a gate
+/// compares on a Mac (`reads` in
+/// `modules/nix-offload/offload/src/changed/mac.rs`), kept in step
+/// here by hand, since neither crate builds with the other. A gate
+/// whose builder keeps a Mac's checks also counts a file under a
+/// folder with a `package.nix` (`read_among` there), which asks the
+/// tree at the head and isn't asked here: a round that moved only a
+/// package's sources says nothing.
+pub fn reads(path: &str) -> bool {
+    let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
+    match name {
+        "flake.nix" | "flake.lock" => folder.is_empty(),
+        "darwin.nix" | "system.nix" | "checks.nix" | "home.nix" | "package.nix" => true,
+        "default.nix" => folder
+            .strip_prefix("modules/")
+            .is_some_and(|module| !module.contains('/')),
+        _ => false,
+    }
+}
+
+/// Where the net keeps, under its state, that main moved files a Mac's
+/// checks read and the net asked no Mac to compare them: `since`, the
+/// base of the first round that found it so; `head` and `files`, the
+/// newest such round's head and how many of those files it moved; and
+/// `at`. It is there for cadence's card, which doesn't read it yet.
+/// Nothing clears it: once a Mac has built its checks at a head, or
+/// switched to one, removing the file starts `since` again from the
+/// next such round.
+pub const UNWEIGHED: &str = "mac-unweighed.json";
+
+/// Keep under `root` that the round from `base` to `head` moved `files`
+/// files a Mac's checks read in merges the net asked no Mac to
+/// compare, and give where
+/// they have stood unweighed since: the first such round's base. None
+/// where `head` is kept already, as by a round cut short and taken up
+/// again, which says no more of it.
+pub fn keep_unweighed(
+    root: &Path,
+    base: &str,
+    head: &str,
+    files: usize,
+) -> Result<Option<String>, String> {
+    let kept = root.join(UNWEIGHED);
+    // One never written, or that doesn't read, starts from this round.
+    let before = fs::read_to_string(&kept).ok();
+    let before: serde_json::Value = before
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    if before["head"] == head {
+        return Ok(None);
+    }
+    let since = before["since"].as_str().unwrap_or(base).to_owned();
+    let now = serde_json::json!({
+        "since": since, "head": head, "files": files, "at": crate::state::now(),
+    });
+    crate::whole::write(&kept, &format!("{now}\n"))?;
+    Ok(Some(since))
+}
+
 /// A Mac's comparison a gate skipped: its arguments, and why.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Skipped {
@@ -180,6 +243,81 @@ mod tests {
 
     fn run(arguments: &str) -> String {
         format!("{{\"dir\":null,\"printed\":\"\",\"run\":[{arguments}],\"started\":1}}\n")
+    }
+
+    #[test]
+    fn what_is_kept_unweighed_keeps_its_first_base_and_starts_again_where_it_doesnt_read() {
+        let root = std::env::temp_dir().join(format!("merge-net-unweighed-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let kept = || -> serde_json::Value {
+            serde_json::from_str(&fs::read_to_string(root.join(UNWEIGHED)).unwrap()).unwrap()
+        };
+        let first = keep_unweighed(&root, "b1", "h1", 2);
+        let again = keep_unweighed(&root, "b1", "h1", 2);
+        let later = keep_unweighed(&root, "h1", "h2", 3);
+        let (since, head, files) = (
+            kept()["since"].clone(),
+            kept()["head"].clone(),
+            kept()["files"].clone(),
+        );
+        // Half written, hand edited, or JSON that is no record of it.
+        let mut afresh = Vec::new();
+        for unread in ["not js", "[]", r#"{"head":"h2"}"#] {
+            fs::write(root.join(UNWEIGHED), unread).unwrap();
+            afresh.push(keep_unweighed(&root, "b9", "h9", 1));
+        }
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            (first, again, later, since, head, files),
+            (
+                Ok(Some("b1".to_owned())),
+                Ok(None),
+                Ok(Some("b1".to_owned())),
+                serde_json::json!("b1"),
+                serde_json::json!("h2"),
+                serde_json::json!(3)
+            ),
+            "what is kept of a Mac's checks standing unweighed lost its first base, or was \
+             written again at a head it held"
+        );
+        assert_eq!(
+            afresh,
+            vec![Ok(Some("b9".to_owned())); 3],
+            "a file that doesn't read as what was kept didn't start again from its round"
+        );
+    }
+
+    #[test]
+    fn a_macs_checks_read_a_file_by_its_name_and_place() {
+        let read = [
+            "flake.nix",
+            "flake.lock",
+            "modules/zsh/home.nix",
+            "modules/zsh/darwin.nix",
+            "hosts/a/system.nix",
+            "tools/merge-net/checks.nix",
+            "tools/merge-net/package.nix",
+            "modules/zsh/default.nix",
+        ];
+        let unread = [
+            "modules/zsh/zshrc",
+            "modules/zsh/sub/default.nix",
+            "modules/default.nix",
+            "tools/merge-net/default.nix",
+            "docs/flake.nix",
+            "templates/flake.lock",
+            "modules/zsh/home.nix.md",
+            "README.md",
+        ];
+        assert_eq!(
+            (
+                read.iter().filter(|path| !reads(path)).collect::<Vec<_>>(),
+                unread.iter().filter(|path| reads(path)).collect::<Vec<_>>()
+            ),
+            (Vec::<&&str>::new(), Vec::<&&str>::new()),
+            "a file a Mac's checks read wasn't told as read, or one they don't was"
+        );
     }
 
     #[test]

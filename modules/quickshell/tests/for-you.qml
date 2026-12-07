@@ -1269,6 +1269,86 @@ QtObject {
             [Gone.endsItself({ act: "ending" }, []), Gone.endsItself({}, [{ act: "ending" }]),
                 Gone.endsItself({}, [{ act: "copy" }]), Gone.endsItself({}, undefined)],
             [true, true, false, false]);
+        // A row that holds rows is taken out by the names of what it held:
+        // out while it holds nothing that wasn't there, back once one
+        // arrives that wasn't, and let go then, so it can't go out again as
+        // that one leaves.
+        const agents = "on:waitingOnYou:kind:agent";
+        const toRead = "on:waitingOnYou:kind:read";
+        const folded = Gone.heldTaken(out, agents, ["want:A:question:1", "item:Sign In"]);
+        expect("a row holding rows is out while it holds what it did, or less of it",
+            [Gone.holdsOnly(folded, agents, ["item:Sign In", "want:A:question:1"]),
+                Gone.holdsOnly(folded, agents, ["item:Sign In"])], [true, true]);
+        expect("not once it holds one that wasn't there, a session's new ask among them",
+            [Gone.holdsOnly(folded, agents, ["item:Sign In", "want:A:question:2"]),
+                Gone.holdsOnly(folded, agents, ["item:Sign In", "look:x"])], [false, false]);
+        expect("nor holding nothing, nor one he never took out, nor a given row's words",
+            [Gone.holdsOnly(folded, agents, []), Gone.holdsOnly(folded, toRead, ["look:x"]),
+                Gone.holdsOnly(out, breached.key, [breached.name, breached.side])],
+            [false, false, false]);
+        expect("he took one out only once he has", [Gone.anyHeld(out), Gone.anyHeld(folded)],
+            [false, true]);
+        expect("what it holds is left out, and what another row holds is not",
+            Gone.hiddenBy(folded, { [agents]: ["item:Sign In"], [toRead]: ["look:x"] }),
+            { "item:Sign In": true });
+        expect("holding one that wasn't there, none of it is",
+            Gone.hiddenBy(folded, { [agents]: ["item:Sign In", "look:x"] }), {});
+        expect("it's let go once it holds one that wasn't there",
+            Object.keys(Gone.heldStanding(folded, { [agents]: ["item:Sign In", "look:x"] })),
+            Object.keys(out));
+        expect("and stands while it holds what it did, or nothing now",
+            [Gone.heldStanding(folded, { [agents]: ["item:Sign In"] }),
+                Gone.heldStanding(folded, { [agents]: [] }), Gone.heldStanding(folded, {})],
+            [folded, folded, folded]);
+        expect("the rows given, taken out, are never let go by what a row holds",
+            Gone.heldStanding(out, { [agents]: ["look:x"] }), out);
+        expect("u puts the row back", Gone.anyHeld(Gone.putBack(folded, { key: agents })), false);
+        expect("it's read back from its file as it was written, so it's out after a restart",
+            Gone.holdsOnly(Gone.read(JSON.stringify(folded)), agents, ["item:Sign In"]), true);
+        // One of Lately's rows is out of For You by its source's critical
+        // notices the same way: while none is there that wasn't, and let go
+        // once one is.
+        const desk = Gone.latelyKey("desktop");
+        const latelyOut = Gone.heldTaken({}, desk, ["1"]);
+        expect("one of Lately's rows is out while it holds no critical notice that wasn't there",
+            [Gone.anyLately(latelyOut), Gone.anyLately(folded), Gone.anyHeld(latelyOut),
+                Gone.holdsOnly(latelyOut, desk, ["1"]), Gone.holdsOnly(latelyOut, desk, ["1", "2"]),
+                Gone.holdsOnly(latelyOut, Gone.latelyKey("mail"), ["1"])],
+            [true, false, false, true, false, false]);
+        expect("and is let go once it holds one that wasn't, kept while it holds none",
+            [Gone.heldStanding(latelyOut, { [desk]: ["1", "2"] }),
+                Gone.heldStanding(latelyOut, { [desk]: [] })], [{}, latelyOut]);
+        // A critical notice is kept by its id, when it came and when it was
+        // last raised, so one said again in place is itself, and one raised
+        // again, another id, or one a store begun afresh gives its id again,
+        // is one that wasn't there. Its words are never kept.
+        const battery = { id: 7, at: "2026-12-07T10:00:00Z", summary: "Battery at 10%", body: "" };
+        const batteryOut = Gone.heldTaken({}, desk, [Gone.noticeNamed(battery)]);
+        const stillOut = said => Gone.holdsOnly(batteryOut, desk,
+            [Gone.noticeNamed(Object.assign({}, battery, said))]);
+        expect("a critical notice is itself read or said again in place, and one that wasn't "
+            + "there raised again, under another id or come at another time; its name holds "
+            + "none of its words",
+            [stillOut({ read: false }), stillOut({ summary: "Battery at 2%", body: "Plug in." }),
+                stillOut({ raisedAt: "2026-12-07T10:05:00Z" }), stillOut({ id: 8 }),
+                stillOut({ at: "2026-12-09T08:00:00Z" }),
+                /Battery|Plug/.test(Gone.noticeNamed(Object.assign({}, battery,
+                    { body: "Plug in." })))],
+            [true, true, false, false, false, false]);
+        const heldItem = (is, weight) => ({ is: is, weight: weight });
+        const heldBands = { now: [heldItem("item:Sign In", 5), heldItem("item:Say Yes", 1)],
+            agent: [heldItem("want:A:question:1", 3)], agentAt: 1,
+            all: [heldItem("item:Sign In", 5), heldItem("want:A:question:1", 3),
+                heldItem("item:Say Yes", 1)],
+            look: [heldItem("look:x", 0)], try: [], read: [heldItem("look:y", 0)] };
+        const bandsNamed = shown => ["now", "agent", "all", "look", "try", "read"].map(band =>
+            shown[band].map(one => one.is).join(" ")).concat([shown.agentAt]);
+        expect("the bands are the same ones while nothing is left out",
+            Gone.shown(heldBands, {}) === heldBands, true);
+        expect("and without what is, each in its order, Agents standing where it weighs",
+            bandsNamed(Gone.shown(heldBands, { "item:Sign In": true, "look:y": true })),
+            ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:x", "",
+                "", 0]);
 
         if (failures.length > 0) {
             for (const failure of failures)

@@ -110,3 +110,131 @@ function read(text) {
 function endsItself(row, actions) {
     return row?.act === "ending" || (actions ?? []).some(one => one?.act === "ending");
 }
+
+// A row that holds rows, as For You's Agents, To Look At, To Try and To
+// Read do, is taken out as a row too, nothing it holds ended: kept by its
+// key with the names of what it held then, it stays out while it holds
+// nothing that wasn't there, and is back whole once a row arrives inside
+// that was not (Joel, 2026-12-06: every row at the top goes on one key
+// "and stays gone"). A session's ask is named by its session and the ask
+// itself, so a new ask from the same session is one that wasn't there.
+const HELD = "on:waitingOnYou:kind:";
+
+// One of Lately's rows, Desktop's or Slack's, stands in For You while
+// its source holds a critical notice unread, and is taken out the same
+// way, by the critical notices it held then: out, it stands among Now's
+// own rows again, nothing read, and is back in For You once a critical
+// notice comes that wasn't there. Mail's row never stands there so: a
+// notice is Slack's or the desktop's (Lately.js's sourceOf), so one
+// about mail lifts Desktop.
+const LATELY = "on:waitingOnYou:lately:";
+
+// The name a critical notice is kept by: its id, when it came and when
+// it was last raised, none of its words. A store begun afresh gives an
+// old id again at another time, and a notice that tells something new
+// while it's open is said again under its id and raised (Notices.qml's
+// raise), so each of those is one that wasn't there. One said again in
+// place and not raised is the same notice, as the notices daemon holds
+// it, its place and whether it's read staying: the shell's own count
+// their minutes down that way (Arrivals.qml's follow), and a row he
+// cleared mustn't come back at every tick.
+function noticeNamed(notice) {
+    return `${notice?.id} ${notice?.at ?? ""} ${notice?.raisedAt ?? ""}`;
+}
+
+// The key one of Lately's rows is kept out of For You by, for its source.
+function latelyKey(source) {
+    return `${LATELY}${source}`;
+}
+
+// Whether he took any of Lately's rows out of For You.
+function anyLately(gone) {
+    return Object.keys(gone ?? {}).some(key => key.startsWith(LATELY));
+}
+
+// The names a row held when Joel took it out, or null where he didn't.
+function heldThen(gone, key) {
+    let names = null;
+    try {
+        names = JSON.parse(gone?.[key] ?? "null");
+    } catch (_unread) {
+        names = null;
+    }
+    return Array.isArray(names) ? names.map(String) : null;
+}
+
+// Whether a row holding `names` is out: it holds something, and nothing
+// that wasn't there when he took it out.
+function holdsOnly(gone, key, names) {
+    const then = holdsRows(key) ? heldThen(gone, key) : null;
+    return then !== null && names.length > 0 && names.every(name => then.includes(name));
+}
+
+// Whether a key is a row's that holds rows, a kind's or one of Lately's,
+// which alone is kept by the names it held: a given row's record, in the
+// same file, says its own words, which read as names too.
+function holdsRows(key) {
+    return String(key).startsWith(HELD) || String(key).startsWith(LATELY);
+}
+
+// Those taken out with the row `key`, holding `names`, taken out too.
+function heldTaken(gone, key, names) {
+    return taken(gone, { key, forYou: { says: JSON.stringify(names) } });
+}
+
+// Those that still stand, given what each row that holds rows holds now,
+// `held` the names by its key: one holding something that wasn't there is
+// let go, so the row can't go out again as that leaves; one holding
+// nothing now is kept, since the same rows may come back.
+function heldStanding(gone, held) {
+    const next = {};
+    for (const key of Object.keys(gone ?? {})) {
+        const names = held?.[key] ?? [];
+        if (!holdsRows(key) || names.length === 0 || holdsOnly(gone, key, names)) {
+            next[key] = gone[key];
+        }
+    }
+    return next;
+}
+
+// Whether he took any kind's row out, so nothing is asked of what each
+// holds in the bands while he took none; one of Lately's holds notices,
+// which the bands never do (anyLately).
+function anyHeld(gone) {
+    return Object.keys(gone ?? {}).some(key => key.startsWith(HELD));
+}
+
+// The names of everything inside the rows taken out, each true, given
+// what each holds now (`held`): what For You and its counts leave out.
+function hiddenBy(gone, held) {
+    const hidden = {};
+    for (const key of Object.keys(held ?? {})) {
+        if (holdsOnly(gone, key, held[key])) {
+            for (const name of held[key]) {
+                hidden[name] = true;
+            }
+        }
+    }
+    return hidden;
+}
+
+// For You's bands (ForYou.js's banded) without the items `hidden` names,
+// each by its `is`, in the order they had; the same bands with none.
+function shown(bands, hidden) {
+    if (Object.keys(hidden).length === 0) {
+        return bands;
+    }
+    const left = band => band.filter(item => hidden[item.is] !== true);
+    const now = left(bands.now);
+    const agent = left(bands.agent);
+    const lighter = now.findIndex(item => item.weight < (agent[0]?.weight ?? 0));
+    return {
+        now,
+        agent,
+        agentAt: lighter < 0 ? now.length : lighter,
+        all: left(bands.all),
+        look: left(bands.look),
+        try: left(bands.try),
+        read: left(bands.read)
+    };
+}

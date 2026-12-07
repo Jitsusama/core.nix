@@ -5,5 +5,6 @@
   gap's size with the same room all round, and Now points at the row the keys are on; For You's
   tray is lit by what For You counts as waiting on Joel, a session's want but an action, a
   to-do he can do now, a look, a source's to-do or a critical notice unread off screen, and by
-  nothing else, one count for both
+  nothing else, one count for both, which leaves out what sits in rows he took out of For You
+  and is never under none
 ''

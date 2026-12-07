@@ -772,6 +772,16 @@ QtObject {
         if (JSON.stringify(toldBack) !== JSON.stringify(toldFoot.slice(0, 2))
             || toldBack === null || toldBack[1] === "")
             failures.push(`unsteered gives what it told: ${JSON.stringify([toldBack, toldFoot])}`);
+        // One asked from the void's line's thread is said on that thread's
+        // foot, so its words are given and the launcher is told nothing: told
+        // too, they'd wait for its next opening and be said a second time.
+        toldLauncher.length = 0;
+        const toldQuietly = SessionRow.unsteered(launcherStandIn, machineSaid, { act: "wake",
+            actName: "Wake", why: "", address: "PARKED", name: "Parked Quest",
+            called: "Parked Quest", held: false, quiet: true }, "alert");
+        if (JSON.stringify(toldQuietly) !== JSON.stringify(toldBack) || toldLauncher.length !== 0)
+            failures.push("unsteered from a thread gives its words and tells the launcher "
+                + `nothing: ${JSON.stringify([toldQuietly, toldLauncher])}`);
         const takenBack = SessionRow.unsteered(launcherStandIn, machineSaid, { act: "wake",
             actName: "Wake", why: "", address: "PARKED", name: "Parked Quest",
             called: "Parked Quest", held: true }, "alert");

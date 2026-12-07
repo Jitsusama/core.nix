@@ -131,6 +131,7 @@ mod tests {
     const LIST: &str = "in the finder's list";
     const LINES: &str = "typing in the finder, or on the command or search line";
     const SELECTING: &str = "while selecting";
+    const MENU: &str = "in the command line's menu";
 
     /// What's typed where a key is tried on a line: two words in the
     /// finder and on the search line, and on the command line its one command as Vim takes it
@@ -138,6 +139,13 @@ mod tests {
     /// leaves another line behind it and Return still runs the command.
     const SOUGHT: &str = "gate room";
     const ASKED: &str = " q!";
+
+    /// What's typed where the command line's menu is tried: a letter
+    /// more than one command starts with, so the menu's first and its
+    /// last are two names and neither is what was typed.
+    const BEGUN: &str = "b";
+    const FIRST: &str = "buffer";
+    const LAST: &str = "buffers";
 
     /// One key of a chord as the key map spells it, as a terminal says
     /// it pressed: a capital alone is its letter with Shift, and a
@@ -159,6 +167,9 @@ mod tests {
             ("Return", ..) => key(KeyCode::Enter, held),
             ("Space", ..) => key(KeyCode::Char(' '), held),
             ("Backspace", ..) => key(KeyCode::Backspace, held),
+            // A terminal says Shift+Tab as a key of its own.
+            ("Tab", ..) if held.contains(SHIFT) => key(KeyCode::BackTab, held),
+            ("Tab", ..) => key(KeyCode::Tab, held),
             ("Page_Up", ..) => key(KeyCode::PageUp, held),
             ("Page_Down", ..) => key(KeyCode::PageDown, held),
             ("Up", ..) => key(KeyCode::Up, held),
@@ -265,6 +276,10 @@ mod tests {
         on_a_line("/", SOUGHT)
     }
 
+    fn menu() -> Modes {
+        on_a_line(":", BEGUN)
+    }
+
     /// Each place the file says a key works in, with the keys there.
     fn places(when: &str) -> Vec<Modes> {
         match when {
@@ -276,6 +291,7 @@ mod tests {
             SEARCH => vec![search_line()],
             LINES => vec![finder(), command_line(), search_line()],
             SELECTING => vec![selecting()],
+            MENU => vec![menu()],
             other => panic!("a key works {other}, which is nowhere the tests know"),
         }
     }
@@ -341,6 +357,15 @@ mod tests {
                     let mut modes = selecting();
                     let did = pressed(&mut modes, keys);
                     !refused(&modes) && did.is_empty() && modes.selects().is_none()
+                }
+                // Putting the menu away has work only once the menu
+                // wrote on the line: the line is then as typed again.
+                (MENU, "Ctrl+E") => {
+                    let mut modes = menu();
+                    pressed(&mut modes, &[one("Tab")]);
+                    let wrote = modes.mode == Mode::Command(FIRST.to_owned());
+                    pressed(&mut modes, keys);
+                    wrote && !refused(&modes) && modes.mode == Mode::Command(BEGUN.to_owned())
                 }
                 _ => places(when).into_iter().all(|place| took(place, keys)),
             };
@@ -414,7 +439,15 @@ mod tests {
             let again = Seek::Again { turned, times: 1 };
             (vec![Does::Seek(again)], Mode::Normal)
         };
+        // The command line's menu writes on the line what it chooses.
+        let wrote = |name: &str| (vec![], Mode::Command(name.to_owned()));
         match act {
+            "next-row" | "take-name" if matches!(from, Mode::Command(_)) => wrote(FIRST),
+            "previous-row" if matches!(from, Mode::Command(_)) => wrote(LAST),
+            // With nothing written yet there's nothing to put away.
+            "menu-away" => (vec![], from.clone()),
+            "next-file" => (vec![Does::Along { back: false }], Mode::Normal),
+            "previous-file" => (vec![Does::Along { back: true }], Mode::Normal),
             "insert" | "append" => (vec![Does::Scroll(Move::Bottom)], Mode::Cell),
             "close" | "run" => (vec![Does::Leave], Mode::Normal),
             "leave" if matches!(from, Mode::Search { .. }) => {

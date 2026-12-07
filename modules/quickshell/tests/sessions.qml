@@ -325,6 +325,7 @@ ShellRoot {
             opened?.reference?.Id === 8 && opened?.app_id === asked(joined)?.classed,
             JSON.stringify(Niri.acted));
         expect("and keeps niri's token", !joined.includes("XDG_ACTIVATION_TOKEN"), joined);
+        portals(far, out);
         const outWent = Sessions.goTo(out);
         expect("one out of reach isn't joined", root.unjoined === "OUTRCH", root.unjoined);
         // Said false, so a Go To from a link with the launcher shut opens it to say why, rather
@@ -349,6 +350,124 @@ ShellRoot {
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.
     property var farawyTold: null
+
+    // The void's line's Ctrl+] on a session elsewhere (goTo's `byPortal`,
+    // which the line reaches through wakeToGo): the portal on it, by the
+    // Portal entry's words and its address, under a session's app id
+    // written from the address, where its join would open; once, while
+    // it's coming; its window raised rather than a second once niri lists
+    // it; and with no Portal installed, or no words to join by, as Go To.
+    // A Go To from anywhere else joins it as before, Portal or none.
+    function portals(far, out) {
+        // The node's sessions are heard once the source sorts them, never as
+        // the lists are only made again, which a window's coming does too
+        // and says nothing of the node (Sessions' heard).
+        Sessions.heard = false;
+        Sessions.relive();
+        const remade = Sessions.heard;
+        PiSource.sorted();
+        expect("the node's sessions are heard as the source sorts them, not as lists are remade",
+            remade === false && Sessions.heard === true, `${remade} ${Sessions.heard}`);
+        // The join made a moment ago is let go, so each press here is judged
+        // by itself, never passed as still coming.
+        Sessions.attaching = ({});
+        let before = Niri.spawns.length;
+        Sessions.portalWords = [];
+        const joins = Sessions.wakeToGo(null, far, true);
+        const bare = Niri.spawned.join(" ");
+        expect("with no Portal installed the key joins as Go To does",
+            joins === true && Niri.spawns.length === before + 1
+            && inSessions(bare) === "sessions zsh -lic mycelium attach r-far"
+            && /^pi-session\.[1-9]\d*$/.test(asked(bare)?.classed ?? ""), bare);
+        Sessions.attaching = ({});
+        before = Niri.spawns.length;
+        Sessions.portalWords = ["/bin/portal", "--hold"];
+        const plain = Sessions.wakeToGo(null, far);
+        const plainly = Niri.spawned.join(" ");
+        expect("with a Portal installed a Go To that isn't the key's still joins",
+            plain === true && Niri.spawns.length === before + 1
+            && inSessions(plainly) === "sessions zsh -lic mycelium attach r-far", plainly);
+        before = Niri.spawns.length;
+        Niri.acted = null;
+        const opened = Sessions.wakeToGo(null, far, true);
+        const ported = Niri.spawned.join(" ");
+        expect("the key opens the portal on one elsewhere, its address behind a --",
+            opened === true && Niri.spawns.length === before + 1
+            && inSessions(ported) === "sessions /bin/portal --hold -- FARAWY", ported);
+        // f, a, r, a, w and y by their codes, five digits each, behind the 0 no
+        // counted number opens with.
+        const named = "pi-session.0001020009700114000970011900121";
+        const placed = Niri.acted?.OpenNextWindowOn;
+        expect("under a session's app id written from the address, on its orchestrator's "
+            + "workspace", asked(ported)?.classed === named && placed?.app_id === named
+            && placed?.reference?.Id === 8,
+            JSON.stringify([asked(ported), Niri.acted]));
+        const again = Sessions.wakeToGo(null, far, true);
+        expect("a second press while it's coming opens no second",
+            again === true && Niri.spawns.length === before + 1,
+            Niri.spawns.slice(before).join("\n"));
+        // Still coming long past a join's five seconds, as a viewer is waited for.
+        Sessions.attaching = Object.assign({}, Sessions.attaching,
+            { [named]: Date.now() - Sessions.viewPatience + 5000 });
+        const slow = Sessions.wakeToGo(null, far, true);
+        expect("nor a press while it has been coming for most of a viewer's wait",
+            slow === true && Niri.spawns.length === before + 1,
+            Niri.spawns.slice(before).join("\n"));
+        // Its window listed: coming no longer, raised, and no second opened.
+        const listed = Niri.windows;
+        const window = { id: 77, pid: Number(Sessions.sessionsKittyPid || 600), title: "Far",
+            opened: named };
+        Niri.windows = Object.assign({}, listed, { "77": window });
+        Sessions.windowHeard(window);
+        expect("its window listed, it's coming no longer",
+            Sessions.attaching[named] === undefined, JSON.stringify(Sessions.attaching));
+        // Listing it focused it once, as any Go To's window is (focusOpened):
+        // forgotten, so what the press itself asks of niri is what's read.
+        Niri.acted = null;
+        const raised = Sessions.wakeToGo(null, far, true);
+        expect("a press with its portal's window listed raises that window",
+            raised === true && Niri.acted?.FocusWindow?.id === 77
+            && Niri.spawns.length === before + 1,
+            `${JSON.stringify(Niri.acted)} ${Niri.spawns.slice(before).join("\n")}`);
+        // Closed, the next press opens it again at once.
+        Niri.windows = listed;
+        const reopened = Sessions.wakeToGo(null, far, true);
+        expect("a press after its window closed opens the portal again",
+            reopened === true && Niri.spawns.length === before + 2
+            && asked(Niri.spawned.join(" "))?.classed === named,
+            Niri.spawns.slice(before).join("\n"));
+        // No kitty took it, as the script says with when it began: an ask
+        // made since is left coming, as is one whose time doesn't read, one
+        // whose kitty only didn't answer, its window maybe on its way, and
+        // that give-up's repeat without its cause; one made no later than
+        // the script began is let go, so the next press opens it afresh
+        // rather than going nowhere for the wait.
+        const askedAt = Sessions.attaching[named];
+        const kept = [];
+        for (const [began, cause] of [[String(askedAt - 1), "none"], ["soon", "none"],
+            [String(askedAt), "unanswered"], [String(askedAt), ""],
+            [String(askedAt), "none"]]) {
+            Sessions.untaken(named, began, cause);
+            kept.push(Sessions.attaching[named] === askedAt);
+        }
+        const afresh = Sessions.wakeToGo(null, far, true);
+        expect("only a name a portal is given is a portal's", Sessions.aPortalsName(named)
+            && !Sessions.aPortalsName(`${named}1`) && !Sessions.aPortalsName("pi-session.0")
+            && !Sessions.aPortalsName("pi-session.12"), named);
+        expect("a portal no kitty took is coming no longer, and the next press asks afresh",
+            kept.join() === "true,true,true,true,false" && afresh === true
+            && Niri.spawns.length === before + 3
+            && asked(Niri.spawned.join(" "))?.classed === named,
+            `${kept} ${JSON.stringify(Sessions.attaching)} ${Niri.spawns.length - before}`);
+        root.unjoined = "";
+        const refused = Sessions.wakeToGo(null, out, true);
+        expect("one with no words to join by is refused as Go To refuses it",
+            refused === false && root.unjoined === "OUTRCH"
+            && Niri.spawns.length === before + 3, `${refused} ${root.unjoined}`);
+        root.unjoined = "";
+        Sessions.portalWords = null;
+        Sessions.attaching = ({});
+    }
 
     // A node out of reach refuses a wake at once, inside wake(), so that
     // refusal comes while its press decides and is held (SessionRow's
@@ -1010,7 +1129,8 @@ ShellRoot {
     function reopening() {
         const kitties = Niri.spawns.map(command => inSessions(command))
             .filter(command => command.startsWith("sessions ") && !command.includes("attach r-far")
-                && !command.includes("attach --host") && !command.includes('attach "$1"'));
+                && !command.includes("attach --host") && !command.includes('attach "$1"')
+                && !command.startsWith("sessions /bin/portal "));
         // Six reopened at once, the three woken that no holder keeps, and
         // the one joined again whose id is no plain word.
         if (kitties.length < 11 || unopened.length < 3 || !steered || !talked()
@@ -1081,16 +1201,22 @@ ShellRoot {
         // One no kitty took is asked for again once, by the id it was first.
         const asks = Niri.spawns.map(command => asked(command)).filter(one => one !== null);
         const untaken = asks.filter(one => one.classed === "pi-hosted.s-untaken").length;
-        const named = asks.filter(one => one.classed !== "pi-hosted.s-untaken")
-            .map(one => [one.classed]);
+        // The portal opened on a cell goes by that cell's address, a session's
+        // number behind a 0: asked for once, once more after its window
+        // closed, and again after no kitty took it (portals).
+        const portal = "pi-session.0001020009700114000970011900121";
+        const ported = asks.filter(one => one.classed === portal).length;
+        const named = asks.filter(one => one.classed !== "pi-hosted.s-untaken"
+            && one.classed !== portal).map(one => [one.classed]);
         const socket = `${Quickshell.env("XDG_RUNTIME_DIR")}/pi-sessions/kitty.sock`;
         const viewed = "hosted|sleeper|dreamer|stale|row-waiting|row-listed|row-stale|untaken"
             + "|pressed|row-led";
         const own = new RegExp(`^pi-((session|spawned)\\.\\d+|hosted\\.s-(${viewed}))$`);
         expect("each window is asked of the sessions' socket with an app id of its own",
             asks.every(one => one.socket === socket && own.test(one.classed))
-            && new Set(named.map(([told]) => told)).size === named.length && untaken === 2,
-            `${untaken} ${JSON.stringify(asks.map(one => [one.socket, one.classed]))}`);
+            && new Set(named.map(([told]) => told)).size === named.length && untaken === 2
+            && ported === 3,
+            `${untaken} ${ported} ${JSON.stringify(asks.map(one => [one.socket, one.classed]))}`);
         // What the script does with them is its own case's
         // (the-sessions-kitty-is-asked-only-its-own-way).
         expect("each is opened by the script beside the shell's files",

@@ -48,7 +48,10 @@
   lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
   in a run or a struct read, and the first says that word in one line, the field that holds
   them, and the second in one, writing what it hands, and takes a part of the file's JSON
-  from the name it holds it under in one line, for a budget; the
+  from the name it holds it under in one line, for a budget; the function's own file holds
+  one type more that serde reads, a struct that holds nothing, read whole with both its
+  impls, as which the file's text is read only where its JSON was no lend, for where a key
+  said twice stands; the
   lender's folder holds nothing, file, folder or link, but those three, seven counted, and
   its tests' file and folder, which its main file takes only under test, and none of the ten says
   path before an equals sign, as an attribute that takes a file by one does alone or within

@@ -561,8 +561,23 @@ pub mod stand_in {
             // Emptied first: two stand-ins count their asks in files beside
             // them, and a folder an earlier run left under the same pid
             // would hand this run its counts (council 000010 over #8548).
-            let _ = fs::remove_dir_all(&folder);
-            fs::create_dir_all(&folder).expect("a folder for the stand-ins");
+            // One that is there and can't be emptied would too, so it fails.
+            if let Err(why) = fs::remove_dir_all(&folder) {
+                assert_eq!(
+                    why.kind(),
+                    std::io::ErrorKind::NotFound,
+                    "the stand-ins' folder {} couldn't be emptied: {why}",
+                    folder.display()
+                );
+            }
+            // Made, never taken as found: one that appeared since the emptying
+            // isn't this run's (council 000015 over #8612).
+            if let Err(why) = fs::create_dir(&folder) {
+                panic!(
+                    "the stand-ins' folder {} couldn't be made new: {why}",
+                    folder.display()
+                );
+            }
             let shell = shell();
             for (name, answer) in ANSWERS {
                 let script = folder.join(name);
