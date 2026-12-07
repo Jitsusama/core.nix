@@ -9890,6 +9890,7 @@ mod tests {
             tail: Vec::new(),
             asked: false,
             typed: false,
+            pid: None,
         };
         assert_eq!(
             ended_line("a1", Ok(Some(ended))),
@@ -9921,6 +9922,7 @@ mod tests {
             tail: Vec::new(),
             asked: false,
             typed: true,
+            pid: None,
         };
         mycelium::hold::outcome::write(dir.path(), &ended).expect("it is kept");
         assert_eq!(

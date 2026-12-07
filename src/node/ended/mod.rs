@@ -27,6 +27,10 @@
 //! nothing: it is a notice to an address, never an order, and its quest
 //! and orchestrator come from the quests' record alone, the orchestrator
 //! told only where it reads as a mesh address.
+//!
+//! A lane that ended with no end asked is told another way, to the
+//! cells this node's book says started and own it ([`lost`]): a quest's
+//! orchestrator hears only of a quest served here.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -34,6 +38,8 @@ use serde_json::{Value, json};
 
 use crate::carry::kept::{Kept, State as CarryState};
 use crate::record::{Session, State};
+
+pub mod lost;
 
 /// The kind of an ended session's records.
 pub const KIND: &str = "ended";

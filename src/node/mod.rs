@@ -2509,6 +2509,22 @@ fn idle_told_beside(runs: &Path, realm: &str) -> idle::Told {
     })
 }
 
+/// What `realm`'s node, whose runs are kept in `runs`, told of lanes
+/// lost, as its own file beside them keeps it
+/// (`lost-told-<realm>.jsonl`), as [`idle_told_beside`] keeps what it
+/// told of idle ones. One that can't be read is said, at each start
+/// that reads it, and none is taken as told, so each cell is told once
+/// more of each lane lost in the last day.
+fn lost_told_beside(runs: &Path, realm: &str) -> idle::Told {
+    let file = runs.with_file_name(format!("lost-told-{realm}.jsonl"));
+    idle::Told::kept_in(file.clone()).unwrap_or_else(|error| {
+        said!(
+            "what this node told of lost lanes can't be read, so each is told once more: {error}"
+        );
+        idle::Told::keeping_in(file)
+    })
+}
+
 /// A presence as a session, with what holds it here and the window it is
 /// in. A hosted session is held too when a holder here joins it, as
 /// Joel's own window does once its pi handed it to a host.
@@ -4974,6 +4990,9 @@ struct Shared<S> {
     refused: Arc<Mutex<signals::Refused>>,
     /// The lanes whose owners were told they sat idle (`idle`).
     idle_told: Arc<idle::Told>,
+    /// The lanes whose starters and owners were told they were lost
+    /// ([`ended::lost`]).
+    lost: Arc<ended::lost::Telling>,
     /// The harness's job notes the log was told are unread, so it says
     /// each as it is first found so ([`Shared::waiting_here`]).
     notes_unread: Arc<idle::Unreads>,
@@ -7004,6 +7023,7 @@ impl<S: Store> Shared<S> {
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
         let starts = Arc::new(starts::Starts::at(starts::beside(&runs.journal)));
         let idle_told = Arc::new(idle_told_beside(&runs.journal, &hello.realm));
+        let lost_told = lost_told_beside(&runs.journal, &hello.realm);
         let (judged, judgements) = mpsc::unbounded_channel();
         let to_read = sharing
             .as_ref()
@@ -7129,6 +7149,7 @@ impl<S: Store> Shared<S> {
             spoken: Arc::default(),
             refused: Arc::default(),
             idle_told,
+            lost: Arc::new(ended::lost::Telling::keeping(lost_told)),
             notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
@@ -7681,6 +7702,9 @@ impl<S: Store> Shared<S> {
     fn tell_idle(&self) {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now();
+        // Told whatever the harness's notes read as: a lane lost has no
+        // job out.
+        self.tell_lost(&sessions, now);
         // A notes folder there but unread could hide any lane's jobs, so
         // none is told this minute.
         let Some(waiting) = self.waiting_here(now) else {
@@ -7723,6 +7747,89 @@ impl<S: Store> Shared<S> {
                 }
                 Err(error) => said!(
                     "{} can't be told of its idle lanes: {error}",
+                    notice.cell.escape_debug()
+                ),
+            }
+        }
+    }
+
+    /// Tells the cell that started each lane lost, and the owner its
+    /// start named, where either runs on this machine ([`ended::lost`]): a lane
+    /// held here whose program its holder kept as ended with no end
+    /// asked, and one elsewhere whose machine said it ended, by no ask
+    /// this node relayed, and that came back nowhere. Each end is told
+    /// a cell once, kept past this node's life as what it told of idle
+    /// lanes is. None is told while the carries can't be read, since
+    /// which session is away on one can't be told then, as no end is
+    /// ([`Self::ended_records`]), which says why.
+    fn tell_lost(&self, sessions: &[Session], now: jiff::Timestamp) {
+        use ended::lost;
+        let Ok(away) = self.carried_away() else {
+            return;
+        };
+        let coming_back = {
+            let inner = self.lock();
+            ended::coming_back(away, inner.turns.waiting())
+        };
+        let starters = self.starts.starters();
+        let named = self.starts.named();
+        let booked = |machine: &str, held: &str| {
+            let naming = named.of(machine, held);
+            lost::Booked {
+                cells: starters
+                    .of(machine, held)
+                    .into_iter()
+                    .chain(naming.and_then(|naming| naming.owner.as_deref()))
+                    .map(str::to_owned)
+                    .collect(),
+                title: naming.and_then(|naming| naming.title.clone()),
+            }
+        };
+        let ended = hold::outcome::kept(&self.held);
+        let seen = self.lost.seen_in(sessions, &self.machine, &ended);
+        let known = lost::Known {
+            machine: &self.machine,
+            booked: &booked,
+            seen: (&seen, self.lost.began()),
+            coming_back: &|session| coming_back.contains(session),
+            end_relayed: &|machine, held| self.lost.end_relayed(machine, held),
+        };
+        let gone = self.store.gone();
+        let gone = gone
+            .iter()
+            .filter_map(|one| mesh::session(one, &self.machine))
+            .collect();
+        let gone = self.lost.gone_since(gone, now);
+        let mut lanes = lost::here(&ended, sessions, &known, now);
+        lanes.extend(lost::elsewhere(&gone, sessions, &known, now));
+        let told = (&self.lost.told, now);
+        for notice in lost::notices(&lanes, sessions, &self.machine, told) {
+            let draft = peer(&notice.cell).map(|session| Draft {
+                from: self.speaker(),
+                groups: vec![session],
+                intent: Some(Intent::Finding),
+                text: notice.text.clone(),
+                re: None,
+                realm: None,
+                proposes: false,
+            });
+            match draft.and_then(|draft| self.say(&draft)) {
+                Ok(_) => {
+                    said!(
+                        "told {} of {} lanes ended with no end asked",
+                        notice.cell.escape_debug(),
+                        notice.stretches.len()
+                    );
+                    if let Err(error) = self.lost.told.sent(&notice, now) {
+                        said!(
+                            "what {} was told of its lost lanes can't be kept, so this node \
+                             started again tells it of them once more: {error}",
+                            notice.cell.escape_debug()
+                        );
+                    }
+                }
+                Err(error) => said!(
+                    "{} can't be told of its lost lanes: {error}",
                     notice.cell.escape_debug()
                 ),
             }
@@ -11219,8 +11326,15 @@ impl<S: Store> Shared<S> {
                 ending,
             });
         }
-        self.end_away(held, asker, (asking.as_deref(), tree), &sessions)
-            .await
+        let ended = self
+            .end_away(held, asker, (asking.as_deref(), tree), &sessions)
+            .await;
+        // An end this node relayed and its machine took is no loss
+        // ([`Self::tell_lost`]).
+        if let Ok(Response::Ended { machine, held, .. }) = &ended {
+            self.lost.relayed_end(machine, held);
+        }
+        ended
     }
 
     /// Why the end of `held` here, passed from the starter `orphaned`
@@ -52528,6 +52642,7 @@ exec sleep 30 >/dev/null 2>&1
             tail: vec!["pi: not found".to_owned()],
             asked: false,
             typed: false,
+            pid: None,
         };
         hold::outcome::write(&link.held, &outcome).expect("how it ended is kept");
         // One a session of which shows came up, running or parked.
@@ -55459,6 +55574,7 @@ exec sleep 30 >/dev/null 2>&1
             tail: vec!["pi: not found".to_owned()],
             asked: false,
             typed: false,
+            pid: None,
         };
         let folder = dir.path().join("held");
         fs::create_dir_all(&folder).expect("the held folder");

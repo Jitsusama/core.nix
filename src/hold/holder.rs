@@ -747,6 +747,7 @@ pub async fn hold(
                                     tail: vec![error.to_string()],
                                     asked: false,
                                     typed: false,
+                                    pid: None,
                                 },
                             );
                             return Err(error);
@@ -763,6 +764,8 @@ pub async fn hold(
         }
         (None, None) => None,
     };
+    // The process its program last ran as, kept with how it ended.
+    let mut ran_as = None;
     // Told to end as it waited, it ends having started nothing.
     let last = if let Some(mut child) = first {
         // How many runs in a row have ended with their pi host gone, and
@@ -774,6 +777,7 @@ pub async fn hold(
         // How its program last ended, and whether as asked.
         let ended_as = 'held: loop {
             let pid = child.id().unwrap_or_default();
+            ran_as = Some(pid).filter(|pid| *pid != 0);
             let run = told.before(child.wait());
             let (status, telling) = match joining_until(run, &socket, &mut joined, &serving).await {
                 Some(status) => (status?, false),
@@ -955,6 +959,7 @@ pub async fn hold(
         tail: shown.last_words(),
         asked: asked_of(last, last.is_none() && files.marked_for(0)),
         typed: shown.typed_in(),
+        pid: ran_as,
     };
     // Kept before the record goes, so nobody asking after the hold finds
     // neither, and again once its last output is read, with its last
@@ -6205,6 +6210,7 @@ mod tests {
             tail: Vec::new(),
             asked: false,
             typed: false,
+            pid: None,
         };
         outcome::write(&dir, &earlier).expect("the earlier one is kept");
         // It exits 0 only where the earlier word is gone as it runs.

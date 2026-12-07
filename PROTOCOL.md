@@ -10598,6 +10598,52 @@ other's cells are told once more. Taking both files away has a node
 tell every cell afresh.
 A notice that can't be sent is tried again the next minute.
 
+In the same minute a node tells the same cells, the same way, of each
+lane that ended with no end asked: a lane's `started_by` and `owner` as
+the node's own book of starts names them for the machine and held id
+it started it under, each told only where it runs on the node's own
+machine, in one finding listing at most 20 lanes. A lane held on the
+node's own machine is judged by what its holder kept as `<id>.ended`
+(A Held Session): it is told where that says neither `asked` nor a
+`code` of 0, and says a `code` or a `signal`, so an end somebody asked
+for, a program that exited 0 and a hold that never started its program
+are told to nobody. Its line says how it ended, `exited <code>` or
+`was killed by signal <signal>`, never its `tail`. Its session is the
+one the node last saw running in that hold, else the one of its
+machine whose presence names the outcome's `pid` as its `owner.pid`;
+where neither names one the line says `its session isn't known here`,
+and such an end from before the node began is not told at all, since
+a machine started again ends every hold so and its sessions come back
+under other holds. One whose session runs again, is carried from here
+or waits its turn is not told. A lane held on another machine is
+judged by less, as a link says only that a session ended: it is told,
+as `ended, and how is kept on <machine>, not said to this node`, with
+when its presence was last written, once the node has known it gone
+for ten minutes, where its presence didn't say `parked`, carries no
+`unreachableSince` (a session given up after its link dropped, which
+nothing said ended), its id is present on no machine, and the node
+relayed no end of its hold since it started. So a lane elsewhere that
+quit of its own accord, or was ended by an ask this node didn't
+relay, is told too, as ended and how not known. The node counts a
+session gone from when it first read it so, or, of one gone before
+the node's first look, from when its presence was last written, and
+tells of none gone a day or more by that count; a lane here is told
+only within a day of its outcome's `at`. A lane's machine, held id
+and title are the book's. Its address and its session's id are its
+presence's word, another machine's for a lane elsewhere: an address
+that isn't letters and digits alone, 32 at most, is left out, the
+line saying `a lane`, and an id that isn't letters, digits, `-`, `_`
+and `.` alone, 128 at most and opening with a letter or a digit, is
+not repeated, the line saying so. Each end is told a cell once, kept
+in `lost-told-<realm>.jsonl` beside `starts.jsonl` as what was told
+of idle lanes is kept, read and written the same way, its `session`
+holding `<machine>/<held>` and its `since` when the lane ended, or
+for a lane elsewhere when its presence was last written. The finding
+ends with the words that bring a session back on its own
+conversation, `mycelium start --need machine=MACHINE -- pi --session
+SESSION`. It grants nothing: who may start a session again is judged
+as any start of it is.
+
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
@@ -18224,9 +18270,11 @@ exits 1 at each, having run nothing.
 
 A holder whose program has ended for good keeps how, beside where its
 record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
-"at", "code"?, "signal"?, "tail"?, "asked"?, "typed"?}`, `code` its
-exit code, `signal` what killed it, neither for one that never started,
-`asked` true where it was ended as asked, `command` at most its first
+"at", "code"?, "signal"?, "tail"?, "asked"?, "typed"?, "pid"?}`,
+`code` its exit code, `signal` what killed it, neither for one that
+never started, `pid` the process its program last ran as, none for
+one that never started, `asked` true where it was ended as asked,
+`command` at most its first
 32 words, each cut to 200 characters, and `tail` at most the last 12
 lines of the last 8 KiB its program showed, never the holder's own
 lines, stripped of escapes and of marks that reorder a line, each cut
@@ -18253,9 +18301,12 @@ forgets it, and one past a week goes, with any left part written, as
 the next hold starts or ends. It lives in the login's runtime folder,
 which a login that lingers keeps until a reboot, or else the temporary
 folder where there is none, or a Mac's cache folder, on disk all week.
-The node sends none of it over a link; only what runs as this login
-reads it. An attach asked through a machine's link key is told only that
-nothing is held, and that the session ended, never how.
+The node sends none of it over a link but the `code` or `signal` of a
+lane that ended with no end asked, which it puts in the finding to the
+cells that started and own it, a message as any other; only what runs
+as this login reads the file. An attach asked through a machine's
+link key is told only that nothing is held, and that the session
+ended, never how.
 
 `mycelium holds <id> end` asks the node `{"End": {"held"}}` to end a
 held session for good, on whichever machine holds it: here, or over the
