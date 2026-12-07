@@ -749,6 +749,33 @@ fn status_says_what_holds_the_most_in_words() {
     assert!(!out.contains("~/d"), "three at most: {out}");
 }
 
+// Why a cleanup command isn't run was said once in the guard's log, at
+// the minute it was first held, and `status` said nothing of it.
+#[test]
+fn status_says_which_commands_wont_run_and_why() {
+    let machine = Machine::new();
+    let at = wall() - 5.0;
+    write_file(
+        &machine.env.status,
+        &format!(
+            r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
+                 "unrun": {{ "gc": "held by the keep on /home/u/src and 1 more",
+                            "podman:unused": "its folder gone" }} }}"#
+        ),
+    );
+    let (code, out, _) = machine.run("status");
+    let said = [
+        "  WON'T RUN",
+        "  gc             held by the keep on /home/u/src and 1 more",
+        "  podman:unused  its folder gone",
+    ]
+    .join("\n");
+    assert!(
+        code == 0 && out.contains(&said),
+        "status ended {code} without each command that won't run and why: {out}"
+    );
+}
+
 // Its sentences ran to 200 characters and its paths to 120, so in a
 // narrow terminal every line folded back to column 0 and the guards'
 // blocks no longer read as theirs.

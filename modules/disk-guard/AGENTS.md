@@ -496,9 +496,14 @@ or launchd, and [`home.nix`][2] the account's.
   `held by the keep on` with the folder kept, the first by name of
   those that hold it and how many more, or what its folder was, and
   keeps it as `unrun_why` without resting the command; a plan's survey
-  says nothing. A kept folder's name is logged with its control
-  characters escaped, since a person names it and a newline in one
-  would forge a line. The next whole or producers' survey to offer a
+  says nothing. The status tells `unrun_why` as `unrun`, and
+  `disk-guard status` says it under `won't run`, for as long as the
+  memory holds it: the log says it once, and a person asking why a
+  command never runs reads the status. A kept folder's name is said
+  on one line that names it alone, since a person names it and the
+  log and a terminal show it: a backslash doubled, and escaped each
+  control, each mark that turns text about or breaks its line, and
+  each byte that isn't UTF-8, as `\xe9`. The next whole or producers' survey to offer a
   command drops what was said of it and its rest, whether or not a
   pass runs it, and a whole survey drops what it no longer finds so
   of any command: a keep let go and the folder gone since, it says
