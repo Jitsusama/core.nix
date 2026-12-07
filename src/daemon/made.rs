@@ -68,3 +68,76 @@ impl<Of: PartialEq> Made<Of> {
         records
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use serde_json::json;
+
+    use super::super::{key, record};
+    use super::*;
+
+    /// What `made` hands for `of`, each an id and the step its record
+    /// says, every record made counted in `makes`.
+    fn asked(
+        made: &Made<(&'static str, &'static str)>,
+        of: &[(&'static str, &'static str)],
+        makes: &Cell<u32>,
+    ) -> BTreeMap<String, Record> {
+        let of = of.iter().map(|one| (one.0.to_owned(), *one));
+        made.records(of, |(id, step)| {
+            makes.set(makes.get() + 1);
+            let fields = json!({"step": step});
+            (key("session", id), record("session", id, 1, fields))
+        })
+    }
+
+    #[test]
+    fn a_record_is_made_again_only_where_what_it_is_made_of_moved() {
+        let (made, makes) = (Made::default(), Cell::new(0));
+        let first = asked(&made, &[("a", "one"), ("b", "one")], &makes);
+        assert_eq!(makes.get(), 2, "each is made");
+        let again = asked(&made, &[("a", "one"), ("b", "one")], &makes);
+        assert_eq!(
+            (again, makes.get()),
+            (first.clone(), 2),
+            "then handed as made"
+        );
+        let moved = asked(&made, &[("a", "two"), ("b", "one")], &makes);
+        assert_eq!(makes.get(), 3, "the one that moved alone is made again");
+        assert_eq!(
+            moved["session:a"].value()["step"],
+            json!("two"),
+            "and says what it is made of now"
+        );
+        assert_eq!(
+            moved["session:b"], first["session:b"],
+            "the other as it was"
+        );
+        let back = asked(&made, &[("a", "one"), ("b", "one")], &makes);
+        assert_eq!(
+            (back, makes.get()),
+            (first, 4),
+            "one moved back is made again, of what it is made of now"
+        );
+    }
+
+    #[test]
+    fn one_no_longer_asked_for_is_let_go() {
+        let (made, makes) = (Made::default(), Cell::new(0));
+        asked(&made, &[("a", "one"), ("b", "one")], &makes);
+        let fewer = asked(&made, &[("b", "one")], &makes);
+        assert_eq!(
+            fewer.keys().collect::<Vec<_>>(),
+            ["session:b"],
+            "only what is asked for is handed"
+        );
+        asked(&made, &[("a", "one"), ("b", "one")], &makes);
+        assert_eq!(
+            makes.get(),
+            3,
+            "and one that went and came back is made anew, not kept meanwhile"
+        );
+    }
+}
