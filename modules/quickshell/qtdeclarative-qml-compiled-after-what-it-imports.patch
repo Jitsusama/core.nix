@@ -19,13 +19,14 @@ import, since the compiler reads such a file, with what it imports,
 once a type of it is used. A wait is left out where the imported
 module itself waits for the importing one, as a style does for its
 implementation: there the compile never sees the type file, in any
-build. A wait naming a target the build doesn't have stops the
-configure, since the race it closed would be open again.
+build. A wait naming a target the build doesn't have fails the
+configure, since the race it closed would be open again, and the
+configure goes on to its end first, so it names every such wait.
 
 ---
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -68,3 +68,181 @@
+@@ -68,3 +68,188 @@
      return()
  endif()
  qt_build_repo()
@@ -39,15 +40,22 @@ configure, since the race it closed would be open again.
 +# the build lacked: a module's files are compiled once the type files
 +# are written and the QML files copied of each module they import, by
 +# name or through a module's qmldir or its QML files. A wait naming a
-+# target that isn't one stops the configure rather than being passed
-+# by, since the race it closed would be open again.
++# target that isn't one fails the configure rather than being passed
++# by, since the race it closed would be open again. The configure runs
++# on to its end before it fails, so one run names every such wait.
 +function(qt_internal_qml_compiles_after target)
++    set(named "the waits qtdeclarative-qml-compiled-after-what-it-imports.patch names")
++    if(NOT TARGET ${target})
++        message(SEND_ERROR "${target} is no target, so none of ${named} for it holds")
++        return()
++    endif()
 +    foreach(made IN LISTS ARGN)
-+        if(NOT TARGET ${target} OR NOT TARGET ${made})
-+            message(FATAL_ERROR
-+                "${target} can't wait for ${made}: one of them is no target")
++        if(TARGET ${made})
++            add_dependencies(${target} ${made})
++        else()
++            message(SEND_ERROR
++                "${target} can't wait for ${made}, which is no target: one of ${named}")
 +        endif()
-+        add_dependencies(${target} ${made})
 +    endforeach()
 +endfunction()
 +

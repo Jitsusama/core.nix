@@ -260,8 +260,9 @@ in
   # modules/quickshell/tests/fuzzy.qml the right thing comes first, few rows are
   # left, or nothing answers, and a query keeps within its budget in at least
   # one of five processes, all in Qt's own JavaScript engine, the one the shell
-  # runs the matcher in; and every case of fuzzy.json, which the daemons'
-  # matcher is held to too, scores and marks as it says.
+  # runs the matcher in; every case of fuzzy.json, which the daemons'
+  # matcher is held to too, scores and marks as it says; and a row shows after
+  # its name the word that found it only when its name doesn't say it.
   the-launcher-finds-what-is-meant = pkgs.runCommandLocal "the-launcher-finds-what-is-meant" { } ''
     cp ${../tests/fuzzy.qml} fuzzy.qml
     ${copied [ "Fuzzy.js" ]}

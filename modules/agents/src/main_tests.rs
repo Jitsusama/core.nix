@@ -1,7 +1,111 @@
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 
+use agents::floor::{Lift, Whose};
+
 use super::*;
+
+/// A making the floor holds is owed within the floor, so the loop wakes
+/// for it though nothing more is said: left to its minute, a session's
+/// step heard just after a making would show a minute late.
+#[test]
+fn the_loop_wakes_for_a_making_the_floor_holds() {
+    let start = Instant::now();
+    let (still, inputs) = (Still::default(), Inputs::default());
+    let mut floor = Floor::default();
+    let idle = wait((&still, &floor), &inputs, start);
+    floor.makes(true, Lift::None, start);
+    floor.made(start);
+    let held = floor.makes(true, Lift::None, start + Duration::from_millis(100));
+    let owed = wait(
+        (&still, &floor),
+        &inputs,
+        start + Duration::from_millis(100),
+    );
+    assert_eq!(
+        (idle >= Duration::from_secs(1), held, owed),
+        (true, false, Duration::from_millis(900)),
+        "a second or more with nothing owed, the second move held, and woken when the floor \
+         is up"
+    );
+}
+
+/// The launcher opening on Agents is heard by the loop as Joel's, so the
+/// floor holds nothing back from it: its watch, paced while shut, is kept
+/// on with no pace, and only that is heard, not the watch beginning.
+#[test]
+fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
+    let folder = std::env::temp_dir().join(format!("agents-opening-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the socket");
+    let shared = Shared::new(DOMAIN, Box::new(|_| None));
+    let (told, heard) = mpsc::channel();
+    openings_for_the_shell(&shared, told);
+    let socket = folder.join("agents.sock");
+    let listener = serve::listen(&socket).expect("the daemon's socket");
+    serve::accept(shared, listener);
+    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
+    // Asks are answered in turn, so once health is, the watch before it
+    // was taken.
+    let mut asked = |watch: &Value| {
+        writeln!(asking, "{watch}").expect("the watch is asked");
+        writeln!(asking, "{}", json!({"id": "after", "ask": "health"})).expect("health is");
+        let mut line = String::new();
+        while !line.contains("\"after\"") {
+            line.clear();
+            reading.read_line(&mut line).expect("an answer");
+        }
+    };
+    let open = json!({"id": "rows", "ask": "watch", "kind": "row", "place": "agents"});
+    let mut shut = open.clone();
+    shut["every"] = json!(10_000);
+    asked(&shut);
+    let begun = heard.try_recv().is_err();
+    asked(&open);
+    let opened = heard.try_recv().map(|said| said.whose() == Whose::His);
+    assert_eq!(
+        (begun, opened.ok(), heard.try_recv().is_err()),
+        (true, Some(true), true),
+        "nothing heard as the shut launcher's watch began, then the opening, his, once"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// What a line told, a want answered or a row's act changes comes back
+/// through the node's watches, the fleet's own road, so the loop is told
+/// Joel asked: held to the floor, what he did would show a second late.
+#[test]
+fn a_line_told_an_answer_and_a_rows_act_are_each_heard_as_joels_ask() {
+    let (told, heard) = mpsc::channel();
+    let own = own(
+        told,
+        None,
+        Routes::default(),
+        (Landings::default(), Wants::default()),
+        std::env::temp_dir().join("agents-asked-feedback"),
+    );
+    let asks = [
+        json!({"ask": "tell"}),
+        json!({"ask": "answer", "address": "ABCDEF"}),
+        json!({"ask": "talk", "address": "ABCDEF", "text": "go on"}),
+        json!({"ask": "health"}),
+    ];
+    let heard_as: Vec<Option<Whose>> = asks
+        .iter()
+        .map(|ask| {
+            let _ = own(ask);
+            let said: Vec<Heard> = heard.try_iter().collect();
+            matches!(said[..], [Heard::Asked]).then(|| said[0].whose())
+        })
+        .collect();
+    assert_eq!(
+        heard_as,
+        [Some(Whose::His), Some(Whose::His), Some(Whose::His), None],
+        "a tell, an answer and a talk each heard once as his ask, though the node took \
+         none of them, and an ask that isn't one of those unheard"
+    );
+}
 
 /// The daemon's own socket, served as `serve` serves it, refuses a
 /// sprout from a process that isn't the shell's, this test's, asks
