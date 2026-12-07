@@ -426,6 +426,52 @@ mod tests {
         }
     }
 
+    // What bounds an end that asks a file's start over and over must
+    // hold for one that asks its end too: a piece past where the file
+    // had got, the empty one at its end among them, crosses nothing of
+    // what lies between, so it buys no beginning again.
+    #[test]
+    fn a_files_end_asked_past_a_gap_buys_no_beginning_again() {
+        let file = ("tern", QUEST, "scratch/handover/skiff/s.jsonl");
+        let len = 1_000_000;
+        let of = |kept: &Kept| {
+            let one = kept.crossing("tern", QUEST)[file.2];
+            (one.asked, one.at)
+        };
+        let cases: [(&str, &[(u64, u64)]); 3] = [
+            ("its last piece alone", &[(0, 65_536), (934_464, len)]),
+            ("no bytes at its end", &[(0, 65_536), (len, len)]),
+            (
+                "a piece further on, then its last",
+                &[(0, 65_536), (868_928, 934_464), (934_464, len)],
+            ),
+        ];
+        for (case, asks) in cases {
+            let mut kept = Kept::default();
+            let mut now = Instant::now();
+            let mut round = |kept: &mut Kept| {
+                for &(from, to) in asks {
+                    now += Duration::from_secs(1);
+                    kept.asked(file, (from, to, len), now);
+                }
+                now
+            };
+            round(&mut kept);
+            let mut last = round(&mut kept);
+            for _ in 1..super::AGAIN_AT_MOST {
+                last = round(&mut kept);
+            }
+            for more in 1..=3 {
+                round(&mut kept);
+                assert_eq!(
+                    of(&kept),
+                    (len, last),
+                    "{case}: begun again as often as it may, it is still, time {more}"
+                );
+            }
+        }
+    }
+
     fn put(at: &Path, text: &str) {
         fs::create_dir_all(at.parent().expect("a file has a folder")).expect("made");
         fs::write(at, text).expect("written");
