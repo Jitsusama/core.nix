@@ -682,6 +682,18 @@ if [[ ${said} != *"${cure}"* || ${said} == *"land ${shared} again"* ]]; then
     "${said}" >&2
   failed=1
 fi
+# The same where its pass is too old to carry by now: the tests are
+# said, and nothing sends it to build the checks at a tip.
+touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${shared}"
+rode refuses "and no build of its checks would change that" \
+  "a tip made again that owes the tests, its pass too old, is refused outright" \
+  land "${shared}"
+if [[ ${said} != *"${owed}"* || ${said} == *"build the checks there"* ]]; then
+  echo "FAIL and the gate's own words name the tests and the head still, and" \
+    "nothing sends it to build the checks at the tip made again: ${said}" >&2
+  failed=1
+fi
+touch "${MERGE_GATE_PASSED}/${shared}"
 points refs/heads/main "${west}" "and main stays where it was for that too"
 
 # Main is the remote's branch, whatever else in the checkout shares its

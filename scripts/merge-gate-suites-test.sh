@@ -429,7 +429,7 @@ unkept "${share_tip}"
 remade "ends 1" "${share_tip}" "${again}" "${cure}" \
   "a tip made again that lacks its pass and the tests is told of the tests"
 said=$(bash "${gate}" --remade "${share_tip}" "${again}" 2>&1) || true
-if [[ ${said} == *"build the checks at ${again:0:12}"* ]]; then
+if [[ ${said} == *"Build the checks a merge waits for at the tip made again"* ]]; then
   echo "FAIL and isn't told to build the checks at the tip made again: ${said}" >&2
   failed=1
 fi
@@ -481,11 +481,20 @@ for asked in "rev-list --first-parent --reverse ${main}..${share_tip}" \
   "merge-base ${main} ${share}"; do
   FAIL_AT=${asked} PATH="${work}/failing-git:${PATH}" expect "ends 4" "${share_tip}" \
     "git couldn't read the line of merges ${share_tip:0:12} is" \
-    "a git that fails asked ${asked%% "${main:0:1}"*} of a tip's line is no refusal"
+    "a git that fails asked ${asked%% [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*} of a tip's line is no refusal"
 done
 git push -q origin "${onward}:main"
 pass "${other_tip}"
 other_again=$(laid "${onward}" "${other}")
+# A check kept at the tip that passed only as built from a flake in a
+# folder carries to no tip made again, the one landing where nothing
+# is built at the commit that lands.
+pass "${other_tip}" counts-only-fall
+beside_record "${other_tip}" x86_64-linux.counts-only-fall
+remade "ends 3" "${other_tip}" "${other_again}" \
+  "says these passed at ${other_tip:0:12}: checks.x86_64-linux.counts-only-fall" \
+  "a check kept from a flake in a folder carries to no tip made again"
+pass "${other_tip}"
 # Whichever line it fails on: the tip that passed, laid onto the main
 # it was made on, or the tip made again on main as it is.
 for onto in "${main}" "${onward}"; do
