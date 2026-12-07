@@ -486,9 +486,9 @@ fn what_a_reading_holds_is_built_once_while_it_would_be_built_the_same() {
 #[test]
 fn a_build_made_past_what_is_kept_is_counted_too() {
     // Proves the count is of builds, wherever one is made: every
-    // other test builds by asking for the one kept, where a build and
-    // a miss are one event, so a count put back beside the miss
-    // passed them all.
+    // other test that reads the count builds by asking for the one
+    // kept, where a build and a miss are one event, so a count put
+    // back beside the miss passed them all.
     let built = || crate::link::built::taken("lives");
     built();
     let osprey = presence("osprey-1", Some("osprey"), json!({"addresses": ["16V6F4"]}));
@@ -536,8 +536,9 @@ fn what_was_built_stands_until_the_first_of_several_machines_counts_no_more() {
         let lives = Lives::among(known(reading, now), "kestrel", false);
         lives.use_for(&json!({"to": [to]}), |_| None)
     };
-    // Over a worker's link to osprey, which is sent a message for a
-    // peer only where the peer lives there.
+    // Over a worker's link to osprey, which, no session it sent
+    // having said the address, is sent a message for a peer only
+    // where the peer lives there.
     let to_its_own = |reading: &Reading, now: i64| {
         let lives = Lives::among(known(reading, now), "osprey", true);
         lives.use_for(&json!({"to": ["@16V6F4"]}), |_| None)
