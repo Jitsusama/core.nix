@@ -66,6 +66,12 @@ struct Held {
     gone: Vec<Presence>,
     holdings: BTreeMap<String, Value>,
     claimed: BTreeSet<String>,
+    /// The machines a link says now that a key proved the far end of.
+    proved: BTreeSet<String>,
+    /// How saying or reading what proved a claim fails, while it does.
+    proofs_fail: Option<io::ErrorKind>,
+    /// How many times what proved a claim has been looked at.
+    proofs_looked: usize,
     /// How many times a machine's claim has been asked for.
     claims_tried: usize,
     /// How asking for a machine's claim fails, while it does, as a
@@ -218,6 +224,18 @@ impl Drop for Claimed {
         let opened = &self.store.1.claimed;
         (opened.lock().unwrap_or_else(PoisonError::into_inner)).remove(&self.machine);
         self.store.held().claimed.remove(&self.machine);
+    }
+}
+
+/// What proved a claim on a memory store, unsaid when dropped.
+struct Proved {
+    store: Memory,
+    machine: String,
+}
+
+impl Drop for Proved {
+    fn drop(&mut self) {
+        self.store.held().proved.remove(&self.machine);
     }
 }
 
@@ -503,6 +521,18 @@ impl Memory {
     /// `failing` says.
     pub fn fail_claims(&self, failing: bool) {
         self.held().claims_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// Has saying and reading what proved a machine's claim fail, or
+    /// work again, as `failing` says.
+    pub fn fail_proofs(&self, failing: bool) {
+        self.held().proofs_fail = failing.then_some(io::ErrorKind::PermissionDenied);
+    }
+
+    /// How many times what proved a machine's claim has been looked
+    /// at, read or not.
+    pub fn proofs_looked(&self) -> usize {
+        self.held().proofs_looked
     }
 
     /// How many times a machine's claim has been asked for, given or
@@ -921,6 +951,32 @@ impl Store for Memory {
     fn claimed_here(&self) -> BTreeSet<String> {
         let claimed = self.1.claimed.lock();
         claimed.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn prove_claim(&self, machine: &str) -> io::Result<Claim> {
+        let mut held = self.held();
+        if let Some(kind) = held.proofs_fail {
+            return Err(io::Error::new(kind, "what proved the claim can't be kept"));
+        }
+        if !held.proved.insert(machine.to_owned()) {
+            return Err(io::Error::new(
+                io::ErrorKind::WouldBlock,
+                format!("another link says a key proved {machine}"),
+            ));
+        }
+        Ok(Box::new(Proved {
+            store: self.clone(),
+            machine: machine.to_owned(),
+        }))
+    }
+
+    fn claim_proved(&self, machine: &str) -> io::Result<bool> {
+        let mut held = self.held();
+        held.proofs_looked += 1;
+        match held.proofs_fail {
+            Some(kind) => Err(io::Error::new(kind, "what proved the claim can't be read")),
+            None => Ok(held.proved.contains(machine)),
+        }
     }
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
