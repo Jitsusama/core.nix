@@ -436,12 +436,22 @@ only fixes off it and the hold is kept apart and says so, and writes a finding
 for its owner in `~/.local/state/net/findings`, naming the merge, the head the
 round compared from, the head it fails at and every pull request merged between
 them. The net
-mends nothing: whoever merged the break fixes it forward or reverts it, and
-until 7 December 2026 the net reverted it itself through a PR merged on its own
-checks. Each held test runs first at a new head that
-moved it, and its hold clears the moment it passes there, with a finding that
-says it is mended since the same head. A hold clears too once main lists its
-test as quarantined or no longer has it, since no head would ever pass it. Two
+mends nothing: whoever merged the break fixes it forward or reverts it. Each
+held test runs first at a new head that moved it, and beside each round at
+main's newest head, and its hold clears the moment it passes, with a finding
+that says it is mended since that head. A pass clears a hold only at a head
+not before the one its test last failed at, which the hold keeps as
+`fails_at`, so a round taken up again at an older head can't clear it past a
+later failure. A failure the net heard while another write of the hold was
+under way is owed to the hold: it is kept in
+`~/.local/state/net/unwritten.json`, so a net replaced meanwhile still owes
+it, and is written at the hold's next write. While git can't say whether a
+failure owed comes before where the test last failed, it stays owed and holds
+back every clear by a pass, for at most a day; given up, it sends the test to
+run at main's newest head, so no hold stands on a test that passes. Each
+failure owed is said in the net's log as it is written, dropped or given up.
+A hold clears too once main lists its test as quarantined or no longer has
+it, since no head would ever pass it, whatever is owed to it. Two
 breaks can stand at once: each keeps a hold of its own in the one file, the
 later under the earlier's `behind`, and one that lets switches through never
 stands before one that stops them. A Mac's comparison that fails twice at a merge is told the same
