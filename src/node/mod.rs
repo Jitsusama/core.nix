@@ -7137,6 +7137,9 @@ impl<S: Store> Shared<S> {
         let landed = (messages.iter())
             .filter_map(|line| self.landed(line, now))
             .collect();
+        // Held before they are counted below, as the ties' fold is kept
+        // by that count ([`tie::folded::Folded::at`]): counted first,
+        // a fold made between the two would stand without them.
         self.lock().state.add_messages(messages);
         // A room's parked seat is woken for one that gives it a turn.
         self.rouse_read(landed, listing);
@@ -8752,6 +8755,8 @@ impl<S: Store> Shared<S> {
             let now = tokio::time::Instant::now();
             let landed = self.landed(&message, now);
             inner.send_message(message);
+            // Counted once it is held, as the ties' fold is kept by the
+            // count ([`tie::folded::Folded::at`]).
             self.said.messages_moved();
             drop(inner);
             // A room's parked seat is woken for one that gives it a

@@ -71,9 +71,12 @@ impl Folded {
             return Arc::clone(kept);
         }
         let ties = fold();
+        // A pair's record says nothing of one cell's talk, and the pairs
+        // are the many, so only a cell's own is parsed, by its key.
         let heard = ties
-            .values()
-            .filter_map(|record| hub::heard(&record.value()))
+            .iter()
+            .filter(|(key, _)| !key.contains('~'))
+            .filter_map(|(_, record)| hub::heard(&record.value()))
             .collect();
         let fold = Arc::new(Fold {
             told,
