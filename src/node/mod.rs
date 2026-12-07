@@ -22000,6 +22000,8 @@ mod tests {
         /// Wren's claim here, held as the end serving wren's own dial
         /// holds it, for as long as that dial stands.
         theirs: Option<store::Claim>,
+        /// The room's way to wren.
+        way: Arc<WayToWren>,
     }
 
     impl RoomBeside {
@@ -22095,13 +22097,14 @@ mod tests {
             name: "work".to_owned(),
             machine: here.to_owned(),
         };
+        let way = Arc::new(WayToWren::over(
+            dir,
+            &far,
+            ("the way", wren != Wren::Unnamed),
+            &dialled,
+        ));
         let keeping = tokio::spawn(keep_linked(
-            Arc::new(WayToWren::over(
-                dir,
-                &far,
-                ("the way", wren != Wren::Unnamed),
-                &dialled,
-            )),
+            Arc::clone(&way),
             near.clone(),
             membership,
             (
@@ -22117,6 +22120,7 @@ mod tests {
             dials,
             near,
             theirs,
+            way,
         }
     }
 
@@ -22337,6 +22341,48 @@ mod tests {
         assert!(
             room.near.claimed_here().contains("wren"),
             "skiff's own link carries wren again"
+        );
+    }
+
+    // The rest after a link was taken over is for that link alone: one
+    // that ended any other way is dialled again by the name that sorts
+    // first, whoever carries the room, as its first is.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_ended_any_other_way_is_dialled_again_by_the_name_that_sorts_first() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "skiff", Wren::Beside);
+        room.theirs = None;
+        assert_eq!(room.dialled_within(Duration::from_secs(60)).await, 1);
+        // Wren's own dial takes skiff's link over, stands and drops,
+        // and skiff's next link stands a while.
+        room.theirs_comes_again().await;
+        room.dialled_within(Duration::from_secs(600)).await;
+        room.theirs = None;
+        room.dialled_within(Duration::from_secs(600)).await;
+        assert!(
+            room.near.claimed_here().contains("wren"),
+            "skiff's own link carries wren"
+        );
+        // That link ends as wren's end goes, taken over by none, and
+        // wren's own dial is up before skiff's next.
+        room.way.drops();
+        let near = room.near.clone();
+        let theirs = tokio::time::timeout(PATIENCE, async move {
+            loop {
+                if let Some(claim) = near.claim("wren").expect("a memory store claims") {
+                    break claim;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        });
+        room.theirs = Some(
+            theirs
+                .await
+                .expect("skiff's link ended and let wren's claim go"),
+        );
+        assert!(
+            room.dialled_within(Duration::from_secs(600)).await > 0,
+            "no newer link took this one over, so skiff dials though wren's own link stands"
         );
     }
 
