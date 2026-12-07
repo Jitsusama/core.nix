@@ -1821,6 +1821,34 @@ mod tests {
     }
 
     #[test]
+    fn each_state_reads_back_as_it_was_said_and_one_that_is_no_word_is_refused() {
+        let said = |state: serde_json::Value| {
+            let mut machine =
+                serde_json::to_value(measure("kestrel", &Sources::nowhere())).expect("it writes");
+            machine["state"] = state;
+            serde_json::from_value::<Machine>(machine).map(|machine| machine.state)
+        };
+        for (word, state) in [
+            ("ready", Readiness::Ready),
+            ("unreachable", Readiness::Unreachable),
+            ("stopped", Readiness::Stopped),
+        ] {
+            assert_eq!(
+                serde_json::to_value(state).expect("it writes"),
+                word,
+                "as it is said"
+            );
+            assert_eq!(said(word.into()).ok(), Some(state), "as `{word}` reads");
+        }
+        for no_word in [serde_json::json!(1), serde_json::Value::Null] {
+            assert!(
+                said(no_word.clone()).is_err(),
+                "{no_word} is no state a machine says"
+            );
+        }
+    }
+
+    #[test]
     fn a_machine_keeps_the_revision_its_node_said_and_one_that_said_none_says_none() {
         let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
         let mut heard = said(&measure("kestrel", &Sources::nowhere()));
