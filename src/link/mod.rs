@@ -4644,7 +4644,14 @@ impl HeldBack {
 /// to say, and that the log was told of. The other end says a presence
 /// again at each change of its session, so a refusal that stands would
 /// otherwise be said at every change; each is said once, until its
-/// presence is kept or the other end says it ended. A stub that waits
+/// presence is kept or the other end says the end of one this link
+/// kept. The end of one it never kept moves nothing it holds, and a
+/// node tells a worker the end and the stub of a session that parks
+/// and wakes by turns, so forgetting at each said the refusal at each.
+/// It remembers [`Self::MOST`] sessions and then starts again, as a
+/// link stands for days and each refused once would else be held as
+/// long. Those it leaves unsaid it counts, and says how many as the
+/// link ends. A stub that waits
 /// behind the word of the machine it names ([`store::waits_behind`]) is
 /// never said: a node tells a machine of each session living through
 /// its other links, whether or not that session's machine links this
@@ -4652,9 +4659,19 @@ impl HeldBack {
 /// outright, its session come to be held under a third machine, is said
 /// as any other is.
 #[derive(Default)]
-struct Refusals(HashSet<String>);
+struct Refusals {
+    /// The sessions whose refusal the log was told of.
+    told: HashSet<String>,
+    /// The other end, once a refusal of its went unsaid.
+    other: String,
+    /// How many presences it said that were refused and left unsaid.
+    unsaid: u64,
+}
 
 impl Refusals {
+    /// The most sessions remembered as told.
+    const MOST: usize = 1024;
+
     /// Whether `put`, of `session`'s presence, is one to tell the log of:
     /// any refusal but a stub's that waits, which never is, and one as
     /// not the other end's to say, which is told only the first time.
@@ -4662,16 +4679,43 @@ impl Refusals {
         match put {
             Err(error) if store::waits_behind(error) => false,
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-                self.0.insert(session.to_owned())
+                if self.told.len() >= Self::MOST && !self.told.contains(session) {
+                    self.told.clear();
+                }
+                self.told.insert(session.to_owned())
             }
             _ => true,
         }
     }
 
+    /// Counts a presence `other` said that was refused as one told
+    /// before, and so left unsaid.
+    fn unsaid(&mut self, other: &str) {
+        if self.unsaid == 0 {
+            other.clone_into(&mut self.other);
+        }
+        self.unsaid += 1;
+    }
+
     /// Forgets that `session` was refused, as its presence was kept or
     /// has ended, so a later refusal is told again.
     fn forget(&mut self, session: &str) {
-        self.0.remove(session);
+        self.told.remove(session);
+    }
+}
+
+impl Drop for Refusals {
+    /// A link that ends with refusals unsaid says how many, so none
+    /// goes uncounted.
+    fn drop(&mut self) {
+        if self.unsaid > 0 {
+            said!(
+                "{}'s link ended having said {} more presences that were refused as not its \
+                 to say, each of a session whose refusal was said once before",
+                self.other,
+                self.unsaid
+            );
+        }
     }
 }
 
@@ -7244,8 +7288,9 @@ impl<S: Store> End<S> {
     }
 
     /// Lets go of `session`, which the other end said has ended there: its
-    /// presence, any word of it held back to put again, and its refusal,
-    /// so one said of it later is said again.
+    /// presence, any word of it held back to put again, and, where this
+    /// link kept it, its refusal, so one said of it later is said again.
+    /// The refusal of one it never kept stands ([`Refusals`]).
     ///
     /// The store is asked first, so an end it can't carry out leaves
     /// what the link holds of the session as it was for the next try
@@ -7259,7 +7304,9 @@ impl<S: Store> End<S> {
     /// about, and wait on another worker's id for good.
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
         self.store.remove_presence(session, &self.other)?;
-        self.carried.remove(session);
+        if self.carried.remove(session) {
+            self.refusals.forget(session);
+        }
         self.lived.remove(session);
         self.routes.remove(session);
         self.spoken.remove(session);
@@ -7267,7 +7314,6 @@ impl<S: Store> End<S> {
         self.unproven.remove(session);
         self.stripped.remove(session);
         self.renamed.remove(session);
-        self.refusals.forget(session);
         Ok(())
     }
 
@@ -8110,6 +8156,8 @@ impl<S: Store> End<S> {
         let put = self.keep_presence(session, body, leases);
         if self.refusals.first(session, &put) {
             self.kept(session, put);
+        } else if put.is_err_and(|error| !store::waits_behind(&error)) {
+            self.refusals.unsaid(&self.other);
         }
     }
 
