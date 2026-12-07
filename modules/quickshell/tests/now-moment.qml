@@ -169,7 +169,7 @@ ShellRoot {
         id: agents
 
         readonly property var settings: ({ name: "agents" })
-        readonly property var toReopen: null
+        property var toReopen: null
         readonly property var rows: ({})
         property var wants: ({})
         property var answered: []
@@ -3040,6 +3040,7 @@ ShellRoot {
         everyAskHasAWayOut(forYou, toDo);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
         latelyRowGoesOut(toDo);
+        reopenRowGoesOut(toDo);
         doneKept(toDo);
         historyAddsUp(toDo);
         shut(piece, toDo);
@@ -4031,6 +4032,68 @@ ShellRoot {
         Notices.history = wasHistory;
         WaitingOnYou.now = [];
         now.openedAt = wasOpenedAt;
+    }
+
+    // Sessions to Reopen says an ending of its own for the last boot's
+    // alone, so holding a session another machine carried here it took no
+    // d and stood at For You's top, against Joel's rule of 2026-12-06 (a
+    // review round's finding). Holding one, d reads Clear It: the last
+    // boot's are put off as Not Now does, the row leaves For You and every
+    // count, and it's back once a session comes that wasn't there, or on u.
+    function reopenRowGoesOut(toDo) {
+        const lost = id => ({ id: id, title: `Lost ${id}` });
+        const all = { key: "verb:agents:to-reopen:all", name: "Reopen Them All", run: () => {} };
+        const notNow = { key: "verb:agents:to-reopen:notNow", name: "Not Now", act: "ending",
+            run: () => Sessions.putOffLastBoot() };
+        // Agents' row as it says itself: Not Now only while the last boot left any.
+        const holds = (boot, carried) => {
+            Sessions.lastBoot = boot.map(lost);
+            Sessions.apart = carried.map(lost);
+            Sessions.toReopen = Sessions.lastBoot.concat(Sessions.apart);
+            agents.toReopen = Sessions.toReopen.length === 0 ? null : {
+                key: "agents:to-reopen", name: "Sessions to Reopen",
+                forYou: { kind: "do", source: "sessions" },
+                verbs: () => [all].concat(Sessions.lastBoot.length === 0 ? [] : [notNow])
+            };
+        };
+        const above = () => now.waiting.verbs().find(row => row.key === "agents:to-reopen") ?? null;
+        const dReads = () => JSON.stringify((above()?.operands() ?? [])
+            .filter(act => act.act === "ending").map(act => `${act.name} ${typeof act.undo}`));
+        // Whether it stands in For You, For You's count, the tray's and the
+        // in-tray's own, its row's side, what home leads with, and how often
+        // the last boot's were put off.
+        const says = () => [above() !== null, now.toDoCount, ForYouHolds.count, inTray.value,
+            now.waiting.side, now.first, Sessions.lastBootPutOff];
+        WaitingOnYou.now = [toDo("Sign In")];
+        holds(["s-boot"], []);
+        const steps = [says()];
+        expect("holding the last boot's alone, d reads its own Not Now",
+            dReads() === '["Not Now undefined"]', dReads());
+        holds(["s-boot"], ["s-carried"]);
+        expect("holding one carried here, d reads Clear It alone, with a way back for u",
+            dReads() === '["Clear It function"]', dReads());
+        const cleared = above().operands().find(act => act.act === "ending");
+        cleared.run();
+        steps.push(says());
+        // One that wasn't there is carried here: back, holding both.
+        holds([], ["s-carried", "s-new"]);
+        steps.push(says());
+        above().operands().find(act => act.act === "ending").run();
+        steps.push(says());
+        cleared.undo();
+        steps.push(says());
+        const wanted = [[true, 2, 2, "2", "2 to do", "Sessions to Reopen", 0],
+            [false, 1, 1, "1", "1 to do", "", 1],
+            [true, 2, 2, "2", "2 to do", "Sessions to Reopen", 1],
+            [false, 1, 1, "1", "1 to do", "", 1],
+            [true, 2, 2, "2", "2 to do", "Sessions to Reopen", 1]];
+        expect("Sessions to Reopen taken out of For You with d puts the last boot's off and is "
+            + "off every count, back on a session that wasn't there or on u",
+            JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
+        now.givenLeaves({});
+        holds([], []);
+        Sessions.lastBootPutOff = 0;
+        WaitingOnYou.now = [];
     }
 
     // Every row Now makes for For You as Joel's to do offers inside a way to

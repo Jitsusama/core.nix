@@ -1318,6 +1318,19 @@ QtObject {
         expect("and is let go once it holds one that wasn't, kept while it holds none",
             [Gone.heldStanding(latelyOut, { [desk]: ["1", "2"] }),
                 Gone.heldStanding(latelyOut, { [desk]: [] })], [{}, latelyOut]);
+        // Sessions to Reopen is out by the sessions it held, as the one
+        // item it is, and let go the same way.
+        const reopening = Gone.reopenKey();
+        const reopenOut = Gone.heldTaken({}, reopening, ["s-boot", "s-carried"]);
+        expect("Sessions to Reopen is out while it holds no session that wasn't there, as one item",
+            [Gone.anyHeld(reopenOut), Gone.holdsOnly(reopenOut, reopening, ["s-carried"]),
+                Gone.holdsOnly(reopenOut, reopening, ["s-carried", "s-new"]),
+                Gone.hiddenBy(reopenOut, { [reopening]: ["s-carried"] }),
+                Gone.hiddenBy(reopenOut, { [reopening]: ["s-new"] })],
+            [true, true, false, { [Gone.reopenItem()]: true }, {}]);
+        expect("and is let go once it holds one that wasn't, kept while it holds none",
+            [Gone.heldStanding(reopenOut, { [reopening]: ["s-new"] }),
+                Gone.heldStanding(reopenOut, { [reopening]: [] })], [{}, reopenOut]);
         const heldItem = (is, weight) => ({ is: is, weight: weight });
         const heldBands = { now: [heldItem("item:Sign In", 5), heldItem("item:Say Yes", 1)],
             agent: [heldItem("want:A:question:1", 3)], agentAt: 1,

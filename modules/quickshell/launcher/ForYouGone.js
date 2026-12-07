@@ -127,6 +127,29 @@ const HELD = "on:waitingOnYou:kind:";
 // critical notice comes that wasn't there.
 const LATELY = "on:waitingOnYou:lately:";
 
+// Sessions to Reopen stands at For You's top as one row, and says an
+// ending of its own only for the last boot's (Not Now): holding a session
+// another machine carried here, or one pi's host gave back, it took no d.
+// It's taken out as a row that holds rows is, by the sessions it held
+// then: out while it holds none that wasn't there, none of them
+// forgotten, and back once another comes. Its key reads as a kind's, so
+// the same record, letting go and counts hold it.
+const REOPEN = `${HELD}reopen`;
+
+// What For You bands Sessions to Reopen as: one thing, however many
+// sessions it holds, so out, that one item is what's left out.
+const REOPEN_ITEM = "agents:to-reopen";
+
+// The key Sessions to Reopen is kept out of For You by.
+function reopenKey() {
+    return REOPEN;
+}
+
+// What names Sessions to Reopen among For You's items.
+function reopenItem() {
+    return REOPEN_ITEM;
+}
+
 // The key one of Lately's rows is kept out of For You by, for its source.
 function latelyKey(source) {
     return `${LATELY}${source}`;
@@ -191,11 +214,12 @@ function anyHeld(gone) {
 
 // The names of everything inside the rows taken out, each true, given
 // what each holds now (`held`): what For You and its counts leave out.
+// Sessions to Reopen is one item whatever it holds, so out, it's that.
 function hiddenBy(gone, held) {
     const hidden = {};
     for (const key of Object.keys(held ?? {})) {
         if (holdsOnly(gone, key, held[key])) {
-            for (const name of held[key]) {
+            for (const name of key === REOPEN ? [REOPEN_ITEM] : held[key]) {
                 hidden[name] = true;
             }
         }

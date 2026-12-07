@@ -43,5 +43,8 @@
   u, a filter finding what it holds all the while, and the margin's in-tray saying that count
   and dark at none; and Desktop standing there for a critical notice unread goes on d by
   Clear It, out of For You at once and back among Now's own rows with nothing read, off For
-  You's count and the in-tray's, back on a critical notice that wasn't there or on u
+  You's count and the in-tray's, back on a critical notice that wasn't there or on u; and
+  Sessions to Reopen holding a session another machine carried here goes on d by Clear It,
+  the last boot's put off, out of For You and off every count, back on a session that wasn't
+  there or on u
 ''
