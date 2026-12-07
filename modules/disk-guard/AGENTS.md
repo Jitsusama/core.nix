@@ -811,8 +811,9 @@ or launchd, and [`home.nix`][2] the account's.
   listing runs expires routine generations in the step that begins that
   listing and young ones in the step that begins the next. Generations
   that expire while the second runs wait out its rest, the guard saying
-  so, since any account may ask for a pass that expires and each listing
-  could otherwise bring the next without end. Nearly full no listing owes
+  so once, at the first that finds a rest owed, since any account may
+  ask for a pass that expires and each listing could otherwise bring
+  the next without end. Nearly full no listing owes
   a rest, so nothing is said of one and a listing begun there ends the
   row, though an ask given there skips no rest short of it. A listing
   that failed rests the same however full the store, since it freed
