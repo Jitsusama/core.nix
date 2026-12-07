@@ -4,6 +4,11 @@
 # train's tip, and no train made unsigned where the checkout signs. The
 # gate's own cases are in merge-gate-test.sh.
 #
+# Long because each case makes heads, trains and mains of its own in
+# that one repository, the later on what the earlier landed, and main's
+# gate there is swapped as the cases go: split, each half would make
+# the repository and the stand-ins again.
+#
 #   merge-train-test.sh GATE TRAIN COUNTS
 set -euo pipefail
 
@@ -612,19 +617,28 @@ git tag -d origin/main > /dev/null
 # laid onto that main too, since the pass still carries, rather than
 # the writer be told to build the checks again. Main's gate here moves
 # main on by a commit of its own before it judges, the first time it is
-# asked, or each time where MOVES_ALWAYS is set.
+# asked, or each time where MOVES_ALWAYS is set; and once after it has
+# judged, where MOVES_AFTER names a file not yet there.
 git checkout -q -b moving "${west}"
 cat > scripts/merge-gate.sh << 'GATE'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ -n ${MOVES_ALWAYS:-} || ! -e ${MOVES_ONCE} ]]; then
-  : > "${MOVES_ONCE}"
+move() {
+  local at on
   git fetch -q origin main
   at=$(git rev-parse refs/remotes/origin/main)
   on=$(git commit-tree "${at}^{tree}" -p "${at}" -m "main moves on")
   git push -q origin "${on}:refs/heads/main"
+}
+if [[ -n ${MOVES_ALWAYS:-} || ! -e ${MOVES_ONCE} ]]; then
+  : > "${MOVES_ONCE}"
+  move
 fi
 bash "${RACE_GATE}" "$@"
+if [[ -n ${MOVES_AFTER:-} && ! -e ${MOVES_AFTER} ]]; then
+  : > "${MOVES_AFTER}"
+  move
+fi
 GATE
 git add scripts/merge-gate.sh
 git commit -q -m "a gate that moves main"
@@ -649,6 +663,25 @@ if [[ ${under} != "${west} main moves on" ]]; then
 fi
 if [[ $(git rev-parse -q --verify "${landed}^2" || true) != "${once}" ]]; then
   echo "FAIL and lays the same head there: ${said}" >&2
+  failed=1
+fi
+# Main moving between the gate's yes and the push is met the same way:
+# the push refuses rather than force, and the heads are laid once more.
+after=$(adds "${landed}" after)
+rode goes "riding ${after:0:12}" "a train is made on the main that moves after the gate" \
+  make "${after}"
+judged=$(made)
+pass "${judged}"
+west=$(moves "${landed}")
+MOVES_AFTER="${work}/moved-after" rode goes "main moved again under" \
+  "a train main moves under between the gate's yes and the push is laid again and lands" \
+  land "${judged}"
+git fetch -q origin main
+landed=$(git rev-parse refs/remotes/origin/main)
+under=$(git log -1 --format='%P %s' "${landed}^1")
+if [[ ${under} != "${west} main moves on" || ${said} != *"main is now ${landed:0:12}"* ]]; then
+  echo "FAIL it lands on the main that moved after the gate's yes, made on" \
+    "${west:0:12}: ${under}: ${said}" >&2
   failed=1
 fi
 # A main that moves every time ends the laying after three more, told
