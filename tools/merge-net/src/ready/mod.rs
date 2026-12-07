@@ -5,7 +5,8 @@
 //! merge as it stands, as a merge commit, when main moved none of its
 //! files since its base, as a rebased head's earlier run is judged
 //! ([`speakers`]). Before any of it, the merge-net asked is the one
-//! main builds (`built.rs`), and after it, each VM test `needs` named
+//! main builds (`built.rs`), or builds that one and hands it the ask
+//! (`handed.rs`), and after it, each VM test `needs` named
 //! passed at the head (`passes.rs`) and the checks that judge the whole
 //! tree pass at what the head lands as (`merged.rs`).
 //!
@@ -17,8 +18,10 @@
 //! else `~/.local/state/nix-offload/passed/COMMIT`), which keeps a line
 //! for each changed-checks run sent that passed, with its arguments.
 
+pub mod added;
 pub mod built;
 pub mod carried;
+pub mod handed;
 pub mod merged;
 pub mod overlap;
 pub mod own;
@@ -32,6 +35,30 @@ use std::path::{Path, PathBuf};
 use crate::apart::{
     LISTS, apart, cases_apart, checks_apart, is_cases, is_prose, lines_apart, prose_apart,
 };
+
+/// `text` as `ready` says it where the tree, nix or another program
+/// wrote it: each letter the terminal kit keeps from a terminal said as
+/// a space. Which those are is the kit's to say
+/// (`modules/terminal-kit/src/layout/words.rs`): what a terminal obeys
+/// and what a reader can't see, and not the joiners that shape a
+/// script or the tags that spell a flag. The kit drops most of them; a
+/// space here keeps the words either side apart, as these lines did
+/// before. A path is the tree's own text and a check's log is its own,
+/// and whoever asked `ready` keeps its last line: a newline in one
+/// would forge a line of what `ready` says, and a mark that turns text
+/// round would show a path as another.
+pub fn plainly(text: &str) -> String {
+    let plain = |letter: char| {
+        let mut bytes = [0; 4];
+        let alone: &str = letter.encode_utf8(&mut bytes);
+        if terminal_kit::layout::one_line(alone) == alone {
+            letter
+        } else {
+            ' '
+        }
+    };
+    text.chars().map(plain).collect()
+}
 
 /// Whether nix-offload's record for a commit holds a changed-checks run that
 /// passed there and built what it named, against a base `on_main` says

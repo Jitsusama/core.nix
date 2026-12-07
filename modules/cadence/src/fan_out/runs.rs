@@ -29,8 +29,9 @@
 //! under the lead is one thing too, said once to the lead while an ask
 //! stands refused for it: one mend cures them all, which no asker's
 //! own line shows; a why said is held through a read that leaves
-//! unjudged a row that may be a refused ask under the lead, for a day
-//! and no longer. A row that names no ask may be any of those said,
+//! unjudged a row that may be an ask under the lead refused for it,
+//! its own why unread or the same, for a day and no longer. A row
+//! that names no ask may be any of those said,
 //! and holds them all for a day of its own and no longer too, where
 //! they were said under a week ago. A state the signal
 //! doesn't know is said of to no one, and what was said of its ask
@@ -183,12 +184,7 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
     let (set, asker) = (part("set")?, part("asker")?);
     let age = now - timed(row)?;
     let given = part("why");
-    // Cleaned here as every line's words are, since it is kept as said
-    // under these words and told to the lead by them.
-    let why: String = clean(given.unwrap_or("the road gives no why"))
-        .chars()
-        .take(WHY_AT_MOST)
-        .collect();
+    let why = told_as(given.unwrap_or("the road gives no why"));
     let sized = format!(
         "{set}, asked by {asker} for {} cores and {} GiB,",
         part("cores").unwrap_or("unsaid"),
@@ -215,6 +211,14 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
         waits,
         refused_for: (!waits && given.is_some()).then_some(why),
     })
+}
+
+/// A why as a line tells it and as it is kept as said: cleaned here as
+/// every line's words are, since the lead is told by these words and
+/// a row is matched to a why said by them, and cut to
+/// [`WHY_AT_MOST`] characters.
+fn told_as(given: &str) -> String {
+    clean(given).chars().take(WHY_AT_MOST).collect()
 }
 
 /// What is due of the runs asked for: each that costs its asker said
@@ -292,12 +296,18 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .collect();
     // Of the rows unjudged, only one that may be a refused ask under
     // the lead holds a why said: one that waits can't be, nor can one
-    // whose asker reads and is none of the lead's.
-    let may_refuse = blind.iter().any(|row| {
-        let maybe_theirs = said(row, "asker").is_none_or(|asker| hub(asker).is_some());
-        maybe_theirs && cell(row, "state") != "waiting"
-    });
-    due.extend(one_why(look, &refused, may_refuse, state));
+    // whose asker reads and is none of the lead's. Each is kept with
+    // its own why where that reads, the only one it can be refused for.
+    let may_refuse: Vec<Option<String>> = blind
+        .iter()
+        .copied()
+        .filter(|row| {
+            let maybe_theirs = said(row, "asker").is_none_or(|asker| hub(asker).is_some());
+            maybe_theirs && cell(row, "state") != "waiting"
+        })
+        .map(|row| said(row, "why").map(told_as))
+        .collect();
+    due.extend(one_why(look, &refused, &may_refuse, state));
     due
 }
 
@@ -306,10 +316,17 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
 /// each asker's own line names its ask, and only the lead can see that
 /// one mend cures them all. `refused` pairs each such ask's why with
 /// its asker. A why said is kept while an ask is refused for it, and,
-/// where a row that may be such an ask went unjudged this read
-/// (`blind`), for under a day from the last read that found one. A
-/// kept time yet to come counts from this read ([`not_ahead`]).
-fn one_why(look: &Look, refused: &[(&str, &str)], blind: bool, state: &mut State) -> Vec<Line> {
+/// where a row that may be such an ask went unjudged this read, for
+/// under a day from the last read that found one: `blind` holds the
+/// own why of each such row, or none where it went unread, and a row
+/// whose why reads as another holds none but that. A kept time yet to
+/// come counts from this read ([`not_ahead`]).
+fn one_why(
+    look: &Look,
+    refused: &[(&str, &str)],
+    blind: &[Option<String>],
+    state: &mut State,
+) -> Vec<Line> {
     let mut sessions: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for (why, asker) in refused {
         sessions.entry(*why).or_default().insert(*asker);
@@ -317,8 +334,12 @@ fn one_why(look: &Look, refused: &[(&str, &str)], blind: bool, state: &mut State
     let said_for = &mut state.runs_refused_for;
     said_for.retain(|why, last| {
         not_ahead(last, look.now);
-        let lately = last.as_i64().is_some_and(|last| look.now - last < UNPROVEN);
-        sessions.contains_key(why.as_str()) || (blind && lately)
+        let ago = last.as_i64().and_then(|last| look.now.checked_sub(last));
+        let lately = ago.is_some_and(|ago| ago < UNPROVEN);
+        let held = blind
+            .iter()
+            .any(|own| own.as_ref().is_none_or(|own| own == why));
+        sessions.contains_key(why.as_str()) || (lately && held)
     });
     let mut due = Vec::new();
     for (why, theirs) in &sessions {

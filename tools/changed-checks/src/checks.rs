@@ -196,9 +196,15 @@ pub fn is_vm_test(name: &str) -> bool {
     name.starts_with("vm-")
 }
 
+/// What the check named so weighs in a chunk.
+pub fn weight(name: &str) -> usize {
+    if is_vm_test(name) { VM_TEST } else { 1 }
+}
+
 /// Split the names, in order, into chunks weighing at most `WEIGHT` each.
+/// An evaluation cuts them by what its checks cost as well, where that
+/// is known (`costs.rs`).
 pub fn chunks(names: &[String]) -> Vec<&[String]> {
-    let weight = |name: &String| if is_vm_test(name) { VM_TEST } else { 1 };
     let mut chunks = Vec::new();
     let (mut start, mut held) = (0, 0);
     for (at, name) in names.iter().enumerate() {
