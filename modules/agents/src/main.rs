@@ -282,11 +282,18 @@ fn own(
             return Some(json!({"heard": address}));
         }
         // What a line told, a want answered or a row's act changes comes
-        // back through the node's watches, so the loop is told he asked,
-        // and makes the rows at once for a moment after (floor.rs).
+        // back through the node's watches, so the loop is told he asked
+        // once the node has taken it, and makes the rows at once then and
+        // for a moment after (floor.rs). Told as the ask came, one the
+        // node never saw lifted the floor, for any program on the socket,
+        // and his moment could run out while the node, given five
+        // seconds, was still answering.
         if said["ask"] == "tell" {
-            let _ = told.send(Heard::Asked);
-            return Some(tell::answer(said, &routes, node.as_deref(), now));
+            let answer = tell::answer(said, &routes, node.as_deref(), now);
+            if answer.get("sent").is_some_and(node_took) {
+                let _ = told.send(Heard::Asked);
+            }
+            return Some(answer);
         }
         // Joel's words on a landing, sent to whoever landed it, and the
         // line kept of a talk told the loop, whose drawer says how it went.
@@ -311,18 +318,32 @@ fn own(
             });
         }
         if let Some(answered) = wants.answer(said, node.as_deref(), now) {
-            let _ = told.send(Heard::Asked);
+            if node_took(&answered) {
+                let _ = told.send(Heard::Asked);
+            }
             return Some(answered);
         }
         acts::steer_of(said, now).map(|steer| {
-            let _ = told.send(Heard::Asked);
-            match &node {
+            let answer = match &node {
                 Some(node) => acts::done(steer, node),
                 None => json!({"error": {"code": "unsteered",
                     "message": "this machine runs no node to steer it through"}}),
+            };
+            if node_took(&answer) {
+                let _ = told.send(Heard::Asked);
             }
+            answer
         })
     })
+}
+
+/// Whether the node may have taken the ask `answer` is to: it answered
+/// with no error, or was sent it and fell silent, so what came of it may
+/// yet come back through its watches.
+fn node_took(answer: &Value) -> bool {
+    answer
+        .get("error")
+        .is_none_or(|error| error["code"] == "unanswered")
 }
 
 /// Start New Work, where it can begin, whether the cloud can take it, and
@@ -428,15 +449,17 @@ fn sprouts_for_the_shell(
 
 /// The launcher opening on Agents asks the daemon nothing: its watch,
 /// paced while it's shut, is kept on with no pace. That's Joel looking,
-/// so the loop hears it as his and makes what the floor still owed
-/// (floor.rs): the rows he reads and acts on are then a making old, not
-/// up to a second. What the watch held back is told before this making,
-/// and the launcher takes only a source's first change after an opening
-/// as its rows being made (Steady.js's making), so a session that ended
-/// since the last making still dims where it stood.
+/// or a program walking the launcher from outside, which the shell
+/// opens it for as it does for his chord. So the loop hears a look and
+/// makes what the floor still owed (floor.rs), the rows he reads and
+/// acts on then a making old, not up to a second, and lifts nothing
+/// after it: heard as his ask, each walk of an agent's held the floor
+/// up for three seconds. What the watch held back is told before this
+/// making, and what the launcher takes of the two as an opening's rows
+/// being made is its own to say (Steady.js's making).
 fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
     shared.on_unpaced(Box::new(move || {
-        let _ = told.send(Heard::Asked);
+        let _ = told.send(Heard::Looked);
     }));
 }
 
@@ -690,7 +713,6 @@ fn serve(args: Args) -> Result<(), Failure> {
             inputs.quests.records().map(|(_, one)| one),
             served.but_landed(),
         );
-        floor.made(Instant::now());
         makings.made(began.elapsed(), any_moved, ahead);
         if let Some(line) = makings.said(Instant::now()) {
             eprintln!("{line}");
