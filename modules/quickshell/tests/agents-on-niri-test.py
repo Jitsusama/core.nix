@@ -4172,25 +4172,10 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
     and 10:27: "I have no clue how to step into a thread", "enter does nothing").
     """
     inbox = STEER / "VOID"
-    replies = inbox / "replies"
-    replies.mkdir(parents=True, exist_ok=True)
-    (STATE / "void").mkdir(parents=True, exist_ok=True)
     at = datetime.now().astimezone()
     clock = at.strftime("%H:%M")
     key = f"{at.strftime('%Y-%m-%d')} {clock}"
     asked = "is the thread fix in?"
-
-    def lay(talk: str, said: str) -> None:
-        """Lay what the void kept of a talk, as its inbox's replies hold it."""
-        lines = [
-            {"stage": "delivered", "at": at.isoformat(), "session": "s-void", "from": "joel",
-             "text": said},
-            {"stage": "replied", "at": at.isoformat(),
-             "text": f"Your orchestrator has it \u00b7 undo {clock}"},
-        ]  # fmt: skip
-        laid = replies / f"{talk}.jsonl.tmp"
-        laid.write_text("".join(json.dumps(line) + "\n" for line in lines))
-        laid.rename(laid.with_suffix(""))
 
     def steered(words: str) -> dict[str, Any]:
         """Give the steer these words went to the void in, once it's in the inbox."""
@@ -4206,14 +4191,13 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
             time.sleep(0.1)
         return cast("dict[str, Any]", sent[0])
 
-    lay(f"talk-{int(at.timestamp() * 1000)}", asked)
+    talk_laid(at, asked)
     events = [
         {"msg": "t1", "owner": "WCJQSG", "who": "Your orchestrator", "event": "routed"},
         {"msg": "t2", "re": "t1", "who": "Your orchestrator", "event": "answered",
          "text": "Not yet; tonight."},
     ]  # fmt: skip
-    with (STATE / "void" / "answers.jsonl").open("a") as file:
-        file.writelines(json.dumps({"line": key, "at": clock} | one) + "\n" for one in events)
+    answers_written(key, clock, events)
     before = set(inbox.glob("*.json"))
     line = shell.ipc("line")
     shell.as_account(line)
@@ -4261,6 +4245,123 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
     comes_back_picked(shell, asked)
     shell.as_account(line)
     shell.launcher_until(lambda shown: not shown["line"]["up"])
+
+
+def talk_laid(at: datetime, said: str) -> None:
+    """Lay what the void kept of a talk said at `at`, as its inbox's replies hold it."""
+    replies = STEER / "VOID" / "replies"
+    replies.mkdir(parents=True, exist_ok=True)
+    (STATE / "void").mkdir(parents=True, exist_ok=True)
+    clock = at.strftime("%H:%M")
+    lines = [
+        {"stage": "delivered", "at": at.isoformat(), "session": "s-void", "from": "joel",
+         "text": said},
+        {"stage": "replied", "at": at.isoformat(),
+         "text": f"Your orchestrator has it \u00b7 undo {clock}"},
+    ]  # fmt: skip
+    laid = replies / f"talk-{int(at.timestamp() * 1000)}.jsonl.tmp"
+    laid.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    laid.rename(laid.with_suffix(""))
+
+
+def answers_written(key: str, clock: str, events: list[Json]) -> None:
+    """Write what the void did with the line `key`, as its answers file holds it."""
+    with (STATE / "void" / "answers.jsonl").open("a") as file:
+        file.writelines(json.dumps({"line": key, "at": clock} | one) + "\n" for one in events)
+
+
+@pytest.mark.usefixtures("said_over")
+def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_from_it(
+    shell: Shell,
+) -> None:
+    """Ctrl+] in an open thread puts the line away and goes to the cell the void began for it.
+
+    Joel: "things that spawn from the void that i can track and then dive into" (2026-12-05
+    16:11). The foot offers it while typing as Esc Ctrl+], and once out of typing as Ctrl+],
+    going to the cell by its session's own title, never the void's words. The cell runs in
+    no window the sandbox can reach, so Go To says so, which shows the key went to it;
+    raising a window is the desktop VM tests'.
+    The launcher opens to say it by itself, which it does only once the line is down.
+    """
+    # Minutes before the cases either side of it, so its thread holds its own events alone.
+    at = datetime.now().astimezone() - timedelta(minutes=7)
+    clock = at.strftime("%H:%M")
+    key = f"{at.strftime('%Y-%m-%d')} {clock}"
+    asked = "is tern's fix begun?"
+    talk_laid(at, asked)
+    # The cell in small letters, as an owner may write it, and named as the void names it,
+    # which the foot never says (the void's spawned line of 4 December's shape). The
+    # orchestrator's taking up, an answer unseen, keeps the line listed; the orchestrator is
+    # here too, so the key goes to the cell only because it was begun after, by order.
+    events = [
+        {"msg": "f1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"},
+        {"msg": "f2", "re": "f1", "owner": "BOSSES", "who": "Your orchestrator",
+         "event": "taken", "text": "On it."},
+        {"event": "spawned", "cell": "listen", "who": "Tern's fix", "by": "WCJQSG"},
+    ]  # fmt: skip
+    answers_written(key, clock, events)
+
+    def goes_to(line: Json, pressed: str) -> bool:
+        """Whether the foot offers `pressed` whole, and it goes to the cell by its title.
+
+        The thread says the void's beginning in its own words, then, pinned under its steps,
+        the session the key goes to by that session's title, running, so not parked.
+        """
+        steps = [step["text"] for step in (line["thread"] or {}).get("steps", [])]
+        return (
+            [pressed, "follows it"] in line["footKeys"]
+            and line["hintsInside"]
+            and "Tern's fix began from it" in steps
+            and line["onIt"] == ["Listening Quest is on it now"]
+            and (line["follows"] or {})
+            == {"address": "LISTEN", "who": "Listening Quest", "parked": False}
+        )
+
+    line = shell.ipc("line")
+    shell.as_account(line)
+    try:
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["keys"] and asked in [one["line"] for one in shown["line"]["talks"]]
+            )
+        )
+        at_line = [one["line"] for one in shell.showing()["line"]["talks"]].index(asked)
+        # A key of another keymap first, as the cases before do, so the first Tab isn't lost.
+        shell.send_key("F24")
+        pick_by_tab(shell, at_line)
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                (shown["line"]["thread"] or {}).get("key") == key
+                and goes_to(shown["line"], "Esc Ctrl+]")
+            )
+        )
+        shell.send_key("esc")
+        shell.launcher_until(
+            lambda shown: shown["line"]["mode"] == "normal" and goes_to(shown["line"], "Ctrl+]")
+        )
+        since = shell.mark()
+        shell.send_key("ctrl-bracketright")
+        shell.launcher_until(lambda shown: not shown["line"]["up"])
+        # Go To's why it couldn't go, said as the launcher opens by itself, by the session's
+        # name; with the line still up as Go To answered, it would wait unsaid.
+        shell.launcher_ready()
+        shell.launcher_until(
+            lambda shown: any(
+                "Listening Quest not opened" in said.replace("\xa0", " ")
+                for said in shown["saying"]
+            )
+        )
+        # The journal says the key went nowhere, by the address alone.
+        deadline = time.monotonic() + 10
+        journal = "talk line: couldn't go from a thread to LISTEN"
+        while journal not in launcher_on_niri.logged_since(shell, since):
+            assert time.monotonic() < deadline, launcher_on_niri.logged_since(shell, since)
+            time.sleep(0.1)
+    finally:
+        if shell.showing()["line"]["up"]:
+            shell.as_account(line)
+        shell.close_launcher()
 
 
 def pick_by_tab(shell: Shell, at_line: int) -> None:

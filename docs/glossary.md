@@ -222,7 +222,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | humus | the folder every necromass is written into, a file a day for each machine; not a noun of `omni` | | `~/.local/state/humus/<machine>/<day>.jsonl` |
 | forage | a cell's own purpose, with the research, plans and reports it keeps for it, which go with the cell and end with it | | `mycelium forage`, the `forage` kind |
 | finder | a float that finds one thing among many as its name is typed, the chosen one shown beside the list: Neovim's over files, the portal's over the node's cells | | `finder` |
-| portal | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying which cell it is, how it stands and how many cells need Joel anywhere, with nothing ever beside the cell | | `portal` |
+| portal | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying how many cells need Joel anywhere and, once he takes the keys from the cell, which cell it is and how it stands, with nothing ever beside the cell | | `portal` |
 | address | a peer's own group on the mesh, six letters | | |
 | group | a set of peers a mesh message goes to, such as an orchestration's | | `#quest/<id>` |
 | question | a mesh message asking peers for an answer | mesh question | `intent: question` |

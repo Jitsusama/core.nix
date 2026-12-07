@@ -5,10 +5,14 @@
 // opened the fold, what the void calls it and the messages it is, in the note face (Joel at
 // 17:48 on 2026-11-13, 8GYNJ6 [851e94b2]: "i need a way to drill into them ... they lack the
 // nerdiness of other things"). It stands no taller than `room`, in whole lines, and scrolls a
-// line at a time by the wheel and by j and k, as the list does (TalkSpoken.qml).
+// line at a time by the wheel and by j and k, as the list does (TalkSpoken.qml). The step
+// naming where Ctrl+] goes stands pinned under them, an empty line on, whole however far
+// they're scrolled, so the key is never offered with its name or "parked" out of sight
+// (TalkThread.js's onItOf); with too little room it stands taller by the pin (roomsOf).
 pragma ComponentBehavior: Bound
 import qs
 import QtQuick
+import "TalkThread.js" as Thread
 
 Item {
     id: thread
@@ -27,16 +31,18 @@ Item {
     readonly property real pitch: Theme.level.words.pitch
     readonly property real whole: lines.height
     readonly property int scrolled: Math.round(view.contentY / pitch)
-    height: Math.min(whole, Math.max(pitch, Math.floor(room / pitch) * pitch))
-
-    // His words first, said as a step of his own is.
-    readonly property var entries: shown === null ? [] : [{ text: shown.line, answer: false,
-        mine: true, by: "", side: shown.side, nerd: shown.nerd }].concat(shown.steps)
+    // What's scrolled and what's pinned, and the room each takes (TalkThread.js).
+    readonly property var divided: Thread.splitOf(shown)
+    readonly property var entries: divided.scrolled
+    readonly property var pinned: divided.pinned
+    readonly property var rooms: Thread.roomsOf({ whole, room, pitch, gap, nerdy,
+        lines: pinned.length === 0 ? 0 : Math.max(1, onIt.lineCount) })
+    readonly property real scrolledRoom: rooms.scrolled
+    height: rooms.scrolled + rooms.pinned
 
     // `count` lines down, or up where it's less than nothing, as far as there is.
     function scroll(count) {
-        const furthest = Math.max(0, whole - height);
-        view.contentY = Math.max(0, Math.min(furthest, (scrolled + count) * pitch));
+        view.contentY = Math.max(0, Math.min(rooms.furthest, (scrolled + count) * pitch));
     }
 
     onShownChanged: {
@@ -48,7 +54,7 @@ Item {
     Flickable {
         id: view
         width: thread.width
-        height: thread.height + face.descent
+        height: thread.scrolledRoom + face.descent
         contentWidth: width
         contentHeight: thread.whole + face.descent
         clip: true
@@ -175,5 +181,39 @@ Item {
                 }
             }
         }
+    }
+
+    // The pinned step in the voice, as the steps it follows are, wrapped whole, so a long
+    // title never cuts "parked" off its end; its fold's line under it while za has opened it.
+    Text {
+        id: onIt
+        visible: thread.pinned.length > 0
+        x: thread.textAt
+        y: thread.scrolledRoom + thread.gap + thread.pitch - baselineOffset
+        width: thread.width - x
+        text: thread.pinned[0]?.text ?? ""
+        textFormat: Text.PlainText
+        color: Theme.muted
+        wrapMode: Text.Wrap
+        lineHeight: thread.pitch
+        lineHeightMode: Text.FixedHeight
+        font.family: Theme.level.voice.family
+        font.italic: Theme.level.voice.italic
+        font.pointSize: Theme.level.voice.pointSize
+        font.variableAxes: Theme.level.voice.variableAxes
+    }
+    Text {
+        visible: onIt.visible && thread.nerdy
+        x: thread.textAt
+        y: onIt.y + onIt.baselineOffset + Math.max(1, onIt.lineCount) * thread.pitch
+            - baselineOffset
+        width: thread.width - x
+        text: thread.pinned[0]?.nerd ?? ""
+        textFormat: Text.PlainText
+        color: Theme.muted
+        elide: Text.ElideRight
+        font.family: Theme.level.note.family
+        font.pointSize: Theme.level.note.pointSize
+        font.features: { "tnum": 1 }
     }
 }

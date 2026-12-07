@@ -5,7 +5,9 @@
 // `the-talk-line-says-what-became-of-its-words` check copies
 // modules/quickshell/TalkLine.js, SessionTalks.js, the Told.js they import and
 // tests/lib/Expect.js beside this file and runs
-// `qml -platform offscreen talk-line.qml`.
+// `qml -platform offscreen talk-line.qml`. Long because a line's thread, where it goes and
+// how its room is shared are made from the same lines, events and words as the line's own
+// cases, built once at the top here and read by both.
 import QtQuick
 import "Expect.js" as Expect
 import "TalkLine.js" as Said
@@ -407,7 +409,9 @@ QtObject {
             const threadWords = { has: "{who} has it", tookUp: "{who} took it up",
                 letGo: "{who} let it go", taken: "taken back", sent: "sent",
                 waiting: "waiting on {who}", void: "the void", picks: "picks a line",
-                opens: "opens it", back: "back to the lines" };
+                opens: "opens it", back: "back to the lines", began: "{who} began from it",
+                follows: "follows it", onIt: "{who} is on it now",
+                onItParked: "{who} is on it now, parked" };
             const threaded = Object.assign(Said.begun("VOID", "is the fix in?", "is the fix in?",
                 when(20, 30)), { key: "2026-11-13 20:30" });
             const threadEvents = [
@@ -570,6 +574,247 @@ QtObject {
             Expect.same("while the void can undo it, :take follows",
                 footed({ takes: "Take It Back" }),
                 [["Tab", "picks a line"], [":take", "take it back"]]);
+
+            // Ctrl+] follows a thread to the cell the void began for it, else to whoever has
+            // the line now, where either is a session Go To reaches, named by its own title;
+            // a cell named may have ended, and the void says nothing of that (8GYNJ6
+            // [d7c2c7b0]).
+            const began = (cell, who) => ({ line: "2026-11-13 20:30", event: "spawned", cell,
+                who, at: "20:35" });
+            const spawning = threadEvents.concat([began("t1he7s", "Tern's fix"),
+                began("FXLDGN", "Delta deploy"),
+                { line: "2026-11-13 20:29", event: "spawned", cell: "OTHER1", who: "Other" }]);
+            // Go To's reach as Agents answers it: the title of a session here, else nothing.
+            const titles = { T1HE7S: "Tern", FXLDGN: "Delta Deploy", WCJQSG: "Orchestration",
+                OTHER1: "Other", A1: "Alpha", B1: "Beta" };
+            const hereAre = addresses => address => (addresses.includes(address)
+                ? titles[address] : null);
+            Expect.same("it goes to the newest cell begun for the line that's still here",
+                [Thread.followed("2026-11-13 20:30", spawning,
+                    hereAre(["T1HE7S", "FXLDGN", "WCJQSG", "OTHER1"])),
+                Thread.followed("2026-11-13 20:30", spawning, hereAre(["T1HE7S", "WCJQSG"]))],
+                [{ address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "T1HE7S", who: "Tern" }]);
+            // A line as the void wrote one on 4 December, word for word.
+            const wroteBegun = { line: "2026-12-04 16:34", event: "spawned", cell: "FXLDGN",
+                who: "Delta deploy", at: "16:15", by: "WCJQSG",
+                note: "backfilled from the owner's reply" };
+            Expect.same("a cell is followed as the void writes its beginning",
+                Thread.followed("2026-12-04 16:34", [wroteBegun], hereAre(["FXLDGN"])),
+                { address: "FXLDGN", who: "Delta Deploy" });
+            // Who has the line now, as the thread says it: the last routing, taking up or
+            // reply names them, and nobody has it once it's let go or taken back.
+            const onLine = (event, owner) => ({ line: "2026-11-13 20:30", event, owner,
+                who: "Somebody" });
+            const holding = events => [
+                Thread.followed("2026-11-13 20:30", events, hereAre(["A1"])),
+                Thread.followed("2026-11-13 20:30", events, hereAre(["A1", "B1"]))];
+            const alpha = { address: "A1", who: "Alpha" };
+            const beta = { address: "B1", who: "Beta" };
+            Expect.same("with none begun still here, it goes to whoever has the line now",
+                [holding([onLine("routed", "a1")]),
+                    holding([onLine("routed", "A1"), onLine("routed", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("taken", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("replied", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("answered", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("let-go", "A1")]),
+                    holding([onLine("routed", "A1"), onLine("undone")]),
+                    holding([onLine("routed", "A1"), onLine("routed")]),
+                    holding([onLine("let-go", "A1"), onLine("routed", "B1")]),
+                    holding([onLine("routed", "A1"), onLine("taken", "A1"),
+                        onLine("landed", "A1")]),
+                    holding([onLine("routed", "A1"), onLine("answered", "A1"),
+                        onLine("replied", "B1")])],
+                [[alpha, alpha], [null, beta], [null, beta], [null, beta], [null, null],
+                    [null, null], [null, null], [null, null], [null, beta], [null, null],
+                    [null, beta]]);
+            // A line taken up as the void writes one, its owner named, as each of the 196 on
+            // Joel's machine is on 6 December; this one word for word, its text cut.
+            const wroteTaken = { line: "2026-12-06 01:07", msg: "6bdc2d59", re: "08185cac",
+                owner: "WCJQSG", who: "Your orchestrator", event: "taken", at: "01:08",
+                text: "WCJQSG: taken up at 01:08 EST." };
+            const ownedTaken = threadEvents.map(event => (event.event === "taken"
+                ? Object.assign({}, event, { owner: "WCJQSG" }) : event));
+            // Till its answer or its landing, after which the list says it waits on nobody.
+            const untilOf = ending => Thread.followed("2026-11-13 20:30",
+                ownedTaken.filter(event => !ending.includes(event.event)), hereAre(["WCJQSG"]));
+            Expect.same("a line taken up is followed to whoever took it, until it's answered",
+                [Thread.followed("2026-12-06 01:07", [wroteTaken], hereAre(["WCJQSG"])),
+                    untilOf(["let-go", "answered", "landed"]), untilOf(["let-go", "landed"]),
+                    untilOf(["let-go", "answered"]), untilOf([])],
+                [{ address: "WCJQSG", who: "Orchestration" },
+                    { address: "WCJQSG", who: "Orchestration" }, null, null, null]);
+            Expect.same("a line let go since is followed only to a cell begun from it",
+                [Thread.followed("2026-11-13 20:30", threadEvents, hereAre(["WCJQSG"])),
+                    Thread.followed("2026-11-13 20:30", spawning, hereAre(["WCJQSG", "T1HE7S"]))],
+                [null, { address: "T1HE7S", who: "Tern" }]);
+            // Whichever of the newest cell still here and whoever has the line came last, so
+            // it's the thread's last word of who is on it; a taking back ends only the holder.
+            const lastOf = events => Thread.followed("2026-11-13 20:30", events,
+                hereAre(["A1", "FXLDGN"]));
+            Expect.same("it goes to whichever of a cell begun and whoever has it came last",
+                [lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy"),
+                    onLine("taken", "A1")]),
+                    lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy")]),
+                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "B1")]),
+                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "A1"),
+                        onLine("undone")]),
+                    lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy"),
+                        onLine("let-go", "A1")]),
+                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "A1"),
+                        began("GONE1", "Gone")])],
+                [alpha, { address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "FXLDGN", who: "Delta Deploy" },
+                    { address: "FXLDGN", who: "Delta Deploy" }, alpha]);
+            Expect.same("and where Go To can't go, or there's no line, it goes nowhere",
+                [Thread.followed("2026-11-13 20:30", spawning, hereAre(["OTHER1"])),
+                    Thread.followed("2026-11-13 20:30", [onLine("routed", "A1")], () => ""),
+                    Thread.followed("", spawning.concat([{ line: "", event: "routed",
+                        owner: "WCJQSG", who: "Your orchestrator" }]), hereAre(["WCJQSG"])),
+                    Thread.followed("2026-11-13 20:30", null, hereAre(["WCJQSG"])),
+                    Thread.followed("2026-11-13 20:30", [began("", "Nobody"),
+                        { line: "2026-11-13 20:30", event: "spawned", who: "Nobody" }],
+                        () => "Anyone")],
+                [null, null, null, null, null]);
+            // Each asking walks every session, so it's asked once an address, a cell begun
+            // and gone then routed to as often, and with no thread nothing is read at all
+            // (0AC8C136 [804bd9fc]).
+            const askedOf = [];
+            const counting = address => {
+                askedOf.push(address);
+                return address === "WCJQSG" ? "Orchestration" : null;
+            };
+            const rerouted = [began("GONE1", "Gone")]
+                .concat([0, 1, 2].map(() => onLine("routed", "gone1")),
+                    [began("T1HE7S", "Tern's fix"), began("t1he7s", "Tern's fix")]);
+            Thread.followed("2026-11-13 20:30", rerouted, counting);
+            const unread = { filter: () => { throw new Error("the events were read"); } };
+            Expect.same("each address is asked once, and with no thread none is, nor any event",
+                [askedOf, Thread.followed("", unread, counting), askedOf.length],
+                [["GONE1", "T1HE7S"], null, 2]);
+            Expect.same("a cell begun from the line is said in the thread",
+                Thread.threadOf(threaded, [began("FXLDGN", "Delta deploy")], threadWords)
+                    .steps.map(step => [step.text, step.side, step.answer]),
+                [["Delta deploy began from it", "20:35", false]]);
+            // Go To's reach as Agents answers it, over a stand-in holding the void and two
+            // sessions, one with no title.
+            const heldHere = { VOID: { title: "Void Quest" },
+                LISTEN: { title: "Listening Quest" }, BARE: { title: "" },
+                BLANK: { title: " \t" } };
+            const agents = { isVoid: address => address === "VOID",
+                heldAt: address => heldHere[address] ?? null };
+            Expect.same("Go To reaches a session still here by its title, never the void",
+                [Thread.reachedBy(null, "LISTEN"), Thread.reachedBy(agents, "VOID"),
+                    Thread.reachedBy(agents, "GONE"), Thread.reachedBy(agents, "BARE"),
+                    Thread.reachedBy(agents, "BLANK"), Thread.reachedBy(agents, "LISTEN")],
+                [null, null, null, "BARE", "BLANK", "Listening Quest"]);
+            // Nowhere is null itself, as the view asks it, never undefined, each way out.
+            Expect.same("a thread that goes nowhere gives null",
+                [Thread.followed("2026-11-13 20:30", [], hereAre([])),
+                    Thread.followed("", spawning, hereAre(["T1HE7S"])),
+                    Thread.followed("2026-11-13 20:30", [onLine("routed", "A1")], () => ""),
+                    Thread.followed("2026-11-13 20:30", spawning, hereAre([])),
+                    Thread.followed("2026-11-13 20:30",
+                        [Object.assign(onLine("routed", ""), { cell: "A1" })], hereAre(["A1"]))]
+                    .map(String),
+                ["null", "null", "null", "null", "null"]);
+            // The thread's last step names where Ctrl+] goes by the session's own title, and
+            // that it's parked, the address under the fold; none where it goes nowhere.
+            const listening = { address: "LISTEN", who: "Listening Quest" };
+            const onItSteps = (follows, parked) => Thread.drawnOf(Thread.threadOf(threaded,
+                [began("listen", "Tern's fix")], threadWords),
+                Thread.goingOf(Thread.goingSaid(follows, parked)), threadWords)
+                .steps.map(step => [step.text, step.nerd, step.follows === true]);
+            Expect.same("the thread's last step says who Ctrl+] goes to, and if parked",
+                [onItSteps(listening, false), onItSteps(listening, true), onItSteps(null, true),
+                    Thread.drawnOf(null, listening, threadWords)],
+                [[["Tern's fix began from it", "spawned", false],
+                    ["Listening Quest is on it now", "at LISTEN", true]],
+                    [["Tern's fix began from it", "spawned", false],
+                        ["Listening Quest is on it now, parked", "at LISTEN", true]],
+                    [["Tern's fix began from it", "spawned", false]], null]);
+            // What's scrolled and what's pinned, and how the room is shared between them, a
+            // line and a gap of 1 apart: the pin whole, the scrolled steps the rest in whole
+            // lines, at least one, scrolling to their end.
+            const onItThread = Thread.drawnOf(Thread.threadOf(threaded,
+                [began("listen", "Tern's fix")], threadWords), listening, threadWords);
+            const splitSaid = split => [split.scrolled.map(step => step.text),
+                split.pinned.map(step => step.text)];
+            Expect.same("a thread's on-it step is pinned apart, his words first above",
+                [splitSaid(Thread.splitOf(onItThread)), splitSaid(Thread.splitOf(null)),
+                    splitSaid(Thread.splitOf(Thread.drawnOf(Thread.threadOf(threaded, [],
+                        threadWords), null, threadWords)))],
+                [[["is the fix in?", "Tern's fix began from it"],
+                    ["Listening Quest is on it now"]], [[], []], [["is the fix in?"], []]]);
+            const roomed = (whole, room, lines, nerdy) => Thread.roomsOf({ whole, room,
+                pitch: 1, gap: 1, lines, nerdy });
+            Expect.same("the pin takes its lines whole, and the scrolled steps the rest",
+                [roomed(5, Infinity, 1, false), roomed(30, 10, 1, false), roomed(30, 10, 1, true),
+                    roomed(30, 10, 2, false), roomed(30, 10, 0, false), roomed(30, 2.5, 1, false),
+                    roomed(5, 10, 0, false)],
+                [[2, 5, 0], [2, 8, 22], [3, 7, 23], [3, 7, 23], [0, 10, 20], [2, 1, 29], [0, 5, 0]]
+                    .map(([pinned, scrolled, furthest]) => ({ pinned, scrolled, furthest })));
+            // Where it goes is held as text, the same while it is, read back whole.
+            Expect.same("where Ctrl+] goes is said the same while it is, and read back",
+                [Thread.goingSaid(listening, false) === Thread.goingSaid(
+                    { address: "LISTEN", who: "Listening Quest" }, false),
+                    Thread.goingSaid(listening, true) === Thread.goingSaid(listening, false),
+                    Thread.goingSaid(null, true), String(Thread.goingOf("")),
+                    Thread.goingOf(Thread.goingSaid(listening, true))],
+                [true, false, "", "null",
+                    { address: "LISTEN", who: "Listening Quest", parked: true }]);
+            // A title is named by its first line with words, as the step says it on one.
+            const lined = { isVoid: () => false,
+                heldAt: address => ({ L1: { title: "Tern\nYour orchestrator let it go" },
+                    L2: { title: "\u2028Tern" }, L3: { title: "Tern \r\nmore" } })[address] };
+            Expect.same("a session is named by its title's first line",
+                ["L1", "L2", "L3"].map(address => Thread.reachedBy(lined, address)),
+                ["Tern", "Tern", "Tern"]);
+            // The journal says whether Go To took the key, by the address alone, and the
+            // launcher says a session gone by the press is gone.
+            Expect.same("the journal says the key went only where Go To took it",
+                [Thread.wentFor({ went: true }, "LISTEN"), Thread.wentFor({ went: false }, "A1"),
+                    Thread.wentFor(null, "B1")],
+                [{ said: "talk line: went from a thread to LISTEN", gone: false },
+                    { said: "talk line: couldn't go from a thread to A1", gone: false },
+                    { said: "talk line: couldn't go from a thread to B1", gone: true }]);
+            // Go To's telling waits while the launcher is up, so the key is offered only in
+            // an open thread with the launcher neither open nor opening.
+            const launcherAt = (open, opening) => ({ open, opening });
+            Expect.same("Ctrl+] is offered only in an open thread with the launcher down",
+                [Thread.followable(null, launcherAt(false, false)),
+                    Thread.followable({ key: "k" }, launcherAt(true, false)),
+                    Thread.followable({ key: "k" }, launcherAt(false, true)),
+                    Thread.followable({ key: "k" }, launcherAt(false, false))],
+                [false, false, false, true]);
+            // Its word is the key's own, as every key's is: the thread above says who began
+            // from the line or has it, and a name beside the other keys outgrows the foot.
+            Expect.same("in a thread that follows somewhere, the foot says Ctrl+] follows it",
+                [footed({ threadOpen: true, typing: false, follows: true }),
+                    footed({ threadOpen: true, follows: true }),
+                    footed({ threadOpen: true, follows: false }),
+                    footed({ threadOpen: false, opens: true, follows: true })],
+                [[["-", "back to the lines"], ["Ctrl+]", "follows it"]],
+                    [["Esc -", "back to the lines"], ["Esc Ctrl+]", "follows it"]],
+                    [["Esc -", "back to the lines"]], [["\u21b5", "opens it"]]]);
+            // The widest foot, all three, in order, typing and in normal.
+            const widest = typing => footed({ threadOpen: true, typing, follows: true,
+                takes: "Take It Back" });
+            Expect.same("in a thread with :take, the foot says all three in order",
+                [widest(true), widest(false)],
+                [[["Esc -", "back to the lines"], ["Esc Ctrl+]", "follows it"],
+                    [":take", "take it back"]],
+                    [["-", "back to the lines"], ["Ctrl+]", "follows it"],
+                        [":take", "take it back"]]]);
+            // A foot short of room gives way by whole hints from its end, measured as KeyHints
+            // measures them, here a letter a unit and a mark of 1 between key and word.
+            const lettered = (key, word) => key.length + 1 + word.length;
+            const fitIn = room => Thread.fittedKeys(widest(true), room, lettered, 2).length;
+            Expect.same("the foot keeps as many whole hints as fit, from its start",
+                [fitIn(1000), fitIn(23 + 2 + 21 + 2 + 18), fitIn(23 + 2 + 21 + 2 + 17),
+                    fitIn(23 + 2 + 21), fitIn(23), fitIn(22), fitIn(0)],
+                [3, 3, 2, 2, 1, 0, 0]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);

@@ -221,7 +221,7 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
                 Exit::Refused,
                 format!("the node refused to say session {id}"),
             )
-            .because(format!("it answered: {refused}"))
+            .because(format!("it answered: {}", reason(&refused)))
             .try_this("mycelium sessions")
         })?
         .ok_or_else(|| {
@@ -229,6 +229,19 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
                 .because(format!("it answered nothing for session {id}"))
                 .try_this("mycelium sessions")
         })
+}
+
+/// Why the node refused, in the words Joel reads in the window held:
+/// its message, as the daemons' interface gives an error one
+/// (docs/daemons.md), or an error that is only words, else its code,
+/// and never the error's JSON.
+fn reason(refused: &Value) -> &str {
+    refused
+        .get("message")
+        .and_then(Value::as_str)
+        .or_else(|| refused.as_str())
+        .or_else(|| refused.get("code").and_then(Value::as_str))
+        .unwrap_or("no reason")
 }
 
 #[cfg(test)]
@@ -243,6 +256,21 @@ mod tests {
             realm: realm.map(str::to_owned),
             runtime: Some(PathBuf::from("/run/user/1000")),
             state: None,
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_said_by_its_message_its_words_or_its_code_and_never_its_json() {
+        for (refused, said) in [
+            (
+                json!({"code": "refused", "message": "not yours to read"}),
+                "not yours to read",
+            ),
+            (json!("the node is starting"), "the node is starting"),
+            (json!({"code": "unknown-kind"}), "unknown-kind"),
+            (json!({"detail": [1, 2]}), "no reason"),
+        ] {
+            assert_eq!(reason(&refused), said, "the reason for {refused}");
         }
     }
 

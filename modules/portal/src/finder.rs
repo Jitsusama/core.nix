@@ -13,11 +13,12 @@
 //! size of window at a time.
 
 use crossterm::style::Color;
+use daemon_serve::watch::Held;
 use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width};
 use terminal_kit::{Exit, Failure};
 
-use crate::cells::{Cell, Standing};
+use crate::cells::{self, Cell, Standing};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
 use crate::theme::Theme;
@@ -95,6 +96,29 @@ pub fn place(cell: &Cell) -> (String, &str) {
     (cell.name.to_lowercase(), &cell.address)
 }
 
+/// The cells that need Joel, in the order the list shows them. Next
+/// goes through them in it and the line counts the cell shown's place
+/// and their number from it, so none of the three can say another
+/// order or another set than the rest.
+pub fn needing(held: &Held) -> Vec<Cell> {
+    let mut needing = cells::needing(held);
+    needing.sort_by(|one, other| place(one).cmp(&place(other)));
+    needing
+}
+
+/// What a window opens on where no cell was asked for.
+#[derive(Debug)]
+pub struct Opening<Joins> {
+    pub cell: Cell,
+    /// What `joins` gave to join it.
+    pub joins: Joins,
+    /// Whether the finder floats over it, for him to choose from.
+    pub chooses: bool,
+    /// The addresses of the cells passed over for it, which couldn't
+    /// be joined: the window's line names no key to those.
+    pub shut: Vec<String>,
+}
+
 /// The cell a window opens on where none was asked for, with what
 /// `joins` gave to join it, and whether the finder floats over it. That
 /// is the first cell that needs Joel, in the order the list shows, and
@@ -116,16 +140,24 @@ pub fn place(cell: &Cell) -> (String, &str) {
 pub fn opening<Joins>(
     all: &[Cell],
     joins: impl Fn(&Cell) -> Result<Result<Joins, Failure>, Failure>,
-) -> Result<(Cell, Joins, bool), Failure> {
+) -> Result<Opening<Joins>, Failure> {
     let listed = matching(all, "");
     let mut refused = None;
+    let mut shut = Vec::new();
     for cell in &listed {
         match joins(cell)? {
-            Ok(joined) => {
-                let chooses = cell.standing != Standing::NeedsYou;
-                return Ok((cell.clone(), joined, chooses));
+            Ok(joins) => {
+                return Ok(Opening {
+                    cell: cell.clone(),
+                    joins,
+                    chooses: cell.standing != Standing::NeedsYou,
+                    shut,
+                });
             }
-            Err(why) => refused = refused.or(Some(why)),
+            Err(why) => {
+                refused = refused.or(Some(why));
+                shut.push(cell.address.clone());
+            }
         }
     }
     let Some(first) = refused else {
@@ -552,10 +584,9 @@ mod tests {
         found.iter().map(|cell| cell.address.as_str()).collect()
     }
 
-    /// What a window with no cell asked for opens on, as its address
-    /// and whether the finder floats, where `joins` says which cells
-    /// can be joined.
-    fn opens(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<(String, bool), String> {
+    /// What a window with no cell asked for opens on, where `joins`
+    /// says which cells can be joined.
+    fn opening_on(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<Opening<()>, Failure> {
         opening(all, |cell| {
             Ok(if joins(&cell.address) {
                 Ok(())
@@ -564,8 +595,13 @@ mod tests {
                 Err(Failure::new(Exit::NotFound, what).because("it ended"))
             })
         })
-        .map(|(cell, (), chooses)| (cell.address, chooses))
-        .map_err(|why| why.json(false).to_string())
+    }
+
+    /// That, as its address and whether the finder floats.
+    fn opens(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<(String, bool), String> {
+        opening_on(all, joins)
+            .map(|opening| (opening.cell.address, opening.chooses))
+            .map_err(|why| why.json(false).to_string())
     }
 
     #[test]
@@ -582,6 +618,18 @@ mod tests {
         // chooses from, the stuck before the moving.
         let opened = opens(&some(), |address| !matches!(address, "ROOMS2" | "MIRROR"));
         assert_eq!(opened, Ok(("ROOMS1".to_owned(), true)));
+        // The cells passed over are said, so the window names no key
+        // to them; none is where the first listed joined.
+        let shut = |joins: fn(&str) -> bool| {
+            opening_on(&some(), joins)
+                .map(|opening| opening.shut)
+                .map_err(|why| why.what)
+        };
+        assert_eq!(
+            shut(|address| !matches!(address, "ROOMS2" | "MIRROR")),
+            Ok(vec!["ROOMS2".to_owned(), "MIRROR".to_owned()])
+        );
+        assert_eq!(shut(|_| true), Ok(vec![]));
     }
 
     #[test]
