@@ -25757,6 +25757,46 @@ mod tests {
         );
     }
 
+    // 7 December 2026: a node sharing 710 quests asked its disk, at
+    // each look of each link to a worker, a second apart, whether that
+    // worker was given each of them, though a worker is given a few.
+    #[test]
+    fn a_workers_look_asks_the_disk_of_no_quest_it_wasnt_given() {
+        const KEPT: [&str; 3] = [
+            "QEST-20261014-TERNQR",
+            "QEST-20261016-TERNQT",
+            "QEST-20261017-TERNQU",
+        ];
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Given\n");
+        for id in KEPT {
+            shared(&skiff, id, "# Kept\n");
+        }
+        skiff.places.give("tern", QUEST).expect("given to read");
+        let mut near = skiff.exchange(&tern).for_worker();
+        given_asked_here();
+        let said = holds_said(&mut near);
+        assert!(
+            said.contains("record/README.md"),
+            "the quest given is said: {said:?}"
+        );
+        let asked: BTreeSet<String> = given_asked_here().into_iter().collect();
+        assert_eq!(
+            asked,
+            BTreeSet::from([QUEST.to_owned()]),
+            "and the disk is asked of that quest's mark alone"
+        );
+        // And so at a look that finds nothing new, which asks again.
+        near.look().expect("skiff looks again");
+        let asked: BTreeSet<String> = given_asked_here().into_iter().collect();
+        assert_eq!(
+            asked,
+            BTreeSet::from([QUEST.to_owned()]),
+            "and at a later look, which asks of that mark again"
+        );
+    }
+
     // Council 000022 on the room-made quest: a worker says `Shares` again
     // whenever what it shares changes, as when a second lane on a room
     // makes a quest, and this end then let go every ask it had made of
