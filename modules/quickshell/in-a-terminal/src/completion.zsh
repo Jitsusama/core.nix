@@ -2,7 +2,8 @@
 # zsh's completion for launcher, which `launcher completion zsh` writes:
 # its commands, and after `show` or `do` the rows the place the steps typed
 # so far reach holds, which launcher asks the running desktop for (`launcher names
-# <step ...>`), so what's offered is what the launcher holds now.
+# <step ...>`), so what's offered is what the launcher holds now. After `find`
+# come words to type, which nothing can offer.
 
 _launcher() {
   local -a typed commands named
@@ -21,6 +22,7 @@ _launcher() {
   case $typed[1] in
     show) [[ $PREFIX == -* ]] && { compadd -- --drawers --json; return; } ;;
     do) [[ $PREFIX == -* ]] && { compadd -- --yes --; return; } ;;
+    find) [[ $PREFIX == -* ]] && compadd -- --json; return ;;
     *) return 1 ;;
   esac
   named=(${(f)"$(_call_program names launcher names ${(q)typed[2,-1]} 2>/dev/null)"})

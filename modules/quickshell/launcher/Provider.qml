@@ -199,6 +199,24 @@ Scope {
     function awaits(letters) {
         return false;
     }
+    // Whether an answer to its search of these letters is still on its
+    // way, for a terminal's `launcher find`, which asks again while one
+    // is rather than tell what stood before it (Launcher.qml's foundFor):
+    // a search it awaits, or one through its ReadyRows still asked. One
+    // that asks a daemon another way says so itself, as People does.
+    function findingStill(letters) {
+        return awaits(letters) === true || (searchedThrough?.asking ?? "") !== "";
+    }
+    // The name a find says its answer is coming by, for a source that is
+    // no collection and so has no title: the collection its answer adds
+    // rows to, as the launcher names it. None, for a collection.
+    property string findingFor: ""
+    // Lets go of what a search left it holding, as the launcher closing
+    // does, for a search no closing follows: a terminal's `launcher find`
+    // (Launcher.qml's foundResting). Nothing, for one that holds nothing
+    // past a closing.
+    function searchRests() {
+    }
     // The ReadyRows its search of a daemon goes through, where it searches
     // one, so the launcher's calls say how that search stands.
     property var searchedThrough: null

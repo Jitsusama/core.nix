@@ -590,6 +590,12 @@ Provider {
     function keysOf(records) {
         return records.map(record => record.key).join("\n");
     }
+    // Whether the daemon's answer to the words last sought is still on its
+    // way, for a terminal's `launcher find` (Provider.qml's findingStill):
+    // a search here never waits on it, so it awaits none.
+    function findingStill(letters) {
+        return seeking !== "" && sought.words !== seeking;
+    }
     // The words last asked, asked again as the daemon hears anything while
     // the launcher is open, so someone it comes to know after they were
     // typed is found without typing again: Google's people, which came 14
