@@ -24,7 +24,7 @@ QtObject {
                 opens: "opens it", back: "back to the lines", began: "{who} began from it",
                 follows: "follows it", onIt: "{who} is on it now",
                 onItParked: "{who} is on it now, parked", notEnded: "{who} hasn't ended",
-                notEndedParked: "{who} hasn't ended, parked" };
+                notEndedParked: "{who} hasn't ended, parked", gone: "{who} ended" };
             const threaded = Object.assign(Said.begun("VOID", "is the fix in?", "is the fix in?",
                 when(20, 30)), { key: "2026-11-13 20:30" });
             const threadEvents = [
@@ -161,6 +161,31 @@ QtObject {
                     Thread.finished(lineKey, begunSince), begunSince.includes(begunFor)],
                 ["your orchestrator", "Delta deploy", "waiting on Delta deploy", ["On it."],
                     false, true]);
+            // Those words read, the line rests among the kept as any taken up does, naming
+            // its wait still: an answer unseen holds a line open, a holder alone only one
+            // nobody has answered (Joel, 2026-11-13 23:39; council 000004 over #8517).
+            Expect.same("a cell begun holds open no line whose every answer he has seen",
+                [Said.open(threaded, begunSince, {}), Said.open(threaded, begunSince, seenAll),
+                    Said.open(threaded, listedHere(begunLast), seenAll)], [true, false, true]);
+            // A cell begun has the line past a let-go, a taking back or his reply since, as
+            // the thread follows it, till the line is routed, taken up or answered again
+            // (council 000004 over #8517: the list read the last event alone).
+            const since = (event, more) => Object.assign({ line: replyKey, event,
+                who: "Your orchestrator", owner: "WCJQSG" }, more ?? {});
+            const passed = events => {
+                const listed = listedHere(routedFirst.concat([begunFor]).concat(events));
+                const shown = Said.exchange(threaded, listed, threadWords);
+                return [Said.past(listed, lineKey).waiting, shown.stands,
+                    Said.open(threaded, listed, {}), Thread.finished(lineKey, listed)];
+            };
+            Expect.same("a cell begun has the line past a let-go, a taking back or a reply",
+                [passed([since("let-go")]), passed([since("undone")]),
+                    passed([since("taken", { text: "On it." }), begunFor, replyWritten]),
+                    passed([since("let-go"), since("routed", { who: "Delta" })]),
+                    passed([since("answered", { text: "Done." })])],
+                [["Delta deploy", "", true, false], ["Delta deploy", "", true, false],
+                    ["Delta deploy", "", true, false], ["Delta", "", true, false],
+                    ["", "", true, true]]);
             // The void writes of a cell's end only when its owner answers on the line, so a
             // line waits on a cell begun only while its session is still here, running or
             // parked, and closes once it's gone (8GYNJ6 [ccf26d10]): the list reads the
@@ -199,17 +224,23 @@ QtObject {
                 [agreeing([begunFor, begunGone]), agreeing([begunGone, begunFor]),
                     agreeing(routedFirst.concat([begunGone])),
                     agreeing(routedFirst.concat([begunGone, begunFor])),
-                    agreeing([begunGone].concat(routedFirst))],
+                    agreeing([begunGone].concat(routedFirst)),
+                    agreeing(routedFirst.concat([begunFor, since("let-go")])),
+                    agreeing(routedFirst.concat([begunFor, since("undone")])),
+                    agreeing(routedFirst.concat([begunGone, since("let-go")]))],
                 [["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
                     ["", true, "WCJQSG"], ["Delta deploy", false, "FXLDGN"],
-                    ["your orchestrator", false, "WCJQSG"]]);
+                    ["your orchestrator", false, "WCJQSG"],
+                    ["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
+                    ["", true, ""]]);
             const goneLast = routedFirst.concat([begunGone]);
             const goneListed = Thread.listedOf(goneLast, Thread.goneSaid(goneLast, hereOnly));
-            Expect.same("a line whose cell has gone waits on nobody and closes",
+            Expect.same("a line whose cell has gone says it ended, waits on nobody and closes",
                 [Said.open(threaded, goneListed, {}), Said.past(goneListed, lineKey).waiting,
                     Said.exchange(threaded, goneListed, threadWords).waiting,
+                    Said.exchange(threaded, goneListed, threadWords).stands,
                     Said.open(threaded, goneLast, {})],
-                [false, "", "", true]);
+                [false, "", "", "Gone ended", true]);
             // The void may keep what was attached under his words (TalkLine.js's said).
             const withAttached = Object.assign({}, replyWritten,
                 { text: Said.said("and now?", [{ kind: "clip", sent: "a note" }]) });
@@ -254,6 +285,16 @@ QtObject {
             Expect.same("- comes back to the line left, by its key, and leaves a pick alone",
                 [Thread.comingBack(1, listed, 10), Thread.comingBack(1, listed, 0),
                     Thread.comingBack(1, listed, 99)], [2, 1, -1]);
+            // A line said here is picked by this shell's time, and the void keeps it by its
+            // own a moment after: the pick goes to that one, the same words kept, and to
+            // no other (council 000004 over #8517).
+            const saidHere = { since: 4100, sent: "hi" };
+            const kept = [{ since: 9000, sent: "later" }, { since: 5000, sent: "hi" }];
+            Expect.same("a pick on a line just said goes to the one the void keeps of it",
+                [Thread.comingBack(0, kept, 4100, saidHere),
+                    Thread.comingBack(0, kept, 4100, { since: 4100, sent: "other" }),
+                    Thread.comingBack(0, kept, 4100), Thread.comingBack(0, kept, 0, saidHere),
+                    Thread.comingBack(0, kept, 5000, saidHere)], [1, -1, -1, 0, 1]);
             // The foot says how to pick a line, that Return opens it, and how to come back,
             // by the keys of the mode he's in (Joel, 2026-11-21 10:23: "I have no clue how to
             // step into a thread").

@@ -142,9 +142,16 @@ function afterTyping(picked, threadOpen) {
 // The line picked on coming back from a thread: the one left, found again by its key in
 // the list as it stands with the thread closed, as the list may have moved under it while
 // it was open; none once it's left the list, as one kept only for its open thread does.
-// With no thread open, - leaves the pick as it is.
-function comingBack(picked, talks, openedSince) {
-    return openedSince === 0 ? picked : (talks ?? []).findIndex(one => one.since === openedSince);
+// With no thread open, - leaves the pick as it is. A line said here and picked (`held`)
+// is found again as the one the void keeps in its place, which is keyed by the void's own
+// time (TalkLine.js's same; council 000004 over #8517).
+function comingBack(picked, talks, openedSince, held) {
+    if (openedSince === 0) {
+        return picked;
+    }
+    const at = (talks ?? []).findIndex(one => one.since === openedSince);
+    return at >= 0 || (held ?? null) === null ? at
+        : (talks ?? []).findIndex(one => Said.same(held, one));
 }
 
 // The keys the foot offers, each a key and what it does as KeyHints takes them: in an open
@@ -293,10 +300,13 @@ function goneSaid(events, held) {
 // a cell's end only when its owner answers on the line (8GYNJ6 [ccf26d10]), so a line
 // waits on a cell begun only while its session is here: a gone cell's beginning is left
 // out where another begun for the line is here, which then has it, and is else listed as
-// `ended`, which holds nothing, whoever had the line before. A finished line's beginnings
-// are left out, being pointers (finishedBy), so past reads it as it was. The thread's
-// steps are the events as written. With nothing to change they're the same events, not a
-// copy.
+// `ended`, which holds nothing, whoever had the line before, until something written after
+// it has the line again: the file's order is the only one there is, and a cell's leaving
+// is the one sign its work ended that the void doesn't write (Joel, 2026-11-13 23:39:
+// "tons of things still waiting even though they were done hours ago"). The list says the
+// end by the cell's name (TalkLine.js's ended). A finished line's beginnings are left out,
+// being pointers (finishedBy), so past reads it as it was. The thread's steps are the
+// events as written. With nothing to change they're the same events, not a copy.
 function listedOf(events, gone) {
     const all = events ?? [];
     if (!all.some(event => event.event === "spawned")) {
@@ -305,11 +315,15 @@ function listedOf(events, gone) {
     const cells = gone === "" ? [] : JSON.parse(gone);
     const left = event => cells.includes(addressOf(event.cell));
     // Each line a cell was begun for, asked once: whether it's finished, and whether a
-    // cell begun for it is here.
+    // cell begun for it is here. The events are gone through once for all such lines.
+    const lines = new Map();
+    for (const event of all) {
+        lines.set(event.line, (lines.get(event.line) ?? []).concat([event]));
+    }
     const facts = new Map();
     const of = key => {
         if (!facts.has(key)) {
-            const own = all.filter(event => event.line === key);
+            const own = lines.get(key);
             facts.set(key, { finished: finishedBy(own),
                 here: own.some(event => event.event === "spawned" && !left(event)) });
         }

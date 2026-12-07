@@ -114,6 +114,7 @@
         "waiting": "waiting on {who}",
         "void": "the void",
         "letGo": "{who} let it go",
+        "gone": "{who} ended",
         "has": "{who} has it",
         "tookUp": "{who} took it up",
         "began": "{who} began from it",

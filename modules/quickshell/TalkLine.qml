@@ -384,10 +384,12 @@ Scope {
     // a cell's end only when its owner answers (8GYNJ6 [ccf26d10]). Which have gone is held
     // by value and read only while the line's up, so a session starting or parking remakes
     // the lines only when a cell begun goes (TalkThread.js's goneSaid and listedOf). A cell
-    // is here by its session's first address, as the thread's key reaches one (reachedBy),
-    // and until the sessions are heard every cell reads as gone, so its line as closed.
-    readonly property string goneSaid: root.up
-        ? Thread.goneSaid(root.events, address => root.agents()?.heldAt(address) ?? null) : ""
+    // is here by its session's first address, as the thread's key reaches one and never
+    // the void (reachedBy), and until the sessions are heard every cell reads as gone, so
+    // its line as closed.
+    readonly property string goneSaid: root.up ? Thread.goneSaid(root.events,
+        address => Thread.reachedBy(root.agents() ?? null, address) === null ? null : address)
+        : ""
     readonly property var listed: Thread.listedOf(root.events, root.goneSaid)
     // Each line as it shows.
     readonly property var exchanges: talks.map(one => Said.exchange(one, listed, said,
@@ -400,12 +402,15 @@ Scope {
     // A pick is held to its line, by when he said it, as the list moves under it: a line
     // falls down the list as the cell it waited on goes, and Return would open the line
     // now in its place, a reply going out under that one's key (council 000002 over
-    // #8517). One that's left the list is picked no more.
-    property real pickedSince: 0
-    onPickedChanged: pickedSince = talks[picked]?.since ?? 0
+    // #8517), and to a line just said as the void's kept one takes its place (council
+    // 000004). One that's left the list is picked no more.
+    property var pickedTalk: null
+    onPickedChanged: pickedTalk = talks[picked] ?? null
     onTalksChanged: {
-        if (picked >= 0)
-            picked = Thread.comingBack(picked, talks, pickedSince);
+        if (picked < 0)
+            return;
+        picked = Thread.comingBack(picked, talks, pickedTalk?.since ?? 0, pickedTalk);
+        pickedTalk = talks[picked] ?? null;
     }
     property real openedSince: 0
     property bool nerdy: false
@@ -447,8 +452,8 @@ Scope {
     }
 
     // Where Ctrl+] goes from the open thread, `{ address, who, parked, finished }`: whichever
-    // came last of the cell the void began for its line and whoever has the line now, where either is
-    // a session still here that isn't the void, named by its own title, as the thread's
+    // came last of the cell the void began for its line and whoever has the line now, where
+    // either is a session still here that isn't the void, named by its own title, as the thread's
     // pinned step says (`drawn`); else null, and the foot offers no Ctrl+]
     // (TalkThread.js's followed and reachedBy). Held by value (goingSaid), so a session's
     // record moving remakes neither the thread nor the foot while it names the same.

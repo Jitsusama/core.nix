@@ -4247,7 +4247,7 @@ def test_super_s_line_sends_what_is_typed_in_an_open_thread_as_its_reply(shell: 
     shell.launcher_until(lambda shown: not shown["line"]["up"])
 
 
-def talk_laid(at: datetime, said: str) -> None:
+def talk_laid(at: datetime, said: str) -> Path:
     """Lay what the void kept of a talk said at `at`, as its inbox's replies hold it."""
     replies = STEER / "VOID" / "replies"
     replies.mkdir(parents=True, exist_ok=True)
@@ -4261,7 +4261,7 @@ def talk_laid(at: datetime, said: str) -> None:
     ]  # fmt: skip
     laid = replies / f"talk-{int(at.timestamp() * 1000)}.jsonl.tmp"
     laid.write_text("".join(json.dumps(line) + "\n" for line in lines))
-    laid.rename(laid.with_suffix(""))
+    return laid.rename(laid.with_suffix(""))
 
 
 def answers_written(key: str, clock: str, events: list[Json]) -> None:
@@ -4403,7 +4403,7 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
 
 
 @pytest.mark.usefixtures("said_over")
-def test_super_s_line_says_a_threads_cell_is_parked_before_ctrl_bracket_wakes_it(
+def test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes(
     shell: Shell,
 ) -> None:
     """A thread whose cell is parked says so in the step pinned under it, the key offered.
@@ -4415,47 +4415,56 @@ def test_super_s_line_says_a_threads_cell_is_parked_before_ctrl_bracket_wakes_it
 
     In the list, the line waits on the cell begun for it by the name the void gave it, while
     that cell is still here, parked as much as running. Once the cell's session has gone the
-    line waits on nobody, since the void writes nothing of a cell's end, and the pick stays
-    on that line or lets go, never passing to the line that takes its place (council 000002
-    over #8517: no case saw a line close through the shell's own sessions).
+    line says the cell ended and closes, falling under a line still waiting, and the pick
+    goes down with it, so Return opens that line's thread and no other. The thread then says
+    whoever had the line before as a session that hasn't ended, never as on it now (councils
+    000002 and 000004 over #8517: no case saw a line close through the shell's own sessions,
+    a pick follow its line, or the thread read the events as the list does).
     """
-    # Before every line the cases ahead of it lay, the scrolling case's twenty from 40 to 59
-    # minutes back among them, so its thread holds its own events alone whatever the minute.
-    at = datetime.now().astimezone() - timedelta(minutes=75)
-    clock = at.strftime("%H:%M")
-    key = f"{at.strftime('%Y-%m-%d')} {clock}"
+    # After every line any case lays, whatever the minute, so it's the list's newest and its
+    # thread holds its own events alone; a minute under it, one of this case's own that
+    # stays waiting, for the closed line to fall under whatever other cases left.
+    at = datetime.now().astimezone() + timedelta(minutes=10)
+    under = at - timedelta(minutes=1)
+    key = f"{at.strftime('%Y-%m-%d')} {at.strftime('%H:%M')}"
     asked = "is the parked one still on it?"
-    events = [
-        {"msg": "p1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"},
-        {"event": "spawned", "cell": "PARKED", "who": "The parked one", "by": "WCJQSG"},
-    ]  # fmt: skip
+    still = "is anyone else on it?"
+    routed = {"msg": "p1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"}
+    begun = {"event": "spawned", "cell": "PARKED", "who": "The parked one", "by": "WCJQSG"}
+    waiting = [[asked, "waiting on The parked one"], [still, "waiting on your orchestrator"]]
+    closed = [asked, "The parked one ended"]
 
-    def waits_on_nobody(line: Json) -> bool:
-        """Whether the line asked waits on nobody, the pick on it still or let go."""
-        at_pick, talks = line["picked"], line["talks"]
-        waits = {one["line"]: one["waiting"] for one in talks}
-        names = talks[at_pick]["line"] if 0 <= at_pick < len(talks) else ""
-        return waits.get(asked, "") == "" and (at_pick == -1 or names == asked)
+    def lines(shown: dict[str, Any]) -> list[list[str]]:
+        """Give each line of the list with whom it waits on, or else how it stands."""
+        return [[one["line"], one["waiting"] or one["stands"]] for one in shown["line"]["talks"]]
+
+    def fell_with_its_pick(shown: dict[str, Any]) -> bool:
+        """Whether the line asked closed under the one still waiting, the pick on it."""
+        listed = lines(shown)
+        return (
+            closed in listed
+            and listed.index(closed) > listed.index(waiting[1])
+            and shown["line"]["picked"] == listed.index(closed)
+        )
 
     line = shell.ipc("line")
+    laid: list[Path] = []
     try:
         PARKS.mkdir(parents=True, exist_ok=True)
         (PARKS / "s-parked.json").write_text("{}")
         lay("PARKED", "Parked Quest", {"state": "parked", "fence": "fence"}, closed=True)
-        talk_laid(at, asked)
-        answers_written(key, clock, events)
-        shell.as_account(line)
-        shell.launcher_until(
-            lambda shown: (
-                shown["line"]["keys"]
-                and [asked, "waiting on The parked one"]
-                in [[one["line"], one["waiting"]] for one in shown["line"]["talks"]]
-            )
+        laid.extend([talk_laid(at, asked), talk_laid(under, still)])
+        answers_written(key, at.strftime("%H:%M"), [routed, begun])
+        answers_written(
+            f"{under.strftime('%Y-%m-%d')} {under.strftime('%H:%M')}",
+            under.strftime("%H:%M"),
+            [routed | {"msg": "p2"}],
         )
-        at_line = [one["line"] for one in shell.showing()["line"]["talks"]].index(asked)
+        shell.as_account(line)
+        shell.launcher_until(lambda shown: shown["line"]["keys"] and lines(shown)[:2] == waiting)
         # A key of another keymap first, as the cases before do, so the first Tab isn't lost.
         shell.send_key("F24")
-        pick_by_tab(shell, at_line)
+        pick_by_tab(shell, 0)
         shell.send_key("ret")
         shell.launcher_until(
             lambda shown: (
@@ -4470,11 +4479,23 @@ def test_super_s_line_says_a_threads_cell_is_parked_before_ctrl_bracket_wakes_it
         (PRESENCE / "parked.json").unlink()
         (PARKS / "s-parked.json").unlink()
         left_the_node("s-parked")
-        shell.launcher_until(lambda shown: waits_on_nobody(shown["line"]))
+        shell.launcher_until(fell_with_its_pick)
+        # Return opens the line the pick went down with, read as the list reads it.
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                (shown["line"]["thread"] or {}).get("key") == key
+                and shown["line"]["onIt"] == [f"{ORCHESTRATING} hasn't ended"]
+                and (shown["line"]["follows"] or {}).get("finished") is True
+            )
+        )
     finally:
-        # Taken away first, so a shell that answers nothing leaves no session for later cases.
+        # Taken away first, so a shell that answers nothing leaves no session for later cases,
+        # and the lines with them, which would else lead every later case's list.
         (PRESENCE / "parked.json").unlink(missing_ok=True)
         (PARKS / "s-parked.json").unlink(missing_ok=True)
+        for one in laid:
+            one.unlink(missing_ok=True)
         if shell.showing()["line"]["up"]:
             shell.as_account(line)
         shell.close_launcher()

@@ -232,6 +232,8 @@ const ANSWERING = ["answered", "landed", "taken"];
 // void sends on to whoever has it and writes under their name (8GYNJ6 [0543317b]), too, and
 // a cell the void began for it (`spawned`), which has it by the name the void gave it.
 const HOLDING = ["routed", "taken", "replied", "spawned"];
+// What may follow a cell's beginning and leave the line with that cell.
+const PASSED = ["spawned", "let-go", "undone", "replied"];
 
 // Whether a line is still open: it has an answer he hasn't seen, nobody has answered it yet,
 // or he's taking it back and the void hasn't said; `seen` holds how many of each line's
@@ -370,14 +372,18 @@ function answersIn(own) {
 }
 
 // What became of a line past the void, from its events as the list reads them (TalkThread.js's
-// listedOf): every answer; who has it while the last names them, else ""; and the last event.
+// listedOf, which leaves a beginning only while its cell is here and the line unfinished):
+// every answer; who has it while the last names them, else ""; and the last event, which is
+// a cell's beginning past any let-go, taking back or reply since, as the thread follows it.
 function past(events, key) {
     const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
-    const last = own.length > 0 ? own[own.length - 1] : { event: "", who: "" };
+    const cell = own.map(event => event.event).lastIndexOf("spawned");
+    const has = cell >= 0 && own.slice(cell).every(event => PASSED.includes(event.event));
+    const last = own.length > 0 ? own[has ? cell : own.length - 1] : { event: "", who: "" };
     const answers = answersIn(own);
     // A reply after its answers waits in its thread, never here: a thanks nobody answers
     // would read as work left for good (Joel, 2026-11-13 23:39). A cell begun holds either way.
-    const waits = HOLDING.includes(last.event) && (last.event !== "replied" || answers.length === 0);
+    const waits = HOLDING.includes(last.event) && (last.event !== "replied" || answers.length < 1);
     return { answers, last: last.event, waiting: waits ? midSentence(last.who) : "",
         lastWho: midSentence(last.who) };
 }
@@ -419,12 +425,10 @@ function before(talk, words) {
         : { answers: [], waiting: worded(words, "waiting", holder) };
 }
 
-// How it stands where the void's last event ends it: undone, or let go.
+// How it stands where the last event ends it: undone, let go, or its only cell gone.
 function ended(heard, words) {
-    if (heard.last === "undone") {
-        return String(words?.taken ?? "");
-    }
-    return heard.last === "let-go" ? worded(words, "letGo", heard.lastWho) : "";
+    const name = { undone: "taken", "let-go": "letGo", ended: "gone" }[heard.last] ?? "";
+    return name === "" ? "" : worded(words, name, heard.lastWho);
 }
 
 // How a kept talk reads under his words: `answers`, each in the words, or else `waiting`, in
@@ -490,11 +494,6 @@ function standing(talk, words) {
     if (talk === null) {
         return "";
     }
-    if (talk.said === "answered") {
-        return talk.reply;
-    }
-    if (talk.said === "told") {
-        return talk.told;
-    }
-    return String(words?.[talk.said] ?? "");
+    const own = { answered: talk.reply, told: talk.told };
+    return Object.keys(own).includes(talk.said) ? own[talk.said] : String(words?.[talk.said] ?? "");
 }
