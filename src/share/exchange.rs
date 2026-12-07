@@ -1340,6 +1340,30 @@ impl Places {
         self.state.join("given").join(worker)
     }
 
+    /// The quests marked as given to `worker`, by the names of its
+    /// marks, in order, and none where it has no folder of them. A
+    /// name is no word that its mark stands ([`Self::given`]).
+    ///
+    /// # Errors
+    ///
+    /// When the marks are there and can't be listed, each or all.
+    fn given_named(&self, worker: &str) -> io::Result<BTreeSet<String>> {
+        let marks = match fs::read_dir(self.given_to(worker)) {
+            Ok(marks) => marks,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
+            Err(error) => return Err(error),
+        };
+        let mut named = BTreeSet::new();
+        for mark in marks {
+            if let Ok(id) = mark?.file_name().into_string()
+                && is_quest(&id)
+            {
+                named.insert(id);
+            }
+        }
+        Ok(named)
+    }
+
     /// The other machines given each of `quests`, `worker` aside, by
     /// the quest's id: every name with marks under `given` that a
     /// room would keep ([`sibling_name`]). A mark that can't be
@@ -4677,6 +4701,36 @@ impl Exchange {
         !(self.worker || self.sibling()) || self.places.given(&self.other, id)
     }
 
+    /// The quests this machine shares that are said and served to the
+    /// other end ([`Self::serves`]), in the order of their ids, as a
+    /// look takes them. A worker's are found from its own marks, the
+    /// few quests it was given, each asked of the disk as before, and
+    /// never by asking of every quest shared here whether it was given
+    /// that one: on 7 December 2026 a node sharing 710 quests asked
+    /// that of each, at each look of each link to a worker, a second
+    /// apart. Marks that are there and can't be listed are asked so
+    /// still, one by one of every quest shared, so a fault of the
+    /// disk leaves served, and says, what it did.
+    fn served(&self, ledgers: &Ledgers) -> io::Result<Vec<String>> {
+        let listed = if self.worker || self.sibling() {
+            self.places.given_named(&self.other).ok()
+        } else {
+            None
+        };
+        let Some(given) = listed else {
+            let mut quests = ledgers.quests()?;
+            quests.retain(|id| self.serves(id));
+            return Ok(quests);
+        };
+        let mut quests = Vec::new();
+        for id in given {
+            if ledgers.shares_surely(&id)? && self.serves(&id) {
+                quests.push(id);
+            }
+        }
+        Ok(quests)
+    }
+
     /// Whether quest `id` was given to the other end, a worker, to write
     /// ([`Places::give_to_write`]) or as a seat
     /// ([`Places::give_a_seat`]), so what it writes of the quest's
@@ -6820,8 +6874,7 @@ impl Exchange {
         let mut shares = BTreeMap::new();
         let mut holds = Vec::new();
         let mut whole = BTreeSet::new();
-        let mut quests = ledgers.quests()?;
-        quests.retain(|id| self.serves(id));
+        let quests = self.served(&ledgers)?;
         self.says_what_failed();
         let looked: BTreeSet<&String> = self.told.keys().chain(&self.passed_over).collect();
         let decide = std::mem::take(&mut self.above_again)
