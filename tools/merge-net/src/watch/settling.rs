@@ -445,18 +445,21 @@ impl<'a> Settler<'a> {
     /// a run handed earlier, and taken up late at a head between the two,
     /// clear the hold with its pass. It is kept on disk too, so a net
     /// that leaves before the next write hands it to the build after.
-    pub fn owe(&self, test: &str, head: &str) {
-        self.owe_since(test, head, now());
+    ///
+    /// Answers whether it is owed from now: one owed already stays as
+    /// it was, so what says it is kept says so once.
+    pub fn owe(&self, test: &str, head: &str) -> bool {
+        self.owe_since(test, head, now())
     }
 
     /// `owe`, for a failure first owed at `at`.
-    pub(super) fn owe_since(&self, test: &str, head: &str, at: u64) {
+    pub(super) fn owe_since(&self, test: &str, head: &str, at: u64) -> bool {
         let mut unwritten = lock(&self.unwritten);
         if unwritten
             .iter()
             .any(|owed| owed.test == test && owed.head == head)
         {
-            return;
+            return false;
         }
         unwritten.push(Owed {
             test: test.to_owned(),
@@ -464,6 +467,7 @@ impl<'a> Settler<'a> {
             at,
         });
         self.keep_owed(&unwritten);
+        true
     }
 
     /// Write down that `test`, held, failed again at `head`, as the
