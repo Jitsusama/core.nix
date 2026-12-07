@@ -5630,6 +5630,61 @@ mod tests {
         );
     }
 
+    /// Fails every read of an open file on this thread for as long
+    /// as it is held, so a case that ends early leaves the switch as
+    /// it found it.
+    struct ReadsFailing;
+
+    impl ReadsFailing {
+        fn begun() -> Self {
+            super::READS_FAIL.set(true);
+            Self
+        }
+    }
+
+    impl Drop for ReadsFailing {
+        fn drop(&mut self) {
+            super::READS_FAIL.set(false);
+        }
+    }
+
+    // Our round on #1564 (2026-12-07, F1, F7, F13, F16): the line
+    // said of a reading that failed was held as the one outage of its
+    // file, so when the file next read as another session's the
+    // reader's error, the one line that says what is wrong with it,
+    // was never said, and the carry stood refused with no line why.
+    #[test]
+    fn a_refusal_read_as_anothers_once_its_reading_failed_is_said_all_the_same() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let unreadable = Unreadable::default();
+        let heard = std::cell::RefCell::new(Vec::new());
+        let read = || asked_of_odd(handover, began, &unreadable, &heard);
+        let another = ("s-since", "2026-11-15T16:00:01Z");
+        refusal_stamped(handover, "s-odd", another, Duration::ZERO);
+        let failing = ReadsFailing::begun();
+        assert_eq!(read(), None, "nothing is known of it yet");
+        drop(failing);
+        assert_eq!(
+            read().as_deref(),
+            Some(UNREADABLE_REFUSAL),
+            "it reads, as another's"
+        );
+        let said = heard.borrow().clone();
+        assert_eq!(said.len(), 2, "what it reads as is said too: {said:?}");
+        assert!(
+            said[1].contains("s-since"),
+            "naming the session it says: {said:?}"
+        );
+        // What is held of it from there is that outage, said once.
+        let failing = ReadsFailing::begun();
+        assert_eq!(read(), None, "a read that failed says nothing it meant");
+        drop(failing);
+        assert_eq!(read().as_deref(), Some(UNREADABLE_REFUSAL));
+        assert_eq!(heard.borrow().len(), 2, "and no more of it: {heard:?}");
+    }
+
     // The same round (F7, F17): what was held of a refusal was its
     // error's words, so one written again naming another session each
     // time was said, and kept, each time.
