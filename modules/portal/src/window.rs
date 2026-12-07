@@ -27,7 +27,8 @@ use crossterm::clipboard::CopyToClipboard;
 use crossterm::cursor::{Hide, SetCursorStyle, Show};
 use crossterm::event::{
     self, DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
-    Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+    Event, KeyEventKind, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+    PushKeyboardEnhancementFlags,
 };
 use crossterm::style::{Color, Print, ResetColor};
 use crossterm::terminal::{
@@ -307,13 +308,21 @@ impl<Out: Write> Window<Out> {
                 self.moved_on(&event);
                 // What Joel does, and not what the terminal says of its
                 // focus, which the cell shown may or may not ask for.
-                let his = matches!(event, Event::Key(_) | Event::Paste(_));
-                for does in self.modes.take(&event, self.joined.mode(), at) {
-                    // Next goes on past a cell that couldn't be opened
-                    // only while he does nothing else between.
-                    if his && does != Does::Next {
-                        self.passed.clear();
-                    }
+                let his = match &event {
+                    Event::Key(key) => key.kind != KeyEventKind::Release,
+                    Event::Paste(_) => true,
+                    _ => false,
+                };
+                let does = self.modes.take(&event, self.joined.mode(), at);
+                // Next goes on past a cell that couldn't be opened
+                // only while he does nothing else between: any other
+                // key of his, one the window does nothing with
+                // included, and the leader he presses before its n
+                // left out.
+                if his && !does.contains(&Does::Next) && !self.modes.leads() {
+                    self.passed.clear();
+                }
+                for does in does {
                     match does {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Scroll(by) => self.joined.scroll(self.scroll(by)),
@@ -470,18 +479,6 @@ impl<Out: Write> Window<Out> {
         self.answering.then(|| cells::wanting(&self.held))
     }
 
-    /// What the line says while a cell he didn't name has yet to draw:
-    /// which cell is being joined, since an empty screen says none,
-    /// that what he types waits, so it isn't typed twice, and the key
-    /// that ends the wait for a join that draws only once typed at.
-    fn joining(&self) -> [String; 3] {
-        [
-            format!("joining {}", self.cell.name),
-            "typing waits until it shows".to_owned(),
-            "Shift+Esc takes the keys".to_owned(),
-        ]
-    }
-
     /// Where the cell shown stands among those that need Joel, counted
     /// from one in the order the finder lists them and next goes
     /// through them, none where it isn't one; and whether another of
@@ -598,7 +595,7 @@ impl<Out: Write> Window<Out> {
                 .as_ref()
                 .map(<[String; 1]>::as_slice)
                 .or(self.modes.note.as_deref())
-                .or(waits.as_ref().map(<[String; 3]>::as_slice)),
+                .or(waits.as_ref().map(<[String; 2]>::as_slice)),
         };
         let typing = line::draw(&mut frame, row, &says, &self.theme);
         frame.caret = match self.modes.mode {
@@ -1814,13 +1811,16 @@ mod tests {
             says("NEARBY", "lanes Are Woven", "needs-you"),
         ]);
         hears(&mut opened, more);
-        let goes = |opened: &mut Opened, next: &str| {
-            opened.leads('n');
+        let asked_and_shown = |opened: &mut Opened, next: &str| {
             assert_eq!(opened.asked(), [format!("join {next}")]);
             // Each cell asks to hear of its terminal's focus.
             let script = format!("printf '\\033[?1004h'; echo at {next}; sleep 30");
             opened.hears_joined(next, &script);
             opened.until(&format!("at {next}"));
+        };
+        let goes = |opened: &mut Opened, next: &str| {
+            opened.leads('n');
+            asked_and_shown(opened, next);
         };
         goes(&mut opened, "NEARBY");
         // Answered, the lanes need him no more; next still goes on from
@@ -1858,10 +1858,12 @@ mod tests {
         opened.window.hear(unjoined).expect("it hears");
         // Pressed again with nothing of his between, whatever the
         // terminal says of its focus, which the cell shown hears of,
-        // it goes on to the mirror.
+        // it goes on to the mirror. The keys are the window's since
+        // the scroll, so the leader and its n are all he presses.
         let focus = Told::Terminal(Event::FocusGained, Instant::now());
         opened.window.hear(focus).expect("it hears");
-        goes(&mut opened, "MIRROR");
+        opened.type_in(" n");
+        asked_and_shown(&mut opened, "MIRROR");
         // A cell shown is the place again: one that comes to need him
         // between the lanes and the mirror isn't gone back to.
         hears(
@@ -2553,10 +2555,10 @@ mod tests {
     }
 
     #[test]
-    fn the_line_says_a_cell_not_yet_drawn_is_being_joined_and_that_typing_waits() {
+    fn the_line_says_typing_is_dropped_until_a_cell_not_yet_drawn_shows() {
         let (gate, script) = dialled("said");
         let mut opened = came_in(&script, (100, 8), Came::Needing);
-        let waits = "joining Gate on a Room \u{b7} typing waits until it shows \u{b7} \
+        let waits = "typing is dropped until Gate on a Room shows \u{b7} \
                      Shift+Esc takes the keys";
         assert_eq!(opened.rows()[7].trim_start(), waits);
         // Once he takes the keys nothing waits, and the line says the
@@ -2580,11 +2582,54 @@ mod tests {
     }
 
     #[test]
+    fn the_line_says_the_wait_in_a_window_as_wide_as_a_terminal_opens_and_in_half_of_one() {
+        let dropped = "typing is dropped until Gate on a Room shows";
+        let whole = format!("{dropped} \u{b7} Shift+Esc takes the keys");
+        // Eighty squares is what a terminal opens at; sixty has room
+        // for what he must know and not for the key.
+        for (columns, said) in [(80, whole.as_str()), (60, dropped)] {
+            let opened = came_in("sleep 30", (columns, 8), Came::Needing);
+            assert_eq!(
+                opened.rows()[7].trim_start(),
+                said,
+                "the wait as said in {columns} squares"
+            );
+        }
+        // A long name is cut, so the words about typing are never
+        // the part that's shed, nor at eighty squares the key: it's
+        // the only way out of a join that never draws. A name with no
+        // word to cut at is said to the last square it may have.
+        let worded = "A Name Far Too Long to Be Said Whole on a Narrow Line";
+        let unbroken = "a-name-far-too-long-to-be-said-whole-on-any-line";
+        for (columns, long, begins, ends) in [
+            (
+                80,
+                unbroken,
+                "a-name-far\u{2026}",
+                "n-any-line shows \u{b7} Shift+Esc takes the keys",
+            ),
+            (60, unbroken, "a-name-far\u{2026}", "n-any-line shows"),
+            (60, worded, "A Name Far", "\u{2026} shows"),
+        ] {
+            let mut opened = came_in("sleep 30", (columns, 8), Came::Needing);
+            let renamed = json!([says("GATE01", long, "moving")]);
+            let heard = Told::Node(Heard::Answer(json!({"changed": renamed})));
+            opened.window.hear(heard).expect("it hears");
+            let line = opened.rows()[7].trim_start().to_owned();
+            assert!(
+                line.starts_with(&format!("typing is dropped until {begins}"))
+                    && line.ends_with(ends),
+                "a long name left the line of {columns} squares saying {line:?}"
+            );
+        }
+    }
+
+    #[test]
     fn the_line_says_the_wait_no_longer_once_the_cell_has_drawn() {
         let (gate, script) = dialled("shown");
         let mut opened = came_in(&script, (100, 8), Came::Needing);
         assert!(
-            opened.rows()[7].contains("joining Gate on a Room"),
+            opened.rows()[7].contains("typing is dropped until Gate on a Room shows"),
             "the line doesn't say the wait before the cell draws: {:?}",
             opened.rows()[7]
         );
@@ -2683,6 +2728,66 @@ mod tests {
             opened.window.shut, [""; 0],
             "a cell that opened is still held to be one that can't"
         );
+    }
+
+    #[test]
+    fn next_asks_again_for_a_cell_refused_once_he_has_pressed_any_other_key() {
+        let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
+        let mut opened = opened_in(ONCE, (60, 14));
+        opened.until("ready");
+        let mut at = Instant::now() + Duration::from_secs(60);
+        opened.struck_at(chord.0, chord.1, at);
+        assert_eq!(opened.asked(), ["join MIRROR"], "the chord asked for it");
+        opened.hears_refused("MIRROR");
+        // Escape in Normal does nothing the window acts on, and is
+        // something else he did all the same: the cell may open now.
+        at += Duration::from_secs(60);
+        opened.pressed_at(KeyCode::Esc, at);
+        at += Duration::from_secs(60);
+        opened.struck_at(chord.0, chord.1, at);
+        assert_eq!(
+            opened.asked(),
+            ["join MIRROR"],
+            "next asked nothing after another key of his"
+        );
+        opened.hears_refused("MIRROR");
+        // A key let go is nothing he did, and the leader pressed
+        // before its n is no other key: asked for by the two, the
+        // cell just refused isn't asked for again.
+        at += Duration::from_secs(60);
+        let let_go =
+            KeyEvent::new_with_kind(KeyCode::Esc, KeyModifiers::NONE, KeyEventKind::Release);
+        let heard = Told::Terminal(Event::Key(let_go), at);
+        opened.window.hear(heard).expect("it hears");
+        opened.pressed_at(KeyCode::Char(' '), at);
+        opened.pressed_at(KeyCode::Char('n'), at);
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "the leader's n asked again for the cell that had just refused"
+        );
+        said_in_normal(&opened, "no other cell that needs you can be opened");
+    }
+
+    #[test]
+    fn next_says_none_needs_him_once_the_cell_it_was_refused_needs_him_no_more() {
+        let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
+        let mut opened = opened_in(ONCE, (60, 14));
+        opened.until("ready");
+        let pressed = Instant::now() + Duration::from_secs(60);
+        opened.struck_at(chord.0, chord.1, pressed);
+        assert_eq!(opened.asked(), ["join MIRROR"], "the chord asked for it");
+        opened.hears_refused("MIRROR");
+        let moving = json!([says("MIRROR", "The Mirror Builds", "moving")]);
+        let heard = Told::Node(Heard::Answer(json!({"changed": moving})));
+        opened.window.hear(heard).expect("it hears");
+        opened.struck_at(chord.0, chord.1, pressed + Duration::from_secs(60));
+        assert_eq!(
+            opened.asked(),
+            [""; 0],
+            "next asked for a cell that needs nothing"
+        );
+        said_in_normal(&opened, "no other cell needs you");
     }
 
     #[test]
