@@ -91,9 +91,17 @@ pub struct ClearedStatus {
     /// When, in wall seconds.
     pub at: f64,
     pub kind: String,
+    #[serde(serialize_with = "lossy")]
     pub path: PathBuf,
     pub bytes: u64,
     pub says: String,
+}
+
+/// A path as text, with U+FFFD where it isn't UTF-8. Serde's own refuses
+/// such a path, so a trashed folder named in another encoding would keep
+/// the status file unwritten until twenty more things were cleared.
+fn lossy<S: serde::Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&path.to_string_lossy())
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
