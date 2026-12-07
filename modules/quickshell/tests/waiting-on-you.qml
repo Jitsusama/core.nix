@@ -503,6 +503,34 @@ QtObject {
         expect("what the shell doesn't know yet finds nobody",
             Waiting.dealsIn(fromOwner("HELD01"), {}), { to: "nobody" });
 
+        // An ask Joel put off stays put off while its session stands on
+        // the same one, however it writes its address, and a new ask,
+        // named otherwise, is never held: what he took out of what needs
+        // him came back each hour unchanged (Joel, 2026-12-06).
+        const firstAsk = "SKIFF approval 2026-12-06T21:00:00Z";
+        const leftOff = Waiting.wantLeft({}, "skiff", firstAsk);
+        expect("an ask put off is held by its session's address in capitals", leftOff,
+            { SKIFF: firstAsk });
+        expect("the same ask stays put off", Waiting.wantIsLeft(leftOff, "Skiff", firstAsk), true);
+        expect("a new ask there is not",
+            Waiting.wantIsLeft(leftOff, "SKIFF", "SKIFF question 2026-12-06T22:00:00Z"), false);
+        expect("nor another session's", Waiting.wantIsLeft(leftOff, "BUOY", firstAsk), false);
+        expect("nor one the daemon gave no name", [Waiting.wantIsLeft(leftOff, "SKIFF", ""),
+            Waiting.wantIsLeft(Waiting.wantLeft(leftOff, "BUOY", ""), "BUOY", "")], [false, false]);
+        expect("it stands while its session says the same ask, or none",
+            [Waiting.wantsStanding(leftOff, { SKIFF: { known: firstAsk } }),
+                Waiting.wantsStanding(leftOff, {})], [leftOff, leftOff]);
+        expect("and is let go once the session asks something else",
+            Waiting.wantsStanding(leftOff, { SKIFF: { known: "SKIFF question 2" } }), {});
+        expect("put off again, a session's ask takes its last place",
+            Object.keys(Waiting.wantLeft(Waiting.wantLeft(leftOff, "BUOY", "b"), "SKIFF", "s")),
+            ["BUOY", "SKIFF"]);
+        expect("its file is read back as it was written",
+            Waiting.wantsRead(JSON.stringify(leftOff)), leftOff);
+        expect("and a file that isn't one, or holds other than names, gives none",
+            [Waiting.wantsRead("{"), Waiting.wantsRead("[1]"), Waiting.wantsRead("null"),
+                Waiting.wantsRead("{\"SKIFF\":7,\"BUOY\":\"\"}")], [{}, {}, {}, {}]);
+
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);

@@ -18,6 +18,7 @@
 // It's home's first row, Now, saying what's in it by name.
 import qs
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import "../Fuzzy.js" as Fuzzy
 import "../Hearing.js" as Hearing
@@ -28,6 +29,7 @@ import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
 import "ForYouDrawers.js" as ForYouDrawers
 import "ForYouFilter.js" as Filter
+import "ForYouGone.js" as ForYouGone
 import "Lately.js" as Lately
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
@@ -949,8 +951,12 @@ Provider {
             const talk = talkTo(WaitingOnYou.session(one));
             return (own ? [does(one), deal(one), talk] : [deal(one), talk, does(one)]).concat([
                 act(one, "done", { stays: true, run: () => WaitingOnYou.settle(one, "done") }),
-                act(one, "notNow", { stays: true,
-                    run: () => WaitingOnYou.settle(one, "notNow") }),
+                // Its ending, so d on the row puts it off (Operators.js's
+                // endingOf): it leaves what needs Joel now for Later until
+                // its owner says something new of it (Waiting.js's sorted).
+                act(one, "notNow", Object.assign({ stays: true,
+                    run: () => WaitingOnYou.settle(one, "notNow") },
+                    Words.ending("verb:on:waiting:notNow"))),
                 quest(one)
             ]).filter(row => row !== null);
         };
@@ -2296,8 +2302,57 @@ Provider {
     // changes, those to do weighed beside the rest, those done in History.
     // A thing to try a day old is done as not tried, judged at the looks'
     // hour (looksHour), so it goes within the hour and never on a minute.
-    readonly property var given: ForYou.given(provider.launcher?.sources ?? [],
+    readonly property var givenWhole: ForYou.given(provider.launcher?.sources ?? [],
         looksHour * 3600000, (Words.of("on:waiting").said ?? {}).notTried)
+    // Without those Joel took out with d (givenRow), which stay out of
+    // For You and the tray's count while they say what they did then.
+    readonly property var given: ForYouGone.without(givenWhole, givenGone)
+    // What he took out, what each said by its row's key (ForYouGone.js),
+    // kept through the shell's restarts and let go as a row says
+    // something else.
+    property var givenGone: ({})
+    function givenLeaves(gone) {
+        if (JSON.stringify(gone) === JSON.stringify(givenGone))
+            return;
+        givenGone = gone;
+        givenGoneFile.setText(JSON.stringify(gone));
+    }
+    onGivenWholeChanged: givenLeaves(ForYouGone.standing(givenGone,
+        givenWhole.waiting.map(one => one.row)))
+    FileView {
+        id: givenGoneFile
+        path: Quickshell.statePath("for-you-taken-out.json")
+        blockLoading: true
+        printErrors: false
+        onLoaded: provider.givenGone = ForYouGone.read(givenGoneFile.text())
+    }
+    // A row another source gives, as For You lists it: one that says no
+    // ending of its own gets Clear It among what d reads of it
+    // (Launcher's actionsOf), so every row asking for him here goes on
+    // one key, and u puts it back (Joel, 2026-12-06: rows "that are not
+    // removable"). A row holding rows, as Passwords' to-do holds its
+    // logins, says Clear It alone, so d never reaches into what it holds.
+    // Kept while the source's row is the same one.
+    function givenRow(row) {
+        return keptAlike(itemsKept, `given:${row.key}`, [row], () => {
+            const said = () => typeof row.verbs === "function" ? row.verbs() ?? [] : [];
+            const reads = () => typeof row.operands === "function" ? row.operands() : said();
+            const own = () => row.nested === true ? [] : reads();
+            if (ForYouGone.endsItself(row, own()))
+                return row;
+            const clear = thing(Object.assign({
+                key: `verb:on:look:clear:given:${row.key}`,
+                verb: Words.verb("verb:on:look:clear"),
+                name: Words.name("verb:on:look:clear"),
+                glyph: Words.glyph("verb:on:look:clear"),
+                hue: "action",
+                stays: true,
+                run: () => provider.givenLeaves(ForYouGone.taken(provider.givenGone, row)),
+                undo: () => provider.givenLeaves(ForYouGone.putBack(provider.givenGone, row))
+            }, Words.ending("verb:on:look:clear")));
+            return Object.assign({}, row, { operands: () => own().concat([clear]) });
+        });
+    }
     // What the sources give, as Now reads them, counted with the rest where
     // the tray counts them too; and the looks that wait, as Now takes them
     // from the to-do daemon's stream, Joel's own acts laid over it, so the
@@ -2423,6 +2478,7 @@ Provider {
         const row = member(Object.assign({}, made, SessionRow.unwaited(made), {
             key: key,
             forYou: { kind: "agent", source: "sessions" },
+            operands: () => provider.wantOperands(made, address, key, known),
             // Its Return is stepping in, not Agents' own act on the session.
             returns: null,
             verb: "more",
@@ -2434,25 +2490,37 @@ Provider {
         return row;
     }
 
-    // Put It Off, for an hour, on what a session asks Joel: the agents
-    // daemon keeps it put off and says so, so it leaves For You and rings
-    // for nothing until then, and comes back if it still stands (WCJQSG,
-    // 2026-11-16, on Joel's "i can't get this highlighted notice to go
-    // away" of a yes that waited five hours). It names the ask the row
-    // showed (`known`), so the daemon refuses it once the session asks
-    // anew. It stays open, as a to-do's Not Now does, as its row leaves.
+    // What d and y take on a session's ask (Launcher.qml's actionsOf): what
+    // Agents' row for it copies, and Put It Off, its ending, which a row
+    // made of Agents' would otherwise leave out, saying operands of its
+    // own.
+    function wantOperands(made, address, key, known) {
+        return (typeof made.operands === "function" ? made.operands() : [])
+            .concat([putOffWant(address, key, known)]);
+    }
+
+    // Put It Off, on what a session asks Joel, until it asks anew: it
+    // leaves For You and rings for nothing while the ask it names stands
+    // (Sessions.putOffWant), and comes back only on a new one, since
+    // every row that stands in what needs him must be one he can take
+    // out, and stay out until the thing itself changes (Joel,
+    // 2026-12-06); before, it came back after an hour if it still stood.
+    // It names the ask the row showed (`known`), so one the session asks
+    // meanwhile still needs him. It's the row's ending, so d on the row
+    // does it (Operators.js's endingOf). It stays open, as a to-do's Put
+    // It Off does, as its row leaves.
     function putOffWant(address, key, known) {
-        return thing({
+        return thing(Object.assign({
             key: `verb:on:waiting:notNow:${key}`,
             verb: Words.verb("verb:on:waiting:notNow"),
             name: Words.name("verb:on:waiting:notNow"),
             glyph: Words.glyph("verb:on:waiting:notNow"),
             hue: "action",
-            side: (Words.of("on:waiting").said ?? {}).anHour ?? "",
+            side: (Words.of("on:waiting").said ?? {}).untilAnew ?? "",
             gap: true,
             stays: true,
             run: () => Sessions.putOffWant(address, known)
-        });
+        }, Words.ending("verb:on:waiting:notNow")));
     }
 
     // A session asking Joel one question with its answers given, answered
@@ -2559,6 +2627,7 @@ Provider {
         const row = member(Object.assign({}, made, SessionRow.unwaited(made), {
             key: key,
             forYou: { kind: "agent", source: "sessions" },
+            operands: () => provider.wantOperands(made, address, key, known),
             side: count === 1 ? said.answerOne ?? ""
                 : filledIn(said.answer ?? "", { count: String(count) }),
             // Its question whole as its body where the want says more than its short line,
@@ -2651,7 +2720,7 @@ Provider {
             kind: one.row.forYou?.kind ?? "do",
             thing: one.thing,
             cell: () => null,
-            make: () => one.row
+            make: () => provider.givenRow(one.row)
         })), cellNotices.map(notice => ({
             kind: "notice",
             thing: Cells.noticeThing(notice),
@@ -2861,8 +2930,35 @@ Provider {
     // 10:18: "they are all loose amongst other things properly categorized").
     function kindRow(kind, rows) {
         if (rows.length === 0)
-            return [];
+            return foldLeft(kind);
         return [keptAlike(kindsKept, kind, rows, () => madeKindRow(kind, rows))];
+    }
+    // A kind's row with nothing left in it, offered still while Joel
+    // stands in it: its last row gone, as d on the one ask in Agents takes
+    // it, the launcher kept the step as it was, its row undimmed, as though
+    // the key had done nothing, and For You went on listing the row until
+    // it was shut. Offered holding nothing, the launcher leaves the step
+    // for For You, as his - would (Held.js's remade), and For You is said
+    // again once it has (foldsLeft), without the row. None otherwise.
+    function foldLeft(kind) {
+        if (!heldKeys().includes(`on:waitingOnYou:kind:${kind}`))
+            return [];
+        foldsLeft.any = true;
+        return [keptAlike(kindsKept, kind, [], () => madeKindRow(kind, []))];
+    }
+    // Whether a kind's row was offered holding nothing since For You was
+    // last said again; read as the steps held change. Never bound to.
+    readonly property var foldsLeft: ({ any: false })
+    Connections {
+        target: provider.launcher
+        ignoreUnknownSignals: true
+
+        function onHeldChanged() {
+            if (!provider.foldsLeft.any)
+                return;
+            provider.foldsLeft.any = false;
+            Qt.callLater(provider.forYouMoved);
+        }
     }
     readonly property var kindsKept: keeper()
 
@@ -2920,7 +3016,11 @@ Provider {
         lap("lately");
         // What needs him now, Agents among it with each cell's rows
         // inside, so the agents' rows are made as part of it (cellRows).
-        const cells = cellRows(bands.all, now);
+        const made = cellRows(bands.all, now);
+        // Agents stepped into is offered still once its last row has gone
+        // (foldLeft), standing last among what needs him.
+        const cells = made.some(row => row.key === "on:waitingOnYou:kind:agent") ? made
+            : made.concat(foldLeft("agent"));
         lap("cells");
         const lookRows = kindRow("look", bandRows(bands.look, now));
         const tryRows = kindRow("try", bandRows(bands.try, now));

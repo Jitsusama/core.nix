@@ -3696,7 +3696,7 @@ ShellRoot {
                 === JSON.stringify([["Yes, push it", "recommended", false],
                     ["Not yet", "", false], ["Deal With It", "", true],
                     ["In Your Own Words", "", false],
-                    ["Go To", "Session E", false], ["Put It Off", "for an hour", true]]),
+                    ["Go To", "Session E", false], ["Put It Off", "until it asks again", true]]),
             JSON.stringify(inside.map(one => [one.name, one.side, one.gap])));
         expect("an answer copies its words and its drawer leads with what it means",
             inside[0].copies === "Yes, push it"
@@ -3837,9 +3837,10 @@ ShellRoot {
     // put off on 16 Nov ("i can't get this highlighted notice to go away"),
     // so a row with answers offers each one, and each session's Put It Off
     // puts off the ask it showed, though the session asked anew since. Rows
-    // from other sources stay outside it: Agents' sessions to reopen go by
+    // from other sources offer their own: Agents' sessions to reopen go by
     // Reopen or Forget and put off only the last boot's, and Sound's offer
-    // by No Thanks.
+    // by No Thanks. Each of them goes on d all the same, one a source gives
+    // with no ending of its own by Clear It.
     function everyAskHasAWayOut(forYou, toDo) {
         const since = "2026-11-17T07:00:00Z";
         const asks = (address, kind, said) => ({ address: address, title: `Session ${address}`,
@@ -3890,6 +3891,59 @@ ShellRoot {
             JSON.stringify(Sessions.putOffAsked.slice().sort()) === JSON.stringify([
                 "WANTG WANTG question@1", "WANTH WANTH approval@1", "WANTI WANTI question@1"]),
             JSON.stringify(Sessions.putOffAsked));
+        // Every row there goes on d, by an ending said among what d reads
+        // of it (Launcher's actionsOf): a to-do's and an ask's is Put It
+        // Off, never Mark It Done, and a row another source gives that
+        // says none is given Clear It, which takes it out until it says
+        // something new and u puts back (Joel, 2026-12-06: rows "that are
+        // not removable").
+        const breached = side => [{ row: { key: "given:plain", name: "Change Passwords",
+            side: side, forYou: { kind: "do", source: "passwords" } },
+            thing: { kind: "todo", ready: true } }];
+        agents.forYou = breached("3 breached");
+        const dReads = row => typeof row.operands === "function" ? row.operands() : row.verbs();
+        const ending = row => dReads(row).find(act => act.act === "ending"
+            && typeof act.run === "function") ?? null;
+        const endings = forYou().filter(row => ["do", "agent"].includes(row.forYou?.kind))
+            .map(row => `${row.key} ${ending(row)?.name ?? "none"}`).sort();
+        expect("every row that needs him in For You says an ending for d",
+            JSON.stringify(endings) === JSON.stringify(["given:plain Clear It",
+                "on:waiting:item:Sign In Put It Off", "on:waiting:want:WANTG Put It Off",
+                "on:waiting:want:WANTH Put It Off", "on:waiting:want:WANTI Put It Off"]),
+            JSON.stringify(endings));
+        Sessions.putOffAsked = [];
+        ending(forYou().find(row => row.key === "on:waiting:want:WANTG")).run();
+        expect("d on a session's ask puts off the ask its row showed",
+            JSON.stringify(Sessions.putOffAsked) === '["WANTG WANTG question@2"]',
+            JSON.stringify(Sessions.putOffAsked));
+        const givenRow = () => forYou().find(row => row.key === "given:plain") ?? null;
+        const cleared = ending(givenRow());
+        cleared.run();
+        const gone = [givenRow() === null];
+        // Its source gives it again, saying the same: it stays out.
+        agents.forYou = breached("3 breached");
+        gone.push(givenRow() === null);
+        cleared.undo();
+        gone.push(givenRow() === null);
+        ending(givenRow()).run();
+        gone.push(givenRow() === null);
+        // It says something new, so it's back, and stays once it says the old again.
+        agents.forYou = breached("4 breached");
+        gone.push(givenRow() === null);
+        agents.forYou = breached("3 breached");
+        gone.push(givenRow() === null);
+        expect("a given row cleared with d stays out while it says the same, u puts it "
+            + "back, and one saying something new is back",
+            JSON.stringify(gone) === "[true,true,false,true,false,false]", JSON.stringify(gone));
+        // One with an ending of its own is left as its source made it.
+        const leaves = { key: "given:ends", name: "The Safe Word", forYou: { kind: "do" },
+            verbs: () => [{ key: "leave", name: "Leave It", act: "ending", run: () => {} }] };
+        agents.forYou = [{ row: leaves, thing: { kind: "todo", ready: true } }];
+        expect("a given row with an ending of its own is the row its source made",
+            forYou().find(row => row.key === "given:ends") === leaves,
+            JSON.stringify(Object.keys(forYou().find(row => row.key === "given:ends") ?? {})));
+        agents.forYou = [];
+        now.givenLeaves({});
         WaitingOnYou.now = [];
         Sessions.wanting = [];
         Sessions.knowns = {};

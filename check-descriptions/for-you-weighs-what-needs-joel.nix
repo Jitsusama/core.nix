@@ -8,6 +8,7 @@
   the marks sessions write, saying which of those causes held each back, and keeps a look's act
   beside a choice held back, answered by a steer to the session that left it or its quest's and
   then in History, and gathers what other sources give it, as Passwords' one to-do, into what
-  waits, weighed beside the rest, and what's done, and has Later's drawer say what each waits
-  for and how long, and History's how many each source keeps
+  waits, weighed beside the rest, and what's done, keeps one of those he took out out while
+  it says what it did and lets it back once it says something new, and has Later's drawer say
+  what each waits for and how long, and History's how many each source keeps
 ''

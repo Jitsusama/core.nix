@@ -3062,9 +3062,11 @@ Provider {
             // For You's filter knows it as a session's, to be done.
             forYou: { kind: "do", source: "sessions" }
         }, () => (reopenable.length === 0 ? [] : [themAll()]).concat(lost.map(closed),
-            Sessions.lastBoot.length === 0 ? [] : [act("notNow", {
+            // Its ending, so d on the row in For You takes it out of what
+            // needs Joel as Not Now does (Operators.js's endingOf).
+            Sessions.lastBoot.length === 0 ? [] : [act("notNow", Object.assign({
             run: () => Sessions.putOffLastBoot()
-        })]));
+        }, Words.ending("verb:agents:to-reopen:notNow")))]));
     }
 
     Connections {

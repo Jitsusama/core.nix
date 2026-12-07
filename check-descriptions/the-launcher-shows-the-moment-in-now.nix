@@ -34,5 +34,8 @@
   when it came and who sent it; and the
   margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
   its rows, and has none once none wait; and What Moved, told again with the same quests moved,
-  is the row it was, made anew once another moves
+  is the row it was, made anew once another moves; and every row For You holds as Joel's to do
+  says an ending for d, a to-do's and a session's ask's being Put It Off, and a row another
+  source gives with none being Clear It, which keeps it out while it says the same, u putting
+  it back
 ''

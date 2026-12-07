@@ -22,5 +22,7 @@
   session come while shut and gives no turn away, where one after an arrow the launcher
   timed, shut by no key, says it gave a turn to a key, makes no row of another come while
   shut, and only once the quiet is set back wraps all it owed and ends, saying it gave turns
-  to keys
+  to keys; and d on what a session asks in For You puts it off, the launcher stepping back out
+  of Agents once its last row has gone, the same ask laid again staying out and one asked anew
+  back, and d on Sessions to Reopen there puts the last boot's off
 ''

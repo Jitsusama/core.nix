@@ -44,8 +44,8 @@
   # Passwords' one to-do, weighed beside the rest or done, and has Later's
   # drawer say what each waits for and how long, and History's how many
   # each source keeps, as modules/quickshell/tests/for-you.qml holds
-  # ForYou.js, ForYouDrawers.js, LookForm.js and Looks.js to it in Qt's
-  # own engine.
+  # ForYou.js, ForYouDrawers.js, ForYouGone.js, LookForm.js and Looks.js to
+  # it in Qt's own engine.
   for-you-weighs-what-needs-joel =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -56,6 +56,7 @@
       cp ${../tests/for-you.qml} for-you.qml
       cp ${../launcher/ForYou.js} ForYou.js
       cp ${../launcher/ForYouDrawers.js} ForYouDrawers.js
+      cp ${../launcher/ForYouGone.js} ForYouGone.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
       cp ${../launcher/Order.js} Order.js
