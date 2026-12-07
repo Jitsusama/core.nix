@@ -1679,6 +1679,45 @@ pass "${unrhyme_tip}"
 expect merges "${unrhyme_tip}" \
   "${came} ${gapped:0:12}, ${kept_at} ${gap:0:12}, ${unleft} ${first:0:12}" \
   "a slip taken back by git where a copy of its lines lies nearer is spared"
+# Nor is a slip spared that its head took out by hand, another
+# line changed beside, where a later commit of the head takes a
+# copy of its lines out under its name. The two patches are alike;
+# but the slip taken out of the folder as that commit's parent
+# holds it, where it lies no more, leaves that folder as it is,
+# which isn't what the commit leaves, so it counts.
+git checkout -q -B head "${gapped}"
+printf '%s\n' a b c snag d e f a b "a slip" c d e f > src/share/rows.rs
+git add src/share/rows.rs
+twice_slip=$(commit "a slip, about to lie twice and come out by hand")
+printf '%s\n' f a b "a slip" c d e a b c snag d e f a b "a slip" c d e f \
+  > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "the slip and the lines beside it, laid above as well"
+printf '%s\n' f a b "a slip" c d e a b c snag d e f a b c d e f > src/share/rows.rs
+echo "and a line beside" >> src/share/exchange.rs
+git add src/share/rows.rs src/share/exchange.rs
+git commit -q -m "the slip out by hand, a line changed beside"
+printf '%s\n' f a b c d e a b c snag d e f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "Take the slip out" -m "This reverts commit ${twice_slip}."
+untwice=$(git rev-parse HEAD)
+slipped=$(git diff-tree -p "${twice_slip}^" "${twice_slip}" -- src/share |
+  git patch-id --verbatim)
+copy=$(git diff-tree -p "${untwice}" "${untwice}^" -- src/share | git patch-id --verbatim)
+if [[ ${slipped%% *} != "${copy%% *}" ]]; then
+  echo "FAIL the taking out of the case below has the id git gives the slip's patch" >&2
+  failed=1
+fi
+echo "and what was meant" >> src/share/exchange.rs
+git add src/share/exchange.rs
+twice=$(commit "what was meant, after a slip out by hand and its copy")
+twiced=$(lands "${gapped}" "${twice}")
+untwiced=$(taken_back "${twiced}" "${twiced}")
+untwiced_tip=$(laid "${twiced}" "${untwiced}")
+pass "${untwiced_tip}"
+expect refuses "${untwiced_tip}" \
+  "${untwiced:0:12} says it takes back ${twiced:0:12}, ${other} ${gapped:0:12}" \
+  "a slip out by hand, then a copy of it out under its name, counts"
 # Lines a head takes out by hand and lays again by git's own line
 # were the folder's before the head: the laying is spared, having
 # taken nothing, but a later head that takes the laying back takes
