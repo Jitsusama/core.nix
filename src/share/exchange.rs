@@ -23843,7 +23843,7 @@ mod tests {
             .expect("held, as a person's word holds them");
         // As a child started meanwhile keeps it until it runs its
         // own program.
-        let copy = held.try_clone().expect("a copy of its handle");
+        let copy = held.0.try_clone().expect("a copy of its handle");
         drop(held);
         places
             .take_for_a_carry_as_judged("tern", QUEST, None)
@@ -23987,8 +23987,7 @@ mod tests {
     fn a_carrys_mark_rides_out_a_brief_hold_of_the_gifts() {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
-        // An end waits a fiftieth of this: five seconds here, which no
-        // load outlasts.
+        // The mark waits this long at most, which no load outlasts.
         gifts_wait_here(Duration::from_secs(250));
         let (holds, held) = std::sync::mpsc::channel();
         std::thread::scope(|scope| {

@@ -42259,6 +42259,42 @@ mod tests {
         );
     }
 
+    // HBZALA's 9f73a513 and council 000050, 7 December 2026: each
+    // let arrival took a thread that may block for as long as the
+    // gifts were another's, with no bound on how many waited, so a
+    // room that repeated one arrival while a stopped command held
+    // them could fill the threads a node reads documents on.
+    #[tokio::test]
+    async fn an_end_marks_four_arrivals_of_a_rooms_at_once_and_refuses_a_fifth() {
+        // The gifts are another's until skiff answers tern's fifth
+        // ask, which it refuses while the four before it wait.
+        let held = Seats {
+            gifts_held_until: Some(5),
+            ..Seats::UNSAID
+        };
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(1)))];
+        let asked = ["s1", "s2", "s3", "s4", "s5"]
+            .map(|session| arrival("tern", "skiff", session))
+            .to_vec();
+        let keyed = (Proof::Key, false);
+        let (answers, handed, marked) =
+            arrivals_asked_seated(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
+        let [Ok(_), Ok(_), Ok(_), Ok(_), Err(why)] = answers.as_slice() else {
+            panic!("four are let once the gifts are free, and the fifth refused: {answers:?}");
+        };
+        assert_eq!(
+            why,
+            "skiff starts no arrival for tern: its quest's handover can't be marked here as \
+             taken from tern for a carry: 4 arrivals tern asked already wait for their marks \
+             here, as many as this end makes at once: carry it again once one has ended",
+            "it says how many wait, and what mends it"
+        );
+        assert!(
+            handed.len() == 4 && marked,
+            "each of the four is marked and handed on: {handed:?}"
+        );
+    }
+
     /// As [`arrivals_asked_proven`], with what stands between tern
     /// and skiff of a seat's own arrival as `seats` says.
     async fn arrivals_asked_seated(
