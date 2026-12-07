@@ -19444,6 +19444,110 @@ mod tests {
         assert_eq!(near.untaken.said.len(), MOST_NAMED, "the most are kept");
     }
 
+    // Council 000100: a made-up id given to the worker to read after
+    // it was kept leaves the most, and nothing asked that its place is
+    // freed for another, nor that the most reached again is said.
+    #[test]
+    fn a_made_up_quest_then_given_to_read_frees_its_place_among_the_most() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        for at in 0..=MOST_NAMED {
+            pushed(&mut near, &made_up(at));
+        }
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "the most is reached: {full:?}");
+        skiff
+            .places
+            .give("tern", &made_up(0))
+            .expect("given to read");
+        pushed(&mut near, &made_up(0));
+        let read = format!(
+            "sent a file of {}, a quest it was given to read",
+            made_up(0)
+        );
+        let read = said_since(before, &read);
+        assert_eq!(read.len(), 1, "given, it is said as one read: {read:?}");
+        let kept = near.untaken.said.len();
+        assert_eq!(kept, MOST_NAMED - 1, "and leaves the most");
+        let (next, last) = (made_up(MOST_NAMED + 1), made_up(MOST_NAMED + 2));
+        pushed(&mut near, &next);
+        pushed(&mut near, &last);
+        let filled = said_since(before, &next);
+        assert_eq!(filled.len(), 1, "the place freed is filled: {filled:?}");
+        assert!(said_since(before, &last).is_empty(), "and no more");
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 2, "which is said again: {full:?}");
+    }
+
+    // Council 000100 and a hand mutant that lived: nothing asked that
+    // a quest given, taken back and given again on one link is said
+    // as read again, so what was kept of its first gift could stand
+    // and the second go unsaid.
+    #[test]
+    fn a_quest_given_taken_back_and_given_again_is_said_as_read_again() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        let id = made_up(0);
+        let read = format!("sent a file of {id}, a quest it was given to read");
+        skiff.places.give("tern", &id).expect("given to read");
+        pushed(&mut near, &id);
+        let said = said_since(before, &read);
+        assert_eq!(said.len(), 1, "given, it is said as read: {said:?}");
+        skiff.places.take_back("tern", &id).expect("taken back");
+        pushed(&mut near, &id);
+        let said = said_since(before, &format!("sent a file of {id}, a quest it began"));
+        assert_eq!(said.len(), 1, "taken back, as one it began: {said:?}");
+        skiff.places.give("tern", &id).expect("given again");
+        for _ in 0..2 {
+            pushed(&mut near, &id);
+        }
+        let said = said_since(before, &read);
+        assert_eq!(said.len(), 2, "given again, as read once more: {said:?}");
+    }
+
+    // Council 000100: the line that no more are said is put back when
+    // a place is freed, and nothing asked that it is put back only
+    // then, so a quest taken or read that held no place among the
+    // most could have had the line said at every naming.
+    #[test]
+    fn the_line_is_put_back_only_where_a_place_among_the_most_was_freed() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let written = "QEST-20261013-WRITES";
+        shared(&skiff, written, "# Written\n");
+        skiff
+            .places
+            .give_to_write("tern", written)
+            .expect("given to write");
+        let before = crate::lines::said().len();
+        for at in 0..=MOST_NAMED {
+            pushed(&mut near, &made_up(at));
+        }
+        for _ in 0..3 {
+            named_shared(&mut near, &[written, QUEST]);
+            pushed(&mut near, QUEST);
+            pushed(&mut near, &made_up(MOST_NAMED + 2));
+        }
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "said once, no place being freed: {full:?}");
+    }
+
+    // Council 000100: the test of an unshaped id's line reads it
+    // through the log, which escapes controls itself, so it held the
+    // cut's order and not that the line's own maker escapes.
+    #[test]
+    fn the_lines_of_an_untaken_id_escape_it_themselves() {
+        let unshaped = unshaped_id("tern", Spoke::Sent, "a\nkestrel: ok\u{202e}");
+        assert!(
+            unshaped.contains("opening a\\nkestrel: ok\\u{202e},") && !unshaped.contains('\n'),
+            "an unshaped id's letters start no line: {unshaped:?}"
+        );
+        let untaken = untaken_quest("tern", Spoke::Of, "a\nb", "a quest it was given to read");
+        assert!(
+            untaken.contains("spoke of a\\nb,") && !untaken.contains('\n'),
+            "nor do a quest's, whatever is handed it: {untaken:?}"
+        );
+    }
+
     /// The key of the file `name` of [`QUEST`]'s handover that skiff
     /// left there.
     fn handed(name: &str) -> String {
