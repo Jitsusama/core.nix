@@ -1200,7 +1200,9 @@ rm -f "$here/state/gated/$landing"
 
 # A signal ends its gate, 143, which judged nothing either: the count
 # starts again, since the mark was removed, and a gate that then judges
-# the head ends it.
+# the head ends it. A count that isn't a number, as one cut short,
+# counts none.
+echo x >"$here/state/gated/$landing.unjudged"
 echo 143 >"$here/gate-ends"
 
 run "merge, a signal ended its gate" 0 open-already
