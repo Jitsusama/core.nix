@@ -1660,6 +1660,41 @@ for past in a b c; do
     "touches tests/${past}.txt, which isn't a test's alone" \
     "a name past what only looks like a comment is read (${past})"
 done
+# A name in a comment names nothing for the compiler: one with no
+# string sets no pin aside, and the file one names there is no code's.
+git checkout -q -b named-in-prose-base main
+printf '%s\n' '// Read with include_str!( once the build knows where.' \
+  '/// As include_str!("../tests/near.txt") would.' '/* or include_bytes!(' \
+  '   "../tests/near.txt") */ const NEAR: usize = 1;' >> src/bare.rs
+mkdir -p tests
+echo 'words' > tests/near.txt
+commit 'feat(bare): say what could be read'
+git checkout -q -b named-in-prose named-in-prose-base
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 named-in-prose-base named-in-prose "0 red first, 1 pin that passed before." \
+  "a name in a comment, with no string, sets no pin aside"
+git checkout -q -b named-in-prose-touched named-in-prose-base
+echo 'more words' > tests/near.txt
+commit 'test(near): more words'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 named-in-prose-base named-in-prose-touched "0 red first, 1 pin that passed before." \
+  "and a file a comment names is no code's"
+# A name with another beside it on its line before any string names
+# a file nobody can say, as one with another under it does:
+git checkout -q -b named-abreast-base main
+printf '%s\n' \
+  'const ONE: &str = include_str!(concat!()); const TWO: &str = include_str!("near.txt");' \
+  >> src/bare.rs
+echo 'words' > src/near.txt
+commit 'feat(bare): read two abreast'
+git checkout -q -b named-abreast named-abreast-base
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 named-abreast-base named-abreast \
+  "src/bare.rs line 2 of main's code here names a file for the compiler with no string" \
+  "a name with another beside it before any string sets every pin aside"
 # A git that can't show a file that names others stops the run,
 # whichever of them it is:
 git checkout -q -b unshown example-base
@@ -1805,6 +1840,46 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 main cases-dropped "0 red first, 1 pin that passed before." \
   "a test's file a later test commit took away leaves a pin a pin"
+# Not where any commit that is no `test` commit laid the path or
+# took it away, though `test` commits did so after it: reverted
+# here, a taking away lays the file again as a `test` commit left
+# it, and a move carries that into main's code under another name.
+git checkout -q -b rode-past main
+mkdir -p tests
+git mv src/lib.rs tests/lib.rs
+commit 'refactor(lib): the root moves'
+echo 'plain weak calm still carried' > tests/lib.rs
+commit 'test(lib): it says more'
+git rm -q tests/lib.rs
+commit 'refactor(lib): and goes'
+mkdir -p tests
+echo '// nothing' > tests/lib.rs
+commit 'test(lib): a file of that name'
+git rm -q tests/lib.rs
+commit 'test(lib): and it goes again'
+add_test carried '#[test]'
+commit 'test(src): pin that it is carried'
+expect 1 main rode-past "touches tests/lib.rs, which isn't a test's alone" \
+  "a file a reverted commit lays again under a test's add and delete sets every pin aside"
+git checkout -q -b rode-wide wide-base
+mkdir -p tests
+git mv src/wide.rs tests/wide.rs
+commit 'refactor(wide): it lies with the tests'
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '// one' '// two' '// three' '// four' \
+  'fn helper() -> u8 { 2 }' '// five' '// six' '// seven' '// eight' '    use super::*;' '}' \
+  > tests/wide.rs
+commit 'test(wide): the helper says more'
+git mv tests/wide.rs src/wide.rs
+commit 'refactor(wide): and back'
+mkdir -p tests
+echo '// cases' > tests/wide.rs
+commit 'test(wide): a file of that name'
+git rm -q tests/wide.rs
+commit 'test(wide): and it goes again'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 wide-base rode-wide "touches tests/wide.rs, which isn't a test's alone" \
+  "a file a reverted commit moved there and back under a test's add and delete sets every pin aside"
 # Where a commit that is no `test` commit laid it again after, the
 # file is there only by a commit reverted here, and stands as before:
 git checkout -q -b cases-laid-again cases-dropped
