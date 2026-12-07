@@ -1591,6 +1591,29 @@ commit 'test(src): pin that it is plain'
 expect 1 named-far-base named-far \
   "src/bare.rs line 2 of main's code here names a file for the compiler with no string" \
   "a name whose string stands too far under it sets every pin aside"
+# So does a name whose file ends before a string comes, and one
+# with another name under it before any string, whose string was
+# taken for the first's:
+git checkout -q -b named-last-base main
+printf '%s\n' 'const LAST: &str = include_str!(' '    // said elsewhere' >> src/bare.rs
+commit 'feat(bare): read what is said elsewhere'
+git checkout -q -b named-last named-last-base
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 named-last-base named-last \
+  "src/bare.rs line 2 of main's code here names a file for the compiler with no string" \
+  "a name whose file ends before its string sets every pin aside"
+git checkout -q -b named-twice-base main
+printf '%s\n' 'const ONE: &str = include_str!(' '    // said elsewhere' \
+  'const TWO: &str = include_str!("near.txt");' >> src/bare.rs
+echo 'words' > src/near.txt
+commit 'feat(bare): read two'
+git checkout -q -b named-twice named-twice-base
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 named-twice-base named-twice \
+  "src/bare.rs line 2 of main's code here names a file for the compiler with no string" \
+  "a name with another under it before any string sets every pin aside"
 # A git that can't show a file that names others stops the run,
 # whichever of them it is:
 git checkout -q -b unshown example-base
@@ -1713,6 +1736,37 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 0 kit-base kit-gone "0 red first, 1 pin that passed before." \
   "a test's file a test commit removed leaves a pin a pin"
+# Nor does a test's file one `test` commit adds and a later one
+# renames or takes away: main's code here doesn't hold it under the
+# name the first gave it, and no commit reverted here moved it.
+git checkout -q -b cases-renamed main
+mkdir -p tests
+echo '// cases' > tests/first.rs
+commit 'test(first): cases of their own'
+git mv tests/first.rs tests/second.rs
+commit 'test(first): under a truer name'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main cases-renamed "0 red first, 1 pin that passed before." \
+  "a test's file a later test commit renamed leaves a pin a pin"
+git checkout -q -b cases-dropped main
+mkdir -p tests
+echo '// cases' > tests/first.rs
+commit 'test(first): cases of their own'
+git rm -q tests/first.rs
+commit 'test(first): they go again'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main cases-dropped "0 red first, 1 pin that passed before." \
+  "a test's file a later test commit took away leaves a pin a pin"
+# Where a commit that is no `test` commit laid it again after, the
+# file is there only by a commit reverted here, and stands as before:
+git checkout -q -b cases-laid-again cases-dropped
+mkdir -p tests
+echo '// cases, again' > tests/first.rs
+commit 'feat(first): the cases come back'
+expect 1 main cases-laid-again "touches tests/first.rs, which isn't a test's alone" \
+  "a test's file a commit reverted here laid again sets every pin aside"
 # A `test` commit that takes a file of code away touches code, though
 # an earlier one of the change touched that file's tests alone:
 git checkout -q -b code-gone main
