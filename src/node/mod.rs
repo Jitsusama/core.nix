@@ -9887,6 +9887,7 @@ impl<S: Store> Shared<S> {
             crate::lend::lender::feeds::Hand::Feeds(&fed)
         };
         self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
+        let taken_back = hands.is_taken_back();
         let held = self.handed.lends();
         // What isn't a lend replaces what was handed with nothing, so it
         // fails closed, said once as it goes rather than each time after.
@@ -9899,11 +9900,27 @@ impl<S: Store> Shared<S> {
             }
             return Err(why);
         }
-        if !held {
-            said!(
+        // A take-back is said apart from a lend handed, and once: the
+        // machine it borrows from says one again every ten minutes
+        // while it hands nothing.
+        match (
+            taken_back,
+            held,
+            taken_back && self.handed.hears_none_anew(),
+        ) {
+            (false, false, _) => said!(
                 "mycelium: {from} handed this machine a lend of its own, so its sessions' \
                  calls go straight up"
-            );
+            ),
+            (true, true, _) => said!(
+                "mycelium: {from} took back the lend it handed this machine, so it holds \
+                 none and borrows each from {from}"
+            ),
+            (true, false, true) => said!(
+                "mycelium: {from} hands this machine no lend of its own, so it borrows each \
+                 from {from}"
+            ),
+            _ => {}
         }
         Ok(Response::Handed)
     }
@@ -38491,6 +38508,72 @@ exec sleep 30 >/dev/null 2>&1
             !shared.handed.lends(),
             "and leaves nothing handed, never the lend it would have replaced"
         );
+    }
+
+    // The machine it borrows from says a take-back as its link comes up
+    // and every ten minutes while it hands nothing, and the log said
+    // each as a lend handed, so two rooms read as holding one that
+    // never did.
+    #[test]
+    fn a_take_back_is_said_apart_from_a_lend_handed() {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let hands = || crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer handed-key".to_owned()),
+            feeds: Vec::new(),
+        };
+        let take = |hands| {
+            assert_eq!(shared.take_hands("osprey", hands), Ok(Response::Handed));
+        };
+        let said = |words: &str| {
+            crate::lines::said()
+                .iter()
+                .filter(|line| line.contains(words))
+                .count()
+        };
+        let (handed, none, back) = (
+            "osprey handed this machine a lend of its own",
+            "osprey hands this machine no lend of its own, so it borrows each from osprey",
+            "osprey took back the lend it handed this machine, so it holds none",
+        );
+        take(crate::lend::Hands::taken_back());
+        take(crate::lend::Hands::taken_back());
+        assert_eq!(said(handed), 0, "a take-back hands it nothing");
+        assert_eq!(said(none), 1, "which is said once, however often it comes");
+        take(hands());
+        take(hands());
+        assert_eq!(
+            said(handed),
+            1,
+            "a budget is a lend handed, said as it begins"
+        );
+        take(crate::lend::Hands::taken_back());
+        take(crate::lend::Hands::taken_back());
+        assert_eq!(said(back), 1, "what it held is said taken back, once");
+        assert_eq!(said(none), 1, "and not again as handed none");
+        take(hands());
+        assert_eq!(said(handed), 2, "one handed after is said again");
+        assert_eq!((said(none), said(back)), (1, 1), "and nothing else");
     }
 
     // Round 2's F24: any client of a room's socket could name the machine

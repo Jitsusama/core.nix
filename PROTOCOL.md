@@ -11251,7 +11251,11 @@ so a lender that stops handing can't leave one standing; each it
 takes replaces the last whole, and
 one it refuses leaves nothing handed, never the one before it, which
 it says in its log once, so it borrows each lend until a lend it can
-take is handed. Its counts and cuts are kept in `lend/handed/` under the
+take is handed. Its log says a lend handed only where a budget came
+and it held none, and a take-back apart: that the lender took back
+what it held, or, once until a budget is next handed, that the
+lender hands it none and it borrows each. Its counts and cuts are
+kept in `lend/handed/` under the
 account's state folder, and the cuts in `lend/cuts.json`, which
 `mycelium lend cut` writes, cut it off too. Once it holds one, each
 lend is lent by it first, as a lender lends its own, and borrowed

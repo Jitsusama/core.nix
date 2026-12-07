@@ -491,6 +491,10 @@ pub struct Lender {
     kept: Option<kept::Keeps>,
     /// Set once the log has said that what it is handed isn't kept.
     unkept: OnceLock<()>,
+    /// Whether it has heard that it is handed nothing since it was
+    /// last handed a lend, so its node says so once and not each time
+    /// a take-back is said again ([`Self::hears_none_anew`]).
+    told_none: std::sync::atomic::AtomicBool,
     /// Held while a count is read and written, so two never count as one.
     counting: Mutex<()>,
     /// The lends being answered, which the node's stop waits on.
@@ -522,6 +526,7 @@ impl Lender {
             from: OnceLock::new(),
             kept: None,
             unkept: OnceLock::new(),
+            told_none: std::sync::atomic::AtomicBool::new(false),
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
@@ -580,6 +585,7 @@ impl Lender {
             from: OnceLock::new(),
             kept,
             unkept: OnceLock::new(),
+            told_none: std::sync::atomic::AtomicBool::new(false),
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
@@ -691,6 +697,10 @@ impl Lender {
             );
         };
         let now = Instant::now();
+        if !hands.is_taken_back() {
+            self.told_none
+                .store(false, std::sync::atomic::Ordering::Relaxed);
+        }
         let (handed, taken) = if hands.is_taken_back() {
             (None, Ok(()))
         } else {
@@ -729,6 +739,16 @@ impl Lender {
             );
         }
         taken
+    }
+
+    /// Whether it hears now, for the first time since it was made or
+    /// last handed a lend, that it is handed none: what its node asks
+    /// as a take-back comes, to say it once and not each time the
+    /// machine it borrows from says it again.
+    pub fn hears_none_anew(&self) -> bool {
+        !self
+            .told_none
+            .swap(true, std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Keeps `held` through its node's start in place of what was kept,
