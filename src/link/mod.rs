@@ -17010,6 +17010,39 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_tells_another_a_session_on_a_quest_kept_home_whole() {
+        // Pins that two of the person's own machines, each with a
+        // node behind it and each declaring itself no worker, tell
+        // each other a session on a quest kept home whole.
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(false))));
+        let heard =
+            heard_by_an_end_let_in_as_no_worker(&declares(false), (None, false), &said).await;
+        assert_eq!(
+            last_said_of_kept(&heard),
+            Some(&row_on("kept", KEPT_HOME, "A Title Kept Home")),
+            "a lasting machine, to another, of a session on a quest kept home: {heard:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_room_made_by_a_worker_tells_it_a_session_on_a_quest_kept_home_whole() {
+        // Pins that a room tells the machine its record names as the
+        // one that made it a session on a quest kept home whole where
+        // that machine declares itself a worker too, as a room that
+        // made another does: it is the record and the key that make
+        // it the room's home, not what it declares.
+        let said = maker_opening(Some(tern_declaring(Some(declares(true)))));
+        let record = (Some("tern"), true);
+        let heard = heard_by_an_end_let_in_as_no_worker(&declares(true), record, &said).await;
+        assert_eq!(
+            last_said_of_kept(&heard),
+            Some(&row_on("kept", KEPT_HOME, "A Title Kept Home")),
+            "a room, to the worker that made it, of a session on a quest kept home: {heard:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_worker_hears_a_presence_that_only_ticks_each_ten_minutes() {
         // Proves a worker's link holds a presence whose fields only ticked
         // for ten minutes, sends a move it reads within the pace while
