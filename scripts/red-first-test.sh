@@ -2473,10 +2473,11 @@ TMPDIR="${work}/tmp-own" expect 0 main red "red: holds" \
   "nor does a Cargo.toml above the repository too"
 rm "${work}/Cargo.toml"
 # A run git finds a repository for and reads no files of, as in one
-# with none checked out, ends as git did too, under git's own words.
+# with none checked out, ends as git did too, under git's own words,
+# which are asked for in the tongue this looks for them in.
 git init -q --bare "${work}/bare.git"
 code=0
-told=$(cd "${work}/bare.git" && GIT_DIR="${work}/elsewhere/.git" \
+told=$(cd "${work}/bare.git" && GIT_DIR="${work}/elsewhere/.git" LC_ALL=C \
   bash "${check}" main red 2>&1) || code=$?
 if ((code != 128)) || [[ ${told} != *"must be run in a work tree"*"which is set aside,"* ]]; then
   echo "FAIL a run asked where no files are checked out ends as git did, under its words:" \
@@ -2537,18 +2538,22 @@ CARGO_HOME="${work}/tmp-home/.cargo" TMPDIR="${work}/tmp-home" expect 2 main red
   "nor one beside cargo's own home"
 rm "${work}/tmp-home/Cargo.toml"
 # One laid after the clone is made and before cargo runs is looked
-# for again as cargo is about to: here git lays it as the tree of
-# main's code is written, which is after the first look.
+# for again as cargo is about to: here it is laid as the pins are
+# told from the other tests, by the last program run before cargo
+# is, where until the change after 7 December 2026's sixth it was
+# laid as the tree of main's code is written, many runs of git
+# before.
 mkdir "${work}/late" "${work}/tmp-late"
-printf '#!%s\n' "${BASH}" > "${work}/late/git"
-cat >> "${work}/late/git" << LATE
-if [[ " \$* " == *" write-tree "* ]]; then
+real_comm=$(command -v comm)
+printf '#!%s\n' "${BASH}" > "${work}/late/comm"
+cat >> "${work}/late/comm" << LATE
+if [[ \$1 == -23 ]]; then
   mkdir -p "${work}/tmp-late/.cargo"
   touch "${work}/tmp-late/.cargo/config.toml"
 fi
-exec "${real_git}" "\$@"
+exec "${real_comm}" "\$@"
 LATE
-chmod +x "${work}/late/git"
+chmod +x "${work}/late/comm"
 PATH="${work}/late:${PATH}" TMPDIR="${work}/tmp-late" expect 2 main red \
   "/tmp-late/.cargo/config.toml, which lies above the folder this check clones into" \
   "a config laid after the clone is made is looked for again before cargo runs"
@@ -2559,6 +2564,20 @@ touch "${work}/cargo-kept/config.toml"
 ln -s ../cargo-kept "${work}/tmp-linked/.cargo"
 CARGO_HOME="" HOME="${work}/tmp-linked" TMPDIR="${work}/tmp-linked" \
   expect 0 main red "red: holds" "cargo's own home reached by a link stops no verdict"
+# Nor one named with a stroke after it, nor one in a folder the
+# seat names by a link.
+CARGO_HOME="${work}/tmp-linked/.cargo/" TMPDIR="${work}/tmp-linked" \
+  expect 0 main red "red: holds" "nor one named with a stroke after it"
+ln -s tmp-linked "${work}/home-by-a-link"
+CARGO_HOME="" HOME="${work}/home-by-a-link" TMPDIR="${work}/tmp-linked" \
+  expect 0 main red "red: holds" "nor one in a folder the seat names by a link"
+# A cargo home named otherwise than `.cargo` is found by no going
+# up, so a `.cargo` in it is no home's, and its config is another's.
+mkdir -p "${work}/tmp-named/.cargo"
+touch "${work}/tmp-named/.cargo/config.toml"
+CARGO_HOME="${work}/tmp-named" TMPDIR="${work}/tmp-named" expect 2 main red \
+  "/tmp-named/.cargo/config.toml, which lies above the folder this check clones into" \
+  "a config in a folder of cargo's home that is no home is judged past by no run"
 
 # Nor does a program a writer's own settings name to watch a
 # repository's files run in the check's clone: git runs it as a
