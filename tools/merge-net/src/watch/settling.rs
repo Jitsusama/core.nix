@@ -567,34 +567,48 @@ impl<'a> Settler<'a> {
     /// newest head, now that a failure owed to it was given up. While
     /// it was owed it held back every clear (`clear`), each answered as
     /// done: the round went on to its next head and the look to its
-    /// next base, and the hold stood, on a test that passes, until its
-    /// derivation next moved. One written to the hold needs no ask: it
-    /// says where the test fails since, as a round's own write does.
+    /// next base, and the hold stood, on a test that passes, until a
+    /// round next saw main move. One written to the hold needs no ask:
+    /// it says where the test fails since, as a round's own write does.
+    ///
+    /// Where no run can be handed that is said, with why: a line that
+    /// said the test runs, for a run then dropped, sent its reader to
+    /// look for one.
     fn ask_again(&self, test: &str) {
         let Some(hold) = self.state.hold_of(test) else {
             return;
         };
-        let newest = match self.world.head() {
-            Ok(newest) => newest,
-            Err(why) => {
-                self.state.say(&format!(
-                    "the hold on {test} isn't asked of again, though what was owed to it is \
-                     given up, as main's head can't be read: {why}"
-                ));
-                return;
-            }
+        let unasked = |why: &str| {
+            self.state.say(&format!(
+                "the hold on {test} isn't asked of again now, though what was owed to it is \
+                 given up, as {why}; a round that sees main move hands its run"
+            ));
+        };
+        // Main's head as it was last fetched. This runs inside the
+        // hold's write, and asked of the remote, a fetch that hung held
+        // that write and every write waiting behind it.
+        let Some(newest) = self.world.fetched() else {
+            return unasked("main's head isn't known here yet");
         };
         if self.owed_past(test, &newest).is_some() {
             return;
+        }
+        // The run is let go where it builds what the test last failed
+        // as, so a hold naming no head it failed at gives it nothing
+        // to be told from.
+        let Some(head) = last_failed(&hold) else {
+            return unasked("its hold names no head its test failed at");
+        };
+        if self.holds(test) {
+            return unasked("a job for the test is in hand already");
         }
         self.state.say(&format!(
             "{test} runs at main's newest head, {}, as what was owed to its hold and held \
              back its clear is given up",
             short(&newest)
         ));
-        let head = last_failed(&hold).unwrap_or(&newest).to_owned();
         self.hand(Job::Forward {
-            head,
+            head: head.to_owned(),
             newest,
             test: test.to_owned(),
         });

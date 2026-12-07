@@ -2832,7 +2832,7 @@ mod tests {
                 .unwrap_or_else(|| self.head.clone()))
         }
         fn fetched(&self) -> Option<String> {
-            Some(self.head.clone())
+            (!self.head.is_empty()).then(|| self.head.clone())
         }
         /// Those of `merges` after `base` up to `head`, where each is the
         /// start `s` or one of them, and its whole list otherwise.
@@ -7973,23 +7973,119 @@ mod tests {
         );
     }
 
+    /// What the net says of `state`'s hold on vm-a once the failure at
+    /// `n` owed to it, first owed long ago, is given up by a write.
+    fn said_once_given_up(world: &Stand, state: &State, before: impl FnOnce(&Settler)) -> String {
+        let kept = json!([{ "test": "vm-a", "head": "n", "at": 5 }]);
+        fs::write(state.root.join("unwritten.json"), kept.to_string()).unwrap();
+        let settler = Settler::new(world, state);
+        before(&settler);
+        settler.write(|| ());
+        let said = said(state);
+        assert!(
+            said.contains("that vm-a failed again at n is given up as owed to its hold"),
+            "the failure owed wasn't given up: {said}"
+        );
+        said
+    }
+
+    /// What the net says where it gives a failure up and hands no run.
+    const UNASKED: &str = "the hold on vm-a isn't asked of again now, though what was owed \
+                           to it is given up, as ";
+
     #[test]
-    fn a_hold_isnt_asked_of_again_where_mains_head_cant_be_read_and_says_so() {
-        let (state, world) = owed_unplaced("owed-leaves-no-head");
+    fn a_hold_is_asked_of_again_at_mains_head_as_last_fetched_and_asks_no_remote() {
+        // The ask runs inside the hold's write: a fetch that hung there
+        // held that write and every write waiting behind it.
+        let (state, world) = owed_unplaced("owed-leaves-no-fetch");
         let world = Stand {
             fetch_fails: Some("no route to the host".into()),
             ..world
         };
-        let kept = json!([{ "test": "vm-a", "head": "n", "at": 5 }]);
-        fs::write(state.root.join("unwritten.json"), kept.to_string()).unwrap();
-        let settler = Settler::new(&world, &state);
-        settler.write(|| ());
+        let said = said_once_given_up(&world, &state, |_| ());
         assert!(
-            said(&state).contains(
-                "the hold on vm-a isn't asked of again, though what was owed to it is given \
-                 up, as main's head can't be read: no route to the host"
-            ),
-            "a hold left unasked for want of main's head was left so in silence: {}",
+            said.contains("vm-a runs at main's newest head, k,"),
+            "a hold wasn't asked of again though main's head was known: {said}"
+        );
+    }
+
+    #[test]
+    fn a_hold_isnt_asked_of_again_where_no_run_can_be_handed_and_each_says_why() {
+        let (state, world) = owed_unplaced("owed-leaves-no-head");
+        let world = Stand {
+            head: String::new(),
+            ..world
+        };
+        let said = said_once_given_up(&world, &state, |_| ());
+        assert!(
+            said.contains(&format!("{UNASKED}main's head isn't known here yet;"))
+                && !said.contains(ASKED_AGAIN),
+            "a hold left unasked for want of main's head was left so in silence: {said}"
+        );
+
+        // A run in hand for the test: handed another, it was dropped
+        // with no word after a line that said the test runs.
+        let (state, world) = owed_unplaced("owed-leaves-in-hand");
+        let said = said_once_given_up(&world, &state, |settler| {
+            settler.hand(Job::Forward {
+                head: "m".into(),
+                newest: "k".into(),
+                test: "vm-a".into(),
+            });
+        });
+        assert!(
+            said.contains(&format!("{UNASKED}a job for the test is in hand already;"))
+                && !said.contains(ASKED_AGAIN),
+            "a run was said to be handed where one for the test was in hand: {said}"
+        );
+
+        // A hold naming no head its test failed at: its run would be
+        // held against main's head itself, and let go unrun.
+        let (state, world) = owed_unplaced("owed-leaves-no-mark");
+        let hold = json!({ "test": "vm-a", "bad": "m", "since": "s" });
+        state.set_hold(&hold).unwrap();
+        let said = said_once_given_up(&world, &state, |_| ());
+        assert!(
+            said.contains(&format!(
+                "{UNASKED}its hold names no head its test failed at;"
+            )) && !said.contains(ASKED_AGAIN),
+            "a run that can only be let go was said to be handed: {said}"
+        );
+    }
+
+    #[test]
+    fn a_time_filled_in_beside_one_that_reads_is_written_back_and_the_other_kept() {
+        let state = state("owed-refilled-beside");
+        let file = state.root.join("unwritten.json");
+        let kept = json!([
+            { "test": "vm-a", "head": "n", "at": 5 },
+            { "test": "vm-b", "head": "p" },
+        ]);
+        fs::write(&file, kept.to_string()).unwrap();
+        let read: Vec<u64> = state.unwritten().iter().map(|owed| owed.at).collect();
+        let kept: Vec<Value> = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(
+            kept.iter()
+                .map(|entry| entry["at"].as_u64())
+                .collect::<Vec<_>>(),
+            [Some(5), Some(read[1])],
+            "one time that reads kept the other from being written back, or was moved"
+        );
+    }
+
+    #[test]
+    fn a_test_main_no_longer_has_clears_its_hold_whatever_is_owed_to_it() {
+        let (state, world) = owed_unplaced("owed-gone-clears");
+        let world = Stand {
+            missing: vec![("k".to_owned(), "vm-a".to_owned())],
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        let holds = clear_what_mended(&world, &state, &settler, &changed(""), "k");
+        assert_eq!(
+            holds.map(|holds| holds.len()),
+            Ok(0),
+            "a failure owed to its hold kept a test main no longer has held: {}",
             said(&state)
         );
     }
