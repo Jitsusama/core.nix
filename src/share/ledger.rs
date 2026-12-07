@@ -617,19 +617,41 @@ impl Ledger {
         let (worker, key) = (worker.to_owned(), key.to_owned());
         let hash = self.files.get(&key).and_then(|entry| entry.hash.clone());
         move |ledger: &mut Self| {
-            if let Some(hash) = &hash {
+            // Entered only in a ledger that holds the file, as
+            // [`Self::sends`] keeps none of a file this machine
+            // doesn't hold: another process may have let it go.
+            let held = ledger.files.get(&key);
+            let held = held.is_some_and(|entry| entry.hash.is_some());
+            if let Some(hash) = hash.as_ref().filter(|_| held) {
                 ledger.sent_as(&worker, &key, hash.clone());
             }
         }
     }
 
     /// What [`Self::read_by`] enters of `worker` and `files`, to be
-    /// entered again in a ledger kept soon ([`Held::keep_soon`]).
+    /// entered again in a ledger kept soon ([`Held::keep_soon`]): of
+    /// the files this ledger names alone, which are all `read_by`
+    /// keeps anything of, and each by its hash alone, which is all
+    /// `read_by` weighs, where that is as long as one this program
+    /// makes: any other matches no file's and is kept as none. So
+    /// what is kept to enter them again is bounded by what this
+    /// machine holds, whatever a worker said.
     pub fn read_again(
+        &self,
         worker: &str,
         files: &BTreeMap<String, State>,
     ) -> impl Fn(&mut Self) + Send + Sync + use<> {
-        let (worker, files) = (worker.to_owned(), files.clone());
+        let named = files
+            .iter()
+            .filter(|(key, _)| self.files.contains_key(*key));
+        let named = named.map(|(key, state)| {
+            let hash = state.hash.as_ref();
+            let hash = hash.filter(|hash| hash.len() == 2 * blake3::OUT_LEN);
+            let version = Version::default();
+            let hash = hash.cloned();
+            (key.clone(), State { hash, version })
+        });
+        let (worker, files) = (worker.to_owned(), named.collect::<BTreeMap<_, _>>());
         move |ledger: &mut Self| {
             ledger.read_by(&worker, files.clone());
         }
@@ -855,22 +877,39 @@ impl Held {
     /// that holds it already. One with no file yet is written now,
     /// since nothing would say it is there, and so is one with
     /// [`HELD_BACK_MOST`] changes held back, so what is kept to make
-    /// them again stays small.
+    /// them again stays small. Where that write fails the change is
+    /// held back all the same and the write tried again later, not
+    /// at each change after, so a disk that takes no write fails no
+    /// worker's word; a change after that one stands in the ledger
+    /// kept and is kept to be made again no longer, so only a write
+    /// another process makes before this one's loses it, which the
+    /// log then says ([`laid_on`]).
     ///
     /// # Errors
     ///
-    /// As [`Self::keep`].
+    /// When whether a person stopped its quest can't be read, or the
+    /// ledger's file can't be looked at and it can't be written.
     pub fn keep_soon(&self, again: impl Fn(&mut Ledger) + Send + Sync + 'static) -> io::Result<()> {
         if self.stopped()? {
             return Ok(());
         }
         let held_back = (unwritten().get(&self.path)).map(|(since, _, held)| (*since, held.len()));
-        let due = held_back.is_some_and(|(since, held)| {
-            since.elapsed() >= unwritten_for() || held >= HELD_BACK_MOST
-        });
-        let Some(metadata) = fs::metadata(&self.path).ok().filter(|_| !due) else {
+        let Ok(metadata) = fs::metadata(&self.path) else {
             return self.keep_anew();
         };
+        let due = held_back.is_some_and(|(since, held)| {
+            since.elapsed() >= unwritten_for() || held == HELD_BACK_MOST
+        });
+        if due {
+            let Err(error) = self.keep_anew() else {
+                return Ok(());
+            };
+            said!(
+                "{} isn't written yet, and is tried again: {error}",
+                self.path.display()
+            );
+            tried_later(&self.path);
+        }
         let ledger = Arc::new(self.ledger.clone());
         read_before().insert(
             self.path.clone(),
@@ -881,7 +920,12 @@ impl Held {
             .entry(self.path.clone())
             .or_insert_with(|| (Instant::now(), Arc::clone(&ledger), Vec::new()));
         *kept = ledger;
-        changes.push(Arc::new(again));
+        // One past the most is held only of a write that failed
+        // at the most, and tells a change after it that the write
+        // was tried: none past it is held.
+        if changes.len() <= HELD_BACK_MOST {
+            changes.push(Arc::new(again));
+        }
         Ok(())
     }
 }
@@ -909,8 +953,9 @@ fn write_whole(path: &Path, ledger: Arc<Ledger>) -> io::Result<()> {
     Ok(())
 }
 
-/// How many changes a ledger holds back at most
-/// ([`Held::keep_soon`]): one more is written with them all.
+/// How many changes a ledger holds back to be made again
+/// ([`Held::keep_soon`]) before the next is written with them all;
+/// one more where that write fails, and none past it.
 const HELD_BACK_MOST: usize = 1024;
 
 /// How long a ledger changed only by what a worker was sent or says
@@ -919,8 +964,8 @@ const UNWRITTEN_FOR: Duration = Duration::from_secs(2);
 
 /// The ledgers this process changed and has yet to write
 /// ([`Held::keep_soon`]), by path: since when, the ledger, which is
-/// the one kept as read, and each change it holds that its file
-/// doesn't.
+/// the one kept as read, and what makes again each change it holds
+/// that its file doesn't, up to one past [`HELD_BACK_MOST`].
 static UNWRITTEN: LazyLock<Mutex<Unwritten>> = LazyLock::new(Mutex::default);
 
 /// Each ledger held back unwritten, by its path.
@@ -979,9 +1024,13 @@ fn unwritten_for() -> Duration {
 /// was held back of it is let go, and said. One of a quest a person
 /// stopped sharing since is left unwritten, as a keep of it is
 /// ([`Held::keep`]). One that can't be written stays held back, to
-/// be tried again once as long has passed again.
+/// be tried again once as long has passed again, another's with the
+/// changes made again in it among them ([`laid_on`]).
 fn write_held_back(path: &Path, ledger: &mut Arc<Ledger>, whenever: bool) -> io::Result<()> {
-    let Some((since, kept, changes)) = unwritten().get(path).cloned() else {
+    let held_back = unwritten()
+        .get(path)
+        .map(|(since, kept, _)| (*since, Arc::clone(kept)));
+    let Some((since, kept)) = held_back else {
         return Ok(());
     };
     let theirs = !Arc::ptr_eq(&kept, ledger);
@@ -1002,13 +1051,43 @@ fn write_held_back(path: &Path, ledger: &mut Arc<Ledger>, whenever: bool) -> io:
         return Ok(());
     }
     if theirs {
-        let mut laid = copy_of(ledger);
-        for change in &changes {
-            change(&mut laid);
-        }
-        *ledger = Arc::new(laid);
+        *ledger = laid_on(path, ledger);
     }
     write_whole(path, Arc::clone(ledger)).inspect_err(|_| tried_later(path))
+}
+
+/// The ledger at `path` as another process left it, `theirs`, with
+/// each change this process holds back of it made again in it. It
+/// is kept as the one held back and as the one read, under the
+/// file's stamp as it stands, as a change kept soon is
+/// ([`Held::keep_soon`]): so where the write that follows fails,
+/// the next hold reads this one and not the other's anew, and the
+/// write is tried again later as any held back is. Read as the
+/// other's still, it was tried whole at every hold.
+fn laid_on(path: &Path, theirs: &Ledger) -> Arc<Ledger> {
+    let changes = unwritten().get(path).map(|(_, _, changes)| changes.clone());
+    let changes = changes.unwrap_or_default();
+    if changes.len() > HELD_BACK_MOST {
+        said!(
+            "any of what a worker was sent and holds of {} that was held back past the \
+             {HELD_BACK_MOST} kept to be made again, while its write failed, is lost to \
+             another process's write: a worker says what it holds again once its link is \
+             made again",
+            path.display()
+        );
+    }
+    let mut laid = copy_of(theirs);
+    for change in &changes {
+        change(&mut laid);
+    }
+    let laid = Arc::new(laid);
+    if let Some((_, kept, _)) = unwritten().get_mut(path) {
+        *kept = Arc::clone(&laid);
+    }
+    if let Ok(metadata) = fs::metadata(path) {
+        read_before().insert(path.to_owned(), (Stamp::of(&metadata), Arc::clone(&laid)));
+    }
+    laid
 }
 
 /// Counts how long the ledger at `path` may stay unwritten from now,

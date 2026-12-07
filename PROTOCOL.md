@@ -4058,8 +4058,11 @@ reads them once written. Where one wrote the ledger meanwhile they
 are entered again in the ledger as it left it, and written at
 once; where one took the ledger away they are let go, which the
 log says. A ledger holding 1,024 of them back is written with the
-next. A write that fails is tried
-again and fails no reader.
+next. A write that fails is tried again two seconds on, whoever
+wrote the ledger last, and fails no reader. Where it fails with
+that many held back, those after are kept in memory alone until a
+write lands, so one another process writes first loses them, which
+the log says.
 `mycelium unshare QEST-...` stops a share at once, with no node restart:
 it takes the ledger away, and each file a machine asks is judged as it
 asks, so nothing more of the quest is sent and a crossing begun stops at
