@@ -12682,10 +12682,12 @@ impl<S: Store> Shared<S> {
     /// waits parked or is out of reach, never one that ended. A
     /// session names nobody else's address for the node to speak at,
     /// and one withheld so is said in the node's log with whose it is
-    /// too, or nothing would say why a session never heard. Until the
-    /// change after 7 December 2026's it was read as a carry was
-    /// ordered, from whichever presence said the id, and held to
-    /// nothing; until the one after that, a session elsewhere was
+    /// too, or nothing would say why a session never heard: each
+    /// session's id and the claim's address quoted there, as a
+    /// session's or a linked node's word. Until the change after
+    /// 7 December 2026's it was read as a carry was ordered, from
+    /// whichever presence said the id, and held to nothing; until
+    /// the one after that, a session elsewhere was
     /// held to the first address it lists alone, an ended session's
     /// record withheld its address for as long as it was kept, and an
     /// orderer listing `by` second was told twice.
@@ -12726,8 +12728,8 @@ impl<S: Store> Shared<S> {
         };
         let whose: String = whose.chars().take(SESSION_SAID).collect();
         said!(
-            "mycelium: whoever ordered a carry as {by} is told how it ended there alone: \
-             {address}, which its session {asker} lists first, is session {whose}'s too"
+            "mycelium: whoever ordered a carry as {by:?} is told how it ended there alone: \
+             {address}, which its session {asker:?} lists first, is session {whose:?}'s too"
         );
         None
     }
