@@ -13276,6 +13276,33 @@ mod tests {
         );
     }
 
+    // A link looks at once as it opens, and a look that takes no
+    // time is followed a look later, as it always was: also where the
+    // wait for it was given up for other work meanwhile, as the loop
+    // gives it up at each frame.
+    #[tokio::test(start_paused = true)]
+    async fn the_first_look_comes_at_once_and_each_next_a_look_after() {
+        let within = |took: Duration, most: Duration| took >= most && took < most + LOOK_EVERY / 4;
+        let (_keeping, mut looking) = paces();
+        let opened = tokio::time::Instant::now();
+        looking.tick().await;
+        assert!(opened.elapsed() < LOOK_EVERY / 4, "the first look waited");
+        let given_up = tokio::time::timeout(LOOK_EVERY / 2, looking.tick()).await;
+        assert!(given_up.is_err(), "the second look came early");
+        looking.tick().await;
+        assert!(
+            within(opened.elapsed(), LOOK_EVERY),
+            "the second look came {:?} after the first",
+            opened.elapsed()
+        );
+        looking.tick().await;
+        assert!(
+            within(opened.elapsed(), LOOK_EVERY * 2),
+            "the third look came {:?} after the first",
+            opened.elapsed()
+        );
+    }
+
     // An end that has yet to say its machine has its shares passed
     // the same way, and is held to the same count.
     #[tokio::test]
