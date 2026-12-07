@@ -147,38 +147,8 @@ impl Scan {
         if !current {
             // Only those it couldn't read: the system's guard reads no
             // more processes than it's asked about.
-            let asking = |kept| socket::Request::Processes {
-                roots: voucher.roots.clone(),
-                pids: unread.iter().map(|&(pid, _)| pid).collect(),
-                kept,
-            };
-            let ask = |kept| match socket::ask(&voucher.socket, &asking(kept), ASK_TIMEOUT) {
-                Ok(socket::Reply::Answer(answer)) => Ok(answer),
-                Ok(other) => Err(format!("the system daemon answered {other:?}")),
-                Err(error) => Err(error.to_string()),
-            };
-            // Another of the account's askers, a plan beside the daemon,
-            // may have just asked: the daemon allows one ask in a moment.
-            let heard = match ask(true) {
-                Err(why) if why == socket::TOO_SOON => {
-                    std::thread::sleep(socket::ASK_EVERY);
-                    ask(true)
-                }
-                // A system daemon from before paths crossed to the byte,
-                // for the moments of a switch: it refuses the word it
-                // doesn't know before counting the ask, and is asked as
-                // one from before asked. Not with a root that isn't
-                // UTF-8, which it would read as naming nothing, vouching
-                // for a process as touching none of this account's files.
-                Err(why) if why.starts_with(socket::WONT_READ) => {
-                    if voucher.roots.iter().all(|root| root.to_str().is_some()) {
-                        ask(false)
-                    } else {
-                        Err(why)
-                    }
-                }
-                heard => heard,
-            };
+            let pids: Vec<u32> = unread.iter().map(|&(pid, _)| pid).collect();
+            let heard = vouch::ask(&voucher.socket, &voucher.roots, &pids, ASK_TIMEOUT);
             self.went_unheard |= heard.is_err();
             voucher.heard = Some((Instant::now(), heard));
             voucher.asked_about = unread;
