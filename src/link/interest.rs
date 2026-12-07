@@ -100,7 +100,7 @@ const NAMING: [&str; 2] = ["orchestratedBy", "stewardedBy"];
 
 /// The quests a worker's sessions work in, as their groups and quests
 /// say, and the cells they name as working for.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Interest {
     /// Each quest group a worker's session is in, as `#quest/...`.
     groups: BTreeSet<String>,

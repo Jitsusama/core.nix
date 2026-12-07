@@ -106,6 +106,10 @@ pub struct Said {
     /// Whether its leases moved as it went, so the next change a far end
     /// reads goes at once rather than on the pace.
     leases_moved: bool,
+    /// The body its session's presence held when a link last judged
+    /// it, sent or not, and which of the link's passes judged it
+    /// ([`Self::judged`]).
+    judged: Option<(Arc<Value>, u64)>,
 }
 
 impl Said {
@@ -126,7 +130,23 @@ impl Said {
             held,
             started_by,
             leases_moved: false,
+            judged: None,
         }
+    }
+
+    /// Marks that a link judges this by `whole`, its session's
+    /// presence as the store holds it, in its pass numbered `pass`.
+    pub fn judge(&mut self, whole: &Arc<Value>, pass: u64) {
+        self.judged = Some((Arc::clone(whole), pass));
+    }
+
+    /// Whether a link judged this by `whole`, the same body and not
+    /// one that reads the same, in a pass numbered `pass`: so nothing
+    /// it was judged by has moved since, where the link numbers its
+    /// passes anew as often as anything else it judges by moves.
+    #[must_use]
+    pub fn judged(&self, whole: &Arc<Value>, pass: u64) -> bool {
+        (self.judged.as_ref()).is_some_and(|(by, at)| *at == pass && Arc::ptr_eq(by, whole))
     }
 
     /// This, as it goes after `before`: marked as moving the leases where
@@ -262,6 +282,8 @@ impl Pacing {
     /// What far ends read of `session`'s `body`: the read last judged
     /// while the body is the same one, else judged again.
     pub fn read(&mut self, session: &str, body: &Arc<Value>) -> Arc<Value> {
+        #[cfg(test)]
+        super::built::one("judged");
         match self.reads.get(session) {
             Some((last, read)) if Arc::ptr_eq(last, body) => Arc::clone(read),
             _ => {
@@ -301,6 +323,14 @@ impl Pacing {
         self.sent.remove(session);
         self.held.remove(session);
         self.reads.remove(session);
+    }
+
+    /// Each session held back whose time has come by `now`, to be
+    /// judged again though nothing of it moved.
+    #[must_use]
+    pub fn due_by(&self, now: Instant) -> Vec<String> {
+        let due = self.held.iter().filter(|(_, at)| **at <= now);
+        due.map(|(session, _)| session.clone()).collect()
     }
 
     /// When the first session held back may go, if any is.
