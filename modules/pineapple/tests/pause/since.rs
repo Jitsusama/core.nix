@@ -425,7 +425,8 @@ fn systemd_that_refuses_every_ask_has_each_told_and_nothing_said_paused() {
                 WORK_UNLISTED,
                 TIMERS_UNLISTED,
                 "couldn't stop agents' timers cadence.timer, cadence-day.timer: refused \
-                 here; they are stopped again at each look",
+                 here, and systemd wouldn't show which are left: refused here; they are \
+                 stopped again at each look",
                 unfrozen.as_str()
             ]
         ),
@@ -704,6 +705,33 @@ fn a_timer_that_ends_as_the_stop_of_the_rest_is_refused_isnt_told_as_running() {
         "and where that is refused, only those two are told as running, with why they \
          were refused and not what was said of the other, which is as good as stopped \
          and, as one the stop had noted, said found running and not as new"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_refused_stop_systemd_then_wont_show_is_told_with_each_in_its_own_words() {
+    let state = scratch("timer-unshown");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    // A switch starts two timers and takes one away once the look has
+    // listed them, so their stop fails; and systemd then shows nothing,
+    // saying so in more than one line.
+    here.timers
+        .extend(["cadence.timer", "cadence-day.timer"].map(str::to_owned));
+    here.gone.push("cadence-day.timer");
+    here.refusing = Some("--user show");
+    here.refusal = Some("\u{200b}\nno show here\nlater");
+    let look = tended(&plan(), &state, 2, &mut here);
+    assert_eq!(
+        whys(&look)[1..],
+        [
+            "couldn't stop agents' timers cadence.timer, cadence-day.timer: Failed to \
+          enqueue jobs: Unit cadence-day.timer not loaded. (exit status: 5), and systemd \
+          wouldn't show which are left: no show here; they are stopped again at each look"
+        ],
+        "what the stop said comes first and what the show said after, each its first \
+         line that says something, and both timers are told as none is known stopped"
     );
     let _ = fs::remove_dir_all(&state);
 }

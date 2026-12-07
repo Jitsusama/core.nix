@@ -3033,6 +3033,10 @@ ShellRoot {
         Sessions.knowns = { WANTB: "WANTB question@1" };
         const askedB = forYou().find(row => row.key === "on:waiting:want:WANTB");
         const putOffB = askedB.verbs().find(act => act.key.startsWith("verb:on:waiting:notNow:"));
+        // It is how the row goes on d, so the foot keeps that d past the
+        // colon short of room, as a Clear It's (Standing.restYielding).
+        expect("an ask's Put It Off lasts on a foot short of room", putOffB.lasts === true,
+            putOffB.lasts);
         Sessions.knowns = { WANTB: "WANTB question@2" };
         // The row Joel read, pressed after the session asked anew, names
         // what it showed, so the daemon can refuse it.
@@ -3935,6 +3939,10 @@ ShellRoot {
             `${act.name} ${typeof act.undo}`)));
         expect("Agents and To Look At say Clear It alone for d, with a way back for u",
             dReads === '[["Clear It function"],["Clear It function"]]', dReads);
+        // The foot keeps their d past the colon, short of room (Standing.restYielding).
+        const lasting = [agentsRow(), looksRow()].map(row => clear(row).lasts);
+        expect("and each one's d lasts on a foot short of room",
+            lasting.every(lasts => lasts === true), JSON.stringify(lasting));
         cleared.run();
         steps.push(says());
         tray.push(trayAt());

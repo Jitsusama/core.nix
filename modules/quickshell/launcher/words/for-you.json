@@ -9,6 +9,7 @@
       "glyph": "resume",
       "act": "ending",
       "ends": "resume",
+      "lasts": true,
       "said": {
         "arms": "resumes"
       }
@@ -50,7 +51,8 @@
       "verb": "leave",
       "glyph": "dismiss",
       "act": "ending",
-      "ends": "leave"
+      "ends": "leave",
+      "lasts": true
     },
     {
       "id": "pineapple:fact:said",

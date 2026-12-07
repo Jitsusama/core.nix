@@ -12,6 +12,7 @@ mod beside;
 mod building;
 mod carrying;
 mod command;
+mod costing;
 mod evaluating;
 mod holding;
 mod keeping;
@@ -329,6 +330,7 @@ case "$5" in
     cat "$STAND_IN/$side-names.json" ;;
   *)
     echo "$side" >> "$STAND_IN/chunks"
+    printf '%s %s\n' "$side" "$5" >> "$STAND_IN/chunks-asked"
     case " $* " in
       *" --option allow-import-from-derivation false "*)
         if [ "$side" = base ] && [ ! -e "$STAND_IN/reads-built" ]; then
