@@ -121,17 +121,23 @@ How this repository keeps Joel's repository standard:
   until each passed. Heads ready in the same minute may ride one tip,
   each named by its full sha.
   A change that alters words the program says (a refusal, a log line,
-  a sentence fed to a session, a command's answer) runs `git grep -F`
-  at the newest main it fetched, under `src/`, `tests/`, `scripts/`
-  and `nix/`, for a short run of the old words that no line break or
-  filled-in value cuts, before it merges; it mends what it finds in
-  the same pull, and says in the note it sends as it lands the pattern
-  it grepped and "no test held the changed words", or which it moved.
+  a sentence fed to a session, a command's answer) greps the newest
+  main for the old words before it merges, main fetched first into
+  the name it is read by, as a merge fetches it: `git fetch -q
+  --no-tags origin +refs/heads/main:refs/remotes/origin/main`, then
+  `git grep -F 'WORDS' refs/remotes/origin/main -- src tests scripts
+  nix`, once for each of two or three short runs of the old words
+  that no line break or filled-in value cuts in the source, since a
+  test may wrap the sentence where the source does not. It mends what
+  it finds in the same pull, and says in the landing line, the note
+  it sends as it lands, each pattern it grepped, the sha of the main
+  it grepped at and "no test held the changed words", or which it
+  moved, so a reader can run the same again.
   No merge waits for the tests, in `src/` or of the command as its own
   process, and on 7 December 2026 eight mains stood red on two that
   held a refusal's old words. Main is grepped since a test it gained
-  after the head was cut is the join no head's own run shows; a short
-  run since a test may wrap the sentence or fill in its `{id}`.
+  after the head was cut is the join no head's own run shows; short
+  runs since a test may fill in its `{id}`.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.
@@ -146,7 +152,7 @@ How this repository keeps Joel's repository standard:
   held is wanted, and goes in a `test` commit of its own whose subject
   says it pins (`test(scope): pin that ...`) and which touches tests
   alone: the script runs those on main's code too, where each must
-  pass, and counts them apart, and a landing line says both counts. A
+  pass, and counts them apart, and the landing line says both counts. A
   pin that fails there, or that a later commit rewrote, is no pin.
   Nobody drops a pin to make the script end 0, and nobody words a pin
   as red first.
