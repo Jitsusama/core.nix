@@ -6343,7 +6343,7 @@ impl Exchange {
     }
 
     /// What of quest `id` to walk at this look, of the scratch folders
-    /// `scratch` it shares: what the watch heard change
+    /// `ledger` names: what the watch heard change
     /// ([`Watch::to_look_at`]), or all of it, and that it is, where the
     /// quest holds a path passed over whose look again is due
     /// ([`Self::passes_over`]): the folders, whether its record is
@@ -6376,8 +6376,9 @@ impl Exchange {
     /// folder found gone is each link's own, while the ledger is the
     /// machine's: a clone entered by another link's look, or by a
     /// look whose walk met the folder its watch had found gone, would
-    /// be kept and said for good. Once walked the ledger keeps no
-    /// clone there, so the folder is walked for this once.
+    /// be kept and said until a walk of everything. Once walked the
+    /// ledger keeps no clone there, so the folder is walked for this
+    /// once.
     fn gone_holding_clones(&self, id: &str, ledger: &Ledger) -> BTreeSet<String> {
         let root = self.places.scratch.join(id);
         let gone = |folder: &&str| matches!(root.join(folder).try_exists(), Ok(false));
