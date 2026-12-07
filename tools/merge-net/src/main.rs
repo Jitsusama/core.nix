@@ -280,8 +280,7 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
     if let Some(said) = ready::built::older_than(&main) {
-        eprintln!("merge-net: {said}");
-        return Ok(ExitCode::FAILURE);
+        return Ok(ready::handed::on(&commit, &main, &said));
     }
     let holds = |older: &str, newer: &str| {
         Command::new("git")
