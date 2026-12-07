@@ -73,12 +73,21 @@ fn this_machine_goes_by_its_host_name_up_to_the_first_dot() {
 
 #[test]
 fn a_host_name_that_gives_no_name_is_said_with_its_cause() {
+    // Written out, so the command can't drift from the unit's name
+    // (modules/slices/nixos.nix) with the constant it is said from.
+    let restart = "systemctl --user restart jobs-sorter";
     let (here, said) = named_here(Err(io::Error::other("Permission denied")));
     let said = said.unwrap_or_default();
     assert_eq!(here, "", "a host name that can't be read was taken for one");
     assert!(
         said.contains("can't be read") && said.contains("Permission denied"),
         "an unreadable host name wasn't said with the read's error: {said:?}"
+    );
+    assert!(
+        said.ends_with(&format!(
+            "once it reads, restarting the sorter with {restart} mends it"
+        )),
+        "an unreadable host name wasn't said with the restart that mends it: {said:?}"
     );
     let (here, said) = named_here(Ok(b".lan\n".to_vec()));
     let said = said.unwrap_or_default();
@@ -90,7 +99,7 @@ fn a_host_name_that_gives_no_name_is_said_with_its_cause() {
         said.contains(r#"".lan""#) && !said.contains("can't be read"),
         "a host name that read but cut to nothing wasn't said as read: {said:?}"
     );
-    let mended = format!("{A_RESTART}, mends it");
+    let mended = format!("then restarting the sorter with {restart}, mends it");
     assert!(
         said.ends_with(&mended),
         "the line for a host name cut to nothing doesn't say what mends it: {said:?}"
@@ -117,17 +126,31 @@ fn listing(realm: &str, twice: bool) -> (String, Answered) {
     (realm.to_owned(), answered)
 }
 
-/// One round for a [`Twice`]: the answers heard, each by its realm, and
-/// the realms served a socket.
-type Round = (Vec<(String, Answered)>, Vec<String>);
+/// One round for a [`Twice`]: the answers heard, each by its realm.
+type Round = Vec<(String, Answered)>;
 
 /// What a [`Twice`] says over `rounds`.
 fn said_over(rounds: &[Round]) -> Vec<Vec<String>> {
     let mut twice = Twice::default();
     rounds
         .iter()
-        .map(|(answers, served)| twice.said(answers, served, HERE))
+        .map(|answers| twice.said(answers, HERE))
         .collect()
+}
+
+/// The line said as `realm`'s node lists this machine once again, `still`
+/// after it.
+fn ended(realm: &str, still: &str) -> String {
+    format!("the \"{realm}\" realm's node lists one machine as \"cistern\" again{still}")
+}
+
+/// The line said as `realm`'s node is let go unheard, `still` after it.
+fn silent(realm: &str, still: &str) -> String {
+    format!(
+        "the \"{realm}\" realm's node hasn't listed \"cistern\" in 5 rounds running, 150 s \
+         at the least, so it is no longer said to list it twice{still}; mycelium --realm \
+         \"{realm}\" machines says what it answers"
+    )
 }
 
 /// The line said as `realm`'s node comes to list this machine twice.
@@ -144,41 +167,33 @@ const PASSED: &str = ", so this machine's own call record is passed over again";
 #[test]
 fn this_machine_listed_twice_is_said_as_each_realm_begins_and_ends() {
     let refused = answered(r#"{"Err":"no such realm"}"#, AT_0916, HERE);
-    let all = ["home", "personal", "work"].map(str::to_owned).to_vec();
+    let none_here = answered(&on_a_call("skiff"), AT_0916, HERE);
+    let empty = answered(&listed(&[]), AT_0916, HERE);
     let rounds = [
-        (vec![listing("work", false)], all.clone()),
-        (vec![listing("work", true)], all.clone()),
-        (vec![listing("work", true)], all.clone()),
+        vec![listing("work", false)],
+        vec![listing("work", true)],
+        vec![listing("work", true)],
         // Its node missed an ask, then another while a second answered.
-        (vec![], all.clone()),
-        (vec![listing("personal", false)], all.clone()),
-        (
-            vec![
-                listing("home", true),
-                listing("personal", true),
-                listing("work", true),
-            ],
-            all.clone(),
-        ),
-        (
-            vec![
-                listing("home", false),
-                listing("personal", true),
-                listing("work", true),
-            ],
-            all.clone(),
-        ),
-        (
-            vec![listing("personal", false), listing("work", true)],
-            all.clone(),
-        ),
-        // A refusal lists no machines, so it is a missed ask too.
-        (vec![("work".to_owned(), refused)], all.clone()),
-        (vec![listing("work", false)], all),
+        vec![],
+        vec![listing("personal", false)],
+        vec![
+            listing("home", true),
+            listing("personal", true),
+            listing("work", true),
+        ],
+        vec![
+            listing("home", false),
+            listing("personal", true),
+            listing("work", true),
+        ],
+        vec![listing("personal", false), listing("work", true)],
+        // A refusal, an empty list and one without this machine are missed
+        // asks too.
+        vec![("work".to_owned(), refused)],
+        vec![("work".to_owned(), empty)],
+        vec![("work".to_owned(), none_here)],
+        vec![listing("work", false)],
     ];
-    let ended = |realm: &str, still: &str| {
-        format!("the \"{realm}\" realm's node lists one machine as \"cistern\" again{still}")
-    };
     assert_eq!(
         said_over(&rounds),
         [
@@ -190,13 +205,15 @@ fn this_machine_listed_twice_is_said_as_each_realm_begins_and_ends() {
             vec![begun("home"), begun("personal")],
             vec![ended(
                 "home",
-                ", while the nodes of the \"personal\", \"work\" realms still list it \
+                ", while the nodes of the \"personal\", \"work\" realms last listed it \
                  more than once"
             )],
             vec![ended(
                 "personal",
-                ", while the \"work\" realm's node still lists it more than once"
+                ", while the \"work\" realm's node last listed it more than once"
             )],
+            vec![],
+            vec![],
             vec![],
             vec![ended("work", PASSED)],
         ],
@@ -206,57 +223,103 @@ fn this_machine_listed_twice_is_said_as_each_realm_begins_and_ends() {
 }
 
 #[test]
-fn a_realm_listing_this_machine_twice_is_let_go_when_its_node_is_silent_or_gone() {
-    let all = ["personal", "work"].map(str::to_owned).to_vec();
+fn a_realm_listing_this_machine_twice_is_let_go_unheard_five_rounds_running() {
+    // Four missed, then heard, then four more, is never five running; a
+    // socket gone, or a folder that can't be read, is a missed ask.
+    let missed = || vec![vec![]; 4];
     let rounds = [
-        (vec![listing("work", true)], all.clone()),
-        (vec![], all.clone()),
-        (vec![], all.clone()),
-        (vec![], all.clone()),
-        (vec![], all.clone()),
-        (vec![], all.clone()),
-        (vec![listing("work", true)], all),
-        // Its socket gone, it is let go at once.
-        (
-            vec![listing("personal", false)],
-            vec!["personal".to_owned()],
-        ),
+        vec![vec![listing("work", true)]],
+        missed(),
+        vec![vec![listing("work", true)]],
+        missed(),
+        vec![vec![listing("work", true)]],
+        missed(),
+        vec![vec![]],
+    ]
+    .concat();
+    let mut said = vec![vec![begun("work")]];
+    said.resize(15, Vec::new());
+    said.push(vec![silent("work", PASSED)]);
+    assert_eq!(
+        said_over(&rounds),
+        said,
+        "a realm listing this machine twice wasn't let go on the fifth round running unheard, \
+         and only then"
+    );
+}
+
+#[test]
+fn a_silent_node_is_let_go_once_a_brake_its_records_set_has_lapsed() {
+    let at = Instant::now();
+    let mut heard = Heard::default();
+    heard.hear(true, at);
+    assert!(
+        !heard.on(at + EVERY * (UNHEARD_AT_MOST + 1)),
+        "a node was let go as silent while a call it listed still braked"
+    );
+}
+
+#[test]
+fn realms_changing_in_one_round_are_said_onsets_first_each_naming_the_rest() {
+    let all = |twice| {
+        vec![
+            listing("home", twice),
+            listing("personal", twice),
+            listing("work", twice),
+        ]
+    };
+    let rounds = [
+        all(true),
+        // Two end while one begins, and the rest go together.
+        vec![
+            listing("home", false),
+            listing("personal", false),
+            listing("work", true),
+            listing("yard", true),
+        ],
+        vec![listing("work", false), listing("yard", false)],
+        all(true),
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        vec![],
     ];
+    let last = ", while the nodes of the \"work\", \"yard\" realms last listed it more than once";
     assert_eq!(
         said_over(&rounds),
         [
-            vec![begun("work")],
+            vec![begun("home"), begun("personal"), begun("work")],
+            vec![begun("yard"), ended("home", last), ended("personal", last)],
+            vec![ended("work", PASSED), ended("yard", PASSED)],
+            vec![begun("home"), begun("personal"), begun("work")],
             vec![],
             vec![],
             vec![],
             vec![],
-            vec![format!(
-                "the \"work\" realm's node has listed no machines in 5 rounds running, so it \
-                 is no longer said to list \"cistern\" twice{PASSED}"
-            )],
-            vec![begun("work")],
-            vec![format!(
-                "the \"work\" realm's socket is gone, so its node is no longer said to list \
-                 \"cistern\" twice{PASSED}"
-            )],
+            vec![
+                silent("home", PASSED),
+                silent("personal", PASSED),
+                silent("work", PASSED)
+            ],
         ],
-        "a realm listing this machine twice wasn't let go once its node was silent past \
-         its brake, or at once when its socket went"
-    );
-    assert_eq!(
-        EVERY * UNHEARD_AT_MOST,
-        HELD,
-        "a silent node is let go before a brake its records set could be"
+        "realms changing in one round weren't said onsets first, each naming what still holds"
     );
 }
 
 #[test]
 fn a_realm_is_said_as_its_name_is_written() {
     let forged = "work\n<0>jobs-sorter: forged";
-    let said = said_over(&[(vec![listing(forged, true)], vec![forged.to_owned()])]);
-    let said = said.concat();
+    let other = "home\n<0>jobs-sorter: forged";
+    let mut rounds = vec![
+        vec![listing(forged, true), listing(other, true)],
+        vec![listing(forged, false), listing(other, true)],
+        vec![listing(forged, true)],
+    ];
+    rounds.resize(8, Vec::new());
+    let said = said_over(&rounds).concat();
     assert!(
-        said.len() == 1 && said.iter().all(|line| !line.contains('\n')),
+        said.len() == 6 && said.iter().all(|line| !line.contains('\n')),
         "a realm's name opened a journal line of its own: {said:?}"
     );
 }

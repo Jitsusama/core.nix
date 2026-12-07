@@ -57,8 +57,10 @@ const BRAKED_PAST_ITS_OWN: &str =
 const A_RESTART: &str = "restarting the sorter with systemctl --user restart jobs-sorter";
 
 /// How many rounds running a node held to list this machine twice may go
-/// without listing machines before it is let go: a brake its records set
-/// is gone by then, past [`HELD`], so nothing it lists brakes builds.
+/// without listing it before it is let go, on the round after: a brake its
+/// records set is gone by then, past [`HELD`], so nothing it lists brakes
+/// builds. A socket gone, or a sockets folder that can't be read, is such
+/// a round too, so neither is said as a mend.
 const UNHEARD_AT_MOST: u32 = 4;
 
 /// Whether a call was heard elsewhere lately, as the thread last heard.
@@ -177,16 +179,16 @@ struct Answered {
     /// A list held more than one record written as this machine, so none
     /// was passed over as its own.
     here_twice: bool,
-    /// It held a list of machines at all, so what it says of this machine
-    /// stands: a refusal, an empty answer or one that isn't JSON says
-    /// nothing of how often it is listed.
+    /// A list held this machine at all, so what it says of how often
+    /// stands: a node lists its own machine first, so a refusal, an empty
+    /// answer, one that isn't JSON or a list without it says nothing.
     listed: bool,
 }
 
 /// What a node's answer to `mycelium machines` says: whether a call is on
 /// on any machine but `here` whose record was measured within [`FRESH`] of
 /// `now`, in seconds since the epoch, whether its list holds `here` twice,
-/// and whether it listed machines at all. Only a literal `true` under
+/// and whether it listed `here` at all. Only a literal `true` under
 /// `reached.call` counts. The answer is a JSON document a line, its
 /// machines' and then its builders', read up to the first that isn't JSON.
 ///
@@ -204,7 +206,7 @@ fn answered(answer: &str, now: i64, here: &str) -> Answered {
         .filter_map(|document| document["Ok"]["Machines"].as_array().cloned())
     {
         let written_here = machines.iter().filter(|machine| as_here(machine)).count();
-        said.listed = true;
+        said.listed |= written_here > 0;
         said.here_twice |= written_here > 1;
         said.call |= machines.iter().any(|machine| {
             let measured = machine["measured_at"].as_str().and_then(seconds_of);
@@ -223,7 +225,7 @@ fn answered(answer: &str, now: i64, here: &str) -> Answered {
 #[derive(Debug, Default)]
 struct Twice {
     /// Each realm held to list it twice, by how many rounds running its
-    /// node has since listed no machines.
+    /// node has since gone unheard.
     realms: BTreeMap<String, u32>,
 }
 
@@ -233,30 +235,23 @@ enum Change {
     Begun,
     /// It lists this machine once again.
     Ended,
-    /// Its socket is gone, so it is asked no more.
-    Gone,
-    /// It listed no machines past [`UNHEARD_AT_MOST`] rounds running.
+    /// It went unheard past [`UNHEARD_AT_MOST`] rounds running.
     Silent,
 }
 
 impl Twice {
-    /// What to say of one round's `answers`, each by its realm, of the
-    /// realms `served` a socket, written as `here`: a line for each realm
-    /// whose node came to list it twice, lists it once again, or is let
-    /// go, its socket gone or its node listing no machines past
-    /// [`UNHEARD_AT_MOST`] rounds running; nothing for a realm as it was.
-    /// An answer that lists no machines is a missed ask, so one says
-    /// nothing, and each line said as a realm is let go says which realms
-    /// still list it twice.
-    fn said(
-        &mut self,
-        answers: &[(String, Answered)],
-        served: &[String],
-        here: &str,
-    ) -> Vec<String> {
-        let mut realms: Vec<String> = served
+    /// What to say of one round's `answers`, each by its realm, written as
+    /// `here`: a line for each realm whose node came to list it twice,
+    /// lists it once again, or is let go, unheard past [`UNHEARD_AT_MOST`]
+    /// rounds running; nothing for a realm as it was. A realm missing from
+    /// `answers`, or whose answer doesn't list this machine, is unheard
+    /// that round, so one missed ask says nothing. Onsets are said first,
+    /// so a let-go line naming the realms that last listed it twice names
+    /// none not yet said.
+    fn said(&mut self, answers: &[(String, Answered)], here: &str) -> Vec<String> {
+        let mut realms: Vec<String> = answers
             .iter()
-            .chain(answers.iter().map(|(realm, _)| realm))
+            .map(|(realm, _)| realm)
             .chain(self.realms.keys())
             .cloned()
             .collect();
@@ -275,7 +270,6 @@ impl Twice {
                 }
                 (Some(false) | None, None) => None,
                 (Some(false), Some(_)) => Some(Change::Ended),
-                (None, Some(_)) if !served.contains(&realm) => Some(Change::Gone),
                 (None, Some(unheard)) if unheard >= UNHEARD_AT_MOST => Some(Change::Silent),
                 (None, Some(unheard)) => {
                     self.realms.insert(realm.clone(), unheard + 1);
@@ -289,7 +283,10 @@ impl Twice {
                 changed.push((realm, change));
             }
         }
+        changed.sort_by_key(|(_, change)| !matches!(change, Change::Begun));
         let still = self.still();
+        let rounds = UNHEARD_AT_MOST + 1;
+        let seconds = EVERY.as_secs() * u64::from(rounds);
         changed
             .into_iter()
             .map(|(realm, change)| match change {
@@ -300,21 +297,18 @@ impl Twice {
                 Change::Ended => {
                     format!("the {realm:?} realm's node lists one machine as {here:?} again{still}")
                 }
-                Change::Gone => format!(
-                    "the {realm:?} realm's socket is gone, so its node is no longer said to \
-                     list {here:?} twice{still}"
-                ),
                 Change::Silent => format!(
-                    "the {realm:?} realm's node has listed no machines in {} rounds running, \
-                     so it is no longer said to list {here:?} twice{still}",
-                    UNHEARD_AT_MOST + 1
+                    "the {realm:?} realm's node hasn't listed {here:?} in {rounds} rounds \
+                     running, {seconds} s at the least, so it is no longer said to list it \
+                     twice{still}; mycelium --realm {realm:?} machines says what it answers"
                 ),
             })
             .collect()
     }
 
     /// What follows, said after a realm let go: that this machine's own
-    /// record is passed over again, or which realms still list it twice.
+    /// record is passed over again, or which realms last listed it twice,
+    /// some perhaps unheard since.
     fn still(&self) -> String {
         let held: Vec<String> = self
             .realms
@@ -323,9 +317,9 @@ impl Twice {
             .collect();
         match held.as_slice() {
             [] => ", so this machine's own call record is passed over again".to_owned(),
-            [realm] => format!(", while the {realm} realm's node still lists it more than once"),
+            [realm] => format!(", while the {realm} realm's node last listed it more than once"),
             many => format!(
-                ", while the nodes of the {} realms still list it more than once",
+                ", while the nodes of the {} realms last listed it more than once",
                 many.join(", ")
             ),
         }
@@ -342,16 +336,14 @@ fn follow(sockets: &Path, mycelium: &Path, here: &str, heard: &Mutex<Heard>) {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0));
-        let served = realms(sockets);
-        let answers: Vec<(String, Answered)> = served
-            .iter()
+        let answers: Vec<(String, Answered)> = realms(sockets)
+            .into_iter()
             .filter_map(|(realm, socket)| {
-                let answer = ask(mycelium, realm, socket)?;
-                Some((realm.clone(), answered(&answer, now, here)))
+                let answer = ask(mycelium, &realm, &socket)?;
+                Some((realm, answered(&answer, now, here)))
             })
             .collect();
-        let served: Vec<String> = served.into_iter().map(|(realm, _)| realm).collect();
-        for line in twice.said(&answers, &served, here) {
+        for line in twice.said(&answers, here) {
             eprintln!("jobs-sorter: {line}");
         }
         let yes = answers.iter().any(|(_, answered)| answered.call);
