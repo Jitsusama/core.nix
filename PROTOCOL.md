@@ -10731,7 +10731,18 @@ in the node's environment instead, which such a build ignores, and
 which set to nothing gives no key. Keys beside that one are the
 words of `MYCELIUM_TAKE_KEY_ALSO` there: a build that knows one key
 alone reads `MYCELIUM_TAKE_KEY` whole as that key, so given two in
-it would take no build, and never the one that reads both. What is
+it would take no build, and never the one that reads both. They are
+read only beside a first key: with `MYCELIUM_TAKE_KEY` unset or set to
+nothing the node is given none and says so, `mycelium: this node reads
+no key from MYCELIUM_TAKE_KEY_ALSO: MYCELIUM_TAKE_KEY names no first
+key, and the keys beside one are read only beside it`. So from this
+build on a first key set to nothing keeps a machine out of takes
+whatever the second holds, and a node of this build started beneath
+one from before the second variable, which leaves it in the
+environment of all it starts, reads no key from it there. The builds
+between, which know the second variable and are from before this
+rule, read it alone, so a unit that keeps a machine out of takes
+clears both, which is right on every build. What is
 no key as nix writes one, by the flag or a word of either variable,
 leaves the node none at all: it says which in its log and starts,
 since a node kept down could be mended by no take. A node given

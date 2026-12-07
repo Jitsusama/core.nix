@@ -228,23 +228,6 @@ fn a_node_reads_the_keys_beside_its_first_from_a_variable_of_their_own() {
     );
 }
 
-// The keys beside the first given and no first, a node takes builds
-// by those: a unit whose first key was let go names what is left.
-#[test]
-fn a_node_given_keys_beside_no_first_takes_mycelium_by_those() {
-    let home = home();
-    let home = home.path();
-    let mut node = mycelium(home, &["node", "--machine", "tern"]);
-    node.env("MYCELIUM_TAKE_KEY", "")
-        .env("MYCELIUM_TAKE_KEY_ALSO", "one-1:a2V5");
-    let (node, _watching) = served(home, &mut node);
-    let said = said_once_ended(home, node);
-    assert!(
-        said.contains("mycelium: this node takes a build of mycelium signed by one-1\n"),
-        "its log names the one it has: {said}"
-    );
-}
-
 // Council 000168 (F14, F19 and F20): the keys beside the first given
 // and no first, a node takes no mycelium. A unit keeps a machine out
 // of takes by setting its first key to nothing, and a build from
