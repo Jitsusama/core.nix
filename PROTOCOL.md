@@ -12242,9 +12242,10 @@ each time its link comes up. Such a look asks no key, so it ends
 every reason but a key not had. That one a key had ends, or another
 reason said in its place: the node keeps one reason a machine, so
 where another was said and ended while the key is still not had,
-the next link that comes up says the key not had once more, and the
-log's last word of the machine is the fault that stands. It
-keeps them of 1,024 machines: past
+the key not had is said once more by the next link to ask the key
+that didn't say so last itself: one still up, as its pace runs out,
+or one that comes up. Until then the log's last word of the machine
+is the reason since ended. It keeps them of 1,024 machines: past
 those the one asked of longest ago is forgotten for each new one, a
 machine being asked of as its link comes up and at each look while
 its reason stands, so a machine that
