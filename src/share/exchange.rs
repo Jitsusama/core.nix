@@ -26118,6 +26118,26 @@ mod tests {
         }
     }
 
+    // Council 000084: the sentence fed to a quest's sessions said to
+    // write the file again here "if it should stand there", where a
+    // file written otherwise than the copy beside settles with the
+    // other machine's as any two written apart do, and may not stand.
+    #[test]
+    fn the_sessions_are_told_what_a_copy_beside_a_file_held_no_longer_asks() {
+        let ((_lost, _other), (mut near, _far), beside) = with_a_copy_beside("skiff", "kestrel");
+        let told = told_of_kept(&mut near);
+        assert_eq!(told.len(), 1, "told of it once: {told:?}");
+        assert!(
+            told[0].contains("skiff holds no copy of it now") && told[0].contains(&beside),
+            "that this machine holds none, and where the other's is: {told:?}"
+        );
+        assert!(
+            told[0].contains("copy it into place on skiff as kestrel holds it now")
+                && !told[0].contains("if it should stand there"),
+            "and what would make it the file, promising nothing of one written otherwise: {told:?}"
+        );
+    }
+
     #[test]
     fn a_copy_written_apart_is_put_beside_by_the_end_that_settles_too() {
         a_copy_written_apart_goes_beside("kestrel", "skiff");
