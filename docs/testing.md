@@ -742,6 +742,15 @@ helpers' names. `the-launcher-answers-whats-typed-on-niri` is the first, in
 seconds where the same cases took minutes in
 `vm-desktop-launcher-finds-by-name`.
 
+A terminal is typed into there too. `portal-takes-keys-in-kitty-on-niri`
+opens the portal in the account's kitty, with its own configuration, and
+wtype's keys reach it as a keyboard's do, so what kitty makes of a chord
+and what it passes on from the program inside it are held as Joel meets
+them, where the portal's own tests type through a pseudo-terminal. It asserts
+through niri's windows and the desktop's clipboard. Its output is the
+screen after each step, a picture each, kept for a person to look at and
+read by nothing.
+
 Two things it can't do, so they stay in a machine. Nested, niri has one
 output that never goes, so screens coming and going need a VM. And keys
 typed there with wtype never reached niri's binds, so a check runs what a

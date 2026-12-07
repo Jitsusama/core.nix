@@ -1,0 +1,26 @@
+# shellcheck shell=bash
+# A cell standing in for a session, for a check that opens the portal in a
+# real terminal: talk long enough to scroll back through, what landed and
+# what it waits on, then a prompt and a status line laid out as pi's are,
+# with the cursor left on the prompt. It stays until it's ended.
+set -euo pipefail
+
+muted=$'\e[2m'
+strong=$'\e[1m'
+plain=$'\e[0m'
+
+for line in $(seq 40); do
+  printf '%s  %2d%s  the gate reads the room and says what it found, line %d\n' \
+    "$muted" "$line" "$plain" "$line"
+done
+printf '\n%sThe gate runs on a room now.%s It builds the sandbox it will be judged in,\n' \
+  "$strong" "$plain"
+printf 'runs the change'\''s own checks there, and says what each found.\n\n'
+printf '%slanded%s    the mirror builds\n' "$muted" "$plain"
+printf '%snow%s       the gate, on a room\n' "$muted" "$plain"
+printf '%swaits on%s  rooms link to rooms\n\n' "$muted" "$plain"
+printf '> \n'
+printf '%s ~/src/core.nix  opus  41%%  38 cents%s' "$muted" "$plain"
+# Up a line and to the third column: after the prompt.
+printf '\e[1A\e[3G'
+exec sleep infinity
