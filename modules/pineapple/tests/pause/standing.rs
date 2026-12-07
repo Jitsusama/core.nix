@@ -448,11 +448,42 @@ fn a_look_passed_over_while_the_pause_folder_is_held_says_so_and_asks_nothing() 
         "a look that found the folder held says it was passed over, so naming no stop \
          isn't read as none standing: {passed:?}"
     );
+    let mut tending = Tending::default();
+    let mut told = |at: u64, here: &mut Machine| tending.tend(&plan(), &state, "here", at, here);
+    let (first, late) = (told(60_002, &mut here), told(360_002, &mut here));
+    assert!(
+        first.is_empty()
+            && late.len() == 1
+            && late[0].starts_with("<4>what a stop paused has gone unlooked at for five minutes"),
+        "looks passed over for five minutes on end are journalled: {first:?} {late:?}"
+    );
     lock.unlock().expect("let go");
-    let looked = tended(&plan(), &state, 60_002, &mut here);
+    let looked = tended(&plan(), &state, 360_003, &mut here);
     assert!(
         !looked.skipped && looked.stood == ["stop-all-1"],
         "and the next look names the stop: {looked:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_tend_that_cant_open_the_pause_folder_is_journalled_once_through_many_looks() {
+    let state = scratch("tend-unopened");
+    fs::write(state.join("paused"), "").expect("a file in the pause folder's way");
+    let mut here = machine();
+    let mut tending = Tending::default();
+    let lines: Vec<String> = (0..60)
+        .flat_map(|look| {
+            let at = look * 1000;
+            tending.tend(&plan(), &state, "here", at, &mut here)
+        })
+        .collect();
+    assert!(
+        lines.len() == 1
+            && lines[0].starts_with("<4>couldn't tend what a stop paused: ")
+            && lines[0].ends_with("line 1 of at most 4 in the last hour"),
+        "a minute of looks that each fail the same way cost the journal one line, \
+         where each cost one: {lines:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

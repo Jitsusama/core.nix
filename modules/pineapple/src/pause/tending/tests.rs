@@ -517,3 +517,130 @@ fn a_resume_that_finished_is_told_beside_another_stops_that_keeps_failing() {
         "a stop failing as another does is told for itself"
     );
 }
+
+/// A look passed over, the pause folder held.
+fn passed() -> Tended {
+    Tended {
+        skipped: true,
+        ..Tended::default()
+    }
+}
+
+#[test]
+fn a_tend_that_keeps_failing_whole_is_told_hourly_and_its_end_once() {
+    const WHY: &str = "<4>couldn't tend what a stop paused: the pause folder can't be opened";
+    let failed = || Err(io::Error::other("the pause folder can't be opened"));
+    let looked = || Ok(Tended::default());
+    let mut tending = Tending::default();
+    assert_eq!(
+        tending.told(&failed(), 0),
+        vec![rationed(WHY, 1)],
+        "a tend that fails whole is told, saying how it is rationed"
+    );
+    assert!(
+        tending.told(&failed(), 1000).is_empty()
+            && tending.told(&Ok(passed()), 2000).is_empty()
+            && tending.told(&failed(), 60 * MINUTE - 1).is_empty(),
+        "and not at each look after, a look passed over between them or not"
+    );
+    assert_eq!(
+        tending.told(&failed(), 60 * MINUTE),
+        vec![rationed(WHY, 1)],
+        "but again an hour on"
+    );
+    assert_eq!(
+        (
+            tending.told(&looked(), 61 * MINUTE),
+            tending.told(&looked(), 61 * MINUTE + 1000)
+        ),
+        (
+            vec!["what a stop paused is tended again".to_owned()],
+            Vec::new()
+        ),
+        "the first tend that looks says the failing is over, once"
+    );
+    assert_eq!(
+        tending.told(&failed(), 62 * MINUTE),
+        vec![rationed(WHY, 2)],
+        "so the same failure after it is told at once, as the hour's second line"
+    );
+    let mut flapping = Tending::default();
+    let lines: usize = (0..20)
+        .map(|look| {
+            let at = look * 2000;
+            flapping.told(&failed(), at).len() + flapping.told(&looked(), at + 1000).len()
+        })
+        .sum();
+    assert_eq!(
+        lines, 8,
+        "a tend that fails and looks by turns costs four lines an hour and their four \
+         ends, the end of a failure that went untold unsaid"
+    );
+}
+
+#[test]
+fn looks_passed_over_for_minutes_on_end_are_told_hourly_and_their_end_once() {
+    let mut tending = Tending::default();
+    assert!(
+        tending.lines(&passed(), MINUTE).is_empty()
+            && tending.lines(&passed(), 6 * MINUTE - 1).is_empty(),
+        "a look passed over says nothing while a stop or a resume may still be under way"
+    );
+    assert_eq!(
+        tending.lines(&passed(), 6 * MINUTE),
+        vec![rationed(UNLOOKED, 1)],
+        "five minutes of them are told, saying what that leaves open and how it is rationed"
+    );
+    assert!(
+        tending.lines(&passed(), 7 * MINUTE).is_empty()
+            && tending.lines(&passed(), 66 * MINUTE - 1).is_empty(),
+        "and not at each look after"
+    );
+    assert_eq!(
+        tending.lines(&passed(), 66 * MINUTE),
+        vec![rationed(UNLOOKED, 1)],
+        "but again an hour on"
+    );
+    assert_eq!(
+        (
+            tending.lines(&Tended::default(), 67 * MINUTE),
+            tending.lines(&Tended::default(), 67 * MINUTE + 1)
+        ),
+        (
+            vec!["what a stop paused is looked at again".to_owned()],
+            Vec::new()
+        ),
+        "the first look that isn't passed over says so, once"
+    );
+    assert!(
+        tending.lines(&passed(), 68 * MINUTE).is_empty()
+            && tending.lines(&passed(), 73 * MINUTE - 1).is_empty(),
+        "and the five minutes are counted afresh from the next look passed over"
+    );
+    assert_eq!(
+        tending.lines(&passed(), 73 * MINUTE),
+        vec![rationed(UNLOOKED, 2)],
+        "so those are told as the hour's second line"
+    );
+    let mut brief = Tending::default();
+    assert!(
+        brief.lines(&passed(), 0).is_empty()
+            && brief.lines(&passed(), 4 * MINUTE).is_empty()
+            && brief.lines(&Tended::default(), 5 * MINUTE).is_empty()
+            && brief.lines(&passed(), 9 * MINUTE).is_empty(),
+        "looks passed over for less say nothing, nor does the look after them, and a \
+         look that looked between two passed over starts the count again"
+    );
+    let mut stepped = Tending::default();
+    assert!(
+        stepped.lines(&passed(), 10 * MINUTE).is_empty()
+            && stepped.lines(&passed(), 2 * MINUTE).is_empty()
+            && stepped.lines(&passed(), 7 * MINUTE - 1).is_empty(),
+        "a clock stepped back counts the five minutes from the step"
+    );
+    assert_eq!(
+        stepped.lines(&passed(), 7 * MINUTE),
+        vec![rationed(UNLOOKED, 1)],
+        "so they are told five minutes after it at most"
+    );
+}
