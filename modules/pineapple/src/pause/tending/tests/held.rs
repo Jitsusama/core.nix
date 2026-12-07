@@ -408,12 +408,20 @@ fn a_hold_a_later_list_of_the_look_shows_landed_is_told_as_refused_again() {
              refused is told as refused again and not as open: the look saw its starts \
              open while a stop stood, and its own later list showed them refused: {said:?}"
         );
-        for twice in [held(realm, false), unlisted(realm), unkept(realm)] {
+        let between = [
+            held(realm, false),
+            unlisted(realm),
+            unkept(realm),
+            forgot(realm),
+        ];
+        for twice in between {
             let look = gathered(vec![held(realm, false), twice, stand(realm)]);
-            assert_eq!(
-                look.refused,
-                [realm],
-                "whatever an ask between came to, it is told refused once"
+            let open = look.unheld.iter().any(|one| one.what == starts_of(realm));
+            assert!(
+                look.refused == [realm] && !open,
+                "whatever an ask between came to, it is told refused once and not as \
+                 open beside, as the first ask's stop keeps it: {:?}",
+                look.refused
             );
         }
         assert_eq!(
@@ -438,21 +446,21 @@ fn a_hold_a_later_list_of_the_look_shows_landed_is_told_as_refused_again() {
             (look.refused.len(), Tending::default().lines(&look, 0)),
             (0, vec![told_of(&starts_of(realm), 1)]),
             "one whose node refused the hold, forgotten, stays told as that though a \
-             later list shows it refused: that hold is another's, and none here lets \
-             it go"
+             later list shows it refused: no ask of the look keeps it, so the look \
+             knows of no resume that lets that hold go"
         );
         let asks = vec![
             forgot(realm),
             held(realm, true),
-            held(realm, false),
+            unlisted(realm),
             stand(realm),
         ];
         let look = gathered(asks);
         assert_eq!(
             (look.refused, look.unheld.len()),
-            (vec![realm.to_owned()], 1),
-            "until an ask of the look refuses it: let go and asked again after, its \
-             hold that lands is told as any other"
+            (vec![realm.to_owned()], 0),
+            "until an ask of the look refuses it: a list that doesn't answer and one \
+             that shows it refused after are then told as of any realm refused"
         );
         assert_eq!(
             told(vec![held(realm, true), forgot(realm)]),

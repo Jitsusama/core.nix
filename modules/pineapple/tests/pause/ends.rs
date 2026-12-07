@@ -159,7 +159,7 @@ fn an_ask_that_couldnt_keep_a_realm_says_nothing_of_starts_it_didnt_ask() {
 type Each = &'static [&'static str];
 
 #[test]
-fn two_stops_asking_in_one_look_tell_a_realm_as_the_later_ask_left_it() {
+fn two_stops_asking_in_one_look_tell_a_realm_once_as_refused_or_as_open() {
     const AGAIN: &str = "refused agents' starts again in reads, open while a stop stands";
     const UNREFUSED: &str = "<4>couldn't refuse agents' starts in reads: ";
     const UNLISTED: &str = "<4>couldn't list agents' starts in reads: ";
@@ -179,8 +179,9 @@ fn two_stops_asking_in_one_look_tell_a_realm_as_the_later_ask_left_it() {
         // Neither hold lands that the look sees: the second list shows
         // the realm open yet, which is no word that it stands refused.
         ("ends-open-twice", &[OPEN], &[OPEN], &[UNREFUSED]),
-        // Its node refuses the first hold and another's hold lands, as
-        // the second stop's list shows: no stop here keeps it.
+        // Its node refuses the first hold and a hold lands after, as the
+        // second stop's list shows: no ask of the look keeps the realm,
+        // so it isn't told as refused by a stop.
         (
             "ends-anothers-after",
             &[OPEN, OPEN, HELD],
@@ -220,8 +221,8 @@ fn two_stops_asking_in_one_look_tell_a_realm_as_the_later_ask_left_it() {
                     .iter()
                     .zip(says)
                     .all(|(line, says)| line.starts_with(says)),
-            "both stops ask in the one look, and the journal's last word on the realm is \
-             how the later ask left it, {says:?}: {told:?}"
+            "both stops ask in the one look, and the journal says of the realm only \
+             {says:?}: {told:?}"
         );
         let kept = ["stop-all-1", "stop-all-2"].iter().any(|id| {
             let starts = &json(&state.join(format!("paused/{id}.json")))["starts"];
@@ -239,7 +240,8 @@ fn two_stops_asking_in_one_look_tell_a_realm_as_the_later_ask_left_it() {
         assert_eq!(
             open,
             says.contains(&UNREFUSED),
-            "only starts the look last saw open are told as open: {told:?}"
+            "a line that starts weren't refused says agents may start there, and no \
+             other line does: {told:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }

@@ -333,9 +333,10 @@ impl Gathered {
     /// (reach.rs): the look saw them open while a stop stood, which no
     /// line would say otherwise, and the stop that asked keeps them to
     /// let go. Starts an earlier ask left open with no hold that may
-    /// land stay told as that though this ask lists them refused: the
-    /// hold is another's, which no stop here keeps or lets go, so the
-    /// next ask says only that they stand refused.
+    /// land, which no ask of the look keeps, stay told as that though
+    /// this ask lists them refused: the look knows of no stop whose
+    /// resume lets that hold go, so it doesn't tell it as one refused,
+    /// and the next ask says only that they stand refused.
     pub(super) fn gather(&mut self, tended: &mut Tended, asked: Asked) {
         let open = |realm: &String| {
             let each = [&asked.unrefused, &asked.open, &asked.refused];
@@ -343,10 +344,9 @@ impl Gathered {
         };
         tended.refused.retain(|realm| !open(realm));
         let shut = |what: &str| {
-            let stand = asked
-                .stand
-                .iter()
-                .filter(|realm| !self.open.contains(realm));
+            let kept =
+                |realm: &&String| self.unrefused.contains(realm) || !self.open.contains(realm);
+            let stand = asked.stand.iter().filter(kept);
             let mut shut = asked.refused.iter().chain(stand);
             shut.any(|realm| starts_of(realm) == what)
         };
