@@ -262,10 +262,12 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
 /// of it, since a verdict is of its minute alone; then, or with no
 /// verdict, the machines that don't say their figures and what they
 /// lack ([`lacking`]), one fewer said beside them being said of as
-/// many as do say; and last, those that refuse work and so aren't
-/// weighed ([`unweighed`]). None where none is weighed. No reason is made up: one more wanted for
-/// neither reason the pack shows is said plainly, and figures it
-/// doesn't hold aren't said as none.
+/// many as do say, and no verdict beside them saying where those
+/// that say lack the overhead among themselves; and last, those that
+/// refuse work and so aren't weighed ([`unweighed`]). None where none
+/// is weighed. No reason is made up: one more wanted for neither
+/// reason the pack shows is said plainly, and figures it doesn't
+/// hold aren't said as none.
 fn packs(pack: &Pack) -> Option<String> {
     if pack.machines == 0 {
         let refusing = refusers(pack)?;
@@ -287,6 +289,9 @@ fn packs(pack: &Pack) -> Option<String> {
         let lacking = lacking(&pack.unsaid);
         if !lacking.is_empty() {
             let _ = write!(said, ", since {lacking}");
+        }
+        if pack.short {
+            said.push_str("; those that say haven't the overhead free among themselves");
         }
         said.push_str(&unweighed(pack));
         return Some(said);

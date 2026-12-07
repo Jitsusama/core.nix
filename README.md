@@ -222,7 +222,12 @@ The harness mesh's messages and presence, carried between machines:
   said, where two or more say and it holds of them; otherwise the
   sums, the emptiest and the verdict are null rather than guessed,
   since a silent one may hold the cores the rest are short of, as
-  they and `overhead_cores` are null where one shows no cores. What
+  they and `overhead_cores` are null where one shows no cores. Then
+  `short` is true where those that say lack the overhead among
+  themselves, and is said in no other line. Nor is anything said of
+  a part beside a machine that lacks `fresh_facts` or `room`: it
+  may be down, with its work about to land on the rest. `roomy` and
+  `machines` stay of every machine weighed, a silent one among them. What
   it `lacks` is each of these that holds, in this order:
   `fresh_facts`, where its facts are dated more than 150 seconds from
   now, before or after, or at no time it says; `busy_share`, where it
@@ -237,18 +242,21 @@ The harness mesh's messages and presence, carried between machines:
   and otherwise until its room is heard again, the record its node
   reads is kept again, or no run in hand is left whose cores nothing
   says or covers. Its `weighed`
-  names the machines it is of, in order. A reading acts on
+  names the machines weighed, in order, those in `unsaid` among
+  them. A reading acts on
   nothing, and a verdict is one minute's word, which one run starting
   or ending turns. So in each line `--follow` writes, the pack's
   `held` says what the follower's watch holds of it, as `{"verdict":
   "one_fewer", "machine": "skiff", "readings": 9}`. Its `readings` is
   in how many of the last ten readings, the line's own among them and
   none from ten minutes before it or more, the line's verdict was
-  said of the same machines and, where it is `one_fewer`, of the same
+  said of the same machines weighed, the same of them saying their
+  figures and, where it is `one_fewer`, of the same
   emptiest; its `verdict` is that verdict where that is eight or more,
   and null otherwise; its `machine` is the emptiest, said only where
   `one_fewer` is held. `one_fewer` isn't held while any of those
-  readings said `one_more` or kept the machine it names; `one_more`
+  readings said `one_more`, was `short` or kept the machine it
+  names; `one_more`
   is held whatever they said. Nor is `one_fewer` held until the watch
   has taken ten readings since its count began, so a follower started
   again names no machine on fewer than it looks back over, nor does
@@ -262,7 +270,8 @@ The harness mesh's messages and presence, carried between machines:
   nobody read, since only readings of the last ten minutes count: so
   nothing is held on a guess, nor with more than two of those minutes
   unread or saying otherwise, and a verdict said of other machines,
-  as before one was made or let go or a silent one spoke, earns its
+  as before one was made or let go, silent or not, or a silent one
+  spoke, earns its
   eight again. The
   minutes are the follower's clock's, as each line's `at` says them:
   a reading dated before the one it follows, as by a clock set back,
@@ -318,8 +327,9 @@ The harness mesh's messages and presence, carried between machines:
   cordon bites for something, since placement orders a cordoned
   machine only after its equals: for `cloud`, work that needs a cloud
   machine, where it carries the newest kit the node heard among those
-  weighed and another weighed with room carries it too; for `runs`,
-  where another weighed with room has a core free. `beside` says those
+  weighed and another with room carries it too; for `runs`, where
+  another with room has a core free. The others are those the
+  verdict was said of, so never one in `unsaid`. `beside` says those
   figures, which are of the others alone: a cordon on a machine with
   no core free now bites once it has one. What work prefers it can't
   know, so a cordon it lays doesn't bite for work preferring what only
