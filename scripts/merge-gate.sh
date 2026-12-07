@@ -872,8 +872,10 @@ patch_of() {
 # folders out other than as `$1` holds them and ends 0: git passes
 # over a name it won't keep in an index, as `.git`, saying so and
 # no more, and a folder short of that name would be judged as the
-# commit's own.
+# commit's own. The first commit laid out short so is left in
+# `unkept_at`, since asking again lays it out no fuller.
 alone=""
+unkept_at=""
 alone_of() {
   local index=${scratch}/alone tree made laid
   alone=""
@@ -885,7 +887,10 @@ alone_of() {
   folder_at "${tree}"
   laid=${folder}
   folder_at "$1"
-  [[ ${laid} == "${folder}" ]] || return 0
+  if [[ ${laid} != "${folder}" ]]; then
+    [[ -n ${unkept_at} ]] || unkept_at=$1
+    return 0
+  fi
   made=$(GIT_AUTHOR_NAME=merge-gate GIT_AUTHOR_EMAIL=merge-gate@localhost \
     GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_NAME=merge-gate \
     GIT_COMMITTER_EMAIL=merge-gate@localhost \
@@ -906,9 +911,12 @@ alone_of() {
 # merged by its lines whatever driver a seat names for files with
 # no attribute, so those change no answer; a `merge` attribute in
 # the repository's own `info/attributes` is still read, and so is
-# what a seat sets of how lines are paired or their ends read,
-# which changed no answer in any case tried. A git that fails
-# otherwise has said neither.
+# what a seat sets of how lines are paired or their ends read:
+# `merge.renormalize` with `core.autocrlf` made a clash a clean
+# merge in one case tried, so those may change an answer on the
+# seat that sets them. A git that fails otherwise has said neither,
+# and one that laid a commit's folders out short of a name it
+# keeps in no index is said as that, which no asking again mends.
 #
 # Until the seventh change after 7 December 2026 that reads those
 # words the change was taken out as a patch, which git lays
@@ -927,6 +935,13 @@ undoes() {
   ours=${alone}
   alone_of "$1"
   theirs=${alone}
+  if [[ -n ${unkept_at} ]]; then
+    echo "merge-gate: ${unkept_at:0:12} holds a name under ${suites_for[*]} that git" \
+      "keeps in no index, as .git, passing it over as it says above, so the gate" \
+      "couldn't lay out what ${2:0:12} changed there and judged nothing. Asking" \
+      "once more ends the same while a commit the head holds bears such a name." >&2
+    exit 4
+  fi
   if [[ -z ${base} || -z ${ours} || -z ${theirs} ]]; then
     echo "merge-gate: git couldn't lay out what ${2:0:12} changed in ${suites_for[*]}" \
       "to take it out of them as ${3:0:12} holds them, failing as it says above," \
