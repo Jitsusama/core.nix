@@ -9847,7 +9847,14 @@ impl<S: Store> End<S> {
             .declared
             .as_ref()
             .and_then(|declared| declared.leaves_at);
-        self.kept(&said.name, self.store.put_machine(&said));
+        // Written only where it says more than the last written did
+        // ([`stubs::unlinked`]); one the store refused is put again.
+        let bare = stubs::unlinked(&said);
+        if self.linked.kept.as_ref() != Some(&bare) {
+            let put = self.store.put_machine(&said);
+            self.linked.kept = put.is_ok().then_some(bare);
+            self.kept(&said.name, put);
+        }
         relinked
     }
 
