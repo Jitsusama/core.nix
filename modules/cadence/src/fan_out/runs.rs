@@ -25,8 +25,12 @@
 //! one. Three or more waiting under the lead at once are one thing,
 //! said once a spell to the lead of them all; rows that may wait so
 //! with a part unread hold a spell open, alone for a day and no
-//! longer. A row that names no ask may be any of those said, and holds
-//! them all for a day of its own and no longer too. A state the signal
+//! longer. One why that refused the asks of three or more sessions
+//! under the lead is one thing too, said once to the lead while an ask
+//! stands refused for it: one mend cures them all, which no asker's
+//! own line shows. A row that names no ask may be any of those said,
+//! and holds them all for a day of its own and no longer too, where
+//! they were said under a week ago. A state the signal
 //! doesn't know is said of to no one, and what was said of its ask
 //! stays said, as with a state unread: a road that renamed its states
 //! for one read would else have every ask said twice. Such rows are
@@ -37,14 +41,15 @@
 //! state, so the table's age says nothing and it has no stamp: a road
 //! that has stopped leaves its asks waiting, which is what they do.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::Value;
 
 use super::copies::{Row, cell, table, there, worded};
 use super::{
-    COSTS_THE_LEAD_AT, Line, Look, State, UNPROVEN, WAITED, holds_all, lapse, let_go, stamped,
+    COSTS_THE_LEAD_AT, Line, Look, State, UNPROVEN, WAITED, holdable, holds_all, lapse, let_go,
+    stamped,
 };
 
 /// The first name of the table's header.
@@ -63,12 +68,14 @@ const SETTLED: [&str; 3] = ["placed", "running", "ended"];
 const STAYS: [&str; 6] = ["from", "tag", "asker", "cores", "memory", "asked"];
 
 /// An ask that costs its asker: the key it is kept by, who asked, how
-/// a line names it, and whether it still waits for a room.
+/// a line names it, whether it still waits for a room, and the road's
+/// why where it was refused and the road gave one.
 struct Costs {
     key: String,
     asker: String,
     named: String,
     waits: bool,
+    refused_for: Option<String>,
 }
 
 /// The table's rows at `path`, or nothing where no table is there.
@@ -172,7 +179,8 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
     let part = |name: &str| said(row, name);
     let (set, asker) = (part("set")?, part("asker")?);
     let age = now - timed(row)?;
-    let why: String = part("why")
+    let given = part("why");
+    let why: String = given
         .unwrap_or("the road gives no why")
         .chars()
         .take(WHY_AT_MOST)
@@ -201,6 +209,7 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
         asker: asker.to_owned(),
         named,
         waits,
+        refused_for: (!waits && given.is_some()).then_some(why),
     })
 }
 
@@ -208,7 +217,8 @@ fn costs(row: &Row, now: i64) -> Option<Costs> {
 /// once to the session leading that asker, to the lead where the lead
 /// asked, else to the keeper of `runs`; one with none of those is left
 /// unsaid, so it is said once it has one. Three or more waiting under
-/// the lead at once are said once a spell to the lead of them all.
+/// the lead at once are said once a spell to the lead of them all, and
+/// so is one why that refused the asks of three or more sessions.
 pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
     let asks: Vec<Costs> = rows.iter().filter_map(|row| costs(row, look.now)).collect();
     // A row unjudged holds what was said of its ask, waiting or
@@ -227,9 +237,10 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .map(|row| worded(row, &STAYS));
     let (all, ran_out) = holds_all(&mut state.runs_unnamed, unnamed, look.now);
     state.noted.extend(let_go(ran_out, "runs asked for"));
-    state.runs.retain(|kept, _| {
+    state.runs.retain(|kept, said| {
         let set = kept.strip_suffix(":refused").unwrap_or(kept);
-        all || held.contains(&set) || asks.iter().any(|ask| ask.key == *kept)
+        let costs = asks.iter().any(|ask| ask.key == *kept);
+        (all && holdable(said, look.now)) || held.contains(&set) || costs
     });
     let lead = look.who.lead.as_str();
     let hub = |asker: &str| {
@@ -269,6 +280,61 @@ pub fn lines(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .filter(|row| might_wait(row, look.now, |asker| hub(asker).is_some()))
         .count();
     due.extend(many(look, &waiting, may_wait, state));
+    let refused: Vec<(&str, &str)> = asks
+        .iter()
+        .filter(|ask| hub(&ask.asker).is_some())
+        .filter_map(|ask| Some((ask.refused_for.as_deref()?, ask.asker.as_str())))
+        .collect();
+    due.extend(one_why(look, &refused, all || !blind.is_empty(), state));
+    due
+}
+
+/// The lead's line for each why that refused the asks of three or more
+/// sessions under it, said once while any ask stands refused for it:
+/// each asker's own line names its ask, and only the lead can see that
+/// one mend cures them all. `refused` pairs each such ask's why with
+/// its asker. A why said is kept while an ask is refused for it, and,
+/// where a row went unjudged this read (`blind`), for under a day from
+/// the last read that found one: such a row may be one of its asks.
+fn one_why(look: &Look, refused: &[(&str, &str)], blind: bool, state: &mut State) -> Vec<Line> {
+    let mut sessions: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (why, asker) in refused {
+        sessions.entry(*why).or_default().insert(*asker);
+    }
+    let said_for = &mut state.runs_refused_for;
+    said_for.retain(|why, last| {
+        let lately = last.as_i64().is_some_and(|last| look.now - last < UNPROVEN);
+        sessions.contains_key(why.as_str()) || (blind && lately)
+    });
+    let mut due = Vec::new();
+    for (why, theirs) in &sessions {
+        // One said before is found again, whatever its count now; one
+        // of fewer than three sessions is kept only once it was said.
+        let fresh = !said_for.contains_key(*why);
+        if fresh && theirs.len() < COSTS_THE_LEAD_AT {
+            continue;
+        }
+        said_for.insert((*why).to_owned(), Value::from(look.now));
+        if !fresh {
+            continue;
+        }
+        let more = if theirs.len() > NAMED_AT_MOST {
+            ", and more"
+        } else {
+            ""
+        };
+        let named: Vec<&str> = theirs.iter().copied().take(NAMED_AT_MOST).collect();
+        let text = format!(
+            "Cadence signal: runs asked by {} sessions under you were refused for one why \
+             ({why}): {}{more}. Cheapest cure: one mend of what those words name rather than \
+             one by each asker, then each asks again; where the words name nothing an asker \
+             can mend, {} is the one to ask. Said once while a run stands refused for it.",
+            theirs.len(),
+            named.join(", "),
+            look.who.keeper("runs", "the road's keeper")
+        );
+        due.push(Line::new(&look.who.lead, text));
+    }
     due
 }
 

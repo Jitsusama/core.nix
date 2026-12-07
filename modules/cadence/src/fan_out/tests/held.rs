@@ -165,7 +165,8 @@ fn a_run_row_naming_no_ask_holds_what_was_said_a_day_and_no_longer() {
 
 // The day is each row's own: one that never names its ask uses up its
 // own, and a row that goes nameless after it still holds what was
-// said, where one day for the whole table would let it go.
+// said, where one day for the whole table would let it go. Its day
+// over, the first holds nothing at any later read.
 #[test]
 fn a_run_row_long_nameless_leaves_the_day_of_one_that_goes_nameless_after_it() {
     let scene = Scene::new();
@@ -174,11 +175,13 @@ fn a_run_row_long_nameless_leaves_the_day_of_one_that_goes_nameless_after_it() {
     let mut state = State::default();
     let only = asked(std::slice::from_ref(&stray));
     let alone = runs::lines(&scene.look(NOW), &only, &mut state);
+    // Found again inside its day, so its words are kept through it.
+    let within = runs::lines(&scene.look(NOW + UNPROVEN - 600), &only, &mut state);
     let both = asked(&[stray.clone(), named.clone()]);
     let first = runs::lines(&scene.look(NOW + UNPROVEN), &both, &mut state);
     assert!(
-        alone.is_empty() && told(&first) == ["HUBAAA"],
-        "the stray row was said, or the named ask wasn't: {alone:?} {first:?}"
+        alone.is_empty() && within.is_empty() && told(&first) == ["HUBAAA"],
+        "the stray row was said, or the named ask wasn't: {alone:?} {within:?} {first:?}"
     );
     let blink = asked(&[stray, named.replace("ask-000001-make", "-")]);
     let held = runs::lines(&scene.look(NOW + UNPROVEN + 600), &blink, &mut state);
@@ -192,6 +195,131 @@ fn a_run_row_long_nameless_leaves_the_day_of_one_that_goes_nameless_after_it() {
         back,
         Vec::new(),
         "an ask held through its row's blink was said again"
+    );
+    let left = runs::lines(&scene.look(NOW + UNPROVEN + 1800), &only, &mut state);
+    assert!(
+        left.is_empty() && state.runs.is_empty(),
+        "a row whose day was over held what was said at a later read: {:?}",
+        state.runs
+    );
+}
+
+// An ask said, its state then one the signal doesn't know, as a road
+// that names its states anew leaves it: what was said of it is kept,
+// it isn't said again once its state is known, and it is let go once
+// it is placed.
+#[test]
+fn an_ask_said_stays_said_while_its_state_is_one_the_signal_doesnt_know() {
+    let scene = Scene::new();
+    let in_state = |state: &str| asked(&[ask("make", "WORK01", state, 700, "-")]);
+    let mut state = State::default();
+    let first = runs::lines(&scene.look(NOW), &in_state("waiting"), &mut state);
+    assert_eq!(told(&first), ["HUBAAA"], "{first:?}");
+    let renamed = runs::lines(&scene.look(NOW + 600), &in_state("pending"), &mut state);
+    assert!(
+        renamed.is_empty() && state.runs.contains_key("ask-000001-make"),
+        "an ask in a state unknown was said, or what was said of it let go: {renamed:?} {:?}",
+        state.runs
+    );
+    let known = runs::lines(&scene.look(NOW + 1200), &in_state("waiting"), &mut state);
+    assert_eq!(
+        known,
+        Vec::new(),
+        "an ask was said again once its state was known anew"
+    );
+    let placed = runs::lines(&scene.look(NOW + 1800), &in_state("placed"), &mut state);
+    assert!(
+        placed.is_empty() && state.runs.is_empty(),
+        "an ask placed was said, or kept: {placed:?} {:?}",
+        state.runs
+    );
+}
+
+// A row's words that come and go keep the day they began with; ones
+// back after a day unfound begin a day anew; a day's running out is
+// counted once, and not while another row still holds; and words kept
+// as no time that reads are forgotten.
+#[test]
+fn words_that_come_and_go_keep_their_day_and_ones_a_day_unfound_begin_anew() {
+    let mut found = BTreeMap::new();
+    let mut read = |words: &[&str], now: i64| {
+        let unnamed = words.iter().map(|word| (*word).to_owned());
+        holds_all(&mut found, unnamed, now)
+    };
+    let half = NOW + UNPROVEN / 2;
+    for (words, now, wanted, what) in [
+        (
+            &["stray"][..],
+            NOW,
+            (true, 0),
+            "words first found held nothing",
+        ),
+        (
+            &[][..],
+            NOW + 600,
+            (false, 0),
+            "no row held, or a day ran out",
+        ),
+        (
+            &["stray"][..],
+            half,
+            (true, 0),
+            "words back inside their day",
+        ),
+        (
+            &["stray"][..],
+            NOW + UNPROVEN,
+            (false, 1),
+            "words that came and went began a day anew",
+        ),
+        (
+            &["stray", "fresh"][..],
+            NOW + UNPROVEN + 600,
+            (true, 0),
+            "a day's running out was counted twice, or beside a row that holds",
+        ),
+        (
+            &["stray"][..],
+            NOW + 3 * UNPROVEN,
+            (true, 0),
+            "words a day unfound didn't begin anew",
+        ),
+    ] {
+        assert_eq!(read(words, now), wanted, "{what}");
+    }
+    found.insert("odd".to_owned(), Value::from("soon"));
+    let (holds, ran_out) = holds_all(&mut found, std::iter::empty(), NOW + 3 * UNPROVEN);
+    assert!(
+        !holds && ran_out == 0 && found.len() == 1 && found.contains_key("stray"),
+        "words kept as no time were kept, or held: {found:?}"
+    );
+}
+
+// What a row naming nothing holds is what was said under a week ago:
+// a table that gains such a row each day would else hold every key
+// ever said.
+#[test]
+fn a_row_naming_no_ask_holds_only_what_was_said_under_a_week_ago() {
+    let scene = Scene::new();
+    let named = ask("make", "WORK01", "waiting", 700, "-");
+    let mut state = State::default();
+    let road = asked(std::slice::from_ref(&named));
+    let first = runs::lines(&scene.look(NOW), &road, &mut state);
+    assert_eq!(told(&first), ["HUBAAA"], "{first:?}");
+    let nameless = asked(&[named.replace("ask-000001-make", "-")]);
+    let week = 7 * UNPROVEN;
+    let inside = runs::lines(&scene.look(NOW + week - 1), &nameless, &mut state);
+    assert!(
+        inside.is_empty() && state.runs.len() == 1,
+        "a row naming no ask let go of what was said inside a week: {:?}",
+        state.runs
+    );
+    // Its words were last found a day ago or more, so its day is new.
+    let past = runs::lines(&scene.look(NOW + 2 * week), &nameless, &mut state);
+    assert!(
+        past.is_empty() && state.runs.is_empty() && state.runs_unnamed.len() == 1,
+        "a row naming no ask, its day new, held what was said two weeks before: {:?}",
+        state.runs
     );
 }
 
@@ -246,10 +374,12 @@ fn a_request_row_long_nameless_leaves_the_day_of_one_nameless_after_it() {
     let mut state = State::default();
     let lone = rows(std::slice::from_ref(&stray));
     let alone = merges::lines(&scene.look(NOW), &lone, &hubs, &mut state);
+    // Found half a day on, so its words are kept through its day.
+    let midway = merges::lines(&scene.look(NOW + UNPROVEN / 2), &lone, &hubs, &mut state);
     let first = merges::lines(&scene.look(NOW + UNPROVEN), &queue, &hubs, &mut state);
     assert!(
-        alone.is_empty() && told(&first) == ["HUBAAA"],
-        "the stray row was said, or the named request wasn't: {alone:?} {first:?}"
+        alone.is_empty() && midway.is_empty() && told(&first) == ["HUBAAA"],
+        "the stray row was said, or the named request wasn't: {alone:?} {midway:?} {first:?}"
     );
     let blink = rows(&[stray, named.replacen("231", "-", 1)]);
     let held = merges::lines(&scene.look(NOW + UNPROVEN + 600), &blink, &hubs, &mut state);
