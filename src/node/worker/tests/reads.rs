@@ -227,6 +227,7 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
         json!("Machines"),
         json!("Builders"),
         json!({"Place": {"needs": []}}),
+        json!({"Stood": {"machine": "skiff"}}),
         json!({"id": 1, "ask": "hello"}),
     ];
     // A machine of the realm's beside its own, which the node knows of

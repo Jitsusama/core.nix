@@ -9705,6 +9705,59 @@ mod tests {
         );
     }
 
+    // KP0L6A 4b166023, 7 December 2026: a seat on a room has no node
+    // socket, so `mycelium stood` there asks the worker socket its
+    // node named to it, as a read of the machines does.
+    #[test]
+    fn how_a_take_went_is_asked_of_the_worker_socket_a_seat_on_a_room_was_told() {
+        let stood = Action::Stood {
+            machine: "tern".to_owned(),
+        };
+        assert!(
+            super::read_roomed(&stood) && super::asks_worker(&stood),
+            "it is asked where a read of the realm is"
+        );
+    }
+
+    // A node from before its worker socket answered it refuses in the
+    // words it has for any ask it doesn't know, which say nothing of
+    // what to do.
+    #[test]
+    fn a_worker_socket_from_before_it_said_how_a_take_went_is_told_as_that() {
+        use std::io::{BufRead as _, Write as _};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("worker.sock");
+        let listener =
+            std::os::unix::net::UnixListener::bind(&socket).expect("a socket to answer at");
+        let older = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("a seat connects");
+            let mut asked = String::new();
+            io::BufReader::new(&stream)
+                .read_line(&mut asked)
+                .expect("its ask");
+            let refusal =
+                "{\"Err\":\"not an ask of the worker socket: unknown variant `Stood`\"}\n";
+            (&stream)
+                .write_all(refusal.as_bytes())
+                .expect("it is refused");
+            asked
+        });
+        let failed = super::print_stood(&socket, "tern".to_owned())
+            .expect_err("it prints nothing and fails")
+            .to_string();
+        let asked = older.join().expect("the older node's run");
+        assert_eq!(
+            asked.trim_end(),
+            "{\"Stood\":{\"machine\":\"tern\"}}",
+            "the line the node's own socket takes"
+        );
+        assert!(
+            failed.contains("a hand restarts it on this build")
+                && failed.contains("unknown variant `Stood`"),
+            "it says what to do, and what the node said: {failed}"
+        );
+    }
+
     #[test]
     fn the_realm_is_read_through_the_worker_socket_only_where_no_node_socket_is() {
         let dir = tempfile::tempdir().expect("a temporary folder");
