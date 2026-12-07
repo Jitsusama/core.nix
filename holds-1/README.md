@@ -8,6 +8,9 @@ the stand-in of `keeps-1`. The cell is a script that draws a session's
 talk, a prompt and a status line, and then, told to by a file, goes on
 with more lines under them three times: twelve, eight and six.
 
+The same run from the branch's later head `bfeb7cdfa702` gave the
+same five pictures byte for byte.
+
 Before this change the second picture would have shown the twelve new
 lines, with line 29 on the top row and all he was reading twelve rows
 higher; the third would have shown line 37 on the top row.
