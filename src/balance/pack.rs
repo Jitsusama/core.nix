@@ -1575,6 +1575,37 @@ mod tests {
         assert!(none.is_null(), "{none}");
     }
 
+    // Council 000126: who is named as refusing was held for one ready
+    // machine alone. Those named are the machines that would be
+    // weighed but for refusing, in order: one not ready, one that
+    // costs nothing and one within another are named no more than
+    // they would be weighed.
+    #[test]
+    fn those_named_as_refusing_would_be_weighed_but_for_it_and_are_in_order() {
+        let [osprey, skiff, tern] = packing_without("skiff");
+        let two = pack(&[
+            refusing(tern.clone()),
+            osprey.clone(),
+            refusing(skiff.clone()),
+        ]);
+        assert_eq!(two["refusing"], json!(["skiff", "tern"]));
+        assert_eq!(two["weighed"], json!(["osprey"]));
+        let mut away = refusing(skiff.clone());
+        away.state = Readiness::Unreachable;
+        let mut free = refusing(skiff.clone());
+        free.declared.as_mut().expect("declared").costs_money = false;
+        let mut within = refusing(skiff.clone());
+        within.declared.as_mut().expect("declared").within = Some(crate::declared::Within {
+            machine: "osprey".to_owned(),
+            file: "/run/host/said.json".into(),
+        });
+        for unnamed in [away, free, within] {
+            let said = pack(&[osprey.clone(), unnamed, tern.clone()]);
+            assert!(said.get("refusing").is_none(), "{said}");
+            assert_eq!(said["weighed"], json!(["osprey", "tern"]));
+        }
+    }
+
     #[test]
     fn a_machine_declared_kept_is_never_the_one_to_go() {
         let keeping = |kept: &[&str]| {
