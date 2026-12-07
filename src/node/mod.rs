@@ -39089,6 +39089,7 @@ exec sleep 30 >/dev/null 2>&1
             }],
         };
         let written = || fs::read_to_string(folder.path().join("forge")).ok();
+        let other = || fs::read_to_string(folder.path().join("other")).ok();
         assert!(shared.take_hands("kestrel", fed("planted")).is_err());
         assert_eq!(
             written(),
@@ -39105,15 +39106,25 @@ exec sleep 30 >/dev/null 2>&1
             "what osprey feeds skiff is written"
         );
         let mut no_lend = fed("minted-later");
+        no_lend.feeds[0].name = "other".to_owned();
         no_lend.lend = json!({"vms": 3});
         assert!(
             shared.take_hands("osprey", no_lend).is_err(),
             "a hand whose lend isn't one is refused"
         );
         assert_eq!(
-            written().as_deref(),
-            Some("minted-later"),
-            "and what it feeds is written all the same, though it ends the lend"
+            (other().as_deref(), written().as_deref()),
+            (Some("minted-later"), Some("minted")),
+            "and what it feeds is written all the same, and it takes none away"
+        );
+        assert!(!shared.handed.lends(), "though it ends the lend");
+        assert_eq!(
+            shared.take_hands("osprey", fed("minted-again")),
+            Ok(Response::Handed)
+        );
+        assert!(
+            shared.handed.lends(),
+            "and a hand that is a lend is one again"
         );
         assert_eq!(
             shared.take_hands("osprey", crate::lend::Hands::taken_back()),
