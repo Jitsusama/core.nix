@@ -22426,6 +22426,46 @@ mod tests {
         }
     }
 
+    // Room A's journal on 7 December, 09:42 to 09:52Z: 208 links taken
+    // over in ten minutes, each of 22 rooms whose names sort after A's
+    // dialling it about every 70 seconds though A's own dial stood. No
+    // room of that pool had its maker's record laid as it was made, so
+    // each kept it on home's first word or kept none, and a rest that
+    // asked for a laid record rested no room there.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_rests_on_a_room_beside_it_though_its_maker_was_kept_on_a_first_word() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::MakerSaidFirst);
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(600_500)).await,
+            0,
+            "the record names kestrel, not wren, so wren's own dial is rested on"
+        );
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "wren is dialled within a second of its own link dropping"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_room_rests_on_a_room_beside_it_though_nothing_says_which_machine_made_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut room = room_beside(dir.path(), "wrentit", Wren::NoMaker);
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(600_500)).await,
+            0,
+            "no record names wren as this room's maker, so wren's own dial is rested on"
+        );
+        room.theirs = None;
+        assert_eq!(
+            room.dialled_within(Duration::from_millis(1500)).await,
+            1,
+            "wren is dialled within a second of its own link dropping"
+        );
+    }
+
     // What `linking` opens with: a way in that turned this machine away
     // before isn't dialled until that refusal is withdrawn. No test of
     // the node held it before those lines moved into a function.
