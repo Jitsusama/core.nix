@@ -106,9 +106,12 @@
 //! judged then ([`Shared::in_a_first_turn`]): the queue's own end
 //! bounds it, since each turn is given back in time, and only a
 //! way's first turn counts, so a machine that never answers is
-//! told of once its first dial is over. A way a file gave names no
-//! machine until its link says hello, so its machines are those
-//! the store keeps as reached over it before the node last started.
+//! told of a minute after its first turn is over. A turn is given
+//! back at the hello or half a minute on, so a machine that says
+//! hello later than that into its dial is told of as before. A way
+//! a file gave names no machine until its link says hello, so its
+//! machines are those the store keeps as reached over it before
+//! the node last started.
 //!
 //! What is told is bounded, since any session can send to an address
 //! nobody holds. Only a line whose every target is an address, or a
