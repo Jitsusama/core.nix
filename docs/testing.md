@@ -272,7 +272,12 @@ the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
 rules main has left; the refusal gives the `nix build` that builds
-main's. And it refuses a head until each VM test `needs` named for it
+main's. Last, it builds the checks `tools/merge-net/at-the-merge.txt` names
+at what the head lands as, the head itself where it holds main and else
+the commit merging it into main makes, and refuses a head they fail at:
+each judges the whole tree, so two changes that touch no file of each
+other's can fail one together, as two did the held count of repeated
+lines on 7 December. And it refuses a head until each VM test `needs` named for it
 has a pass kept at the commit being merged: one kept at an earlier
 commit of the same change ran another tree, and doesn't count. A test
 named to run whole is passed by

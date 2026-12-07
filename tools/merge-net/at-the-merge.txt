@@ -1,0 +1,18 @@
+# The checks `merge-net ready` builds at what a head lands as: the head
+# itself where it holds main, else the commit merging it into main makes
+# (src/ready/merged.rs). A head behind main merges on the pass at its own
+# tree where main moved none of its files, and these are the checks that
+# pass doesn't speak for: each judges the whole tree, so two changes that
+# touch no file of each other's can fail one together. On 7 December two
+# changes, each under the held count of repeated lines, merged within
+# minutes of each other, and main counted 10753 against its 10750.
+#
+# A line is a check's name. Only checks that read the tree's text belong
+# here, since ready builds them on the machine it is asked on, each time
+# it is asked: one that builds a package or evaluates a machine waits for
+# the net, which runs after the merge.
+no-change-raises-a-held-count
+every-long-file-says-why
+every-test-function-lives-once
+docs-name-what-exists
+comments-name-what-exists
