@@ -59,6 +59,75 @@ function kept(shown, now, id) {
     return out;
 }
 
+// How long after a place's frame its source's catch-up is still the
+// place being made (making). No line in the owner's journal times a
+// watch's answer from an opening's frame, so it's half a second: long
+// past a daemon answering a socket on the same machine, and short of one
+// answering seconds late while he reads.
+const MAKING_WITHIN = 500;
+
+// A place just opened, for making: `keys` how many keys the prompt had
+// taken as it was asked for, the launcher's opening or a step into it,
+// and `place` the one source a step opened, or null for the launcher's
+// opening, which opens them all. `drawn` is when its frame was, null
+// until it is, and `heard` the sources that have changed since.
+function opened(keys, place, drawn) {
+    return { keys, place: place ?? null, drawn: drawn ?? null, heard: [] };
+}
+
+// The opening once its frame is drawn at `at`; one drawn already keeps
+// its own.
+function drawnAt(opening, at) {
+    return opening === null || opening.drawn !== null ? opening
+        : Object.assign({}, opening, { drawn: at });
+}
+
+// Whether a source's change is its catching up with the opening, the
+// place still being made, so its rows are said in its own order with
+// those gone left out, as a list shown afresh is, rather than held as
+// they were shown (kept). Shut, a source hears its daemon only once a
+// pace, so an opening draws what it held and watches again once its frame
+// is drawn: held still, sessions ended meanwhile stood dimmed above one
+// started meanwhile, which came last. The daemon tells what it held back
+// as it tells any change, so nothing on the wire says which this is, and
+// it's bounded instead: only a source that holds back while shut
+// (`heard.catches`, Provider.qml's catchesUp); only its first change
+// since the place opened; with no key taken since, a move or a letter
+// alike (`heard.keys`, how many have been); and soon after its frame
+// (MAKING_WITHIN, or `heard.within` where a check sets it, none
+// switching it off). Past any of those he is reading the rows, and they
+// hold still.
+function making(opening, name, heard) {
+    const within = makingBound(heard.within);
+    if (opening === null || heard.catches !== true || heard.keys !== opening.keys) {
+        return false;
+    }
+    if ((opening.place !== null && opening.place !== name) || opening.heard.includes(name)) {
+        return false;
+    }
+    return within > 0 && (opening.drawn === null || heard.now - opening.drawn <= within);
+}
+
+// The bound making goes by: `within` where a check set one, else its own.
+function makingBound(within) {
+    return within ?? MAKING_WITHIN;
+}
+
+// The opening once the sources `names` have changed.
+function heardSince(opening, names) {
+    return opening === null || names.length === 0 ? opening
+        : Object.assign({}, opening, { heard: opening.heard.concat(names) });
+}
+
+// Whether `source`'s place is the one shown, under `steps`, those held:
+// the last step alone is its own. A place above the one shown holds
+// still, since a step below it is found by its row there, and so does a
+// list of many sources' rows, as home's is.
+function shownPlace(steps, source) {
+    return steps.length > 0
+        && steps.findIndex(step => step.row.from === source) === steps.length - 1;
+}
+
 // The rows shown, held still as kept holds them, with no new one among
 // them: while visual, a pending operator or the command line holds the
 // rows, what arrives waits, counted, and comes in at the end once it ends
@@ -266,7 +335,9 @@ function letGoTold(marks, way) {
 // "it goes up when i scroll down to it"). With fewer alike now it goes onto
 // the first; that one gone, it stays where it was, no lower than `lowest`
 // (-1 when an answer's headline stands above the rows) and no further than
-// the last row.
+// the last row; or, where the rows were said in their own order
+// (`was.first`, a place still being made), it goes to the first, since
+// the place it stood at is no row's any more.
 // How many rows alike in id to the one at `at` stand above it, the `nth`
 // selection takes: none where nothing is selected.
 function alikeAbove(rows, at, id) {
@@ -293,7 +364,8 @@ function selection(rows, was, id) {
     if (first >= 0) {
         return first;
     }
-    return Math.max(was.lowest, Math.min(was.at, rows.length - 1));
+    const stays = was.first === true && was.row !== "" ? 0 : was.at;
+    return Math.max(was.lowest, Math.min(stays, rows.length - 1));
 }
 
 // A landing asked for, as Super+N's on the notice in front (Launcher.qml's
