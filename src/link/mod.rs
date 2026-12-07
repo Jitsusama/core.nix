@@ -4606,7 +4606,8 @@ struct Paths {
 struct Whole {
     /// Whether the other end last said a person works at its machine
     /// ([`facts::Attended`]), as its node alone says it: a word untold,
-    /// as while that node is slow to answer, moves nothing.
+    /// as while that node is slow to answer, moves nothing. The end
+    /// that made this machine is told them whole without it.
     attended: bool,
     /// Whether this end told them whole as it last looked, so what it
     /// held back before is read again once
@@ -11051,19 +11052,33 @@ impl<S: Store> End<S> {
 
     /// Whether each word this machine's own sessions said goes to the
     /// other end whatever it is aimed at: this machine declares itself
-    /// a worker, where no person reads, and the other end last said a
-    /// person works at its machine, and isn't sent to as a worker is
-    /// ([`Self::sends_to_a_worker`]), which that word of itself earns
-    /// nothing. A word one room's session says to a session of a room
-    /// beside it crosses the link between the two, and every other
-    /// end was kept from it as one it can't use ([`usable`]): so no
-    /// machine a person works at held it, and a question one room put
-    /// to another showed in no list the person reads. The word still
-    /// reaches its peer by the rooms' own link, with that machine out
-    /// of reach or not, and this copy waits for it as any word does.
+    /// a worker, where no person reads, and the other end made this
+    /// machine or last said a person works at its machine, and isn't
+    /// sent to as a worker is ([`Self::sends_to_a_worker`]), which
+    /// neither of itself earns anything. A word one room's session
+    /// says to a session of a room beside it crosses the link between
+    /// the two, and every other end was kept from it as one it can't
+    /// use ([`usable`]): so no machine a person works at held it, and
+    /// a question one room put to another showed in no list the
+    /// person reads. And the rooms' own link was that word's only
+    /// way: on 7 December 2026 three lines one room's session sent a
+    /// seat on another lay at their room for forty minutes and more
+    /// while that link flapped, its home saying no person worked
+    /// there, with nothing said of them anywhere. The machine that
+    /// made a room holds every machine's sessions and passes each
+    /// word on, so it is sent each whatever it says of a person, and
+    /// before it says. Which end made this machine is as the link
+    /// holds it ([`Homed::made`]): its hello's word that it releases
+    /// this machine, taken as unsaid where the record names another
+    /// ([`weighed`]), so the lines go to the end the link already
+    /// takes as its maker and to no other. The word still reaches
+    /// its peer by the rooms' own link too, with that machine out of
+    /// reach or not, and this copy waits for it as any word does.
     /// What this machine heard over a link is its sender's to tell.
     const fn tells_its_own_whole(&self) -> bool {
-        self.whole.attended && matches!(self.homed.here, Here::Worker) && !self.sends_to_a_worker()
+        (self.homed.made || self.whole.attended)
+            && matches!(self.homed.here, Here::Worker)
+            && !self.sends_to_a_worker()
     }
 
     /// Judges again, each by its file, what this link held back before
@@ -11109,9 +11124,16 @@ impl<S: Store> End<S> {
         (self.whole.told, self.whole.read) = (true, true);
         self.held_back.judge_aged_again();
         let held = self.held_back.read_again();
+        // A person there is said first, as it was before the machine
+        // that made this one was sent so without one.
+        let since = if self.whole.attended {
+            "a person works there".to_owned()
+        } else {
+            format!("{} made this machine", self.other)
+        };
         said!(
-            "{} sends {} each line its own sessions say, since a person works there, and \
-             judges again the {} it held back",
+            "{} sends {} each line its own sessions say, since {since}, and judges again \
+             the {} it held back",
             self.here,
             self.other,
             held.len()
@@ -11120,7 +11142,9 @@ impl<S: Store> End<S> {
     }
 
     /// Why this end doesn't tell its own sessions' words whole
-    /// ([`Self::tells_its_own_whole`]), for the log.
+    /// ([`Self::tells_its_own_whole`]), for the log: the first is
+    /// said only of an end that didn't make this machine, since one
+    /// that did is told them whoever works there.
     fn why_not_whole(&self) -> String {
         if !self.whole.attended {
             format!("{} says no person works there", self.other)
@@ -50465,7 +50489,7 @@ mod tests {
         let skiff = skiff_among_rooms();
         let untold = Far {
             attended: None,
-            ..HOME
+            ..DESK
         };
         let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), untold).await;
         let (old, marker) = (recent(2 * 3_600_000, "TIDE01", 0), recent(0, "TIDE01", 1));
@@ -50480,7 +50504,7 @@ mod tests {
             "an end yet to say a person works at it was sent a word for a room beside: {early:?}"
         );
         let began = tokio::time::Instant::now();
-        says(&mut writing, &[HOME.declaring()]).await;
+        says(&mut writing, &[DESK.declaring()]).await;
         heard_until(&mut lines, |frame| message_of(frame, &old)).await;
         assert!(
             began.elapsed() < LOOK_EVERY,
@@ -50597,11 +50621,11 @@ mod tests {
         assert!(held.contains(&wrens), "and it isn't held back: {held:?}");
     }
 
-    // The rule is a worker's toward a machine a person works at, and
-    // no other end's: a room beside is sent what it can use, whatever
-    // it says of itself, and so is an end that says no person works
-    // at it or has yet to say, the room's maker or not, and a lasting
-    // machine sends as ever.
+    // The rule is a worker's toward the machine that made it and a
+    // machine a person works at, and no other end's: a room beside is
+    // sent what it can use, whatever it says of itself, and so is an
+    // end that made no room here and says no person works at it or
+    // has yet to say, and a lasting machine sends as ever.
     #[tokio::test(start_paused = true)]
     async fn a_rooms_own_word_for_a_room_beside_it_is_held_back_from_every_other_end() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -50615,11 +50639,11 @@ mod tests {
         };
         let unattended = Far {
             attended: Some(false),
-            ..HOME
+            ..DESK
         };
         let untold = Far {
             attended: None,
-            ..HOME
+            ..DESK
         };
         // One skiff reached as a worker by its way in, which says of
         // itself all a machine a person works at does.
@@ -50777,35 +50801,37 @@ mod tests {
         let room = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        // A desk that made no room here: the machine that made one
+        // is sent each line whatever it says of a person.
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
         let unattended = Far {
             attended: Some(false),
-            ..HOME
+            ..DESK
         };
         says_its_machine(&skiff, &mut writing, unattended).await;
         let wanted = [
-            "skiff sends tern each line its own sessions say, since a person works there, and \
-             judges again the 1 it held back",
-            "skiff sends tern what its own sessions say as it sends any end, no longer each \
-             line: tern says no person works there",
-            "skiff sends tern each line its own sessions say, since a person works there, and \
-             judges again the 0 it held back",
-            "skiff sends tern what its own sessions say as it sends any end, no longer each \
+            "skiff sends osprey each line its own sessions say, since a person works there, \
+             and judges again the 1 it held back",
+            "skiff sends osprey what its own sessions say as it sends any end, no longer each \
+             line: osprey says no person works there",
+            "skiff sends osprey each line its own sessions say, since a person works there, \
+             and judges again the 0 it held back",
+            "skiff sends osprey what its own sessions say as it sends any end, no longer each \
              line: skiff doesn't say it is a worker",
         ];
-        let said = said_of_its_own(&mut lines, "tern", before, 2).await;
+        let said = said_of_its_own(&mut lines, "osprey", before, 2).await;
         assert_eq!(said, wanted[..2]);
-        says_its_machine(&skiff, &mut writing, HOME).await;
+        says_its_machine(&skiff, &mut writing, DESK).await;
         assert_eq!(
-            said_of_its_own(&mut lines, "tern", before, 2).await,
+            said_of_its_own(&mut lines, "osprey", before, 2).await,
             wanted[..2],
             "a word that came back between keeps was said before a keep"
         );
-        let said = said_of_its_own(&mut lines, "tern", before, 3).await;
+        let said = said_of_its_own(&mut lines, "osprey", before, 3).await;
         assert_eq!(said, wanted[..3]);
         let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
         std::fs::write(room.join("declared.json"), declared).expect("it is written");
-        let said = said_of_its_own(&mut lines, "tern", before, 4).await;
+        let said = said_of_its_own(&mut lines, "osprey", before, 4).await;
         assert_eq!(said, wanted);
     }
 
@@ -50843,10 +50869,10 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = dir.path().join("room");
         let skiff = skiff_among_rooms();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
         let untold = Far {
             attended: None,
-            ..HOME
+            ..DESK
         };
         says_its_machine(&skiff, &mut writing, untold).await;
         let still = recent(1_000, "TIDE01", 0);
@@ -50855,7 +50881,7 @@ mod tests {
 
         let unattended = Far {
             attended: Some(false),
-            ..HOME
+            ..DESK
         };
         says_its_machine(&skiff, &mut writing, unattended).await;
         own_held(&skiff, &mut lines, 1).await;

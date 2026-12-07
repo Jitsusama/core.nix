@@ -1279,7 +1279,9 @@ The lines are:
    group. `#peer` alone, every peer's, is judged as any group.
    One more goes whoever it is sent to: a word a session of this
    machine's own said, where this machine declares itself a worker,
-   goes to each machine a person works at that it links, as that
+   goes to the machine that made it, whatever that says of a person
+   and before it says, and to each machine a person works at that it
+   links, as that
    machine's node last said of itself over the link (`attended`, in
    its `Machine`), and to none it sends to as a worker: one it
    reached as a worker by its way in, or one that declares itself
@@ -1291,7 +1293,15 @@ The lines are:
    for a session of the room beside over their own link, and every
    other end was kept from it as one it can't use, so a question
    one room's session put to another's lay at no machine a person
-   reads. The word still reaches its peer by the rooms' own link,
+   reads. And the rooms' own link was such a word's only way: a
+   room keeps a seat of the room beside under that room's own word
+   once it has said it, so the link home held the word back as one
+   for a peer known to live elsewhere, and where the rooms' link
+   flapped it lay at its room, forty minutes and more for three
+   lines on 7 December 2026, with nothing said of it. The machine
+   that made a room holds every machine's sessions and passes each
+   word on, so it is a second way whether or not a person is
+   there. The word still reaches its peer by the rooms' own link,
    with that machine in reach or not; this copy waits for a link
    to it as any message does, and goes at the first after while
    the reach holds. The other end's `Machine` comes after its
@@ -1303,7 +1313,8 @@ The lines are:
    end chooses how often its word moves, so only the first on a
    link comes with the word: a later one waits for this machine's
    next keep, a minute apart at most. The log says each judging,
-   with how many held back it reads, and as an end so judged stops
+   with how many held back it reads and whether a person there or
+   having made this machine earned it, and as an end so judged stops
    being sent each line, with which of the three holds no longer;
    a word that comes back between keeps is said at the keep, each
    line going whole from the word on.
@@ -1319,9 +1330,9 @@ The lines are:
    sent so, being its sender's; one it kept unmarked, as a machine
    that declares no worker keeps what another such says, is sent
    as its own once it declares one, while the reach holds. An end
-   that says no person works at it, or has yet to say, or runs a
-   build too old to, is sent as before, and a lasting machine
-   sends as before. The
+   that made no machine here and says no person works at it, or
+   has yet to say, or runs a build too old to, is sent as before,
+   and a lasting machine sends as before. The
    rest are
    held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
