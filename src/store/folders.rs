@@ -5314,6 +5314,70 @@ mod tests {
         );
     }
 
+    /// Whether `changes` tells a change of presence within `PATIENCE`.
+    async fn presence_told(changes: &mut Changes) -> bool {
+        let told = async {
+            while let Some(change) = changes.changes.recv().await {
+                if change == Change::Presence {
+                    return true;
+                }
+            }
+            false
+        };
+        tokio::time::timeout(PATIENCE, told).await.unwrap_or(false)
+    }
+
+    // A node's links each read the store's changes, and each hears a
+    // presence another account writes in the folder, however many
+    // read beside it.
+    #[tokio::test]
+    async fn each_reader_of_a_store_hears_a_presence_written_in_its_folder() {
+        let (dir, store) = store();
+        let presence = dir.path().join("mesh/presence");
+        let mut readers: Vec<Changes> = (0..3)
+            .map(|_| {
+                store
+                    .clone()
+                    .changes()
+                    .expect("the store tells its changes")
+            })
+            .collect();
+        let far = json!({"session": "s-far", "machine": "tern"});
+        write_over(&presence, "s-far", &far);
+        for (at, reader) in readers.iter_mut().enumerate() {
+            assert!(
+                presence_told(reader).await,
+                "reader {at} of three wasn't told the presence within {PATIENCE:?}"
+            );
+        }
+    }
+
+    // A reader that ends, as a link does, takes nothing from those that
+    // stand, and one that begins once every reader has ended hears as
+    // the first did.
+    #[tokio::test]
+    async fn a_reader_gone_leaves_the_rest_hearing_and_one_after_all_went_hears() {
+        let (dir, store) = store();
+        let presence = dir.path().join("mesh/presence");
+        let first = store.changes().expect("the store tells its changes");
+        let mut second = store.changes().expect("and tells a second reader");
+        drop(first);
+        let far = json!({"session": "s-one", "machine": "tern"});
+        write_over(&presence, "s-one", &far);
+        assert!(
+            presence_told(&mut second).await,
+            "the reader that stands wasn't told once the other ended"
+        );
+        drop(second);
+        let mut third = store.changes().expect("and tells one that begins after");
+        let far = json!({"session": "s-two", "machine": "tern"});
+        write_over(&presence, "s-two", &far);
+        assert!(
+            presence_told(&mut third).await,
+            "a reader begun once every reader had ended wasn't told"
+        );
+    }
+
     #[test]
     fn a_living_process_is_judged_once_until_an_end_may_be_told() {
         let (_dir, store) = store();
