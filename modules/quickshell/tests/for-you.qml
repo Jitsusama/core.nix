@@ -1325,9 +1325,22 @@ QtObject {
         expect("a window is one session's where no other is placed in it",
             [Gone.windowsOwner(windowed, 7), Gone.windowsOwner(windowed, 9),
                 Gone.windowsOwner(windowed, 8), Gone.windowsOwner([], 7)], ["A", "", "", ""]);
-        expect("the keys come to a window from another, never back to the one that had "
-            + "them, nor to the first seen",
-            [Gone.cameTo(5, 7), Gone.cameTo(7, 7), Gone.cameTo(null, 7)], [true, false, false]);
+        // He was at a window once the keys leave it for another having
+        // stayed; a layer taking them is no leaving, and as they come
+        // back to the same window its stay begins again.
+        const keysIn = Gone.keysMoved(Gone.keysNowhere(), 7, 1000);
+        const leaving = (keys, at) => Gone.keysMoved(keys, 5, at).left;
+        expect("the first window seen is left by none, and one stayed in is the one left",
+            [keysIn.left, keysIn.keys.window, leaving(keysIn.keys, 4000)], [null, 7, 7]);
+        expect("a window the keys only crossed is none he was at",
+            leaving(keysIn.keys, 3999), null);
+        const layered = Gone.keysMoved(keysIn.keys, null, 5000);
+        expect("a layer taking the keys is no leaving, and the window is left through it",
+            [layered.left, leaving(layered.keys, 6000)], [null, 7]);
+        const returned = Gone.keysMoved(layered.keys, 7, 8000);
+        expect("come back to the same window, its stay begins again",
+            [returned.left, leaving(returned.keys, 9000), leaving(returned.keys, 11000)],
+            [null, null, 7]);
         expect("nor holding nothing, nor one he never took out, nor a given row's words",
             [Gone.holdsOnly(folded, agents, []), Gone.holdsOnly(folded, toRead, ["look:x"]),
                 Gone.holdsOnly(out, breached.key, [breached.name, breached.side])],

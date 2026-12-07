@@ -126,8 +126,8 @@ const HELD = "on:waitingOnYou:kind:";
 // words, so held to it the row he took out was back at every such turn
 // (four times in 106 minutes from one session, 2026-12-07). A session he
 // cleared stays out through those, until he has been to it: from then
-// its name is marked, and only the ask that stood as he went is the one
-// he cleared, so what it asks after he was there is one that wasn't.
+// its name is marked, and only the ask that stood as he was last there
+// is the one he cleared, so what it asks after is one that wasn't.
 const WANT = "want:";
 const VISITED = "visited ";
 // How many parts of a want's name come before its since, which holds
@@ -302,11 +302,35 @@ function windowsOwner(sessions, focused) {
     return there.length === 1 ? String(there[0].address ?? "").toUpperCase() : "";
 }
 
-// Whether the keys came to the window `focused` from another, `before`
-// the last that had them: not as they come back to the one that had
-// them before a layer took them, nor to the first he's seen in.
-function cameTo(before, focused) {
-    return before !== null && String(before) !== String(focused);
+// How long the keys stay in a window before he counts as having been at
+// it, in milliseconds: the pointer crossing a window gives it the keys
+// here, and so does each column a walk passes, for less than this.
+const STAYED = 3000;
+
+// Where the keys are, before any window is known to have had them:
+// which `window`, `since` when, and whether a layer has them for now.
+function keysNowhere() {
+    return { window: null, since: 0, away: false };
+}
+
+// Where the keys are once niri says `focused` has them at `now`, none
+// while a layer does, and the window they `left` having stayed in it,
+// or null. He was at a window until the keys left it for another, so
+// it's as they leave that he has been, to all it asked while he was
+// there. A layer taking them is no leaving, the launcher's own among
+// those; as they come back to the same window its stay begins again,
+// so the window he pressed d from counts only if he stays on after.
+function keysMoved(keys, focused, now) {
+    if (focused === null) {
+        return { keys: { window: keys.window, since: keys.since, away: true }, left: null };
+    }
+    if (keys.window !== null && String(keys.window) === String(focused)) {
+        const since = keys.away ? now : keys.since;
+        return { keys: { window: keys.window, since, away: false }, left: null };
+    }
+    const stayed = keys.window !== null && now - keys.since >= STAYED;
+    const left = stayed ? keys.window : null;
+    return { keys: { window: focused, since: now, away: false }, left };
 }
 
 // The addresses of the sessions whose asks the row `key` held as he took

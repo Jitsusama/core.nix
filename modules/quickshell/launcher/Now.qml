@@ -2957,8 +2957,8 @@ Provider {
     // A session whose ask Agents held as he took it out stays out however
     // often it asks again, until he has been to it (ForYouGone.js's
     // visited): by Go To, Deal With It, an answer or a line told it from
-    // here, or the keys going to its own window. Nothing is read while
-    // Agents isn't out.
+    // here, or the keys having stayed in its own window. Nothing is read
+    // while Agents isn't out.
     function cellVisited(address) {
         const gone = givenGone;
         const key = ForYouGone.agentsKey();
@@ -2969,7 +2969,6 @@ Provider {
     }
     Connections {
         target: Sessions
-        ignoreUnknownSignals: true
         function onVisited(address) {
             provider.cellVisited(address);
         }
@@ -2977,28 +2976,24 @@ Provider {
     // The keys in a window count only where it's one session's own, the
     // one Go To would raise, running or parked: a session with no window
     // here, or one of several the shell places in the same window, is
-    // not known to be where he is. And only as they come to it from
-    // another window (ForYouGone.js's cameTo): niri says no window has
-    // them while the launcher does, so they come back to the window he
-    // pressed d from as it shuts, where he went nowhere, and counting
-    // that left the row back at the next ask of the session he sat in.
-    // Only the sessions he cleared and hasn't been to are looked for.
-    property var keysWere: null
+    // not known to be where he is. And only as they leave it for another
+    // having stayed (ForYouGone.js's keysMoved): while they're in it he
+    // sees all it asks, so nothing it asks then is new to him, and the
+    // pointer crossing a window, or the launcher shutting over the one he
+    // pressed d from, is no being there. Only the sessions he cleared
+    // and hasn't been to are looked for.
+    property var keysAt: ForYouGone.keysNowhere()
     Connections {
         target: Niri
-        ignoreUnknownSignals: true
         function onFocusedChanged() {
-            const focused = Niri.focused ?? null;
-            if (focused === null)
-                return;
-            const came = ForYouGone.cameTo(provider.keysWere, focused);
-            provider.keysWere = focused;
-            const cells = came
-                ? ForYouGone.unvisited(provider.givenGone, ForYouGone.agentsKey()) : [];
+            const moved = ForYouGone.keysMoved(provider.keysAt, Niri.focused ?? null, Date.now());
+            provider.keysAt = moved.keys;
+            const cells = moved.left === null ? []
+                : ForYouGone.unvisited(provider.givenGone, ForYouGone.agentsKey());
             if (cells.length === 0)
                 return;
             const there = ForYouGone.windowsOwner(
-                Sessions.running.concat(Sessions.parked), focused);
+                Sessions.running.concat(Sessions.parked), moved.left);
             if (cells.includes(there))
                 provider.cellVisited(there);
         }

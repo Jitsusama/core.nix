@@ -1853,11 +1853,15 @@ Provider {
         // shell's to do, as Go To is; the daemon's wake reaches a holder.
         // One the node refuses, since no holder keeps it this boot, is
         // reopened where it left off, as Sessions' own Wake does.
-        if (Sessions.wokenByViewing(session))
+        // Either way it's his being at it, which the shell's wake, the
+        // walk's too, doesn't say.
+        if (Sessions.wokenByViewing(session)) {
+            Sessions.visit(session.address);
             Sessions.wake(session);
-        else
+        } else {
             provider.actOn(session, "wake", null,
                 answer => Sessions.reopensUnwoken(session, answer));
+        }
     }
 
     // Does one of a session's acts as the daemon serves it: its row's ask

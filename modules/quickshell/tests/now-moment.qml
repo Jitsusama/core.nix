@@ -4017,13 +4017,13 @@ ShellRoot {
     // session takes a turn and ends wanting him again, and held to that
     // the row was back at each (four times in 106 minutes from one
     // session, 2026-12-07; Joel, 2026-12-06: a row he takes out "stays
-    // gone"). The keys coming back to the window he pressed d from, as
-    // the launcher shuts, are no going there. Once he has been to it, by
-    // the keys coming to its own window from another or by an act of his
-    // from here, the ask standing then stays out and the next it raises
-    // brings Agents back whole; so does a session that wasn't there. A
-    // window two sessions share says nothing of either. What's let go
-    // with For You unasked reads the same once its rows are.
+    // gone"). He has been to it once the keys leave its own window having
+    // stayed there, or by an act of his from here: the ask standing then
+    // stays out and the next it raises brings Agents back whole, as does
+    // a session that wasn't there. The launcher shutting over the window
+    // he pressed d from, the keys crossing a window, and a window two
+    // sessions share say nothing. What's let go with For You unasked
+    // reads the same once its rows are.
     function clearedSessionStaysOut(forYou) {
         const asks = (address, since) => ({ address: address, title: `Session ${address}`,
             presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",
@@ -4036,11 +4036,16 @@ ShellRoot {
         // and whether Agents is out.
         const says = () => [forYou().filter(row => row.forYou?.kind === "agent").length,
             now.toDoCount, ForYouHolds.count, agentsKey in now.givenGone];
+        // The keys have been where they are a minute.
+        const stay = () => {
+            now.keysAt = Object.assign({}, now.keysAt, { since: Date.now() - 60000 });
+        };
         // He sits in the first one's own window; the other is parked in one.
         const windowed = (address, id) => ({ address: address, window: { id: id } });
         Sessions.running = [windowed("STAYA", 7)];
         Sessions.parked = [windowed("STAYB", 8)];
         Niri.focused = 7;
+        stay();
         Sessions.wanting = both("07:00", "07:01");
         const steps = [says()];
         // The launcher has the keys as he presses d, and gives them back.
@@ -4053,31 +4058,45 @@ ShellRoot {
             Sessions.wanting = both(since, "07:01");
             steps.push(says());
         }
-        // He goes to another window and comes back to its own, that ask
-        // standing: still out.
+        // He leaves that window at once, having stayed no time since the
+        // launcher shut: still out.
         Niri.focused = 5;
-        Niri.focused = 7;
+        Sessions.wanting = both("10:30", "07:01");
         steps.push(says());
-        // What it asks after he was there is new: back whole, and let go.
+        // The keys cross it on their way elsewhere: still out.
+        Niri.focused = 7;
+        Niri.focused = 5;
+        Sessions.wanting = both("10:45", "07:01");
+        steps.push(says());
+        // He comes to it by way of the launcher, stays, and leaves, that
+        // ask standing: still out. What it asks after is back whole.
+        Niri.focused = null;
+        Niri.focused = 7;
+        stay();
+        Niri.focused = 5;
+        steps.push(says());
         Sessions.wanting = both("11:00", "07:01");
         steps.push(says());
         // Out again. The other's window holds a second session for now,
-        // so the keys there say nothing, and it asks anew: still out.
+        // so a stay there says nothing of either, and it asks anew.
         clear();
-        Sessions.running = [windowed("STAYA", 7), windowed("STAYE", 8)];
+        Sessions.parked = [windowed("STAYB", 8), windowed("STAYE", 8)];
         Niri.focused = 8;
+        stay();
+        Niri.focused = 5;
         Sessions.wanting = both("11:00", "12:00");
         steps.push(says());
-        // Its window its own again, parked as it is, the keys come to it.
-        Sessions.running = [windowed("STAYA", 7)];
-        Niri.focused = 7;
+        // Its window its own again, parked as it is, he stays and leaves.
+        Sessions.parked = [windowed("STAYB", 8)];
         Niri.focused = 8;
+        stay();
+        Niri.focused = 5;
         steps.push(says());
         // It asks anew with For You's rows unasked: the counts say it
-        // whole, the record is let go as the launcher shut lets it go,
-        // and the rows asked after say the same.
+        // whole while the record still stands, it's let go as the
+        // launcher shut lets it go, and the rows asked after say the same.
         Sessions.wanting = both("11:00", "13:00");
-        const unasked = [now.toDoCount, ForYouHolds.count];
+        const unasked = [now.toDoCount, ForYouHolds.count, agentsKey in now.givenGone];
         now.heldLetGo();
         unasked.push(agentsKey in now.givenGone);
         steps.push(says());
@@ -4096,15 +4115,16 @@ ShellRoot {
         steps.push(says());
         const out = [0, 0, 0, true];
         const back = [2, 2, 2, false];
-        expect("Agents taken out stays out as the keys come back to the window he cleared "
-            + "from and its session asks again three times, and as he comes to that "
-            + "window; is back on what it asks after; stays out at a window two share; and "
-            + "is back after its own window, parked, or a Go To from here, and on a "
-            + "session that wasn't there", JSON.stringify(steps) === JSON.stringify([back,
-                out, out, out, out, out, back, out, out, back, out, back, out,
-                [3, 3, 3, false]]), JSON.stringify(steps));
+        expect("Agents taken out stays out as the launcher shuts over the window he "
+            + "cleared from and its session asks again three times, as he leaves it at "
+            + "once and as the keys cross it; is back on what it asks after he stayed "
+            + "there and left; stays out after a window two share; and is back after "
+            + "its own window, parked, or a Go To from here, and on a session that "
+            + "wasn't there", JSON.stringify(steps) === JSON.stringify([back, out, out, out,
+                out, out, out, out, back, out, out, back, out, back, out, [3, 3, 3, false]]),
+            JSON.stringify(steps));
         expect("let go with For You's rows unasked, its counts read the same once they are",
-            JSON.stringify(unasked) === "[2,2,false]", JSON.stringify(unasked));
+            JSON.stringify(unasked) === "[2,2,true,false]", JSON.stringify(unasked));
         now.givenLeaves({});
         Sessions.wanting = [];
         Sessions.running = [];
