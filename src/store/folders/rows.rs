@@ -224,4 +224,150 @@ mod tests {
         store.forget_left("tern");
         assert_eq!(store.machines(), [tern], "as its row says once let go");
     }
+
+    /// How often `store` and its clones listed the claims folder and
+    /// opened a row there.
+    fn cost(store: &Folders) -> (u64, u64) {
+        (store.rows_listed(), store.rows_opened())
+    }
+
+    #[test]
+    fn a_hundred_asks_list_the_folder_once_and_open_each_row_once() {
+        let (_dir, store, claims) = store();
+        for name in ["kestrel", "osprey", "tern"] {
+            store.put_machine(&machine(name, 64)).expect("kept");
+        }
+        // What isn't a row is never opened.
+        write_in_place(&claims.join("wren.lock"), &machine("wren", 64));
+        settled();
+        for _ in 0..100 {
+            assert_eq!(names(&store), ["kestrel", "osprey", "tern"]);
+        }
+        assert_eq!(cost(&store), (1, 3));
+    }
+
+    #[test]
+    fn a_row_put_is_opened_once_more_and_no_other_row_is() {
+        let (_dir, store, claims) = store();
+        for name in ["kestrel", "osprey", "tern"] {
+            store.put_machine(&machine(name, 64)).expect("kept");
+        }
+        aged(&claims);
+        settled();
+        assert_eq!(memory(&store, "tern"), Some(64));
+        store.put_machine(&machine("tern", 32)).expect("kept");
+        for _ in 0..100 {
+            assert_eq!(memory(&store, "tern"), Some(32));
+        }
+        assert_eq!(
+            cost(&store),
+            (2, 4),
+            "the folder listed anew, one row opened"
+        );
+    }
+
+    #[test]
+    fn a_row_written_in_place_is_opened_once_more_and_no_other_row_is() {
+        let (_dir, store, claims) = store();
+        for name in ["kestrel", "osprey", "tern"] {
+            write_in_place(&row(&claims, name), &machine(name, 64));
+            aged(&row(&claims, name));
+        }
+        settled();
+        assert_eq!(memory(&store, "tern"), Some(64));
+        write_in_place(&row(&claims, "tern"), &machine("tern", 32));
+        for _ in 0..100 {
+            assert_eq!(memory(&store, "tern"), Some(32));
+        }
+        assert_eq!(cost(&store), (1, 4), "no name moved, one row opened");
+    }
+
+    // Two writes in one tick of the clock leave a file one stamp, so
+    // what was read just after a write may not be what it holds.
+    #[test]
+    fn a_row_just_written_is_opened_at_each_ask_until_it_has_settled() {
+        let (_dir, store, _claims) = store();
+        store.put_machine(&machine("tern", 64)).expect("kept");
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(store.rows_opened(), 3, "at each ask while just written");
+        settled();
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(store.rows_opened(), 4, "and once when it no longer is");
+    }
+
+    // A name made in the tick the folder was listed in leaves its stamp
+    // as it was, so it is listed once more when that can't be so.
+    #[test]
+    fn a_folder_just_changed_is_listed_once_more_when_it_has_settled() {
+        let (_dir, store, _claims) = store();
+        store.put_machine(&machine("tern", 64)).expect("kept");
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(store.rows_listed(), 1, "once while just changed");
+        settled();
+        for _ in 0..3 {
+            assert_eq!(names(&store), ["tern"]);
+        }
+        assert_eq!(store.rows_listed(), 2, "and once more when it no longer is");
+    }
+
+    #[test]
+    fn what_does_not_parse_is_kept_so_and_what_cannot_be_read_is_asked_again() {
+        let (_dir, store, claims) = store();
+        fs::write(row(&claims, "tern"), "{\"name\": \"tern\"").expect("half a row");
+        aged(&claims);
+        settled();
+        for _ in 0..3 {
+            assert_eq!(names(&store), [""; 0]);
+        }
+        assert_eq!(store.rows_opened(), 1, "half a row is read once");
+        fs::create_dir(row(&claims, "wren")).expect("a folder");
+        let before = store.rows_opened();
+        for _ in 0..3 {
+            assert_eq!(names(&store), [""; 0]);
+        }
+        assert_eq!(
+            store.rows_opened() - before,
+            3,
+            "no plain file is tried each time"
+        );
+    }
+
+    #[test]
+    fn a_clone_of_the_store_reads_what_the_store_kept() {
+        let (_dir, store, claims) = store();
+        write_in_place(&row(&claims, "tern"), &machine("tern", 64));
+        aged(&claims);
+        settled();
+        assert_eq!(names(&store), ["tern"]);
+        write_in_place(&row(&claims, "wren"), &machine("wren", 64));
+        let clone = store.clone();
+        assert_eq!(names(&clone), ["tern", "wren"]);
+        assert_eq!(cost(&store), (2, 2), "the clone opened the new row alone");
+        assert_eq!(names(&store), ["tern", "wren"]);
+        assert_eq!(cost(&store), (2, 2), "and the store none after it");
+    }
+
+    impl Folders {
+        /// How often this store, or any clone of it, listed the claims
+        /// folder for its machine rows.
+        fn rows_listed(&self) -> u64 {
+            self.counted
+                .rows_listed
+                .load(std::sync::atomic::Ordering::Relaxed)
+        }
+
+        /// How often this store, or any clone of it, opened a machine
+        /// row to read it.
+        fn rows_opened(&self) -> u64 {
+            self.counted
+                .rows_opened
+                .load(std::sync::atomic::Ordering::Relaxed)
+        }
+    }
 }

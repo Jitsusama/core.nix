@@ -321,6 +321,10 @@ struct Counted {
     listed: AtomicU64,
     /// Each presence's facts read from its body.
     parsed: AtomicU64,
+    /// Each listing of the claims folder for its machine rows.
+    rows_listed: AtomicU64,
+    /// Each machine row opened to be read.
+    rows_opened: AtomicU64,
     /// Whether the next presence read is refused, as for a while.
     refusing: std::sync::atomic::AtomicBool,
     /// Whether the next presence read is refused by permission, as a
@@ -2455,6 +2459,8 @@ impl Store for Folders {
         let Ok(entries) = fs::read_dir(&*self.claims) else {
             return Vec::new();
         };
+        #[cfg(test)]
+        self.counted.rows_listed.fetch_add(1, Ordering::Relaxed);
         let mut machines: Vec<Machine> = entries
             .filter_map(Result::ok)
             .filter(|entry| {
@@ -2462,6 +2468,10 @@ impl Store for Folders {
                     .file_name()
                     .to_str()
                     .is_some_and(|name| name.ends_with(SAID))
+            })
+            .inspect(|_| {
+                #[cfg(test)]
+                self.counted.rows_opened.fetch_add(1, Ordering::Relaxed);
             })
             .filter_map(|entry| read(&entry.path()))
             .collect();
