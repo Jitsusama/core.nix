@@ -590,8 +590,8 @@ impl<'a> Settler<'a> {
         let Some(newest) = self.world.fetched() else {
             return unasked("main's head isn't known here yet");
         };
-        if self.owed_past(test, &newest).is_some() {
-            return;
+        if let Some(past) = self.owed_past(test, &newest) {
+            return unasked(&past.said());
         }
         // The run is let go where it builds what the test last failed
         // as, so a hold naming no head it failed at gives it nothing
@@ -921,18 +921,35 @@ impl<'a> Settler<'a> {
             ));
             return self.let_go(test, || Ok(()));
         }
+        // Each way the run ends without a pass or a failure is said: a
+        // hold asked of again (`ask_again`) is said to run, and a run
+        // let go with no word sent its reader to look for one.
         let failed_at = last_failed(&hold).unwrap_or(head);
         if same_drv(world, newest, failed_at, test) {
+            state.say(&format!(
+                "{test}'s run at {at} is let go unrun, as {at} builds it as {} does, where \
+                 it last failed",
+                short(failed_at),
+                at = short(newest)
+            ));
             return self.let_go(test, || Ok(()));
         }
-        match attempt(world, state, newest, test) {
+        let unsettled = match attempt(world, state, newest, test) {
             Outcome::Passed => {
                 let passes = format!("passes at main's newest head {}", short(newest));
-                self.let_go(test, || self.clear(test, newest, &passes))
+                return self.let_go(test, || self.clear(test, newest, &passes));
             }
-            Outcome::Failed => self.let_go(test, || self.failed_again(test, newest)),
-            _ => self.let_go(test, || Ok(())),
-        }
+            Outcome::Failed => return self.let_go(test, || self.failed_again(test, newest)),
+            Outcome::Flaky => "it failed there and then passed",
+            Outcome::Unsent => "no builder took it",
+            Outcome::Stalled => "it was stopped twice before it ended",
+        };
+        state.say(&format!(
+            "{test}'s run at {} came to neither a pass nor a failure, as {unsettled}, so its \
+             hold stands as it was; a round that sees main move hands its run again",
+            short(newest)
+        ));
+        self.let_go(test, || Ok(()))
     }
 
     /// Compare a Mac's checks at `merge` as `check`, and tell the merge's
