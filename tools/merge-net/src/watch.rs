@@ -1238,9 +1238,7 @@ pub(crate) fn owner_of(
 /// `owner_of`, and the first of what couldn't be read while looking: the
 /// merges git couldn't list, a merge whose parent it couldn't read, or a
 /// derivation that didn't evaluate at a merge, which leaves that merge
-/// unjudged. The train tells a search that couldn't look from one that
-/// looked and found no merge owning the test; the watch reads only the
-/// owner, as ever.
+/// unjudged. The watch reads only the owner, as ever.
 pub(crate) fn owner_read(
     world: &dyn World,
     base: &str,

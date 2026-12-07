@@ -50,7 +50,7 @@ fn an_ask_that_ended_125_or_126_in_its_programs_own_words_is_refused_and_goes_on
 // its words make it, and its asker goes on to the machine's door and
 // may be told to ask from another shell for a want that would have
 // passed. Where that door answers, as it may an asker no fence
-// keeps from its own bus once the memory is back, its train is
+// keeps from its own bus once the memory is back, its unit is
 // started through it and told that asker's temporary folder and git
 // configuration, as a fenced asker's is. Both are taken knowingly:
 // such a wrapper's other endings for the same want were always a
