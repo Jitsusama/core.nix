@@ -181,6 +181,15 @@ pub struct Load {
     /// since the person at it feels it before the queue does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lively: Option<String>,
+    /// Why new work is kept off it while another machine fits, where
+    /// the node asked cordons it: what the taint it gives by the
+    /// cordon's key ([`placement::CORDONED`]) says, which only prefers
+    /// not. A machine that refuses by that key says so of itself, so
+    /// it isn't said here; and a node given no cordon file cordons
+    /// none, so only a reading of the node that reads the file says
+    /// it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cordoned: Option<String>,
     /// Whether it has room for more: not over, stalling under
     /// [`ROOM_STALL`] and using under [`ROOM_MEMORY`] of its memory.
     pub room: bool,
@@ -309,6 +318,13 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .zip(room)
         .and_then(|(lively, room)| placement::past_lively(lively, room));
     let over = !past.is_empty() || lively.is_some();
+    let cordoned = machine.declared.as_ref().and_then(|declared| {
+        let cordons = |taint: &&crate::declared::Taint| {
+            taint.key == placement::CORDONED && taint.effect == crate::declared::Effect::PreferNot
+        };
+        let taint = declared.taints.iter().find(cordons);
+        taint.map(|taint| taint.why.clone())
+    });
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
         && processor.is_some_and(|processor| processor < ROOM_PROCESSOR)
@@ -341,6 +357,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         over,
         past,
         lively,
+        cordoned,
         room: has_room,
         busy,
         idle: count(State::Idle),

@@ -285,6 +285,7 @@ mod tests {
                     over: false,
                     past: Vec::new(),
                     lively: None,
+                    cordoned: None,
                     room: true,
                     busy: 0,
                     idle: 0,

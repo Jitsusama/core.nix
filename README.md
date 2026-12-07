@@ -137,14 +137,23 @@ The harness mesh's messages and presence, carried between machines:
   many of its last readings it counts saying the same (the same
   verdict of the same machines, the same one to go) and, where it
   doesn't hold it, why; and, with no verdict, each machine that
-  doesn't say its figures and what it lacks. In that sentence alone,
-  a name that couldn't be a machine's, or that holds no letter or
-  digit, is said in quotes as it was given, in plain ASCII with any
-  other character as its escape, and cut short past 64 characters
-  drawn. A reading that weighs none says nothing of it.
+  doesn't say its figures and what it lacks. A reading that weighs
+  none says nothing of it. Before it, a sentence `cordoned` names
+  each machine the node asked keeps new work off while another
+  machine fits, and why: the one its cordon file names (`mycelium
+  pack`, below), by the taint the node gives it. Only a node started
+  with `--cordon FILE` cordons, so asked of any other the sentence
+  isn't said, which is not that none is cordoned; nor is it said of
+  a machine that refuses by the key `cordoned` in its own word. In
+  those two sentences alone, a name that couldn't be a machine's, or
+  that holds no letter or digit, is said in quotes as it was given,
+  in plain ASCII with any other character as its escape, and cut
+  short past 64 characters drawn.
   `-o json` prints the same as one JSON line, what the machines that
-  cost money carry as its `paid`, and whether they could carry it on
-  one fewer as its `pack`. That weighs those that cost money and take
+  cost money carry as its `paid`, why new work is kept off a machine
+  as that machine's `cordoned`, left out where it isn't, and whether
+  they could carry it on one fewer as its `pack`. That weighs those
+  that cost money and take
   work, how many as `machines` and how many of them with room as
   `roomy`, but for one that runs within another, whose cores and
   memory are its host's: the `cores` work may use on them and the

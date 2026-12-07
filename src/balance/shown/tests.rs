@@ -27,6 +27,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
         over: false,
         past: Vec::new(),
         lively: None,
+        cordoned: None,
         room: false,
         busy,
         idle: 3,
