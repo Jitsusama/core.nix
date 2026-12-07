@@ -120,12 +120,24 @@ function endsItself(row, actions) {
 // itself, so a new ask from the same session is one that wasn't there.
 const HELD = "on:waitingOnYou:kind:";
 
-// One of Lately's rows, Desktop's, Mail's or Slack's, stands in For You
-// while its source holds a critical notice unread, and is taken out the
-// same way, by the critical notices it held then: out, it stands among
-// Now's own rows again, nothing read, and is back in For You once a
-// critical notice comes that wasn't there.
+// One of Lately's rows, Desktop's or Slack's, stands in For You while
+// its source holds a critical notice unread, and is taken out the same
+// way, by the critical notices it held then: out, it stands among Now's
+// own rows again, nothing read, and is back in For You once a critical
+// notice comes that wasn't there. Mail's row never stands there so: a
+// notice is Slack's or the desktop's (Lately.js's sourceOf), so one
+// about mail lifts Desktop.
 const LATELY = "on:waitingOnYou:lately:";
+
+// The name a critical notice is kept by: its id, when it came, and a
+// digest of what it says, never the words themselves. A sender may say
+// an open notice again in place, new words under the same id and time
+// (the notices daemon's arrive), and that is one that wasn't there, as
+// is one a store begun afresh gives an old id again.
+function noticeNamed(notice) {
+    const words = `${notice?.summary ?? ""}\n${notice?.body ?? ""}`;
+    return `${notice?.id} ${notice?.at ?? ""} ${Qt.md5(words)}`;
+}
 
 // The key one of Lately's rows is kept out of For You by, for its source.
 function latelyKey(source) {

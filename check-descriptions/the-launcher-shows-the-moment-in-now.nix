@@ -43,5 +43,9 @@
   u, a filter finding what it holds all the while, and the margin's in-tray saying that count
   and dark at none; and Desktop standing there for a critical notice unread goes on d by
   Clear It, out of For You at once and back among Now's own rows with nothing read, off For
-  You's count and the in-tray's, back on a critical notice that wasn't there or on u
+  You's count, home's row and the in-tray's, back on a critical notice that wasn't there, on
+  the one it went out for said again in place with new words, or on u, which puts it back
+  though its notice was read since; cleared while its notice's card is up it stays out once
+  the card rests; Slack's row goes the same way among its own acts; and with the launcher
+  shut a new critical notice lets the row go, so that one read leaves the first counted
 ''
