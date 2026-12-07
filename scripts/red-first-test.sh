@@ -2009,6 +2009,16 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 1 main quoted-code 'li\"b.rs", which isn'"'"'t a test'"'"'s alone' \
   "code under a name git quotes sets every pin aside"
+# Wherever it lies: a test's own file under such a name is unread
+# too, and its writer is told to name it otherwise.
+git checkout -q -b quoted-test main
+mkdir -p tests
+echo 'rows' > 'tests/ro"ws.txt'
+commit 'test(lib): rows under a name git quotes'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main quoted-test "give the file a name that holds no quote, no backslash" \
+  "a test's file under a name git quotes sets every pin aside, and is told the way out"
 
 # Nor does a tool a writer has git hand its patches to, by a setting
 # or by the shell's, nor one that reads a file its own way, nor an
@@ -2034,7 +2044,7 @@ commit 'chore: call Rust no text'
 expect 1 main untexted "prove nothing of HEAD's change: weak" \
   "an attribute a head lays that calls Rust no text hides no test"
 # A git that fails listing what a commit touched has not said it
-# touched tests alone.
+# touched tests alone, so nothing is judged.
 git checkout -q -b listed main
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
@@ -2049,7 +2059,47 @@ fi
 exec "${real_git}" "\$@"
 EOF
 chmod +x "${work}/bin-list/git"
-PATH="${work}/bin-list:${PATH}" expect 1 main listed "git couldn't list what changed" \
+PATH="${work}/bin-list:${PATH}" expect 2 main listed "git couldn't list what changed" \
   "a git that fails listing what a commit touched counts no pin"
+# Nor has one that fails showing what a pin's commit added said the
+# pin stands as its commit left it.
+mkdir "${work}/bin-unshown"
+cat > "${work}/bin-unshown/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" diff "*" :(literal)"* && " \$* " != *" --no-renames "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-unshown/git"
+PATH="${work}/bin-unshown:${PATH}" expect 2 main listed "git couldn't list what changed" \
+  "nor one that fails showing what a pin's commit added"
+# Nor one that fails listing the Rust a pin's commit touched.
+mkdir "${work}/bin-unlisted"
+cat > "${work}/bin-unlisted/git" << EOF
+#!${BASH}
+if [[ " \$* " == *" diff --no-renames --name-only "*" -- "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF
+chmod +x "${work}/bin-unlisted/git"
+PATH="${work}/bin-unlisted:${PATH}" expect 2 main listed "git couldn't list what changed" \
+  "nor one that fails listing the Rust a pin's commit touched"
+# And a tool git hands patches to hides nothing of a pin: what its
+# commit adds, what that touches out of its tests, and whether the
+# pin stands as it was left.
+GIT_EXTERNAL_DIFF="${work}/differ" expect 0 main listed "pin: plain" \
+  "a pin read under a tool git hands patches to is still a pin"
+GIT_EXTERNAL_DIFF="${work}/differ" expect 0 main unit-first \
+  "0 red first, 1 pin that passed before." \
+  "one put among a file's tests is still read as among them"
+GIT_EXTERNAL_DIFF="${work}/differ" expect 1 main pin-above \
+  "says it pins, but touches src/unit.rs, which isn't a test's alone" \
+  "one whose commit changes code above its tests is still judged"
+GIT_EXTERNAL_DIFF="${work}/differ" expect 1 main pin-rewritten "isn't as that commit left it" \
+  "and one a fix rewrote is still said"
 
 exit "${failed}"
