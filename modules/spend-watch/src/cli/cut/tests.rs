@@ -8,8 +8,8 @@
 //! of what it did tells it, and no clock is read at all ([`lingering`]).
 //! Where it is waiting on the history's holder, ten seconds as the
 //! database has it, the test's history is made to wait far longer
-//! ([`HELD_WAITS`]): a room at a load of fifty took 13.4 s over a report
-//! cut off at four on 7 December, past any bound near those ten.
+//! ([`HELD_WAITS`]): a machine with every core busy took 13.4 s over a
+//! report cut off at four on 7 December, past any bound near those ten.
 
 use super::*;
 use crate::cli::help;
