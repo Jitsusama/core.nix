@@ -668,8 +668,24 @@ pass "${level_tip}"
 expect merges "${level_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a change there that took back other code beside went back from nothing of the folder"
+# A taking back of the very change that brought main to the folder,
+# another change there beside it, is a going back from it.
+git checkout -q -B head "${plinthed}"
+git revert --no-edit "${plinth}" > /dev/null
+echo "and more" >> src/share/ledger.rs
+git add src/share/ledger.rs
+gouge=$(commit "more, and the plinth taken back")
+tests_kept "${gouge}"
+gouged=$(lands "${plinthed}" "${gouge}")
+ungouge=$(taken_back "${gouged}" "${gouged}")
+ungouge_tip=$(laid "${gouged}" "${ungouge}")
+pass "${ungouge_tip}"
+expect refuses "${ungouge_tip}" \
+  "${ungouge:0:12} says it takes back ${gouged:0:12}, ${other} ${plinthed:0:12}" \
+  "a taking back of the change that brought main to the folder, another beside, counts"
 # Nor one of a change laid after main came to the folder, which took
-# nothing of it: two changes taken back, newest first, each land plain.
+# nothing of it: of two changes taken back newest first, the second
+# lands plain.
 git push -q -f origin "${first}:main"
 sill=$(head_on "${first}" src/share/exchange.rs)
 tests_kept "${sill}"
