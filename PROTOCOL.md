@@ -10583,12 +10583,22 @@ room that passed it reads as any refusal before a trial and so asks the
 next room, and which this room's log says as that take's end. The mark
 is read before anything is fetched, so a room that stays looks at no
 build passed to it, and one lifted lets the next in. For a build of
-mycelium it is read once more, when the build is fetched and checked and
-before anything else is decided of it, since a fetch takes minutes and
-whoever hears that a build is going round may lay the mark in them: that
-refusal ends `; it was laid while the build was fetched`, and leaves
-nothing held for the build and the link as it was. A mark laid after
-that read holds the next take and not this one. A mark that is no file,
+mycelium it is read twice more, after each wait on nix, since either may
+take minutes and whoever hears that a build is going round may lay the
+mark in them. It is read when the build is fetched and checked, before
+anything else is decided of it, where the refusal ends `; nothing held
+the build before it was fetched`; and when nix holds the build against
+its collection, just before the link is pointed, where it ends `;
+nothing held the build before nix was asked to keep it` and nix's roots
+are put back as they were. Either leaves the link as it was and nothing
+held for the build, and says only that the read before held nothing,
+which is so of a mark that can't be looked at as of one laid. A mark
+laid after the last read holds the next take and not this one, and the
+node's log says so as it restarts: `took PATH, and restarts on it,
+though MARK stands, and keeps this room on the build it runs until one
+is asked of it by name: that came after the last read of the mark, so it
+holds the next build passed on and not this one`. A mark that is no
+file,
 or that can't be looked at, holds as it does for the other. Two builds
 passed on are answered and not refused, whatever the mark: the one the
 room runs by its link already, `took`, since nothing restarts for it,

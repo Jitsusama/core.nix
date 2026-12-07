@@ -230,16 +230,18 @@ pub fn held_here(links: &Path, take: &Take, passed: bool) -> Option<String> {
     Some(format!("{path} is passed on and not taken: {stays}"))
 }
 
-/// Refuses `take` as [`held_here`] does, read again once its build is
-/// fetched and checked. The mark wasn't there before the fetch, and
-/// the refusal says so, which tells this read from that one in a log.
+/// Refuses `take` as [`held_here`] does, read again after a step
+/// that took a while. The read before that step held nothing, and the
+/// refusal says so, naming the step as `before`, which tells each
+/// read from the others in a log and is so of a mark that only can't
+/// be looked at now.
 ///
 /// # Errors
 ///
 /// When the mark holds the take.
-pub fn held_once_fetched(links: &Path, take: &Take, passed: bool) -> Result<(), String> {
+pub fn held_since(links: &Path, take: &Take, passed: bool, before: &str) -> Result<(), String> {
     held_here(links, take, passed).map_or(Ok(()), |stays| {
-        Err(format!("{stays}; it was laid while the build was fetched"))
+        Err(format!("{stays}; nothing held the build before {before}"))
     })
 }
 

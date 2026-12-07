@@ -468,7 +468,7 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 /// while this room's mark says it stays on the build it runs
 /// ([`passed::held_here`]), any build passed on is refused but the
 /// one on trial and the one the node runs already: before it is
-/// fetched, and again once it is, for a mark laid meanwhile.
+/// fetched and, for a build of mycelium, after each wait on nix.
 ///
 /// # Errors
 ///
@@ -545,7 +545,8 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
     let checked = passes(given, &take.path, (&apart, key), ran.as_deref()).await;
     // Read again now, before any root moves: the fetch took minutes,
     // and whoever heard a build was going round laid the mark in them.
-    let checked = checked.and_then(|()| passed::held_once_fetched(&given.links, take, passed));
+    let held_since = |before| passed::held_since(&given.links, take, passed, before);
+    let checked = checked.and_then(|()| held_since("it was fetched"));
     // Read only now, as the floor is: nix found the build signed.
     let same = (passed && checked.is_ok())
         .then(|| floored::MYCELIUM.same(&take.path, ran.as_deref()))
@@ -560,6 +561,8 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
     };
     let _ = std::fs::remove_file(&apart);
     let were = held?;
+    // And a last time: nix may be minutes over holding a build too.
+    held_since("nix was asked to keep it").inspect_err(|_| were.put_back(&given.links))?;
     // A link that said nothing for as long as one may is taken as gone.
     let silent = i64::try_from(crate::link::SILENT_AFTER.as_millis()).unwrap_or(i64::MAX);
     let since = jiff::Timestamp::now()
@@ -575,7 +578,8 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
             given.links.join(pointed::LINK).display()
         )
     })?;
-    said!("mycelium: took {path}, and restarts on it");
+    let stays = passed.then(|| passed::stays(&given.links)).flatten();
+    said!("{}", told::restarts(take, stays));
     // Timed before the restart is asked, so whatever the build says once
     // it is back is timed no earlier, and whoever asked reads it as new.
     let restarting = Taken::now(take, RESTARTING, None).value();

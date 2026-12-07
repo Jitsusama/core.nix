@@ -165,6 +165,26 @@ pub fn handed((other, here): (&str, &str), take: &Take, refused: Option<&str>) -
     )
 }
 
+/// What a node's log says as it restarts on the build `take` names,
+/// and of the room's mark where a room beside it passed the build on
+/// and `stays` says the mark holds all the same
+/// ([`super::passed::stays`]). There is a last read of the mark, and
+/// whoever laid it after that read reads here that it came too late,
+/// where the line alone would read as a mark passed over.
+#[must_use]
+pub fn restarts(take: &Take, stays: Option<String>) -> String {
+    let late = stays.map_or_else(String::new, |stays| {
+        format!(
+            ", though {stays}: that came after the last read of the mark, so it holds the \
+             next build passed on and not this one"
+        )
+    });
+    format!(
+        "mycelium: took {}, and restarts on it{late}",
+        take.path.display()
+    )
+}
+
 /// `said` as one line of a log: nothing in it ends a line or moves
 /// within one, and no more than [`MOST`] of it is kept.
 #[must_use]
