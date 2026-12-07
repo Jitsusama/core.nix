@@ -346,13 +346,19 @@ mod tests {
         }
     }
 
-    /// What a shell made of `word` as the kit quotes it, typed after a
-    /// `printf` that writes its one word back.
+    /// What a shell made of `word` as the kit quotes it, typed between
+    /// a `printf` that writes each word it's given back in brackets
+    /// and a word after it: one word reads `[word][end]`, several or
+    /// none read otherwise. The shell is given nothing of this one's
+    /// environment but where to find its commands, so no setting of a
+    /// machine's changes what it reads.
     fn read_back(shell: &str, flags: &[&str], word: &str) -> (Vec<u8>, bool) {
-        let line = format!("printf %s {}", shell_word(word));
+        let line = format!("printf '[%s]' {} end", shell_word(word));
         let ran = std::process::Command::new(shell)
             .args(flags)
             .args(["-c", &line])
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", std::env::temp_dir())
             .stdin(std::process::Stdio::null())
             .output()
@@ -401,7 +407,7 @@ mod tests {
                 let (back, ended_well) = read_back(shell, flags, word);
                 assert_eq!(
                     (String::from_utf8_lossy(&back).as_ref(), ended_well),
-                    (word, true),
+                    (format!("[{word}][end]").as_str(), true),
                     "{shell} didn't read {:?} back as the one word {word:?}",
                     shell_word(word)
                 );

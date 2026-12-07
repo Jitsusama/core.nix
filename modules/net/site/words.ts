@@ -198,7 +198,7 @@ const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/u;
  * would otherwise run what the name holds when pasted.
  */
 function shellWord(word: string): string {
-  if (PLAIN.test(word) && !/^[=%]/u.test(word)) {
+  if (PLAIN.test(word) && !(word.startsWith("=") || word.startsWith("%"))) {
     return word;
   }
   return `'${word.replaceAll(/['\\]/gu, (mark) => `'\\${mark}'`)}'`;
