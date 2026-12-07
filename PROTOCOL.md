@@ -1567,10 +1567,9 @@ The lines are:
    on none of them, such a change goes at most once every 10 minutes,
    so there a far `at` lags by about ten minutes at most. So it goes
    from a worker to a sibling it links. To either, none reads what a
-   session's `step` or `stepDetail` says, or what only a launcher reads
-   (`trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
-   `repo`, `paused`, `strip`), but for when the last turn of a session
-   not at work ended, which its `usage` says; nor more of its `waits`
+   session's `step`, `stepDetail` or `strip` says; nor of its `usage`,
+   which a worker by its way in is never told, more than when the
+   last turn of a session not at work ended; nor more of its `waits`
    than whether it holds any. A change of those alone goes at most
    once every 10 minutes too, and the latest of them goes with
    whatever else moves sooner, so a lease that moved may stand there
