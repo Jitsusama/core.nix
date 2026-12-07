@@ -32,13 +32,13 @@ struct Teller {
 }
 
 impl Teller {
-    /// Tells each reader, letting go of one that receives no more, and
-    /// answers whether any received.
-    fn tell(&self) -> bool {
+    /// Tells each reader, letting go of one that receives no more.
+    /// Told while nobody reads, the count still moves: a store's
+    /// readers share what tells this, and one begun later reads by it.
+    fn tell(&self) {
         self.ends.fetch_add(1, Ordering::AcqRel);
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         told.retain(|reader| reader.send(Change::Presence).is_ok());
-        !told.is_empty()
     }
 }
 
@@ -46,6 +46,7 @@ impl Teller {
 mod watch {
     use std::collections::HashMap;
     use std::os::fd::OwnedFd;
+    use std::sync::atomic::AtomicBool;
     use std::sync::{Arc, Mutex, PoisonError};
     use std::thread::JoinHandle;
 
@@ -53,7 +54,7 @@ mod watch {
     use rustix::event::{EventfdFlags, eventfd};
     use rustix::process::{Pid, PidfdFlags, pidfd_open};
 
-    use super::{AtomicU64, Readers, Teller, io};
+    use super::{AtomicU64, Ordering, Readers, Teller, io};
 
     /// The key the waiting thread is woken with to stop; no process id is
     /// so large.
@@ -68,6 +69,9 @@ mod watch {
         told: Teller,
         epoll: Arc<OwnedFd>,
         stop: OwnedFd,
+        /// Set as this is dropped, so the waiting thread stops at
+        /// whatever wakes it next, should its own wake fail.
+        stopping: Arc<AtomicBool>,
         /// Each process held, by its id, so none is watched twice and each
         /// is let go once it has ended.
         watched: Arc<Mutex<HashMap<i32, OwnedFd>>>,
@@ -82,17 +86,20 @@ mod watch {
             let stop = eventfd(0, EventfdFlags::CLOEXEC)?;
             epoll::add(&epoll, &stop, EventData::new_u64(STOP), EventFlags::IN)?;
             let watched: Arc<Mutex<HashMap<i32, OwnedFd>>> = Arc::default();
+            let stopping = Arc::new(AtomicBool::new(false));
             let waiting = {
                 let (epoll, watched, told) =
                     (Arc::clone(&epoll), Arc::clone(&watched), told.clone());
+                let stopping = Arc::clone(&stopping);
                 std::thread::Builder::new()
                     .name("mycelium-ends".to_owned())
-                    .spawn(move || wait(&epoll, &watched, &told))?
+                    .spawn(move || wait(&epoll, &watched, &told, &stopping))?
             };
             Ok(Self {
                 told,
                 epoll,
                 stop,
+                stopping,
                 watched,
                 waiting: Some(waiting),
             })
@@ -136,16 +143,35 @@ mod watch {
     }
 
     /// Waits on every held process, letting go of each as it ends and
-    /// telling it, until woken to stop.
-    fn wait(epoll: &OwnedFd, watched: &Mutex<HashMap<i32, OwnedFd>>, told: &Teller) {
+    /// telling it, until asked to stop: woken for it, or finding
+    /// `stopping` set at whatever woke it. It never stops for want of
+    /// a reader: a store's readers share it, and until 7 December one
+    /// telling that found none ended it under a watch still kept, so
+    /// a reader begun after was told no end by its process.
+    fn wait(
+        epoll: &OwnedFd,
+        watched: &Mutex<HashMap<i32, OwnedFd>>,
+        told: &Teller,
+        stopping: &AtomicBool,
+    ) {
         let mut ends = Vec::with_capacity(AT_ONCE);
         loop {
             ends.clear();
             match epoll::wait(epoll, rustix::buffer::spare_capacity(&mut ends), None) {
                 Ok(_) | Err(rustix::io::Errno::INTR) => {}
-                // An epoll that can't be waited on tells nothing more; the
-                // store's reader still hears every change to the folder.
-                Err(_) => return,
+                // An epoll that can't be waited on tells nothing more, to
+                // any reader of the store, and nothing makes it again
+                // while one reads; so the log says it.
+                Err(error) => {
+                    said!(
+                        "this store can no longer wait on its sessions' processes, so a \
+                         session's end here may go untold until the node starts again: {error}"
+                    );
+                    return;
+                }
+            }
+            if stopping.load(Ordering::Acquire) {
+                return;
             }
             for end in &ends {
                 let key = end.data.u64();
@@ -159,19 +185,18 @@ mod watch {
                         .unwrap_or_else(PoisonError::into_inner)
                         .remove(&pid);
                 }
-                if !told.tell() {
-                    return;
-                }
+                told.tell();
             }
         }
     }
 
     impl Drop for Ends {
         fn drop(&mut self) {
-            // Should the wake fail, the thread ends at the next process
-            // to end, which no reader is left to be told of.
-            let _ = rustix::io::write(&self.stop, &1u64.to_ne_bytes());
-            if let Some(waiting) = self.waiting.take() {
+            self.stopping.store(true, Ordering::Release);
+            let woke = rustix::io::write(&self.stop, &1u64.to_ne_bytes());
+            // Should the wake fail, the thread stops at the next process
+            // to end, and isn't waited for: none may ever end.
+            if let Some(waiting) = self.waiting.take().filter(|_| woke.is_ok()) {
                 let _ = waiting.join();
             }
         }
@@ -200,7 +225,8 @@ mod watch {
     impl Ends {
         /// Tells the readers `told` every few seconds to judge the
         /// sessions again, first moving `ends`, from a task on the
-        /// runtime this is made in.
+        /// runtime this is made in, whoever reads, until this is
+        /// dropped.
         pub(in crate::store) fn new(told: Readers, ends: Arc<AtomicU64>) -> io::Result<Self> {
             let told = Teller { told, ends };
             let runtime = Handle::try_current().map_err(io::Error::other)?;
@@ -208,9 +234,7 @@ mod watch {
                 let mut every = tokio::time::interval(JUDGED_EVERY);
                 loop {
                     every.tick().await;
-                    if !told.tell() {
-                        break;
-                    }
+                    told.tell();
                 }
             });
             Ok(Self {

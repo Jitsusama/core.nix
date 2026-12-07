@@ -272,7 +272,9 @@ pub struct Folders {
 /// made its own until 7 December, when a room of 36 links ran 36
 /// watchers' handlers, each a stat and a read of the record, for every
 /// presence written there, some eight a second, and spent over three
-/// cores on it with nobody at work on the room.
+/// cores on it with nobody at work on the room. Nothing locks the
+/// `Mutex`: it is there so readers on many threads may share what
+/// is only `Send`.
 type Watching = Mutex<Box<dyn Send>>;
 
 /// What every clone of a folders store shares of its reading of the
@@ -2794,9 +2796,10 @@ impl Folders {
 }
 
 /// Moves `reading`'s generation where `event` may have changed a record
-/// in `presence`, the folder it reads, presence or the leases: once for
-/// every watch that sees it, as each record's stamp is new to only the
-/// first. A failed or overflowing watch may have missed one, so moves it
+/// in `presence`, the folder it reads, presence or the leases: once
+/// however many watches see it, as each record's stamp is new to only
+/// the first. A store's readers share one watch, so two see a change
+/// only while one is let go as the next is made. A failed or overflowing watch may have missed one, so moves it
 /// outright. A stamp given new permissions moves it too, as a record the
 /// store can't read reads as none.
 fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
@@ -5502,6 +5505,152 @@ mod tests {
         );
     }
 
+    /// Whether `changes` tells the message `id`, written in `store`'s
+    /// folder now, within `PATIENCE`: a watch tells in the order it
+    /// hears, so what was written before is heard, and each process
+    /// it named held, by then.
+    #[cfg(target_os = "linux")]
+    async fn heard_to_here(changes: &mut Changes, store: &Folders, id: &str) -> bool {
+        fs::write(store.messages().join(format!("{id}.json")), b"{}").expect("a message written");
+        let told = async {
+            while let Some(change) = changes.changes.recv().await {
+                if change == Change::Message(id.to_owned()) {
+                    return true;
+                }
+            }
+            false
+        };
+        tokio::time::timeout(PATIENCE, told).await.unwrap_or(false)
+    }
+
+    /// Whether `store` counts `ends` ends of its sessions' processes
+    /// within `PATIENCE`, as only what holds the processes counts.
+    #[cfg(target_os = "linux")]
+    async fn ends_counted(store: &Folders, ends: u64) -> bool {
+        let until = Instant::now() + PATIENCE;
+        while store.judged.ends.load(Ordering::Acquire) < ends {
+            if Instant::now() >= until {
+                return false;
+            }
+            tokio::task::yield_now().await;
+        }
+        true
+    }
+
+    // Council 000081 (F7), 7 December 2026: no test ended a session
+    // once a reader had gone. The reader that stands is told that
+    // end, and the next one after it.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_reader_gone_leaves_the_one_that_stands_told_each_end_after() {
+        let (_dir, store) = store();
+        let before = store.judged.ends.load(Ordering::Acquire);
+        let first = store.changes().expect("the store tells its changes");
+        let mut second = store.changes().expect("and tells a second reader");
+        let mut one = present_sleeping(&store, "one");
+        let held = heard_to_here(&mut second, &store, "1793046604647-0FX11G-1-0").await;
+        drop(first);
+        one.kill().expect("the child is killed");
+        let counted = ends_counted(&store, before + 1).await;
+        let mut two = present_sleeping(&store, "two");
+        let held_again = heard_to_here(&mut second, &store, "1793046604647-0FX11G-1-1").await;
+        two.kill().expect("the child is killed");
+        let counted_again = ends_counted(&store, before + 2).await;
+        let told = ended(&mut second, &store).await;
+        let _ = (one.wait(), two.wait());
+        assert!(
+            held && held_again,
+            "each presence was heard before its process was killed"
+        );
+        assert!(counted, "the end after a reader went is counted");
+        assert!(counted_again, "and so is the end after that");
+        assert_eq!(
+            told,
+            Ok(true),
+            "the reader that stands is told within {PATIENCE:?}"
+        );
+    }
+
+    // Council 000081 (F14), 7 December 2026: the thread holding the
+    // sessions' processes stopped once a telling found no reader, and
+    // a watch still kept was handed to the next reader holding no
+    // process, so no end was told by its process while that watch
+    // stood. Only the order two fields of `Changes` drop in kept
+    // that from a node's links.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_watch_kept_past_its_reader_s_receiving_tells_the_next_reader_each_end() {
+        let (_dir, store) = store();
+        let before = store.judged.ends.load(Ordering::Acquire);
+        let mut first = store.changes().expect("the store tells its changes");
+        let mut one = present_sleeping(&store, "one");
+        let held = heard_to_here(&mut first, &store, "1793046604647-0FX11G-2-0").await;
+        // The reader receives no more, while what it keeps stands.
+        let (_, none) = mpsc::unbounded_channel();
+        drop(std::mem::replace(&mut first.changes, none));
+        one.kill().expect("the child is killed");
+        let counted = ends_counted(&store, before + 1).await;
+        let mut second = store.changes().expect("and tells a second reader");
+        let mut two = present_sleeping(&store, "two");
+        let held_again = heard_to_here(&mut second, &store, "1793046604647-0FX11G-2-1").await;
+        two.kill().expect("the child is killed");
+        let counted_again = ends_counted(&store, before + 2).await;
+        let told = counted_again && ended(&mut second, &store).await == Ok(true);
+        let _ = (one.wait(), two.wait());
+        assert!(
+            held && held_again,
+            "each presence was heard before its process was killed"
+        );
+        assert!(counted, "the end nobody received is counted");
+        assert!(
+            counted_again,
+            "the end after it is counted too, by the watch the next reader was handed"
+        );
+        assert!(told, "and that reader is told it within {PATIENCE:?}");
+    }
+
+    // Council 000081 (F3, F9, F19 and F1), 7 December 2026: nothing
+    // showed the one watch goes with its last reader, and a reader
+    // begun after could be told by the old watch's last events. The
+    // folder is watched no more once every reader went, and the watch
+    // made for the next reader hears.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn the_watch_of_a_store_goes_with_its_last_reader_and_is_made_again_for_the_next() {
+        let (dir, store) = store();
+        let presence = dir.path().join("mesh/presence");
+        let readers: Vec<Changes> = (0..3)
+            .map(|_| {
+                store
+                    .clone()
+                    .changes()
+                    .expect("the store tells its changes")
+            })
+            .collect();
+        assert_eq!(watches_of(&presence), 1, "one watch while any reads");
+        drop(readers);
+        let until = Instant::now() + PATIENCE;
+        while watches_of(&presence) > 0 && Instant::now() < until {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            watches_of(&presence),
+            0,
+            "no watch is left once the last reader went, within {PATIENCE:?}"
+        );
+        let mut next = store.changes().expect("and tells one that begins after");
+        assert_eq!(watches_of(&presence), 1, "the next reader has a watch made");
+        write_over(
+            &presence,
+            "s-far",
+            &json!({"session": "s-far", "machine": "tern"}),
+        );
+        assert!(
+            presence_told(&mut next).await,
+            "the watch made again wasn't heard within {PATIENCE:?}"
+        );
+    }
+
     #[test]
     fn a_living_process_is_judged_once_until_an_end_may_be_told() {
         let (_dir, store) = store();
@@ -5600,8 +5749,8 @@ mod tests {
         let (_dir, store) = store();
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
-        // Each link watches for itself, so two watches stand, each told
-        // of every change.
+        // Two readers, as two links are, each told of every change by
+        // the one watch they share.
         let clones = [store.clone(), store.clone()];
         let watches = [
             clones[0].changes().expect("the store tells its changes"),
@@ -5801,7 +5950,8 @@ mod tests {
     async fn a_presence_there_before_every_watch_is_gone_from_every_clone_once_removed() {
         // Proves a presence that stood before any watch began, removed by
         // its session unchanged, leaves the reading every clone shares:
-        // once both links' watches tell it gone, neither serves it.
+        // once the watch both links share tells it gone, neither
+        // serves it.
         let (_dir, store) = store();
         let session = json!({"session": "s-old"});
         write_whole(&store.presence(), "s-old.json", &session).expect("written");

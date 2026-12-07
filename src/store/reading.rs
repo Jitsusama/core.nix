@@ -5,11 +5,11 @@
 //! A reading stands for one generation of the folder: a count moved by
 //! each change a watch of the folder sees, and by each write the node
 //! makes to presence itself, once that write has landed and before its
-//! change is told. Each link's changes have a watch of their own, so each
-//! file changed is seen as often as there are links; the count moves only
-//! for the first, which finds the file's stamp new, so the others read
-//! what it read. Nothing moves the count while no watch stands, so a
-//! reading is then never kept.
+//! change is told. A store's readers share one watch, and two stand only
+//! while one is let go as the next is made; a file changed is then seen
+//! by both, and the count moves only for the first, which finds the
+//! file's stamp new, so the other reads what it read. Nothing moves the
+//! count while no watch stands, so a reading is then never kept.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
