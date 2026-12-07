@@ -3076,7 +3076,8 @@ pub struct Exchange {
     /// heard of as the README was read ([`Watch::record_heard_at`]):
     /// kept only of a README read while its record was watched, and
     /// good only while the record reads as heard then, for as many
-    /// looks more as are kept with it ([`Self::ended_as_looked`]).
+    /// looks more as are kept with it ([`Self::ended_as_looked`]),
+    /// and until this link is sent a file of the record to write.
     readme_ended: BTreeMap<String, (u64, bool, u8)>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, or of a node's that only began it, and of this end's copy
@@ -4294,6 +4295,11 @@ impl Exchange {
     /// ([`kept_anew_for`]), since a change may be one no watch of
     /// the record tells of: a file given another name after it was
     /// read, or a folder above the record put in another's place.
+    /// A file of the record that the other end sends, and this link
+    /// may write, lets the kept word go ([`Self::take_file`]): the
+    /// link may write the README or move the record aside for it,
+    /// and its watch tells of that only after, where a look between
+    /// the two would answer as the README no longer says.
     /// What a look then does by the answer, stopping a quest ended at
     /// both ends or scanning its files with its ledger held, reads
     /// the README afresh as it did. On 7 December 2026 a node read
@@ -10787,6 +10793,12 @@ impl Exchange {
             .cloned();
         if let (None, None, Some(hash), true) = (&untrue, body, &theirs.hash, asked || lapsed) {
             return Ok(self.sent_no_body(id, key, hash));
+        }
+        // What a look kept of the README's word is spent where this
+        // link may write the README or move the record aside for a
+        // file of it, whatever its watch tells when.
+        if key.starts_with("record/") {
+            self.readme_ended.remove(id);
         }
         let taken = self.take_whole(id, key, theirs, body, mode);
         // One asked for that can't be taken is still waited on, and asked
@@ -25417,6 +25429,62 @@ mod tests {
             "the quest the merge ended is shared no longer"
         );
         assert!(notes.exists(), "and its scratch here is kept");
+    }
+
+    // 7 December 2026: the case above failed in a Mac's run, its
+    // quest still shared after the merge. Read from that, and tried
+    // on no Mac: what a look kept of a README until its watch told
+    // of the record stayed the answer after this link's own taking
+    // of a README, where a watcher tells of a write a moment after
+    // it. Here the folder that holds every record is put aside and
+    // another made in its place, so a watch that goes by the folder
+    // it was given, as Linux's does, tells nothing, and three looks
+    // take in whatever it told before; one that goes by the path
+    // may tell, and the case then passes either way.
+    #[test]
+    fn a_readme_this_link_took_is_read_at_its_next_look_with_nothing_heard() {
+        let ended = |sessions: &[String], tail: &[u8]| {
+            let readme = readme_of(sessions).replacen("updated:", "status: concluded\nupdated:", 1);
+            [readme.as_bytes(), tail].concat()
+        };
+        let old = session_of("old", "skiff");
+        let live = readme_of(std::slice::from_ref(&old));
+        let (skiff, _tern, mut near, mut far) = lent("tern", &live, &journey_of(&[]));
+        // Once more, so skiff has heard what the worker shares.
+        talk(&mut near, &mut far);
+        let records = &skiff.places.quests;
+        fs::rename(records, records.with_file_name("records-before")).expect("put aside");
+        skiff.write("README.md", &live);
+        skiff.write("JOURNEY.md", &journey_of(&[]));
+        for _ in 0..3 {
+            near.look().expect("it looks");
+        }
+        assert!(skiff.places.ledgers().shares(QUEST), "live, it is shared");
+
+        // A program here writes one, and the worker's next is its text.
+        let readme = records.join(QUEST).join("README.md");
+        let here = ended(&[old.clone(), session_of("here", "skiff")], b"\xff\n");
+        fs::write(&readme, here).expect("written");
+        let text = ended(&[old, session_of("room", "tern")], "\u{fffd}\n".as_bytes());
+        let said = State {
+            hash: Some(content(&text).hash),
+            version: terns("", 1).version,
+        };
+        near.take_file(QUEST, README, &said, Some(&text), None)
+            .expect("the worker's README is heard");
+        let merged = skiff.read("README.md").expect("text now");
+        assert!(
+            merged.contains("id: room") && merged.contains("id: here"),
+            "the two are merged: {merged}"
+        );
+        // The worker says the quest ended there, as its README says.
+        let theirs = near.theirs.as_mut().expect("the worker said its shares");
+        theirs.ended.insert(QUEST.to_owned());
+        near.look().expect("it looks");
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "the quest the merge ended is shared no longer at the link's next look"
+        );
     }
 
     // 259FDF08's 6ab4b78f, from council 000031: nothing but an unshare
