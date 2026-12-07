@@ -284,11 +284,13 @@ and for at most fifteen minutes; a machine that isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check
 `every-check-weighed-at-the-merge-exists` holds each name on the list
-to a check the flake has, so a rename can't leave one unweighed. Where
-they fail, ready builds them at main too: a main that fails them as well
+to a check the flake has, so a rename can't leave one unweighed, and is
+on the list itself. Where they fail, ready builds them at main too, unless
+the build was stopped at its limit: a main that fails them as well
 refuses every head behind it until it is mended, and the refusal says the
-fault isn't the head's alone. Two heads asked of at the same main still
-pass each other, and the net after the merge is what sees those. Last, it
+fault isn't the head's alone, after what main's build said. Two heads
+asked of at the same main still pass each other, and the net after the
+merge is what sees those. Last, it
 refuses a head until each VM test `needs` named for it
 has a pass kept at the commit being merged: one kept at an earlier
 commit of the same change ran another tree, and doesn't count. A test

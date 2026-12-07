@@ -58,7 +58,10 @@ fn weighed_with(
         }
         let checks = checks.iter().map(|check| (*check).to_owned()).collect();
         asked.borrow_mut().push((lands.to_owned(), checks));
-        build.clone()
+        build.clone().map_err(|said| Unbuilt {
+            said,
+            stopped: false,
+        })
     });
     (weighed, asked.into_inner())
 }
@@ -309,7 +312,8 @@ fn a_merge_with_none_of_the_checks_passes_and_another_lack_refuses() {
     for other in ["one-more", "an-one"] {
         let script = format!("echo \"{}\" >&2; exit 1", lacking(other));
         let said = built(&|| stand_in(&script), "/a/checkout", "abc", &["one"])
-            .expect_err("a flake lacking something else passed");
+            .expect_err("a flake lacking something else passed")
+            .said;
         assert!(
             said.starts_with("exit status: 1, saying:\nerror: flake "),
             "a flake lacking {other} isn't refused with what nix said: {said}"
@@ -327,17 +331,22 @@ fn a_failed_checks_own_words_arent_read_as_nixs_for_a_lack() {
     // A check that fails echoes its log, which the tree's text
     // writes: nix's sentence in it read the check as missing, and
     // the head it failed at passed.
-    let script = format!(
-        "echo \"error: Cannot build '/nix/store/abc-one.drv'.\" >&2; \
-         echo \"       > {}\" >&2; exit 1",
-        lacking("one")
-    );
-    let said = built(&|| stand_in(&script), "/a/checkout", "abc", &["one"])
-        .expect_err("a check that failed, echoing nix's words for a lack, passed");
-    assert!(
-        said.starts_with("exit status: 1, saying:\nerror: Cannot build "),
-        "the failure isn't refused with what nix said: {said}"
-    );
+    // However little it is indented: a reading that trimmed the line
+    // first would take a log nix echoes flush with a mark before it.
+    for before in ["       > ", " ", "> "] {
+        let script = format!(
+            "echo \"error: Cannot build '/nix/store/abc-one.drv'.\" >&2; \
+             echo \"{before}{}\" >&2; exit 1",
+            lacking("one")
+        );
+        let said = built(&|| stand_in(&script), "/a/checkout", "abc", &["one"])
+            .expect_err("a check that failed, echoing nix's words for a lack, passed")
+            .said;
+        assert!(
+            said.starts_with("exit status: 1, saying:\nerror: Cannot build "),
+            "the failure, echoed after {before:?}, isn't refused with what nix said: {said}"
+        );
+    }
 }
 
 #[test]
@@ -348,7 +357,10 @@ fn a_merge_that_fails_where_main_does_too_says_the_fault_may_be_mains() {
     let asked = RefCell::new(Vec::new());
     let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
         asked.borrow_mut().push(lands.to_owned());
-        Err("red".to_owned())
+        Err(Unbuilt {
+            said: "red".to_owned(),
+            stopped: false,
+        })
     });
     let said = weighed.expect_err("a merge whose checks fail passed");
     let asked = asked.into_inner();
@@ -365,6 +377,23 @@ fn a_merge_that_fails_where_main_does_too_says_the_fault_may_be_mains() {
             short(&main)
         )),
         "the refusal doesn't say main fails them too: {said}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_head_that_passes_is_built_once_and_main_not_at_all() {
+    // Main's build is the price of a refusal alone.
+    let (repo, main, head) = apart("passes-once", ("m", "main's\n"), ("h", "the head's\n"));
+    let asked = RefCell::new(Vec::new());
+    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+        asked.borrow_mut().push(lands.to_owned());
+        Ok(())
+    });
+    let asked = asked.into_inner();
+    assert!(
+        weighed.is_ok() && asked.len() == 1 && asked[0] != main,
+        "a head that passes was refused, or main was built for it: {weighed:?}, {asked:?}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }
@@ -459,7 +488,8 @@ fn a_build_killed_past_its_limit_says_so() {
     // One that doesn't end at the limit is killed ten seconds on,
     // and that ends otherwise than one that did.
     let said = built(&|| stand_in("exit 137"), "/a", "abc", &["one"])
-        .expect_err("a build that was killed passed");
+        .expect_err("a build that was killed passed")
+        .said;
     assert!(
         said.starts_with("stopped, not done within 900 seconds"),
         "a build killed past its limit isn't said to be stopped: {said}"
@@ -474,7 +504,8 @@ fn a_build_stopped_for_taking_too_long_says_so() {
         "abc",
         &["one"],
     )
-    .expect_err("a build that was stopped passed");
+    .expect_err("a build that was stopped passed")
+    .said;
     assert_eq!(
         said, "stopped, not done within 900 seconds, saying:\nwaiting",
         "a build stopped at its limit isn't said to be"
@@ -486,7 +517,7 @@ fn a_build_that_fails_says_how_it_ended_and_its_last_lines() {
     let script = "echo \"$@\" >&2; i=0; while [ $i -lt 40 ]; do echo \"line $i\" >&2; \
                   i=$((i+1)); done; exit 3";
     let built = built(&|| stand_in(script), "/a/checkout", "abc", &["one"]);
-    let said = built.expect_err("a build that failed passed");
+    let said = built.expect_err("a build that failed passed").said;
     assert!(
         said.starts_with("exit status: 3, saying:\nline 25\n") && said.ends_with("\nline 39"),
         "the failure doesn't say how the build ended, then its last fifteen lines: {said}"
@@ -503,8 +534,9 @@ fn a_build_is_given_each_check_and_passes_where_it_does() {
         "a build that passed was refused, or was given other than the check"
     );
     let nix = || Command::new("/nonexistent/nix");
-    let said =
-        built(&nix, "/a/checkout", "abc", &["one"]).expect_err("a program that isn't there passed");
+    let said = built(&nix, "/a/checkout", "abc", &["one"])
+        .expect_err("a program that isn't there passed")
+        .said;
     assert!(
         said.starts_with("/nonexistent/nix didn't run: "),
         "a program that didn't run isn't said to: {said}"

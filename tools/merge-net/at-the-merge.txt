@@ -20,3 +20,4 @@ every-long-file-says-why
 every-test-function-lives-once
 docs-name-what-exists
 comments-name-what-exists
+every-check-weighed-at-the-merge-exists

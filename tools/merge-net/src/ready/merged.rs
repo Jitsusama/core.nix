@@ -25,7 +25,9 @@
 //! head, and the refusal's last line says what to do on its own, since
 //! lock-follows keeps only that line. Main is then built too: where it
 //! fails as well the fault isn't the head's alone, and the line says so
-//! rather than sending each writer behind a red main to mend it.
+//! rather than sending each writer behind a red main to mend it, after
+//! what main's build said. A build stopped at its limit isn't followed
+//! by one at main, which would wait as long and say nothing of the head.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -117,16 +119,31 @@ fn built_elsewhere(os: &str, arch: &str) -> Option<String> {
     })
 }
 
+/// A build that failed.
+#[derive(Clone, Debug, PartialEq)]
+struct Unbuilt {
+    /// How it ended, and the last of what it said.
+    said: String,
+    /// Whether it was stopped at its limit, not ended by itself.
+    stopped: bool,
+}
+
 /// Builds the checks it is given at the commit it is given.
-type Build<'a> = &'a dyn Fn(&str, &[&str]) -> Result<(), String>;
+type Build<'a> = &'a dyn Fn(&str, &[&str]) -> Result<(), Unbuilt>;
 
 /// [`weighed`] in the repository at `repo`, by `build`.
 fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(), String> {
     let lands = lands_as(repo, main, commit)?;
-    build(&lands, &checks()).map_err(|why| {
-        // Asked only once the head is refused, so a head that passes
-        // pays nothing for it.
-        let mains = build(main, &checks()).is_err();
+    build(&lands, &checks()).map_err(|unbuilt| {
+        // Main is asked only once the head is refused, so a head that
+        // passes pays nothing for it, and not after a build stopped at
+        // its limit: one at main would wait as long again, and then
+        // say main fails for what was a slow machine.
+        let mains = if unbuilt.stopped {
+            None
+        } else {
+            build(main, &checks()).err()
+        };
         let (what, mend) = if lands == commit {
             (short(commit).to_owned(), "mend it")
         } else {
@@ -140,23 +157,35 @@ fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(),
             )
         };
         let head = short(commit);
-        let way_out = if mains {
-            format!(
-                "{head} can't merge as it stands, and not for a fault of its own alone: they \
-                 don't build at origin's main, {}, either. Where main fails one, whoever \
-                 broke it or this head mends it, and every head behind main waits; where nix \
-                 itself failed, ask again once it builds",
-                short(main)
-            )
-        } else {
-            format!(
-                "{head} can't merge as it stands: where one of the checks failed, {mend} and \
-                 ask again; where nix itself failed, ask again once it builds"
-            )
+        // What main's build said goes before the last line: without it
+        // a check failing at main reads as nix failing on the machine.
+        let (at_main, way_out) = match mains {
+            Some(mains) => (
+                format!(
+                    "\nand they weren't built at origin's main, {}, either: {}",
+                    short(main),
+                    mains.said
+                ),
+                format!(
+                    "{head} can't merge as it stands, and not for a fault of its own alone: \
+                     they don't build at origin's main, {}, either. Where main fails one, \
+                     whoever broke it or this head mends it, and every head behind main \
+                     waits; where nix itself failed, ask again once it builds",
+                    short(main)
+                ),
+            ),
+            None => (
+                String::new(),
+                format!(
+                    "{head} can't merge as it stands: where one of the checks failed, {mend} \
+                     and ask again; where nix itself failed, ask again once it builds"
+                ),
+            ),
         };
         format!(
             "the checks that judge the whole tree weren't built at what {what} lands as: \
-             {why}\n{way_out}"
+             {}{at_main}\n{way_out}",
+            unbuilt.said
         )
     })
 }
@@ -243,18 +272,19 @@ type Nix<'a> = &'a dyn Fn() -> Command;
 /// Build `checks` at `lands` with `nix`, giving the last lines of what
 /// it said where it fails. A check the flake at `lands` doesn't have is
 /// said and left out, and the rest built again.
-fn built(nix: Nix, top: &str, lands: &str, checks: &[&str]) -> Result<(), String> {
+fn built(nix: Nix, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
     let mut checks = checks.to_vec();
     while !checks.is_empty() {
         let mut nix = nix();
         let ran = nix
             .args(build_args(top, lands, &checks))
             .output()
-            .map_err(|error| {
-                format!(
+            .map_err(|error| Unbuilt {
+                said: format!(
                     "{} didn't run: {error}",
                     nix.get_program().to_string_lossy()
-                )
+                ),
+                stopped: false,
             })?;
         if ran.status.success() {
             return Ok(());
@@ -294,19 +324,20 @@ fn lacks(said: &str, check: &str) -> bool {
 
 /// How a build that `ran` and said `said` failed: how it ended, and its
 /// last lines.
-fn failed(ran: &Output, said: &str) -> String {
+fn failed(ran: &Output, said: &str) -> Unbuilt {
     let lines: Vec<&str> = said.lines().collect();
     let last = lines[lines.len().saturating_sub(SAID)..].join("\n");
-    let ended = if ran
-        .status
-        .code()
-        .is_some_and(|code| STOPPED.contains(&code))
-    {
+    let code = ran.status.code();
+    let stopped = code.is_some_and(|code| STOPPED.contains(&code));
+    let ended = if stopped {
         format!("stopped, not done within {WITHIN} seconds")
     } else {
         ran.status.to_string()
     };
-    format!("{ended}, saying:\n{last}")
+    Unbuilt {
+        said: format!("{ended}, saying:\n{last}"),
+        stopped,
+    }
 }
 
 #[cfg(test)]
