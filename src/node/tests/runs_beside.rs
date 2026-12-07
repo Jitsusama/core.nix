@@ -784,60 +784,167 @@ fn only_a_folder_of_this_accounts_and_the_shared_group_is_opened() {
     }
 }
 
+/// A folder of this account's kept as `mode` says, opened, with how
+/// it stood; its temporary folder is kept with it.
+fn a_folder_kept(mode: u32) -> (tempfile::TempDir, PathBuf, std::os::fd::OwnedFd, Stood) {
+    use rustix::fs::{Mode, OFlags};
+    use std::os::unix::fs::MetadataExt;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let below = dir.path().join("below");
+    fs::create_dir(&below).expect("a folder of this account's");
+    keep(&below, mode);
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let folder = rustix::fs::open(&below, flags, Mode::empty()).expect("opened");
+    let stood = Stood::of(&folder).expect("looked at");
+    let shown = fs::metadata(&below).expect("it is there");
+    assert_eq!(
+        (stood.owner, stood.group),
+        (shown.uid(), shown.gid()),
+        "its owner and its group, each as itself"
+    );
+    (dir, below, folder, stood)
+}
+
 // A mode the kernel didn't keep whole as it was set left a folder
 // half opened with no word: its group let in, and what is made in it
 // next shut to them, since the bit that hands the group down is the
 // one dropped. Nothing read the mode back. Now it is, and a folder
-// not kept as set is put back as it stood and the run refused, saying
-// how it was set and how it was kept.
+// not kept as set is put back and refused, saying how it was set, how
+// it was kept and how it is left. Until 7 December 2026 that last
+// was said "as it stood" of whatever the first look saw, so one found
+// half opened already was said to stand so; it is the mode read now.
 #[test]
 fn a_folder_the_kernel_didnt_keep_as_set_is_put_back_and_refused() {
-    use rustix::fs::{Mode, OFlags};
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let below = dir.path().join("below");
-    fs::create_dir(&below).expect("a folder of this account's");
-    keep(&below, 0o700);
-    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-    let folder = rustix::fs::open(&below, flags, Mode::empty()).expect("opened");
-    let group = Stood::of(&folder).expect("looked at").group;
+    use rustix::fs::Mode;
+    let (_dir, below, folder, stood) = a_folder_kept(0o700);
+    let (account, group) = (stood.owner, stood.group);
     // As the kernel sets a mode for an account outside the group.
     let dropping = |mode: Mode| rustix::fs::fchmod(&folder, mode.difference(Mode::SGID));
-    let why = kept_shared(&folder, group, dropping).expect_err("refused");
+    let why = kept_shared(&folder, account, group, true, dropping).expect_err("refused");
     assert_eq!(
-        why, "set 2770, it was kept 0770, and is put back as it stood",
-        "it says how it was set and how it was kept"
+        why, "set 2770, it was kept 0770, and is back at 0700",
+        "it says how it was set, how it was kept and how it is left"
     );
     assert_eq!(open_to(&below), 0o700, "and it is as it stood");
-    // One that can't be put back either says so, and is left.
-    let once = std::cell::Cell::new(false);
-    let stuck = |mode: Mode| {
-        if once.replace(true) {
-            return Err(rustix::io::Errno::PERM);
-        }
-        rustix::fs::fchmod(&folder, mode.difference(Mode::SGID))
+    keep(&below, 0o770);
+    let why = kept_shared(&folder, account, group, true, dropping).expect_err("refused");
+    assert_eq!(
+        why, "set 2770, it was kept 0770, and is back at 0770",
+        "one found half opened is said as it is left, never as how it should stand"
+    );
+    assert_eq!(open_to(&below), 0o770);
+}
+
+// The same: the put-back goes through the kernel that had just
+// dropped a bit, and until 7 December 2026 it went unread, so a
+// folder it didn't put back whole was said to be "put back as it
+// stood". It is read back too, and the refusal says how the folder
+// is left, as it does where it can't be put back or read at all.
+#[test]
+fn a_put_back_the_kernel_didnt_keep_either_says_how_the_folder_is_left() {
+    use rustix::fs::Mode;
+    use rustix::io::Errno;
+    let (_dir, below, folder, stood) = a_folder_kept(0o700);
+    let (account, group) = (stood.owner, stood.group);
+    // A bit dropped from each mode set: the one that hands the group
+    // down from the first, the owner's leave to write from the next.
+    let halved = |mode: Mode| {
+        let lost = if mode == SHARED {
+            Mode::SGID
+        } else {
+            Mode::WUSR
+        };
+        rustix::fs::fchmod(&folder, mode.difference(lost))
     };
-    let why = kept_shared(&folder, group, stuck).expect_err("refused");
-    assert!(
-        why.starts_with(
-            "set 2770, it was kept 0770, and is left so, since it couldn't be put back: "
-        ),
-        "{why}"
+    let why = kept_shared(&folder, account, group, true, halved).expect_err("refused");
+    assert_eq!(
+        why,
+        "set 2770, it was kept 0770, and is left 0500, since 0700 wasn't kept either"
+    );
+    assert_eq!(open_to(&below), 0o500, "left as the kernel kept it");
+    // One that can't be put back says so, and how it is left.
+    keep(&below, 0o700);
+    let stuck = |mode: Mode| {
+        if mode == SHARED {
+            rustix::fs::fchmod(&folder, mode.difference(Mode::SGID))
+        } else {
+            Err(Errno::PERM)
+        }
+    };
+    let why = kept_shared(&folder, account, group, true, stuck).expect_err("refused");
+    assert_eq!(
+        why,
+        format!(
+            "set 2770, it was kept 0770, and is left 0770, since it couldn't be put back: {}",
+            Errno::PERM
+        )
     );
     assert_eq!(open_to(&below), 0o770, "left as the kernel kept it");
     // A mode that can't be set at all is refused with the kernel's word.
     keep(&below, 0o700);
-    let unset = |_: Mode| Err(rustix::io::Errno::PERM);
-    let why = kept_shared(&folder, group, unset).expect_err("refused");
-    assert_eq!(why, rustix::io::Errno::PERM.to_string());
+    let unset = |_: Mode| Err(Errno::PERM);
+    let why = kept_shared(&folder, account, group, true, unset).expect_err("refused");
+    assert_eq!(why, Errno::PERM.to_string());
     assert_eq!(open_to(&below), 0o700, "and nothing of it changed");
-    // One the guards leave is never set at all.
-    let asked = std::cell::Cell::new(false);
-    let never = |_: Mode| {
-        asked.set(true);
-        Ok(())
-    };
-    assert_eq!(kept_shared(&folder, group + 1, never), Ok(()));
-    assert!(!asked.get(), "a folder of another group is left unasked");
+}
+
+// The table holds what the guards decide, and until 7 December 2026
+// nothing held that they are asked of the account and the membership
+// a caller names: either swapped for a constant passed every case,
+// each folder stood being this account's own, and whether the account
+// is of the group was the real answer for whatever group a temporary
+// folder got. So each is named here, and a folder one of them leaves
+// is never set at all.
+#[test]
+fn a_folder_is_set_only_for_the_account_and_the_membership_named() {
+    use rustix::fs::Mode;
+    let (_dir, below, folder, stood) = a_folder_kept(0o700);
+    let (account, group) = (stood.owner, stood.group);
+    for (account, group, of, set, which) in [
+        (
+            account,
+            group,
+            true,
+            true,
+            "of this account's, of its group",
+        ),
+        (account + 1, group, true, false, "of another account's"),
+        (account, group + 1, true, false, "of another group"),
+        (
+            account,
+            group,
+            false,
+            false,
+            "whose group this account isn't of",
+        ),
+    ] {
+        let asked = std::cell::Cell::new(false);
+        let noted = |_: Mode| {
+            asked.set(true);
+            Err(rustix::io::Errno::PERM)
+        };
+        let kept = kept_shared(&folder, account, group, of, noted);
+        assert_eq!(asked.get(), set, "a folder {which}");
+        assert_eq!(kept.is_ok(), !set, "a folder {which}: {kept:?}");
+        assert_eq!(open_to(&below), 0o700, "a folder {which} is as it stood");
+    }
+}
+
+// The same: whether this account is of a group is its own groups'
+// word, the one it acts as and its others, and no other group's.
+#[test]
+fn this_account_is_of_its_own_groups_and_of_no_other() {
+    let acts_as = rustix::process::getegid().as_raw();
+    let others = rustix::process::getgroups().expect("its groups");
+    let mut own: Vec<u32> = others.iter().map(|group| group.as_raw()).collect();
+    own.push(acts_as);
+    for group in &own {
+        assert!(of_group(*group), "of {group}, one of its own");
+    }
+    let none = (1..=u32::MAX)
+        .find(|group| !own.contains(group))
+        .expect("a group");
+    assert!(!of_group(none), "of {none}, none of its own");
 }
 
 /// What skiff says in its own facts of the runs it takes for the
