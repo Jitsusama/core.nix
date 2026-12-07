@@ -193,6 +193,7 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
     }
 
     forget_ended_holds(s, state);
+    keep_holds_said_before(s, state);
     let_mended_go(s, state);
     state.asked.retain(|_, q| {
         let answers = match &q.by {
@@ -331,6 +332,28 @@ fn forget_ended_holds(s: &Snapshot, state: &mut State) {
     for key in &ended {
         state.seen.remove(key);
         state.asked.remove(key);
+    }
+}
+
+/// Moves what a build before kept of a hold that still stands, keyed by
+/// when it began alone, under the key the hold is said under now. Left
+/// where it was, its question read as mended, since no hold stands under
+/// that key, and the same hold was asked of a second time under the new
+/// one. Where two holds began in one second the first takes it.
+fn keep_holds_said_before(s: &Snapshot, state: &mut State) {
+    fn moved<T>(kept: &mut BTreeMap<String, T>, from: &str, to: &str) {
+        if let Some(said) = kept.remove(from) {
+            kept.entry(to.to_owned()).or_insert(said);
+        }
+    }
+    for hold in &s.net_holds {
+        let from = format!("alarm:{}", crate::watch::broken::key_before(hold));
+        let to = format!("alarm:{}", crate::watch::broken::key(hold));
+        moved(&mut state.asked, &from, &to);
+        moved(&mut state.seen, &from, &to);
+        moved(&mut state.stood, &from, &to);
+        let (from, to) = (format!("silent:{from}"), format!("silent:{to}"));
+        moved(&mut state.escalated, &from, &to);
     }
 }
 

@@ -235,13 +235,14 @@ impl Base<'_> {
 
 /// What the two sides have of the chunks they share: how many are under
 /// way, whether they were given up, how many chunks of the base's side
-/// have yet to begin, and whether that side is owed first call though no
-/// chunk of its is counted.
+/// have yet to begin, whether that side is owed first call though no
+/// chunk of its is counted, and whether a chunk of its failed.
 struct Room {
     under_way: usize,
     given_up: bool,
     ahead: usize,
     owed: bool,
+    failed: bool,
 }
 
 /// The chunks the two sides of a comparison may have under way between
@@ -254,7 +255,8 @@ struct Room {
 /// the two kept two going through a stall. Once the base's side fails they
 /// are given up, and the tree's side begins no further chunk. While a
 /// chunk of the base's has yet to begin the tree's side takes no place
-/// (`Side`), nor while the base's side is owed first call (`owe`).
+/// (`Side`), nor while the base's side is owed first call (`owe`), nor
+/// from a chunk of the base's failing until its thread has ended.
 pub struct Slots {
     most: usize,
     room: Mutex<Room>,
@@ -281,7 +283,7 @@ const GIVEN_UP: &str = "its base wasn't had, so no more of the tree is evaluated
 impl Slots {
     /// Room for `at_once` chunks under way, one at the least.
     pub fn of(at_once: usize) -> Self {
-        let (under_way, given_up, ahead, owed) = (0, false, 0, false);
+        let (under_way, given_up, ahead, owed, failed) = (0, false, 0, false, false);
         Self {
             most: at_once.max(1),
             room: Mutex::new(Room {
@@ -289,6 +291,7 @@ impl Slots {
                 given_up,
                 ahead,
                 owed,
+                failed,
             }),
             freed: Condvar::new(),
         }
@@ -320,23 +323,24 @@ impl Slots {
 
     /// The base's side is owed first call from here on, though no chunk
     /// of its is counted: as its thread begins its names with its lock
-    /// held, which every other run with that base waits on, and as a
-    /// chunk of its fails, when the place it leaves isn't the tree's to
-    /// begin a chunk in for a base that may not be had. It is owed until
-    /// its chunks are counted (`side`) or its thread has ended (`ended`),
-    /// so a base that waits on another run's lock is owed nothing.
+    /// held, which every other run with that base waits on. It is owed
+    /// until its chunks are counted (`side`) or its thread has ended
+    /// (`ended`), so a base that waits on another run's lock is owed
+    /// nothing.
     pub fn owe(&self) {
         self.room().owed = true;
     }
 
-    /// The base's thread has ended: nothing is owed its side, and unless
-    /// its base was `had` the places are given up, so no chunk takes one
-    /// from here on and each that waits for one is told so. Both are
-    /// said under one lock: told first that nothing was owed, a chunk of
-    /// the tree's began before it could be told the places were given up.
+    /// The base's thread has ended: nothing is owed its side, no failed
+    /// chunk of its holds the tree's back, and unless its base was `had`
+    /// the places are given up, so no chunk takes one from here on and
+    /// each that waits for one is told so. All are said under one lock:
+    /// told first that nothing was owed, a chunk of the tree's began
+    /// before it could be told the places were given up.
     pub fn ended(&self, had: bool) {
         let mut room = self.room();
         room.owed = false;
+        room.failed = false;
         room.given_up |= !had;
         drop(room);
         self.freed.notify_all();
@@ -346,8 +350,9 @@ impl Slots {
 impl<'slots> Side<'slots> {
     /// Wait for a chunk's place: the one place had while no chunk is
     /// under way, or a further one while `may_begin` says so. The tree's
-    /// side has neither while a chunk of the base's has yet to begin, or
-    /// the base's side is owed first call (`Slots::owe`).
+    /// side has neither while a chunk of the base's has yet to begin,
+    /// the base's side is owed first call (`Slots::owe`), or a chunk of
+    /// the base's failed and its thread hasn't ended (`failed`).
     ///
     /// # Errors
     ///
@@ -368,7 +373,7 @@ impl<'slots> Side<'slots> {
             if let Some(why) = gone() {
                 return Err(why);
             }
-            let yields = !self.first && (room.ahead > 0 || room.owed);
+            let yields = !self.first && (room.ahead > 0 || room.owed || room.failed);
             let free = room.under_way == 0 || (room.under_way < slots.most && may_begin());
             if free && !yields {
                 room.under_way += 1;
@@ -392,13 +397,17 @@ impl<'slots> Side<'slots> {
     }
 
     /// A chunk of this side's failed. Where it is the base's, the tree's
-    /// side takes no place from here on (`Slots::owe`): the one the
-    /// failed chunk leaves, and those of the base's chunks still under
-    /// way, were the tree's to begin chunks in until the base's thread
-    /// had ended, on a machine that had just killed an evaluation.
+    /// side takes no place from here until the base's thread has ended
+    /// (`Slots::ended`): the one the failed chunk leaves, and those of
+    /// the base's chunks still under way, were the tree's to begin
+    /// chunks in until then, on a machine that had just killed an
+    /// evaluation. Said as owed first call, it was unsaid where the base
+    /// was tried again on the same thread, as a carried base is
+    /// (`alone::past`), since counting that try's chunks ends what is
+    /// owed.
     pub fn failed(&self) {
         if self.first {
-            self.slots.owe();
+            self.slots.room().failed = true;
         }
     }
 }

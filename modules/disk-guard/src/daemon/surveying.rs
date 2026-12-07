@@ -384,19 +384,7 @@ impl Guard {
                 "told to stop during the survey, so it takes nothing",
             ));
         }
-        // Read afresh each survey, so a keep holds from the next step. One
-        // that won't read stops the survey rather than risk what it keeps.
-        // The configuration's own keeps count even before a daemon has
-        // written them, so a plan made from it honours them too.
-        let keeps =
-            crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
-        // A keep names its folder with every link resolved, and a source's
-        // root may be named through one, so each offer is resolved too.
-        offers.retain(|offer| {
-            let path = &offer.candidate.path;
-            let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-            !crate::keeps::touches(&keeps, &resolved)
-        });
+        self.hold_kept(&mut offers)?;
         if part.is_some() {
             return Ok((scan, offers));
         }
@@ -407,6 +395,84 @@ impl Guard {
         offers.extend(self.garbage_offers(tick));
         offers.extend(self.asked_offers());
         Ok((scan, offers))
+    }
+
+    /// Drops from `offers` what a keep holds, the keeps read afresh each
+    /// survey, so one holds from the next step. Keeps that won't read
+    /// stop the survey rather than risk what they keep. The
+    /// configuration's own count even before a daemon has written them,
+    /// so a plan made from it honours them too.
+    ///
+    /// A keep names its folder with every link resolved, and a source's
+    /// root may be named through one, so each offer is resolved too. A
+    /// command takes what it likes of its folder, and its offer goes by
+    /// the folder and its source's name after it, which lies in no
+    /// folder, so it's held against the folder: a producer ran over a
+    /// keep on its folder, and over one inside it. One that says its
+    /// command leaves its folder's files alone is held by no keep: a
+    /// Mac's snapshot thinning names the whole disk, which holds every
+    /// keep. podman's prunes take images and build cache and never a
+    /// volume, so a keep inside its storage's `volumes` holds neither: a
+    /// database's volume is the likeliest keep there.
+    ///
+    /// The commands held are kept as `held`, by name with which keep,
+    /// the first by name that holds each, for the daemon's own surveys
+    /// to say; a plan's survey says nothing.
+    fn hold_kept(&mut self, offers: &mut Vec<Offer>) -> io::Result<()> {
+        let keeps =
+            crate::keeps::with_declared(crate::keeps::load(self.state())?, &self.config.keep, 0.0);
+        let mut held = Vec::new();
+        offers.retain(|offer| {
+            let (path, command) = match &offer.action {
+                Action::Run { source, .. } if self.config.leaves_files(source) => return true,
+                Action::Run { root, source, .. } => (root, Some(source)),
+                _ => (&offer.candidate.path, None),
+            };
+            let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+            let volumes = command
+                .filter(|source| self.config.prunes_images(source))
+                .map(|_| resolved.join("volumes"));
+            let left = |kept: &Path| volumes.as_ref().is_some_and(|left| kept.starts_with(left));
+            let Some(kept) = crate::keeps::touching(&keeps, &resolved).find(|kept| !left(kept))
+            else {
+                return true;
+            };
+            if let Some(source) = command {
+                held.push((source.clone(), crate::survey::held_by(kept)));
+            }
+            false
+        });
+        self.held = held;
+        Ok(())
+    }
+
+    /// Drops what was said of each command among `offers`, and its rest
+    /// with it: one a survey offers is held no longer, whether or not a
+    /// pass runs it.
+    pub(super) fn forget_offered(&mut self, offers: &[Offer]) {
+        for offer in offers {
+            if let Action::Run { source, .. } = &offer.action {
+                self.memory.unrun.remove(source);
+                self.memory.unrun_why.remove(source);
+            }
+        }
+    }
+
+    /// Says each command a keep held off the whole survey that offered
+    /// `offers`, by the name its offer goes by with which keep, when
+    /// that isn't what was last said of it, and keeps it as `unrun_why`:
+    /// a whole survey held a command off without a word, and a producer
+    /// run only from a band, or podman, is heard by no other. It isn't
+    /// rested, no look hearing it.
+    pub(super) fn say_held(&mut self, offers: &[Offer]) {
+        self.forget_offered(offers);
+        for (source, why) in std::mem::take(&mut self.held) {
+            if self.memory.unrun_why.get(&source) == Some(&why) {
+                continue;
+            }
+            say!("disk-guard: {source}'s command didn't run, {why}");
+            self.memory.unrun_why.insert(source, why);
+        }
     }
 
     /// Says what the last whole survey noted of mycelium's ledgers that is
@@ -567,7 +633,10 @@ impl Guard {
     }
 
     /// Notes what came of each action a pass took, whatever it was, so a
-    /// failing command waits its window too.
+    /// failing command waits its window too. A command its pass came to
+    /// counts as run though it never started, its folder gone since the
+    /// survey or the guard stopped as it began: its news is spent, and it
+    /// runs next on its schedule or from its band.
     pub(super) fn note_actions(
         &mut self,
         here: &[Offer],
@@ -585,8 +654,9 @@ impl Guard {
             match offered.map(|offer| &offer.action) {
                 Some(Action::Run { source, .. }) => {
                     self.memory.ran.insert(source.clone(), wall);
-                    // A run by any pass ends a rest its news not running set.
+                    // A run by any pass ends the rest of one offered nothing.
                     self.memory.unrun.remove(source);
+                    self.memory.unrun_why.remove(source);
                     if let Some(Source::Producer { watch, .. }) = self.config.sources.get(source)
                         && !watch.is_empty()
                     {

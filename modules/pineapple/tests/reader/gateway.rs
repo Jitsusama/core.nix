@@ -162,13 +162,7 @@ fn sign_in(home: &Path, fails: bool) -> PathBuf {
     } else {
         "#!/bin/sh\necho tok\n"
     };
-    std::fs::write(&program, script).expect("a sign-in program");
-    let made = Command::new("chmod")
-        .arg("+x")
-        .arg(&program)
-        .status()
-        .expect("chmod runs");
-    assert!(made.success(), "the sign-in program can be run: {made}");
+    crate::shell_written::program(&program, script);
     program
 }
 

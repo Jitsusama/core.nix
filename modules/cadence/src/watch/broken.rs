@@ -23,8 +23,16 @@ const KEY: &str = "hold:";
 /// The key `hold` is said under: its test, as one line, and when it
 /// began, so a second test held meanwhile, or the same test broken
 /// again, is another's.
-fn key(hold: &NetHold) -> String {
+#[must_use]
+pub fn key(hold: &NetHold) -> String {
     format!("{KEY}{}:{}", crate::card::one_line(&hold.test), hold.at)
+}
+
+/// The key a build before said `hold` under, by when it began alone,
+/// which what it left in the state is still kept under.
+#[must_use]
+pub fn key_before(hold: &NetHold) -> String {
+    format!("{KEY}{}", hold.at)
 }
 
 /// The merge `hold` blames, as the card and the watch name it: by its
@@ -60,22 +68,24 @@ pub fn held(s: &Snapshot) -> Vec<Breach> {
 }
 
 /// Whether the break an alarm keyed `key_of` told of is mended: it is a
-/// hold's key, and no hold stands under it now. Mending it is the answer
-/// in deed, so whoever was asked isn't then named silent about it. A
-/// `hold.json` that couldn't be read this once reads as mended too, and
-/// costs only the wait for that answer: the key stays said, so the same
-/// break is not asked of again.
+/// hold's key, the net's holds were read, and none stands under it now.
+/// Mending it is the answer in deed, so whoever was asked isn't then
+/// named silent about it. Holds that couldn't be read mend nothing: read
+/// as none, one failed read ended the question of a hold still standing,
+/// and its key stayed said, so its silence reached no one for a week.
 #[must_use]
 pub fn mended(s: &Snapshot, key_of: &str) -> bool {
-    key_of.starts_with(KEY) && !s.net_holds.iter().any(|hold| key(hold) == key_of)
+    s.net_unread.is_none()
+        && key_of.starts_with(KEY)
+        && !s.net_holds.iter().any(|hold| key(hold) == key_of)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::asking::{ANSWER_WITHIN, Question, State, To, tick};
-    use crate::watch::breaches;
-    use crate::watch::tests::calm;
+    use crate::watch::tests::{calm, merge};
+    use crate::watch::{Landing, breaches};
 
     fn hold(test: &str, began: i64, pr: Option<u64>, bad: Option<&str>) -> NetHold {
         NetHold {
@@ -194,6 +204,122 @@ mod tests {
         assert!(
             state.asked.is_empty() && state.seen.contains_key(&key),
             "a mended break's question still waits, or its key was forgotten: {state:?}"
+        );
+        // Broken again, the same test is another hold, asked of afresh.
+        let mut again = calm(after.now + 3600);
+        again.net_holds = vec![hold("vm-a", after.now, Some(85070), None)];
+        let anew = tick(&again, &mut state);
+        assert!(
+            anew.len() == 1
+                && anew[0].key.as_deref()
+                    == Some(format!("alarm:hold:vm-a:{}", after.now).as_str()),
+            "the same test broken again after a mend wasn't asked of afresh: {anew:?}"
+        );
+    }
+
+    /// Read as no hold, one tick that couldn't read the net's holds ended
+    /// the question of a hold still standing, and its key stayed said: the
+    /// watcher's silence about a held main then reached no one for a week.
+    #[test]
+    fn holds_that_went_unread_for_a_tick_let_no_question_go() {
+        let began = 100_000 - 40 * 60;
+        let mut s = calm(100_000);
+        s.net_holds = vec![hold("vm-a", began, Some(85061), None)];
+        let mut state = State::default();
+        let asked = tick(&s, &mut state);
+        let key = format!("alarm:hold:vm-a:{began}");
+        state.asked_as(&key, "1-CADENCE-1-aa", 100_000, &asked[0].text, None);
+        let mut unread = calm(100_000 + 60);
+        unread.net_unread = Some("Permission denied (os error 13)".into());
+        assert!(
+            !mended(&unread, &format!("hold:vm-a:{began}")),
+            "holds that couldn't be read were read as a hold mended"
+        );
+        assert_eq!(
+            tick(&unread, &mut state),
+            [] as [Question; 0],
+            "a tick that couldn't read the holds asked or told of something"
+        );
+        assert!(
+            state.asked.contains_key(&key),
+            "one tick that couldn't read the net's holds let a standing hold's question go"
+        );
+        // Read again and still held past twenty minutes unanswered: the
+        // silence is told, as if the read had never failed.
+        let mut later = calm(100_000 + ANSWER_WITHIN + 60);
+        later.net_holds.clone_from(&s.net_holds);
+        let told = tick(&later, &mut state);
+        assert!(
+            told.len() == 1 && told[0].to == To::Orchestrator,
+            "after an unread tick, a held main's silence wasn't told: {told:?}"
+        );
+    }
+
+    /// A build before said a hold by when it began alone. Left under that
+    /// key, its question read as mended, since no hold stands under it,
+    /// and the same hold was asked of a second time under the new key.
+    #[test]
+    fn what_a_build_before_said_of_a_hold_is_kept_under_its_key_now() {
+        let began = 100_000 - 50 * 60;
+        let mut s = calm(100_000);
+        s.net_holds = vec![hold("vm-a", began, Some(85061), None)];
+        let before = format!("alarm:hold:{began}");
+        let mut state = State::default();
+        state.seen.insert(before.clone(), 100_000 - 600);
+        state.asked_as(&before, "1-CADENCE-1-aa", 100_000 - 600, "held", None);
+        assert_eq!(
+            tick(&s, &mut state),
+            [] as [Question; 0],
+            "a hold a build before had asked of was asked of again"
+        );
+        let now = format!("alarm:hold:vm-a:{began}");
+        assert!(
+            state.asked.contains_key(&now)
+                && state.seen.get(&now) == Some(&(100_000 - 600))
+                && !state.asked.contains_key(&before)
+                && !state.seen.contains_key(&before),
+            "what was said under the old key wasn't moved under the hold's key: {state:?}"
+        );
+        // An old key no hold begun that second stands under is mended, as
+        // before, and the hold begun a second later is asked of as its own.
+        let mut gone = State::default();
+        gone.seen.insert(before.clone(), 100_000 - 600);
+        gone.asked_as(&before, "1-CADENCE-1-aa", 100_000 - 600, "held", None);
+        s.net_holds = vec![hold("vm-a", began + 1, Some(85061), None)];
+        let other = tick(&s, &mut gone);
+        assert!(
+            gone.asked.is_empty()
+                && other.len() == 1
+                && other[0].key.as_deref()
+                    == Some(format!("alarm:hold:vm-a:{}", began + 1).as_str()),
+            "an old key no hold stands under kept its question, or took another hold's: \
+             {gone:?} {other:?}"
+        );
+    }
+
+    /// A merge off the machine while main is held says the hold, so its
+    /// switcher isn't sent to look for a stuck switch.
+    #[test]
+    fn a_merge_off_the_machine_says_the_net_holds_switches_while_it_does() {
+        let mut s = calm(100_000);
+        s.landings = vec![Landing {
+            merge: merge("abc", 100_000 - 25 * 60),
+            on: None,
+        }];
+        let said = breaches(&s);
+        assert!(
+            said.len() == 1 && said[0].text == "#1 merged 25 min ago and isn't on the machine yet",
+            "with no hold, a merge off the machine wasn't said plainly: {said:?}"
+        );
+        s.net_holds = vec![hold("vm-a", 100_000 - 30 * 60, Some(85061), None)];
+        let said = breaches(&s);
+        assert!(
+            said.len() == 1
+                && said[0].text
+                    == "#1 merged 25 min ago and isn't on the machine yet (the net holds \
+                        switches)",
+            "a merge kept off by a held main didn't say the hold, or the hold was said \
+             short of forty minutes: {said:?}"
         );
     }
 }

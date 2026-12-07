@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::DAY;
 use crate::card::one_line;
 use crate::findings::Entry;
+use crate::mesh::stamped_at;
 use crate::owe::{self, Owed};
 
 pub mod shown;
@@ -641,12 +642,12 @@ fn on_the_way_asked(m: &Measure, what: &str, says: String) -> Filed {
 }
 
 /// The ask to the keeper of the open work about its counts gone unread.
-/// It names the stop it tells of (`uncarried::stop`), so the next stop
-/// is asked of anew though this one was answered within the day, and
-/// the file, which only the machine's settings say. The sweep running
-/// again is the fix itself, so it closes the hour the counts are read
-/// with no fix to name: held to a fix shown, a sweep back was only
-/// marked back, and its next stop inside the week asked no one.
+/// It names the file, which only the machine's settings say. The sweep
+/// running again is the fix itself, so it closes the hour the counts
+/// are read with no fix to name: held to a fix shown, a sweep back
+/// stayed open, marked back, until its keeper named a fix or a week
+/// passed. It names no stop: each after a read is asked of anew
+/// (`unheard`).
 fn counts_asked(m: &Measure, yours: &str, says: String) -> Filed {
     let from = uncarried::file(m).map_or_else(String::new, |file| {
         format!(" They are read from {}.", quoted(file))
@@ -654,7 +655,7 @@ fn counts_asked(m: &Measure, yours: &str, says: String) -> Filed {
     Filed {
         key: format!("hour:{}", m.key),
         owner: m.owner.clone(),
-        names: uncarried::stop(m).into_iter().collect(),
+        names: Vec::new(),
         text: format!(
             "cadence hour: {yours}, {says}.{from} Until they're read the card can't say \
              how much open work no live session carries. Please reply with what stopped \
@@ -1153,7 +1154,8 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
 /// not, so a site gone from the hour is one no longer sampled. Whether
 /// the open-work counts were read is said each hour a file is named for
 /// them, so that line gone from the hour is a machine whose settings
-/// name none now. A figure of
+/// name none now: an hour sent by hand and told nothing of the file
+/// keeps the line, unjudged (`uncarried::read`). A figure of
 /// his apps gone from an hour that read their file was renamed or dropped
 /// by its owner; an unread file leaves only its one line, never a figure,
 /// so none is gone then.
@@ -1311,8 +1313,19 @@ fn unheard(ledger: &[Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i
         let last = heard.entry(name.clone()).or_insert(at);
         *last = (*last).max(at);
     }
-    // A line naming nothing is held by its key's own ask within the day.
-    let held_by_day = if one.names.is_empty() {
+    // The open work's sweep is asked of at each stop, to its most for a
+    // day: its ask closes on a read, and a read between two stops proves
+    // them two. Held by the day as others are, a sweep that stopped
+    // again that day was asked of by no one and left no line open. Its
+    // line reopens at each stop, so the day's asks are counted by the
+    // questions it keeps. Any other line naming nothing is held by its
+    // key's own ask within the day.
+    let sweep = one.key.strip_prefix("hour:") == Some(uncarried::UNREAD);
+    let held_by_day = if sweep {
+        let today = |id: &&String| stamped_at(id).is_some_and(|ms| ms > (now - DAY) * 1000);
+        let asked = under.iter().flat_map(|e| &e.asked).filter(today);
+        asked.count() >= uncarried::ASKED_A_DAY
+    } else if one.names.is_empty() {
         under.iter().filter(holds).any(|e| now < e.last_to + DAY)
     } else {
         one.names.iter().all(|n| heard.contains_key(n))

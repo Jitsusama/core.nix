@@ -591,6 +591,25 @@ fn device(path: &Path) -> Option<u64> {
     crate::pool::pool(path).ok()
 }
 
+/// Why a survey offers a producer on `path` nothing when no keep held
+/// it, read from its folder as it stands: gone, unreadable, no folder,
+/// or on a disk that couldn't be named. Read through a link, as the
+/// survey reads it, so a link to a folder isn't said to be no folder.
+pub fn unoffered(path: &Path) -> String {
+    match fs::metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "its folder gone".to_owned(),
+        Err(error) => format!("its folder unreadable: {error}"),
+        Ok(meta) if !meta.is_dir() => "its path not a folder".to_owned(),
+        Ok(_) => "its disk unknown".to_owned(),
+    }
+}
+
+/// Why a command is held off by the keep on `kept`, a folder its own
+/// lies in or holds: the keep to let go for it to run.
+pub fn held_by(kept: &Path) -> String {
+    format!("held by the keep on {}", kept.display())
+}
+
 /// A root as the entries found beneath it are named: where it lives, so a
 /// root named through a link, as a Mac names /var/folders through
 /// /var -> /private/var, still holds what it offers. A root that can't be

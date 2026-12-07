@@ -121,6 +121,12 @@ impl StandIns {
         })
     }
 
+    /// Have the manager show `shown` of every unit asked of, until a
+    /// start is tried where `shows_once_tried` says otherwise.
+    pub fn shows(&self, shown: &str) {
+        fs::write(self.folder.join("shown"), shown).unwrap();
+    }
+
     /// Have the manager show `shown` once a start was tried, taken or
     /// not, as when another's start won the race.
     pub fn shows_once_tried(&self, shown: &str) {

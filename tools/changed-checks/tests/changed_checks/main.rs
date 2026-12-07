@@ -89,7 +89,9 @@ case "$1" in
         case "$5" in
           fedcba9876543210fedc:*) [ -d "$STAND_IN/repo/${5#*:}" ] ;;
           *) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
-        esac ;;
+        esac || {
+          echo "fatal: path '${5#*:}' exists on disk, but not in '${5%%:*}'" >&2; exit 128
+        } ;;
       show)
         case "$4" in
           fedcba9876543210fedc:flake.lock)
@@ -120,7 +122,12 @@ esac
 /// there; once one writes `slow-base`, the base's derivations take a
 /// second and a half longer; once one writes `base-names-first`, the
 /// tree's names answer only once the base's are asked, which take half a
-/// second. Once a test
+/// second; once one writes `base-chunk-fails`, the tree's first chunk
+/// leaves `tree-began` and waits for the base to fail, the base's first
+/// is killed once a second is under way, leaving `base-failed`, and that
+/// second goes on a second and a half more. Each chunk begun is kept in
+/// `chunks`, a line naming its side. Its git says a folder a commit
+/// lacks on its standard error, as git does. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,

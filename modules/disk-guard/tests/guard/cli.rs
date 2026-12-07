@@ -456,14 +456,14 @@ fn what_wont_parse_says_why() {
     }
 }
 
-struct Machine {
+pub(crate) struct Machine {
     _dir: tempfile::TempDir,
-    root: PathBuf,
-    env: Env,
+    pub(crate) root: PathBuf,
+    pub(crate) env: Env,
 }
 
 impl Machine {
-    fn new() -> Machine {
+    pub(crate) fn new() -> Machine {
         let dir = tempfile::tempdir().unwrap();
         let root = fs::canonicalize(dir.path()).unwrap();
         let env = Env {
@@ -493,11 +493,17 @@ impl Machine {
 
     /// Runs a command line as `run` does, laid out for `room`.
     fn run_in(&self, line: &str, room: Room) -> (i32, String, String) {
+        self.run_words(words(line), room)
+    }
+
+    /// Runs a command's words as `run_in` runs a line's, one the reader
+    /// refuses ending as it would at the kit.
+    pub(crate) fn run_words(&self, words: Vec<String>, room: Room) -> (i32, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let mut context = Context::new(Environment::of([false; 3], &[]), words(line), &[]).unwrap();
+        let mut context = Context::new(Environment::of([false; 3], &[]), words, &[]).unwrap();
         context.room = room;
-        let command = parse(&context.args).unwrap();
-        let ended = run(command, &self.env, &context, &mut out, &mut err);
+        let ended = parse(&context.args)
+            .and_then(|command| run(command, &self.env, &context, &mut out, &mut err));
         let mut err = String::from_utf8(err).unwrap();
         let code = match ended {
             Ok(()) => 0,
@@ -512,7 +518,7 @@ impl Machine {
 }
 
 /// Writes `text` to `path`, making the directory it goes in.
-fn write_file(path: &Path, text: &str) {
+pub(crate) fn write_file(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
 }

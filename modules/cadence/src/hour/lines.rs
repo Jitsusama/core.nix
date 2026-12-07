@@ -274,17 +274,34 @@ mod tests {
             ],
             "counts unread read as a measured 0, or showed no line past its target"
         );
-        // Stale counts say under their line when they were last written.
+        // Stale counts, read from their file as the hour reads them, say
+        // under their line where they are kept and when they were last
+        // written, on one row.
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let kept = scratch.path().join("counts.json").display().to_string();
         let stale = counts.replace("2026-12-07T00:59:00Z", "2026-12-06T22:00:00Z");
-        let stale = uncarried::lines(Ok(&stale), now, "O");
+        std::fs::write(&kept, stale).expect("the stale counts");
+        let stale = uncarried::read(&uncarried::Source::File(kept.clone()), false, now, "O");
         assert_eq!(
             shown(&stale)[2..],
             [
                 "✕ open-work counts the hour couldn't read (the open-work counts are 3 h 00 \
-                 min old): 1, at most 0",
-                "  last written 2026-12-06T22:00:00Z",
+                 min old): 1, at most 0"
+                    .to_owned(),
+                format!("  read from {kept}; last written 2026-12-06T22:00:00Z"),
             ],
-            "stale counts didn't say when they were last written"
+            "stale counts didn't say where they are kept and when they were last written"
+        );
+        // An hour that sends, told nothing of the file, says so in words
+        // alone: a nought beside it would read as counts read.
+        let untold = uncarried::read(&uncarried::Source::Untold, true, now, "O");
+        assert_eq!(
+            shown(&untold),
+            [
+                "· open-work counts the hour couldn't read (unread: this hour was told nothing \
+              of their file, which the timer's always is)"
+            ],
+            "an hour told nothing of the counts' file showed a figure, or no line"
         );
     }
 
