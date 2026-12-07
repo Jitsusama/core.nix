@@ -245,6 +245,60 @@ fn a_node_given_keys_beside_no_first_takes_mycelium_by_those() {
     );
 }
 
+// Council 000168 (F14, F19 and F20): the keys beside the first given
+// and no first, a node takes no mycelium. A unit keeps a machine out
+// of takes by setting its first key to nothing, and a build from
+// before the second variable leaves it in the environment of all it
+// starts, where a node started by a session would else have taken
+// builds by keys nobody gave it. So the keys beside one are read only
+// beside it, and the node says in its log that it read none.
+#[test]
+fn a_node_given_keys_beside_no_first_takes_no_mycelium() {
+    // A first key of blanks is no first key either: what is no key
+    // as nix writes one leaves a node none, and the keys beside it
+    // aren't read to find that out (council 000171: F3, F9, F12).
+    for first in [Some(""), None, Some(" \n")] {
+        let home = home();
+        let home = home.path();
+        let mut node = mycelium(home, &["node", "--machine", "tern"]);
+        node.env_remove("MYCELIUM_TAKE_KEY")
+            .env("MYCELIUM_TAKE_KEY_ALSO", "one-1:a2V5");
+        if let Some(first) = first {
+            node.env("MYCELIUM_TAKE_KEY", first);
+        }
+        let (node, _watching) = served(home, &mut node);
+        let answered = take_answered(home);
+        assert!(
+            answered.contains("was given no key"),
+            "its first key {first:?}: it takes no mycelium, as a node given no key: {answered}"
+        );
+        // What it starts inherits the keys it read none of no more
+        // than any other (council 000171: F8, F13).
+        #[cfg(target_os = "linux")]
+        {
+            let read = fs::read(format!("/proc/{}/environ", node.id())).expect("the system says");
+            let variables = String::from_utf8_lossy(&read).replace('\0', " ");
+            assert!(
+                !variables.contains("MYCELIUM_TAKE_KEY"),
+                "its first key {first:?}: nothing it starts inherits a key: {variables}"
+            );
+        }
+        let said = said_once_ended(home, node);
+        assert!(
+            said.contains(
+                "mycelium: this node reads no key from MYCELIUM_TAKE_KEY_ALSO: \
+                 MYCELIUM_TAKE_KEY names no first key, and the keys beside one are read only \
+                 beside it\n"
+            ),
+            "its first key {first:?}: its log says why it read none: {said}"
+        );
+        assert!(
+            !said.contains("takes a build of mycelium signed by"),
+            "its first key {first:?}: and names no key it takes builds by: {said}"
+        );
+    }
+}
+
 // Council 000168 (F4, F7): the flag given, the unit's words of a key
 // are left unread, each of them: the one place the two could be
 // summed, and a node would take builds by keys its flag never named.
