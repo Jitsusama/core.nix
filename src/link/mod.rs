@@ -19206,6 +19206,49 @@ mod tests {
         );
     }
 
+    // A room made by the machine that tells it runs no launcher and
+    // its node watches no lane of that machine's, so of a session it
+    // works with it is told neither whether it is paused nor when
+    // its last turn ended, which a room beside the teller is.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_by_its_way_in_is_told_no_pause_and_no_last_turn_of_one_it_works_with() {
+        let skiff = Memory::default();
+        let shared: &[&str] = &["#quest/shared"];
+        let mut lane = at_work("lane01", shared, ("look", "2026-12-07T12:46:00Z", 1), false);
+        lane["paused"] = json!(true);
+        skiff.start_here("lane01", lane, true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let terns = Frame::Presence {
+            session: "tern01".to_owned(),
+            body: json!({"session": "tern01", "addresses": [], "groups": shared}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &opens_saying("tern", vec![terns])).await;
+        until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let whole = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01" && body["step"] == "look")
+        };
+        let heard = heard_until(&mut lines, whole).await;
+        let told = last_said_of(&heard, "lane01");
+        for field in ["paused", "usage", "strip"] {
+            assert!(
+                told.get(field).is_none(),
+                "a worker by its way in was told {field} of a session: {told}"
+            );
+        }
+    }
+
     // A home tells a room whole each of its own sessions that shares a
     // quest with one of the room's, less what only a launcher reads:
     // its step and what it waits on went with it, at each step.
