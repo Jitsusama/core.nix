@@ -617,6 +617,26 @@ pass "${stale_tip}"
 expect merges "${stale_tip}" \
   "${came} ${alone:0:12}, ${kept_at} ${apart:0:12}, ${unleft} ${first:0:12}" \
   "a taking back to what a break's taking back left, its tests paid, owes none"
+# Main may come to a folder twice. Where it left the second time
+# for one it held before, by no taking back, the commit that took
+# the first away isn't said of the second.
+git checkout -q -B head "${alone}"
+git checkout -q "${both}" -- src/share
+git commit -q -m "src/share as the break and the other left it"
+second=$(git rev-parse HEAD)
+tests_kept "${second}"
+seconded=$(lands "${alone}" "${second}")
+git checkout -q -B head "${seconded}"
+git checkout -q "${cracked}" -- src/share
+git commit -q -m "src/share as the break alone left it"
+flee=$(git rev-parse HEAD)
+fled=$(lands "${seconded}" "${flee}")
+homing=$(taken_back "${fled}" "${fled}")
+homing_tip=$(laid "${fled}" "${homing}")
+pass "${homing_tip}"
+expect refuses "${homing_tip}" \
+  "${other} ${seconded:0:12}, and what main went back from" \
+  "a folder main came to twice and left by hand is laid to no taking back before"
 # A taking back elsewhere, which leaves the folder as it was, is no
 # going back from it; nor is a commit a head takes back that main
 # never held, as where a writer undid a slip of the head's own, or
@@ -1011,6 +1031,26 @@ pass "${rehalve_tip}"
 expect refuses "${rehalve_tip}" \
   "${rehalve:0:12} says it takes back ${halved:0:12}, ${other} ${braced:0:12}" \
   "a taking back whose words and whose part of the folder are two commits counts"
+# So does a name git cut short there, read from four letters on.
+short=$(git rev-parse --short=4 "${snagged}")
+git checkout -q -B head "${braced}"
+git revert --no-commit -m 1 "${snagged}" > /dev/null
+git checkout -q HEAD -- src/share
+git commit -q -m "Take one back" -m "This reverts commit ${short}."
+if ((${#short} > 6)); then
+  echo "FAIL the taking back of the case below names its commit in under seven" >&2
+  failed=1
+fi
+git checkout -q "${unsnag}" -- src/share
+pare=$(commit "the snag out by hand, its merge named short")
+tests_kept "${pare}"
+pared=$(lands "${braced}" "${pare}")
+repare=$(taken_back "${pared}" "${pared}")
+repare_tip=$(laid "${pared}" "${repare}")
+pass "${repare_tip}"
+expect refuses "${repare_tip}" \
+  "${repare:0:12} says it takes back ${pared:0:12}, ${other} ${braced:0:12}" \
+  "and one whose words name the merge in under seven, the folder left to another"
 # Every commit a taking back names is asked, not the first alone:
 # one that names a commit main never held ahead of the break.
 git checkout -q -B back "${both}"
