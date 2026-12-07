@@ -151,8 +151,15 @@ function heldThen(gone, key) {
 // Whether a row holding `names` is out: it holds something, and nothing
 // that wasn't there when he took it out.
 function holdsOnly(gone, key, names) {
-    const then = heldThen(gone, key);
+    const then = holdsRows(key) ? heldThen(gone, key) : null;
     return then !== null && names.length > 0 && names.every(name => then.includes(name));
+}
+
+// Whether a key is a row's that holds rows, a kind's or one of Lately's,
+// which alone is kept by the names it held: a given row's record, in the
+// same file, says its own words, which read as names too.
+function holdsRows(key) {
+    return String(key).startsWith(HELD) || String(key).startsWith(LATELY);
 }
 
 // Those taken out with the row `key`, holding `names`, taken out too.
@@ -168,16 +175,16 @@ function heldStanding(gone, held) {
     const next = {};
     for (const key of Object.keys(gone ?? {})) {
         const names = held?.[key] ?? [];
-        const holdsRows = key.startsWith(HELD) || key.startsWith(LATELY);
-        if (!holdsRows || names.length === 0 || holdsOnly(gone, key, names)) {
+        if (!holdsRows(key) || names.length === 0 || holdsOnly(gone, key, names)) {
             next[key] = gone[key];
         }
     }
     return next;
 }
 
-// Whether he took any row that holds rows out, so nothing is asked of
-// what each holds while he took none.
+// Whether he took any kind's row out, so nothing is asked of what each
+// holds in the bands while he took none; one of Lately's holds notices,
+// which the bands never do (anyLately).
 function anyHeld(gone) {
     return Object.keys(gone ?? {}).some(key => key.startsWith(HELD));
 }

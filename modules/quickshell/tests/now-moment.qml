@@ -3893,6 +3893,12 @@ ShellRoot {
         cleared.run();
         steps.push(says());
         tray.push(trayAt());
+        // Out, the bands asked again are the ones made, not made anew at
+        // each asking: its count, its rows and its filter each ask, and so
+        // does every session's move once a notice stands under a cell.
+        const clock = Date.now();
+        expect("with Agents out, the bands asked again are the same, made once",
+            now.bandsAt(clock) === now.bandsAt(clock), "its bands were made again");
         // Out of For You, what it holds is still found by a filter he types.
         const filtered = Array.from(now.filterable())
             .filter(row => row.forYou?.also === "agent").length;
@@ -3917,9 +3923,12 @@ ShellRoot {
         WaitingOnYou.now = [];
         now.lookTexts = {};
         tray.push(trayAt());
+        // Put back while nothing else is held, only what's taken off moves,
+        // and the tray lights by it.
+        cleared.undo();
+        tray.push(trayAt());
         WaitingOnYou.now = signIn;
         now.lookTexts = looked;
-        cleared.undo();
         steps.push(says());
         tray.push(trayAt());
         clear(looksRow()).run();
@@ -3945,10 +3954,12 @@ ShellRoot {
             + "meanwhile off once, and is back whole on a new one or on u",
             JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
         // The tray counts looks too: all six, the to-do and the looks with
-        // Agents out, none, then the to-do, two asks and the looks.
+        // Agents out, none, the two asks put back, then the to-do and the
+        // looks with them.
         expect("the margin's in-tray says the same count and lights only while it holds any",
             JSON.stringify(tray) === JSON.stringify([["6", true, true], ["3", true, true],
-                ["0", false, false], ["5", true, true]]), JSON.stringify(tray));
+                ["0", false, false], ["2", true, true], ["5", true, true]]),
+            JSON.stringify(tray));
         now.givenLeaves({});
         now.lookTexts = {};
         WaitingOnYou.now = [];
