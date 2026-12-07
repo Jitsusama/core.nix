@@ -1603,4 +1603,148 @@ mod tests {
         fs::create_dir(&folder).expect("made");
         assert!(Told::kept_in(folder).is_err(), "no file to read");
     }
+
+    /// A hub on kestrel and the one lane it started, idle 45 minutes.
+    fn one_lane() -> [Session; 2] {
+        [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)]
+    }
+
+    // The round on what a node told being kept (7 December 2026): a
+    // line told later than the clock, as a clock wrong for a while
+    // leaves it, was never let go, and now outlived every start.
+    #[test]
+    fn a_stretch_told_over_a_day_ahead_of_the_clock_is_let_go_and_told_afresh() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        let sessions = one_lane();
+        let told = Told::kept_in(file.clone()).expect("no file yet is none told");
+        let ahead = now() + jiff::SignedDuration::from_hours(72);
+        assert_eq!(
+            sent_at(&sessions, &told, ahead).len(),
+            1,
+            "told by a clock three days ahead"
+        );
+        drop(told);
+
+        let again = Told::kept_in(file.clone()).expect("read back");
+        assert_eq!(
+            sent(&sessions, &again).len(),
+            1,
+            "what was told over a day ahead of the clock is let go, so it is told afresh"
+        );
+        let kept = fs::read_to_string(&file).expect("kept still");
+        assert_eq!(kept.lines().count(), 1, "and its line with it: {kept}");
+        assert!(sent(&sessions, &again).is_empty(), "and then once, as ever");
+    }
+
+    // The same round: one byte that is no text cost every line of the
+    // file, though a line that doesn't read was to be passed over.
+    #[test]
+    fn a_line_that_is_no_text_costs_the_other_lines_nothing() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        let sessions = one_lane();
+        let told = Told::kept_in(file.clone()).expect("no file yet is none told");
+        assert_eq!(sent(&sessions, &told).len(), 1, "told by the first node");
+        drop(told);
+        let mut kept = b"\xff\xfe no text\n".to_vec();
+        kept.extend(fs::read(&file).expect("what it told is kept"));
+        fs::write(&file, kept).expect("written");
+
+        let again = Told::kept_in(file).expect("the lines that read are read");
+        assert!(
+            sent(&sessions, &again).is_empty(),
+            "a node started again tells of no stretch its file still names"
+        );
+    }
+
+    // The same round: a file none of whose lines read was taken as
+    // none told with nothing said of it.
+    #[test]
+    fn a_file_none_of_whose_lines_read_is_for_its_reader_to_say() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        fs::write(&file, "\n\n").expect("written");
+        assert!(
+            Told::kept_in(file.clone()).is_ok(),
+            "one of empty lines alone is none told yet"
+        );
+        fs::write(&file, "not a line of it\n{\"cell\": 7}\n").expect("written");
+        assert!(
+            Told::kept_in(file).is_err(),
+            "one whose every line is something else can't be read as what was told"
+        );
+    }
+
+    // The same round: the file was read through a link, and to its
+    // end however much it held.
+    #[test]
+    fn what_was_told_is_read_from_a_plain_file_of_a_bounded_size_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        let elsewhere = dir.path().join("elsewhere.jsonl");
+        let told = Told::kept_in(elsewhere.clone()).expect("no file yet is none told");
+        assert_eq!(
+            sent(&one_lane(), &told).len(),
+            1,
+            "told, and kept elsewhere"
+        );
+        std::os::unix::fs::symlink(&elsewhere, &file).expect("linked");
+        assert!(
+            Told::kept_in(file.clone()).is_err(),
+            "a link is followed nowhere"
+        );
+        fs::remove_file(&file).expect("the link is taken away");
+        fs::write(&file, vec![b'\n'; (8 << 20) + 1]).expect("written");
+        assert!(
+            Told::kept_in(file).is_err(),
+            "one holding more than a day's telling could isn't read"
+        );
+    }
+
+    // The same round: the lines were written through whatever stood
+    // where they are set aside, and that name was left behind when
+    // they couldn't be moved into place.
+    #[test]
+    fn what_stands_where_the_lines_are_set_aside_is_never_written_through() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        let another = dir.path().join("anothers");
+        fs::write(&another, "its own").expect("written");
+        for aside in ["idle-told.jsonl.tmp", "idle-told.jsonl.new"] {
+            std::os::unix::fs::symlink(&another, dir.path().join(aside)).expect("linked");
+        }
+        let told = Told::kept_in(file.clone()).expect("no file yet is none told");
+        assert_eq!(sent(&one_lane(), &told).len(), 1, "told, and kept");
+        assert_eq!(
+            fs::read_to_string(&another).expect("read"),
+            "its own",
+            "nothing is written through a link left where the lines are set aside"
+        );
+        assert!(
+            fs::symlink_metadata(&file).expect("kept").is_file(),
+            "and what is kept is a plain file"
+        );
+    }
+
+    #[test]
+    fn lines_that_cant_be_put_in_place_are_not_left_aside() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("idle-told.jsonl");
+        fs::create_dir_all(file.join("in the way")).expect("a folder in its place");
+        let sessions = one_lane();
+        let told = Told::keeping_in(file);
+        let due = notices(&sessions, "kestrel", now(), &told);
+        assert_eq!(due.len(), 1, "one notice: {due:?}");
+        assert!(
+            told.sent(&due[0], now()).is_err(),
+            "a folder stands where the file goes"
+        );
+        for aside in ["idle-told.jsonl.tmp", "idle-told.jsonl.new"] {
+            assert!(
+                fs::symlink_metadata(dir.path().join(aside)).is_err(),
+                "{aside} isn't left behind"
+            );
+        }
+    }
 }
