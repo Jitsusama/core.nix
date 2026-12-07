@@ -200,6 +200,15 @@ pub struct Hello {
     /// no seat is parked toward it.
     #[serde(default)]
     pub seats: bool,
+    /// Whether it tells its node of every take that names its
+    /// machine, or says it is passed on, as one passed on, which its
+    /// machine's mark holds, from any end but the machine that made
+    /// it and whatever it holds the asker as; an end older than this
+    /// hands one heard ahead of its asker's facts to its node as a
+    /// plain take, which no mark holds, so it is asked no build by
+    /// name.
+    #[serde(default)]
+    pub brakes: bool,
 }
 
 /// Which machines a node links with.
@@ -471,6 +480,7 @@ impl Membership for Realm {
             ways: true,
             many: true,
             seats: true,
+            brakes: true,
         }
     }
 

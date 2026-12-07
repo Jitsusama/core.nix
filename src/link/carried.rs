@@ -324,6 +324,9 @@ pub enum Newer {
     /// rooms it goes onward to, which the link's end holds to a room
     /// beside this one ([`super::beside`]).
     Beside,
+    /// That such a take is asked only of an end that says it holds
+    /// one under its machine's mark.
+    Braked,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -385,6 +388,20 @@ impl Carries {
         if matches!(carried.0, Carried::Stood) && !self.0.contains(&Newer::Held) {
             return Err(format!(
                 "{machine}'s link here is too old to be asked how a take went"
+            ));
+        }
+        // And a link held a take by name to a room beside before its
+        // end asked one only of an end that says it holds it, so one
+        // from before that is handed none (council 000186, F1). One
+        // the node says is by name is held to that whether or not it
+        // is passed on too, which a node says of no build today.
+        let by_name = matches!(&carried.0, Carried::Take { take, .. } if take.named);
+        if by_name && !self.0.contains(&Newer::Braked) {
+            return Err(format!(
+                "{machine}'s link here is too old to be handed a build asked of it by name: \
+                 its end would ask one of a room that doesn't say it holds it. It runs \
+                 the build this machine's way in starts, and is renewed once that is a \
+                 newer build and {machine} dials again"
             ));
         }
         Ok(carried)
@@ -828,6 +845,25 @@ pub(super) fn from_node(
     (asked, Carrying(task), first_taken)
 }
 
+/// What a link of this build says to its node as it connects: that
+/// it carries its asks of `machine`, each kind added since the first
+/// links among them.
+fn carries(machine: &str) -> Request {
+    Request::Carry {
+        machine: machine.to_owned(),
+        reopens: true,
+        hyphae: true,
+        senses: true,
+        runs: true,
+        takes: true,
+        stood: true,
+        stays: true,
+        held: true,
+        beside: true,
+        braked: true,
+    }
+}
+
 /// Asks the node at `node` for what it asks of `machine`, sending each to
 /// the link through `asks` and each answer back, until the node hangs up,
 /// telling `taken`, if it is still there, once the node takes them. What
@@ -843,19 +879,7 @@ async fn carry(
 ) -> io::Result<()> {
     let (reading, mut writing) = UnixStream::connect(node).await?.into_split();
     let mut lines = BufReader::new(reading).lines();
-    let carry = Request::Carry {
-        machine: machine.to_owned(),
-        reopens: true,
-        hyphae: true,
-        senses: true,
-        runs: true,
-        takes: true,
-        stood: true,
-        stays: true,
-        held: true,
-        beside: true,
-    };
-    write(&mut writing, &carry).await?;
+    write(&mut writing, &carries(machine)).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "the node didn't answer"))??
@@ -1430,6 +1454,196 @@ mod tests {
         carrying.abort();
     }
 
+    // The same councils: and a node hands a build it passes on to a
+    // link that says no newer word than that it carries takes, as a
+    // link process from before a take by name does.
+    #[tokio::test]
+    async fn a_node_hands_a_build_it_passes_on_to_a_link_from_before_a_take_by_name() {
+        let asks = Asks::default();
+        let (node_end, link_end) = tokio::io::duplex(4096);
+        let (reading, writing) = tokio::io::split(node_end);
+        let before = Carries::of(
+            [
+                Newer::Reopening,
+                Newer::Hypha,
+                Newer::Senses,
+                Newer::Run,
+                Newer::Take,
+            ]
+            .map(|kind| (kind, true)),
+        );
+        let carrying = tokio::spawn({
+            let asks = asks.clone();
+            async move {
+                to_link(
+                    &asks,
+                    ("kestrel", before),
+                    BufReader::new(reading).lines(),
+                    writing,
+                    |_| Err("this node takes nothing handed".to_owned()),
+                )
+                .await;
+            }
+        });
+        let mut link = BufReader::new(link_end).lines();
+        assert!(
+            tokio::time::timeout(PATIENCE, link.next_line())
+                .await
+                .expect("in time")
+                .is_ok_and(|said| said.is_some()),
+            "the link is told it carries"
+        );
+        let passing = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.pass("kestrel", take_handed().0).await }
+        });
+        let handed = tokio::time::timeout(PATIENCE, link.next_line())
+            .await
+            .expect("the link is handed the build in time")
+            .expect("the link reads on")
+            .expect("a take is handed on");
+        let handed: Value = serde_json::from_str(&handed).expect("a line of JSON");
+        assert_eq!(
+            handed.pointer("/asked/Take/passed"),
+            Some(&json!(true)),
+            "the build is handed it, said as passed on: {handed}"
+        );
+        passing.abort();
+        carrying.abort();
+    }
+
+    // Council 000186 (F1), 7 December 2026: the hold of a take by
+    // name to an end that says it holds one is the asking link's
+    // own, and a link runs apart from its node, so one from before
+    // that hold was still handed such a take by its newer node and
+    // sent it to any room beside. A link says its end holds so, and
+    // a node hands a take by name to no link that doesn't.
+    #[tokio::test]
+    async fn a_node_hands_a_build_asked_by_name_only_to_a_link_that_asks_an_end_that_holds_it() {
+        let asks = Asks::default();
+        let (node_end, link_end) = tokio::io::duplex(4096);
+        let (reading, writing) = tokio::io::split(node_end);
+        // Every word a link said before this one.
+        let before = Carries::of(
+            [
+                Newer::Reopening,
+                Newer::Hypha,
+                Newer::Senses,
+                Newer::Run,
+                Newer::Take,
+                Newer::Stood,
+                Newer::Stays,
+                Newer::Held,
+                Newer::Beside,
+            ]
+            .map(|kind| (kind, true)),
+        );
+        let carrying = tokio::spawn({
+            let asks = asks.clone();
+            async move {
+                to_link(
+                    &asks,
+                    ("kestrel", before),
+                    BufReader::new(reading).lines(),
+                    writing,
+                    |_| Err("this node takes nothing handed".to_owned()),
+                )
+                .await;
+            }
+        });
+        let mut link = BufReader::new(link_end).lines();
+        assert!(
+            tokio::time::timeout(PATIENCE, link.next_line())
+                .await
+                .expect("in time")
+                .is_ok_and(|said| said.is_some()),
+            "the link is told it carries"
+        );
+        let rooms = ["kestrel", "wren"].map(str::to_owned);
+        let by_name = crate::take::Take {
+            onward: crate::take::Onward::To(rooms.into()),
+            named: true,
+            ..take_handed().0
+        };
+        let answered = tokio::time::timeout(PATIENCE, async {
+            tokio::select! {
+                biased;
+                handed = link.next_line() => panic!("the link was handed it: {handed:?}"),
+                answered = asks.take("kestrel", by_name) => {
+                    answered.map_err(|unsent| unsent.why)
+                }
+            }
+        })
+        .await;
+        let too_old = "kestrel's link here is too old to be handed a build asked of it by name: \
+                       its end would ask one of a room that doesn't say it holds it. It \
+                       runs the build this machine's way in starts, and is renewed once \
+                       that is a newer build and kestrel dials again";
+        assert_eq!(
+            answered,
+            Ok(Ok(Err(too_old.to_owned()))),
+            "its asker is told why, and the link is written nothing"
+        );
+        // Any other take is handed to it as before.
+        let taking = tokio::spawn({
+            let asks = asks.clone();
+            async move { asks.take("kestrel", take_handed().0).await }
+        });
+        let handed = tokio::time::timeout(PATIENCE, link.next_line())
+            .await
+            .expect("the link is handed the take in time")
+            .expect("the link reads on")
+            .expect("a take is handed on");
+        // The next line it reads is that take: the one by name, which
+        // names its rooms, was written it at no time.
+        let handed: Value = serde_json::from_str(&handed).expect("a line of JSON");
+        let take = handed.pointer("/asked/Take").expect("a take");
+        assert!(
+            take.get("to").is_none() && take.get("named").is_none(),
+            "a plain take, and no line before it: {handed}"
+        );
+        taking.abort();
+        carrying.abort();
+    }
+
+    // The same council: and this build's link says its end holds so.
+    #[tokio::test]
+    async fn a_link_says_braked_as_it_connects_to_its_node() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let path = folder.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
+        let (asks, _asked) = mpsc::unbounded_channel();
+        let linking = tokio::spawn(async move {
+            let (taken, _first_taken) = oneshot::channel();
+            carry(
+                &path,
+                "tern",
+                &asks,
+                &mut Some(taken),
+                &mut watch::channel(None).1,
+            )
+            .await
+        });
+        let (stream, _) = tokio::time::timeout(PATIENCE, listener.accept())
+            .await
+            .expect("the link connects in time")
+            .expect("the link asks its node");
+        let (reading, _writing) = stream.into_split();
+        let mut node = BufReader::new(reading).lines();
+        let first = tokio::time::timeout(PATIENCE, node.next_line())
+            .await
+            .expect("the link says what it carries in time")
+            .expect("it asks")
+            .expect("a line");
+        let said: Value = serde_json::from_str(&first).expect("a line of JSON");
+        assert_eq!(
+            said["Carry"]["braked"],
+            json!(true),
+            "the link says its end asks a build by name only of an end that holds one: {first}"
+        );
+        linking.abort();
+    }
+
     /// A node's writing to a link, noting at its first write whether the
     /// node then reached tern through the link.
     struct Watched {
@@ -1510,6 +1724,7 @@ mod tests {
             stays: true,
             held: true,
             beside: true,
+            braked: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2070,6 +2285,7 @@ mod tests {
             stays: true,
             held: true,
             beside: true,
+            braked: true,
         })
         .expect("a carry is said");
         assert!(
@@ -2550,6 +2766,7 @@ mod tests {
             stays: true,
             held: true,
             beside: true,
+            braked: true,
         })
         .expect("a carry is said");
         assert!(

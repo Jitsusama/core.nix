@@ -453,6 +453,12 @@ pub enum Request {
         /// link that doesn't say is handed none.
         #[serde(default)]
         beside: bool,
+        /// Whether the link's end asks such a take only of an end
+        /// that says it holds one (`brakes`), which one older than
+        /// that asks of any room beside; a link that doesn't say is
+        /// handed none.
+        #[serde(default)]
+        braked: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:

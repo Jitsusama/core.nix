@@ -25554,6 +25554,7 @@ mod tests {
             ways: true,
             many: true,
             seats: true,
+            brakes: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -54538,6 +54539,85 @@ mod tests {
             let heard = told_of_a_take((room, costs, made), &word).await;
             assert_eq!(heard, told.map_err(str::to_owned), "{row}");
         }
+    }
+
+    // Councils 000186 (F6) and 000188 (F2, F10), 7 December 2026: a
+    // room comes to ask a build by name only of an end that says it
+    // holds one (`brakes`). Rooms on older builds take the builds
+    // rooms pass on today, which is how a fleet moves itself, so a
+    // build a node proved is passed on to an end that doesn't say
+    // the word, and nothing held that against the hold a take by
+    // name gains.
+    #[tokio::test]
+    async fn a_build_a_node_proved_is_passed_on_to_an_end_that_doesnt_say_it_brakes() {
+        let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        // Unsaid by a build from before the word, and by this one
+        // until it says it.
+        older
+            .as_object_mut()
+            .expect("a hello's words")
+            .remove("brakes");
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far, asks) =
+            skiff_asking_tern_that_says(&dir.path().join("room"), older, Some(tern_a_worker()))
+                .await;
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: a_build().into(),
+            onward: crate::take::Onward::No,
+            named: false,
+        };
+        let mut asking = std::pin::pin!(asks.pass("tern", take));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Take { .. })) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        let written = serde_json::to_value(heard.last().expect("a frame")).expect("it writes");
+        assert_eq!(
+            written["Take"]["passed"],
+            json!(true),
+            "the build crosses, said as passed on: {written}"
+        );
+    }
+
+    // HBZALA 413ef2a9, on council 000177 (F21), 7 December 2026: an
+    // end from before the hold of a take that names its machine
+    // hands one heard ahead of its asker's facts to its node as a
+    // plain take, which no mark holds, and a link's process outlives
+    // its node's restart, so which rooms' ends hold was a hand's
+    // count of rooms. An end says in its hello that it holds such a
+    // take, and a room asks a build by name only of one that does.
+    #[tokio::test]
+    async fn a_room_asks_a_build_by_name_only_of_an_end_that_says_it_holds_one() {
+        let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        let said = older.as_object_mut().expect("a hello's words");
+        assert_eq!(
+            said.remove("brakes"),
+            Some(json!(true)),
+            "this build says it"
+        );
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, mut far, asks) =
+            skiff_asking_tern_that_says(&dir.path().join("room"), older, Some(tern_a_worker()))
+                .await;
+        let asking = tokio::spawn(asked_by_name(asks, &["tern", "wren"]));
+        let heard = tokio::time::timeout(PATIENCE, asking)
+            .await
+            .expect("its node is answered")
+            .expect("the ask ends");
+        let too_old = "tern's end of its link with skiff is too old to be asked a build by a \
+                       room beside it: it doesn't say it holds every take that names it as one \
+                       passed on, so one it heard before it heard what skiff is would pass its \
+                       mark. Ask at tern itself, or again once that end runs a newer build";
+        assert!(
+            matches!(&heard, Ok(Err(why)) if why == too_old),
+            "an end that doesn't say it holds a take by name is asked none: {heard:?}"
+        );
+        assert!(
+            !asked_a_take_before_it_answered(&mut lines, &mut far).await,
+            "and nothing crossed for it"
+        );
     }
 
     /// Whether skiff sent a `Take` before it answered the `Stood` the
