@@ -1164,18 +1164,21 @@ mod tests {
     }
 
     #[test]
-    fn a_claim_in_another_case_claims_nothing() {
+    fn a_claim_in_another_case_claims_the_change_and_never_by_prefix() {
         let mut feeder = Feeder::default();
         let cells = [
             cell("KSTRL1", &["Jsama/tern#12"]),
             cell("KSTRL2", &["jsama/Tern#12"]),
             cell("KSTRL3", &["jsama/tern#12"]),
+            cell("KSTRL4", &["jsama/tern#1"]),
+            cell("KSTRL5", &["jsama/tern#123"]),
         ];
         let feeding = feeder.feed(&[item("jsama/tern", 12)], &cells, "work", at(NOW));
         assert_eq!(
             fed_cells(&feeding),
-            ["KSTRL3"],
-            "a claim was matched in another case"
+            ["KSTRL1", "KSTRL2", "KSTRL3"],
+            "a change is claimed whatever the case of its letters, as its host holds \
+             an owner and a name, and never by part of its number"
         );
     }
 
