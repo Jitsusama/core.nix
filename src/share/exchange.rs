@@ -26563,6 +26563,140 @@ mod tests {
         }
     }
 
+    /// What skiff writes of kept.md after its copy written apart
+    /// went beside on kestrel ([`heard_before_a_look`]).
+    const WRITTEN_LATER: &str = "written apart, and then again\n";
+
+    /// What kestrel writes of kept.md, holding it no longer
+    /// ([`heard_before_a_look`]).
+    const WRITTEN_HERE: &str = "written here otherwise\n";
+
+    /// kept.md as the two ends name it.
+    const KEPT_KEY: &str = "scratch/notes/kept.md";
+
+    /// How many of `says` ask for kept.md.
+    fn asks_of_kept(says: &[Say]) -> usize {
+        let of_it = |say: &&Say| matches!(say, Say::Want { file, .. } if file == KEPT_KEY);
+        says.iter().filter(of_it).count()
+    }
+
+    /// kestrel, holding kept.md no longer with skiff's copy of it
+    /// beside ([`with_a_copy_beside`]), as it hears skiff's word of a
+    /// later write of the file, after the file was written on kestrel
+    /// and before a look of kestrel's took that in: the two machines,
+    /// their ends, and what kestrel said as it heard.
+    fn heard_before_a_look() -> ((Machine, Machine), (Exchange, Exchange), Vec<Say>) {
+        let ((lost, other), (mut near, mut far), _) = with_a_copy_beside("kestrel", "skiff");
+        put_in_scratch(&other, "notes/kept.md", WRITTEN_LATER);
+        far.watch.hear_anything();
+        let said = far.look().expect("skiff looks");
+        put_in_scratch(&lost, "notes/kept.md", WRITTEN_HERE);
+        let mut heard = Vec::new();
+        for say in said {
+            if matches!(say, Say::Holds { .. }) {
+                heard.extend(near.hear(say).expect("kestrel hears what skiff holds"));
+            }
+        }
+        ((lost, other), (near, far), heard)
+    }
+
+    // Council 000089: the other end's word of a file with a copy
+    // beside, heard after the file was written here and before a
+    // look took it in, is settled as it is heard, which takes the
+    // file in, and was kept on all the same: heard again at the next
+    // look, its ask still out, it had the file asked from its start
+    // a second time. The one ask, answered, settles the two.
+    #[test]
+    fn a_word_settled_as_it_was_heard_is_not_heard_again_while_its_ask_is_out() {
+        let ((lost, other), (mut near, mut far), heard) = heard_before_a_look();
+        assert_eq!(
+            asks_of_kept(&heard),
+            1,
+            "kestrel, which settles, asks for skiff's copy as it hears of it"
+        );
+        assert!(
+            near.wanted
+                .contains_key(&(QUEST.to_owned(), KEPT_KEY.to_owned())),
+            "and that ask is out"
+        );
+        near.watch.hear_anything();
+        let looked = near.look().expect("kestrel looks");
+        assert_eq!(
+            asks_of_kept(&looked),
+            0,
+            "so its next look asks no second time"
+        );
+
+        let mut to_far: Vec<Say> = heard.into_iter().chain(looked).collect();
+        let mut again = 0;
+        for _ in 0..20 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                to_near.extend(far.hear(say).expect("skiff hears"));
+            }
+            for say in to_near {
+                let said = near.hear(say).expect("kestrel hears");
+                again += asks_of_kept(&said);
+                to_far.extend(said);
+            }
+        }
+        assert_eq!(again, 0, "nor does taking the answer ask again");
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        for machine in [&lost, &other] {
+            assert_eq!(
+                note_of(machine, "kept.md").as_deref(),
+                Some(WRITTEN_HERE),
+                "kestrel's is the file on {}",
+                machine.name
+            );
+        }
+        let later = |(name, text): &(String, String)| {
+            name.starts_with("kept.md.from-") && text == WRITTEN_LATER
+        };
+        assert_eq!(
+            notes_of(&lost).iter().filter(|note| later(note)).count(),
+            1,
+            "and what skiff wrote then stands beside it on kestrel, once"
+        );
+    }
+
+    // Council 000090: such a word let go while its ask was out would
+    // leave nothing to ask again where that ask went unanswered. It
+    // stays kept and unheard while the ask is out, and is heard at
+    // the first look after: an ask given up is asked again by it,
+    // once.
+    #[test]
+    fn a_word_kept_while_its_ask_was_out_asks_again_once_that_ask_is_given_up() {
+        let (_machines, (mut near, _far), heard) = heard_before_a_look();
+        let kept = (QUEST.to_owned(), KEPT_KEY.to_owned());
+        assert_eq!(asks_of_kept(&heard), 1, "asked as it is heard");
+        near.watch.hear_anything();
+        let looked = near.look().expect("kestrel looks");
+        assert_eq!(asks_of_kept(&looked), 0, "not again while that ask is out");
+
+        let gave_up = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
+        assert!(
+            asks_of_kept(&gave_up) == 0 && !near.wanted.contains_key(&kept),
+            "unanswered, its turn is given up, and nothing asks for it then"
+        );
+        near.watch.hear_anything();
+        let again = near.look().expect("kestrel looks");
+        assert_eq!(
+            asks_of_kept(&again),
+            1,
+            "the kept word, heard at the next look, asks for it again"
+        );
+        near.watch.hear_anything();
+        let after = near.look().expect("kestrel looks");
+        assert_eq!(
+            asks_of_kept(&after),
+            0,
+            "once: the word is let go as it is heard"
+        );
+    }
+
     #[test]
     fn a_copy_written_apart_is_put_beside_by_the_end_that_settles_too() {
         a_copy_written_apart_goes_beside("kestrel", "skiff");
