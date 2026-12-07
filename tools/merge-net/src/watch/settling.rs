@@ -35,6 +35,17 @@ use super::{
 };
 use crate::state::{Owed, Ran, State, now, short};
 
+/// What came of offering a failure owed to its hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Offered {
+    /// It stays on the list, to be offered at the hold's next write.
+    Stays,
+    /// It is written to its hold, or is no hold's any longer.
+    Settled,
+    /// It is given up, a day after it was first owed.
+    GivenUp,
+}
+
 /// Something a round found that takes longer than its tests to settle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Job {
@@ -525,59 +536,130 @@ impl<'a> Settler<'a> {
     }
 
     /// Offer each failure owed to its hold, as the hold's one writer,
-    /// and keep those that stay owed (`stays_owed`). The list is let go
+    /// and keep those that stay owed (`offer`). The list is let go
     /// while each is offered: an offer asks git and writes the hold,
     /// and `owe` and a late run's ask waited on the list through each.
+    /// The hold of one given up is asked of again (`ask_again`).
     fn pay(&self) {
         let offered: Vec<Owed> = lock(&self.unwritten).clone();
-        let settled: Vec<&Owed> = offered
+        let left: Vec<(&Owed, Offered)> = offered
             .iter()
-            .filter(|owed| !self.stays_owed(owed))
+            .map(|owed| (owed, self.offer(owed)))
+            .filter(|(_, offered)| *offered != Offered::Stays)
             .collect();
-        if settled.is_empty() {
+        if left.is_empty() {
             return;
         }
         let mut unwritten = lock(&self.unwritten);
-        unwritten.retain(|owed| !settled.contains(&owed));
+        unwritten.retain(|owed| !left.iter().any(|(left, _)| *left == owed));
         self.keep_owed(&unwritten);
+        drop(unwritten);
+        let mut asked: Vec<&str> = Vec::new();
+        for (owed, offered) in &left {
+            if *offered == Offered::GivenUp && !asked.contains(&owed.test.as_str()) {
+                asked.push(&owed.test);
+                self.ask_again(&owed.test);
+            }
+        }
     }
 
-    /// Whether `owed` stays owed once offered to its hold. It does where
+    /// Ask again whether `test`'s hold may clear, by a run at main's
+    /// newest head, now that a failure owed to it was given up. While
+    /// it was owed it held back every clear (`clear`), each answered as
+    /// done: the round went on to its next head and the look to its
+    /// next base, and the hold stood, on a test that passes, until a
+    /// round next saw main move. One written to the hold needs no ask:
+    /// it says where the test fails since, as a round's own write does.
+    ///
+    /// Where no run can be handed that is said, with why: a line that
+    /// said the test runs, for a run then dropped, sent its reader to
+    /// look for one.
+    fn ask_again(&self, test: &str) {
+        let Some(hold) = self.state.hold_of(test) else {
+            return;
+        };
+        let unasked = |why: &str| {
+            self.state.say(&format!(
+                "the hold on {test} isn't asked of again now, though what was owed to it is \
+                 given up, as {why}; a round that sees main move hands its run"
+            ));
+        };
+        // Main's head as it was last fetched. This runs inside the
+        // hold's write, and asked of the remote, a fetch that hung held
+        // that write and every write waiting behind it.
+        let Some(newest) = self.world.fetched() else {
+            return unasked("main's head isn't known here yet");
+        };
+        if self.owed_past(test, &newest).is_some() {
+            return;
+        }
+        // The run is let go where it builds what the test last failed
+        // as, so a hold naming no head it failed at gives it nothing
+        // to be told from.
+        let Some(head) = last_failed(&hold) else {
+            return unasked("its hold names no head its test failed at");
+        };
+        if self.holds(test) {
+            return unasked("a job for the test is in hand already");
+        }
+        self.state.say(&format!(
+            "{test} runs at main's newest head, {}, as what was owed to its hold and held \
+             back its clear is given up",
+            short(&newest)
+        ));
+        self.hand(Job::Forward {
+            head: head.to_owned(),
+            newest,
+            test: test.to_owned(),
+        });
+    }
+
+    /// What came of offering `owed` to its hold. It stays owed where
     /// its write failed, which is said, and where git couldn't place its
     /// head against the hold's mark, which says nothing of whether the
     /// failure is the hold's: written off then, it left the mark where
     /// it was for good. One neither written nor placed in `OWED_FOR` is
     /// given up. Each is said as it leaves the list, written or not:
     /// kept with a line, it left with none.
-    fn stays_owed(&self, owed: &Owed) -> bool {
+    fn offer(&self, owed: &Owed) -> Offered {
         let Owed { test, head, at } = owed;
         let aged = now().saturating_sub(*at) >= OWED_FOR;
         let failed = format!("that {test} failed again at {}", short(head));
-        let leaves = |how: &str| {
+        let leaves = |how: &str, left: Offered| {
             self.state.say(&format!("{failed}{how}"));
-            false
+            left
         };
         match mark_failed_again(self.world, self.state, test, head) {
-            Ok(Marked::Written) => leaves(", owed to its hold, is written to it now"),
+            Ok(Marked::Written) => {
+                leaves(", owed to its hold, is written to it now", Offered::Settled)
+            }
             Ok(Marked::Settled) => leaves(
                 " is owed to no hold now: none stands for the test, or its hold names that \
                  head or a later one",
+                Offered::Settled,
             ),
-            Ok(Marked::Unplaced(why)) if aged => leaves(&format!(
-                " is given up as owed to its hold, since git placed it against where the \
-                 test last failed at no write in a day: {why}"
-            )),
+            Ok(Marked::Unplaced(why)) if aged => leaves(
+                &format!(
+                    " is given up as owed to its hold, since git placed it against where \
+                     the test last failed at no write in a day: {why}"
+                ),
+                Offered::GivenUp,
+            ),
             Ok(Marked::Unplaced(why)) => {
                 self.say_unplaced(test, head, &why);
-                true
+                Offered::Stays
             }
-            Err(why) if aged => leaves(&format!(
-                " is given up as owed to its hold, since no write of it took in a day: {why}"
-            )),
+            Err(why) if aged => leaves(
+                &format!(
+                    " is given up as owed to its hold, since its write still fails a day \
+                     after it was first owed: {why}"
+                ),
+                Offered::GivenUp,
+            ),
             Err(why) => {
                 self.state
                     .say(&format!("{failed} stays unwritten to its hold: {why}"));
-                true
+                Offered::Stays
             }
         }
     }
