@@ -24,6 +24,7 @@ pub fn help() -> Help {
     .subcommand(review())
     .subcommand(hour())
     .subcommand(landed())
+    .subcommand(fan_out())
     .subcommand(owe())
     .exit(Exit::Usage, "it was asked wrongly")
     .exit(Exit::Failed, "its records couldn't be read or kept")
@@ -178,6 +179,36 @@ fn hour() -> Help {
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
 }
 
+fn fan_out() -> Help {
+    Help::new(
+        "fan-out",
+        "tells a lead when something outside slows the sessions under it",
+    )
+    .example(
+        "cadence fan-out --lead L --rooms-owner R --show",
+        "what it would send now, sending and keeping nothing",
+    )
+    .option("--lead ADDRESS", "the session that leads them all")
+    .option(
+        "--rooms-owner ADDRESS",
+        "who keeps the rooms and the seats' queue",
+    )
+    .option("--realm NAME", "the realm whose node is asked")
+    .option("--no-room MACHINE", "a machine that is no room")
+    .option("--seats PATH", "the record of the seats asked for")
+    .option("--copies PATH", "where the rooms' records are copied")
+    .option(
+        "--keeper RECORD=ADDRESS",
+        "who keeps bookings, heads or shares",
+    )
+    .option("--show", "say what is due; send and keep nothing")
+    .exit(
+        Exit::Usage,
+        "a flag it doesn't take, or no lead or rooms' owner",
+    )
+    .exit(Exit::Failed, "the node couldn't be read, or the state kept")
+}
+
 fn landed() -> Help {
     Help::new(
         "landed",
@@ -259,7 +290,7 @@ mod tests {
 
     /// The words each unit runs cadence with, as home.nix spells them, and
     /// cadence-spec's ask for Spec's rows (spec/src/main.rs).
-    const UNITS: [&[&str]; 6] = [
+    const UNITS: [&[&str]; 7] = [
         &[
             "tick",
             "--watcher",
@@ -303,6 +334,23 @@ mod tests {
             "/kept/open-work-counts.json",
         ],
         &["axes", "--served", "/run/words.json"],
+        &[
+            "fan-out",
+            "--lead",
+            "L",
+            "--rooms-owner",
+            "R",
+            "--realm",
+            "work",
+            "--no-room",
+            "main",
+            "--seats",
+            "/kept/seats-status.json",
+            "--copies",
+            "/kept/room-files",
+            "--keeper",
+            "bookings=B",
+        ],
         &[
             "axes",
             "--asked",
@@ -427,6 +475,7 @@ mod tests {
             // A flag another command declares reaches the command itself,
             // where a word alone is refused by the kit before it.
             (&["landed", "--to", "O"], "cadence landed --help"),
+            (&["fan-out", "--lead", "L"], "cadence fan-out --help"),
             (&["owe", "K", "--axis"], "cadence owe --help"),
             (&["owe", "--done"], "cadence owe --help"),
         ] {

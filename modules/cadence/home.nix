@@ -457,6 +457,85 @@ in
         close at the next hour.
       '';
     };
+    fanOut = {
+      lead = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "ABC123";
+        description = ''
+          The mesh address of a session that leads sessions fanned out
+          over the realm's other machines. Set, cadence-fan-out reads
+          every ten minutes what slows them from outside (a machine
+          over its room, a seat asked for and not seated, an answer
+          waited on from outside its orchestration, and the records
+          `copies` holds) and tells the session leading each one
+          slowed, and this lead only where one thing costs three or
+          more, once for each spell (src/fan_out.rs). It needs
+          `roomsOwner`: set without it, the build is refused. Null
+          runs nothing.
+        '';
+      };
+      roomsOwner = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "DEF456";
+        description = ''
+          The mesh address of the session that keeps those machines and
+          the queue of seats, which hears of each machine over its room
+          and of the seats waiting, in fields its own program reads.
+        '';
+      };
+      realm = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "work";
+        description = "The realm whose node is asked how its machines and sessions stand; null asks the account's own.";
+      };
+      noRoom = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "laptop" ];
+        description = ''
+          Machines of the realm that are no room for those sessions,
+          such as one kept busy by design, which the signal passes
+          over.
+        '';
+      };
+      seats = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
+        default = null;
+        example = "/home/me/.cache/queues/seats-status.json";
+        description = ''
+          The record the rooms' owner's queue writes of each seat asked
+          for: who asked, when, and where it stands. Null reads none.
+          Only letters, digits and `._/+-` are taken, as `openWork`
+          takes them.
+        '';
+      };
+      copies = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
+        default = null;
+        example = "/home/me/.cache/queues/room-files";
+        description = ''
+          The folder the rooms' owner copies the records kept on other
+          machines into, each with a stamp beside it of when it was
+          last read well (src/fan_out/copies.rs names them). Null reads
+          none.
+        '';
+      };
+      keepers = lib.mkOption {
+        type = lib.types.attrsOf lib.types.str;
+        default = { };
+        example = {
+          bookings = "GHI789";
+        };
+        description = ''
+          The mesh address of the session that keeps each copied record,
+          by the record's name (`bookings`, `heads` or `shares`), which
+          a line names as the one to ask.
+        '';
+      };
+    };
     path = lib.mkOption {
       type = lib.types.listOf (lib.types.either lib.types.package lib.types.str);
       default = [ ];
@@ -556,6 +635,13 @@ in
         # line to it is written without error and read by no one, so
         # every line for the orchestrator, or the watcher, went nowhere
         # with nothing saying so.
+        # A lead with no rooms' owner: the run would be refused each ten
+        # minutes for want of its second address, saying so only in its
+        # journal.
+        {
+          assertion = cfg.fanOut.lead == null || cfg.fanOut.roomsOwner != null;
+          message = "jitsusama.cadence.fanOut: `lead` is set, yet `roomsOwner` is not, and the signal tells the rooms' owner of each machine over its room: set both, or neither.";
+        }
         {
           assertion = !blank cfg.orchestrator && !blank cfg.watcher;
           message = "jitsusama.cadence.addresses: `orchestrator` or `watcher` is set as empty words, which name no session, so a line sent there is read by no one: name a session's address, or leave it null.";
@@ -846,6 +932,63 @@ in
         # rarely times the node under cadence's own load; a tick slow
         # under load past three minutes still meets one.
         OnCalendar = "*:08/10";
+        AccuracySec = "30s";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+    systemd.user.services.cadence-fan-out = lib.mkIf (cfg.fanOut.lead != null) {
+      Unit.Description = "Tells a lead what slows the sessions fanned out under it";
+      # A switch leaves a running read be, as it does the tick.
+      Unit.X-SwitchMethod = "keep-old";
+      Service = {
+        Type = "oneshot";
+        ExecStart = lib.escapeShellArgs (
+          [
+            (lib.getExe package)
+            "fan-out"
+            "--lead"
+            cfg.fanOut.lead
+            "--rooms-owner"
+            cfg.fanOut.roomsOwner
+          ]
+          ++ lib.optionals (cfg.fanOut.realm != null) [
+            "--realm"
+            cfg.fanOut.realm
+          ]
+          ++ lib.concatMap (machine: [
+            "--no-room"
+            machine
+          ]) cfg.fanOut.noRoom
+          ++ lib.optionals (cfg.fanOut.seats != null) [
+            "--seats"
+            cfg.fanOut.seats
+          ]
+          ++ lib.optionals (cfg.fanOut.copies != null) [
+            "--copies"
+            cfg.fanOut.copies
+          ]
+          ++ lib.concatLists (
+            lib.mapAttrsToList (record: address: [
+              "--keeper"
+              "${record}=${address}"
+            ]) cfg.fanOut.keepers
+          )
+        );
+        # The node it asks, as the account has it.
+        Environment = [ "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin" ];
+        Slice = "background.slice";
+        # Three asks of the node, seconds each on a machine at rest; five
+        # minutes ends a hang with half the timer's period to spare.
+        TimeoutStartSec = "5min";
+      };
+    };
+    systemd.user.timers.cadence-fan-out = lib.mkIf (cfg.fanOut.lead != null) {
+      Unit.Description = "Reads what slows the fanned-out sessions every ten minutes";
+      Timer = {
+        # At seven past each ten minutes: off the tick's two past each
+        # fifth, the path's four and the site's eight, so its three asks
+        # of the node rarely meet theirs.
+        OnCalendar = "*:07/10";
         AccuracySec = "30s";
       };
       Install.WantedBy = [ "timers.target" ];

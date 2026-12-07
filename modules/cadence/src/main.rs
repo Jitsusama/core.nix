@@ -43,6 +43,11 @@
 //! `cadence review`, run each Friday evening by a timer, sends the week's
 //! noise and blind spots to the addresses it's given (axes/review.rs).
 //!
+//! `cadence fan-out`, run each ten minutes by a timer, tells a lead
+//! when something outside its sessions slows the sessions fanned out
+//! under it: a room over, a seat not seated, an answer waited on
+//! (fan_out.rs).
+//!
 //! `cadence --help`, and each command's, say what each takes
 //! (commands.rs).
 //!
@@ -59,6 +64,7 @@ mod commands;
 mod daily;
 mod day;
 mod elsewhere;
+mod fan_out;
 mod findings;
 mod gate;
 mod health;
@@ -162,6 +168,7 @@ fn asked(context: &Context) -> Result<(), Failure> {
         "owe" => owe::run(rest, now_ms() / 1000),
         "hour" => hour::run(rest),
         "landed" => landed::run(context, rest),
+        "fan-out" => fan_out::run(rest),
         _ => Err(Failure::new(Exit::Usage, "cadence takes its command first")
             .because(format!("{command} came before it"))
             .try_this("cadence --help")),
