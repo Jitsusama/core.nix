@@ -13566,6 +13566,85 @@ mod tests {
         );
     }
 
+    // A run's output, a lent answer's body and the word that one more
+    // piece may be sent come a piece at a time, as many as a command
+    // prints or a model says, and nobody gives up on a piece. On a
+    // link a model call streams over one is in view nearly always,
+    // so held for those a share went once in a thousand frames.
+    #[tokio::test]
+    async fn a_piece_of_a_stream_in_view_holds_no_share_back() {
+        let pieces = [
+            Frame::Taken { ask: 7 },
+            Frame::Ran {
+                ask: 7,
+                ran: Ran::Out("b3V0".to_owned()),
+            },
+            Frame::Ran {
+                ask: 7,
+                ran: Ran::Err("ZXJy".to_owned()),
+            },
+            Frame::Lent {
+                ask: 7,
+                lent: Lent::Body("Ym9keQ==".to_owned()),
+            },
+        ];
+        for piece in pieces {
+            let (sender, mut frames) = mpsc::unbounded_channel();
+            let said = [wanting("one")].into_iter().chain((0..20).map(ended_at));
+            for frame in said.chain([piece.clone()]) {
+                sender.send(Ok(frame)).expect("sent");
+            }
+            let (turns, heard) = turns_of_the_passed(&mut frames, 22, false).await;
+            assert_eq!(
+                turns,
+                [16],
+                "the share is heard in its turn with {piece:?} in view: {heard:?}"
+            );
+        }
+    }
+
+    // Asks come as often as sessions steer each other, so one is in
+    // view of a busy link more often than not, and a share held for
+    // all that could be in view went once in a thousand frames. It is
+    // held for 128 heard ahead of it in all, and no further.
+    #[tokio::test]
+    async fn a_share_whose_turn_came_is_held_no_further_than_128_frames_heard_ahead() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let asks = (0_u64..).map(|ask| Frame::Stood { ask });
+        for frame in [wanting("one")].into_iter().chain(asks.take(200)) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, _) = turns_of_the_passed(&mut frames, 201, false).await;
+        assert_eq!(
+            turns,
+            [128],
+            "the share waits for asks in view when its turn came, and no more than that"
+        );
+    }
+
+    // An answer passes a run kept behind a share, so hearing ahead
+    // reaches it there too, and the share whose turn came waits for
+    // it as for any other in view.
+    #[tokio::test]
+    async fn a_share_whose_turn_came_waits_for_an_answer_that_passes_a_run_kept_behind_it() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let started = Frame::Started {
+            ask: 7,
+            reply: Err("refused".to_owned()),
+        };
+        let said = [wanting("one")].into_iter().chain((0..16).map(ended_at));
+        for frame in said.chain([run_for(3, None), started.clone()]) {
+            sender.send(Ok(frame)).expect("sent");
+        }
+        let (turns, heard) = turns_of_the_passed(&mut frames, 19, false).await;
+        assert_eq!(
+            heard[16], started,
+            "the answer is heard ahead of the share whose turn came: {heard:?}"
+        );
+        assert_eq!(turns, [17], "and the share as soon as it was: {heard:?}");
+        assert_eq!(heard[18], run_for(3, None), "the run keeps its place");
+    }
+
     // A look's time is set as the loop asks for it and not as its wait
     // is first polled: a wait the loop got to late is due when it was.
     #[tokio::test(start_paused = true)]
