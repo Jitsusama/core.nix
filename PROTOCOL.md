@@ -7797,8 +7797,9 @@ its record says, or `stopped` for one its way in said is stopped on
 purpose, as a cloud machine someone stopped, which work and carries
 never go to, as for one out of reach, but which nothing reads as
 lost; a reader too old to know `stopped` fails to read the answer,
-and a later one reads a state it doesn't know as `unreachable` and
-says so in its log, once a word),
+and a later one reads a state it doesn't know, a word or any other
+shape, as `unreachable`, and so as a machine lost until it is a
+build that knows the state, saying so in its log once a state an hour),
 `stopped` beside a `stopped` state (`since`, when it was first said
 stopped, `said`, when its way in last said so, each in whole seconds
 since the epoch, and `by`, its provider's own words; never said by the
