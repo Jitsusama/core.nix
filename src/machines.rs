@@ -1325,6 +1325,44 @@ mod tests {
     }
 
     #[test]
+    fn no_line_says_builds_where_none_is_said_or_one_machine_alone_is_in_reach() {
+        let said = built(&kestrel(), "2026-11-12T15:10:00Z");
+        let mut heron = built(&room("heron", &[]), "2026-11-12T15:10:00Z");
+        heron.state = Readiness::Unreachable;
+        // What a build from a tree with no commit to time says.
+        let unsaid = |machine: &Machine| built(machine, "1970-01-01T00:00:00Z");
+        for machines in [
+            vec![kestrel(), room("tern", &[])],
+            vec![said.clone()],
+            vec![said, heron],
+            vec![unsaid(&kestrel()), unsaid(&room("tern", &[]))],
+        ] {
+            assert_eq!(builds_line(&machines), None, "{machines:?}");
+        }
+        let drawn = one(&unsaid(&kestrel()), &look(100));
+        assert!(
+            !drawn.contains("build"),
+            "a revision of 0 is none:\n{drawn}"
+        );
+    }
+
+    #[test]
+    fn a_name_in_the_builds_line_is_held_to_one_line_and_drawn_unmarked() {
+        let odd = room("te\u{1b}]0;x\u{7}rn\r\nwren", &[]);
+        let machines = [
+            built(&kestrel(), "2026-11-12T15:10:00Z"),
+            built(&odd, "2026-11-11T09:30:00Z"),
+        ];
+        let line = builds_line(&machines).expect("a line of builds");
+        assert!(
+            line.contains(": 1 of 2. Older: te") && line.ends_with("wren (Wed 09:30)."),
+            "{line}"
+        );
+        let drawn = table(&machines, &[], &look(120));
+        assert!(!drawn.contains(['\u{1b}', '\u{7}', '\r']), "{drawn:?}");
+    }
+
+    #[test]
     fn an_amount_is_said_in_tenths_below_ten_and_whole_from_ten() {
         assert_eq!(amount(1_540_000_000, GB), "1.5");
         assert_eq!(amount(1_550_000_000, GB), "1.6");
