@@ -1908,15 +1908,32 @@ pub(crate) fn told_by_its_maker<'a>(
 
 /// Takes out of `told`, the carries each machine told this one, those
 /// of `quest` from the machine `from` that were ordered no later than
-/// `taken_back`, and answers how many. None is taken out yet.
+/// `taken_back`, when this machine last took that quest back from
+/// that one, and answers how many: the word that took the quest back
+/// is the newer, so a carry ordered before it lets nothing more
+/// ([`told_by_its_maker`]), while one ordered after it stands. One of
+/// no time stays, being no word either way.
 pub(crate) fn told_after(
     told: &mut std::collections::BTreeMap<String, Vec<Value>>,
     quest: &str,
     from: &str,
     taken_back: jiff::Timestamp,
 ) -> usize {
-    let _ = (told.len(), quest, from, taken_back);
-    0
+    let before = |line: &Value| {
+        let of = |name: &str| line.get(name).and_then(Value::as_str);
+        of("quest") == Some(quest)
+            && of("from") == Some(from)
+            && of("at")
+                .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+                .is_some_and(|at| at <= taken_back)
+    };
+    let mut spent = 0;
+    for lines in told.values_mut() {
+        let all = lines.len();
+        lines.retain(|line| !before(line));
+        spent += all - lines.len();
+    }
+    spent
 }
 
 /// Whether a session's process runs.
