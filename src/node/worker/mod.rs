@@ -25,7 +25,6 @@ use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::{Processes, Shared, write};
-use crate::forage;
 use crate::group::Pattern;
 use crate::mesh;
 use crate::store::Store;
@@ -88,6 +87,8 @@ enum Asked {
     UnnameOwn {},
     /// The asker's own hold marked parked by the node ([`own::park`]).
     ParkOwn {},
+    /// Who its book says started the asker's hold ([`own::started`]).
+    StartedOwn {},
     /// A lane sprouted below the hold the asking process runs in, as the
     /// kernel names it, on a connection of its own: its words, and at most
     /// a folder within that hold's tree.
@@ -177,6 +178,8 @@ enum Said {
     Unnamed { held: String },
     /// The hold it runs in is marked parked, as its program would.
     Parked,
+    /// Who started the hold it runs in, as this node's book says.
+    StartedOwn(own::Started),
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
     /// The lane its cell sprouted beside ended, as its room answered.
@@ -439,6 +442,7 @@ pub(super) async fn serve<S: Store>(
         Ok(asked @ (Asked::AgainOwn(_) | Asked::UnnameOwn {} | Asked::ParkOwn {})) => {
             let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
         }
+        Ok(Asked::StartedOwn {}) => own::tell_started(&shared, client, writing).await,
         Ok(Asked::Sprout(asked)) => {
             let reply = sprout::sprout(&shared, client, &asked)
                 .await
@@ -527,6 +531,7 @@ impl<S: Store> Present<'_, S> {
                         reply
                     }
                     Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
+                    Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
                     Ok(
                         Asked::Watch { .. } | Asked::Cells(_) | Asked::Hyphae(_) | Asked::Wanted(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
@@ -752,20 +757,12 @@ impl<S: Store> Present<'_, S> {
     }
 }
 
-/// The names a presence of `session` saying `body` answers to: its id and
-/// each address it lists.
-fn names(session: &str, body: &Value) -> Vec<String> {
-    let mut names = forage::addresses(body.get("addresses").unwrap_or(&Value::Null));
-    names.push(session.to_owned());
-    names
-}
-
 // Declared where their code stood, apart from the modules below, which
 // main changes as this does.
 mod holding;
 #[cfg(test)]
 use holding::holding_of;
-use holding::{Holding, Told};
+use holding::{Holding, Told, names};
 
 mod message;
 #[cfg(test)]

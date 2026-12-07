@@ -5,10 +5,18 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use super::names;
+use crate::forage;
 use crate::group::Group;
 use crate::listed::{Why, counted};
 use crate::mesh;
+
+/// The names a presence of `session` saying `body` answers to: its id and
+/// each address it lists.
+pub(super) fn names(session: &str, body: &Value) -> Vec<String> {
+    let mut names = forage::addresses(body.get("addresses").unwrap_or(&Value::Null));
+    names.push(session.to_owned());
+    names
+}
 
 /// The session a connection is present as, and what it hears.
 #[derive(Debug, Clone)]

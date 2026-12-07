@@ -84,7 +84,9 @@ area, each a module of `tests.rs` that shares its helpers:
   writes the mark a program would for the hold the kernel shows its
   asker below, on a connection of its own or one that holds a
   presence, and marks none for a process in no hold or one that took
-  the asker's number.
+  the asker's number. And who started that hold, as the node's book
+  of starts says: the cell an agent's start counted toward, and of
+  no start that the person asked it.
 - `reads.rs`: the realm a room's session reads. A hold the node started
   looser than strict reads every session and machine, where work would
   go and what a read of the cells lists, each as the node's own socket
