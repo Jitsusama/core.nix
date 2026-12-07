@@ -3863,6 +3863,51 @@ mod tests {
     }
 
     #[test]
+    fn what_an_earlier_carry_left_is_not_this_carrys_however_lately_it_changed() {
+        let handover = tempfile::tempdir().expect("a handover");
+        let handover = handover.path();
+        let began: jiff::Timestamp = "2026-11-15T16:00:00Z".parse().expect("a time");
+        let stamped = |path: &Path, before: Duration| {
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .and_then(|file| file.set_modified(SystemTime::from(began) - before))
+                .expect("stamped before the carry");
+        };
+        let read = |session: &str| {
+            refused(handover, session, began, &Unreadable::default(), |error| {
+                panic!("{session}'s refusal was read: {error}")
+            })
+        };
+        // Changed a tick before, and saying a time before the carry.
+        let earlier = handover.join("s-earlier.refused.json");
+        fs::write(
+            &earlier,
+            r#"{"session": "s-earlier", "why": "a lease", "at": "2026-11-15T15:59:59.9995Z"}"#,
+        )
+        .expect("an earlier refusal");
+        stamped(&earlier, Duration::from_millis(1));
+        assert_eq!(
+            (refusals(handover, began).expect("read"), read("s-earlier")),
+            (Vec::new(), None),
+            "the time it says is before this carry, so it is an earlier one's"
+        );
+        // Changed three seconds before, and naming another session.
+        let odd = handover.join("s-odd.refused.json");
+        fs::write(
+            &odd,
+            r#"{"session": "s-other", "why": "a lease", "at": "2026-11-15T16:00:01Z"}"#,
+        )
+        .expect("another's name");
+        stamped(&odd, Duration::from_secs(3));
+        assert_eq!(
+            (refusals(handover, began).expect("read"), read("s-odd")),
+            (Vec::new(), None),
+            "one changed well before is passed over unread, so it stops no carry"
+        );
+    }
+
+    #[test]
     fn a_session_is_seen_refusing_or_leaving_only_since_the_carry() {
         let handover = tempfile::tempdir().expect("a handover");
         let handover = handover.path();
