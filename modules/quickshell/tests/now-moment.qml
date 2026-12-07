@@ -4155,9 +4155,10 @@ ShellRoot {
     // Sessions to Reopen says an ending of its own for the last boot's
     // alone, so holding a session another machine carried here it took no
     // d and stood at For You's top, against Joel's rule of 2026-12-06 (a
-    // review round's finding). Holding one, d reads Clear It: the last
-    // boot's are put off as Not Now does, the row leaves For You and every
-    // count, and it's back once a session comes that wasn't there, or on u.
+    // review round's finding). Holding one, d reads Clear It: the row
+    // leaves For You and every count, and it's back once a session comes
+    // that wasn't there, or on u. It puts nothing off, the last boot's
+    // neither, since the daemon's put-off has no way back for u to take.
     // A session keeps pi's id for it, so the same one left by a later boot
     // or carried here again is one that wasn't there; and the tray counts
     // the sessions themselves, so it leaves the row out while Agents has
@@ -4232,12 +4233,11 @@ ShellRoot {
         const there = [true, 2, 2, "2", "2 to do",
             "Sessions to Reopen \u00b7 1 more"];
         const out = [false, 1, 1, "1", "1 to do", "Sign In"];
-        const wanted = [there.concat([0]), out.concat([1]), there.concat([1]), there.concat([1]),
-            out.concat([1]), there.concat([1]), there.concat([2]), out.concat([3]),
-            out.concat([3]), there.concat([3])];
-        expect("Sessions to Reopen taken out of For You with d puts the last boot's off and is "
-            + "off every count, Agents' row made or not, back on a session that wasn't there, "
-            + "the same one offered anew, or on u",
+        const wanted = [there, out, there, there, out, there, there, out, out, there]
+            .map(step => step.concat([0]));
+        expect("Sessions to Reopen taken out of For You with d is off every count, Agents' row "
+            + "made or not, nothing put off by it, back on a session that wasn't there, the "
+            + "same one offered anew, or on u",
             JSON.stringify(steps) === JSON.stringify(wanted), JSON.stringify(steps));
         now.givenLeaves({});
         holds([], []);

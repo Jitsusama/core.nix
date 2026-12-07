@@ -2441,9 +2441,11 @@ Provider {
     // any of those the row took no d and stood at For You's top until
     // each was reopened or forgotten (Joel, 2026-12-06: rows "that are
     // not removable"). Holding one, d reads Clear It in Not Now's place:
-    // the last boot's are put off as Not Now does, and the row leaves For
-    // You and its counts until a session comes that wasn't there; u puts
-    // it back with what's left. Nothing is forgotten: Agents lists them.
+    // the row leaves For You and its counts until a session comes that
+    // wasn't there, and u puts it back whole. Nothing is put off or
+    // forgotten by it, the last boot's neither: the daemon's put-off has
+    // no way back, so with it u would have said the row was back while
+    // those sessions were offered nowhere. Agents lists them all.
     function reopenRow(row) {
         return keptAlike(itemsKept, ForYouGone.reopenKey(), [row], () => Object.assign({}, row,
             { operands: () => provider.reopenOperands(row) }));
@@ -2454,10 +2456,7 @@ Provider {
             return own;
         const key = ForYouGone.reopenKey();
         const taking = gone => ForYouGone.heldTaken(gone, key, provider.reopenNames());
-        return own.filter(one => one?.act !== "ending").concat([clearIt(key, taking, out => {
-            if (out && Sessions.lastBoot.length > 0)
-                Sessions.putOffLastBoot();
-        })]);
+        return own.filter(one => one?.act !== "ending").concat([clearIt(key, taking)]);
     }
     readonly property string first: toReopen !== null ? toReopen.name
         : sessions.length > 0
