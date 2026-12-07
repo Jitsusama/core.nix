@@ -1,0 +1,210 @@
+//! The merge requests of the lead's changes, from a table a reader on
+//! this machine lays: tab-separated with a header row opening
+//! `change`, and beside it a stamp file as the copied records have
+//! (copies.rs). A row is a change's newest request: `change` (its
+//! number alone, since a row opening `#` is a note), `branch`, `asked` and `ended` (times, `ended` empty or `-` while it
+//! stands), `code` (why it ended, or `-`), `asked_head` and `head`
+//! (the head it was asked at and the change's head now) and `blockers`
+//! (how many things still bar the merge, `-` where that went unread).
+//!
+//! Two ways a request costs its writer, counted over one account's
+//! two days of requests: 98 of 100 merged within forty minutes of
+//! being asked, so one standing longer with nothing left to approve is
+//! the queue's; and one refused or thrown out, most often asked while
+//! a required check was still pending, which its writer learns of
+//! only by looking. A request that waits on an approval is nobody's to
+//! press and is never said, nor is one its writer took out, nor one
+//! whose change has a new head since, which its writer is on, nor one
+//! that ended a day ago or more, which its writer has left.
+//!
+//! The table names no session. A request is told to the hub the heads'
+//! table names for its change, where that is a session under the
+//! lead, else to the keeper of `merges` where one was given.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde_json::Value;
+
+use super::copies::{Row, cell, copied};
+use super::{COSTS_THE_LEAD_AT, Line, Look, State, stamped};
+
+/// The first name of the table's header.
+const FIRST: &str = "change";
+/// How long a request may stand in the queue with nothing left to
+/// approve, in seconds, before it is said.
+const STOOD: i64 = 2400;
+/// How long a request refused may be left with no new head and no new
+/// request, in seconds, before it is said.
+const LEFT: i64 = 1800;
+/// How long ago a request may have ended, in seconds, and still be
+/// one its writer waits on.
+const LONG_LEFT: i64 = 86_400;
+/// The code of a request its own writer took out of the queue.
+const TAKEN_OUT: &str = "user_dequeue";
+
+/// A request that costs its writer: the key it is kept by, its
+/// change's number, how a line names it, and whether it still stands.
+struct Wait {
+    key: String,
+    change: String,
+    named: String,
+    stands: bool,
+}
+
+/// The table's rows as last laid at `path`, or nothing where none is
+/// there yet.
+///
+/// # Errors
+///
+/// When `path` names no file, or the table reads as no copy does
+/// ([`copied`]).
+pub fn record(path: &Path, now: i64) -> Result<Option<Vec<Row>>, String> {
+    let name = path.file_name().and_then(|name| name.to_str());
+    let (Some(folder), Some(name)) = (path.parent(), name) else {
+        return Err("its path names no file".to_owned());
+    };
+    copied(folder, name, FIRST, now)
+}
+
+/// A change's number as either table writes it: its digits alone.
+pub fn numbered(change: &str) -> String {
+    change.chars().filter(char::is_ascii_digit).collect()
+}
+
+/// What a row costs its writer at `now`, or nothing where it costs
+/// nothing a line would cure.
+fn wait(row: &Row, now: i64) -> Option<Wait> {
+    let change = numbered(cell(row, "change"));
+    let asked = cell(row, "asked");
+    let asked_at = stamped(asked)?;
+    if change.is_empty() {
+        return None;
+    }
+    let key = format!("{change}:{asked}");
+    let branch = cell(row, "branch");
+    let (named, stands) = match cell(row, "ended") {
+        "" | "-" => {
+            let age = now - asked_at;
+            if age < STOOD || cell(row, "blockers") != "0" {
+                return None;
+            }
+            let named = format!("#{change} ({branch}) stands {} min", age / 60);
+            (named, true)
+        }
+        ended => {
+            let age = now - stamped(ended)?;
+            let head = cell(row, "head");
+            let code = cell(row, "code");
+            let waited_on = (LEFT..LONG_LEFT).contains(&age);
+            if !waited_on || code == TAKEN_OUT || head.is_empty() || head != cell(row, "asked_head")
+            {
+                return None;
+            }
+            let why = match code {
+                "" | "-" => "refused",
+                code => code,
+            };
+            let named = format!("#{change} ({branch}) ended {why} {} min ago", age / 60);
+            (named, false)
+        }
+    };
+    Some(Wait {
+        key,
+        change,
+        named,
+        stands,
+    })
+}
+
+/// What is due of the merge requests: each that costs its writer said
+/// once to its change's hub by `hubs`, where that is a session under
+/// the lead, else to the keeper of `merges`; one with neither is left
+/// unsaid, so it is said once it has either. Three or more standing at
+/// once are the queue's own slowness, said once a spell to the lead of
+/// them all.
+pub fn lines(
+    look: &Look,
+    rows: &[Row],
+    hubs: &BTreeMap<String, String>,
+    state: &mut State,
+) -> Vec<Line> {
+    let waits: Vec<Wait> = rows.iter().filter_map(|row| wait(row, look.now)).collect();
+    state
+        .merges
+        .retain(|kept, _| waits.iter().any(|wait| wait.key == *kept));
+    let keeper = look.who.keepers.get("merges").map(String::as_str);
+    let mut by_hub: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut hubless: Vec<&str> = Vec::new();
+    for wait in &waits {
+        if state.merges.contains_key(&wait.key) {
+            continue;
+        }
+        let hub = hubs.get(&wait.change).map_or("", String::as_str);
+        let theirs = if look.under(hub) {
+            by_hub.entry(hub).or_default()
+        } else if keeper.is_some() {
+            &mut hubless
+        } else {
+            // Nobody to tell: left unsaid, for when it has a hub.
+            continue;
+        };
+        theirs.push(&wait.named);
+        state.merges.insert(wait.key.clone(), Value::from(look.now));
+    }
+    let cure = "Cheapest cure: for one that ended, read the refusal on its change and ask again \
+                once its required checks pass; for one that stands, read what its batch waits \
+                on and go on with work that doesn't stand on it. Said once for each request.";
+    let mut due: Vec<Line> = by_hub
+        .iter()
+        .map(|(hub, theirs)| {
+            let text = format!(
+                "Cadence signal: merge requests of your changes costing their writers now, {}: \
+                 {}. {cure}",
+                theirs.len(),
+                theirs.join("; ")
+            );
+            Line::new(hub, text)
+        })
+        .collect();
+    if let Some(keeper) = keeper.filter(|_| !hubless.is_empty()) {
+        let text = format!(
+            "Cadence signal: merge requests costing their writers now, {}, whose changes the \
+             heads' table gives no hub under {}, so each one's writer is yours to tell: {}. \
+             {cure}",
+            hubless.len(),
+            look.who.lead,
+            hubless.join("; ")
+        );
+        due.push(Line::new(keeper, text));
+    }
+    due.extend(queue(look, &waits, state));
+    due
+}
+
+/// The lead's line while three or more requests stand in the queue at
+/// once, said once for the spell.
+fn queue(look: &Look, waits: &[Wait], state: &mut State) -> Option<Line> {
+    let standing: Vec<&str> = waits
+        .iter()
+        .filter(|wait| wait.stands)
+        .map(|wait| wait.named.as_str())
+        .collect();
+    if standing.len() < COSTS_THE_LEAD_AT {
+        state.queue_stood = None;
+        return None;
+    }
+    if state.queue_stood.is_some() {
+        return None;
+    }
+    state.queue_stood = Some(Value::from(look.now));
+    let text = format!(
+        "Cadence signal: {} merge requests have stood in the queue forty minutes or more with \
+         nothing left to approve: {}. Cheapest cure: none of their writers': the queue is slow \
+         or held, so its keepers are the ones to ask, and work that doesn't stand on these goes \
+         on. Said once while three or more stand so.",
+        standing.len(),
+        standing.join("; ")
+    );
+    Some(Line::new(&look.who.lead, text))
+}

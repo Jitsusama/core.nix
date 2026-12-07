@@ -62,7 +62,7 @@ pub struct Spell {
 pub fn machines(balance: &str) -> Result<Vec<Machine>, String> {
     let line = balance
         .lines()
-        .find(|line| !line.trim().is_empty())
+        .rfind(|line| !line.trim().is_empty())
         .ok_or("the balance said nothing")?;
     let read: Value =
         serde_json::from_str(line).map_err(|err| format!("the balance isn't JSON: {err}"))?;
@@ -122,6 +122,11 @@ pub fn lines(
     let mut due = Vec::new();
     for machine in by_name {
         let Some(crowded) = machine.crowded() else {
+            // Facts that place nothing break a run of reads: a spell
+            // not yet said starts over, and one said stays said.
+            if spells.get(&machine.name).is_some_and(|spell| !spell.said) {
+                spells.remove(&machine.name);
+            }
             continue;
         };
         if !crowded {

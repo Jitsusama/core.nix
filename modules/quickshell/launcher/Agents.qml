@@ -493,6 +493,10 @@ Provider {
     // brought up to now a frame later, its fill not waiting on the line.
     readonly property var rowsKind: rowsLink.item
     readonly property int shutPace: 10000
+    // So an opening draws what it held then, and its first change after
+    // is it catching up: Agents opened just after sessions ended and one
+    // began showed the ended dimmed on top and the one begun last.
+    catchesUp: true
     LazyLoader {
         id: rowsLink
         active: !!Quickshell.env("XDG_RUNTIME_DIR")

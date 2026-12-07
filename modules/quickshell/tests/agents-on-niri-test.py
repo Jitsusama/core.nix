@@ -5296,6 +5296,82 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
         heard_leave(shell, "OUTONE", "OUTTWO", "OUTMORE")
 
 
+def agents_stand(shell: Shell, went: set[str], began: str) -> int:
+    """Wait until Agents lists `began` among its sessions, none of `went` there; say where."""
+
+    def among_sessions(shown: Json) -> int:
+        listed = [one["is"] for one in shown["things"]]
+        others = [at for at, one in enumerate(listed) if not one.startswith("agent:")]
+        at = listed.index(began) if began in listed else len(listed)
+        return at if at < min(others, default=len(listed)) else -1
+
+    def as_it_stands(shown: Json) -> bool:
+        return among_sessions(shown) >= 0 and not any(one["is"] in went for one in shown["things"])
+
+    shell.launcher_until(as_it_stands)
+    return among_sessions(shell.showing())
+
+
+def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell: Shell) -> None:
+    """Agents opened just after sessions ended and one began lists them as they stand.
+
+    Shut, the shell hears Agents' rows only once a pace, so an opening draws what it held and
+    catches up once its frame is drawn. Held still as a change under his eyes is, the ended
+    stood dimmed among the sessions and the one begun came last, below Start New Work, until
+    his next key (the launcher's lead, 2026-12-07). The catching up is the place still being
+    made: it lists the one begun among the sessions with the ended gone. A session ending
+    after that, with Agents open and no key pressed, still dims where it stood.
+    """
+    went = ("WENTONE", "WENTTWO", "WENTMORE")
+    since = datetime.now(UTC).isoformat()
+    asks = {"kind": "question", "since": since, "said": "Which now?"}
+    # The harness switched the making off as the shell started; asked by nobody, the shell
+    # went by half a second, as it ships.
+    assert shell.making_shipped == "was 500", f"the shell started {shell.making_shipped}"
+    # A builder under load answers later than any bound that suits a desk, and no case here
+    # judges a time, so the bound, off for every other case, is set far out; Steady's own
+    # cases hold it.
+    shell.as_account(shell.ipc("makingWithin", "600000"))
+    for address in went:
+        lay(address, f"{address.title()} Quest", {"state": "listening", "busy": False})
+    try:
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        theirs = {f"agent:{address}" for address in went}
+        shell.launcher_until(
+            lambda shown: theirs <= {one["is"] for one in shown["things"] if not one["gone"]}
+        )
+        shell.close_launcher()
+        # Shut, and inside one pace: three end and one begins.
+        for address in went:
+            (PRESENCE / f"{address.lower()}.json").unlink()
+        for address in went:
+            left_the_node(f"s-{address.lower()}")
+        lay("CAMENEW", "Came New Quest", {"state": "listening", "busy": False, "wants": asks})
+        deadline = time.monotonic() + 10
+        while "session:s-camenew" not in held_by_node():
+            assert time.monotonic() < deadline, "the node never held the session begun"
+            time.sleep(0.1)
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        at = agents_stand(shell, theirs, "agent:CAMENEW")
+        # It ends now, open and no key pressed: a change under his eyes, dimmed where it stood.
+        (PRESENCE / "camenew.json").unlink()
+        shell.launcher_until(
+            lambda shown: (
+                shown["things"][at]["is"] == "agent:CAMENEW" and shown["things"][at]["gone"]
+            )
+        )
+    finally:
+        shell.as_account(shell.ipc("makingWithin", "0"))
+        for address in (*went, "CAMENEW"):
+            (PRESENCE / f"{address.lower()}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        for address in (*went, "CAMENEW"):
+            left_the_node(f"s-{address.lower()}")
+        heard_leave(shell, *went, "CAMENEW")
+
+
 def no_words_come_back(shell: Shell, drawn: Callable[[Json], bool], why: str) -> None:
     """Hold that the field stays empty once the Talk opened again has drawn what it held.
 

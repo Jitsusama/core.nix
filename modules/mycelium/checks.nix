@@ -7465,34 +7465,49 @@ onLinux {
         # Another machine asking how the take of the build this machine
         # runs went, answered as this machine's node says it. Whoever
         # judges a build good for every room reads each room's own word,
-        # from a room beside it as readily as from its maker: so an end
-        # asks its node wherever its link proved the other end's name, by
-        # the key it came in by or by this node's own dial of a line of a
-        # file its `--ssh-file` names, whatever that machine is to this
-        # one. A dial that pins no name proves none: a program's pins
-        # none, nor does the dial of an `--ssh` word, the one core makes
-        # for each machine `links` names, and no module of core passes
-        # `--ssh-file`. So on a machine core builds an end is proved by
-        # the key its link came in by alone, and the end that dialled
-        # refuses the machine it dialled. An end not proved is refused.
-        # An asker sends the frame only to an end whose hello says
+        # from a room beside it as readily as from its maker: so this
+        # machine's end of a link asks its node on either of two grounds,
+        # whatever the other machine is to this one, and refuses the ask
+        # where neither holds. One is the key the link came in by, which
+        # proves the other machine's name. The other is this node's own
+        # dial, where that dial pins the name of the machine it reaches,
+        # goes over no way a provider's program keeps and reaches no
+        # machine the node can give back. One dial is so, a line of a
+        # file `--ssh-file` names: it pins the name its link first says,
+        # and behind that name is no key's proof but the word of the
+        # line's writer, with a host key only as far as the options the
+        # node dials with hold the far end to one, which it neither sets
+        # nor checks. No module of core passes `--ssh-file`. The dials
+        # core does make are not so. That of an `--ssh` word, one for
+        # each machine `links` names, pins no name. That through a
+        # provider's program does pin a name: of a machine the node made,
+        # the one its provider said as it made it, or else, as of a
+        # machine a line of the `--vias-file` names, the one its link
+        # first says. But it goes over a way the program keeps, to a
+        # machine the node can give back. So on a machine core builds the
+        # ask is answered only over a link that came in by a key, and
+        # over a link this node dialled it is refused. Whether a room's
+        # end so answers its maker rests on how the provider's program
+        # brings the link in there, which this list doesn't read. An
+        # asker sends the frame only to a link end whose hello says
         # `stood`, since one older would skip a frame it can't read: that
-        # word is the link end's own and no condition on
-        # who is answered, and an end whose node is older than the word
-        # hands the asker that node's refusal of an ask it can't read. The
-        # answer holds this machine's name and clock; the build its node
-        # runs, by store path, commit and the commit's time; when the
-        # node began; when the take pointed its link and whether a room
-        # beside passed it on; when its health passed; the starts since;
-        # the build it last went back from, with when and why, a health
+        # word is the link end's own and no condition on who is answered,
+        # and a link end whose node is older than the word hands the
+        # asker that node's refusal of an ask it can't read. The answer
+        # holds this machine's name and clock; the build its node runs,
+        # by store path, commit and the commit's time; when the node
+        # began; when the take pointed its link and whether a room beside
+        # passed it on; when its health passed; the starts since; the
+        # build it last went back from, with when and why, a health
         # check's own words cut to 600 characters with none that controls
         # a terminal; how many sessions it held then and holds now, and
         # whether all were kept; and the machine it borrows model calls
         # from. It holds no session's id and nothing the asker chose, and
-        # the ask changes nothing here. Each end of a link has at most two
-        # such asks with its node at once and refuses one past them. Read at
-        # mycelium e8658844, where it came in, and again at 9069eb1c, the
-        # lock it is named with.
+        # the ask changes nothing here. Each end of a link has at most
+        # two such asks with its node at once and refuses one past them.
+        # Read at mycelium e8658844, where it came in, and named with the
+        # lock at 9069eb1c; read again at 3397dfbf, the lock after it,
+        # which these words are from.
         "frame Stood"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
