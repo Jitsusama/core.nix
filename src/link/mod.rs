@@ -4786,7 +4786,20 @@ impl HeldBack {
 /// to say, and that the log was told of. The other end says a presence
 /// again at each change of its session, so a refusal that stands would
 /// otherwise be said at every change; each is said once, until its
-/// presence is kept or the other end says it ended. A stub that waits
+/// presence is kept or the other end says the end of one this link
+/// kept, by its own put or an earlier link's that its Have named
+/// living. The end of one it never kept moves nothing it holds, and a
+/// node tells a worker the end and the stub of a session that parks
+/// and wakes by turns, so forgetting at each said the refusal at each.
+/// It remembers [`Self::MOST`] sessions, as a link stands for days
+/// and each refused once would else be held as long: at that many it
+/// lets go of those whose presence it holds back to put again no
+/// longer ([`Self::room_for`]), and where each still is, a refusal
+/// of one more is left unsaid, since forgetting any told would say
+/// it again at the next change in presence, when each held back is
+/// put again. The presences it hears refused and leaves unsaid it
+/// counts, and says how many as the link ends; one this link puts
+/// again itself is none of them. A stub that waits
 /// behind the word of the machine it names ([`store::waits_behind`]) is
 /// never said: a node tells a machine of each session living through
 /// its other links, whether or not that session's machine links this
@@ -4794,9 +4807,23 @@ impl HeldBack {
 /// outright, its session come to be held under a third machine, is said
 /// as any other is.
 #[derive(Default)]
-struct Refusals(HashSet<String>);
+struct Refusals {
+    /// The sessions whose refusal the log was told of.
+    told: HashSet<String>,
+    /// The other end, once a refusal of its went unsaid.
+    other: String,
+    /// How many presences it said that were refused and left unsaid.
+    unsaid: u64,
+    /// Whether every session told was still held back when room was
+    /// last looked for, so none is looked for again until one ends
+    /// or is kept.
+    full: bool,
+}
 
 impl Refusals {
+    /// The most sessions remembered as told.
+    const MOST: usize = 1024;
+
     /// Whether `put`, of `session`'s presence, is one to tell the log of:
     /// any refusal but a stub's that waits, which never is, and one as
     /// not the other end's to say, which is told only the first time.
@@ -4804,16 +4831,61 @@ impl Refusals {
         match put {
             Err(error) if store::waits_behind(error) => false,
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-                self.0.insert(session.to_owned())
+                let room = self.told.len() < Self::MOST || self.told.contains(session);
+                room && self.told.insert(session.to_owned())
             }
             _ => true,
         }
     }
 
+    /// Makes room to tell of `session`'s refusal where
+    /// [`Self::MOST`] are told and it is none of them: each told that
+    /// `stands` says is held back no longer is let go, its session
+    /// ended since or its presence dropped.
+    fn room_for(&mut self, session: &str, stands: impl Fn(&str) -> bool) {
+        if self.told.len() >= Self::MOST && !self.full && !self.told.contains(session) {
+            self.told.retain(|told| stands(told));
+            self.full = self.told.len() >= Self::MOST;
+        }
+    }
+
+    /// Counts a presence `other` said that was refused as one told
+    /// before, and so left unsaid.
+    fn unsaid(&mut self, other: &str) {
+        if self.unsaid == 0 {
+            other.clone_into(&mut self.other);
+        }
+        self.unsaid += 1;
+    }
+
     /// Forgets that `session` was refused, as its presence was kept or
     /// has ended, so a later refusal is told again.
     fn forget(&mut self, session: &str) {
-        self.0.remove(session);
+        self.told.remove(session);
+        self.full = false;
+    }
+
+    /// Marks that a session ended, so one told may be held back no
+    /// longer and room is looked for again.
+    fn ended(&mut self) {
+        self.full = false;
+    }
+}
+
+impl Drop for Refusals {
+    /// A link that ends with refusals unsaid says how many, so none
+    /// goes uncounted.
+    fn drop(&mut self) {
+        if self.unsaid > 0 {
+            said!(
+                "{}'s link ended having said {} more presences that were refused as not its \
+                 to say, each of a session whose refusal was said before or past the {} \
+                 it remembers",
+                self.other,
+                self.unsaid,
+                Self::MOST
+            );
+        }
     }
 }
 
@@ -7399,8 +7471,10 @@ impl<S: Store> End<S> {
     }
 
     /// Lets go of `session`, which the other end said has ended there: its
-    /// presence, any word of it held back to put again, and its refusal,
-    /// so one said of it later is said again.
+    /// presence, any word of it held back to put again, and, where this
+    /// link kept it or an earlier one did that its Have named living,
+    /// its refusal, so one said of it later is said again.
+    /// The refusal of one it never kept stands ([`Refusals`]).
     ///
     /// The store is asked first, so an end it can't carry out leaves
     /// what the link holds of the session as it was for the next try
@@ -7414,15 +7488,16 @@ impl<S: Store> End<S> {
     /// about, and wait on another worker's id for good.
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
         self.store.remove_presence(session, &self.other)?;
-        self.carried.remove(session);
-        self.lived.remove(session);
+        if self.carried.remove(session) | self.lived.remove(session) {
+            self.refusals.forget(session);
+        }
+        self.refusals.ended();
         self.routes.remove(session);
         self.spoken.remove(session);
         self.unkept.remove(session);
         self.unproven.remove(session);
         self.stripped.remove(session);
         self.renamed.remove(session);
-        self.refusals.forget(session);
         Ok(())
     }
 
@@ -8263,8 +8338,11 @@ impl<S: Store> End<S> {
         self.unproven.remove(session);
         let body = self.stamped(body, held, started_by);
         let put = self.keep_presence(session, body, leases);
+        (self.refusals).room_for(session, |told| self.unkept.contains_key(told));
         if self.refusals.first(session, &put) {
             self.kept(session, put);
+        } else if put.is_err_and(|error| !store::waits_behind(&error)) {
+            self.refusals.unsaid(&self.other);
         }
     }
 
@@ -8483,6 +8561,7 @@ impl<S: Store> End<S> {
                 // A stub that waited was never said, so one refused
                 // outright since is, once, as it would have been.
                 let put = Err(error);
+                (self.refusals).room_for(&session, |told| self.unkept.contains_key(told));
                 if stub && self.refusals.first(&session, &put) {
                     self.kept(&session, put);
                 }
@@ -21206,6 +21285,284 @@ mod tests {
         says(&mut far_writing, &[present("kest02")]).await;
         until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
         assert_eq!(said_times(refused), 1, "and says it once");
+    }
+
+    // A room said one session's end and its presence by turns, and home
+    // told each to that room's siblings: a stub's end, then a stub. A
+    // sibling that held the session under another machine's word
+    // refused the stub each time, and each end had made its link forget
+    // that it said so: 3,861 such lines in 51 minutes of one home's
+    // journal on 7 December 2026, 2,493 of them of a session said three
+    // times or more. An end of a session this link never kept moves
+    // nothing this link holds, so what it said of it stands.
+    #[tokio::test]
+    async fn a_refusal_stays_said_through_an_end_of_a_session_the_link_never_kept() {
+        let skiff = Memory::default();
+        let relayed = json!({
+            "session": "tern01", "addresses": [], "groups": [], "relayedFrom": "osprey",
+        });
+        skiff
+            .put_presence("tern01", "tern", &relayed)
+            .expect("tern's word of it, as another machine's");
+        let (_skiff_end, far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let said = opens_saying("kestrel", vec![stub_of_terns("tern01"), present("kest01")]);
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        let refused = "refused tern01 from kestrel";
+        assert_eq!(
+            said_times(refused),
+            1,
+            "kestrel's stub of it as tern's waits behind no word of tern's, and is said: {:?}",
+            crate::lines::said()
+        );
+
+        for turn in ["kest02", "kest03", "kest04"] {
+            let ended = Frame::Ended {
+                session: "tern01".to_owned(),
+            };
+            says(
+                &mut far_writing,
+                &[ended, stub_of_terns("tern01"), present(turn)],
+            )
+            .await;
+            until(&skiff, |store| lives_on(store, turn, "kestrel")).await;
+        }
+        assert_eq!(
+            said_times(refused),
+            1,
+            "an end of one this link never kept leaves its refusal said: {:?}",
+            crate::lines::said()
+        );
+        assert!(
+            lives_on(&skiff, "tern01", "tern"),
+            "and tern's word of it stands"
+        );
+
+        // None goes uncounted: the link says as it ends how many it
+        // left unsaid.
+        far_writing.shutdown().await.expect("shut");
+        drop((far_writing, far_reading));
+        let ended = said_holding("link ended having said 3 more presences").await;
+        assert!(
+            ended.starts_with("kestrel's link ended"),
+            "the three stubs it refused unsaid are counted as the link ends: {ended}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refusal_of_a_session_the_link_kept_is_said_again_once_it_ends() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let said = opens_saying("kestrel", vec![present("kest01")]);
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        let refused = "refused kest01 from kestrel";
+        assert_eq!(said_times(refused), 0, "kept, with nothing to say");
+
+        // The session comes to live here, so kestrel's word of it is
+        // kestrel's to say no longer.
+        skiff.start_here("kest01", json!({"session": "kest01"}), true);
+        let titled = |title: &str| Frame::Presence {
+            session: "kest01".to_owned(),
+            body: json!({"session": "kest01", "title": title}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[titled("one"), titled("two"), present("kest02")],
+        )
+        .await;
+        until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
+        assert_eq!(
+            said_times(refused),
+            1,
+            "refused, and said once however often it is said: {:?}",
+            crate::lines::said()
+        );
+
+        let ended = Frame::Ended {
+            session: "kest01".to_owned(),
+        };
+        says(
+            &mut far_writing,
+            &[ended, titled("three"), present("kest03")],
+        )
+        .await;
+        until(&skiff, |store| lives_on(store, "kest03", "kestrel")).await;
+        assert_eq!(
+            said_times(refused),
+            2,
+            "the end of one this link kept is its to forget by: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Our council on the first mend (000121): with nothing forgetting
+    // a refusal at its session's end, what a link remembers it told
+    // wants a bound, and one that forgets all it told at the bound
+    // says every refusal again at each pass once more stand than it:
+    // a link puts each refused presence again at every change. Past
+    // what it remembers, a refusal is left unsaid and counted.
+    #[tokio::test]
+    async fn a_link_says_no_more_refusals_than_it_remembers_and_counts_the_rest() {
+        const REMEMBERED: usize = 1024;
+        const OVER: usize = 6;
+        let skiff = Memory::default();
+        let named = |n: usize| format!("tern{n:04}");
+        for n in 0..REMEMBERED + OVER {
+            let relayed = json!({
+                "session": named(n), "addresses": [], "groups": [], "relayedFrom": "osprey",
+            });
+            skiff
+                .put_presence(&named(n), "tern", &relayed)
+                .expect("tern's word of it, as another machine's");
+        }
+        let (skiff_end, far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let stubs = || (0..REMEMBERED + OVER).map(|n| stub_of_terns(&named(n)));
+        let twice: Vec<Frame> = stubs().chain(stubs()).chain([present("kest01")]).collect();
+        says(&mut far_writing, &opens_saying("kestrel", twice)).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        assert_eq!(
+            said_times("refused tern"),
+            REMEMBERED,
+            "each it remembers is said once, and those past them not at all"
+        );
+
+        far_writing.shutdown().await.expect("shut");
+        drop((far_writing, far_reading));
+        let _ended = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("skiff's end ends");
+        let ended = said_holding("link ended having said").await;
+        let unsaid = REMEMBERED + 2 * OVER;
+        assert!(
+            ended.contains(&format!("said {unsaid} more presences")),
+            "those past what it remembers, and each said again, are counted: {ended}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_link_that_left_no_refusal_unsaid_says_nothing_of_them_as_it_ends() {
+        // A stub that waits behind its machine's own word has nothing
+        // wrong with it, however often it is said: it is no refusal
+        // left unsaid.
+        let skiff = Memory::default();
+        skiff
+            .put_presence("tern01", "tern", &json!({"session": "tern01"}))
+            .expect("tern's own word is kept");
+        let (skiff_end, far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let waits = || stub_of_terns("tern01");
+        let said = opens_saying(
+            "kestrel",
+            vec![waits(), waits(), waits(), present("kest01")],
+        );
+        says(&mut far_writing, &said).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+
+        far_writing.shutdown().await.expect("shut");
+        drop((far_writing, far_reading));
+        let _ended = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("skiff's end ends");
+        assert_eq!(
+            said_times("link ended having said"),
+            0,
+            "nothing went unsaid, so nothing is said of it: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refusal_of_a_session_an_earlier_link_kept_is_said_again_once_it_ends() {
+        // One the store keeps through kestrel as the link opens, which
+        // kestrel's Have names as living, is kestrel's as much as one
+        // this link put: its end is the link's to forget by.
+        let skiff = Memory::default();
+        skiff
+            .put_presence("kest01", "kestrel", &json!({"session": "kest01"}))
+            .expect("an earlier link's word of it");
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(vec!["kest01".to_owned()]),
+        };
+        let opens = [
+            Frame::Hello(realm("kestrel").hello()),
+            have,
+            present("kest02"),
+        ];
+        says(&mut far_writing, &opens).await;
+        until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
+
+        // The session comes to live here before kestrel says it again.
+        skiff.start_here("kest01", json!({"session": "kest01"}), true);
+        let titled = |title: &str| Frame::Presence {
+            session: "kest01".to_owned(),
+            body: json!({"session": "kest01", "title": title}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let refused = "refused kest01 from kestrel";
+        says(&mut far_writing, &[titled("one"), present("kest03")]).await;
+        until(&skiff, |store| lives_on(store, "kest03", "kestrel")).await;
+        assert_eq!(said_times(refused), 1, "refused, and said");
+        let ended = Frame::Ended {
+            session: "kest01".to_owned(),
+        };
+        says(&mut far_writing, &[ended, titled("two"), present("kest04")]).await;
+        until(&skiff, |store| lives_on(store, "kest04", "kestrel")).await;
+        assert_eq!(
+            said_times(refused),
+            2,
+            "the end of one kestrel's earlier link kept forgets it: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn refusals_of_sessions_that_ended_make_room_for_those_that_follow() {
+        // A link that told as many refusals as it remembers, and was
+        // said one more, says the next once each of those is said to
+        // end: what it holds back no longer it need not remember.
+        const REMEMBERED: usize = 1024;
+        let skiff = Memory::default();
+        let named = |n: usize| format!("tern{n:04}");
+        for n in 0..REMEMBERED + 4 {
+            let relayed = json!({
+                "session": named(n), "addresses": [], "groups": [], "relayedFrom": "osprey",
+            });
+            skiff
+                .put_presence(&named(n), "tern", &relayed)
+                .expect("tern's word of it, as another machine's");
+        }
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let first = (0..=REMEMBERED).map(|n| stub_of_terns(&named(n)));
+        let ends = (0..REMEMBERED).map(|n| Frame::Ended { session: named(n) });
+        let after = || REMEMBERED + 1..REMEMBERED + 4;
+        let said: Vec<Frame> = first
+            .chain(ends)
+            .chain(after().map(|n| stub_of_terns(&named(n))))
+            .chain([present("kest01")])
+            .collect();
+        says(&mut far_writing, &opens_saying("kestrel", said)).await;
+        until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
+        for n in after() {
+            let refused = format!("refused {} from kestrel", named(n));
+            assert_eq!(
+                said_times(&refused),
+                1,
+                "one said after their ends is said: {refused}"
+            );
+        }
     }
 
     // Held back behind tern's own word, kestrel's stub of tern's session
