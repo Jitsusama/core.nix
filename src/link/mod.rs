@@ -41717,9 +41717,13 @@ mod tests {
         let (answers, handed, marked) =
             arrivals_asked_seated(made(), true, &told, keyed, (asked(), unread)).await;
         let cant = "when skiff last took QEST-20261124-SKIFF1 back from tern can't be read";
+        let mend = "taking QEST-20261124-SKIFF1 back from tern again on skiff (`mycelium unshare \
+                    QEST-20261124-SKIFF1 --from tern`) writes it anew, and passes over each \
+                    carry ordered before then";
         assert!(
-            matches!(answers.as_slice(), [Err(why)] if why.contains(cant)),
-            "a time kept that can't be read is no word that it never was: {answers:?}"
+            matches!(answers.as_slice(), [Err(why)] if why.contains(cant) && why.contains(mend)),
+            "a time kept that can't be read is no word that it never was, and the refusal \
+             says what its mend costs: {answers:?}"
         );
         assert!(handed.is_empty() && !marked, "{handed:?}");
 

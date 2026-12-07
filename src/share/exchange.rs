@@ -23343,12 +23343,6 @@ mod tests {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
         let taken_back = || places.taken_back("tern", QUEST).expect("it reads");
-        places.take_back("tern", QUEST).expect("taken back");
-        assert_eq!(
-            taken_back(),
-            None,
-            "a machine no other made starts no room's arrival, so it keeps no time"
-        );
         fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
         let before = jiff::Timestamp::now();
         places.take_for_a_carry("tern", QUEST).expect("marked");
@@ -23480,7 +23474,7 @@ mod tests {
     // serves every link and client on, and no test failed with the
     // lock taken away.
     #[test]
-    fn a_carrys_mark_waits_for_no_gifts_another_holds() {
+    fn a_carrys_mark_waits_little_for_gifts_another_keeps() {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
         let marked = || places.takes_carry("tern", QUEST).expect("looked for");
@@ -23490,17 +23484,17 @@ mod tests {
         let began = Instant::now();
         let refused = places
             .take_for_a_carry_as_judged("tern", QUEST, None)
-            .expect_err("the gifts are another's just now");
+            .expect_err("the gifts are another's for as long as it waits");
         let waited = began.elapsed();
+        let said = refused.to_string();
         assert!(
-            refused
-                .to_string()
-                .contains("is judged anew when next asked"),
-            "it is refused, to be asked again: {refused}"
+            said.contains("has held this machine's gifts for the 100 milliseconds")
+                && said.ends_with("carry it again once that one has ended"),
+            "it says who holds them, for how long it waited and what mends it: {said}"
         );
         assert!(
-            waited < Duration::from_secs(1) && !marked(),
-            "at once, and with no mark made: {waited:?}"
+            waited < GIFTS_WAIT / 2 && !marked(),
+            "far short of what a person's word waits, and with no mark made: {waited:?}"
         );
         drop(held);
         places
@@ -23522,9 +23516,15 @@ mod tests {
         let unkept = places
             .take_back("tern", QUEST)
             .expect_err("the time can't be put in place");
+        let said = unkept.to_string();
+        let at = pair.join("taken-back");
         assert!(
-            unkept.to_string().contains("but when can't be kept"),
-            "it says what wasn't kept: {unkept}"
+            said.contains(&format!("but when can't be kept in {}", at.display()))
+                && said.ends_with(
+                    "mend that and say it again, so a carry told before now is \
+                                   passed over"
+                ),
+            "it says what wasn't kept, where, and no mend that this fault outlasts: {said}"
         );
         assert!(
             !places.given("tern", QUEST),
@@ -23558,6 +23558,56 @@ mod tests {
                 .expect("it reads")
                 .is_some(),
             "a record that names no machine is no word that none made this one"
+        );
+    }
+
+    // The council on that mend (000046), 7 December 2026: one try at
+    // the gifts refused an arrival, which its room asks only once, so
+    // a person's word holding them for a few writes failed a carried
+    // session's start.
+    #[test]
+    fn a_carrys_mark_rides_out_a_brief_hold_of_the_gifts() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        // An end waits a fiftieth of this: five seconds here, which no
+        // load outlasts.
+        gifts_wait_here(Duration::from_secs(250));
+        let (holds, held) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                let gifts = places
+                    .holds_gifts()
+                    .expect("held, as a person's word holds them");
+                holds.send(()).expect("said");
+                std::thread::sleep(Duration::from_millis(30));
+                drop(gifts);
+            });
+            held.recv().expect("the gifts are another's");
+            places
+                .take_for_a_carry_as_judged("tern", QUEST, None)
+                .expect("marked once the few writes are done");
+        });
+        assert!(
+            places.takes_carry("tern", QUEST).expect("looked for"),
+            "the mark is made"
+        );
+    }
+
+    // The same council, and HBZALA's c1c63260: a machine with no
+    // record of its maker kept no time, so a quest taken back before
+    // it first kept one let a carry told before then.
+    #[test]
+    fn a_quest_taken_back_keeps_when_it_was_on_a_machine_no_other_made() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(places.maker().expect("it reads").is_none(), "no maker");
+        places.take_back("tern", QUEST).expect("taken back");
+        assert!(
+            places
+                .taken_back("tern", QUEST)
+                .expect("it reads")
+                .is_some(),
+            "an absence is never what lets a carry told before it"
         );
     }
 
