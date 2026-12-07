@@ -53,6 +53,48 @@ fn a_producer_says_whether_its_command_leaves_its_folders_files() {
     );
 }
 
+/// podman's second prune goes by its source's name with `:unused` after
+/// it, among the names the configuration gives, so a source named that
+/// is refused: the two would share when each last ran and what is said
+/// of each, and the refusal says which podman source and what to do. A
+/// source named so after one that isn't podman's is read, since no
+/// prune goes by its name. A podman source whose own name ends so is
+/// no such clash,
+/// and both its prunes are commands the configuration names: its first
+/// was read as the second of a source that isn't there, and what the
+/// guard remembered of it was forgotten each minute.
+#[test]
+fn a_source_named_as_podmans_second_prune_is_refused() {
+    let clash = r#""podman:unused": { "kind": "producer", "command": ["/bin/thin"],
+        "path": "/home/u", "from": "nearly-full", "timeout": "1m" },
+        "podman": {"#;
+    let error = Config::parse(&with(USER, r#""podman": {"#, clash)).unwrap_err();
+    assert_eq!(
+        error,
+        "source podman:unused: the second prune of the podman source podman goes by that \
+         name, so give this source another"
+    );
+    let beside = with(
+        USER,
+        r#""podman": {"#,
+        &clash.replace("podman:unused", "gc:unused"),
+    );
+    let beside = Config::parse(&beside).unwrap();
+    assert_eq!(
+        ["gc:unused", "gc", "podman:unused"].map(|name| beside.names_command(name)),
+        [true, true, true],
+        "a source named for one that isn't podman's wasn't read as a command of its own"
+    );
+    let named = with(USER, r#""podman": {"#, r#""old:unused": {"#);
+    let named = Config::parse(&named).unwrap();
+    let commands = ["old:unused", "old:unused:unused", "old", "podman"];
+    assert_eq!(
+        commands.map(|name| named.names_command(name)),
+        [true, true, false, false],
+        "a podman source whose name ends in :unused has prunes by other names"
+    );
+}
+
 #[test]
 fn a_user_config_is_read() {
     let config = Config::parse(USER).unwrap();

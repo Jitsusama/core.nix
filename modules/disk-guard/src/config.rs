@@ -751,12 +751,15 @@ impl Config {
     }
 
     /// Whether `name` is one of podman's two prunes, the second named
-    /// for its source with `:unused` after it: they take images and
-    /// build cache, and never a volume.
+    /// for its source with `:unused` after it. A source's own name is
+    /// read first, so a podman source whose name ends so has its first
+    /// prune told as one, and no other source is told as a second.
     pub fn prunes_images(&self, name: &str) -> bool {
-        let podman = name.strip_suffix(":unused").unwrap_or(name);
-        !matches!(self.sources.get(name), Some(Source::Producer { .. }))
-            && matches!(self.sources.get(podman), Some(Source::Podman { .. }))
+        let podman = |name: &str| matches!(self.sources.get(name), Some(Source::Podman { .. }));
+        match self.sources.get(name) {
+            Some(_) => podman(name),
+            None => name.strip_suffix(":unused").is_some_and(podman),
+        }
     }
 
     pub fn parse(text: &str) -> Result<Config, String> {
@@ -782,6 +785,19 @@ impl Config {
             source
                 .check()
                 .map_err(|error| format!("source {name}: {error}"))?;
+            // Whatever its kind, the name would be read as this source
+            // and never as the prune, whose rest would be forgotten;
+            // two commands would share when each last ran and what the
+            // guard says of each as well.
+            let podmans = |podman: &&str| {
+                matches!(rendered.sources.get(*podman), Some(Source::Podman { .. }))
+            };
+            if let Some(podman) = name.strip_suffix(":unused").filter(podmans) {
+                return Err(format!(
+                    "source {name}: the second prune of the podman source {podman} goes by \
+                     that name, so give this source another"
+                ));
+            }
         }
         let system = match rendered.scope {
             Scope::User => {
