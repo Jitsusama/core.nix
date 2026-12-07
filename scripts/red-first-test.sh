@@ -81,6 +81,7 @@ echo 'plain weak' > src/lib.rs
 echo '// tests' > src/tests.rs
 printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
   > src/unit.rs
+echo 'fn bare() {}' > src/bare.rs
 git add src
 git commit -q -m 'feat: start'
 
@@ -329,5 +330,19 @@ printf '%s\n' '    #[test]' '    fn plain() {}' >> src/unit.rs
 commit 'test(unit): the unit is plain'
 expect 1 main shared-name "prove nothing of HEAD's change: plain" \
   "a pin's namesake added by another commit keeps the name judged"
+
+# A file with no tests module of its own: a pin commit that gives it one
+# beside a line of code could carry the change that makes its pin pass.
+git checkout -q -b bare-and-code main
+printf '%s\n' 'fn bare() {}' 'fn more() {}' '#[cfg(test)]' 'mod tests {' '    #[test]' \
+  '    fn plain() {}' '}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 1 main bare-and-code "says it pins, but touches src/bare.rs" \
+  "a pin in a commit that adds code beside a file's first tests module is judged"
+git checkout -q -b pinning main
+add_test plain '#[test]'
+commit 'test(src): pinning it as plain'
+expect 1 main pinning "prove nothing of HEAD's change: plain" \
+  "a subject whose first word only begins with pin doesn't say it pins"
 
 exit "${failed}"
