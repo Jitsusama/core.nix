@@ -935,8 +935,38 @@ if [[ ${said} != *"land ${unread} again"* ]]; then
     "${said}" >&2
   failed=1
 fi
+if [[ ${said} == *"though main didn't move"* ]]; then
+  echo "FAIL and says nothing of where main is, having read none: ${said}" >&2
+  failed=1
+fi
 rm "${work}/deafened"
 points refs/heads/main "${landed}" "and main stays where it was, the push having failed"
+# Of a tip made again, the tip to land again is the one that passed:
+# the one made of it holds no pass of its own.
+landed=$(moves "${landed}")
+PATH="${work}/deaf:${PATH}" rode refuses "land ${unread} again" \
+  "a tip made again whose push failed with main unreadable is landed again as the tip that passed" \
+  land "${unread}"
+if [[ ${said} != *"landed isn't known"* || ${said} == *"whether ${unread:0:12} landed"* ]]; then
+  echo "FAIL and the landing not known is the tip made again's, not" \
+    "${unread:0:12}'s: ${said}" >&2
+  failed=1
+fi
+rm "${work}/deafened"
+points refs/heads/main "${landed}" "and main stays where it moved to"
+# A tip that holds main and that the gate refuses, as one nothing
+# passed at, ends on the gate's own words: nothing is laid again, and
+# nothing is said of a tip made again.
+unbuilt=$(adds "${landed}" unbuilt)
+rode goes "riding ${unbuilt:0:12}" "a train is made that nothing is built at" make "${unbuilt}"
+unpassed=$(made)
+rode refuses "says these passed at ${unpassed:0:12}" \
+  "a tip that holds main with no check passed at it is refused as the gate refuses it" \
+  land "${unpassed}"
+if [[ ${said} == *"made again"* || ${said} == *"laid again"* || ${said} == *"merge-train:"* ]]; then
+  echo "FAIL and the train adds no word of its own to the gate's: ${said}" >&2
+  failed=1
+fi
 # A main that moves every time ends the laying after three more, told
 # to land the passed tip again, never to build what already passed.
 ever=$(adds "${landed}" ever)
