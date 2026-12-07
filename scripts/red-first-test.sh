@@ -1639,7 +1639,8 @@ expect 1 named-beside-base named-beside-touched \
 # What only looks like a comment hides no name: a `//` in a string,
 # one in a string that wraps onto the name's line, and a block
 # comment that closes before the name or opens after it, closed on
-# that line or not. Each file lies under tests, where only code's
+# that line or not; nor does a `//` after the name, or a string
+# after it that wraps on. Each file lies under tests, where only code's
 # reading it makes it more than a test's.
 git checkout -q -b named-past-base main
 printf '%s\n' \
@@ -1647,13 +1648,15 @@ printf '%s\n' \
   'const WRAPS: &str = "one' '// two"; const B: &str = include_str!("../tests/b.txt");' \
   '/* three */ const C: &str = include_str!("../tests/c.txt");' \
   'const D: &str = include_str!("../tests/d.txt"); /* four */' \
-  'const E: &str = include_str!("../tests/e.txt"); /* five' '   six */' >> src/bare.rs
+  'const E: &str = include_str!("../tests/e.txt"); /* five' '   six */' \
+  'const F: &str = include_str!("../tests/f.txt"); // seven' \
+  'const G: &str = concat!(include_str!("../tests/g.txt"), "eight' '   nine");' >> src/bare.rs
 mkdir -p tests
-for past in a b c d e; do
+for past in a b c d e f g; do
   echo 'words' > "tests/${past}.txt"
 done
-commit 'feat(bare): read five past what looks like a comment'
-for past in a b c d e; do
+commit 'feat(bare): read seven past what looks like a comment'
+for past in a b c d e f g; do
   git checkout -q -b "named-past-${past}" named-past-base
   echo 'more words' > "tests/${past}.txt"
   commit "test(${past}): more words"
