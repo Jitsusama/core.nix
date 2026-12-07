@@ -152,7 +152,7 @@ table.
 
 ## in-kitty-1
 
-Core's branch `jitsusama/portal-in-kitty` at 20270a2e6d21 (pull
+Core's branch `jitsusama/portal-in-kitty` at f2f0a409bdc1 (pull
 request 8739): the five
 screens its new check `portal-takes-keys-in-kitty-on-niri` gives as
 its output each time it passes, where every folder above came from a

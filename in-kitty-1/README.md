@@ -2,13 +2,13 @@
 
 Five screens that core's new check
 `portal-takes-keys-in-kitty-on-niri` gave as its output, built from
-core's branch `jitsusama/portal-in-kitty` at `20270a2e6d21` (pull
+core's branch `jitsusama/portal-in-kitty` at `f2f0a409bdc1` (pull
 request 8739). These are not from a splice run by hand, as every
 folder before this one was: they are what the check writes each time
 it passes, the portal in the account's kitty with the account's own
 kitty and niri configuration, on niri nested in the build's sandbox
-at 2880 by 1800 and scale 1.5. Every build of it that passed, 21
-so far across three versions of the check, gave the same
+at 2880 by 1800 and scale 1.5. Every build of it that passed, 32
+so far across four versions of the check, gave the same
 five files byte for byte. One build failed, and showed a fault of
 the check: on a busy builder the release of a key came later than
 the account's repeat delay, kitty repeated the key, and the search
@@ -34,7 +34,7 @@ three standing lines and a prompt. No cell of his realm is in it.
 
 The run ends with `:q`, Return. The check holds that the line held
 the command as typed, that niri then lists no window, and that
-kitty ended with no failure. No picture is taken of that: there is
+the portal and kitty each ended with no failure. No picture is taken of that: there is
 nothing left to picture.
 
 The title it waits for is "◉ π - The Mirror Builds Every Hour -
@@ -54,5 +54,8 @@ core.nix", the mark read from the account's theme.
   has no output; it says what kitty's screen read instead. Broken on
   purpose, it failed with Shift+Escape left out ("Shift+Escape
   hadn't given Normal"), with no cell needing him in the stand-in
-  node (on the title), and with the last Return left out (the
-  window stayed open).
+  node (on the title), with the last Return left out (the window
+  stayed open), with kitty's folder of the account left out (at
+  the first read of kitty's screen, which only the account's
+  kitty.conf allows), and with the portal's end written as 7 ("the
+  portal ended with 7 once :q was typed").
