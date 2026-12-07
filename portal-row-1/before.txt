@@ -1,0 +1,41 @@
+$ windows SOCKET
+
+0. A kitty with a shell (window 10) and a pi session's window (11).
+  window:10  kitty's own  title "~"                    owner kitty
+  window:11  a session's  title "pi"                   owner kitty
+  Return on Portal's row, as Applications.qml reads the owner: start a new terminal
+
+1. `portal` is typed in window 10; the portal titles it with its mark and the cell.
+  window:10  kitty's own  title "◉ Gate on a Room"     owner kitty
+  window:11  a session's  title "pi"                   owner kitty
+  Return on Portal's row, as Applications.qml reads the owner: start a new terminal
+
+2. A second portal opens in a new kitty (window 12), titled with the mark alone at first.
+  window:10  kitty's own  title "◉ Gate on a Room"     owner kitty
+  window:11  a session's  title "pi"                   owner kitty
+  window:12  kitty's own  title "◉"                    owner kitty
+  Return on Portal's row, as Applications.qml reads the owner: start a new terminal
+
+3. Window 12's portal joins a cell and says its name.
+  window:10  kitty's own  title "◉ Gate on a Room"     owner kitty
+  window:11  a session's  title "pi"                   owner kitty
+  window:12  kitty's own  title "◉ Night Shift"        owner kitty
+  Return on Portal's row, as Applications.qml reads the owner: start a new terminal
+
+4. `:q` in window 12: the portal ends and the title is the shell's again.
+  window:10  kitty's own  title "◉ Gate on a Room"     owner kitty
+  window:11  a session's  title "pi"                   owner kitty
+  window:12  kitty's own  title "~"                    owner kitty
+  Return on Portal's row, as Applications.qml reads the owner: start a new terminal
+
+5. The pi session's window (11) is titled like a portal.
+  window:10  kitty's own  title "◉ Gate on a Room"     owner kitty
+  window:11  a session's  title "◉ Gate on a Room"     owner kitty
+  window:12  kitty's own  title "~"                    owner kitty
+  Return on Portal's row, as Applications.qml reads the owner: start a new terminal
+
+6. The portal in window 10 ends too.
+  window:10  kitty's own  title "~/src"                owner kitty
+  window:11  a session's  title "◉ Gate on a Room"     owner kitty
+  window:12  kitty's own  title "~"                    owner kitty
+  Return on Portal's row, as Applications.qml reads the owner: start a new terminal

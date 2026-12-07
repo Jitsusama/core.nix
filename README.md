@@ -96,3 +96,13 @@ half second, under a cell repainting every square in true colour.
 `:q` Return to the portal's end took 14.5 s before and 0.5 s to 1.0 s
 after, and a line yanked just before it still reaches his clipboard.
 Its own README has the keys and every run's time.
+
+## portal-row-1
+
+Core's main at 06c0bc9fb5cb against its branch
+`jitsusama/portal-row-switches` at 2d98d3ab7695 (pull request 8703).
+No pictures and no keys: the room has no desktop. The windows daemon
+itself, run over a stand-in for niri, says which program each window
+counts for as a portal comes and goes: kitty's at every step before,
+Portal's while the title opens with the portal's mark after, so
+Return on Portal's row has an open portal to go to.
