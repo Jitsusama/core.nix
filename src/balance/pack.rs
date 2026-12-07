@@ -2175,61 +2175,130 @@ mod tests {
         );
     }
 
+    /// The last line `reading` is drawn with, its pack's sentence.
+    fn drawn(reading: &Reading) -> String {
+        let shown = crate::balance::said(reading, "work", crate::swarm::WHOLE, false);
+        let last = shown.trim_end().lines().last().unwrap_or_default();
+        last.to_owned()
+    }
+
+    /// What a watch counting `readings` saying the same is drawn as.
+    fn counts(readings: usize) -> String {
+        format!("the watch counts {readings} of its last readings saying the same")
+    }
+
+    /// What a verdict said too seldom ends with.
+    fn seldom(readings: usize) -> String {
+        format!(
+            "; not held: {}, and holds nothing on fewer than 8",
+            counts(readings)
+        )
+    }
+
     // The sentence a person reads under the table is of the reading a
     // follower's watch left. Until 7 December 2026 its cases drew packs
-    // set out by hand, one of them a state no watch says, so here it
-    // is drawn from machines weighed and a watch that held them.
+    // set out by hand, one of them a state no watch says, and the one
+    // that didn't read only its start and end. Here it is drawn whole
+    // from machines weighed and a watch that held them. A verdict said
+    // too seldom read "8 of the last 10 hold it", which no watch new
+    // to its run holds one fewer on: it says now what the watch
+    // counts, and the fewest it holds anything on.
     #[test]
     fn a_followers_reading_is_drawn_with_its_verdict_and_what_its_watch_holds() {
-        let drawn = |reading: &Reading| {
-            let shown = crate::balance::said(reading, "work", crate::swarm::WHOLE, false);
-            let last = shown.trim_end().lines().last().unwrap_or_default();
-            last.to_owned()
-        };
         let fewer = packing_without("skiff");
-        let verdict = "pack: this minute the 3 machines that cost money and take work \
-                       fit on one fewer, skiff going first with its ";
+        let said = "pack: this minute the 3 machines that cost money and take work \
+                    fit on one fewer, skiff going first with its 1 session; \
+                    60 of their 288 cores are taken, with 96 kept free, \
+                    and 23% of their memory is in use";
         let mut followed = Followed::seasoned();
-        let once = drawn(&followed.reading(&fewer));
-        assert!(
-            once.starts_with(verdict)
-                && once.contains(" cores are taken, with 96 kept free")
-                && once.ends_with(
-                    "; not held: said so in 1 of its readings, and 8 of the last 10 hold it"
-                ),
-            "said once, it says how often holds it: {once}"
+        assert_eq!(
+            drawn(&followed.reading(&fewer)),
+            format!("{said}{}", seldom(1)),
+            "said once, it says what the watch counts and the fewest it holds on"
         );
         for _ in 2..HELD_FROM {
             followed.reading(&fewer);
         }
-        let held = drawn(&followed.reading(&fewer));
-        assert!(
-            held.starts_with(verdict)
-                && held.ends_with("; held, said so in 8 of the last 10 readings"),
-            "{held}"
+        assert_eq!(
+            drawn(&followed.reading(&fewer)),
+            format!("{said}; held: {}", counts(HELD_FROM))
         );
         followed.reading(&wanting_more("skiff"));
-        let spared = drawn(&followed.reading(&fewer));
-        assert!(
-            spared.starts_with(verdict)
-                && spared.ends_with(
-                    "; not held though said so in 9 of the last 10 readings, \
-                     one of them having wanted one more or kept the machine to go"
-                ),
-            "a minute that wanted one more spares it, and the reading says so: {spared}"
+        assert_eq!(
+            drawn(&followed.reading(&fewer)),
+            format!(
+                "{said}; not held, though {}: another of them wanted one more \
+                 or kept the machine to go",
+                counts(9)
+            ),
+            "a minute that wanted one more spares it, and the reading says so"
         );
+        // A watch new to its run holds one fewer on ten readings of
+        // its own, so it promises no eight.
         let mut new = Followed::default();
-        for _ in 1..HELD_FROM {
-            new.reading(&fewer);
+        for seen in 1..HELD_FROM {
+            assert_eq!(
+                drawn(&new.reading(&fewer)),
+                format!("{said}{}", seldom(seen))
+            );
         }
-        let not_yet = drawn(&new.reading(&fewer));
+        assert_eq!(
+            drawn(&new.reading(&fewer)),
+            format!(
+                "{said}; not held yet: the watch has taken 8 of the 10 readings \
+                 it holds one fewer on"
+            )
+        );
+    }
+
+    // The same reading: a watch counts only the readings that said the
+    // same verdict of the same machines, naming the same one to go. So
+    // one fewer said eight minutes running, of two machines by turns,
+    // read "said so in 4 of its readings", as if miscounted; and a
+    // verdict held by a watch eight readings old read "of the last 10
+    // readings". One machine alone is drawn as a reading makes it.
+    #[test]
+    fn a_followers_watch_is_said_to_count_readings_saying_the_same() {
+        let mut turned = Followed::seasoned();
+        for _ in 0..4 {
+            turned.reading(&packing_without("skiff"));
+        }
+        for _ in 1..4 {
+            turned.reading(&packing_without("osprey"));
+        }
+        let line = drawn(&turned.reading(&packing_without("osprey")));
         assert!(
-            not_yet.starts_with(verdict)
-                && not_yet.ends_with(
-                    "; not held yet, this watch having taken 8 of the 10 readings \
-                     it holds one fewer on"
-                ),
-            "{not_yet}"
+            line.contains("fit on one fewer, osprey going first with its 1 session; ")
+                && line.ends_with(&seldom(4)),
+            "{line}"
+        );
+        let as_is = [
+            machine("osprey", 12, 0.0, 40, 1),
+            machine("skiff", 0, 0.0, 40, 1),
+        ];
+        let mut young = Followed::default();
+        for _ in 1..HELD_FROM {
+            young.reading(&as_is);
+        }
+        assert_eq!(
+            drawn(&young.reading(&as_is)),
+            format!(
+                "pack: this minute the 2 machines that cost money and take work \
+                 stay as they are; 12 of their 192 cores are taken, with 96 kept free, \
+                 and 10% of their memory is in use; held: {}",
+                counts(HELD_FROM)
+            ),
+            "held of eight readings, it names no ten"
+        );
+        let alone = [machine("osprey", 12, 0.125, 100, 1)];
+        assert_eq!(
+            drawn(&Followed::default().reading(&alone)),
+            format!(
+                "pack: this minute the 1 machine that costs money and takes work \
+                 wants one more, since 84 of its 96 cores are free, \
+                 fewer than the 96 kept free; 26% of its memory is in use{}",
+                seldom(1)
+            )
         );
     }
 

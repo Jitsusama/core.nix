@@ -686,7 +686,7 @@ fn three_packing() -> Pack {
         roomy: 2,
         overhead_cores: Some(96),
         cores: Some(288),
-        cores_taken: Some(41.0),
+        cores_taken: Some(41.4),
         emptiest: Some(Emptiest {
             machine: "tern".to_owned(),
             sessions: 2,
@@ -747,7 +747,8 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
         flags.is_some() && flags < pack && shown.trim_end().ends_with(&fewer),
         "after the flags and those held too:\n{shown}"
     );
-    // One session is one, and a machine's name is its own to say.
+    // One session is one, and a name that couldn't be a machine's is
+    // said in quotes, with nothing a terminal would act on.
     let mut one_held = three.clone();
     one_held.emptiest = Some(Emptiest {
         machine: "te\x1b[31mrn".to_owned(),
@@ -757,7 +758,8 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
     });
     let shown = packing(one_held);
     assert!(
-        shown.contains("going first with its 1 session;") && !shown.contains('\x1b'),
+        shown.contains(", \"te [31mrn\" going first with its 1 session;")
+            && !shown.contains('\x1b'),
         "{shown}"
     );
     // One more is wanted where less than the overhead is free, which
@@ -771,7 +773,7 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
          fewer than the 96 kept free"
     );
     assert!(shown.trim_end().ends_with(&wanted), "{shown}");
-    tight.cores_taken = Some(41.0);
+    tight.cores_taken = Some(41.4);
     tight.roomy = 0;
     let shown = packing(tight);
     let roomless = format!(
@@ -818,11 +820,11 @@ fn what_a_watch_holds_of_the_pack_is_said_after_its_verdict() {
     for (shown, after) in [
         (
             watched(Some(Verdict::OneFewer), 9, None),
-            "with 96 kept free; held, said so in 9 of the last 10 readings",
+            "with 96 kept free; held: the watch counts 9 of its last readings saying the same",
         ),
         (
             watched(None, 8, Some(9)),
-            "with 96 kept free; not held yet, this watch having taken 9 of the 10 readings \
+            "with 96 kept free; not held yet: the watch has taken 9 of the 10 readings \
              it holds one fewer on",
         ),
     ] {
@@ -868,7 +870,7 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
          what its runs in hand take, its memory"
     );
     assert!(shown.trim_end().ends_with(&lacking), "{shown}");
-    // A machine's name is its own to say here too.
+    // A name that couldn't be a machine's is quoted here too.
     let marked = Pack {
         machines: 1,
         unsaid: vec![Unsaid {
@@ -879,7 +881,7 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
     };
     let shown = packing(marked);
     assert!(
-        shown.contains("doesn't say its cores") && !shown.contains('\x1b'),
+        shown.contains("since \"te [31mrn\" doesn't say its cores") && !shown.contains('\x1b'),
         "{shown}"
     );
     let none = said(
@@ -895,30 +897,90 @@ fn machines_that_dont_say_their_figures_are_named_for_no_verdict() {
     );
 }
 
-// The same reading: a verdict not held says why. One fewer said often
-// enough is still not held while one of the last readings wanted one
-// more or kept the machine to go, and until 7 December 2026 that read
-// "not held, said so in 9 of the last 10 readings", as a watch gone
-// wrong would; and one said too seldom named ten readings a watch new
-// to its run never took.
+// The same reading: a verdict not held says why, in what its watch
+// counts: the readings among its last that said the same verdict of
+// the same machines with the same one to go. Until 7 December 2026
+// one said too seldom read "8 of the last 10 hold it", which a watch
+// new to its run doesn't hold one fewer on; one spared read "one of
+// them having wanted one more", as if one of those that said so; and
+// each named ten readings a watch may not have taken. A watch never
+// counts all ten where another of them spared it, so none is drawn.
 #[test]
 fn a_verdict_not_held_says_why_it_isnt() {
-    for said_in in [8, 9, 10] {
-        let shown = watched(None, said_in, None);
+    for counted in [8, 9] {
+        let shown = watched(None, counted, None);
         let spared = format!(
-            "with 96 kept free; not held though said so in {said_in} of the last 10 readings, \
-             one of them having wanted one more or kept the machine to go"
+            "with 96 kept free; not held, though the watch counts {counted} of its last \
+             readings saying the same: another of them wanted one more or kept the machine to go"
         );
         assert!(shown.trim_end().ends_with(&spared), "{spared}:\n{shown}");
     }
-    for said_in in [1, 7] {
-        let shown = watched(None, said_in, None);
+    for counted in [1, 7] {
+        let shown = watched(None, counted, None);
         let seldom = format!(
-            "with 96 kept free; not held: said so in {said_in} of its readings, \
-             and 8 of the last 10 hold it"
+            "with 96 kept free; not held: the watch counts {counted} of its last readings \
+             saying the same, and holds nothing on fewer than 8"
         );
         assert!(shown.trim_end().ends_with(&seldom), "{seldom}:\n{shown}");
     }
+}
+
+// The same reading: one more wanted for too few cores free says the
+// memory in use as the other verdicts do, which until 7 December 2026
+// it left out; a figure the pack doesn't hold is said under no
+// verdict; and a name holding the sentence's own marks is quoted, so
+// it never reads as the sentence's words.
+#[test]
+fn one_more_short_of_cores_says_the_memory_and_no_figure_is_guessed() {
+    use super::super::Verdict;
+    let mut short = three_packing();
+    short.verdict = Some(Verdict::OneMore);
+    short.cores_taken = Some(250.4);
+    short.memory = Some(300 << 30);
+    short.memory_used = Some(183 << 30);
+    let shown = packing(short);
+    let said = format!(
+        "pack: this minute {THOSE} want one more, since 37 of their 288 cores are free, \
+         fewer than the 96 kept free; 61% of their memory is in use"
+    );
+    assert!(shown.trim_end().ends_with(&said), "{shown}");
+    for (verdict, bare) in [
+        (
+            Verdict::OneMore,
+            format!("pack: this minute {THOSE} want one more"),
+        ),
+        (
+            Verdict::OneFewer,
+            format!(
+                "pack: this minute {THOSE} fit on one fewer, tern going first with its 2 sessions"
+            ),
+        ),
+    ] {
+        for lacking in ["cores", "cores taken", "overhead"] {
+            let mut pack = three_packing();
+            pack.verdict = Some(verdict);
+            pack.cores_taken = Some(250.4);
+            match lacking {
+                "cores" => pack.cores = None,
+                "cores taken" => pack.cores_taken = None,
+                _ => pack.overhead_cores = None,
+            }
+            let shown = packing(pack);
+            assert!(
+                shown.trim_end().ends_with(&bare),
+                "without its {lacking} no figure is said:\n{shown}"
+            );
+        }
+    }
+    let mut odd = three_packing();
+    if let Some(one) = odd.emptiest.as_mut() {
+        "tern; held".clone_into(&mut one.machine);
+    }
+    let shown = packing(odd);
+    assert!(
+        shown.contains("fit on one fewer, \"tern; held\" going first with its 2 sessions; 41 of"),
+        "{shown}"
+    );
 }
 
 // The same reading: only what the pack holds is said. Until 7 December

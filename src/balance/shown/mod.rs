@@ -9,6 +9,7 @@ use std::fmt::Write as _;
 use super::{
     Flag, HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, VerdictHeld, WINDOW,
 };
+use crate::node::demand::names_a_machine;
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
 
 /// The table's columns after the machine's name and how it stands, each
@@ -263,11 +264,7 @@ fn packs(pack: &Pack) -> Option<String> {
         let lacking: Vec<String> = (pack.unsaid.iter())
             .map(|one| {
                 let lacks: Vec<&str> = one.lacks.iter().map(|lack| lacked(*lack)).collect();
-                format!(
-                    "{} doesn't say {}",
-                    unmarked(&one.machine),
-                    lacks.join(", ")
-                )
+                format!("{} doesn't say {}", named(&one.machine), lacks.join(", "))
             })
             .collect();
         let mut said = format!("no verdict this minute on {those}");
@@ -288,7 +285,7 @@ fn packs(pack: &Pack) -> Option<String> {
                 };
                 format!(
                     ", {} going first with its {} {sessions}",
-                    unmarked(&one.machine),
+                    named(&one.machine),
                     one.sessions
                 )
             });
@@ -297,7 +294,9 @@ fn packs(pack: &Pack) -> Option<String> {
         Verdict::OneMore => {
             let want = if alone { "wants" } else { "want" };
             if let Some(short) = short_of(pack, their) {
-                format!("this minute {those} {want} one more, since {short}")
+                let memory =
+                    memory_of(pack, their).map_or_else(String::new, |memory| format!("; {memory}"));
+                format!("this minute {those} {want} one more, since {short}{memory}")
             } else if pack.roomy == 0 {
                 let roomless = if alone {
                     "it has no room"
@@ -332,6 +331,17 @@ fn packs(pack: &Pack) -> Option<String> {
     Some(said)
 }
 
+/// A machine's name as a sentence says it: its own word where it
+/// could be a machine's, and otherwise quoted, so a name holding the
+/// sentence's own marks never reads as the sentence's words.
+fn named(machine: &str) -> String {
+    if names_a_machine(machine) {
+        machine.to_owned()
+    } else {
+        format!("{:?}", unmarked(machine))
+    }
+}
+
 /// The figures a verdict stands on, as they follow it: the cores
 /// taken and kept free, and the share of the memory in use where the
 /// pack holds it, since memory too keeps machines as they are.
@@ -344,17 +354,22 @@ fn figures_of(pack: &Pack, their: &str) -> String {
     };
     let mut figures =
         format!("; {taken:.0} of {their} {cores} cores are taken, with {overhead} kept free");
-    let mebibytes = |bytes: u64| f64::from(u32::try_from(bytes >> 20).unwrap_or(u32::MAX));
-    let memory = (pack.memory.zip(pack.memory_used)).filter(|(memory, _)| mebibytes(*memory) > 0.0);
-    if let Some((memory, used)) = memory {
-        let share = mebibytes(used) / mebibytes(memory);
-        let _ = write!(
-            figures,
-            ", and {} of {their} memory is in use",
-            percent(Some(share))
-        );
+    if let Some(memory) = memory_of(pack, their) {
+        let _ = write!(figures, ", and {memory}");
     }
     figures
+}
+
+/// The share of the memory in use, where the pack holds it.
+fn memory_of(pack: &Pack, their: &str) -> Option<String> {
+    let mebibytes = |bytes: u64| f64::from(u32::try_from(bytes >> 20).unwrap_or(u32::MAX));
+    let (memory, used) =
+        (pack.memory.zip(pack.memory_used)).filter(|(memory, _)| mebibytes(*memory) > 0.0)?;
+    let share = mebibytes(used) / mebibytes(memory);
+    Some(format!(
+        "{} of {their} memory is in use",
+        percent(Some(share))
+    ))
 }
 
 /// That fewer cores are free than are kept free, where the pack shows
@@ -371,27 +386,30 @@ fn short_of(pack: &Pack, their: &str) -> Option<String> {
     })
 }
 
-/// What a watch holds of the verdict, as it follows it. A verdict not
-/// held says why: said too seldom, with how often holds it, never as
-/// of ten readings a watch new to its run didn't take; or, said often
-/// enough, spared, which only one fewer is, by a reading that wanted
-/// one more or kept the machine to go.
+/// What a watch holds of the verdict, as it follows it: what it
+/// counts, which is those of its last readings that said the same
+/// verdict of the same machines with the same one to go, never as of
+/// ten readings it may not have taken. A verdict not held says why:
+/// counted on too few, with the fewest anything is held on; counted
+/// on enough yet spared, which only one fewer is, by another reading
+/// that wanted one more or kept the machine to go; or not yet, on a
+/// watch that hasn't taken the readings it holds one fewer on.
 fn watched(held: &VerdictHeld) -> String {
     let readings = held.readings;
+    let counts = format!("the watch counts {readings} of its last readings saying the same");
     match (held.verdict, held.taken) {
-        (Some(_), _) => format!("; held, said so in {readings} of the last {WINDOW} readings"),
+        (Some(_), _) => format!("; held: {counts}"),
         (None, Some(taken)) => format!(
-            "; not held yet, this watch having taken {taken} of the {WINDOW} readings \
+            "; not held yet: the watch has taken {taken} of the {WINDOW} readings \
              it holds one fewer on"
         ),
         (None, None) if readings >= HELD_FROM => format!(
-            "; not held though said so in {readings} of the last {WINDOW} readings, \
-             one of them having wanted one more or kept the machine to go"
+            "; not held, though {counts}: another of them wanted one more \
+             or kept the machine to go"
         ),
-        (None, None) => format!(
-            "; not held: said so in {readings} of its readings, \
-             and {HELD_FROM} of the last {WINDOW} hold it"
-        ),
+        (None, None) => {
+            format!("; not held: {counts}, and holds nothing on fewer than {HELD_FROM}")
+        }
     }
 }
 
