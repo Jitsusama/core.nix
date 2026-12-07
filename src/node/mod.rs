@@ -4670,6 +4670,10 @@ thread_local! {
     /// How many times this thread folded the day's messages into the
     /// ties, for the test that holds every ask to one fold of them.
     static FOLDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many session records this thread made, for the test that
+    /// holds a session's record to one making while nothing it says
+    /// moves.
+    static SESSIONS_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// What the node's loop and every client share.
@@ -4790,6 +4794,9 @@ struct Shared<S> {
     /// The day's messages as last folded into the ties, kept for every
     /// ask until they move.
     folded: Arc<tie::folded::Folded>,
+    /// Each session's record as last made, kept until what it says
+    /// moves.
+    sessions_made: Arc<daemon::Made<Shown>>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
     /// This node's own socket, which a carry the person asks of it runs
@@ -5307,16 +5314,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 return Some(self.formed.records(now));
             }
             cell::KIND => return Some(self.cell_records()),
-            "session" => {
-                let parked = worker::stands::parked_here(&self.parked, &self.held);
-                let sessions = self.lock().state.sessions();
-                Some(
-                    sessions
-                        .into_iter()
-                        .map(|session| self.session_record(kind, &session, &parked))
-                        .collect(),
-                )
-            }
+            "session" => return Some(self.session_records()),
             "machine" => Some(self.machine_records()),
             "message" => Some(
                 self.lock()
@@ -5534,6 +5532,49 @@ fn steered_to(
             many.join(" and ")
         )),
     }
+}
+
+/// What a session's record is made of, and all of it: a record made of
+/// the same says the same.
+#[derive(PartialEq)]
+struct Shown {
+    /// The session, as its presence says it.
+    session: Session,
+    /// When it was heard: now, where its time reads as none, so such a
+    /// record is made again at each ask, as it always was.
+    heard: i64,
+    /// Whether it runs on this machine.
+    here: bool,
+    /// How it stands ([`standing::standing`]), where it's shown at all.
+    standing: Option<&'static str>,
+    /// The strictest fence the node has seen it in, for one fenced here.
+    fence: Option<crate::declared::Kind>,
+}
+
+/// A session as the daemon interface holds it: its fields, whether it
+/// runs here, how it stands (`standing`) where it's shown at all, the
+/// fence it was seen in (`fence_shown`), and the digest of what a shut
+/// launcher reads of it (`told`).
+fn session_record(shown: &Shown) -> (String, serde_json::Value) {
+    #[cfg(test)]
+    SESSIONS_MADE.set(SESSIONS_MADE.get() + 1);
+    let kind = "session";
+    let mut fields = json_of(&shown.session);
+    if let Some(fields) = fields.as_object_mut() {
+        fields.insert("here".to_owned(), shown.here.into());
+        if let Some(stands) = shown.standing {
+            fields.insert("standing".to_owned(), stands.into());
+        }
+        if let Some(fence) = shown.fence {
+            fields.insert("fence_shown".to_owned(), serde_json::json!(fence));
+        }
+    }
+    let told = standing::told(&fields);
+    if let Some(fields) = fields.as_object_mut() {
+        fields.insert("told".to_owned(), told.into());
+    }
+    let record = daemon::record(kind, &shown.session.id, shown.heard, fields);
+    (daemon::key(kind, &shown.session.id), record)
 }
 
 /// `value` as JSON, or null for what can't be, which a node's own records
@@ -6953,6 +6994,7 @@ impl<S: Store> Shared<S> {
             )),
             weaving: Arc::default(),
             folded: Arc::default(),
+            sessions_made: Arc::default(),
             arrivals: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
@@ -8660,37 +8702,31 @@ impl<S: Store> Shared<S> {
         })
     }
 
-    /// A session as the daemon interface holds it: its fields, whether it
-    /// runs here, how it stands (`standing`) where it's shown at all, and
-    /// the digest of what a shut launcher reads of it (`told`), given the
-    /// sessions `parked` here.
-    fn session_record(
-        &self,
-        kind: &str,
-        session: &Session,
-        parked: &HashSet<String>,
-    ) -> (String, serde_json::Value) {
-        let heard = millis_at(&session.at);
-        let mut fields = json_of(session);
-        if let Some(fields) = fields.as_object_mut() {
-            let here = session.machine == self.machine;
-            fields.insert("here".to_owned(), here.into());
-            if let Some(stands) = standing::standing(session, here, parked, &self.boot) {
-                fields.insert("standing".to_owned(), stands.into());
-            }
-            if let Ok(kind) = self.fences.strictest(&session.id)
-                && here
-                && kind > crate::declared::Kind::None
-            {
-                fields.insert("fence_shown".to_owned(), serde_json::json!(kind));
-            }
-        }
-        let told = standing::told(&fields);
-        if let Some(fields) = fields.as_object_mut() {
-            fields.insert("told".to_owned(), told.into());
-        }
-        let record = daemon::record(kind, &session.id, heard, fields);
-        (daemon::key(kind, &session.id), record)
+    /// The realm's sessions as the daemon interface holds them, each
+    /// record the one last made of it ([`daemon::Made`]) while all it
+    /// says stands: its presence, how it stands given the sessions
+    /// parked here, and the fence the node has seen it in. What each
+    /// is made of is read first, so nothing is asked of the node
+    /// while the records are made.
+    fn session_records(&self) -> BTreeMap<String, daemon::Record> {
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let sessions = self.lock().state.sessions();
+        let shown: Vec<(String, Shown)> = sessions
+            .into_iter()
+            .map(|session| {
+                let here = session.machine == self.machine;
+                let shown = Shown {
+                    heard: millis_at(&session.at),
+                    here,
+                    standing: standing::standing(&session, here, &parked, &self.boot),
+                    fence: (self.fences.strictest(&session.id).ok())
+                        .filter(|kind| here && *kind > crate::declared::Kind::None),
+                    session,
+                };
+                (shown.session.id.clone(), shown)
+            })
+            .collect();
+        self.sessions_made.records(shown, session_record)
     }
 
     /// Each event the realm's sessions say, keyed by its session and its
@@ -61379,6 +61415,43 @@ esac
             !shared.tie_records().contains_key(TIE),
             "yet the ties, asked, have let go of what the cell it came with before brought"
         );
+    }
+
+    // K205V7's split of that read, 7 December: what made the records
+    // spent most of itself writing each as JSON, and every build of the
+    // sessions' wrote every session's twice over, once for its digest
+    // and once as its bytes, though one presence alone had moved.
+    #[tokio::test]
+    async fn a_sessions_record_is_made_once_until_what_it_says_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let present = [
+            ("s-kelp", "KELP01", json!({}), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let before = SESSIONS_MADE.get();
+        let made = || SESSIONS_MADE.get() - before;
+        let sessions = || daemon::Holds::records(&shared, "session").expect("the sessions");
+        let first = sessions();
+        assert_eq!(made(), 2, "each session's record is made");
+        assert_eq!(sessions(), first, "asked again they say what they said");
+        assert_eq!(made(), 2, "and none is made again while none moved");
+        let stepped = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+               "busy": true, "state": "working", "step": "bash",
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_here("s-kelp", stepped, true);
+        shared.read_sessions();
+        let moved = sessions();
+        assert_eq!(
+            moved["session:s-kelp"].value()["step"],
+            json!("bash"),
+            "one whose presence moved says what it says now"
+        );
+        assert_eq!(
+            moved["session:s-tern"], first["session:s-tern"],
+            "the other says what it said"
+        );
+        assert_eq!(made(), 3, "and the one that moved is the one made again");
     }
 
     // K205V7's read of home's node, 7 December: a fifth of it made
