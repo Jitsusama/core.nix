@@ -1429,21 +1429,26 @@ mod tests {
         // A deadline that ends sh before it writes the pid proves nothing
         // of what it started, so it's tried again at twice the deadline:
         // on 7 December a Mac building its whole system didn't get sh to
-        // its second line within two seconds.
+        // its second line within two seconds. The ask is what starts sh,
+        // so the retry shortens the odds rather than closing the race. A
+        // file echo opened and was ended before writing holds no number,
+        // and counts as unwritten.
         let mut started = None;
         for within in [2, 4, 8, 16].map(Duration::from_secs) {
             let began = Instant::now();
             let reached = ssh_reaches(&ssh.display().to_string(), "mac", within);
+            let took = began.elapsed();
             assert!(
-                began.elapsed() < within + Duration::from_secs(4),
-                "the ask outlasted its deadline of {within:?}: {:?}",
-                began.elapsed()
+                took >= within && took < within + Duration::from_secs(4),
+                "the ask didn't end at its deadline of {within:?}: {took:?}"
             );
             assert!(
                 matches!(&reached, Reached::Away(why) if why.contains("didn't answer")),
                 "an ssh that never answered isn't away: {reached:?}"
             );
-            started = fs::read_to_string(&pid).ok();
+            started = fs::read_to_string(&pid)
+                .ok()
+                .filter(|said| said.trim().parse::<libc::pid_t>().is_ok());
             if started.is_some() {
                 break;
             }
