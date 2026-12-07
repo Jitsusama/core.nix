@@ -93,7 +93,9 @@ How this repository keeps Joel's repository standard:
   main hasn't gone back from it since. The way back from a break then
   doesn't wait on the tests: the gate proves it by git's trees and
   says so. Keep git's own message, which names the merge, and put
-  nothing else in the head. It owes the tests as any change does
+  nothing else in the head. Keep git's message on any taking back
+  under `src/share`, plain or not: by its words the gate knows
+  later that main went back. It owes the tests as any change does
   where the folder it leaves is one a merge joined, its head cut
   before another change there landed, or one whose tests aren't
   kept on the room that asks, or one main went back from, as when

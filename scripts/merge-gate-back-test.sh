@@ -5,7 +5,8 @@
 # and as main came to hold it since the remote's branch green, the
 # tests having run on exactly that, and hasn't gone back from, which
 # the gate proves by git's trees, and any other head that changes
-# the folder pays the tests as a change does.
+# the folder pays the tests as a change does. Long because each case
+# stands on mains and heads the cases before it made.
 #
 #   merge-gate-back-test.sh GATE COUNTS
 set -euo pipefail
@@ -581,6 +582,17 @@ EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
   "git couldn't say whether ${both:0:12} holds ${cracked:0:12}" \
   "nor one that fails saying whether main held it by then"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
+if [[ " \$* " == *" diff-tree --quiet "*" ${cracked} -- src/share "* ]]; then
+  echo "fatal: the objects can't be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${recrack_tip}" \
+  "git couldn't say whether ${cracked:0:12}, which ${alone:0:12}" \
+  "nor one that fails saying whether what was taken back changed the folder"
 fresh=$(head_on "${alone}" src/share/exchange.rs)
 freshened=$(lands "${alone}" "${fresh}")
 stale=$(taken_back "${freshened}" "${freshened}")
@@ -589,7 +601,6 @@ pass "${stale_tip}"
 expect merges "${stale_tip}" \
   "${came} ${alone:0:12}, ${kept_at} ${apart:0:12}, ${unleft} ${first:0:12}" \
   "a taking back to what a break's taking back left, its tests paid, owes none"
-git push -q -f origin "${alone}:main"
 # A taking back elsewhere, which leaves the folder as it was, is no
 # going back from it; nor is a commit a head takes back that main
 # never held, as where a writer undid a slip of the head's own, or
@@ -626,6 +637,55 @@ pass "${steady_tip}"
 expect merges "${steady_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a head that took back a commit of its own went back from nothing of main's"
+# The taking back may lie under a later commit of the head that
+# brought it, and name a commit main holds only under a merge.
+git checkout -q -B head "${both}"
+git revert --no-edit "${crack}" > /dev/null
+echo "a nick" >> src/share/exchange.rs
+git add src/share/exchange.rs
+nick=$(commit "a nick")
+git revert --no-edit "${nick}" > /dev/null
+shorn=$(git rev-parse HEAD)
+tests_kept "${shorn}"
+shorn_in=$(lands "${both}" "${shorn}")
+regrow=$(taken_back "${shorn_in}" "${shorn_in}")
+regrow_tip=$(laid "${shorn_in}" "${regrow}")
+pass "${regrow_tip}"
+expect refuses "${regrow_tip}" \
+  "${regrow:0:12} says it takes back ${shorn_in:0:12}, ${other} ${both:0:12}" \
+  "a taking back under a later commit of its head, of one main holds under a merge, counts"
+# Nor is a taking back of a commit that never changed the folder,
+# brought by a head that changed it otherwise.
+git checkout -q -B head "${plinthed}"
+git revert --no-edit "${hush}" > /dev/null
+echo "and more" >> src/share/ledger.rs
+git add src/share/ledger.rs
+aside=$(commit "more, and other code taken back")
+asided=$(lands "${plinthed}" "${aside}")
+level=$(taken_back "${asided}" "${asided}")
+level_tip=$(laid "${asided}" "${level}")
+pass "${level_tip}"
+expect merges "${level_tip}" \
+  "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
+  "a change there that took back other code beside went back from nothing of the folder"
+# Nor one of a change laid after main came to the folder, which took
+# nothing of it: two changes taken back, newest first, each land plain.
+git push -q -f origin "${first}:main"
+sill=$(head_on "${first}" src/share/exchange.rs)
+tests_kept "${sill}"
+silled=$(lands "${first}" "${sill}")
+post=$(head_on "${silled}" src/share/ledger.rs)
+posted=$(lands "${silled}" "${post}")
+beam=$(head_on "${posted}" src/share/third.rs)
+beamed=$(lands "${posted}" "${beam}")
+unbeam=$(taken_back "${beamed}" "${beamed}")
+unbeamed=$(lands "${beamed}" "${unbeam}")
+unpost=$(taken_back "${unbeamed}" "${posted}")
+unpost_tip=$(laid "${unbeamed}" "${unpost}")
+pass "${unpost_tip}"
+expect merges "${unpost_tip}" \
+  "${came} ${silled:0:12}, ${kept_at} ${sill:0:12}, ${unleft} ${first:0:12}" \
+  "a second change taken back, newest first, rests on the tests kept under both"
 # A merge that joined its head to a change there the head didn't hold
 # left a folder the tests ran on at neither: it doesn't count.
 git push -q -f origin "${first}:main"
