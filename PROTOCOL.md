@@ -10914,7 +10914,16 @@ scratch for the two, the node keeps the one below the same, so the
 launcher's account enters it: only one the node's account owns that
 is of that group, where that account is of the group itself,
 whenever it was made and however it was kept before, and by the
-folder it opened, never by its path. The `tmp` is kept so only where
+folder it opened, never by its path. The mode is read back once set:
+one the kernel didn't keep whole, as it keeps one set by an account it
+doesn't count of the group, dropping the bit that hands the group down
+with no word, is put back as it stood and the run refused, saying how
+it was set and how it was kept. A node run as root that isn't of the
+group leaves a folder as it is, though the kernel would keep the bit
+for it. The node reads no access list: a folder made below one that
+keeps a default list takes its entries, shut by the mode the node made
+it with, and keeping it so lets in whoever that list names, as the
+folder above does. The `tmp` is kept so only where
 it holds nothing, as one the node made does: an account of the group
 may rename what a shared quest's folder holds, so another of the
 node's own closed folders can stand at that name, and what one holds

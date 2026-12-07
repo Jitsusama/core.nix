@@ -694,6 +694,152 @@ fn a_scratch_the_node_made_for_itself_alone_is_opened_as_its_root_is_shared() {
     assert_eq!(open_to(&tmp), 0o2770, "and opened once it holds nothing");
 }
 
+// Which folder the node opens to a group was three guards in a row
+// and a look at its mode, and two of the three no test could stand:
+// a folder another account owns and an account outside the group
+// both want root. So what turns each is one plain function, held
+// here by a table: each guard alone leaves the folder as it is.
+#[test]
+fn only_a_folder_of_this_accounts_and_the_shared_group_is_opened() {
+    use rustix::fs::Mode;
+    const ACCOUNT: u32 = 1001;
+    const GROUP: u32 = 1500;
+    let alone = Mode::RWXU;
+    let stood = |owner, group, kept| Stood { owner, group, kept };
+    let table = [
+        (
+            stood(ACCOUNT, GROUP, alone),
+            true,
+            true,
+            "its own, the group's, and of the group",
+        ),
+        (
+            stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o2700)),
+            true,
+            true,
+            "made below a shared one",
+        ),
+        (
+            stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o2777)),
+            true,
+            true,
+            "kept wider, so narrowed",
+        ),
+        (
+            stood(ACCOUNT, GROUP, Mode::from_raw_mode(0o770)),
+            true,
+            true,
+            "handing no group down",
+        ),
+        (
+            stood(ACCOUNT + 1, GROUP, alone),
+            true,
+            false,
+            "another account's",
+        ),
+        (stood(0, GROUP, alone), true, false, "root's"),
+        (
+            stood(ACCOUNT, GROUP + 1, alone),
+            true,
+            false,
+            "of another group",
+        ),
+        (
+            stood(ACCOUNT, ACCOUNT, alone),
+            true,
+            false,
+            "of the account's own group",
+        ),
+        (
+            stood(ACCOUNT, GROUP, alone),
+            false,
+            false,
+            "where the account isn't of the group",
+        ),
+        (
+            stood(ACCOUNT, GROUP, SHARED),
+            true,
+            false,
+            "kept so already",
+        ),
+        (
+            stood(GROUP, ACCOUNT, alone),
+            true,
+            false,
+            "owner and group the wrong way round",
+        ),
+        (
+            stood(ACCOUNT + 1, GROUP + 1, SHARED),
+            false,
+            false,
+            "nothing of it holding",
+        ),
+    ];
+    for (stood, of, opened, which) in table {
+        assert_eq!(
+            opens(stood, ACCOUNT, GROUP, of),
+            opened,
+            "a folder {which}: {stood:?}"
+        );
+    }
+}
+
+// A mode the kernel didn't keep whole as it was set left a folder
+// half opened with no word: its group let in, and what is made in it
+// next shut to them, since the bit that hands the group down is the
+// one dropped. Nothing read the mode back. Now it is, and a folder
+// not kept as set is put back as it stood and the run refused, saying
+// how it was set and how it was kept.
+#[test]
+fn a_folder_the_kernel_didnt_keep_as_set_is_put_back_and_refused() {
+    use rustix::fs::{Mode, OFlags};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let below = dir.path().join("below");
+    fs::create_dir(&below).expect("a folder of this account's");
+    keep(&below, 0o700);
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let folder = rustix::fs::open(&below, flags, Mode::empty()).expect("opened");
+    let group = Stood::of(&folder).expect("looked at").group;
+    // As the kernel sets a mode for an account outside the group.
+    let dropping = |mode: Mode| rustix::fs::fchmod(&folder, mode.difference(Mode::SGID));
+    let why = kept_shared(&folder, group, dropping).expect_err("refused");
+    assert_eq!(
+        why, "set 2770, it was kept 0770, and is put back as it stood",
+        "it says how it was set and how it was kept"
+    );
+    assert_eq!(open_to(&below), 0o700, "and it is as it stood");
+    // One that can't be put back either says so, and is left.
+    let once = std::cell::Cell::new(false);
+    let stuck = |mode: Mode| {
+        if once.replace(true) {
+            return Err(rustix::io::Errno::PERM);
+        }
+        rustix::fs::fchmod(&folder, mode.difference(Mode::SGID))
+    };
+    let why = kept_shared(&folder, group, stuck).expect_err("refused");
+    assert!(
+        why.starts_with(
+            "set 2770, it was kept 0770, and is left so, since it couldn't be put back: "
+        ),
+        "{why}"
+    );
+    assert_eq!(open_to(&below), 0o770, "left as the kernel kept it");
+    // A mode that can't be set at all is refused with the kernel's word.
+    keep(&below, 0o700);
+    let unset = |_: Mode| Err(rustix::io::Errno::PERM);
+    let why = kept_shared(&folder, group, unset).expect_err("refused");
+    assert_eq!(why, rustix::io::Errno::PERM.to_string());
+    assert_eq!(open_to(&below), 0o700, "and nothing of it changed");
+    // One the guards leave is never set at all.
+    let asked = std::cell::Cell::new(false);
+    let never = |_: Mode| {
+        asked.set(true);
+        Ok(())
+    };
+    assert_eq!(kept_shared(&folder, group + 1, never), Ok(()));
+    assert!(!asked.get(), "a folder of another group is left unasked");
+}
+
 /// What skiff says in its own facts of the runs it takes for the
 /// rooms beside it.
 fn says_beside(link: &Shared<Memory>) -> Value {
