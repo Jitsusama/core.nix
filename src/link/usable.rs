@@ -29,13 +29,15 @@
 //! message for a group always goes there. An address is judged over
 //! every link, since a peer known at all is known on a direct link.
 
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use serde_json::Value;
 
 use crate::forage;
 use crate::mesh::within;
-use crate::store::Presence;
+use crate::store::{Presence, Reading};
 
 /// The addresses and groups of some machine's sessions, as presences name
 /// them: addresses upper case and groups as the mesh reads them
@@ -303,25 +305,30 @@ impl Aim {
 /// carried on.
 pub const UNREACHED_STILL_COUNTS: i64 = 10 * 60 * 1000;
 
-/// Where the sessions a link's far end and every machine known live.
+/// Where the sessions of every machine known live, as one reading of
+/// presence holds them at one moment: all of what a message is judged
+/// by that is the same over every link. On 7 December 2026 each of a
+/// node's forty-six links built it of every presence at each pass
+/// that judged a message, 18.4% of its busiest thread; it is built
+/// once for a reading ([`known`]) and each link judges by it.
 #[derive(Debug, Default)]
-pub struct Lives {
-    /// Whether the far end is a worker, which passes no message on, so
-    /// a group can be judged by its members there.
-    worker: bool,
-    /// Those whose presences the link's far end sent.
-    there: Members,
+pub struct Known {
     /// Those of every presence this machine holds, its own included.
     anywhere: Members,
-    /// The addresses the sessions the far end sent over this link say
-    /// they are reached by ([`Reached`]), where the link told of them
-    /// ([`Lives::hearing`]).
-    said: HashSet<String>,
+    /// Those of the presences each other machine sent, by its name.
+    sent_by: HashMap<String, Members>,
+    /// Those of a machine that sent none.
+    nobody: Members,
+    /// When it was built.
+    from: i64,
+    /// When the first presence it counts, of a machine out of reach,
+    /// counts no more ([`UNREACHED_STILL_COUNTS`]), so one built then
+    /// would differ.
+    until: i64,
 }
 
-impl Lives {
-    /// Where the sessions of `presences` live, those `there` sent standing
-    /// for the link's far end, a `worker` or not, at `now`. A presence from
+impl Known {
+    /// Where the sessions of `presences` live at `now`. A presence from
     /// a machine no link has reached for [`UNREACHED_STILL_COUNTS`] counts
     /// nowhere, since it says only where its peer was, so a message for
     /// that peer goes as though no presence named it and a far end that
@@ -329,24 +336,97 @@ impl Lives {
     /// less counts where it was, as its machine is likely only linking
     /// again.
     #[must_use]
-    pub fn of(presences: &[Presence], there: &str, worker: bool, now: i64) -> Self {
-        let mut lives = Self {
-            worker,
+    pub fn of(presences: &[Presence], now: i64) -> Self {
+        let mut known = Self {
+            from: now,
+            until: i64::MAX,
             ..Self::default()
         };
         for presence in presences {
-            let gone = presence
-                .unreachable_since
-                .is_some_and(|since| now.saturating_sub(since) >= UNREACHED_STILL_COUNTS);
-            if gone {
-                continue;
+            if let Some(since) = presence.unreachable_since {
+                if now.saturating_sub(since) >= UNREACHED_STILL_COUNTS {
+                    continue;
+                }
+                known.until = (known.until).min(since.saturating_add(UNREACHED_STILL_COUNTS));
             }
-            if presence.elsewhere.as_deref() == Some(there) {
-                lives.there.add(&presence.body);
+            if let Some(machine) = &presence.elsewhere {
+                let sent = known.sent_by.entry(machine.clone()).or_default();
+                sent.add(&presence.body);
             }
-            lives.anywhere.add(&presence.body);
+            known.anywhere.add(&presence.body);
         }
-        lives
+        known
+    }
+
+    /// Whether one built of the same presences at `now` would hold what
+    /// this does: no presence it counts has since been out of reach too
+    /// long to count, and the clock hasn't gone back past its building.
+    const fn stands_at(&self, now: i64) -> bool {
+        self.from <= now && now < self.until
+    }
+}
+
+thread_local! {
+    /// What this thread last built of a reading, and that reading's id.
+    /// A node's links share one thread, so they share this; a reading's
+    /// id is never another's in its process.
+    static BUILT: RefCell<Option<(u64, Arc<Known>)>> = const { RefCell::new(None) };
+}
+
+/// Where the sessions of `reading` live at `now` ([`Known::of`]), built
+/// by the first on this thread to ask it of that reading and shared
+/// with each that asks after, until the store reads presence anew or a
+/// machine out of reach has been so too long to count.
+#[must_use]
+pub fn known(reading: &Reading, now: i64) -> Arc<Known> {
+    BUILT.with_borrow_mut(|built| {
+        if let Some((id, known)) = built
+            && *id == reading.id
+            && known.stands_at(now)
+        {
+            return Arc::clone(known);
+        }
+        #[cfg(test)]
+        super::built::one("lives");
+        let known = Arc::new(Known::of(&reading.presences, now));
+        *built = Some((reading.id, Arc::clone(&known)));
+        known
+    })
+}
+
+/// Where the sessions a link's far end and every machine known live.
+#[derive(Debug)]
+pub struct Lives {
+    /// Whether the far end is a worker, which passes no message on, so
+    /// a group can be judged by its members there.
+    worker: bool,
+    /// Where the sessions of every machine known live.
+    known: Arc<Known>,
+    /// The link's far end, whose presences stand for it.
+    there: String,
+    /// The addresses the sessions the far end sent over this link say
+    /// they are reached by ([`Reached`]), where the link told of them
+    /// ([`Lives::hearing`]).
+    said: HashSet<String>,
+}
+
+impl Lives {
+    /// Where sessions live as `known` holds them, those `there` sent
+    /// standing for the link's far end, a `worker` or not.
+    #[must_use]
+    pub fn among(known: Arc<Known>, there: &str, worker: bool) -> Self {
+        Self {
+            worker,
+            known,
+            there: there.to_owned(),
+            said: HashSet::new(),
+        }
+    }
+
+    /// Those whose presences the link's far end sent.
+    fn there(&self) -> &Members {
+        let sent = self.known.sent_by.get(&self.there);
+        sent.unwrap_or(&self.known.nobody)
     }
 
     /// Counts what each of `said`, the sessions the far end sent over
@@ -397,6 +477,7 @@ impl Lives {
         if to.is_empty() {
             return true;
         }
+        let (there, anywhere) = (self.there(), &self.known.anywhere);
         for target in to {
             let Some(target) = target else {
                 return true;
@@ -409,9 +490,8 @@ impl Lives {
             // until a session the worker sent says the address while
             // no presence names it.
             if let Some(peer) = target.peers_own() {
-                let there = self.there.addresses.contains(&peer);
-                let known = self.anywhere.addresses.contains(&peer);
-                if there || (!known && self.said.contains(&peer)) {
+                let known = anywhere.addresses.contains(&peer);
+                if there.addresses.contains(&peer) || (!known && self.said.contains(&peer)) {
                     return true;
                 }
                 continue;
@@ -423,7 +503,7 @@ impl Lives {
             // name.
             let held = self.worker
                 && matches!(target, Target::Address(address) if !self.said.contains(address));
-            if self.there.named(target) || (!held && !self.anywhere.named(target)) {
+            if there.named(target) || (!held && !anywhere.named(target)) {
                 return true;
             }
         }
@@ -439,11 +519,11 @@ impl Lives {
             let from = from.map(str::to_ascii_uppercase);
             if from.as_ref().is_some_and(|from| from.len() > MOST_FROM) {
                 // Too long to keep: judged by it this once.
-                return from.is_some_and(|from| self.there.addresses.contains(&from));
+                return from.is_some_and(|from| there.addresses.contains(&from));
             }
             aim.answers = Answers::From(from);
         }
-        matches!(&aim.answers, Answers::From(Some(from)) if self.there.addresses.contains(from))
+        matches!(&aim.answers, Answers::From(Some(from)) if there.addresses.contains(from))
     }
 }
 

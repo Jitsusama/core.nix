@@ -10547,11 +10547,14 @@ impl<S: Store> End<S> {
     /// Where the sessions the other end sent and every machine known
     /// live now, as a message is judged by ([`usable::Lives`]), the
     /// other end a worker or not as this end sends to it
-    /// ([`Self::sends_to_a_worker`]).
+    /// ([`Self::sends_to_a_worker`]). The reading is asked of the store
+    /// at each use and never kept across a wait, so what was built of
+    /// it is the one every link on this thread shares
+    /// ([`usable::known`]).
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
-        usable::Lives::of(&self.store.presences(), &self.other, worker, now())
-            .hearing(self.spoken.values())
+        let known = usable::known(&self.store.reading(), now());
+        usable::Lives::among(known, &self.other, worker).hearing(self.spoken.values())
     }
 
     /// The messages a catch-up judges: those within reach, and those the
@@ -15452,6 +15455,109 @@ mod tests {
             1,
             "two links told of one change read the facts of the one written once"
         );
+    }
+
+    // Home's busy thread spent 18.4% of a sample (7 December 2026)
+    // working out where sessions live: each of forty-six links built
+    // it of every presence at each pass that judged a message, though
+    // only whom the far end sent differs by link. It is worked out
+    // once for each reading of presence, so a session begun between
+    // two readings is judged by the second.
+    #[tokio::test]
+    async fn links_judging_one_message_work_out_where_sessions_live_once_a_reading() {
+        const FAR: [&str; 4] = ["kestrel", "osprey", "tern", "wren"];
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let presence = dir.path().join("mesh/presence");
+        // Living, as this test's own process owns it, written whole as a
+        // session writes its own.
+        let write = |session: &str, address: &str| {
+            let body = json!({
+                "session": session,
+                "addresses": [address],
+                "owner": {"pid": std::process::id(), "bootId": store::folders::boot_id()},
+            });
+            let staged = presence.join(format!(".{session}.tmp"));
+            std::fs::write(&staged, body.to_string()).expect("written");
+            std::fs::rename(&staged, presence.join(format!("{session}.json")))
+                .expect("renamed into place");
+        };
+        let said = |id: &str, to: &str| {
+            let body = json!({"id": id, "from": "FIRST1", "to": [to], "text": "words"});
+            skiff.put_message(id, &body).expect("the message kept");
+        };
+        let message_of = |frame: &Frame, id: &str| matches!(frame, Frame::Message { id: heard, .. } if heard == id);
+        write("s-first", "FIRST1");
+        let mut ends = Vec::new();
+        for machine in FAR {
+            let (near, far) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            let store = skiff.clone();
+            let end = tokio::spawn(async move {
+                run(
+                    store,
+                    &realm("skiff"),
+                    connection(reading, writing),
+                    None,
+                    None,
+                )
+                .await
+            });
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            says(&mut far_writing, &opening(machine)).await;
+            let mut lines = BufReader::new(far_reading).lines();
+            heard_until(&mut lines, |frame| presence_of(frame, "s-first")).await;
+            ends.push((end, lines, far_writing));
+        }
+        let (unknown, known) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
+        let last = recent(0, "FIRST1", 3);
+        built::taken("lives");
+        let listed = skiff.presence_listings();
+        // For a peer known nowhere, which a link no worker's carries on.
+        said(&unknown, "@NEWONE");
+        for (_, lines, _) in &mut ends {
+            heard_until(lines, |frame| message_of(frame, &unknown)).await;
+        }
+        let built = u64::try_from(built::taken("lives")).expect("a count");
+        let readings = 1 + skiff.presence_listings() - listed;
+        assert!(
+            built <= readings,
+            "{} links judging one message worked out where sessions live {built} times \
+             over {readings} readings of presence",
+            FAR.len()
+        );
+        // A session begun since lives here, by that address: the next
+        // reading says so, and a message for it goes to no other
+        // machine, while one for a group still goes to each.
+        write("s-new", "NEWONE");
+        for (_, lines, _) in &mut ends {
+            heard_until(lines, |frame| presence_of(frame, "s-new")).await;
+        }
+        said(&known, "@NEWONE");
+        said(&last, "#quest/any");
+        for (_, lines, _) in &mut ends {
+            let heard = heard_until(lines, |frame| message_of(frame, &last)).await;
+            assert!(
+                !heard.iter().any(|frame| message_of(frame, &known)),
+                "a message for a session begun between two readings is judged by the \
+                 second, which holds it here"
+            );
+        }
+        // Ended since, it is known nowhere again: the next reading says
+        // so, and a message for it goes to each machine, as one for a
+        // peer no presence names does.
+        std::fs::remove_file(presence.join("s-new.json")).expect("taken away");
+        let ended = |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "s-new");
+        let after = recent(0, "FIRST1", 4);
+        for (_, lines, _) in &mut ends {
+            heard_until(lines, ended).await;
+        }
+        said(&after, "@NEWONE");
+        for (_, lines, _) in &mut ends {
+            heard_until(lines, |frame| message_of(frame, &after)).await;
+        }
     }
 
     #[tokio::test]
