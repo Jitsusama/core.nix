@@ -773,12 +773,14 @@ green_at() {
 # train whose last head undid it, which landed owing no tests, and
 # a merge that broke main and was taken back. So it has where a
 # later commit of the line changed the folders to other than them
-# and brought a commit that says it takes back one main held by
-# then: a break taken back with another change beside it left
-# standing leaves folders main never held, and until the change
-# after 7 December 2026 that reads those words a head that took such
-# a taking back away was called plain on the other change's tests,
-# and laid the break again. None of these is laid again as a way
+# and brought a commit that says it takes back one they were made
+# of, which changed them: a break taken back with another change
+# beside it left standing leaves folders main never held, and until
+# the change after 7 December 2026 that reads those words a head
+# that took such a taking back away was called plain on the other
+# change's tests, and laid the break again. A change laid after
+# main came to them, taken back, took nothing of them, and neither
+# did other code. None of these is laid again as a way
 # back; laid again with its tests, it counts from there. A going
 # back made by hand, with no such words, to folders main never held
 # isn't seen.
@@ -797,31 +799,46 @@ folder_at() {
     exit 4
   fi
 }
-# Whether a commit `$2` brought onto `$1`, main before it, says it
-# takes back a commit `$1` holds, left in `took`. A commit named
-# that this checkout doesn't hold was never main's.
+# Whether a commit `$3` brought onto `$2`, main before it, says it
+# takes back a commit that `$1` holds and that changed the folders,
+# left in `took`: `$1` is the last main that held the folders asked
+# of, so what is taken back is something they were made of. A
+# commit named that this checkout doesn't hold was never main's.
+# Until the second change after 7 December 2026 that reads those
+# words any commit `$2` held counted, so a change laid after main
+# came to the folders, taken back, read as main going back from
+# them, and so did other code taken back beside a change there.
 took=0
 takes_back() {
-  local said taken held
+  local said taken code
   took=0
-  if ! said=$(git log --no-show-signature --format=%B "$1..$2"); then
-    echo "merge-gate: git couldn't read what ${2:0:12} brought onto ${1:0:12}," \
+  if ! said=$(git log --no-show-signature --format=%B "$2..$3"); then
+    echo "merge-gate: git couldn't read what ${3:0:12} brought onto ${2:0:12}," \
       "failing as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
   while [[ ${said} =~ This\ reverts\ commit\ ([0-9a-f]{40}) ]]; do
     taken=${BASH_REMATCH[1]}
     said=${said#*"This reverts commit ${taken}"}
-    held=0
-    git rev-parse --verify --quiet "${taken}^{commit}" > /dev/null || held=$?
-    ((held != 0)) || git merge-base --is-ancestor "${taken}" "$1" || held=$?
-    if ((held > 1)); then
+    code=0
+    git rev-parse --verify --quiet "${taken}^{commit}" > /dev/null || code=$?
+    ((code != 0)) || git merge-base --is-ancestor "${taken}" "$1" || code=$?
+    if ((code > 1)); then
       echo "merge-gate: git couldn't say whether ${1:0:12} holds ${taken:0:12}, which" \
-        "${2:0:12} brought a taking back of, ending ${held} as it says above, so" \
+        "${3:0:12} brought a taking back of, ending ${code} as it says above, so" \
         "the gate judged nothing. Ask once more." >&2
       exit 4
     fi
-    ((held != 0)) || took=1
+    ((code == 0)) || continue
+    git diff-tree --quiet --no-commit-id -r --root --diff-merges=first-parent \
+      "${taken}" -- "${suites_for[@]}" || code=$?
+    if ((code > 1)); then
+      echo "merge-gate: git couldn't say whether ${taken:0:12}, which ${3:0:12}" \
+        "brought a taking back of, changed ${suites_for[*]}, ending ${code} as it" \
+        "says above, so the gate judged nothing. Ask once more." >&2
+      exit 4
+    fi
+    ((code == 0)) || took=1
   done
 }
 stood_at() {
@@ -897,7 +914,7 @@ stood_at() {
         [[ ${folders[j]} != "${folders[k]}" ]] || left_at=${j}
       done
       if ((left_at == 0)) && [[ ${folders[j]} != "${folders[j - 1]}" ]]; then
-        takes_back "${commits[j - 1]}" "${commits[j]}"
+        takes_back "${commits[to]}" "${commits[j - 1]}" "${commits[j]}"
         ((!took)) || left_at=${j}
       fi
     done
