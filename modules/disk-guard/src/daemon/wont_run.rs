@@ -31,8 +31,9 @@ struct Last {
 }
 
 /// When a judgement couldn't be made, in wall seconds: the step it was
-/// tried at, the first step after, once there is one, and how long it
-/// stands from then.
+/// tried at, the step its span counts from, once there is one, and how
+/// long it stands from then. That step is the first after the try, or
+/// a later one that found the clock before it.
 struct Unjudged {
     tried: f64,
     next: Option<f64>,

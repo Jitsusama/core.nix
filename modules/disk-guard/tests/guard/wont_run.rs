@@ -197,25 +197,15 @@ fn the_status_judges_a_keeps_hold_as_keeps_change_at_a_survey_and_a_minute_on() 
 /// many statuses the step that tried makes.
 #[test]
 fn a_hold_that_cant_be_judged_is_tried_each_half_hour_at_the_longest() {
-    let home = Home::new();
-    let cache = home.root.join("cache");
-    fs::create_dir_all(cache.join("inner")).unwrap();
-    let cache = cache.canonicalize().unwrap();
-    let link = home.root.join("link");
-    std::os::unix::fs::symlink(&cache, &link).unwrap();
-    let mut config = nearly_full(&home);
-    let source = band_run(&home.root.join("ran"), &link, false);
-    config.sources.insert("gc".to_owned(), source);
-    let state = home.root.join("state");
-    let kept = cache.join("inner");
-    let start = wall().floor();
-    keep(&state, &kept, "the only copies", start).unwrap();
-    let mut guard = home.guard(config);
-    // Two surveys that take nothing rest the disk six hours, so none
-    // judges the command in what follows.
-    for seconds in [0.0, 70.0] {
-        guard.step(&after(start, seconds), &CALM).unwrap();
-    }
+    let Rested {
+        home,
+        cache,
+        link,
+        state,
+        kept,
+        start,
+        mut guard,
+    } = a_keeps_hold_on_a_rested_disk();
     let told = |home: &Home| home.status()["wont_run"]["gc"].as_str().map(str::to_owned);
     fs::remove_file(&link).unwrap();
     assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
@@ -265,23 +255,15 @@ fn a_hold_that_cant_be_judged_is_tried_each_half_hour_at_the_longest() {
 /// that failed stood twice as long with nothing waited.
 #[test]
 fn a_clock_set_back_leaves_an_unjudged_hold_its_span() {
-    let home = Home::new();
-    let cache = home.root.join("cache");
-    fs::create_dir_all(cache.join("inner")).unwrap();
-    let cache = cache.canonicalize().unwrap();
-    let link = home.root.join("link");
-    std::os::unix::fs::symlink(&cache, &link).unwrap();
-    let mut config = nearly_full(&home);
-    let source = band_run(&home.root.join("ran"), &link, false);
-    config.sources.insert("gc".to_owned(), source);
-    let state = home.root.join("state");
-    let kept = cache.join("inner");
-    let start = wall().floor();
-    keep(&state, &kept, "the only copies", start).unwrap();
-    let mut guard = home.guard(config);
-    for seconds in [0.0, 70.0] {
-        guard.step(&after(start, seconds), &CALM).unwrap();
-    }
+    let Rested {
+        home: _home,
+        cache,
+        link,
+        state,
+        kept,
+        start,
+        mut guard,
+    } = a_keeps_hold_on_a_rested_disk();
     // The folder and the keep gone, a try fails and stands a minute
     // from the step after it.
     fs::remove_file(&link).unwrap();
@@ -304,6 +286,52 @@ fn a_clock_set_back_leaves_an_unjudged_hold_its_span() {
         "a clock set back tried an unjudged hold inside its minute, or the hold wasn't \
          judged a minute on from the step that found the clock set back"
     );
+}
+
+/// What `a_keeps_hold_on_a_rested_disk` made: the home, the folder the
+/// command `gc` clears and the link it reaches it by, the state folder,
+/// the folder kept inside the first, when the guard started, and the
+/// guard.
+struct Rested {
+    home: Home,
+    cache: std::path::PathBuf,
+    link: std::path::PathBuf,
+    state: std::path::PathBuf,
+    kept: std::path::PathBuf,
+    start: f64,
+    guard: disk_guard::daemon::Guard,
+}
+
+/// A command on a nearly full disk that a keep holds, reaching its
+/// folder by a link, two surveys on: they took nothing, which rests
+/// the disk six hours, so none judges the command in what follows.
+fn a_keeps_hold_on_a_rested_disk() -> Rested {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let mut config = nearly_full(&home);
+    let source = band_run(&home.root.join("ran"), &link, false);
+    config.sources.insert("gc".to_owned(), source);
+    let state = home.root.join("state");
+    let kept = cache.join("inner");
+    let start = wall().floor();
+    keep(&state, &kept, "the only copies", start).unwrap();
+    let mut guard = home.guard(config);
+    for seconds in [0.0, 70.0] {
+        guard.step(&after(start, seconds), &CALM).unwrap();
+    }
+    Rested {
+        home,
+        cache,
+        link,
+        state,
+        kept,
+        start,
+        guard,
+    }
 }
 
 /// A survey that says another keep of a command whose hold couldn't be
@@ -411,8 +439,8 @@ fn a_reason_said_of_another_command_leaves_an_unjudged_hold_standing() {
 
 /// The same when the other command is held by a keep too, and its
 /// survey says another keep of it: a comparison of every keep's hold
-/// together tried the unjudged one at that step. The other, judged
-/// before, is dropped by its survey and told by its new keep.
+/// together tried the unjudged one at that step. The memory says the
+/// other's new keep.
 #[test]
 fn another_keep_said_of_a_command_beside_leaves_an_unjudged_hold_standing() {
     let (kept, told) = unjudged_through_a_survey(Beside::AnotherKeep);
