@@ -14,7 +14,7 @@ use crate::watch::World;
 pub fn lets_through(bad: &str, test: &str) -> String {
     format!(
         "the machine already runs {}, which broke {test}, so the hold lets switches through \
-         while its revert is decided",
+         while it is mended",
         short(bad)
     )
 }

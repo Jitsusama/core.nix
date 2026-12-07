@@ -39,7 +39,7 @@ pub enum Asked {
 pub fn help() -> Help {
     Help::new(
         "merge-net",
-        "the net under main: runs the checks each merge moved, and reverts one that breaks",
+        "the net under main: runs the checks each merge moved, and says one that breaks",
     )
     .example(
         "merge-net needs",
@@ -77,7 +77,7 @@ fn watch() -> Help {
     )
     .option(
         "--branch NAME",
-        "follows NAME rather than main, landing reverts there",
+        "follows NAME rather than main, listing tests there",
     )
     .option("--once", "runs one round and ends")
     .option(

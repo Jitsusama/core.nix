@@ -12,8 +12,10 @@
 //!   A failure a quarantine excused is `passed` for blame and `excused`
 //!   too; lines before 19 November lack `excused`, and there a `passed`
 //!   with a `code` other than 0 says the same.
-//! - `hold.json`: while a merge broke a test and its revert isn't on main,
-//!   the bad commit and the revert, which a switch reads to stay put.
+//! - `hold.json`: while a merge broke a test that hasn't passed at a head
+//!   of main since, the test and the bad commit, which a switch reads to
+//!   stay put; a hold on another test that it took the place of is kept
+//!   behind it.
 //! - `unsettled.json`: a held test whose search couldn't tell which merge
 //!   broke it, kept like a hold but leaving switches alone.
 //! - `already-runs.json`: a hold whose bad merge the machine already runs,

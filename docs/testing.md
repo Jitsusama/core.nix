@@ -442,43 +442,39 @@ head, as `run-subtests --there` builds them, where pytest named any, checks
 that the merge changed the test and that the
 test passed just before it, writes `~/.local/state/net/hold.json` so no machine
 switches to it, unless the machine already runs it, when holding would keep
-only fixes off it and the hold is kept apart and says so, reverts it through a
-PR merged on its own checks, clears
-the hold as that PR merges, or as a test ends once it's on main, and writes a
-finding for its owner in `~/.local/state/net/findings`, which cadence sends to
-the session whose landing names the reverted PR, or asks its watcher to when
-none does. A check
-that fails before the revert too doesn't stop it, or one break on main
-would keep another in place. A revert whose checks no builder took is
-tried again as each round begins, until one does, and so is one GitHub
-refused because main moved after its checks ran. A revert that won't
-apply, as when later merges built on the broken one, puts the test on the
-quarantine list below with the broken merge's PR as its owner and clears
-the hold, so the owner, told by cadence as for a revert, fixes it forward while
-switches go on. A test that
+only fixes off it and the hold is kept apart and says so, and writes a finding
+for its owner in `~/.local/state/net/findings`, naming the merge, the last green
+head, the head it fails at and every pull request merged between them. The net
+mends nothing: whoever merged the break fixes it forward or reverts it, and
+until 7 December 2026 the net reverted it itself through a PR merged on its own
+checks. A held test runs first at each new head, and the hold clears the moment
+it passes there, with a finding that says it is mended since the same green
+head. A second break while one is held keeps the first's hold behind its own,
+to stand again once the second is mended, since nothing else would hold main
+for the first. A Mac's comparison that fails twice at a merge is told the same
+way and holds nothing, as no later head can say it passes. A test that
 failed before that merge too, or
 that didn't exist before it, as when a split moves a failing case under a
-new name, is a finding for its owner, and nothing is reverted or held. So is one
+new name, is a finding for its owner, and nothing is held. So is one
 that fails after a merge that didn't change it, since something outside the
 code broke it. So is one that passes at main's newest head, since a fix
 forward has landed: the net asks beside the search's first step, stops the
-search if it was, asks again before it reverts, and once more when main
-moved while the revert's checks ran, dropping the revert when the test
-passes there, running nothing at a head that builds the test unchanged.
+search if it was, and asks again before it holds, running nothing at a head
+that builds the test unchanged.
 One that
 fails and then passes at a commit is flaky, which is a defect in the test:
 it goes on `tools/merge-net/quarantine/<test>.json` with its owner, and the net
-reverts nothing for it until the owner makes it steady and takes it off.
+holds nothing for it until the owner makes it steady and takes it off.
 A failure that fails one of its two runs at main's newest head isn't fixed
 forward but flaky there, so it is listed at that head the same way.
 Before a merge, `changed-checks`, `run-subtests` and `merge-net needs` read
 that list from origin's main, so a branch can't quarantine its own failure:
 a quarantined test still runs, but its failure is said and blocks nothing.
 The net reads the list at its round's head and at main's newest head, so a
-test listed while a round runs is searched for and reverted no more.
+test listed while a round runs is searched for and held no more.
 The net lists a test by the subtests that failed, under `subtests`, and an
 entry naming them excuses only a run whose failed subtests are all among
-them: a failure in another of its subtests is searched for and reverted
+them: a failure in another of its subtests is searched for and held
 like any other. An entry naming none excuses the whole test. A test has an
 entry for each listing, each with its own owner, reason and commit: a new
 break in a listed test goes in an entry of its own, owned by the merge
@@ -500,8 +496,8 @@ builder couldn't fetch the commit's own source, or one the nix store on the
 net's machine wouldn't take a connection from is tried again two minutes on,
 fifteen times a round in all, then left for the next round, and the net's
 journal says when it was the store. Only what the run itself wrote to its log
-is read for that, and a line saying a build failed outranks it. A revert's own
-checks that no builder took, or that the store shut any build of out, are
+is read for that, and a line saying a build failed outranks it. A quarantine's
+own checks that no builder took, or that the store shut any build of out, are
 tried again next round. A store that drops a connection mid-build says other
 words and fails as before.
 A failure already found fixed forward at a head isn't searched again when a
@@ -515,7 +511,7 @@ starts no more runs and ends when those under way have, and the new build
 takes up the round's head from the runs recorded, and what was settling.
 A round keeps one head for its VM tests, an hour or two, so beside it a quick
 look every five minutes runs the other checks main's newest head moved since
-the last head it looked at, and searches for and reverts a merge that breaks
+the last head it looked at, and searches for and tells a merge that breaks
 one as a round does; it keeps that head in `~/.local/state/net/quick.json`.
 Each round removes the runs' logs in `~/.local/state/net/logs` over three days
 old, and the oldest past 3 GiB, leaving `net.log`, any log under a day old and
