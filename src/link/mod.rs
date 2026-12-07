@@ -114,7 +114,7 @@ use crate::listed::{self, Why};
 use crate::mesh;
 use crate::own_health;
 use crate::record::Intent;
-use crate::share::exchange::{Exchange, Made, Places, Say};
+use crate::share::exchange::{Exchange, Made, Marking, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Draft, Fare, Ran, Reply, Response, Run, Start, Started};
@@ -4454,6 +4454,51 @@ impl Handover {
     }
 }
 
+/// What hands a start the other end asked to this machine's node,
+/// as its link stood when it was let ([`Connection::handing`]).
+struct Handing {
+    /// This machine's node's socket, where this link hands it starts.
+    node: Option<PathBuf>,
+    /// This machine, and the one at the other end.
+    named: (String, String),
+    /// Whether this end's key proved the other end or a pinned key
+    /// proved it a sibling room, and whether it is the machine kept
+    /// as having made this one.
+    said: (bool, bool),
+    /// Where the link's loop takes the answer from, to write it.
+    answering: mpsc::UnboundedSender<(u64, Reply)>,
+}
+
+impl Handing {
+    /// Hands `start` to the node and answers `ask` with what came of
+    /// it, or that this link starts nothing where it hands its node
+    /// none.
+    async fn hand(self, ask: u64, start: Start) {
+        let Some(node) = self.node else {
+            let refused = Err(format!("{} starts nothing over this link", self.named.0));
+            // The link outlives this call, so its loop is there to send it.
+            let _ = self.answering.send((ask, refused));
+            return;
+        };
+        let reply = starts::answer(node, self.named, start, self.said).await;
+        // Only this end's own refusal says that nothing started
+        // ([`Connection::answer_arrival`]): whatever its node answers
+        // of a start handed on, the start may have begun. So
+        // for every end and every start, whatever its hello
+        // said: the one word a node could change is one that
+        // opens so, and none in this tree does.
+        let reply = reply.map_err(|why| {
+            if crate::wire::nothing_started(&why) {
+                format!("its node answered: {why}")
+            } else {
+                why
+            }
+        });
+        // A link that dropped meanwhile has nobody to answer.
+        let _ = self.answering.send((ask, reply));
+    }
+}
+
 /// Why an arrival a room beside asked starts nothing here.
 #[derive(Debug)]
 struct Unlet {
@@ -8483,33 +8528,61 @@ impl<S: Store> End<S> {
     /// this one ([`Self::vouches_for_its_maker`]), which no room
     /// beside this one is while the record names its maker.
     fn hand_on(&self, ask: u64, start: Start) {
+        tokio::spawn(self.handing().hand(ask, start));
+    }
+
+    /// What hands a start to this machine's node and answers the
+    /// other end with what came of it ([`Self::hand_on`]), read off
+    /// this link now so the handing can be done later, away from it.
+    fn handing(&self) -> Handing {
         let sibling = self.hears_a_proven_sibling();
-        let answering = self.answering.clone();
-        let Some(node) = self.node.clone() else {
-            let refused = Err(format!("{} starts nothing over this link", self.here));
-            // The link outlives this call, so its loop is there to send it.
-            let _ = answering.send((ask, refused));
-            return;
+        Handing {
+            node: self.node.clone(),
+            named: (self.here.clone(), self.other.clone()),
+            said: (self.proven || sibling, self.vouches_for_its_maker()),
+            answering: self.answering.clone(),
+        }
+    }
+
+    /// Makes `marking`, the mark the arrival `ask` asked is let on,
+    /// and then hands `start` on ([`Self::hand_on`]), away from this
+    /// link's own work: the mark is made holding this machine's
+    /// gifts, which may be another's for as long as a person's word
+    /// waits on them, and an end a node dials answers where that
+    /// node serves every link and client. A mark that can't be made
+    /// refuses the arrival as one this end never handed on. The log
+    /// says which it was once the mark is made or refused, as
+    /// `arrival` names it.
+    fn hand_on_marked(&self, ask: u64, start: Start, arrival: String, marking: Marking) {
+        let (room, here) = (self.other.clone(), self.here.clone());
+        let opens = if self.said.seats {
+            crate::wire::NOTHING_STARTED
+        } else {
+            ""
         };
-        let named = (self.here.clone(), self.other.clone());
-        let said = (self.proven || sibling, self.vouches_for_its_maker());
+        let handing = self.handing();
         tokio::spawn(async move {
-            let reply = starts::answer(node, named, start, said).await;
-            // Only this end's own refusal says that nothing started
-            // ([`Self::answer_arrival`]): whatever its node answers
-            // of a start handed on, the start may have begun. So
-            // for every end and every start, whatever its hello
-            // said: the one word a node could change is one that
-            // opens so, and none in this tree does.
-            let reply = reply.map_err(|why| {
-                if crate::wire::nothing_started(&why) {
-                    format!("its node answered: {why}")
-                } else {
-                    why
+            let marked = tokio::task::spawn_blocking(move || marking.make()).await;
+            let marked = match marked {
+                Ok(marked) => marked.map_err(|error| error.to_string()),
+                Err(stopped) => Err(format!("the marking stopped: {stopped}")),
+            };
+            match marked {
+                Ok(()) => {
+                    said!("carry: let {room}, a sibling room, ask {arrival}");
+                    handing.hand(ask, start).await;
                 }
-            });
-            // A link that dropped meanwhile has nobody to answer.
-            let _ = answering.send((ask, reply));
+                Err(error) => {
+                    let why = format!(
+                        "its quest's handover can't be marked here as taken from {room} for a \
+                         carry: {error}"
+                    );
+                    said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
+                    let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+                    // A link that dropped meanwhile has nobody to answer.
+                    let _ = handing.answering.send((ask, refused));
+                }
+            }
         });
     }
 
@@ -8644,19 +8717,12 @@ impl<S: Store> End<S> {
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
                 // A seat's own is held to a person's gift since a
-                // taking back, looked for again as the mark is made.
-                let marked = if own {
-                    places.take_for_a_seats_own_as_judged(room, quest, taken_back)
-                } else {
-                    places.take_for_a_carry_as_judged(room, quest, taken_back)
-                };
-                marked.map_err(|error| {
-                    format!(
-                        "its quest's handover can't be marked here as taken from {room} \
-                         for a carry: {error}"
-                    )
-                })?;
-                Ok(format!("the arrival of {session} in {quest}, {word}"))
+                // taking back, looked for again as the mark is made;
+                // and the mark is made away from this link's work
+                // ([`Self::hand_on_marked`]).
+                let marking = places.marking(room, quest, taken_back, own);
+                let arrival = format!("the arrival of {session} in {quest}, {word}");
+                Ok((arrival, marking))
             })
         } else {
             Err(Unlet::from(format!(
@@ -8665,10 +8731,7 @@ impl<S: Store> End<S> {
             )))
         };
         match let_by {
-            Ok(arrival) => {
-                said!("carry: let {room}, a sibling room, ask {arrival}");
-                self.hand_on(ask, start);
-            }
+            Ok((arrival, marking)) => self.hand_on_marked(ask, start, arrival, marking),
             Err(Unlet { told: why, kept }) => {
                 let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
                 said!("carry: refused an arrival {room}, a sibling room, asked: {why}{besides}");
@@ -42049,6 +42112,9 @@ mod tests {
         /// Whether skiff took [`CARRIED`] back from tern before tern
         /// asks.
         took: Took,
+        /// The ask until whose answer another holds skiff's gifts, as
+        /// a person's word holds them, where any does.
+        gifts_held_until: Option<u64>,
     }
 
     impl Seats<'_> {
@@ -42061,6 +42127,7 @@ mod tests {
             unmarkable: false,
             own: Own::Reaches,
             took: Took::Never,
+            gifts_held_until: None,
         };
         /// Tern's end says it carries a seat's own arrival, and skiff
         /// keeps its maker's word that tern was given [`CARRIED`],
@@ -42151,6 +42218,47 @@ mod tests {
         asks
     }
 
+    /// The gifts kept in `shares`, held as another `mycelium` holds
+    /// them for a person's word, until what this gives is dropped.
+    fn gifts_held(shares: &Places) -> std::fs::File {
+        std::fs::create_dir_all(&shares.state).expect("its state");
+        let lock = std::fs::File::create(shares.state.join("given.lock")).expect("the lock");
+        rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive).expect("held");
+        lock
+    }
+
+    // Council 000047 and KP0L6A's 77cc5918, 7 December 2026: the mark
+    // was made on the thread a node serves every link and client on,
+    // waiting a tenth of a second for gifts another held, so a word
+    // that held them longer refused an arrival, which a room asks
+    // once, and a longer wait there would have stopped the node.
+    #[tokio::test]
+    async fn an_arrivals_mark_waits_out_a_hold_of_the_gifts_away_from_the_links_work() {
+        // The gifts are another's until skiff answers tern's second
+        // ask, which it refuses whatever is held.
+        let held = Seats {
+            gifts_held_until: Some(2),
+            ..Seats::UNSAID
+        };
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(1)))];
+        let asked = vec![
+            arrival("tern", "skiff", "s1"),
+            arrival("wren", "skiff", "s2"),
+        ];
+        let keyed = (Proof::Key, false);
+        let (answers, handed, marked) =
+            arrivals_asked_seated(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(_), Err(_)]),
+            "the first is let once the gifts are free, the second answered while it waited: \
+             {answers:?}"
+        );
+        assert!(
+            handed.len() == 1 && marked,
+            "its mark is made and its start handed on: {handed:?}"
+        );
+    }
+
     /// As [`arrivals_asked_proven`], with what stands between tern
     /// and skiff of a seat's own arrival as `seats` says.
     async fn arrivals_asked_seated(
@@ -42228,12 +42336,17 @@ mod tests {
                 start: Box::new(start),
             })
             .collect();
+        let mut gifts = seats
+            .gifts_held_until
+            .map(|until| (until, gifts_held(&marks)));
         says(&mut far_writing, &frames).await;
         let mut answers = BTreeMap::new();
         while answers.len() < frames.len() {
             let answered = |frame: &Frame| matches!(frame, Frame::Started { .. });
             let heard = heard_until(&mut lines, answered).await;
             if let Some(Frame::Started { ask, reply }) = heard.into_iter().last() {
+                // Whoever held the gifts lets go once this is answered.
+                drop(gifts.take_if(|(until, _)| *until == ask));
                 answers.insert(ask, reply);
             }
         }

@@ -3315,11 +3315,13 @@ Three seams shape a link:
   see A Carry an Orchestrator Orders), and only where the time
   kept is still the one the arrival was judged against, so a
   taking back that comes between refuses that arrival. The
-  link's end waits a tenth of a second for that lock and no
-  longer, since an end a node dials answers where that node
-  serves every link and client: that outlasts the few writes a
-  person's word holds it for, and where another holds it still,
-  as a command stopped does, the arrival is refused. A room
+  mark is made away from the link's own work, since an end a
+  node dials answers where that node serves every link and
+  client: it waits for that lock the five seconds a person's
+  word waits, the link answering its other asks meanwhile, and
+  the start is handed on once the mark is made. Where another
+  holds the lock still, as a command stopped does, the arrival
+  is refused. A room
   asks an arrival once, so one refused either way is judged
   anew only when it is carried again, as each refusal says.
   Nothing removes the time;
@@ -6652,9 +6654,12 @@ for five seconds and no longer, by the node and by a person's word
 alike, since the node asks for it holding a quest's ledger and its
 count of the carry's asks. Where the lock can't be had the
 seat is left, and the refusal says how it is taken back by hand.
-A link's end, the one holder that waits less, holds it too as it
-marks a quest's handover as taken from a room beside for a carry
-(see A Link), and waits for it a tenth of a second at most.
+A link's end holds it too as it marks a quest's handover as taken
+from a room beside for a carry (see A Link), and waits for it as
+long, away from the thread its node serves on. A hold ends as its
+holder lets go, by name: the lock is the open file's, so a process
+the holder started meanwhile keeps a copy of it until it runs its
+own program, which would else hold the lock that long.
 Whoever holds a quest's ledger too takes that first; reading a mark
 holds nothing, nor does a quest's end, nor a node's start as it
 says what a carry left. A seat an earlier ask gave, and
