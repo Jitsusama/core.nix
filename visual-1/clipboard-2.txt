@@ -1,0 +1,5 @@
+gate-runs-on-a-room
+  12 of 14 checks built, 2 building
+
+if a == b.c->d { e_1 += x[0]; }
+see ~
