@@ -281,6 +281,12 @@ Scope {
     // what the launcher draws for it can't be read here, as Windows'
     // agents' fold isn't among its things.
     property bool changedUnseen: false
+    // Whether its rows are held back while the launcher is shut, heard
+    // only once a pace, so its first change after its place opens is it
+    // catching up with what went on meanwhile: the place still being
+    // made, said as it stands, not a change under the owner's eyes
+    // (Steady.js's making, which says how far that reaches).
+    property bool catchesUp: false
     // What the held row and what it holds said last, and each row's own
     // line then by its key, so a step compares the held row's own line
     // with what it read before the step, its crumb drawn from it.
