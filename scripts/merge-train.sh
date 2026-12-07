@@ -317,6 +317,25 @@ laid_more=0
 # than it was laid where the tip named held main when it was read.
 made_again=0
 
+# A train's branch, named `$1`, is deleted. Every lander sweeps, and
+# deletes its own train once landed, so two race to delete one branch:
+# a delete git refuses where the branch is gone after it lost nothing,
+# and nothing is said of it. Where the branch still stands, or can't
+# be read, git's words are said and `$2` under them, and the making or
+# landing goes on. Until the change after 7 December 2026 the one git
+# refused said so of a branch another had deleted.
+drop() {
+  local heard left
+  if heard=$(git push -q origin --delete "$1" 2>&1); then
+    return 0
+  fi
+  if left=$(git ls-remote origin "refs/heads/$1") && [[ -z ${left} ]]; then
+    return 0
+  fi
+  [[ -z ${heard} ]] || echo "${heard}" >&2
+  echo "$2" >&2
+}
+
 # Every train's branch whose tip no longer holds `main` goes: it can't
 # land as it is, and where its checks passed it lands made again, as
 # another tip, from the checkout that made it and so still has it. One
@@ -329,8 +348,8 @@ sweep() {
     [[ -n ${sha} ]] || continue
     git cat-file -e "${sha}^{commit}" 2> /dev/null || git fetch -q origin "${sha}"
     if ! git merge-base --is-ancestor "$1" "${sha}"; then
-      git push -q origin --delete "${ref#refs/heads/}" ||
-        echo "merge-train: couldn't delete the spent ${ref#refs/heads/}." >&2
+      drop "${ref#refs/heads/}" \
+        "merge-train: couldn't delete the spent ${ref#refs/heads/}."
     fi
   done <<< "${trains}"
 }
@@ -632,8 +651,8 @@ land_train() {
     echo "merge-train: the push of ${tip:0:12} said it failed, and main is" \
       "${tip:0:12} all the same, so it landed." >&2
   fi
-  git push -q origin --delete "train/${tip:0:12}" ||
-    echo "merge-train: couldn't delete train/${tip:0:12}; it's spent." >&2
+  drop "train/${tip:0:12}" \
+    "merge-train: couldn't delete train/${tip:0:12}; it's spent."
   local carried=""
   if [[ -n ${passed_at} ]]; then
     carried=" It is ${passed_at:0:12} made again, on the pass kept there: no"
