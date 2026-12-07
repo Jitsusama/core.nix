@@ -466,8 +466,9 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 /// machine that made this one asks stays a take of that build,
 /// whatever its revision, and is refused while any is on trial. And
 /// while this room's mark says it stays on the build it runs
-/// ([`passed::stays`]), any build passed on but the one on trial is
-/// refused, unfetched.
+/// ([`passed::held_here`]), any build passed on is refused but the
+/// one on trial and the one the node runs already: before it is
+/// fetched, and again once it is, for a mark laid meanwhile.
 ///
 /// # Errors
 ///
@@ -489,15 +490,12 @@ async fn taking(given: &Given, take: &Take, passed: bool) -> Result<Value, Strin
         }
         return Err(proving.holds_off(&take.path));
     }
-    // Before anything is fetched: a room that stays looks at no build
-    // passed to it, and the room that passed it goes on to the next.
-    if let Some(stays) = passed.then(|| passed::stays(&given.links)).flatten() {
-        let path = take.path.display();
-        return Err(format!("{path} is passed on and not taken: {stays}"));
-    }
     match take.kind {
         Kind::Mycelium => mycelium(given, take, passed).await,
         Kind::Harness => {
+            if let Some(stays) = passed::held_here(&given.links, take, passed) {
+                return Err(stays);
+            }
             let profile = given.harness.profiles.join(harness::NAME);
             let linked = floored::named_by(&profile, &take.path)?;
             // What its unit takes it by, so root takes the build signed.
@@ -534,12 +532,20 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
         // may be another take's ending its asker has yet to read.
         return Ok(Taken::now(take, TOOK, None).value());
     }
+    // Before anything is fetched: a room that stays looks at no build
+    // passed to it, and the room that passed it goes on to the next.
+    if let Some(stays) = passed::held_here(&given.links, take, passed) {
+        return Err(stays);
+    }
     std::fs::create_dir_all(&given.links)
         .map_err(|error| format!("{} can't be made: {error}", given.links.display()))?;
     // Held apart while it is checked, so a build refused moves no root
     // of the node's, and is held by nothing once it is.
     let apart = given.links.join(pointed::FETCHED);
     let checked = passes(given, &take.path, (&apart, key), ran.as_deref()).await;
+    // Read again now, before any root moves: the fetch took minutes,
+    // and whoever heard a build was going round laid the mark in them.
+    let checked = checked.and_then(|()| passed::held_once_fetched(&given.links, take, passed));
     // Read only now, as the floor is: nix found the build signed.
     let same = (passed && checked.is_ok())
         .then(|| floored::MYCELIUM.same(&take.path, ran.as_deref()))

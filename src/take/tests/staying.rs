@@ -67,6 +67,81 @@ async fn a_room_marked_to_stay_still_says_the_build_it_has_on_trial() {
         .expect("it is answered, and not refused");
     assert_eq!(said["ended"], "on trial");
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 1, "no more");
+
+    // Another build passed meanwhile is held by the trial, which says
+    // so in its own words: whoever asks again then meets the mark.
+    let other = tern.build("hhh-mycelium", true);
+    let held = passed_here(&tern.given, &mycelium_at(&other))
+        .await
+        .expect_err("a trial holds it off");
+    assert!(held.contains("hasn't proved itself yet"), "{held}");
+}
+
+// Our council 000132, 7 December 2026: the mark was read at each take,
+// and nothing showed a refusal leaves the room as it found it.
+#[tokio::test]
+async fn a_mark_lifted_lets_the_next_build_passed_on_in() {
+    let tern = stood();
+    let path = tern.build("ggg-mycelium", true);
+    let mark = marked(&tern.given);
+    passed_here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect_err("held while the mark stands");
+
+    std::fs::remove_file(&mark).expect("the mark is lifted");
+    let taken = passed_here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("the refusal left nothing that holds the next");
+    assert_eq!(taken["ended"], "restarting");
+}
+
+// The same council: a mark that is no file was read by `stays` alone,
+// and by no take.
+#[tokio::test]
+async fn a_mark_that_is_no_file_holds_a_build_passed_on_too() {
+    let tern = stood();
+    let path = tern.build("ggg-mycelium", true);
+    let mark = tern.links().join("mycelium.stays");
+    std::fs::create_dir(&mark).expect("a folder stands as the mark");
+
+    let said = passed_here(&tern.given, &mycelium_at(&path)).await;
+    assert_eq!(
+        said,
+        Err(format!(
+            "{} is passed on and not taken: {} stands, as no file: a hold that can't be read \
+             for what it is holds",
+            path.display(),
+            mark.display()
+        ))
+    );
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+}
+
+// Our council 000134, 7 December 2026: the mark holds a take of either
+// kind, and only a build of mycelium was shown held.
+#[tokio::test]
+async fn a_room_marked_to_stay_takes_no_harness_passed_to_it() {
+    let tern = stood();
+    let take = Take {
+        kind: Kind::Harness,
+        path: tern.path("ggg-harness"),
+        onward: false,
+    };
+    let mark = marked(&tern.given);
+    let asked = tern.asked_of_nix();
+
+    let said = passed_here(&tern.given, &take).await;
+    assert_eq!(
+        said,
+        Err(format!(
+            "{} is passed on and not taken: {} stands, and keeps this room on the build it \
+             runs until one is asked of it by name",
+            take.path.display(),
+            mark.display()
+        ))
+    );
+    assert_eq!(tern.asked_of_nix(), asked, "nix is asked nothing of it");
+    assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
 }
 
 #[test]
@@ -100,4 +175,124 @@ fn a_stay_that_cant_be_read_for_what_it_is_holds_too() {
         file.join("mycelium.stays").display()
     );
     assert!(held.starts_with(&opens), "it says why: {held}");
+}
+
+/// Waits until the nix of the take `taking` is fetching: its stand-in
+/// reads the fifo at `held`, which opens to write only once something
+/// reads it. Answers the fifo, opened, whose letting go lets the fetch
+/// end. A take that ends before it fetches fails here, where waiting
+/// on the fifo alone would hang.
+async fn fetching<T>(held: &Path, taking: &tokio::task::JoinHandle<T>) -> rustix::fd::OwnedFd {
+    use rustix::fs::{Mode, OFlags};
+    loop {
+        match rustix::fs::open(held, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()) {
+            Ok(opened) => return opened,
+            Err(rustix::io::Errno::NXIO) => {}
+            Err(error) => panic!("the fifo isn't opened: {error}"),
+        }
+        assert!(!taking.is_finished(), "the take ended before it fetched");
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+}
+
+// Our council 000132, 7 December 2026: the mark was read once, before
+// the fetch. It is laid by whoever hears that a build is going round,
+// which may be while this room fetches it, and a fetch takes minutes.
+// And our council 000134: read again only after another build of the
+// room's revision was answered, a mark laid meanwhile was said in the
+// words of no hold.
+#[tokio::test]
+async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
+    for revision in ["2001\n", "2000\n"] {
+        let mut tern = stood();
+        let ran = tern.build_at("aaa-running", true, Some("2000\n"));
+        tern.given.runs = ran.join("bin/mycelium");
+        let held = tern.dir.path().join("held");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&held)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a fifo is made");
+        let path = tern.build_at("slow-mycelium", true, Some(revision));
+        let passed = || {
+            let (given, take) = (tern.given.clone(), mycelium_at(&path));
+            tokio::spawn(async move { passed_here(&given, &take).await })
+        };
+
+        let taking = passed();
+        let fetched = fetching(&held, &taking).await;
+        let mark = marked(&tern.given);
+        drop(fetched);
+        assert_eq!(
+            taking.await.expect("the take ends"),
+            Err(format!(
+                "{} is passed on and not taken: {} stands, and keeps this room on the build \
+                 it runs until one is asked of it by name; it was laid while the build was \
+                 fetched",
+                path.display(),
+                mark.display()
+            )),
+            "at revision {revision:?}"
+        );
+        assert_eq!(tern.linked(), None, "its link is pointed at nothing");
+        assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
+        assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
+        for root in [pointed::FETCHED, pointed::BEFORE, pointed::TAKEN] {
+            assert!(
+                std::fs::symlink_metadata(tern.links().join(root)).is_err(),
+                "nix holds nothing by {root} for a build held off"
+            );
+        }
+
+        // And the refusal leaves the room as it found it: the mark
+        // lifted, the same build passed on again is answered as ever.
+        std::fs::remove_file(&mark).expect("the mark is lifted");
+        let taking = passed();
+        drop(fetching(&held, &taking).await);
+        let said = taking
+            .await
+            .expect("the take ends")
+            .expect("it is answered");
+        let ended = if revision == "2000\n" {
+            "kept its own"
+        } else {
+            "restarting"
+        };
+        assert_eq!(said["ended"], ended, "at revision {revision:?}");
+    }
+}
+
+// Our council 000132: a passed build the room runs already was refused
+// as held, where nothing restarts for it, so the room that passed it
+// read a room behind. It took it already, and says so.
+#[tokio::test]
+async fn a_room_marked_to_stay_took_the_build_it_runs_already() {
+    let mut tern = stood();
+    let path = tern.build("jjj-mycelium", true);
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");
+    tern.given.runs = path.join("bin/mycelium");
+    let mark = marked(&tern.given);
+
+    let said = passed_here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is answered, and not refused");
+    assert_eq!(said["ended"], "took");
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+    assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
+
+    // Only that: a build the node runs by no link is still to point
+    // at, which restarts it, so the mark holds it.
+    std::fs::remove_file(tern.links().join(pointed::LINK)).expect("its link is gone");
+    let said = passed_here(&tern.given, &mycelium_at(&path)).await;
+    assert_eq!(
+        said,
+        Err(format!(
+            "{} is passed on and not taken: {} stands, and keeps this room on the build it \
+             runs until one is asked of it by name",
+            path.display(),
+            mark.display()
+        ))
+    );
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+    assert_eq!(tern.linked(), None, "its link is pointed at nothing");
 }
