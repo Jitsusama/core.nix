@@ -8,6 +8,10 @@ portal 26 columns. The folder `before` holds the same two from the
 same keys on core's main at `73331c4fdda6`. The node and the cell are
 the stand-ins of `visual-1`; the cell's talk wraps at that width.
 
+The branch's last head, `184d8a0398d9`, adds tests and words to that
+one and changes nothing the portal draws, so no picture was taken
+again.
+
 `lines.png` is the bottom two rows of the four, stacked: the two
 before, then the two after.
 

@@ -129,8 +129,9 @@ key-by-key table.
 
 ## place-holds-1
 
-Core's branch `jitsusama/portal-place-holds` at 956dc443543b (pull
-request 8728) against its main at 73331c4fdda6, in a window 26 columns
+Core's branch `jitsusama/portal-place-holds` at 956dc443543b, whose
+last head 184d8a0398d9 draws the same (pull request 8728), against
+its main at 73331c4fdda6, in a window 26 columns
 wide: after a search, a key Normal refuses is answered with "x not
 here" in place of the match count, where before the line stayed as it
 was. Two screens from the head, the same two from main in `before`,
