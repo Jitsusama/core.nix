@@ -378,8 +378,10 @@ or launchd, and [`home.nix`][2] the account's.
   disk tore starts on a line of its own; joined to it the two said
   nothing, and a `begin` so lost left what it moved aside for no
   guard to find. `disk-guard journal` reads the lines the same way
-  (`journal::lines`): read as text, one such byte had it refuse the
-  account's whole journal. The
+  (`journal::lines`), a whole line holding such a byte left out with
+  the torn: read as text, one such byte had it refuse the account's
+  whole journal. What the guard last cleared is still read from the
+  journal's end with U+FFFD for such a byte. The
   status file tells such a path as the text alone where nothing
   reads it back: a thing cleared, a disk, a frozen writer's disk. A
   holder is read back, by `disk-guard status` to mark what's kept
@@ -982,7 +984,10 @@ or launchd, and [`home.nix`][2] the account's.
   asks for help; `disk-guard keeps FOLDER remove` lets go. A refused
   `clear` says that command for the folder kept, one whose name isn't
   UTF-8 by its bytes in `$'...'`, as bash and zsh read them: said by
-  its text it let go of nothing, or of the folder beside it. `disk-guard
+  its text it let go of nothing, or of the folder beside it. A quote,
+  a backslash and a `!` in such a name go as their `\xNN` too, so
+  pasted into a shell with no `$'...'` the line names a folder nobody
+  keeps and runs nothing of the name. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's

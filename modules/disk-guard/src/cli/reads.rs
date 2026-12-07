@@ -312,8 +312,10 @@ struct Written {
 /// the account's journal alone never said where most of a disk's room
 /// went. A machine's journal that can't be read is said on `err`, and the
 /// account's still shown. A line torn inside a character says nothing
-/// and costs no other, as the guard reads its own journal: read as
-/// text, one such byte had the whole journal refused.
+/// and costs no other, and neither does a whole one holding a byte
+/// that isn't UTF-8, which the guard never writes, as the guard reads
+/// what its journal left unfinished: read as text, one such byte had
+/// the whole journal refused.
 fn written(env: &Env, cut: f64, err: &mut dyn Write) -> Result<Vec<Written>, Failure> {
     let mut lines = Vec::new();
     for (whose, state) in [("account", &env.state), ("machine", &env.system_state)] {

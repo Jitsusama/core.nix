@@ -23,6 +23,13 @@ fn now() -> f64 {
 /// which bash and zsh read, each byte that isn't plain ASCII as its
 /// `\xNN`. Said by its text, a folder named in another encoding read
 /// back as the folder beside it, a replacement character for the byte.
+/// A quote and a backslash go as their `\xNN` too: a shell with no
+/// `$'…'` reads a `$` and a quoted word, and a quote written `\'`
+/// closed that word there, so the rest of the folder's name ran as
+/// commands. Written so, pasting the line there names a folder nobody
+/// keeps and runs nothing more. A `!` goes the same way, which some
+/// shells take for their history inside quotes too, and so does a
+/// blank after a blank, which the kit won't draw in a line to type.
 fn shell_path(path: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
     if let Some(text) = path.to_str() {
@@ -30,12 +37,19 @@ fn shell_path(path: &Path) -> String {
     }
     let digit = |nibble: u8| char::from_digit(u32::from(nibble), 16).unwrap_or('0');
     let mut word = String::from("$'");
+    let mut after_blank = false;
     for byte in path.as_os_str().as_bytes() {
-        match byte {
-            b'\'' | b'\\' => word.extend(['\\', char::from(*byte)]),
-            b' '..=b'~' => word.push(char::from(*byte)),
-            byte => word.extend(['\\', 'x', digit(byte >> 4), digit(byte & 15)]),
+        let plain = match byte {
+            b'\'' | b'\\' | b'!' => false,
+            b' ' => !after_blank,
+            byte => byte.is_ascii_graphic(),
+        };
+        if plain {
+            word.push(char::from(*byte));
+        } else {
+            word.extend(['\\', 'x', digit(byte >> 4), digit(byte & 15)]);
         }
+        after_blank = *byte == b' ';
     }
     word + "'"
 }

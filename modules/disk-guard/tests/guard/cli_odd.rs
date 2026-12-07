@@ -120,14 +120,11 @@ fn a_folder_whose_name_isnt_utf8_is_kept_cleared_and_let_go_by_its_name() {
     // a line it can draw just as written.
     let (refused, ..) = machine.ended(given(&[word("clear"), folder]), Room::Unbounded);
     let then = refused.unwrap_err().then.unwrap_or_default();
-    let typed = format!(
-        "disk-guard keeps $'{}/caf\\xe9' remove",
-        machine.root.display()
-    );
-    assert_eq!(
-        (then.as_str(), terminal_kit::layout::typed(&then)),
-        (typed.as_str(), Some(typed.as_str())),
-        "a refused clear didn't say how to let go of the folder kept"
+    assert!(
+        then.starts_with("disk-guard keeps $'/")
+            && then.ends_with("/caf\\xe9' remove")
+            && terminal_kit::layout::typed(&then) == Some(then.as_str()),
+        "a refused clear didn't say how to let go of the folder kept: {then}"
     );
 
     let let_go = run(
@@ -163,10 +160,75 @@ fn a_folder_whose_name_isnt_utf8_is_kept_cleared_and_let_go_by_its_name() {
     );
 }
 
+// What a refused clear says to try reads back in bash to the folder
+// kept, byte for byte, whatever its name holds, and holds no quote or
+// backslash of the name's: a quote written `\'` closes the word in a
+// shell with no `$'…'`, which then ran the rest of the name as
+// commands. And the kit draws it, which it wouldn't with two blanks
+// together, so a refused clear on such a folder said nothing to try.
+#[test]
+fn what_a_refused_clear_says_to_try_reads_back_to_the_folder_kept() {
+    let machine = Machine::new();
+    let names: [&[u8]; 6] = [
+        b"x';id;'\xe9",
+        b"a\\b\\\xe9",
+        b"wow!\xe9",
+        b"two  blanks\xe9",
+        b"a\tb\n\x7f\xe9",
+        b"caf\xe9abc09",
+    ];
+    let (mut said, mut drawn, mut read) = (Vec::new(), Vec::new(), Vec::new());
+    for name in names {
+        let folder = machine.root.join(crate::odd(name));
+        fs::create_dir_all(&folder).unwrap();
+        disk_guard::keeps::keep(&machine.env.state, &folder, "the only", 1.0).unwrap();
+        let words = given(&[OsStr::new("clear"), folder.as_os_str()]);
+        let (refused, ..) = machine.ended(words, Room::Unbounded);
+        let then = refused.unwrap_err().then.unwrap_or_default();
+        drawn.push(terminal_kit::layout::typed(&then) == Some(then.as_str()));
+        let word = then
+            .strip_prefix("disk-guard keeps ")
+            .and_then(|rest| rest.strip_suffix(" remove"))
+            .unwrap_or_default();
+        let back = std::process::Command::new(crate::garbage::bash())
+            .arg("-c")
+            .arg(format!("printf '%s' {word}"))
+            .output()
+            .unwrap();
+        read.push(back.stdout == folder.as_os_str().as_bytes());
+        let inner = word
+            .strip_prefix("$'")
+            .and_then(|word| word.strip_suffix('\''))
+            .unwrap_or_default();
+        said.push(inner.rsplit('/').next().unwrap_or_default().to_owned());
+    }
+    assert_eq!(
+        (said, drawn, read),
+        (
+            [
+                r"x\x27;id;\x27\xe9",
+                r"a\x5cb\x5c\xe9",
+                r"wow\x21\xe9",
+                r"two \x20blanks\xe9",
+                r"a\x09b\x0a\x7f\xe9",
+                r"caf\xe9abc09",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            vec![true; 6],
+            vec![true; 6]
+        ),
+        "what a refused clear said to try wasn't written so, drawn, or read back by bash"
+    );
+}
+
 // A journal's line torn inside a character, as a power cut or a full
-// disk leaves one, costs that line alone: read as text or not at all,
-// one such byte had `journal` refuse the account's whole journal, and
-// say of the machine's only that it couldn't be read.
+// disk leaves one, costs that line alone, and so does a whole line
+// holding a byte that isn't UTF-8, which no guard writes: read as text
+// or not at all, one such byte had `journal` refuse the account's
+// whole journal, and say of the machine's only that it couldn't be
+// read; read with a replacement character, the whole line would tell
+// of a folder that never was.
 #[test]
 fn a_journal_line_torn_inside_a_character_costs_that_line_alone() {
     let machine = Machine::new();
@@ -179,6 +241,12 @@ fn a_journal_line_torn_inside_a_character_costs_that_line_alone() {
     let torn = |whole: String| {
         let mut bytes = br#"{"event":"action","at":1.0,"path":"/caf"#.to_vec();
         bytes.extend_from_slice(b"\xc3\n");
+        let odd = line(now - 90.0, "/cafX").into_bytes();
+        bytes.extend(
+            odd.iter()
+                .map(|byte| if *byte == b'X' { 0xe9 } else { *byte }),
+        );
+        bytes.push(b'\n');
         bytes.extend_from_slice(whole.as_bytes());
         bytes.push(b'\n');
         bytes
@@ -206,7 +274,7 @@ fn a_journal_line_torn_inside_a_character_costs_that_line_alone() {
     assert_eq!(
         (code, paths, err.as_str()),
         (0, vec!["/home/u/after", "/tmp/after"], ""),
-        "a torn line cost more of the journals than itself: {out}"
+        "a line that isn't text cost more of the journals than itself, or said something: {out}"
     );
 }
 
