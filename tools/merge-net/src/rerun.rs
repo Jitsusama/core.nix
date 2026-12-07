@@ -166,10 +166,22 @@ pub fn gate() -> Command {
 ///
 /// When nix-offload can't be started.
 pub fn again(commit: &str) -> Result<ExitCode, String> {
-    if let Ok(here) = std::env::current_dir() {
-        stop_older(&here, commit, &Manager::of_the_user());
+    let here = std::env::current_dir().ok();
+    again_with(here.as_deref(), commit, &Manager::of_the_user(), gate())
+}
+
+/// As `again`, asked in the folder `here`, where it could be named, of
+/// the manager `manager` reaches, with `gate` to run.
+fn again_with(
+    here: Option<&Path>,
+    commit: &str,
+    manager: &Manager,
+    mut gate: Command,
+) -> Result<ExitCode, String> {
+    for said in here.map_or(Vec::new(), |here| stop_older(here, commit, manager)) {
+        eprintln!("merge-net: {said}");
     }
-    let ended = gate()
+    let ended = gate
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
     println!("{}", ending(commit, ended.code()));
@@ -188,27 +200,51 @@ const SHOWN_WITH_TREE: &str = "--property=Description,ActiveState,WorkingDirecto
 /// Stops the run `ready` started in the tree at `folder` where it goes
 /// at another commit than `commit`, for a run asked for there by hand:
 /// the tree has left that head, and the two would share the tree and
-/// the machine. The unit's own run asks at its own commit and stops
-/// nothing, a unit of another tree of the same name is left alone, and
-/// so is one no door reaches.
-fn stop_older(folder: &Path, commit: &str, manager: &Manager) {
+/// the machine. What it says of that is given back. The unit's own run
+/// asks at its own commit and stops nothing, however either is named,
+/// a unit of another tree of the same name is left alone, and so is
+/// one no door reaches. A manager that gave no answer is said, since
+/// it answers slowest while a run builds.
+fn stop_older(folder: &Path, commit: &str, manager: &Manager) -> Vec<String> {
     let unit = unit(folder);
-    let Ok((door, shown)) = manager.reached(&["show", &unit, SHOWN_WITH_TREE]) else {
-        return;
+    let (door, shown) = match manager.reached(&["show", &unit, SHOWN_WITH_TREE]) {
+        Ok(reached) => reached,
+        Err(Failed::Silent(said)) => {
+            return vec![format!(
+                "{}, so whether a run merge-net started goes in this tree, as {unit}, isn't \
+                 known ({said}): this run goes on, beside that one if it does",
+                crate::manager::UNHEARD
+            )];
+        }
+        // No door reached a manager, so none started a run here.
+        Err(Failed::Refused(_)) => return Vec::new(),
     };
     let here = format!("WorkingDirectory={}", folder.display());
     let in_this_tree = shown.lines().any(|line| line == here);
-    let Some(older) = going_at(&shown).filter(|at| *at != commit && in_this_tree) else {
-        return;
+    let same = |older: &str| {
+        let read = |name: &str| resolved(folder, name);
+        older == commit || read(older).is_some_and(|older| Some(older) == read(commit))
     };
-    eprintln!(
-        "merge-net: the run merge-net started in this tree at {} still goes, as {unit}, and \
-         the tree has left that head: it is stopped",
+    let Some(older) = going_at(&shown).filter(|older| in_this_tree && !same(older)) else {
+        return Vec::new();
+    };
+    let mut said = vec![format!(
+        "the run merge-net started in this tree at {} still goes, as {unit}, and the tree \
+         has left that head: it is stopped",
         crate::state::short(older)
-    );
+    )];
     if let Err(why) = manager.stopped(&door, &unit) {
-        eprintln!("merge-net: the stop of {unit} didn't end well: {why}");
+        said.push(format!("the stop of {unit} didn't end well: {why}"));
     }
+    said
+}
+
+/// The commit git reads `name` as in `folder`: none where it reads it
+/// as none, or the folder is no tree.
+fn resolved(folder: &Path, name: &str) -> Option<String> {
+    let commit = format!("{name}^{{commit}}");
+    git_in(folder, &["rev-parse", "--verify", "--quiet", &commit])
+        .map(|said| said.trim().to_owned())
 }
 
 /// The commit the unit the manager `shown` goes at: none where it
@@ -295,9 +331,16 @@ pub fn said(done: &Rerun, commit: &str, log: &Path, stop: &str) -> Option<String
     let log = log.display();
     // A quiet log reads as a run that died, and a fenced shell can't
     // see that it didn't.
+    let stops = match stop {
+        "" => String::new(),
+        stop => format!(
+            ", and `{stop}` stops it, leaving its log, which a run of your own in this tree \
+             needs done first"
+        ),
+    };
     let quiet = format!(
         "its log gains no line for ten minutes or more while its checks are evaluated, so \
-         a quiet log is no sign that it stopped, and `{stop}` stops it"
+         a quiet log is no sign that it stopped{stops}"
     );
     match done {
         Rerun::Start | Rerun::Restart => Some(format!(
@@ -1232,6 +1275,11 @@ mod tests {
             "systemctl --user stop a.service",
             "the plain door's stop isn't the plain ask"
         );
+        let unnamed = said(&Rerun::Runs, "c1", Path::new("/logs/c1.log"), "").unwrap_or_default();
+        assert!(
+            !unnamed.contains('`') && unnamed.contains("gains no line"),
+            "a stop no door names was printed as an empty command: {unnamed}"
+        );
     }
 
     // 7 December: a run by hand at the head that took main in went
@@ -1279,15 +1327,92 @@ mod tests {
         for (row, (name, shown, stops)) in rows.into_iter().enumerate() {
             let stand_ins = StandIns::new(&format!("rerun-by-hand-{row}"), "machine");
             stand_ins.shows(&shown);
-            stand_ins.with(nothing, |manager| stop_older(tree, "c1", manager));
+            let said = stand_ins.with(nothing, |manager| stop_older(tree, "c1", manager));
             let stop = format!("--user --machine=1001@.host stop {unit}");
             assert_eq!(
-                stand_ins.order().contains(&stop),
-                stops,
-                "{name} was stopped by a run by hand at c1, or left to go beside it: {:?}",
+                (stand_ins.order().contains(&stop), said.len()),
+                (stops, usize::from(stops)),
+                "{name} was stopped by a run by hand at c1, or left to go beside it, or \
+                 not said so: {:?} {said:?}",
                 stand_ins.order()
             );
+            let ask = format!("show {unit} {SHOWN_WITH_TREE}");
+            assert!(
+                stand_ins.asked().iter().any(|asked| asked.ends_with(&ask))
+                    && SHOWN_WITH_TREE.ends_with(",WorkingDirectory"),
+                "the manager wasn't asked where the unit runs: {:?}",
+                stand_ins.asked()
+            );
         }
+    }
+
+    // The manager answers slowest while a run builds, and a head named
+    // another way than the unit names it is the same head.
+    #[test]
+    fn a_run_by_hand_says_a_silent_manager_and_knows_its_own_head_by_any_name() {
+        use crate::tests::{commit, git_in};
+        let tree = Path::new("/trees/a-tree");
+        let stand_ins = StandIns::new("rerun-by-hand-silent", "plain");
+        stand_ins.answers_slowly();
+        let bound = ["timeout", "-k", "1", "3"];
+        let said = stand_ins.within(&bound, nothing, |manager| stop_older(tree, "c1", manager));
+        assert!(
+            said.len() == 1 && said[0].contains("isn't known") && said[0].contains("goes on"),
+            "a manager that gave no answer wasn't said to a run by hand: {said:?}"
+        );
+        let repo = std::env::temp_dir().join(format!("merge-net-by-hand-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("w"), "none").unwrap();
+        git_in(&repo, &["add", "w"]);
+        let (main, head) = (commit(&repo, "main's"), commit(&repo, "the head's"));
+        let unit = unit(&repo);
+        let shown = format!(
+            "Description={AT}{head}\nActiveState=active\nWorkingDirectory={}\n",
+            repo.display()
+        );
+        let stopped = |name: &str, commit: &str| {
+            let stand_ins = StandIns::new(&format!("rerun-by-hand-{name}"), "plain");
+            stand_ins.shows(&shown);
+            stand_ins.with(nothing, |manager| stop_older(&repo, commit, manager));
+            stand_ins.order().contains(&format!("--user stop {unit}"))
+        };
+        assert_eq!(
+            (stopped("named", "HEAD"), stopped("other", &main)),
+            (false, true),
+            "a run by hand at the unit's own head, named as the tree's head, stopped it, \
+             or one at another head left it"
+        );
+        std::fs::remove_dir_all(&repo).unwrap();
+    }
+
+    #[test]
+    fn a_run_by_hand_asks_after_the_older_run_and_ends_as_its_gate_does() {
+        let tree = Path::new("/trees/a-tree");
+        let shown =
+            format!("Description={AT}c0\nActiveState=active\nWorkingDirectory=/trees/a-tree\n");
+        let ended = |name: &str, exit: &str| {
+            let stand_ins = StandIns::new(&format!("rerun-again-{name}"), "plain");
+            stand_ins.shows(&shown);
+            let mut gate = Command::new("sh");
+            gate.args(["-c", exit]);
+            let ended = stand_ins.with(nothing, |manager| {
+                again_with(Some(tree), "c1", manager, gate)
+            });
+            let stop = "--user stop merge-net-rerun-a-tree.service".to_owned();
+            (format!("{ended:?}"), stand_ins.order().contains(&stop))
+        };
+        let as_said = |code: ExitCode| format!("{:?}", Ok::<_, String>(code));
+        assert_eq!(
+            (ended("passed", "exit 0"), ended("failed", "exit 3")),
+            (
+                (as_said(ExitCode::SUCCESS), true),
+                (as_said(ExitCode::FAILURE), true)
+            ),
+            "a run by hand didn't stop the older run in its tree, or didn't end as its \
+             gate did"
+        );
     }
 
     /// A gate nix-offload would say goes in `folder` as this process,
