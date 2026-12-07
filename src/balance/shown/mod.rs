@@ -259,9 +259,10 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
 /// Whether the machines that cost money and take work pack, as a
 /// person reads it: this minute's verdict with the reason and the
 /// figures the pack holds for it, then what a follower's watch holds
-/// of it, since a verdict is of its minute alone; or, with no verdict,
-/// the machines that don't say their figures and what they lack
-/// ([`lacking`]); and last, those that refuse work and so aren't
+/// of it, since a verdict is of its minute alone; then, or with no
+/// verdict, the machines that don't say their figures and what they
+/// lack ([`lacking`]), one fewer said beside them being said of as
+/// many as do say; and last, those that refuse work and so aren't
 /// weighed ([`unweighed`]). None where none is weighed. No reason is made up: one more wanted for
 /// neither reason the pack shows is said plainly, and figures it
 /// doesn't hold aren't said as none.
@@ -306,6 +307,12 @@ fn packs(pack: &Pack) -> Option<String> {
                     one.sessions
                 )
             });
+            let those = if pack.unsaid.is_empty() {
+                those
+            } else {
+                let saying = pack.machines.saturating_sub(pack.unsaid.len());
+                format!("the {saying} that say their figures, of {those},")
+            };
             format!("this minute {those} fit on one fewer{goes}{figures}")
         }
         Verdict::OneMore => {
@@ -344,6 +351,10 @@ fn packs(pack: &Pack) -> Option<String> {
     };
     if let Some(held) = &pack.held {
         said.push_str(&watched(held));
+    }
+    let lacking = lacking(&pack.unsaid);
+    if !lacking.is_empty() {
+        let _ = write!(said, "; {lacking}");
     }
     said.push_str(&unweighed(pack));
     Some(said)

@@ -136,8 +136,9 @@ The harness mesh's messages and presence, carried between machines:
   the reading is followed, whether a watch holds that verdict, how
   many of its last readings it counts saying the same (the same
   verdict of the same machines, the same one to go) and, where it
-  doesn't hold it, why; and, with no verdict, the machines that
-  don't say their figures and what they lack: those lacking the same
+  doesn't hold it, why; and, while any doesn't say its figures,
+  how many do where one fewer is said of those, and the machines
+  that don't with what they lack: those lacking the same
   counted together, three of them named, and each way runs in hand
   stay unsaid where a machine doesn't say them. It ends with the machines
   that cost money and refuse work, which aren't weighed. Where each
@@ -214,9 +215,15 @@ The harness mesh's messages and presence, carried between machines:
   in their cores, and the memory in use fits in four fifths of theirs;
   and `as_is` otherwise. While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
-  ["runs_in_hand"]}`, and the sums, the emptiest and the verdict are
-  null rather than guessed, as `overhead_cores` is where one shows no
-  cores. What it `lacks` is each of these that holds, in this order:
+  ["runs_in_hand"]}` and counted as no room and no load: the sums
+  and the emptiest are of those that say, a silent one is never the
+  one to go, and the rest keep free the cores of the largest of
+  themselves or of the silent. Of such a part only `one_fewer` is
+  said, where two or more say and it holds of them; otherwise the
+  sums, the emptiest and the verdict are null rather than guessed,
+  since a silent one may hold the cores the rest are short of, as
+  they and `overhead_cores` are null where one shows no cores. What
+  it `lacks` is each of these that holds, in this order:
   `fresh_facts`, where its facts are dated more than 150 seconds from
   now, before or after, or at no time it says; `busy_share`, where it
   says no share of its cores busy and declares no cores; `cores`,
@@ -255,7 +262,8 @@ The harness mesh's messages and presence, carried between machines:
   nobody read, since only readings of the last ten minutes count: so
   nothing is held on a guess, nor with more than two of those minutes
   unread or saying otherwise, and a verdict said of other machines,
-  as before one was made or let go, earns its eight again. The
+  as before one was made or let go or a silent one spoke, earns its
+  eight again. The
   minutes are the follower's clock's, as each line's `at` says them:
   a reading dated before the one it follows, as by a clock set back,
   begins the count again, and so does one that says no time.
