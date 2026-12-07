@@ -7799,7 +7799,8 @@ never go to, as for one out of reach, but which nothing reads as
 lost; a reader too old to know `stopped` fails to read the answer,
 and a later one reads a state it doesn't know, a word or any other
 shape, as `unreachable`, and so as a machine lost until it is a
-build that knows the state, saying so in its log once a state an hour),
+build that knows the state, saying so in its log: a process that runs
+on once a state an hour, a program at each run),
 `stopped` beside a `stopped` state (`since`, when it was first said
 stopped, `said`, when its way in last said so, each in whole seconds
 since the epoch, and `by`, its provider's own words; never said by the
@@ -7838,7 +7839,8 @@ before it fills, and `critically-full` otherwise, a guard saying less,
 or a figure in another shape, being taken at its word; no other band
 is changed),
 `accelerators` (each a `kind`, `gpu` or
-`npu`, and its `driver`), and `power`: `on_battery`, true only with a
+`npu`, and its `driver`; one of a kind a reader doesn't know is left
+out of what it reads), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
 can't be read is `null`, never a guess. Its `updated` is how its last
@@ -8068,7 +8070,9 @@ at or past now, as the queue judges them: `memory`, when it starts no
 work, and `cpu`, when it starts no build beside a VM test. `over` is
 empty when the machine is past none, so `takes` of none with nothing
 `over` means a full queue, not a pressed machine, and `null` from a
-queue too old to say. Its `saturated` is whether its own node judges
+queue too old to say; a limit a reader doesn't know is left out of
+what it reads, so the room reads as under it there. Its `saturated`
+is whether its own node judges
 its processors saturated: from processor pressure 85 or more until it
 falls under 75, a band about the line of 80, so a machine whose
 pressure swings about the line doesn't flip with each reading. A link
@@ -9522,7 +9526,8 @@ money, ranked by its room as any machine is, so before a machine kept
 lively while it has room, and after one within its ceiling once it is
 over a limit. The node marks each one `"held_for": "agents"` as it
 places, from its own file, and every other as booked, never from what
-the machine says, and a link keeps nothing a machine says of it. A
+the machine says, and a link keeps nothing a machine says of it; a
+reader that doesn't know the word reads the machine as booked. A
 session the person granted is booked as the person but isn't one: its
 starts go to a machine booked for the person, and not named in the
 file, only where they name it, never to one an agent's

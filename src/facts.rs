@@ -248,7 +248,10 @@ pub struct Machine {
     )]
     pub disk_band: Option<Band>,
     /// Its graphics and neural processors, by the driver that runs each;
-    /// unknown where they can't be listed.
+    /// unknown where they can't be listed. One of a kind this build
+    /// doesn't know is left out of what is read
+    /// ([`accelerators_known_here`]).
+    #[serde(default, deserialize_with = "accelerators_known_here")]
     pub accelerators: Option<Vec<Accelerator>>,
     /// What it runs on now, or unknown where that can't be read.
     pub power: Option<Power>,
@@ -356,8 +359,13 @@ pub struct Machine {
     pub heard: Heard,
     /// Whom the node deciding where work goes holds it for. Set by that
     /// node alone as it places, never taken from what the machine says;
-    /// measuring leaves it [`HeldFor::AsBooked`].
-    #[serde(default, skip_serializing_if = "HeldFor::is_as_booked")]
+    /// measuring leaves it [`HeldFor::AsBooked`], and a word this build
+    /// doesn't know reads as that ([`held_for_known_here`]).
+    #[serde(
+        default,
+        skip_serializing_if = "HeldFor::is_as_booked",
+        deserialize_with = "held_for_known_here"
+    )]
     pub held_for: HeldFor,
     /// Whether its node starts an agent's held session through the launcher
     /// the session's fence declares there, as a Mac's node now does, so a
@@ -698,15 +706,17 @@ pub enum Readiness {
     Stopped,
 }
 
-/// How many states unknown to this build are said in the log within
-/// [`UNKNOWN_STATES_SAID_FOR`] ([`state_known_here`]), so another
-/// machine's words can't fill it.
+/// How many states, and other words a machine says, unknown to this
+/// build are said in the log within [`UNKNOWN_STATES_SAID_FOR`]
+/// ([`passed_over`]), so another machine's words can't fill it.
 const UNKNOWN_STATES_SAID: usize = 8;
 
-/// How long a state said is not said again: an hour, so a node that
-/// runs for weeks beside one a build ahead says so in each hour's log,
-/// and words another machine made up to be said spend one hour's
-/// lines, not the run's.
+/// How long a state said is not said again by a process that reads
+/// it over and over: an hour from the first it said, so one that runs
+/// for weeks beside a build ahead says so in each hour's log, and
+/// words another machine made up to be said spend one hour's lines,
+/// not the run's. A program run anew says it at each run, and a node
+/// reads a row it keeps once, as the row changes.
 const UNKNOWN_STATES_SAID_FOR: std::time::Duration = std::time::Duration::from_secs(3600);
 
 /// The states unknown to this build that it said of late.
@@ -795,8 +805,8 @@ fn shown(state: &serde_json::Value) -> String {
 /// reach as lost, as `health` does, reads this one so until the
 /// program is a build that knows the state. That is the nearest a
 /// reader can act on, and far nearer than no machine at all. The log
-/// is told ([`says_unknown`], [`shown`]). Only a machine that says no
-/// state is refused.
+/// is told ([`passed_over`]). Only a machine that says no state is
+/// refused.
 ///
 /// A node and the program beside it differ by days on every machine,
 /// since a take moves the node and a switch moves the program. Read
@@ -814,15 +824,64 @@ where
 {
     let state = serde_json::Value::deserialize(from)?;
     Ok(Readiness::deserialize(&state).unwrap_or_else(|_| {
-        let shown = shown(&state);
-        if says_unknown(&shown) {
-            said!(
-                "a machine's state was said as {shown}, which this build doesn't know and \
-                 reads as out of reach"
-            );
-        }
+        passed_over("a machine's state", &state, "reads as out of reach");
         Readiness::Unreachable
     }))
+}
+
+/// Tells the log that `what` was said as `word`, which this build
+/// doesn't know, and so `reads` as it says: once for each word of
+/// each thing, of the eight an hour has ([`says_unknown`],
+/// [`shown`]). The line names no machine, since what reads one field
+/// can't see whose it is.
+pub(crate) fn passed_over(what: &str, word: &serde_json::Value, reads: &str) {
+    let shown = shown(word);
+    if says_unknown(&format!("{what} {shown}")) {
+        said!("{what} was said as {shown}, which this build doesn't know and {reads}");
+    }
+}
+
+/// Whom a machine is held for, where this build knows the word. One
+/// it doesn't, or any other shape, reads as held as it is booked, as
+/// a machine is whose node says nothing of it, where read strictly it
+/// cost a reader the machine and every other in the answer
+/// ([`state_known_here`]). The log is told ([`passed_over`]).
+fn held_for_known_here<'de, D>(from: D) -> Result<HeldFor, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let held = serde_json::Value::deserialize(from)?;
+    Ok(HeldFor::deserialize(&held).unwrap_or_else(|_| {
+        let reads = "reads as held as it is booked";
+        passed_over("whom a machine is held for", &held, reads);
+        HeldFor::AsBooked
+    }))
+}
+
+/// A machine's accelerators as it says them, those of a kind this
+/// build knows. One of a kind it doesn't is left out, since no work
+/// asks for a kind this build can't name, where read strictly it cost
+/// a reader the machine and every other in the answer
+/// ([`state_known_here`]). The log is told ([`passed_over`]). One that
+/// names no driver is refused as it was, whatever its kind.
+fn accelerators_known_here<'de, D>(from: D) -> Result<Option<Vec<Accelerator>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    struct Said {
+        kind: serde_json::Value,
+        driver: String,
+    }
+    let said = Option::<Vec<Said>>::deserialize(from)?;
+    let known = |Said { kind, driver }| {
+        let known = AcceleratorKind::deserialize(&kind).ok();
+        if known.is_none() {
+            passed_over("an accelerator's kind", &kind, "is left out");
+        }
+        known.map(|kind| Accelerator { kind, driver })
+    };
+    Ok(said.map(|said| said.into_iter().filter_map(known).collect()))
 }
 
 /// Since when, and on whose word, a machine reads [`Readiness::Stopped`]:

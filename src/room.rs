@@ -81,7 +81,10 @@ pub struct Room {
     /// How many more of each kind of work its queue would start now.
     pub takes: Takes,
     /// The queue's limits the machine is at or past now, none when it is
-    /// under none, or unknown from a queue too old to say.
+    /// under none, or unknown from a queue too old to say. A limit this
+    /// build doesn't know is left out of what is read
+    /// ([`limits_known_here`]).
+    #[serde(default, deserialize_with = "limits_known_here")]
     pub over: Option<Vec<Limit>>,
     /// Whether the machine's own node judges its processors saturated,
     /// over time rather than by this pressure alone (placement's
@@ -279,6 +282,28 @@ pub enum Limit {
     /// So much waits on a processor that the queue starts no build beside
     /// a VM test.
     Cpu,
+}
+
+/// The limits a room is past as another machine says them, those this
+/// build knows. One it doesn't is left out, as it is from a queue's
+/// own record ([`said`]), so the room reads as under it until the
+/// reader is a build that knows it: read strictly it cost a reader
+/// the machine and every other in the answer. The log is told
+/// ([`crate::facts::passed_over`]).
+fn limits_known_here<'de, D>(from: D) -> Result<Option<Vec<Limit>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let said = Option::<Vec<serde_json::Value>>::deserialize(from)?;
+    let known = |limit: &serde_json::Value| {
+        let known = Limit::deserialize(limit).ok();
+        if known.is_none() {
+            let reads = "is left out, so the room reads as under it";
+            crate::facts::passed_over("a limit a room is past", limit, reads);
+        }
+        known
+    };
+    Ok(said.map(|said| said.iter().filter_map(known).collect()))
 }
 
 /// The share of the last ten seconds in which some work waited on each,
