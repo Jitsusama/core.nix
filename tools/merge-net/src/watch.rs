@@ -6268,6 +6268,216 @@ mod tests {
         );
     }
 
+    /// The tests held, the one a switch reads first, as the hold's file
+    /// nests them.
+    fn held(state: &State) -> Vec<String> {
+        let mut tests = Vec::new();
+        let mut next = state.hold();
+        while let Some(hold) = next {
+            tests.extend(hold["test"].as_str().map(str::to_owned));
+            next = Some(hold["behind"].clone()).filter(Value::is_object);
+        }
+        tests
+    }
+
+    /// Two breaks held at once, vm-b's over vm-a's.
+    fn two_held(state: &State) {
+        state
+            .set_hold(&json!({
+                "test": "vm-b", "bad": "c", "since": "s",
+                "behind": { "test": "vm-a", "bad": "b", "since": "s" },
+            }))
+            .unwrap();
+    }
+
+    #[test]
+    fn a_hold_kept_behind_another_clears_when_its_test_passes_first() {
+        // Whoever broke the first is told first, and may well mend first.
+        // A hold that waited behind for its turn to be looked at stood
+        // again, on a green test, once the other was mended.
+        let state = state("behind-mends-first");
+        two_held(&state);
+        let world = Stand {
+            head: "n".into(),
+            merges: names("n"),
+            changed: changed("vm-a vm-b"),
+            ..Stand::default()
+        }
+        .exits("n", "vm-b", &[1]);
+        assert_eq!(
+            round(&world, &state, "c").unwrap(),
+            Round::Failed("n".into())
+        );
+        assert_eq!(
+            held(&state),
+            names("vm-b"),
+            "a hold kept behind outlived its test's pass"
+        );
+        assert!(state.hold_file().exists(), "the hold left stops no switch");
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["test"] == "vm-a" && mended[0]["head"] == "n",
+            "a test mended behind another's hold wasn't told as mended: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn a_test_held_behind_another_that_still_fails_is_searched_no_more() {
+        let state = state("behind-left-be");
+        two_held(&state);
+        let world = Stand {
+            head: "n".into(),
+            merges: names("m n"),
+            changed: changed("vm-a vm-b"),
+            ..Stand::default()
+        }
+        .exits("n", "vm-a", &[1])
+        .exits("n", "vm-b", &[1]);
+        assert_eq!(
+            round(&world, &state, "c").unwrap(),
+            Round::Failed("n".into())
+        );
+        let found: Vec<Value> = findings(&state)
+            .iter()
+            .map(|finding| finding["kind"].clone())
+            .collect();
+        assert!(
+            found.is_empty(),
+            "a test already held was searched and told again: {found:?}"
+        );
+        assert!(
+            world.put_in_quarantine.lock().unwrap().is_empty(),
+            "a test already held was listed as quarantined"
+        );
+        assert_eq!(
+            held(&state),
+            names("vm-b vm-a"),
+            "the holds didn't stand as they were"
+        );
+    }
+
+    #[test]
+    fn a_break_the_machine_already_runs_leaves_another_holding_switches() {
+        // A hold that lets switches through must never take the place of
+        // one that stops them: switches would go on to the first break.
+        let state = state("already-runs-behind");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
+        hold_on(
+            &state,
+            json!({ "test": "vm-b", "bad": "c", "already_runs": true }),
+        )
+        .unwrap();
+        assert!(
+            state.hold_file().exists() && held(&state) == names("vm-a vm-b"),
+            "a hold the machine already runs took the place of one that stops switches: {:?}",
+            state.hold()
+        );
+    }
+
+    #[test]
+    fn a_merge_held_behind_that_the_machine_comes_to_run_is_let_through_alone() {
+        let state = state("comes-to-run-behind");
+        state
+            .set_hold(&json!({
+                "test": "vm-a", "bad": "b",
+                "behind": { "test": "vm-b", "bad": "c" },
+            }))
+            .unwrap();
+        let world = Stand {
+            running: names("c"),
+            ..Stand::default()
+        };
+        running::let_through_once_it_runs(&world, &state).unwrap();
+        let hold = state.hold().expect("the hold was lost");
+        assert!(
+            state.hold_file().exists()
+                && hold["test"] == "vm-a"
+                && hold["already_runs"] != true
+                && hold["behind"]["already_runs"] == true,
+            "a merge held behind that the machine runs wasn't let through alone: {hold}"
+        );
+    }
+
+    #[test]
+    fn a_hold_let_through_leaves_the_one_behind_it_stopping_switches() {
+        let world = Stand {
+            running: names("b"),
+            ..Stand::default()
+        };
+        let state = state("comes-to-run-the-top");
+        state
+            .set_hold(&json!({
+                "test": "vm-a", "bad": "b",
+                "behind": { "test": "vm-b", "bad": "c" },
+            }))
+            .unwrap();
+        running::let_through_once_it_runs(&world, &state).unwrap();
+        assert!(
+            state.hold_file().exists() && held(&state) == names("vm-b vm-a"),
+            "a hold let through left one behind it stopping no switch: {:?}",
+            state.hold()
+        );
+    }
+
+    #[test]
+    fn a_hold_whose_test_main_no_longer_has_is_cleared() {
+        // Nothing mends a hold but its test passing, and a break mended by
+        // removing, renaming or splitting the test, or by listing it as
+        // quarantined, never passes: it held switches for good.
+        let state = state("held-test-gone");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
+        let world = Stand {
+            head: "n".into(),
+            merges: names("n"),
+            changed: changed("vm-b"),
+            missing: vec![("n".into(), "vm-a".into())],
+            ..Stand::default()
+        };
+        assert_eq!(
+            round(&world, &state, "b").unwrap(),
+            Round::Passed("n".into())
+        );
+        assert!(
+            state.hold().is_none(),
+            "a hold stands on a test main no longer has"
+        );
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["how"] == "is gone from main at n",
+            "a hold cleared for a test that is gone didn't say so: {mended:?}"
+        );
+    }
+
+    #[test]
+    fn a_hold_whose_test_main_lists_whole_is_cleared() {
+        let state = state("held-test-listed");
+        state
+            .set_hold(&json!({ "test": "vm-a", "bad": "b", "since": "s" }))
+            .unwrap();
+        let world = Stand {
+            head: "n".into(),
+            merges: names("n"),
+            changed: changed("vm-a"),
+            quarantined: names("vm-a"),
+            ..Stand::default()
+        }
+        .exits("n", "vm-a", &[1]);
+        round(&world, &state, "b").unwrap();
+        assert!(
+            state.hold().is_none(),
+            "a hold stands on a test main lists as quarantined"
+        );
+        let mended = told(&state, "mended");
+        assert!(
+            mended.len() == 1 && mended[0]["how"] == "is listed as quarantined at n",
+            "a hold cleared for a listed test didn't say so: {mended:?}"
+        );
+    }
+
     #[test]
     fn a_held_test_that_still_fails_keeps_its_hold_and_is_told_no_more() {
         let state = state("pending");
