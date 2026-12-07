@@ -17,6 +17,28 @@ fn marked(given: &Given) -> PathBuf {
     mark
 }
 
+/// Has `tern` run the build `ran` by its link, taken last, with the
+/// build `older` held as the one before it, as a room that took a
+/// build stands. Answers what its link and nix's two roots name.
+fn taken_before(tern: &mut Stood, ran: &Path, older: &Path) -> [Option<PathBuf>; 3] {
+    tern.given.runs = ran.join("bin/mycelium");
+    let named = [
+        (pointed::LINK, ran),
+        (pointed::TAKEN, ran),
+        (pointed::BEFORE, older),
+    ];
+    for (name, build) in named {
+        std::os::unix::fs::symlink(build, tern.links().join(name)).expect("it is laid");
+    }
+    names(tern)
+}
+
+/// What `tern`'s link and nix's two roots beside it name.
+fn names(tern: &Stood) -> [Option<PathBuf>; 3] {
+    [pointed::LINK, pointed::TAKEN, pointed::BEFORE]
+        .map(|name| std::fs::read_link(tern.links().join(name)).ok())
+}
+
 #[tokio::test]
 async fn a_room_marked_to_stay_takes_no_build_passed_to_it() {
     let tern = stood();
@@ -84,9 +106,14 @@ async fn a_mark_lifted_lets_the_next_build_passed_on_in() {
     let tern = stood();
     let path = tern.build("ggg-mycelium", true);
     let mark = marked(&tern.given);
-    passed_here(&tern.given, &mycelium_at(&path))
+    let held = passed_here(&tern.given, &mycelium_at(&path))
         .await
         .expect_err("held while the mark stands");
+    let by_the_mark = format!("{} is passed on and not taken: ", path.display());
+    assert!(
+        held.starts_with(&by_the_mark),
+        "and by nothing else: {held}"
+    );
 
     std::fs::remove_file(&mark).expect("the mark is lifted");
     let taken = passed_here(&tern.given, &mycelium_at(&path))
@@ -185,7 +212,10 @@ fn a_stay_that_cant_be_read_for_what_it_is_holds_too() {
 async fn fetching<T>(held: &Path, taking: &tokio::task::JoinHandle<T>) -> rustix::fd::OwnedFd {
     use rustix::fs::{Mode, OFlags};
     loop {
-        match rustix::fs::open(held, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()) {
+        // Closed in whatever another test forks meanwhile, which would
+        // else hold the fetch open past this one's letting go.
+        let flags = OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        match rustix::fs::open(held, flags, Mode::empty()) {
             Ok(opened) => return opened,
             Err(rustix::io::Errno::NXIO) => {}
             Err(error) => panic!("the fifo isn't opened: {error}"),
@@ -206,7 +236,8 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
     for revision in ["2001\n", "2000\n"] {
         let mut tern = stood();
         let ran = tern.build_at("aaa-running", true, Some("2000\n"));
-        tern.given.runs = ran.join("bin/mycelium");
+        let older = tern.build_at("aaa-older", true, Some("1999\n"));
+        let stood_as = taken_before(&mut tern, &ran, &older);
         let held = tern.dir.path().join("held");
         let made = std::process::Command::new("mkfifo")
             .arg(&held)
@@ -234,15 +265,17 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
             )),
             "at revision {revision:?}"
         );
-        assert_eq!(tern.linked(), None, "its link is pointed at nothing");
+        assert_eq!(
+            names(&tern),
+            stood_as,
+            "its link and roots name what they did"
+        );
         assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and none restarts");
         assert_eq!(tern.fact(), None, "and no `taken` fact is kept");
-        for root in [pointed::FETCHED, pointed::BEFORE, pointed::TAKEN] {
-            assert!(
-                std::fs::symlink_metadata(tern.links().join(root)).is_err(),
-                "nix holds nothing by {root} for a build held off"
-            );
-        }
+        assert!(
+            std::fs::symlink_metadata(tern.links().join(pointed::FETCHED)).is_err(),
+            "nix holds nothing apart for a build held off"
+        );
 
         // And the refusal leaves the room as it found it: the mark
         // lifted, the same build passed on again is answered as ever.
