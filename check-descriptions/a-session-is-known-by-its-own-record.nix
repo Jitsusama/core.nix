@@ -8,5 +8,8 @@
   on that ask, though the daemon no longer says so, and a new ask there never is; and two
   asks put off a moment apart are written one at a time, the second following the first
   with no wait on the disk and no write let go unheard, and the next shell starts with both,
-  read before anything asks
+  read before anything asks;
+  and Super+S's thread's key on one running on another machine with no window here opens the
+  Portal on it under an app id of its address, raises that window at a second press rather
+  than open another, and joins it as any Go To does where no Portal is installed
 ''

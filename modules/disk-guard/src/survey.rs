@@ -655,8 +655,8 @@ pub(crate) fn says_a_keep(why: &str) -> bool {
 /// draw as it is, a control, a mark that turns text about or breaks its
 /// line, or one that draws nothing, by the kit's own word of which
 /// those are, and a blank that ends the name, a space or what the kit
-/// counts as one, which the end of a line hides. How many keeps is said before the name, which could
-/// otherwise say it.
+/// counts as one, which the end of a line hides. How many keeps is
+/// said before the name, which could otherwise say it.
 pub fn held_by(kept: &Path, more: usize) -> String {
     let undrawn = |character: char| {
         let mut bytes = [0; 4];

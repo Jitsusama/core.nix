@@ -4,7 +4,9 @@
 //! a press from anything but Joel's shell, as this test is, is refused
 //! and changes nothing; a live stop's row names a machine that couldn't
 //! take it as soon as that's known; and a live stop's notice is closed
-//! once it's resumed, and one that couldn't be sent is sent again.
+//! once it's resumed, and one that couldn't be sent is sent again; and
+//! what a stop paused is tended at each look, a tend that fails whole
+//! journalled as it is rationed.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,6 +44,22 @@ fn state(case: &str) -> PathBuf {
     dir
 }
 
+/// `pineapple serve` on `socket` over the state under `dir`, looking
+/// every 50 ms, with what a stop pauses read from `plan`: never the
+/// machine's own plan, which pauses its real agents.
+fn serving(dir: &Path, socket: &Path, plan: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
+    command
+        .args(["serve", "--socket"])
+        .arg(socket)
+        .arg("--vocabulary")
+        .arg(dir.join("words.json"))
+        .args(["--every", "50"])
+        .env("XDG_STATE_HOME", dir)
+        .env("PINEAPPLE_PAUSE", plan);
+    command
+}
+
 fn keys(answer: &Value) -> Vec<&str> {
     answer["records"]
         .as_array()
@@ -55,16 +73,7 @@ fn keys(answer: &Value) -> Vec<&str> {
 fn live_rows_are_served_shadow_ones_written_down_and_a_stranger_refused() {
     let dir = state("rows");
     let socket = dir.join("pineapple.sock");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
-    command
-        .args(["serve", "--socket"])
-        .arg(&socket)
-        .arg("--vocabulary")
-        .arg(dir.join("words.json"))
-        .args(["--every", "50"])
-        .env("XDG_STATE_HOME", &dir)
-        // Never the machine's own plan, which pauses its real agents.
-        .env("PINEAPPLE_PAUSE", dir.join("no-plan.json"));
+    let mut command = serving(&dir, &socket, &dir.join("no-plan.json"));
     let daemon = Daemon::start(&mut command, socket, dir.clone());
     let mut client = daemon.client();
     let would_tell = dir.join("pineapple/would-tell.jsonl");
@@ -113,15 +122,7 @@ fn a_stop_names_a_machine_that_couldnt_take_it_as_soon_as_its_known() {
         "unreached": ", not yet on {machines}", "reach:pr": "pull request {repo}#{number}"}}]});
     fs::write(dir.join("words.json"), vocabulary.to_string()).expect("words are written");
     let socket = dir.join("pineapple.sock");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
-    command
-        .args(["serve", "--socket"])
-        .arg(&socket)
-        .arg("--vocabulary")
-        .arg(dir.join("words.json"))
-        .args(["--every", "50"])
-        .env("XDG_STATE_HOME", &dir)
-        .env("PINEAPPLE_PAUSE", dir.join("no-plan.json"));
+    let mut command = serving(&dir, &socket, &dir.join("no-plan.json"));
     let daemon = Daemon::start(&mut command, socket, dir.clone());
     // Each look asks afresh, since `until` looks without changing anything.
     let title = |client: &mut daemon_client::Client| {
@@ -349,6 +350,65 @@ fn a_notice_numbered_by_a_server_since_started_again_is_left_alone() {
         !closed.exists(),
         "a number from the server before is never closed: {:?}",
         fs::read_to_string(&closed)
+    );
+    drop(daemon);
+}
+
+#[test]
+fn a_tend_that_fails_at_each_look_is_journalled_once() {
+    let dir = state("tend-fails");
+    fs::write(dir.join("pineapple/paused"), "").expect("a file in the pause folder's way");
+    let systemctl = dir.join("systemctl");
+    shell_written::program(&systemctl, "#!/bin/sh\nexit 0\n");
+    let plan = dir.join("pause.json");
+    fs::write(&plan, json!({"systemctl": systemctl}).to_string()).expect("a plan");
+    let journal = dir.join("journal");
+    let socket = dir.join("pineapple.sock");
+    // A plan of its own, naming a stand-in.
+    let mut command = serving(&dir, &socket, &plan);
+    command.stderr(fs::File::create(&journal).expect("a file for what it journals"));
+    let daemon = Daemon::start(&mut command, socket, dir.clone());
+    let told = || {
+        fs::read_to_string(&journal)
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.starts_with("<4>couldn't tend what a stop paused: "))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    until("a tend that failed whole was never journalled", || {
+        !told().is_empty()
+    });
+    // The second stop is written only once the first is written down,
+    // so it is written down by a look after the first line's, which
+    // tended first and failed the same way.
+    for id in ["slack:C8:1.0", "slack:C9:1.0"] {
+        let record = json!({"id": id, "shadow": true, "reaches": ["pr:example/shop#12"],
+            "fell_back": false, "heard_at": 10, "by_joel": false, "said_by": "U0OTHER001",
+            "where": "https://example.slack.com/archives/C8/p1", "words": "pineapple override",
+            "resumed": null});
+        let file = format!("pineapple/stops/{}.json", &id[6..8]);
+        fs::write(dir.join(file), record.to_string()).expect("a stop is written");
+        until(
+            "a stop written after the first look was never written down",
+            || {
+                fs::read_to_string(dir.join("pineapple/would-tell.jsonl"))
+                    .is_ok_and(|text| text.contains(id))
+            },
+        );
+    }
+    // Only a tend after those, by the tending that told the failure,
+    // says it is over.
+    fs::remove_file(dir.join("pineapple/paused")).expect("the file in the way goes");
+    until("a tend that looked again was never journalled", || {
+        fs::read_to_string(&journal)
+            .is_ok_and(|text| text.contains("what a stop paused is tended again"))
+    });
+    let told = told();
+    assert!(
+        told.len() == 1 && told[0].ends_with("line 1 of at most 4 in the last hour"),
+        "the daemon journals what its tending says and keeps it from look to look, so a \
+         tend that fails at each costs the journal one line: {told:?}"
     );
     drop(daemon);
 }

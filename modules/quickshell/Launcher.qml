@@ -4209,13 +4209,22 @@ Scope {
     // property read and written as they're fitted would fit them again.
     // Several tells an opening said give way a whole tell at a time first
     // (ToldShut.fitting), so one's why never stands beside another's what.
+    // What the foot says (say), still too wide then, is cut at a whole word
+    // behind an ellipsis, its name first (Standing.toldCut): keys give way
+    // whole, and a tell, which has nothing to give way, ran over the facts
+    // and past the card, loose or in Return's place as a refusal's is.
+    // Anything the foot says in place of the keys is cut so, a key's word
+    // ("not here") as a tell is, since each is words that would otherwise
+    // run over; a row's own keys, which say nothing, are never cut.
     readonly property var footFitted: ({ keys: 0, facts: 0 })
     function keysFittedIn(told, loose, room) {
         footFitted.keys += 1;
         const wide = keys => keysWide(keys, loose);
         const whole = toldSaid.tells.length > 1 && ToldShut.sameWords(told, toldSaid.said)
             ? ToldShut.fitting(toldSaid.tells, keys => wide(keys) <= room) : told;
-        return Standing.keysFitted(whole, wide, room, footYielding);
+        const fitted = Standing.keysFitted(whole, wide, room, footYielding);
+        const said = loose === true || (sayingNow && told === saying);
+        return said ? Standing.toldCut(fitted, wide, room) : fitted;
     }
 
     // How wide a row's keys are, Return in its place, or loose (say) at
@@ -6185,6 +6194,12 @@ Scope {
         const pushed = Date.now();
         if (row.from)
             row.from.opened();
+        // A step into a place opens it as an opening does, the place made
+        // then too: its frame is the opening's while one is awaited, and
+        // otherwise taken as now, a step drawing in the frame after.
+        if (row.from)
+            placeOpened = Steady.opened(prompt.keysTaken, row.from.settings.name,
+                openAsked >= 0 ? null : KeyTimes.now());
         // A row that marks what it holds once Joel's looked inside, as
         // For You's notices count as seen, says so only on a step in,
         // never when `:` lists its acts (Now.qml's noticesRow).
@@ -6402,6 +6417,21 @@ Scope {
     // The source `enter` steps into, only while it puts the step in
     // `held`, when no step held that source before (Wanted.readByStep).
     property var newlyHeld: null
+    // The opening a place may still be being made for (Steady.js's
+    // making): the launcher's own, or a step into a place. And the
+    // sources whose refresh under way is their catching up with it, whose
+    // place is said in its own order with the rows gone left out.
+    property var placeOpened: null
+    property var refreshMaking: []
+    // How long after an opening a catch-up is still its making, where a
+    // check sets it (the IPC's makingWithin): a builder under load
+    // answers later than any bound that suits a desk, and no check judges
+    // a time. Steady.js's own otherwise.
+    property int makingWithin: -1
+    // The bound a check set, or none, for Steady.js's own.
+    function makingSet() {
+        return makingWithin >= 0 ? makingWithin : undefined;
+    }
     // A change told from a daemon's line is timed from it, on the
     // monotonic clock, to the frame niri presents with it (Hearing.js).
     // It's heard when the launcher takes the change its line is timed
@@ -6736,6 +6766,15 @@ Scope {
             freshen();
         }
         const due = refreshing;
+        // Those of them catching up with an opening, where the place
+        // shown is theirs, are said in their own order, the place still
+        // being made (Steady.making, which says how far that reaches).
+        refreshMaking = !open ? [] : due.filter(source => Steady.shownPlace(held, source)
+            && Steady.making(placeOpened, source.settings.name, {
+                catches: source.catchesUp === true, now: KeyTimes.now(),
+                keys: prompt.keysTaken, within: makingSet() }));
+        if (open)
+            placeOpened = Steady.heardSince(placeOpened, due.map(source => source.settings.name));
         // When each began, by the shell's clock, which the pacing goes by:
         // a report said as one ends is moved by its own work.
         if (open)
@@ -6777,11 +6816,17 @@ Scope {
             });
             if (done.some(one => one.shown || one.threw)) {
                 const reshown = KeyTimes.now();
-                reshow(held.length);
+                // In their own order only where every source that changed
+                // what's shown is still making its place: one that isn't
+                // holds its rows still, and they're all one list.
+                const shown = done.filter(one => one.shown || one.threw);
+                reshow(held.length, shown.every(one => !one.threw
+                    && refreshMaking.includes(one.source)) ? "afresh" : false);
                 feltSpan("showing again", reshown);
             }
         } finally {
             refreshListed = null;
+            refreshMaking = [];
         }
         for (const one of done)
             updateDrawn(one.source.settings.name, one.shown, begun);
@@ -7120,7 +7165,10 @@ Scope {
                 return Held.offers(inside(thing, things),
                     things && thing.from ? partsOf(thing.from).length : 0, thing.empty);
             },
-            keep: (step, into) => Steady.kept(step.rows, into, pairedId)
+            // A place still being made as its source catches up with the
+            // opening takes its rows as offered, in its own order.
+            keep: (step, into) => source && refreshMaking.includes(source) ? into
+                : Steady.kept(step.rows, into, pairedId)
         };
     }
 
@@ -7300,7 +7348,9 @@ Scope {
 
     // Given `ordered`, a place's rows take its own order rather than the
     // order they were shown in, as a place still being made does
-    // (placesRead); the selection stays on its row either way.
+    // (placesRead); the selection stays on its row either way. Given it
+    // as "afresh", a place caught up with as it opened (Steady.making),
+    // a selection whose row went goes to the first row.
     function reshow(count, ordered) {
         const was = current >= 0 && selected ? pairedId(selected) : "";
         const at = current;
@@ -7310,7 +7360,7 @@ Scope {
         // A provider that throws mid-search mustn't leave every later search
         // keeping its rows as a refresh does.
         steadying = true;
-        ordering = ordered === true;
+        ordering = ordered === true || ordered === "afresh";
         list.afresh = false;
         try {
             search(typed);
@@ -7326,7 +7376,8 @@ Scope {
             row: was,
             at: at,
             lowest: lowest,
-            nth: nth
+            nth: nth,
+            first: ordered === "afresh"
         }, pairedId);
         // The list stays where it stands: Qt keeps the rows in view still as
         // rows above them come or go. Put back to where it had been scrolled,
@@ -9612,6 +9663,20 @@ Scope {
             root.askDone();
         }
 
+        // Sets how long after an opening a source's catch-up is still the
+        // place being made, for the checks, which judge no time: none
+        // switches it off, so no case hangs on how soon a builder heard
+        // its change, and less than none puts Steady.js's own back. It
+        // answers with the bound it went by until now, so a check holds
+        // that a shell nobody asked goes by Steady.js's own.
+        function makingWithin(ms: int): string {
+            if (!Options.reports)
+                return "refused";
+            const was = Steady.makingBound(root.makingSet());
+            root.makingWithin = Math.max(ms, -1);
+            return `was ${was}`;
+        }
+
         // Holds every making of the spots where it stands, for a test to
         // open the launcher before a closing's making, as a quick reopening
         // does, and to search before the making ends; let go, it goes on as
@@ -11481,6 +11546,9 @@ Scope {
             keysRoom: { held: Math.round(Math.min(root.footKeysWidest, foot.keysRoom)),
                 said: Math.round(root.keysWide(foot.kept)), left: Math.round(foot.keysRoom),
                 told: Math.round(root.keysWide(foot.told, foot.loose)),
+                // What's drawn, measured as it's drawn: a tell at its own width,
+                // which `said` measures with Return's place held.
+                drawn: Math.round(root.keysWide(foot.kept, foot.loose)),
                 // Return's place beside what its hint says, wider only
                 // while the place is held for keys.
                 place: Math.round(foot.returnPlace),
@@ -12406,6 +12474,10 @@ Scope {
             prompt.unlinked();
             answersLate = null;
         }
+        // Every place is opened with the launcher, for a source catching
+        // up with what went on while it was shut (Steady.making); one a
+        // step opened as it was asked for keeps its own.
+        placeOpened = open ? placeOpened ?? Steady.opened(prompt.keysTaken) : null;
         tallyMarked();
         // An opening's selection rests anew, never on the last opening's.
         restsOn = null;
@@ -14595,6 +14667,9 @@ Scope {
         if ((!open && !opening) || asked < 0)
             return;
         const sized = swappedAt ?? KeyTimes.now();
+        // A source catching up with this opening is making its place only
+        // soon after this frame (Steady.making).
+        placeOpened = Steady.drawnAt(placeOpened ?? Steady.opened(prompt.keysTaken), sized);
         const drawn = openFirstDrawn < 0 ? sized : openFirstDrawn;
         const took = Math.round(sized - asked);
         // Joel's wait runs from his chord to the frame niri shows at the

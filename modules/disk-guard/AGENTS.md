@@ -380,8 +380,9 @@ or launchd, and [`home.nix`][2] the account's.
   guard to find. `disk-guard journal` reads the lines the same way
   (`journal::lines`), a whole line holding such a byte left out with
   the torn: read as text, one such byte had it refuse the account's
-  whole journal. What the guard last cleared is still read from the
-  journal's end with U+FFFD for such a byte. The
+  whole journal. What the guard last cleared is read from the
+  journal's end through the same lines: read with U+FFFD, such a
+  line told the status of a folder cleared that never was. The
   status file tells such a path as the text alone where nothing
   reads it back: a thing cleared, a disk, a frozen writer's disk. A
   holder is read back, by `disk-guard status` to mark what's kept
@@ -484,7 +485,13 @@ or launchd, and [`home.nix`][2] the account's.
   any keep beneath it until it sets `leaves_files` or names the folder
   it clears. A `path` named through a link is offered where it lives,
   as a keep names its own folder: a pass refuses to open a link, so
-  such a command was offered and then failed at every pass. podman's
+  such a command was offered and then failed at every pass. What's
+  offered that is itself a link, as a store root a tool keeps in a
+  tree is, is judged where it lies as well as where it points:
+  judged resolved alone it lay in the store, where no keep on its
+  tree reaches, so a kept tree lost the roots of its shells. A
+  command's folder is never offered as a link, and a pass judges the
+  name its configuration gives it only where that points. podman's
   prunes take images and build cache and never a volume, so a keep
   inside its storage's `volumes` holds neither, and
   one anywhere else in the storage, on it or around it holds both.
@@ -511,8 +518,9 @@ or launchd, and [`home.nix`][2] the account's.
   `disk-guard status` says it under `won't run`, for as long as the
   memory holds it: the log says it once, and a person asking why a
   command never runs reads the status. A keep's hold is judged again
-  for the status whenever the keeps file or the memory's reasons
-  change, since a keep is let go between surveys hours apart: a
+  for the status whenever the keeps file or what the memory says of
+  that command changes, since a keep is let go between surveys hours
+  apart: a
   command no keep holds any more says so, and that it waits for its
   next survey, which alone runs it, and one another holds names that
   one. The keeps are read and resolved only then, a status being made
@@ -522,12 +530,18 @@ or launchd, and [`home.nix`][2] the account's.
   word, which is no answer, so it is judged again a minute on, and
   twice as long on after each try in a row that can't, up to half an
   hour, since a mount that fails only by timing out stalls the step
-  that tries it. Each
+  that tries it; a wall clock set back counts that span again from
+  the step that finds it so. Each
   survey that says why a command is unoffered drops what the status
   last told, having judged the keeps against the folders as they
   resolve now: one that found the hold the memory had already changed
   neither memory nor keeps, and what was told from a link that
-  pointed elsewhere stood past it. A kept folder's name is said
+  pointed elsewhere stood past it. A hold that couldn't be judged is
+  left as it stands, what's told of it being the memory's word, which
+  such a survey leaves: tried at every survey's step, a folder on a
+  mount that fails by timing out stalled each one, and stood twice as
+  long after each however little of its span it had waited. A kept
+  folder's name is said
   on one line that names it alone, since a person names it and the
   log and a terminal show it: a backslash doubled, and escaped each
   byte that isn't UTF-8, as `\xe9`, and each character the terminal
@@ -770,11 +784,23 @@ or launchd, and [`home.nix`][2] the account's.
   moment, and on a filling disk also half a minute after a root leaves and
   two minutes after a process holding paths ends, since a listing of a
   large store takes a core for minutes. A listing that expired generations
-  or found its batches stale brings another, though on a healthy disk not
-  until the last has rested nine times its own length, a rest a restart
-  keeps, so listing takes at most a tenth of its time. Its length counts
+  or found its batches stale brings another, though short of nearly full
+  not until the last has rested nine times its own length, a rest a restart
+  keeps, so listing takes about a tenth of its time. Its length counts
   at most the half hour a listing may run, since it is heard only at the
-  step after it ends, and a pass between may have taken hours. A listing
+  step after it ends, and a pass between may have taken hours. The one
+  listing that owes no rest is one under way while generations expired,
+  which may have begun before what they kept was garbage: once it's kept
+  the next begins unrested, the guard saying so, though still only once
+  the machine has room. On 7 December the next rested nine times the
+  first one's length while a pass reached with the first, freed nothing
+  and rested the store six hours. Two listings in a row may begin
+  unrested, since a store that goes from healthy to filling while its
+  listing runs expires routine generations in the step that begins that
+  listing and young ones in the step that begins the next. Generations
+  that expire while the second runs wait out its rest, the guard saying
+  so, since any account may ask for a pass that expires and each listing
+  could otherwise bring the next without end. A listing
   that failed rests the same however full the store, since it freed
   nothing, and Nix's locked one held the lock all along. A failed
   listing is saved nowhere, so a restart forgets its rest. It lists without
@@ -1007,7 +1033,10 @@ or launchd, and [`home.nix`][2] the account's.
   its text it let go of nothing, or of the folder beside it. A quote,
   a backslash and a `!` in such a name go as their `\xNN` too, so
   pasted into a shell with no `$'...'` the line names a folder nobody
-  keeps and runs nothing of the name. `disk-guard
+  keeps and runs nothing of the name. A name that is UTF-8 is said
+  so too when it holds a backslash, which fish reads as an escape
+  inside single quotes, or two blanks together, a tab or a line
+  break, with which the kit draws no line to type. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's

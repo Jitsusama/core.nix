@@ -1,0 +1,101 @@
+//! `budgets`: how each budget stands, as the watch's last pass wrote it
+//! while that's recent, or by a pass of the command's own over the whole
+//! history. A person's lines are laid out from the same facts as the JSON,
+//! so asked either way the watch's word answers at once: on 7 December
+//! 2026 a pass over a history of 2.9 GB took 135 seconds, and the lines a
+//! person asked for, which always made a pass, came after it or not at all.
+//! Only one session's spend needs the pass, since the watch writes none.
+
+use super::{WRITTEN_LASTS, answer, no_own_form, picture, wrote};
+use crate::config::Config;
+use serde_json::Value;
+use std::fmt::Write as _;
+use terminal_kit::{Context, Exit, Failure};
+
+#[cfg(test)]
+mod tests;
+
+/// The budgets as the daemon's last pass wrote them, while that's recent
+/// enough to be how they stand. Every pi session asks for them, all at once
+/// after an update reloads them, so the daemon's answer spares each a pass
+/// of its own over the whole history.
+fn written(config: &Config, now: f64) -> Option<Value> {
+    // A file the watch hasn't written, or one that doesn't read, is no
+    // word of its on the budgets, and the command makes a pass of its own.
+    let text = std::fs::read_to_string(config.runtime().ok()?.join("budgets.json")).ok()?;
+    let written: Value = serde_json::from_str(&text).ok()?;
+    let at = crate::time::parse(written.get("at")?.as_str()?)?;
+    let current = written.get("v")?.as_u64()? == u64::from(crate::standing::VERSION);
+    // A daemon that stopped leaves its file behind, so the word is taken
+    // only while one still listens, which a stopped one's socket refuses.
+    let listening = std::os::unix::net::UnixStream::connect(config.socket()).is_ok();
+    (current && listening && (0.0..=WRITTEN_LASTS).contains(&(now - at))).then_some(written)
+}
+
+/// How the budgets stand, a line each for a person, from the facts the
+/// JSON gives: the month's whole, each budget by its label, and the one
+/// session's spend where one was asked for. A fact that isn't there is
+/// left empty, never made up.
+fn said(standing: &Value) -> String {
+    let words = |fact: &Value| fact.as_str().unwrap_or_default().to_owned();
+    let total = &standing["total"];
+    let mut out = format!(
+        "{} this month, {}.\n\n",
+        words(&total["this month"]["shown"]),
+        words(&total["words"])
+    );
+    // Writing to a String can't fail, so what `writeln!` returns is let go.
+    for budget in standing["budgets"].as_array().into_iter().flatten() {
+        let default = if budget["default"] == true {
+            ", the default"
+        } else {
+            ""
+        };
+        _ = writeln!(
+            out,
+            "  {}{default}: {}",
+            words(&budget["label"]),
+            words(&budget["standing"])
+        );
+    }
+    if let Some(session) = standing.get("session") {
+        _ = writeln!(
+            out,
+            "\nSession {} draws on {}: {} in all.",
+            words(&session["id"]),
+            session["budget"].as_str().unwrap_or("nothing yet"),
+            words(&session["spent"]["shown"])
+        );
+    }
+    out
+}
+
+/// `budgets`: how each budget stands, as JSON for the harness, or a line
+/// each for a person. Without a session, either is the daemon's last
+/// pass's while it's recent.
+pub(super) fn budgets(
+    context: &Context,
+    config: &Config,
+    session: Option<&str>,
+) -> Result<(), Failure> {
+    no_own_form(context, "budgets")?;
+    let last = if session.is_none() {
+        written(config, crate::time::now())
+    } else {
+        None
+    };
+    let standing = if let Some(written) = last {
+        written
+    } else {
+        let (_, picture) = picture(context, config)?;
+        let standing = crate::standing::standing(&picture, config, session);
+        serde_json::to_value(&standing).map_err(|error| {
+            Failure::new(Exit::Bug, "the budgets couldn't be put as JSON")
+                .because(error.to_string())
+        })?
+    };
+    if context.format().is_json() {
+        return answer(context, "spend-watch.budgets/1", standing);
+    }
+    wrote(context.say(&said(&standing)))
+}

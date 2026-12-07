@@ -120,6 +120,23 @@ function endsItself(row, actions) {
 // itself, so a new ask from the same session is one that wasn't there.
 const HELD = "on:waitingOnYou:kind:";
 
+// One of Lately's rows, Desktop's, Mail's or Slack's, stands in For You
+// while its source holds a critical notice unread, and is taken out the
+// same way, by the critical notices it held then: out, it stands among
+// Now's own rows again, nothing read, and is back in For You once a
+// critical notice comes that wasn't there.
+const LATELY = "on:waitingOnYou:lately:";
+
+// The key one of Lately's rows is kept out of For You by, for its source.
+function latelyKey(source) {
+    return `${LATELY}${source}`;
+}
+
+// Whether he took any of Lately's rows out of For You.
+function anyLately(gone) {
+    return Object.keys(gone ?? {}).some(key => key.startsWith(LATELY));
+}
+
 // The names a row held when Joel took it out, or null where he didn't.
 function heldThen(gone, key) {
     let names = null;
@@ -138,11 +155,11 @@ function holdsOnly(gone, key, names) {
     return then !== null && names.length > 0 && names.every(name => then.includes(name));
 }
 
-// Whether a key is a row's that holds rows, which alone is kept by the
-// names it held: a given row's record, in the same file, says its own
-// words, which read as names too.
+// Whether a key is a row's that holds rows, a kind's or one of Lately's,
+// which alone is kept by the names it held: a given row's record, in the
+// same file, says its own words, which read as names too.
 function holdsRows(key) {
-    return String(key).startsWith(HELD);
+    return String(key).startsWith(HELD) || String(key).startsWith(LATELY);
 }
 
 // Those taken out with the row `key`, holding `names`, taken out too.
@@ -165,10 +182,11 @@ function heldStanding(gone, held) {
     return next;
 }
 
-// Whether he took any row that holds rows out, so nothing is asked of
-// what each holds while he took none.
+// Whether he took any kind's row out, so nothing is asked of what each
+// holds in the bands while he took none; one of Lately's holds notices,
+// which the bands never do (anyLately).
 function anyHeld(gone) {
-    return Object.keys(gone ?? {}).some(holdsRows);
+    return Object.keys(gone ?? {}).some(key => key.startsWith(HELD));
 }
 
 // The names of everything inside the rows taken out, each true, given
