@@ -1,7 +1,7 @@
 # The Finder Lists the Newest Turn First
 
 Five screens from one real run of the portal built from the branch
-`jitsusama/finder-newest-turn-first` at `1f5b2cc604e3`, in kitty under
+`jitsusama/finder-newest-turn-first` at `1ed9f8149f31`, in kitty under
 niri at scale 1.5, each taken after the keys named beside it.
 
 ## Key by Key
@@ -11,10 +11,16 @@ niri at scale 1.5, each taken after the keys named beside it.
 | `01-opened`      | open the portal      | The cell that needs him whose turn was last.     |
 | `02-finder`      | Shift+Escape Space f | Every cell: needing, stuck, then newest turn.    |
 | `03-typed-room`  | `room`               | The 37 that answer, in the same order.           |
-| `04-next`        | Escape Space n       | The next that needs him: `TVK3I6`, at the foot.  |
-| `05-next-again`  | Space n              | The last of them, which has said no turn.        |
+| `04-next`        | Escape Space n       | The next that needs him by name: `1047D864`.     |
+| `05-next-again`  | Space n              | The one after it by name: `TVK3I6`.              |
 
 The run ends with Shift+Escape, `:q`, Return, which closes the window.
+
+Next goes round the cells that need him by name, not by turn: the
+cell he answers takes a turn, and by turns it would then be first, so
+Next would start over at each answer. By name the three are
+`1047D864` ("Aquifer V2"), `TVK3I6` ("Node Keeps") and `LA4OW9`
+("Room Successor"), so from `LA4OW9` it goes round to the first.
 
 ## The Order to Read Off `02-finder`
 
