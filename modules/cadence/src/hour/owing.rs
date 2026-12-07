@@ -1370,7 +1370,7 @@ fn asked_out(ledger: &[Entry], one: &Filed, now: i64) -> bool {
 /// still stopped, and its due moves on with it, so it goes late to nobody
 /// before it was ever asked.
 fn owed_unasked(under: &[&Entry], one: &Filed) -> bool {
-    of_the_sweep(one) && under.iter().any(|e| e.open && e.unasked)
+    of_the_sweep(one) && under.iter().any(|e| e.open && e.unasked.is_some())
 }
 
 /// What a line owed and asked of no one says, after what it found.
@@ -1768,7 +1768,7 @@ pub fn file_asking(
         // it within the day, beside what it names now, asked now.
         if let Some(e) = ledger.iter_mut().rev().find(|e| e.open && e.key == key) {
             e.red = red(m, rank(m) == Some(0));
-            e.unasked = unasked;
+            e.unasked = unasked.then_some(now);
             e.most_told = worse::kept(m);
             e.names = heard;
             e.names

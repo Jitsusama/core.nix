@@ -165,7 +165,7 @@ fn a_days_stops_are_asked_of_three_times_and_the_next_is_owed_until_an_ask_frees
     let fourth = line(&ledger);
     assert!(
         fourth.open
-            && fourth.unasked
+            && fourth.unasked == Some(NOW + 13 * 3600)
             && fourth.reopened == 3
             && fourth.asked.len() == 3
             && fourth.words.ends_with("so owed and not asked again"),
@@ -190,7 +190,7 @@ fn a_days_stops_are_asked_of_three_times_and_the_next_is_owed_until_an_ask_frees
         next.len() == 1
             && next[0].text.contains("14 h 01 min old")
             && asked.open
-            && !asked.unasked
+            && asked.unasked.is_none()
             && asked.asked.len() == 4
             && !asked.words.contains("not asked again"),
         "a sweep stopped into the next day wasn't asked of once the first ask's day was \

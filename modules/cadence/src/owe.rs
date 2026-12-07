@@ -248,7 +248,7 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         names: std::collections::BTreeMap::new(),
         red: false,
         closed: None,
-        unasked: false,
+        unasked: None,
         moved: None,
         said_past: None,
         shown: Shown::default(),

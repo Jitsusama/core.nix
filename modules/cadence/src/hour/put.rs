@@ -250,7 +250,7 @@ pub fn mark_asked(ledger: &mut [Entry], owner: &str, now: i64, id: &str) {
     let theirs = |e: &Entry| e.owner.as_deref() == Some(owner) && e.last_to == now;
     for entry in ledger
         .iter_mut()
-        .filter(|e| e.open && !e.unasked && super::owing::is_asked(e) && theirs(e))
+        .filter(|e| e.open && e.unasked.is_none() && super::owing::is_asked(e) && theirs(e))
     {
         if !entry.asked.iter().any(|asked| asked == id) {
             entry.asked.push(id.to_owned());

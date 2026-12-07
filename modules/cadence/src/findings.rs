@@ -119,13 +119,13 @@ pub struct Entry {
     /// the next hour from the cases the fix came after.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closed: Option<i64>,
-    /// Whether the hour filed it open and asked no one, as a stop of the
-    /// open work's sweep past its day's asks is: no question holds it, so
-    /// one that went to its owner that hour for another line isn't marked
-    /// as its ask (`put::mark_asked`), and it is filed again each hour
-    /// until it is asked.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub unasked: bool,
+    /// When the hour last filed it open and asked no one, in seconds, as
+    /// a stop of the open work's sweep past its day's asks is: no
+    /// question holds it, so one that went to its owner that hour for
+    /// another line isn't marked as its ask (`put::mark_asked`), and it
+    /// is filed again each hour until it is asked, when this goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unasked: Option<i64>,
     /// When the hour last moved an open line to the new owner its measure
     /// named, in seconds, so an owner read that flaps moves it, and asks
     /// again, at most once a day.
@@ -470,7 +470,7 @@ pub fn update(
                 names: BTreeMap::new(),
                 red: false,
                 closed: None,
-                unasked: false,
+                unasked: None,
                 moved: None,
                 said_past: None,
                 shown: shown::Shown::default(),
