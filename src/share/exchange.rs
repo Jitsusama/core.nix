@@ -3628,6 +3628,29 @@ fn asked_after(at: u64, next: u64, stride: u64, ahead: u64) -> impl Iterator<Ite
     (0..count).map(move |piece| from.saturating_add(piece.saturating_mul(stride)))
 }
 
+/// The offsets a file past its first piece asks as the piece at `at`
+/// comes, where it kept `kept` of its pieces asked at once and now
+/// keeps `ahead`. With `kept` asked at once, those from `next` to
+/// `kept - 2` strides past it are out already; one that keeps more
+/// now asks each from `kept - 1` strides past `next` to `ahead - 2`,
+/// and then, as [`asked_after`] says, the one `ahead - 1` past it,
+/// so they still come back in order. One that keeps no more asks
+/// that last alone.
+fn asked_deeper(
+    at: u64,
+    next: u64,
+    stride: u64,
+    (kept, ahead): (u64, u64),
+) -> impl Iterator<Item = u64> {
+    let more = if at == 0 {
+        0..0
+    } else {
+        kept.saturating_sub(1)..ahead.saturating_sub(1)
+    };
+    more.map(move |piece| next.saturating_add(piece.saturating_mul(stride)))
+        .chain(asked_after(at, next, stride, ahead))
+}
+
 /// What a worker beside this one did of a quest that this end refuses
 /// ([`Exchange::refuse_stray`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -3991,11 +4014,7 @@ impl Exchange {
     /// and a worker beside this one sends nothing else
     /// ([`Self::for_sibling`]).
     fn keeps(&self, id: &str, key: &str) -> bool {
-        let handover = key
-            .strip_prefix("scratch/")
-            .and_then(|key| key.strip_prefix(HANDOVER))
-            .is_some_and(|key| key.starts_with('/'));
-        !self.made_by_the_other() && !handover && !self.living_there.contains(id)
+        !self.made_by_the_other() && !in_handover(key) && !self.living_there.contains(id)
     }
 
     /// Withholds from the other end every quest shared only for those under
@@ -9156,9 +9175,18 @@ impl Exchange {
         self.unanswered.retain(|(quest, _)| quest != id);
     }
 
+    /// How many files of quest `id`'s handover are asked of the other
+    /// end and not yet taken ([`HANDOVER_AT_ONCE`]).
+    fn handover_asked_of(&self, id: &str) -> usize {
+        let asked = self.wanted.keys();
+        asked
+            .filter(|(quest, key)| quest == id && in_handover(key))
+            .count()
+    }
+
     /// Asks the other end for the next of quest `id`'s files this end
     /// lacks, as many as leave [`ASKED_AT_ONCE`] of them asked and not yet
-    /// taken.
+    /// taken, its handover's ahead of the rest up to [`HANDOVER_AT_ONCE`].
     fn ask_more(&mut self, id: &str) -> Vec<Say> {
         // A worker is asked only what it was given to write, and nothing
         // once it wrote all it may: once the writing is taken back or
@@ -9174,15 +9202,17 @@ impl Exchange {
             return Vec::new();
         }
         let asked = self.asked_of(id);
+        let mut carried = self.handover_asked_of(id);
         let Some(queued) = self.to_want.get_mut(id) else {
             return Vec::new();
         };
         let now = Instant::now();
         let mut wants = Vec::new();
         while asked + wants.len() < ASKED_AT_ONCE {
-            let Some(key) = queued.pop_first() else {
+            let Some(key) = next_asked(queued, carried < HANDOVER_AT_ONCE) else {
                 break;
             };
+            carried += usize::from(in_handover(&key));
             // What an earlier link left staged of it, still said under
             // that hash, is asked on from where it stopped: the whole
             // is hashed as it lands, and asked again from its start
@@ -9492,8 +9522,8 @@ impl Exchange {
     }
 
     /// How many of `file`'s pieces this end keeps asked at once, as its
-    /// piece at `at` comes. Its first piece, of a file asked in a turn,
-    /// takes the quest's free turns too, so a lone large file keeps
+    /// piece at `at` comes. A piece of a file asked in a turn takes the
+    /// quest's free turns too, so a lone large file keeps
     /// [`ASKED_AT_ONCE`] pieces in flight rather than one: one piece to a
     /// round trip moved 64 KiB a round trip, and on 29 November a 35.6 MB
     /// tarball never crossed within the two minutes `elsewhere` waits. One
@@ -9501,6 +9531,15 @@ impl Exchange {
     /// longer pieces keeps one. Pieces asked ahead take turns as files do,
     /// so a quest keeps at most a turn of files and a turn of pieces, less
     /// one, in flight.
+    ///
+    /// Each piece takes what turns are free as it comes, not the first
+    /// alone, and a file of the quest's handover ([`in_handover`]) takes
+    /// what other files' pieces leave of the turn of pieces, less
+    /// one, whatever files hold the quest's turns. On 7 December 2026
+    /// a carried session's log of 31 MB, begun while a bundle beside
+    /// it held the free turns, kept one piece asked to its end, and
+    /// had not landed in the ten minutes the session's arrival
+    /// waited.
     fn ahead_of(&mut self, file: &(String, String), (at, stride): (u64, u64), lapsed: bool) -> u64 {
         // A piece longer than this end's is from an end built before
         // pieces shrank, whose eight would be 8 MiB in flight.
@@ -9515,16 +9554,23 @@ impl Exchange {
             self.ahead.remove(file);
             let wanted = &self.wanted;
             self.ahead.retain(|asked, _| wanted.contains_key(asked));
-            // Each piece asked ahead takes a turn of its quest's, so a
-            // quest of several large files keeps no more in flight than
-            // one of a single file.
-            let taken = self.asked_of(&file.0) + self.asked_ahead_of(&file.0);
-            let free = ASKED_AT_ONCE.saturating_sub(taken);
-            let ahead = u64::try_from(1 + free).unwrap_or(1);
-            self.ahead.insert(file.clone(), ahead);
-            return ahead;
+        } else if !self.ahead.contains_key(file) {
+            return 1;
         }
-        self.ahead.get(file).copied().unwrap_or(1)
+        // Each piece asked ahead takes a turn of its quest's, so a
+        // quest of several large files keeps no more in flight than
+        // one of a single file. What this file keeps asked already is
+        // counted among them, and it keeps that and what is free.
+        let kept = self.ahead.get(file).copied().unwrap_or(1).max(1);
+        let pieces = self.asked_ahead_of(&file.0);
+        let free = if in_handover(&file.1) {
+            (ASKED_AT_ONCE - 1).saturating_sub(pieces)
+        } else {
+            ASKED_AT_ONCE.saturating_sub(self.asked_of(&file.0) + pieces)
+        };
+        let ahead = kept.saturating_add(u64::try_from(free).unwrap_or(0));
+        self.ahead.insert(file.clone(), ahead);
+        ahead
     }
 
     /// How many pieces of quest `id`'s files are kept asked beyond the
@@ -9680,11 +9726,12 @@ impl Exchange {
                 } else {
                     at
                 };
+                let kept = self.ahead.get(&file).copied().unwrap_or(1);
                 let ahead = self.ahead_of(&file, (begun, stride), lapsed);
                 if lapsed || self.wanted.contains_key(&file) {
                     self.wanted.insert(file, now);
                 }
-                Ok(asked_after(begun, next, stride, ahead)
+                Ok(asked_deeper(begun, next, stride, (kept, ahead))
                     .take_while(|from| *from < len)
                     .map(|from| Say::Want {
                         quest: id.to_owned(),
@@ -10554,6 +10601,61 @@ impl Exchange {
         }
         ledger.read_by(&self.other, files)
     }
+}
+
+/// Whether file `key` is one of a quest's handover: what a carry or
+/// a spawn leaves for the machine it goes to ([`HANDOVER`]), which a
+/// session arriving there waits on.
+fn in_handover(key: &str) -> bool {
+    key.strip_prefix("scratch/")
+        .and_then(|path| path.strip_prefix(HANDOVER))
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// How many files of a quest's handover are asked at once ahead of
+/// its other files, of the [`ASKED_AT_ONCE`] a quest's files are:
+/// half. With that many of the handover's asked, a turn goes to a
+/// file that is none of its own while one waits, and to the
+/// handover's only where none does. A handover is never swept, so
+/// it keeps every carry made through it. Asked first without this,
+/// a handover's backlog held every turn of its quest and the
+/// record's files waited behind all of it, for which the first cut
+/// of this order was taken back the day it landed, 7 December 2026.
+const HANDOVER_AT_ONCE: usize = ASKED_AT_ONCE / 2;
+
+/// Takes the next of `queued` to ask of the other end: the quest's
+/// README; then, where `handover` says fewer of its handover's files
+/// are asked than go ahead of the rest ([`HANDOVER_AT_ONCE`]), a
+/// file of its handover ([`in_handover`]) and, with none, the first
+/// by name; otherwise the first by name that is none of the
+/// handover's and, with none, the handover's next, so no turn
+/// stands free while a file waits. Asked by name alone, a quest's
+/// record and each scratch folder named before its handover went
+/// ahead of what a session carried here waits on: on 7 December 2026
+/// the first file of such a session's landed three minutes after its
+/// start. The README stays first, since a session that starts loads
+/// its quest by it.
+fn next_asked(queued: &mut BTreeSet<String>, handover: bool) -> Option<String> {
+    if queued.remove(README) {
+        return Some(README.to_owned());
+    }
+    let from = format!("scratch/{HANDOVER}/");
+    // The first key past every one under the handover: `0` follows `/`.
+    let past = format!("scratch/{HANDOVER}0");
+    let carried = queued.range(from..).next();
+    let carried = carried.filter(|key| in_handover(key));
+    let others = || {
+        let before = queued.first().filter(|key| !in_handover(key));
+        before.or_else(|| queued.range(past..).next())
+    };
+    let next = if handover {
+        carried.or_else(others)
+    } else {
+        others().or(carried)
+    };
+    let key = next.cloned()?;
+    queued.remove(&key);
+    Some(key)
 }
 
 /// How many bytes a piece sent as `body`, in base64, holds: to the
