@@ -66,6 +66,39 @@ fn a_home_mark_is_a_mark_however_its_key_is_written() {
     }
 }
 
+// A word said below its key is read from the next line that isn't
+// blank and from no later one, and a word on the key's own line ends
+// at a note or at the next key of a front matter written on one line.
+#[test]
+fn a_home_mark_below_its_key_is_read_from_the_next_line_alone() {
+    for front in [
+        "---\ndocuments:\n  - home\nstatus: active\n---\n",
+        "---\ndocuments:\n\n\n  home\nstatus: active\n---\n",
+        "---\nstatus: active, documents: home\n---\n",
+        "---\nxdocuments: 1, documents: home\n---\n",
+        "---\ndocuments: home # for now, null\n---\n",
+    ] {
+        let (dir, _documents) = kept(front, HOVERS);
+        assert!(
+            kept_home(dir.path(), KESTRL),
+            "a quest opening {front:?} keeps its documents home"
+        );
+    }
+    for front in [
+        "---\ndocuments:\nstatus: active\nsessions:\n  - id: x\n---\n",
+        "---\ndocuments: , home\n---\n",
+        "---\ndocuments: \t# home\n---\n",
+        "---\ndocuments: # home\n---\n",
+        "---\nxdocuments: home\n---\n",
+    ] {
+        let (dir, _documents) = kept(front, HOVERS);
+        assert!(
+            !kept_home(dir.path(), KESTRL),
+            "a quest opening {front:?} says no word for its documents"
+        );
+    }
+}
+
 // A link answers a quest's record to an end that reaches the quest only
 // as under another, and the record names the quest's documents. So the
 // link asks whether the quest keeps them home before it asks the node
