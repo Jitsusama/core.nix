@@ -2357,6 +2357,10 @@ Provider {
     // `moved`, where given, is told once it's out (true) or back (false),
     // as one of Lately's rows changes where it stands at once, and what
     // the row's record said before that d and after it.
+    // Its d lasts on a foot short of room, the colon giving way before it
+    // (Standing.restYielding), since taking a row out is what For You's
+    // rows are for beside opening them: its words say so, as the words of
+    // each ending a row here brings of its own do (Words.ending).
     function clearIt(key, taking, moved) {
         const before = { said: undefined, took: undefined };
         return thing(Object.assign({

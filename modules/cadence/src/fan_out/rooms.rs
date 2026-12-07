@@ -7,7 +7,8 @@
 //! build starts. Two running is a spell, said once to each session
 //! that leads a working session there, once to the rooms' owner in
 //! fields its own program reads, and to the lead of them all only
-//! where three or more of its working sessions sit there.
+//! where three or more of its working sessions sit there. A room that
+//! reads not ready is another matter, and away.rs's.
 
 use std::collections::BTreeMap;
 
@@ -16,6 +17,8 @@ use serde_json::Value;
 
 use super::led::Session;
 use super::{COSTS_THE_LEAD_AT, Line, Look, seconds, tail};
+
+pub mod away;
 
 /// How many reads running a room reads over before it is said.
 const READS_RUNNING: u32 = 2;
@@ -28,6 +31,9 @@ const TOO_OLD: f64 = 600.0;
 pub struct Machine {
     pub name: String,
     ready: bool,
+    /// What its way in said where that says it is stopped, which may
+    /// be nothing more than that.
+    stopped: Option<String>,
     /// How old its facts are, in seconds.
     age: f64,
     over: bool,
@@ -76,6 +82,7 @@ fn machine(said: &Value) -> Option<Machine> {
     Some(Machine {
         name: said["machine"].as_str()?.to_owned(),
         ready: said["ready"].as_bool().unwrap_or(false),
+        stopped: said["stopped"].as_str().map(str::to_owned),
         age: said["age"].as_f64().unwrap_or(0.0),
         over: said["over"].as_bool().unwrap_or(false),
         room: said["room"].as_bool().unwrap_or(true),
@@ -105,6 +112,26 @@ impl Machine {
     }
 }
 
+/// The machines among `machines` that are rooms, by name: one the
+/// settings name as no room is left out.
+fn rooms_of<'a>(look: &Look, machines: &'a [Machine]) -> Vec<&'a Machine> {
+    let mut by_name: Vec<&Machine> = machines
+        .iter()
+        .filter(|machine| !look.who.no_room.contains(&machine.name))
+        .collect();
+    by_name.sort_by(|one, other| one.name.cmp(&other.name));
+    by_name
+}
+
+/// How many sessions each lead in `led_by` leads there, as a line
+/// says them: the lead, a space, the count.
+fn each_of(led_by: &BTreeMap<&str, Vec<&str>>) -> Vec<String> {
+    led_by
+        .iter()
+        .map(|(hub, names)| format!("{hub} {}", names.len()))
+        .collect()
+}
+
 /// What is due of the rooms this read, with each room's spell moved
 /// on. A `show` speaks on the first read over, since it keeps nothing
 /// to count a second by.
@@ -114,13 +141,8 @@ pub fn lines(
     spells: &mut BTreeMap<String, Spell>,
     show: bool,
 ) -> Vec<Line> {
-    let mut by_name: Vec<&Machine> = machines
-        .iter()
-        .filter(|machine| !look.who.no_room.contains(&machine.name))
-        .collect();
-    by_name.sort_by(|one, other| one.name.cmp(&other.name));
     let mut due = Vec::new();
-    for machine in by_name {
+    for machine in rooms_of(look, machines) {
         let Some(crowded) = machine.crowded() else {
             // Facts that place nothing break a run of reads: a spell
             // not yet said starts over, and one said stays said.
@@ -240,10 +262,7 @@ fn said(
             ),
         ));
     }
-    let each: Vec<String> = led_by
-        .iter()
-        .map(|(hub, names)| format!("{hub} {}", names.len()))
-        .collect();
+    let each = each_of(&led_by);
     // One line a spell for the room, whoever leads the sessions there.
     due.push(Line::new(
         &look.who.rooms_owner,

@@ -31,7 +31,8 @@
 //!
 //! `merge-net ready COMMIT`, asked before a branch's head merges, exits 0
 //! only when the head sits on origin's main as it is now and changed-checks
-//! built what it named there (`ready/`), and otherwise says what to run.
+//! built what it named there (`ready/`), and otherwise says what to run,
+//! or that main already holds the head.
 //! It is a command its writer runs alone: nothing queues a head, nothing
 //! holds it for another's gate, and nothing merges it but its writer.
 //! Until 7 December it held a head while a gate that started before its
@@ -280,8 +281,7 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
     if let Some(said) = ready::built::older_than(&main) {
-        eprintln!("merge-net: {said}");
-        return Ok(ExitCode::FAILURE);
+        return Ok(ready::handed::on(&commit, &main, &said));
     }
     let holds = |older: &str, newer: &str| {
         Command::new("git")
@@ -290,6 +290,16 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
             .is_ok_and(|status| status.success())
     };
     let on_main = |base: &str| holds(base, &main);
+    if holds(&commit, &main) {
+        // Asked of a head main already held, `ready` said no run had
+        // passed there, and how to bring one from another machine.
+        let (main, commit) = (short(&main), short(&commit));
+        eprintln!(
+            "merge-net: origin's main ({main}) already holds {commit}, so nothing of it is \
+             left to merge"
+        );
+        return Ok(ExitCode::FAILURE);
+    }
     if !holds(&main, &commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
         // moved eight times, none of them in its files, and no rebase ran
@@ -459,7 +469,7 @@ impl ready::stale::Asks for Stale<'_> {
         let said = format!(
             "the same change passed at {}, but main has since moved {}; {said}",
             short(self.checked),
-            self.shared.join(", ")
+            ready::plainly(&self.shared.join(", "))
         );
         (sent, said)
     }

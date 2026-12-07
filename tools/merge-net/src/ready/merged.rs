@@ -479,13 +479,7 @@ fn lacks(said: &str, check: &str) -> bool {
 /// a space: the tree's text writes a check's log, and the refusal goes
 /// to whoever asked.
 fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
-    let lines: Vec<String> = said
-        .lines()
-        .map(|line| {
-            let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
-            line.chars().map(plain).collect()
-        })
-        .collect();
+    let lines: Vec<String> = said.lines().map(super::plainly).collect();
     let last = lines[lines.len().saturating_sub(SAID)..].join("\n");
     let (ended, how) = match ran.status.code() {
         Some(code) if STOPPED.contains(&code) => (

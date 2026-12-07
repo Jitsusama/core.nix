@@ -348,7 +348,7 @@ pub fn behind(commit: &str, main: &str, checked: &str, shared: &[String]) -> Str
          runs at that head too",
         short(checked),
         short(main),
-        shared.join(", "),
+        super::plainly(&shared.join(", ")),
         short(commit)
     )
 }
@@ -404,11 +404,11 @@ mod tests {
             &head,
             &main,
             &passed,
-            &names(&["docs/testing.md", "flake.nix"]),
+            &names(&["docs/testing.md", "flake\n.nix"]),
         );
         for holds in [
             "the same change passed at cccccccccccc,",
-            "origin's main, bbbbbbbbbbbb, has since moved docs/testing.md, flake.nix,",
+            "origin's main, bbbbbbbbbbbb, has since moved docs/testing.md, flake .nix,",
             "take origin/main in at aaaaaaaaaaaa, by a merge or a rebase, push, and ask \
              merge-net ready of that head",
             "a VM test merge-net needs names passes only at the head merged",
