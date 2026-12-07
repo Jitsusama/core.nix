@@ -3878,8 +3878,8 @@ struct End<S: Store> {
     /// one line once the last of them is settled
     /// ([`Self::unnamed_settled`]).
     unnamed: Unnamed,
-    /// What the log said lately of the words a worker said again that
-    /// this machine keeps as another's ([`said_again`]).
+    /// What the log said lately of the words a worker said back as
+    /// it was told them ([`said_again`]).
     said_again: said_again::SaidAgain,
     /// The sessions a worker spoke for while each stood through
     /// another worker ([`Moving`]): its word waits among the unkept
@@ -5524,10 +5524,14 @@ impl<S: Store> End<S> {
     /// two would differ and the older line be said. Where this machine
     /// heard what it holds is no part of the words ([`HEARD_FROM`]):
     /// another machine may have passed the worker's word on before the
-    /// worker said it here itself. One held as another's word, a
-    /// worker's or none's, is said as that ([`Untaken::Anothers`]): an
-    /// end of the worker from before it passed on no word it heard
-    /// says each back. Nothing that steers this
+    /// worker said it here itself. One said back as this machine tells
+    /// what it holds, the label it keeps it by and all, is said as
+    /// that ([`Untaken::SaidBack`]): an end of the worker from before
+    /// it passed on no word it heard says each back. Other words under
+    /// an id held as another's, a worker's or none's, are said each
+    /// with whose it is kept as, since that is a try at writing over
+    /// another's word and the line is its only trace. Nothing that
+    /// steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -5546,18 +5550,25 @@ impl<S: Store> End<S> {
     ) -> Option<Untaken> {
         let other = &self.other;
         if let Some(held) = self.store.message(id) {
-            let whose = kept_as_anothers(&held, other);
-            if unmarked(held) == said_on_worker(body.clone(), other) {
+            let (whose, own) = (kept_as(&held), said_on(&held) == Some(other.as_str()));
+            // Read before the mark is struck: a word this machine heard
+            // over a link is no word said here, whatever label it lacks.
+            let here = (!heard_over_a_link(&held)).then_some(self.here.as_str());
+            let held = unmarked(held);
+            if held == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
             }
-            return Some(match whose {
-                Some(whose) => Untaken::Anothers(format!(
-                    "{other} said {id} again, kept here as {whose}, which a worker can't \
-                     write over"
-                )),
-                None => Untaken::Dropped(format!(
-                    "{other} said {id} again, which a worker can't write over"
-                )),
+            let cant = "which a worker can't write over";
+            return Some(if said_back(&held, body, here) {
+                Untaken::SaidBack(format!(
+                    "{other} said {id} back as it was told it, kept here as {whose}, {cant}"
+                ))
+            } else if own {
+                Untaken::Dropped(format!("{other} said {id} again, {cant}"))
+            } else {
+                Untaken::Dropped(format!(
+                    "{other} said {id} again in other words, kept here as {whose}, {cant}"
+                ))
             });
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
@@ -5820,9 +5831,9 @@ impl<S: Store> End<S> {
                     self.other,
                     now.saturating_duration_since(came).as_millis()
                 ),
-                // Each that waited says how its wait ended, one kept
-                // as another's too.
-                Some(Untaken::Dropped(why) | Untaken::Anothers(why)) => {
+                // Each that waited says how its wait ended, one said
+                // back as it was told too.
+                Some(Untaken::Dropped(why) | Untaken::SaidBack(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
             }
@@ -7302,7 +7313,7 @@ impl<S: Store> End<S> {
                 said!("{}", refusal_said(&why, "so it isn't taken"));
                 Ok(())
             }
-            Refused::Anothers(why) => {
+            Refused::SaidBack(why) => {
                 let line = refusal_said(&why, "so it isn't taken");
                 let now = tokio::time::Instant::now();
                 if let Some(line) = self.said_again.said(&self.other, line, now) {
@@ -9738,6 +9749,11 @@ impl<S: Store> End<S> {
         self.keep_carried()?;
         self.keep_held_back();
         self.say_paths();
+        // Those said back and counted are said by the clock too, so a
+        // burst that stops is dated within its time and a keep.
+        if let Some(line) = self.said_again.owed(tokio::time::Instant::now()) {
+            said!("{line}");
+        }
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
         let living = self.living().await?;
@@ -11780,6 +11796,35 @@ fn unmarked(mut body: Value) -> Value {
     body
 }
 
+/// Whether `body` is the message kept here as `held` said back: the
+/// same words, where either end heard them ([`HEARD_FROM`]) and a
+/// null `omni` apart, which [`said_on_worker`] strikes as a word is
+/// kept; or, where `held` is a word said on this machine, `here`,
+/// those words under the label a room beside it keeps them by. An
+/// older room says a sibling's word back to it so, and read as other
+/// words that was a line each on the room whose session said it
+/// (round council-20261207T050209167-000063, F1, F18, F20). A label
+/// that names another machine than this one is other words, and so
+/// is this machine's own over a word it heard over a link, which is
+/// given no `here`: that says another machine's word was said here
+/// (round council-20261207T053536400-000065, F22, F24, F32, F36). A
+/// machine that marks nothing it hears ([`Homed::marks_heard`]) can't
+/// tell such a word from one said on it, and takes the label for
+/// either.
+fn said_back(held: &Value, body: &Value, here: Option<&str>) -> bool {
+    let plain = |said: &Value| {
+        let mut said = unmarked(said.clone());
+        if let Some(keys) = said.as_object_mut()
+            && keys.get("omni").is_some_and(Value::is_null)
+        {
+            keys.remove("omni");
+        }
+        said
+    };
+    let (held, body) = (plain(held), plain(body));
+    held == body || here.is_some_and(|here| said_on_worker(held, here) == body)
+}
+
 /// Whether this machine heard the message `body` over a link: it is
 /// kept as a worker's word, or marked as heard from a machine that is
 /// no worker to it ([`heard_from`]). Either is written as it is kept
@@ -11795,14 +11840,16 @@ pub(crate) fn said_on(body: &Value) -> Option<&str> {
     body.get("worker").and_then(Value::as_str)
 }
 
-/// What the message `held` is kept as here, where that is no word of
-/// the worker `other`: a word said on another worker, or no worker's,
-/// as one a session of this machine said is.
-fn kept_as_anothers(held: &Value, other: &str) -> Option<String> {
-    match said_on(held) {
-        Some(worker) if worker == other => None,
-        Some(worker) => Some(format!("said on {worker}")),
-        None => Some("no worker's word".to_owned()),
+/// What the message `held` is kept as here, as a line says it: a
+/// word said on a worker, named no longer than any word another end
+/// chose is shown ([`cut`]), since a machine that is no worker passes
+/// on a label as it heard it; a worker's where its label names none;
+/// or no worker's, as one a session of this machine said is.
+fn kept_as(held: &Value) -> String {
+    match held.get("worker") {
+        Some(Value::String(worker)) => format!("said on {}", cut(worker)),
+        Some(_) => "a worker's word".to_owned(),
+        None => "no worker's word".to_owned(),
     }
 }
 
@@ -12255,10 +12302,10 @@ enum Refused {
     Answered(Box<Frame>),
     /// Anything else, let go and said here.
     Dropped(String),
-    /// A message this machine keeps as another's word, let go: the
+    /// A message the worker said back as it was told it, let go: the
     /// first is said here and those that follow it soon are counted
     /// ([`said_again`]).
-    Anothers(String),
+    SaidBack(String),
     /// A presence let go that was said to be as it first was, or a
     /// message this machine holds already in the words said, so saying
     /// it again fills no log.
@@ -12285,10 +12332,10 @@ enum Refused {
 enum Untaken {
     /// Let go, and said.
     Dropped(String),
-    /// Let go: this machine holds it as another's word, which the
-    /// worker says again. Said, though as it comes only the first of
-    /// them and a count of the rest ([`said_again`]).
-    Anothers(String),
+    /// Let go: the worker says it back as this machine told it, the
+    /// label it is kept by and all. Said, though as it comes only the
+    /// first of them and a count of the rest ([`said_again`]).
+    SaidBack(String),
     /// Let go: this machine holds it already, in these words as the
     /// worker's. Unsaid as it comes, and said of one that waited and
     /// is judged again with its sender's presence standing.
@@ -12302,7 +12349,7 @@ impl From<Untaken> for Refused {
     fn from(untaken: Untaken) -> Self {
         match untaken {
             Untaken::Dropped(why) => Self::Dropped(why),
-            Untaken::Anothers(why) => Self::Anothers(why),
+            Untaken::SaidBack(why) => Self::SaidBack(why),
             Untaken::Held => Self::Unsaid,
             Untaken::Waits => Self::Waits,
         }
@@ -22932,9 +22979,15 @@ mod tests {
             skiff.send_here(id, ospreys(id));
         }
         says(&mut far_writing, &opening("tern")).await;
-        // Tern says each back, then one of its own session's, so all
-        // before that are judged once it is held.
-        let mut again: Vec<Frame> = echoed.iter().map(|id| message(id, "HBZALA")).collect();
+        // Tern says each back as skiff told it, the label it is kept
+        // by and all, then one of its own session's, so all before
+        // that are judged once it is held.
+        let back = |id: &String| Frame::Message {
+            id: id.clone(),
+            body: ospreys(id),
+            path: Vec::new(),
+        };
+        let mut again: Vec<Frame> = echoed.iter().map(back).collect();
         again.extend([present("sak9fz"), message(&last, "SAK9FZ")]);
         says(&mut far_writing, &again).await;
         until(&skiff, |store| store.message(&last).is_some()).await;
@@ -22942,7 +22995,8 @@ mod tests {
         let said = crate::lines::said().into_iter();
         let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
         let first = format!(
-            "tern said {} again, kept here as said on osprey, {refused}, so it isn't taken",
+            "tern said {} back as it was told it, kept here as said on osprey, {refused}, so \
+             it isn't taken",
             echoed[0]
         );
         assert!(
@@ -22951,75 +23005,19 @@ mod tests {
         );
         drop((far_reading, far_writing));
         let _ = skiff_end.await;
-        let ended = "tern's link ended with 4 more of what it said again, kept here as \
-                     another's, unsaid past a line each 10 minutes";
+        let ended = "tern's link ended with 4 more of what it said back as it was told, \
+                     unsaid past a line each 10 minutes";
         let said = crate::lines::said();
         assert_eq!(
             said.iter().filter(|line| line.ends_with(ended)).count(),
             1,
             "the rest are counted as the link ends: {said:?}"
         );
+        // The store keeps the first under an id by itself, so this pins
+        // what the link leans on; what the link says pins the link.
         let kept: Vec<Option<Value>> = echoed.iter().map(|id| skiff.message(id)).collect();
         let whole: Vec<Option<Value>> = echoed.iter().map(|id| Some(ospreys(id))).collect();
         assert_eq!(kept, whole, "and each stands whole as osprey's word");
-    }
-
-    // The count of those unsaid goes with the next line, said once the
-    // time between two such lines is up, so a room that goes on saying
-    // back what it is told is counted for as long as it does. What a
-    // session of skiff's own said is kept as no worker's word.
-    #[tokio::test]
-    async fn the_next_line_of_words_kept_as_anothers_says_how_many_went_unsaid() {
-        let skiff = Memory::default();
-        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
-            skiff.clone(),
-            |connection| Connection {
-                worker: true,
-                ..connection
-            },
-            None,
-        );
-        let ours: Vec<String> = (1..=4).map(|n| recent(0, "WCJQSG", n)).collect();
-        let (early, late) = (recent(0, "SAK9FZ", 5), recent(0, "SAK9FZ", 6));
-        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@HBZALA"], "text": "ours"});
-        let message = |id: &str, from: &str| Frame::Message {
-            id: id.to_owned(),
-            body: body(id, from),
-            path: Vec::new(),
-        };
-        for id in &ours {
-            skiff.send_here(id, body(id, "WCJQSG"));
-        }
-        says(&mut far_writing, &opening("tern")).await;
-        let mut again: Vec<Frame> = (ours[..3].iter()).map(|id| message(id, "WCJQSG")).collect();
-        again.extend([present("sak9fz"), message(&early, "SAK9FZ")]);
-        says(&mut far_writing, &again).await;
-        until(&skiff, |store| store.message(&early).is_some()).await;
-        // The time between two such lines passes.
-        tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(601)).await;
-        tokio::time::resume();
-        let then = [message(&ours[3], "WCJQSG"), message(&late, "SAK9FZ")];
-        says(&mut far_writing, &then).await;
-        until(&skiff, |store| store.message(&late).is_some()).await;
-        let refused = "which a worker can't write over";
-        let said = crate::lines::said().into_iter();
-        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
-        let lines = [
-            format!(
-                "tern said {} again, kept here as no worker's word, {refused}, so it isn't taken",
-                ours[0]
-            ),
-            format!(
-                "tern said {} again, kept here as no worker's word, {refused}, so it isn't \
-                 taken; 2 more such went unsaid before it, past a line each 10 minutes",
-                ours[3]
-            ),
-        ];
-        assert!(
-            said.len() == 2 && said[0].ends_with(&lines[0]) && said[1].ends_with(&lines[1]),
-            "the next line says how many went unsaid before it: {said:?}"
-        );
     }
 
     // Each that waited says how its wait ended, so one found kept as
@@ -23044,9 +23042,15 @@ mod tests {
             body: body(id, from),
             path: Vec::new(),
         };
+        // What skiff keeps as said on osprey, which tern says back.
+        let back = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: said_on_worker(body(id, from), "osprey"),
+            path: Vec::new(),
+        };
         skiff.send_here(&echoed, said_on_worker(body(&echoed, "HBZALA"), "osprey"));
         says(&mut far_writing, &opening("tern")).await;
-        let first = [message(&echoed, "HBZALA"), message(&waits, "SAK9FZ")];
+        let first = [back(&echoed, "HBZALA"), back(&waits, "SAK9FZ")];
         says(&mut far_writing, &first).await;
         said_holding(&format!("said {waits} as SAK9FZ")).await;
         // As it waits, skiff comes to hold it as osprey's word.
@@ -25932,6 +25936,265 @@ mod tests {
         Frame::Ended {
             session: session.to_owned(),
         }
+    }
+
+    // Our council on the count (000061): it was said only with the
+    // next such line or as the link ended, so a burst that stopped
+    // read as one line for as long as the link stood, and its count
+    // was dated whenever the next one came. The count is said by the
+    // clock, at the keep after the time between two such lines is up,
+    // and the next said back is then said whole. What a session of
+    // skiff's own said is kept as no worker's word.
+    #[tokio::test]
+    async fn a_count_is_said_by_the_clock_once_its_time_is_up_though_no_more_is_said_back() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let ours: Vec<String> = (1..=5).map(|n| recent(0, "WCJQSG", n)).collect();
+        let (early, late) = (recent(0, "SAK9FZ", 6), recent(0, "SAK9FZ", 7));
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@HBZALA"], "text": "ours"});
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, from),
+            path: Vec::new(),
+        };
+        for id in &ours {
+            skiff.send_here(id, body(id, "WCJQSG"));
+        }
+        says(&mut far_writing, &opening("tern")).await;
+        let mut again: Vec<Frame> = (ours[..3].iter()).map(|id| message(id, "WCJQSG")).collect();
+        again.extend([present("sak9fz"), message(&early, "SAK9FZ")]);
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&early).is_some()).await;
+        // The time between two such lines passes, and tern says no more.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(601)).await;
+        tokio::time::resume();
+        let counted = said_holding("tern said back 2 more of what it was told").await;
+        assert!(
+            counted.ends_with(
+                "unsaid past a line each 10 minutes; an end that says back what it is told is \
+                 older than the rule that a worker passes on no word it heard"
+            ),
+            "the count says what such an end is: {counted}"
+        );
+        // The next it says back is said whole, and one after it counted.
+        let then = [
+            message(&ours[3], "WCJQSG"),
+            message(&ours[4], "WCJQSG"),
+            message(&late, "SAK9FZ"),
+        ];
+        says(&mut far_writing, &then).await;
+        until(&skiff, |store| store.message(&late).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        let whole = |id: &String| {
+            format!(
+                "tern said {id} back as it was told it, kept here as no worker's word, \
+                 {refused}, so it isn't taken"
+            )
+        };
+        assert!(
+            said.len() == 2
+                && said[0].ends_with(&whole(&ours[0]))
+                && said[1].ends_with(&whole(&ours[3])),
+            "the first of each time is said whole, with no count the clock said: {said:?}"
+        );
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+        let said = crate::lines::said();
+        let counts = |words: &str| said.iter().filter(|line| line.contains(words)).count();
+        assert_eq!(
+            (
+                counts("tern said back"),
+                counts("tern's link ended with 1 more of what it said back as it was told"),
+                counts("tern's link ended with"),
+            ),
+            (1, 1, 1),
+            "each count is said the once, the clock's and the link's end's: {said:?}"
+        );
+    }
+
+    // Our council on the count (000061): the class went by whose label
+    // the held copy bore, so other words under an id kept as
+    // another's, a try at writing over it, were counted with what was
+    // said back, and which ids were aimed at went unsaid. Only a word
+    // said back as it was told is counted.
+    #[tokio::test]
+    async fn other_words_under_an_id_kept_as_anothers_are_said_each_with_its_id() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let held: Vec<String> = (1..=4).map(|n| recent(0, "HBZALA", n)).collect();
+        let last = recent(0, "SAK9FZ", 5);
+        let body = |id: &str, from: &str, text: &str| json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": text});
+        let message = |id: &str, body: Value| Frame::Message {
+            id: id.to_owned(),
+            body,
+            path: Vec::new(),
+        };
+        // What a session on osprey said, as skiff keeps it and tells it.
+        let ospreys = |id: &String| said_on_worker(body(id, "HBZALA", "done"), "osprey");
+        for id in &held {
+            skiff.send_here(id, ospreys(id));
+        }
+        says(&mut far_writing, &opening("tern")).await;
+        // Tern says one back as it was told it, then other words under
+        // the rest: another text, the same text with its label gone,
+        // and the label kept over another text. The last is its own
+        // session's, so all before it are judged once it is held.
+        let mut relabelled = ospreys(&held[3]);
+        relabelled["text"] = json!("[said on osprey, a worker machine] undone");
+        let again = [
+            message(&held[0], ospreys(&held[0])),
+            message(&held[1], body(&held[1], "HBZALA", "or other words")),
+            message(&held[2], body(&held[2], "HBZALA", "done")),
+            message(&held[3], relabelled),
+            present("sak9fz"),
+            message(&last, body(&last, "SAK9FZ", "last")),
+        ];
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        let other_words = |id: &String| {
+            let line = format!(
+                "tern said {id} again in other words, kept here as said on osprey, {refused}, \
+                 so it isn't taken"
+            );
+            said.iter().filter(|said| said.ends_with(&line)).count()
+        };
+        assert!(
+            said.len() == 4 && held[1..].iter().all(|id| other_words(id) == 1),
+            "each try at other words is said with its id, though one was said back just \
+             before: {said:?}"
+        );
+        let kept: Vec<Option<Value>> = held.iter().map(|id| skiff.message(id)).collect();
+        let whole: Vec<Option<Value>> = held.iter().map(|id| Some(ospreys(id))).collect();
+        assert_eq!(kept, whole, "and each stands whole as osprey's word");
+    }
+
+    // Our council on this change (000063): a word said back was read
+    // only where it equalled the kept copy, so a room's own word,
+    // which an older room beside it says back under the label it
+    // keeps it by, read as other words and was a line each, as did
+    // one bearing a null `omni` or a mark of where an end heard it.
+    // Those are counted; a copy aimed elsewhere, or labelled as
+    // another machine's, is other words still.
+    #[tokio::test]
+    async fn a_word_said_back_under_a_siblings_label_or_a_mark_is_counted_and_other_words_never() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let ids: Vec<String> = (1..=9).map(|n| recent(0, "HBZALA", n)).collect();
+        let last = recent(0, "SAK9FZ", 10);
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str, body: Value| Frame::Message {
+            id: id.to_owned(),
+            body,
+            path: Vec::new(),
+        };
+        // What a session on skiff itself said, and one on osprey as
+        // skiff keeps it.
+        let own = |id: &String| body(id, "HBZALA");
+        let ospreys = |id: &String| said_on_worker(own(id), "osprey");
+        for id in [&ids[0], &ids[1], &ids[6]] {
+            skiff.send_here(id, own(id));
+        }
+        for id in [&ids[2], &ids[3], &ids[5], &ids[8]] {
+            skiff.send_here(id, ospreys(id));
+        }
+        skiff.send_here(&ids[4], heard_from(ospreys(&ids[4]), "kestrel"));
+        // Round 000065 (F22, F24, F32, F36): a word skiff heard from
+        // kestrel, a machine that is no worker to it, bears no label
+        // either, and is no word said on skiff.
+        skiff.send_here(&ids[7], heard_from(own(&ids[7]), "kestrel"));
+        says(&mut far_writing, &opening("tern")).await;
+        // Tern says back: skiff's own word as a room beside keeps it,
+        // twice, once with a mark of its choosing; osprey's with a
+        // null `omni`, with such a mark, and to an end that keeps it
+        // marked. Then other words: osprey's aimed elsewhere, skiff's
+        // own labelled as another machine's, and kestrel's and
+        // osprey's each labelled as said on skiff.
+        let mut nulled = ospreys(&ids[2]);
+        nulled["omni"] = Value::Null;
+        let mut aimed = ospreys(&ids[5]);
+        aimed["to"] = json!(["@16V6F4"]);
+        let again = [
+            message(&ids[0], said_on_worker(own(&ids[0]), "skiff")),
+            message(
+                &ids[1],
+                heard_from(said_on_worker(own(&ids[1]), "skiff"), "gull"),
+            ),
+            message(&ids[2], nulled),
+            message(&ids[3], heard_from(ospreys(&ids[3]), "gull")),
+            message(&ids[4], ospreys(&ids[4])),
+            message(&ids[5], aimed),
+            message(&ids[6], ospreys(&ids[6])),
+            message(&ids[7], said_on_worker(own(&ids[7]), "skiff")),
+            message(&ids[8], said_on_worker(ospreys(&ids[8]), "skiff")),
+            present("sak9fz"),
+            message(&last, body(&last, "SAK9FZ")),
+        ];
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+        let refused = "which a worker can't write over, so it isn't taken";
+        let said = crate::lines::said();
+        let cant: Vec<&String> = said.iter().filter(|line| line.contains(refused)).collect();
+        let wanted = [
+            format!(
+                "tern said {} back as it was told it, kept here as no worker's word, {refused}",
+                ids[0]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as said on osprey, {refused}",
+                ids[5]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as no worker's word, {refused}",
+                ids[6]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as no worker's word, {refused}",
+                ids[7]
+            ),
+            format!(
+                "tern said {} again in other words, kept here as said on osprey, {refused}",
+                ids[8]
+            ),
+        ];
+        assert!(
+            cant.len() == 5 && (cant.iter().zip(&wanted)).all(|(said, line)| said.ends_with(line)),
+            "the first said back is said whole, and each of other words: {cant:?}"
+        );
+        let ended = "tern's link ended with 4 more of what it said back as it was told, unsaid \
+                     past a line each 10 minutes";
+        assert!(
+            said.iter().any(|line| line.ends_with(ended)),
+            "and the four more said back are counted: {said:?}"
+        );
     }
 
     /// Whether `store` holds, living or gone, a presence of `session`
