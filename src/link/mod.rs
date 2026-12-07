@@ -5286,8 +5286,9 @@ enum Unseated {
 /// is every end but a node killed outright, whose line is lost.
 ///
 /// And it says what the link's log is still owed of the messages it
-/// kept late, of those its keeps set aside and of the sessions it
-/// left the other end untold of ([`End::say_what_is_left`]).
+/// kept late, of those its keeps set aside, of the sessions it left
+/// the other end untold of and of the word it took of its lines'
+/// paths ([`End::say_what_is_left`]).
 impl<S: Store> Drop for End<S> {
     fn drop(&mut self) {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
@@ -5314,7 +5315,14 @@ impl<S: Store> End<S> {
     /// a newer build is installed and as the node stops, took them
     /// with it: no line covered its last minutes, and the counts in
     /// a log added up to less than was set aside.
+    ///
+    /// And it says whose word of its lines' paths this end took
+    /// since its last keep ([`Self::say_paths`]), which a link that
+    /// leaves said too. That line is the one trace of why a sender
+    /// was never told its line reached nobody, so a link dropped
+    /// within its minute took a worker's word and left no mark of it.
     fn say_what_is_left(&mut self) {
+        self.say_paths();
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
         }
@@ -11455,8 +11463,9 @@ impl<S: Store> End<S> {
     /// Says in the log whose word of its lines' paths this end took
     /// since it last said so, and of how many it passed one over
     /// ([`Self::note_path`]): once a minute, at the keep, and as the
-    /// link ends, or one that ended within its minute would take a
-    /// worker's word and say nothing of it.
+    /// link ends, left or dropped ([`Self::say_what_is_left`]), or
+    /// one that ended within its minute would take a worker's word
+    /// and say nothing of it.
     fn say_paths(&mut self) {
         let Paths {
             lines,
@@ -22602,6 +22611,70 @@ mod tests {
         assert!(
             said.len() == 1 && said[0].contains("1 of the messages kestrel said"),
             "the link dropped says the one it kept late: {said:?}"
+        );
+    }
+
+    // Council 000097's F3, F6, F11 and F15: what a link says as it is
+    // dropped asks nothing of a runtime, so one dropped off its
+    // runtime says it too. The test that drops a link off any
+    // runtime has it owed nothing; this one is owed a line, and
+    // fails where what says it spawns or asks for a runtime.
+    #[test]
+    fn a_link_dropped_off_its_runtime_says_what_it_kept_late_all_the_same() {
+        let before = crate::lines::said().len();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .start_paused(true)
+            .build()
+            .expect("a runtime of one thread");
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let work = realm("skiff");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let link = connection(reading, writing);
+        let mut end = Box::pin(run(skiff.clone(), &work, link, None, None));
+        let late = recent(5 * 60_000, "2AF2DH", 0);
+        let frames = [
+            Frame::Hello(realm("kestrel").hello()),
+            Frame::Have {
+                messages: Vec::new(),
+                living: Some(Vec::new()),
+            },
+            Frame::Message {
+                id: late.clone(),
+                body: json!({"id": late, "from": "2AF2DH", "to": ["@16V6F4"], "text": "a word"}),
+                path: Vec::new(),
+            },
+        ];
+        runtime.block_on(async {
+            let kept = async {
+                says(&mut far_writing, &frames).await;
+                until(&skiff, |skiff| skiff.message(&late).is_some()).await;
+            };
+            tokio::select! {
+                ended = &mut end => panic!("the link ended, and wasn't dropped: {ended:?}"),
+                () = kept => {}
+            }
+        });
+        let words = "more than a minute after their sending";
+        assert_eq!(
+            said_past(before, words).len(),
+            0,
+            "no keep has come to say it: {:?}",
+            said_past(before, words)
+        );
+        assert!(
+            tokio::runtime::Handle::try_current().is_err(),
+            "the link is dropped where no runtime is entered"
+        );
+
+        drop(end);
+        let said = said_past(before, words);
+        assert!(
+            said.len() == 1 && said[0].contains("1 of the messages kestrel said"),
+            "the link dropped off its runtime says the one it kept late: {said:?}"
         );
     }
 
@@ -52596,6 +52669,7 @@ mod tests {
     // never told.
     #[tokio::test(start_paused = true)]
     async fn a_link_that_ends_within_its_minute_says_whose_word_it_took() {
+        let before = crate::lines::said().len();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (end, lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
@@ -52608,10 +52682,52 @@ mod tests {
         until(&skiff, |store| store.message(&after).is_some()).await;
         drop((lines, writing));
         let _ = end.await;
-        let log = crate::lines::said().join("\n");
+        // It says so as it leaves and is dropped as its run returns,
+        // and what is said as it is dropped says nothing again.
+        let said = said_past(before, "takes gull's word that");
         assert!(
-            log.contains("skiff takes gull's word that 1 of its lines went on to heron"),
-            "a link that ended before its keep says whose word it took: {log}"
+            said.len() == 1 && said[0].contains("1 of its lines went on to heron"),
+            "a link that ended before its keep says whose word it took, once: {said:?}"
+        );
+    }
+
+    // Council 000097's F1 and F10, 7 December 2026: the word is said
+    // at a keep and by a link that leaves, so one dropped where it
+    // stood within its minute, as each link a node serves is when a
+    // newer build is installed, took a worker's word and said
+    // nothing of it. It says it as it is dropped.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_dropped_within_its_minute_says_whose_word_it_took() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let (id, body) = line_to(0, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &id, json!({"body": body, "path": ["heron"]})).await;
+        // A frame is taken whole before the next is read, so the
+        // path is noted once a later line is kept.
+        let (after, body) = line_to(1, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &after, json!({"body": body})).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let words = "skiff takes gull's word that 1 of its lines went on to heron";
+        assert_eq!(
+            said_past(before, words).len(),
+            0,
+            "no keep has come to say it: {:?}",
+            said_past(before, words)
+        );
+
+        end.abort();
+        let ended = end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        assert_eq!(
+            said_past(before, words).len(),
+            1,
+            "the link dropped says whose word it took: {:?}",
+            said_past(before, "word that")
         );
     }
 
