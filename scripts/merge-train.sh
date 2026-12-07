@@ -317,35 +317,54 @@ laid_more=0
 # than it was laid where the tip named held main when it was read.
 made_again=0
 
-# A train's branch, named `$1`, is deleted. Every lander sweeps, and
-# deletes its own train once landed, so two race to delete one branch:
-# a delete git refuses where the branch is gone after it lost nothing,
-# and nothing is said of it. Where the branch still stands, or can't
-# be read, git's words are said and `$2` under them, and the making or
-# landing goes on. Until the change after 7 December 2026 the one git
-# refused said so of a branch another had deleted.
+# A train's branch, named `$1`, is deleted by its whole name, so a tag
+# of that short name neither goes in its stead nor has git refuse the
+# delete as unclear. Every lander sweeps, and deletes its own train
+# once landed, so two race to delete one branch: a delete git refuses
+# where the branch is gone after it lost nothing, and nothing is said
+# of it. Until the change after 7 December 2026 the one git refused
+# said so of a branch another had deleted. What git says of a delete
+# that went through is said, as the words of a hook at origin are.
+# Where the branch still stands, git's words are said and `$2` under
+# them. Where origin can't be read after, git's words of the delete
+# are said, then its words of the read, then `$2`, then that whether
+# the branch stands isn't known. The making or landing goes on in
+# each. Only the branch itself, read back, stands: git lists every
+# ref whose name ends as the one asked does.
 drop() {
-  local heard left
-  if heard=$(git push -q origin --delete "$1" 2>&1); then
+  local heard listed sha ref stands=""
+  if heard=$(git push -q origin --delete "refs/heads/$1" 2>&1); then
+    [[ -z ${heard} ]] || echo "${heard}" >&2
     return 0
   fi
-  if left=$(git ls-remote origin "refs/heads/$1") && [[ -z ${left} ]]; then
+  if listed=$(git ls-remote origin "refs/heads/$1" 2>&1); then
+    while read -r sha ref; do
+      [[ ${ref} != "refs/heads/$1" ]] || stands=${sha}
+    done <<< "${listed}"
+    [[ -n ${stands} ]] || return 0
+    [[ -z ${heard} ]] || echo "${heard}" >&2
+    echo "$2" >&2
     return 0
   fi
   [[ -z ${heard} ]] || echo "${heard}" >&2
+  [[ -z ${listed} ]] || echo "${listed}" >&2
   echo "$2" >&2
+  echo "merge-train: whether $1 still stands isn't known: origin couldn't" \
+    "be read after, as git says above." >&2
 }
 
 # Every train's branch whose tip no longer holds `main` goes: it can't
 # land as it is, and where its checks passed it lands made again, as
 # another tip, from the checkout that made it and so still has it. One
 # this checkout hasn't seen is fetched first, so a train another made
-# on main is kept.
+# on main is kept. Git lists every ref whose name ends as a train's
+# does, a tag `refs/tags/refs/heads/train/x` among them, and only a
+# branch is a train.
 sweep() {
   local ref sha trains
   trains=$(git ls-remote origin 'refs/heads/train/*')
   while read -r sha ref; do
-    [[ -n ${sha} ]] || continue
+    [[ -n ${sha} && ${ref} == refs/heads/train/* ]] || continue
     git cat-file -e "${sha}^{commit}" 2> /dev/null || git fetch -q origin "${sha}"
     if ! git merge-base --is-ancestor "$1" "${sha}"; then
       drop "${ref#refs/heads/}" \
@@ -363,13 +382,14 @@ trains_made="$(git rev-parse --path-format=absolute --git-common-dir)/merge-trai
 # made, so what rides, every tree main's history gains, who made it and
 # when are still what this checkout said. Where `signing` is true, as
 # the checkout's commit.gpgsign, only one whose every merge is signed.
+# Only a branch is taken, as `sweep` takes one.
 pushed() {
   local signing=$1 main=$2 main_date=$3 sha ref trains verdict
   shift 3
   [[ -f ${trains_made} ]] || return 0
   trains=$(git ls-remote origin 'refs/heads/train/*')
   while read -r sha ref; do
-    [[ -n ${sha} ]] || continue
+    [[ -n ${sha} && ${ref} == refs/heads/train/* ]] || continue
     grep -qxF "${sha}" "${trains_made}" || continue
     verdict=$(same_train "${signing}" "${sha}" "${main}" "${main_date}" "$@")
     if [[ ${verdict} == same ]]; then

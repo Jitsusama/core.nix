@@ -1403,15 +1403,41 @@ if [[ ${said} != *"none of its 1 merges signed." ]]; then
   failed=1
 fi
 
+# Whether the stand-in for git under `$1` played its part since this
+# last asked, so a case isn't passed by a stand-in git never reached.
+played() {
+  if [[ ! -e ${work}/$1/played ]]; then
+    echo "FAIL $2: the stand-in for git played no part" >&2
+    failed=1
+  fi
+  rm -f "${work}/$1/played"
+}
+# As `points`, of the one ref named so whole: git lists every ref
+# whose name ends as the one asked does.
+whole() {
+  local ref=$1 want=$2 why=$3 sha name listed at=""
+  listed=$(git ls-remote origin "${ref}")
+  while read -r sha name; do
+    [[ ${name} != "${ref}" ]] || at=${sha}
+  done <<< "${listed}"
+  if [[ ${at} != "${want}" ]]; then
+    echo "FAIL ${why}: ${ref} is at ${at:-nothing}" >&2
+    failed=1
+  fi
+}
+
 # Every lander sweeps the trains main has moved past, and deletes its
 # own once it has landed. Where a delete fails and the branch still
 # stands, git's words are said and that the train couldn't be deleted,
-# and the train made or landed goes on all the same.
+# and the train made or landed goes on all the same. The stand-ins
+# here answer a delete of a train's branch by its short name or its
+# whole one.
 swept_at=${plain}
 mkdir "${work}/held-fast"
 printf '#!%s\n' "${BASH}" > "${work}/held-fast/git"
 cat >> "${work}/held-fast/git" << HELD
-if [[ \$1 == push && " \$* " == *" --delete train/"* ]]; then
+if [[ \$1 == push && " \$* " == *" --delete "*"train/"* ]]; then
+  : > "${work}/held-fast/played"
   echo "the remote hung up" >&2
   exit 1
 fi
@@ -1427,12 +1453,14 @@ if [[ ${said} != *"the remote hung up"*"${words}"* ]]; then
   echo "FAIL and git's words are said, and that it couldn't be deleted: ${said}" >&2
   failed=1
 fi
+played held-fast "a train is made though one main moved past can't be deleted"
 # Neither is said where the tip is, which is the last line there.
 told=$(PATH="${work}/held-fast:${PATH}" bash "${train}" make "${staying}" 2> /dev/null) || true
 if [[ ${told} == *"couldn't delete"* || ${told} == *"hung up"* ]]; then
   echo "FAIL and neither is said where the train's tip is: ${told}" >&2
   failed=1
 fi
+rm -f "${work}/held-fast/played"
 points "refs/heads/train/${lingering:0:12}" "${lingering}" \
   "and the train main moved past stands"
 git push -q origin --delete "train/${lingering:0:12}"
@@ -1446,23 +1474,27 @@ if [[ ${said} != *"the remote hung up"*"${words}"* ]]; then
   echo "FAIL and git's words are said, and that it is spent: ${said}" >&2
   failed=1
 fi
+played held-fast "a train lands though its own branch can't be deleted after"
 points "refs/heads/train/${stayed:0:12}" "${stayed}" "and its branch stands"
 git push -q origin --delete "train/${stayed:0:12}"
 swept_at=${stayed}
 # Nor is a branch that can't be read after a failed delete taken as
 # gone: here git deletes it, says it failed, and won't say whether
-# the branch stands.
+# the branch stands. Git's words of the delete are said first, then
+# its words of the read, then that the train couldn't be deleted, and
+# last that whether it stands isn't known.
 unread_after=$(stand_in "${plain}" lingers-unread)
 mkdir "${work}/unread-after"
 printf '#!%s\n' "${BASH}" > "${work}/unread-after/git"
 cat >> "${work}/unread-after/git" << UNREAD
-if [[ \$1 == push && " \$* " == *" --delete train/"* ]]; then
+if [[ \$1 == push && " \$* " == *" --delete "*"train/"* ]]; then
   "${real_git}" "\$@"
   echo "the remote hung up" >&2
   exit 1
 fi
 if [[ \$1 == ls-remote && \${!#} == refs/heads/train/${unread_after:0:12} ]]; then
-  echo "the remote hung up" >&2
+  : > "${work}/unread-after/played"
+  echo "the line went dead" >&2
   exit 128
 fi
 exec "${real_git}" "\$@"
@@ -1475,6 +1507,14 @@ if [[ ${said} != *"couldn't delete the spent train/${unread_after:0:12}."* ]]; t
   echo "FAIL a branch unread after a failed delete isn't taken as gone: ${said}" >&2
   failed=1
 fi
+played unread-after "a train is made though whether one was deleted can't be read"
+unknown="whether train/${unread_after:0:12} still stands isn't known: origin"
+unknown+=" couldn't be read after, as git says above."
+words="couldn't delete the spent train/${unread_after:0:12}."
+if [[ ${said} != *"the remote hung up"*"the line went dead"*"${words}"*"${unknown}"* ]]; then
+  echo "FAIL and each is said in the order it came, the unknown last: ${said}" >&2
+  failed=1
+fi
 # Two landers race to delete one branch, and the one git refuses has
 # lost nothing: where the branch is gone after a delete that failed,
 # nothing is said of it. Until the change after 7 December 2026 the
@@ -1483,7 +1523,8 @@ fi
 mkdir "${work}/outrun"
 printf '#!%s\n' "${BASH}" > "${work}/outrun/git"
 cat >> "${work}/outrun/git" << OUTRUN
-if [[ \$1 == push && " \$* " == *" --delete train/"* ]]; then
+if [[ \$1 == push && " \$* " == *" --delete "*"train/"* ]]; then
+  : > "${work}/outrun/played"
   "${real_git}" "\$@"
   echo "error: cannot lock ref 'refs/heads/\${!#}'" >&2
   exit 1
@@ -1499,6 +1540,7 @@ if [[ ${said} == *"couldn't delete"* || ${said} == *"cannot lock ref"* ]]; then
   echo "FAIL and nothing is said of a train another lander deleted first: ${said}" >&2
   failed=1
 fi
+played outrun "a train is made while another lander sweeps too"
 points "refs/heads/train/${outrun:0:12}" "" "which is gone"
 both=$(made)
 pass "${both}"
@@ -1509,8 +1551,157 @@ if [[ ${said} == *"couldn't delete"* || ${said} == *"cannot lock ref"* ]]; then
   echo "FAIL and nothing is said of its own branch another deleted first: ${said}" >&2
   failed=1
 fi
+played outrun "a train lands while another lander sweeps it"
 points "refs/heads/train/${both:0:12}" "" "which is gone"
 swept_at=${both}
+# And git's own refusal of a branch already gone, in no stand-in's
+# words for it: here the branch is deleted before git is asked to.
+mkdir "${work}/gone-first"
+printf '#!%s\n' "${BASH}" > "${work}/gone-first/git"
+cat >> "${work}/gone-first/git" << GONE
+if [[ \$1 == push && " \$* " == *" --delete "*"train/"* ]]; then
+  : > "${work}/gone-first/played"
+  "${real_git}" "\$@" > /dev/null 2>&1
+fi
+exec "${real_git}" "\$@"
+GONE
+chmod +x "${work}/gone-first/git"
+gone_first=$(stand_in "${plain}" gone-first)
+refused_twice=$(adds "${swept_at}" refused-twice)
+PATH="${work}/gone-first:${PATH}" rode goes "riding ${refused_twice:0:12}" \
+  "a train is made though git refuses to delete a train already gone" \
+  make "${refused_twice}"
+played gone-first "a train is made though git refuses to delete a train already gone"
+if [[ ${said} == *"couldn't delete"* || ${said} == *"remote ref does not exist"* ]]; then
+  echo "FAIL and nothing is said of git's own refusal of one gone: ${said}" >&2
+  failed=1
+fi
+whole "refs/heads/train/${gone_first:0:12}" "" "which is gone"
+# What git says of a delete that went through is said too, as the
+# words of a hook at origin are.
+mkdir "${work}/spoken"
+printf '#!%s\n' "${BASH}" > "${work}/spoken/git"
+cat >> "${work}/spoken/git" << SPOKEN
+if [[ \$1 == push && " \$* " == *" --delete "*"train/"* ]]; then
+  : > "${work}/spoken/played"
+  "${real_git}" "\$@" || exit
+  echo "remote: said by a hook at origin" >&2
+  exit 0
+fi
+exec "${real_git}" "\$@"
+SPOKEN
+chmod +x "${work}/spoken/git"
+spoken_of=$(stand_in "${plain}" spoken-of)
+spoken=$(adds "${swept_at}" spoken)
+PATH="${work}/spoken:${PATH}" rode goes "riding ${spoken:0:12}" \
+  "a train is made where origin speaks of a delete that went through" make "${spoken}"
+played spoken "a train is made where origin speaks of a delete that went through"
+if [[ ${said} != *"remote: said by a hook at origin"* || ${said} == *"couldn't delete"* ]]; then
+  echo "FAIL and what git said of a delete that went through is said: ${said}" >&2
+  failed=1
+fi
+whole "refs/heads/train/${spoken_of:0:12}" "" "which is gone"
+# Nor is that said where the tip is, which is the last line there.
+stand_in "${plain}" spoken-too > /dev/null
+told=$(PATH="${work}/spoken:${PATH}" bash "${train}" make "${spoken}" 2> /dev/null) || true
+played spoken "a train is made again where origin speaks of a delete"
+if [[ ${told} == *"said by a hook"* ]]; then
+  echo "FAIL and it isn't said where the train's tip is: ${told}" >&2
+  failed=1
+fi
+# Git lists every ref whose name ends as a train's branch does. A tag
+# named so, at a commit main has moved past, is no train to sweep.
+# Nor is git asked to delete it: here each delete asked is written
+# down.
+mkdir "${work}/deletes"
+printf '#!%s\n' "${BASH}" > "${work}/deletes/git"
+cat >> "${work}/deletes/git" << DELETES
+if [[ \$1 == push && " \$* " == *" --delete "* ]]; then
+  echo "\$*" >> "${work}/deletes/asked"
+fi
+exec "${real_git}" "\$@"
+DELETES
+chmod +x "${work}/deletes/git"
+git push -q origin "${plain}:refs/tags/refs/heads/train/look-alike"
+looked=$(adds "${swept_at}" looked)
+PATH="${work}/deletes:${PATH}" rode goes "riding ${looked:0:12}" \
+  "a train is made beside a tag whose name ends as a train's branch does" make "${looked}"
+whole refs/tags/refs/heads/train/look-alike "${plain}" \
+  "and the tag is no train to sweep"
+if grep -q -F look-alike "${work}/deletes/asked" 2> /dev/null; then
+  echo "FAIL nor is git asked to delete it: $(< "${work}/deletes/asked")" >&2
+  failed=1
+fi
+git push -q origin --delete refs/tags/refs/heads/train/look-alike 2> /dev/null || true
+# Nor is such a tag a train this checkout pushed: where the branch is
+# gone and a tag of that ending is at its tip, the train is pushed
+# again. The tag is named as no train is, since git takes a push to
+# a branch's whole name for one to a tag that ends as it.
+tagged=$(made)
+git push -q origin --delete "refs/heads/train/${tagged:0:12}"
+git push -q origin "${tagged}:refs/tags/refs/heads/train/kept-by-a-tag"
+rode goes "riding ${looked:0:12}" \
+  "a train whose branch is gone is made again beside a tag at its tip" \
+  make "${looked}"
+again_pushed=$(made)
+whole "refs/heads/train/${again_pushed:0:12}" "${again_pushed}" \
+  "and it is pushed as a branch again"
+git push -q origin --delete refs/tags/refs/heads/train/kept-by-a-tag
+# A tag of a train's short name makes a delete by that name unclear to
+# git, which refuses it: the branch is deleted by its whole name, and
+# the tag stands.
+short_named=$(adds "${swept_at}" short-named)
+rode goes "riding ${short_named:0:12}" "a train is made to land beside a tag" \
+  make "${short_named}"
+beside=$(made)
+pass "${beside}"
+git push -q origin "${plain}:refs/tags/train/${beside:0:12}"
+RACE_FIRST=${swept_at} rode goes "main is now ${beside:0:12}" \
+  "a train lands beside a tag of its branch's short name" land "${beside}"
+if [[ ${said} == *"couldn't delete"* ]]; then
+  echo "FAIL and its branch is deleted all the same: ${said}" >&2
+  failed=1
+fi
+whole "refs/heads/train/${beside:0:12}" "" "and its branch is gone"
+whole "refs/tags/train/${beside:0:12}" "${plain}" "and the tag stands"
+git push -q origin --delete "refs/tags/train/${beside:0:12}"
+swept_at=${beside}
+# And a branch another deleted first is gone though a tag whose name
+# ends as the branch's did is read back with it. Git refuses a push
+# that deletes the branch beside such a tag as unclear, so here the
+# other's delete is made in origin itself.
+mkdir "${work}/outrun-beside"
+printf '#!%s\n' "${BASH}" > "${work}/outrun-beside/git"
+cat >> "${work}/outrun-beside/git" << BESIDE
+if [[ \$1 == push && " \$* " == *" --delete "*"train/"* ]]; then
+  : > "${work}/outrun-beside/played"
+  last=\${!#}
+  "${real_git}" --git-dir="${work}/origin.git" \\
+    update-ref -d "refs/heads/train/\${last##*train/}"
+  echo "error: cannot lock ref '\${last}'" >&2
+  exit 1
+fi
+exec "${real_git}" "\$@"
+BESIDE
+chmod +x "${work}/outrun-beside/git"
+exact=$(adds "${swept_at}" exact)
+rode goes "riding ${exact:0:12}" "a train is made to land beside another tag" \
+  make "${exact}"
+read_back=$(made)
+pass "${read_back}"
+git push -q origin "${read_back}:refs/tags/refs/heads/train/${read_back:0:12}"
+PATH="${work}/outrun-beside:${PATH}" RACE_FIRST=${swept_at} \
+  rode goes "main is now ${read_back:0:12}" \
+  "a train lands, another deleting its branch first, beside a tag ending as it" \
+  land "${read_back}"
+played outrun-beside "a train lands, another deleting its branch first, beside a tag"
+if [[ ${said} == *"couldn't delete"* || ${said} == *"cannot lock ref"* ]]; then
+  echo "FAIL and the tag read back isn't taken for the branch: ${said}" >&2
+  failed=1
+fi
+whole "refs/heads/train/${read_back:0:12}" "" "which is gone"
+git push -q origin --delete "refs/tags/refs/heads/train/${read_back:0:12}"
+swept_at=${read_back}
 
 # Main carrying the gate itself, as mycelium's does, with no stand-in
 # around it: the train reads it off a pipe, and an end the gate didn't
